@@ -81,7 +81,7 @@ export function Field() {
     syncing.current = true;
     try {
       const r = await syncOutbox(store, apiSender);
-      if (r.sent) { void qc.invalidateQueries({ queryKey: ['field'] }); toast(t('field.synced', { count: r.sent })); }
+      if (r.sent) { void qc.invalidateQueries({ queryKey: ['field'] }); void qc.invalidateQueries({ queryKey: ['field-forms-site'] }); toast(t('field.synced', { count: r.sent })); }
     } finally { syncing.current = false; await reload(); }
   }, [store, qc, toast, t, reload]);
 
