@@ -312,4 +312,7 @@ export type StageTimesReport = S['StageTimesReport'];
 export type WikiPage = S['WikiPage'];
 export type WikiPageInput = S['WikiPageInput'];
 export type WikiPagesSettings = S['WikiPagesSettings'];
+export type WarehouseLots = S['WarehouseLots'];
+export type LotLevel = S['LotLevel'];
+export type StockMovementLot = S['StockMovementLot'];
 export type SiteCompare = S['SiteCompare'];
