@@ -250,7 +250,7 @@ Default order (workflow definition version 1): **Site Release → PRE-CW Complet
 
 ## 6. Registers
 
-Separate modules, each with its own menu: **Procurement (PR/PO/WO), Contractors, Grid power power, Optical fiber, Permits & HSE, Warehouse, Quality, Issue Log (several issues per site), Risk Register, Change Control, Readiness & Handover, As-Built, Meetings.** (owner-answers-2026-11-04.md; ERD)
+Separate modules, each with its own menu: **Procurement (PR/PO/WO), Contractors, Grid power, Optical fiber, Permits & HSE, Warehouse, Quality, Issue Log (several issues per site), Risk Register, Change Control, Readiness & Handover, As-Built, Meetings.** (owner-answers-2026-11-04.md; ERD)
 
 - Each register has its Matrix row (B11) and admin-defined custom fields (section 10).
 - **Warehouse:** the need of each TE site is computed from the design: sectors (Cambium or Intracom by the region's vendor), MW half-links, LPU Kit = 2, Router = 1, Cabinet = 1, Battery = 2. The TE Dispatch Complete date is reached when dispatched quantities cover the need of every unit. (rules.md §7). *IP Router Only sites: the proposal is Router = 1 only, awaiting owner confirmation (Q6).*
