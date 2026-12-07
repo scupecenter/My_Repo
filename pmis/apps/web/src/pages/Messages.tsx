@@ -17,8 +17,8 @@ import { PeoplePicker } from '@/components/PeoplePicker';
 import { SavedViews } from '@/components/SavedViews';
 import { PersonTag } from '@/components/PersonTag';
 import { fmtDateTime, fmtTime } from '@/lib/time';
-import { insertMention, mentionQuery, splitMentions } from '@/lib/x';
-import { applyMention, dedupeTargets, matchMentions, mentionQuery as mentionQueryAt, type MentionTarget } from '@/lib/mentions';
+import { insertMention, mentionQuery, splitMentions as splitTokenMentions } from '@/lib/x';
+import { applyMention, dedupeTargets, matchMentions, mentionQuery as mentionQueryAt, splitMentions as splitNameMentions, type MentionTarget } from '@/lib/mentions';
 
 const SUBJECT_MAX = 200, BODY_MAX = 5000;
 
@@ -185,10 +185,17 @@ function MentionSuggest({ text, other, onPick }: { text: string; other: { id: st
 }
 
 /** FT-10: the body with @1234 mention tokens as chips; still plain text, nothing rendered as HTML. */
-function MentionBody({ body, testid }: { body: string; testid: string }) {
+function MentionBody({ body, targets, testid }: { body: string; targets: MentionTarget[]; testid: string }) {
+  // #3088 @1234 tokens draw as chips, and a legacy plain "@Display Name" of a known target still draws its own chip.
+  const segs: { text: string; target?: MentionTarget; token?: boolean }[] = splitTokenMentions(body).flatMap((p) => (p.token ? [{ text: p.text, token: true }] : splitNameMentions(p.text, targets)));
+  if (!segs.some((s) => s.token || s.target)) return <div className="whitespace-pre-wrap break-words" dir="auto" data-testid={testid}>{body}</div>;
   return (
     <div className="whitespace-pre-wrap break-words" dir="auto" data-testid={testid}>
-      {splitMentions(body).map((p, i) => (p.token ? <span key={i} className="chip mono mx-0.5 bg-openBg text-openInk" data-testid="mention-token">{p.text}</span> : <span key={i}>{p.text}</span>))}
+      {segs.map((s, i) => s.token
+        ? <span key={i} className="chip mono mx-0.5 bg-openBg text-openInk" data-testid="mention-token">{s.text}</span>
+        : s.target
+          ? <span key={i} className="chip bg-openBg text-openInk" dir="auto" data-testid={`${testid}-mention-${s.target.employee_id ?? s.target.id}`}>{s.text}</span>
+          : <span key={i}>{s.text}</span>)}
     </div>
   );
 }
@@ -321,8 +328,8 @@ function ForwardDialog({ messageId, onClose, onDone }: { messageId: string; onCl
   );
 }
 
-function Bubble({ m, testid, label, meId, threadId, features, onForwarded, seenAt }: {
-  m: MessageItem; testid: string; label?: string; meId: string; threadId: string; features?: MessagingFeaturesState; onForwarded: (id: string) => void; seenAt?: string;
+function Bubble({ m, testid, label, meId, threadId, features, targets, onForwarded, seenAt }: {
+  m: MessageItem; testid: string; label?: string; meId: string; threadId: string; features?: MessagingFeaturesState; targets: MentionTarget[]; onForwarded: (id: string) => void; seenAt?: string;
 }) {
   const { t, i18n } = useTranslation();
   const edit = useEditMessage(threadId);
@@ -364,7 +371,7 @@ function Bubble({ m, testid, label, meId, threadId, features, onForwarded, seenA
           </div>
         </div>
       ) : (
-        <MentionBody body={m.body} testid={`${testid}-body`} />
+        <MentionBody body={m.body} targets={targets} testid={`${testid}-body`} />
       )}
       {err && <p role="alert" className="mt-1 text-sm text-lateInk" data-testid={`${testid}-error`}>{errText(err, t)}</p>}
       {!m.deleted && <AttachmentChips atts={m.attachments ?? []} testid={testid} />}
@@ -447,7 +454,7 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
         <h2 className="text-xl font-bold" dir="auto" data-testid="thread-title">{th.subject}</h2>
         <p className="flex flex-wrap items-center gap-1 text-sm text-mute">{t('messages.between')} {th.participants.map((p, i) => <span key={p.id}>{i > 0 && <span className="me-1">·</span>}<PersonTag name={p.display_name} employeeId={p.employee_id} /></span>)}</p>
       </div>
-      <Bubble m={th.original} testid="msg-original" label={t('messages.original')} meId={author.id} threadId={id} features={features} onForwarded={(tid) => nav(`/connect/chat/${tid}`)}  seenAt={myLast?.id === th.original.id ? seenAt : undefined} />
+      <Bubble m={th.original} testid="msg-original" label={t('messages.original')} meId={author.id} threadId={id} features={features} targets={targets} onForwarded={(tid) => nav(`/connect/chat/${tid}`)}  seenAt={myLast?.id === th.original.id ? seenAt : undefined} />
       <div className="card p-3" data-testid="reply-box">
         <label htmlFor="reply-body" className="text-sm font-semibold">{t('messages.reply')}</label>
         <MentionTextarea id="reply-body" testid="reply-body" className="input mt-1 min-h-20" maxLength={BODY_MAX} placeholder={t('messages.reply_placeholder')} value={body} onChange={setBody} targets={targets}
@@ -473,7 +480,7 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
       <section aria-label={t('messages.replies')} data-testid="reply-list" className="space-y-2">
         <h3 className="text-sm font-semibold text-mute">{t('messages.replies_newest', { count: replies.length })}</h3>
         {replies.length === 0 && <p className="text-sm text-mute" data-testid="replies-empty">{t('messages.no_replies')}</p>}
-        {replies.map((r) => <Bubble key={r.id} m={r} testid={`reply-${r.id}`} meId={author.id} threadId={id} features={features} onForwarded={(tid) => nav(`/connect/chat/${tid}`)} seenAt={myLast?.id === r.id ? seenAt : undefined} />)}
+        {replies.map((r) => <Bubble key={r.id} m={r} testid={`reply-${r.id}`} meId={author.id} threadId={id} features={features} targets={targets} onForwarded={(tid) => nav(`/connect/chat/${tid}`)} seenAt={myLast?.id === r.id ? seenAt : undefined} />)}
       </section>
     </div>
   );

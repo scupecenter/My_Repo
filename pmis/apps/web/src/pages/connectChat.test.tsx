@@ -172,7 +172,7 @@ describe('mentions (CON-1)', () => {
     reports: [], can_message_anyone: false, open: true,
   })));
 
-  it('matches a typed display name and resolves the pick to the @1234 token', async () => {
+  it('suggests people after @, inserts the pick and draws the chip on the sent message', async () => {
     featuresOn();
     withContact();
     await signIn('reviewer');
@@ -181,11 +181,16 @@ describe('mentions (CON-1)', () => {
     await screen.findByTestId('msg-original');
     await u.type(screen.getByTestId('reply-body'), 'Hi @Demo');
     await u.click(await screen.findByTestId('reply-body-mention-1103'));
-    expect(screen.getByTestId('reply-body')).toHaveValue('Hi @1103 ');
+    expect(screen.getByTestId('reply-body')).toHaveValue('Hi @1103 '); // a pick now writes the #3088 @1234 token
     await u.click(screen.getByTestId('reply-send'));
     const list = screen.getByTestId('reply-list');
     const first = await waitFor(() => within(list).getAllByTestId(/^reply-(?!list)/)[0]!);
-    await within(first).findByText('@1103');
+    await within(first).findByText('@1103'); // the token chip on the sent message
+    // a legacy plain "@Display Name" body still draws its chip
+    await u.type(screen.getByTestId('reply-body'), 'See @Demo User 03 now');
+    await u.click(screen.getByTestId('reply-send'));
+    const second = await waitFor(() => within(list).getAllByTestId(/^reply-(?!list)/)[0]!);
+    await within(second).findByText('@Demo User 03');
   });
 
   it('stays quiet without an @ and Escape closes the list', async () => {
