@@ -172,7 +172,7 @@ describe('upload: split into one batch per part', () => {
     const withAsBuilt = await fillTemplate(withMaster, [{ 'Site ID': m.siteCode, 'As-Built Date': day('2026-04-01') }], { sheet: 'As-Built' });
     const file = await fillTemplate(withAsBuilt, [], { sheet: 'Master', edit: (wb) => {
       const ws = wb.getWorksheet('Master')!;
-      ws.getRow(1).getCell(200).value = 'My own notes';            // a column Sham Workspace does not own
+      ws.getRow(1).getCell(200).value = 'My own notes';            // a column PMIS Workspace does not own
       ws.getRow(2).getCell(200).value = 'see me';
       wb.addWorksheet('Scratch').addRow(['a sheet GSDN Workspace does not know']);
     } });
@@ -260,7 +260,7 @@ describe('upload: split into one batch per part', () => {
     // a claimed checksum that is not the issued one
     const forged = await fillTemplate(f1, [], { sheet: 'Master', edit: (wb) => { wb.getWorksheet('_tpl')!.eachRow((r) => { if (String(r.getCell(1).value) === 'header_checksum') r.getCell(2).value = 'f'.repeat(64); }); } });
     expect((await uploadFile(m.as.entry.api, forged)).body).toMatchObject({ reason: 'checksum_mismatch' });
-    // only calculated columns filled: there is nothing Sham Workspace can enter
+    // only calculated columns filled: there is nothing PMIS Workspace can enter
     const calcOnly = await fillTemplate(dl.buffer, [{ [M.site]: m.siteCode, [M.calc]: day('2026-05-05') }], { sheet: 'Master' });
     const none = await uploadFile(m.as.entry.api, calcOnly);
     expect(none.status).toBe(422);
