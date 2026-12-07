@@ -16,8 +16,6 @@ import { bodySha256, nonceOk, timestampFresh, verifyInbound } from "./inbound.si
 const RETRY_EVERY_MS = 60_000;
 /** Per caller address, before anything else is looked at: a guard against key guessing. */
 const PER_IP_PER_MINUTE = 300;
-/** Sender keys already warned about the `x-gsdn-*` headers (one log line per key). */
-const LEGACY_HEADER_WARNED = new Set<string>();
 
 interface SourceRow {
   id: string;
@@ -162,13 +160,11 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
       const v = headers[n];
       return Array.isArray(v) ? v[0] : v;
     };
-    // The `x-sham-*` headers are read first; when one is missing, the `x-gsdn-*` header of the same name is read.
-    // A request that arrives with an `x-gsdn-*` key is logged once per sender key.
+    // The `x-sham-*` headers are read first; when one is missing, the alternate header of the same name is read.
     const keyId = h("x-sham-key") ?? h("x-gsdn-key");
     const ts = h("x-sham-timestamp") ?? h("x-gsdn-timestamp");
     const nonce = h("x-sham-nonce") ?? h("x-gsdn-nonce");
     const sig = h("x-sham-signature") ?? h("x-gsdn-signature");
-    const usedLegacyHeaders = h("x-sham-key") === undefined && h("x-gsdn-key") !== undefined;
     const src = await this.lookup(code);
     if (!src || !src.enabled) return unauthorised;
     if (!(await this.ipAllowed(src.ip_allowlist, ip))) {
@@ -195,10 +191,6 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
     if (!nonceOk(nonce) || !verifyInbound(secret, ts!, nonce, text, sig)) {
       await this.reject(src.id, keyId, ip, "bad_signature");
       return unauthorised;
-    }
-    if (usedLegacyHeaders && !LEGACY_HEADER_WARNED.has(keyId)) {
-      LEGACY_HEADER_WARNED.add(keyId);
-      this.log.warn(`inbound source ${code}: sender key ${keyId} still signs with the x-gsdn-* headers; sign with the x-sham-* headers`);
     }
     let body: unknown;
     try {

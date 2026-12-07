@@ -80,7 +80,7 @@ const SNAP = 'snapshots';
 /** IndexedDB store of one user: the database name carries the user id, so two people on one device never see each other's queue. */
 export function indexedDbStore(userId: string): FieldStore {
   const name = `sham-field-${userId}`;
-  // The `gsdn-field-<userId>` database is moved once, below, so pending offline actions are kept.
+  // The database of the alternate name is moved once, below, so pending offline actions are kept.
   const LEGACY_NAME = `gsdn-field-${userId}`;
   let opened: Promise<IDBDatabase> | null = null;
   const open = (): Promise<IDBDatabase> => (opened ??= new Promise((resolve, reject) => {
@@ -153,7 +153,7 @@ export function indexedDbStore(userId: string): FieldStore {
 export async function wipeFieldDatabases(): Promise<void> {
   if (typeof indexedDB === 'undefined') return;
   const dbs = (await (indexedDB as IDBFactory & { databases?: () => Promise<{ name?: string }[]> }).databases?.().catch(() => [])) ?? [];
-  // The `gsdn-field-` databases are wiped too, so sign-out also cleans a device that still has one.
+  // Databases of the alternate name are wiped too, so sign-out also cleans a device that still has one.
   await Promise.all(dbs.filter((d) => d.name?.startsWith('sham-field-') || d.name?.startsWith('gsdn-field-')).map((d) => new Promise<void>((res) => {
     const r = indexedDB.deleteDatabase(d.name as string);
     r.onsuccess = r.onerror = r.onblocked = () => res();

@@ -74,7 +74,7 @@ export class HealthChecks {
   }
 
   /** The installer records the level it applied as a database setting (`sham.migration_level`); the app role reads it from the catalogue, no new right needed.
-   * The level is read from the database setting, preferring `sham.migration_level`; `gsdn.migration_level` is read when the first is unset, so databases
+   * The level is read from the database setting, preferring `sham.migration_level`; an alternate key is read when the first is unset, so databases
    * that have not re-recorded yet keep reporting their level. */
   async migrations(): Promise<MigrationsWord> {
     const rows = await this.db.client.$queryRaw<{ v: string }[]>(Prisma.sql`

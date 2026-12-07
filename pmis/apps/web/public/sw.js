@@ -25,7 +25,7 @@ self.addEventListener('notificationclick', (event) => {
  * It is registered by the app only while the setting ui.features > field_pwa.enabled is on, and removed when it is turned off. */
 const SHELL = 'sham-field-shell-v1';
 const SHELL_FILES = ['/index.html', '/manifest.webmanifest', '/icons/icon-192.png'];
-/* Caches with the `gsdn-field-` prefix are also deleted, so the shell cache does not leak. */
+/* Caches with the alternate field prefix are also deleted, so the shell cache does not leak. */
 const LEGACY_PREFIX = 'gsdn-field-';
 
 self.addEventListener('install', (e) => {
