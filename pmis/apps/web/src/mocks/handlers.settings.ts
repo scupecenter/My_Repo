@@ -3,6 +3,7 @@ import { threadCfg } from './commentThreads';
 // MSW handlers for phase 3b: work calendar, rules, freeze, DLP, idle days, notification policy, log retention,
 // staff visibility, security log, integrity, online now. Synthetic data; validation mirrors the contract.
 import { isSafeTileTemplate } from '@/lib/tileMap';
+import { sblock } from './signinBlock';
 import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
 import type { ContractorRulesInput, Holiday, NotificationPolicyInput, SecurityLogEntry, SlaPublishPreview, SlaRuleSet, SlaTaskRule, TeamScopeMatch, TeamScopeMatchInput, TeamSpecialization, WeightSet } from '@/api/types';
@@ -126,12 +127,14 @@ const needAdmin = () => guard() ?? (isAdmin() ? null : problem(403, 'action_forb
 const fields = (...errors: { path: string; code: string }[]) => problem(422, 'validation_failed', 'Validation failed', { errors });
 const reasonErr = (r?: string) => ((r ?? '').trim().length < 3 || (r ?? '').length > 1000 ? fields({ path: '/reason', code: 'required' }) : null);
 const tag = (n: number) => ({ headers: { ETag: `"${n}"` } });
-type SvItem = { group: string; key: string; kind: 'int' | 'int_list'; min: number; max: number; min_items?: number; max_items?: number; default: number | number[] };
+type SvItem = { group: string; key: string; kind: 'int' | 'int_list' | 'bool'; min?: number; max?: number; min_items?: number; max_items?: number; default: number | number[] | boolean };
 const SV_CATALOGUE: SvItem[] = [
   { group: 'timing', key: 'invitations.expiry_hours', kind: 'int', min: 1, max: 720, default: 72 },
   { group: 'timing', key: 'drafts.retention_days', kind: 'int', min: 1, max: 365, default: 30 },
   { group: 'timing', key: 'dashboard.snapshot_catchup_days', kind: 'int', min: 1, max: 31, default: 7 },
   { group: 'timing', key: 'mail.retry_minutes', kind: 'int_list', min: 1, max: 1440, min_items: 1, max_items: 10, default: [1, 5, 15, 60, 240] },
+  { group: 'knowledge', key: 'knowledge.page_size', kind: 'int', min: 5, max: 50, default: 20 },
+  { group: 'knowledge', key: 'knowledge.only_approved', kind: 'bool', default: true },
 ];
 const svState = { version: 0, values: {} as Record<string, unknown> };
 const svOut = (group: string) => {
@@ -364,6 +367,7 @@ const whLots: { enabled: boolean; version: number; updated_at: string | null; up
 export const whLotsEnabled = () => whLots.enabled;
 const whLotsView = () => ({ ...whLots, can_edit: isAdmin() });
 const locksView = () => ({ ...locks, can_edit: isAdmin() });
+const sblockView = () => ({ ...sblock, can_edit: isAdmin() });
 /** 0.15.899 (N-092): the who-viewed log setting, in memory, everything off by default. */
 const viewLog: { entity_types: string[]; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
   { entity_types: [], version: 1, updated_at: null, updated_by: null };
@@ -627,6 +631,21 @@ let bandsState = { version: 0, green: 85, amber: 70, updated_at: null as string 
 const bandsView = () => ({ ...bandsState });
 /** Outbound notifications (contract 0.15.475): the switch is OFF by default, no destination, version 0 until the first save. */
 type ObDest = { id: string; kind: 'webhook' | 'email' | 'chat'; label: string; target: string; has_secret: boolean; events: string[]; registers: string[]; active: boolean; archived_at: string | null; updated_at: string; queued: number; dead: number };
+type MiRec = { id: string; register_key: string; local_part: string; title_column: string; body_column: string; site_id: string | null; allowed_senders: string[]; enabled: boolean; owner_id: string | null; created_at: string; updated_at: string };
+type MiBody = { register_key?: string; local_part?: string; title_column?: string; body_column?: string; site_id?: string | null; allowed_senders?: string[]; enabled?: boolean; rotate?: boolean; reason?: string };
+let miState: MiRec[] = [];
+let miMails: ({ address_id: string; id: string; message_id: string; from_address: string; subject: string; status: string; record_id: string | null; record_key: string | null; error: string | null; created_at: string; attachments: unknown[] })[] = [];
+const miView = (a: MiRec) => a;
+const miErrors = (b: MiBody) => {
+  const errs: { path: string; code: string }[] = [];
+  if (!b.register_key) errs.push({ path: '/register_key', code: 'required' });
+  if (!/^[a-z0-9][a-z0-9._-]{1,62}$/.test(b.local_part ?? '')) errs.push({ path: '/local_part', code: 'invalid' });
+  if (!b.title_column) errs.push({ path: '/title_column', code: 'required' });
+  if (!b.body_column || b.body_column === b.title_column) errs.push({ path: '/body_column', code: 'invalid' });
+  if ((b.allowed_senders ?? []).some((x) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x))) errs.push({ path: '/allowed_senders', code: 'invalid' });
+  if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+  return errs;
+};
 let obState = { version: 0, enabled: false, destinations: [] as ObDest[] };
 const obView = () => ({ enabled: obState.enabled, locked: false, version: obState.version, event_kinds: ['task_assigned', 'task_rejected', 'reassigned', 'assignment_request', 'followed_change', 'site_draft_assigned', 'site_draft_approved', 'site_draft_returned', 'absence_alert', 'import_batch', 'record_created', 'record_status_changed', 'record_approved', 'record_deleted', 'approval_due', 'sla_escalation'], register_keys: ['issues', 'risks', 'permits'], destinations: obState.destinations });
 
@@ -992,6 +1011,48 @@ export const settingsHandlers = [
     if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
     obState = { ...obState, destinations: obState.destinations.map((d) => (d.id === params.id ? { ...d, active: false, archived_at: new Date().toISOString() } : d)) };
     return HttpResponse.json(obView());
+  }),
+  // ------------------------------------------------------------------ inbound mail addresses (contract 0.15.3054, FT-15): one per register; the token is shown once
+  http.get(`${B}/settings/integrations/mail-inbound`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: miState.map(miView) }); }),
+  http.post(`${B}/settings/integrations/mail-inbound`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<MiBody>(request);
+    const errs = miErrors(b);
+    if (miState.some((a) => a.local_part === b.local_part)) errs.push({ path: '/local_part', code: 'duplicate' });
+    if (errs.length) return fields(...errs);
+    const now = new Date().toISOString();
+    const a: MiRec = { id: `e0000000-0000-4000-8000-00000000000${miState.length + 1}`, register_key: b.register_key!, local_part: b.local_part!, title_column: b.title_column!, body_column: b.body_column!, site_id: b.site_id ?? null, allowed_senders: b.allowed_senders ?? [], enabled: b.enabled ?? true, owner_id: null, created_at: now, updated_at: now };
+    miState = [...miState, a];
+    return HttpResponse.json({ ...miView(a), token: `mock-${a.local_part}-token-0001` }, { status: 201 });
+  }),
+  http.put(`${B}/settings/integrations/mail-inbound/:id`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const cur = miState.find((a) => a.id === params.id);
+    if (!cur) return problem(404, 'not_found', 'No such address');
+    const b = await body<MiBody>(request);
+    const errs = miErrors(b);
+    if (errs.length) return fields(...errs);
+    const a: MiRec = { ...cur, register_key: b.register_key!, local_part: b.local_part!, title_column: b.title_column!, body_column: b.body_column!, site_id: b.site_id ?? null, allowed_senders: b.allowed_senders ?? cur.allowed_senders, enabled: b.enabled ?? cur.enabled, updated_at: new Date().toISOString() };
+    miState = miState.map((x) => (x.id === a.id ? a : x));
+    return HttpResponse.json(b.rotate ? { ...miView(a), token: `mock-${a.local_part}-token-${miState.length + 1}rot` } : miView(a));
+  }),
+  http.post(`${B}/settings/integrations/mail-inbound/:id/delete`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (!miState.some((a) => a.id === params.id)) return problem(404, 'not_found', 'No such address');
+    miState = miState.filter((a) => a.id !== params.id);
+    return HttpResponse.json({ ok: true });
+  }),
+  http.get(`${B}/settings/integrations/mail-inbound/:id/messages`, ({ params }) => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: miMails.filter((m) => m.address_id === params.id).map(({ address_id: _a, ...m }) => m) }); }),
+  http.post(`${B}/mail/inbound/:localPart`, async ({ request, params }) => {
+    const a = miState.find((x) => x.local_part === params.localPart);
+    if (!a || !a.enabled || request.headers.get('X-Inbound-Token') !== `mock-${a.local_part}-token-0001`) return problem(401, 'unauthorized', 'Unknown address or token.');
+    const b = await body<{ from?: string; subject?: string; message_id?: string }>(request);
+    const from = (b.from ?? '').toLowerCase();
+    const status = a.allowed_senders.length && !a.allowed_senders.includes(from) ? 'rejected' : 'created';
+    miMails = [{ address_id: a.id, id: `f0000000-0000-4000-8000-00000000000${miMails.length + 1}`, message_id: b.message_id ?? `m${miMails.length}`, from_address: from, subject: b.subject ?? '', status, record_id: null, record_key: status === 'created' ? a.register_key : null, error: status === 'rejected' ? `Sender ${from} is not allowed for this address.` : null, created_at: new Date().toISOString(), attachments: [] }, ...miMails];
+    return HttpResponse.json({ status, message_id: b.message_id ?? '', record_id: null, attachments: 0 });
   }),
   http.get(`${B}/settings/integrations/outbound/deliveries`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: [] }); }),
   // ------------------------------------------------------------------ curve source (contract 0.15.1190)
@@ -1554,6 +1615,27 @@ export const settingsHandlers = [
   }),
 
   // ------------------------------------------------------------------ 0.15.190: admin lock keys (block public sharing, disable export), both off by default
+  http.get(`${B}/settings/signin-block/public`, () => HttpResponse.json({ enabled: sblock.enabled, text_en: sblock.text_en, text_ar: sblock.text_ar })),
+  http.get(`${B}/settings/signin-block`, () => { const g = needAdmin(); if (g) return g; const j = sblockView(); return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/signin-block`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ enabled?: unknown; text_en?: unknown; text_ar?: unknown; reason?: string }>(request);
+    const errs: { path: string; code: string }[] = [];
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
+    if (typeof b.text_en !== 'string' || b.text_en.length > 200) errs.push({ path: '/text_en', code: 'required' });
+    if (typeof b.text_ar !== 'string' || b.text_ar.length > 200) errs.push({ path: '/text_ar', code: 'required' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, sblock.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    if (b.enabled === sblock.enabled && b.text_en === sblock.text_en && b.text_ar === sblock.text_ar) return problem(409, 'invalid_transition', 'This is already the sign-in block in force.');
+    const v = viewer()!;
+    Object.assign(sblock, { enabled: b.enabled as boolean, text_en: (b.text_en as string).trim(), text_ar: (b.text_ar as string).trim(), version: sblock.version + 1, updated_at: new Date().toISOString(),
+      updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
+    const j = sblockView();
+    return HttpResponse.json(j, tag(j.version));
+  }),
   /** 0.15.899 (N-092): access transparency, in memory; the who-viewed types start empty. */
   http.get(`${B}/settings/access-explanation`, ({ request }) => {
     const g = guard(); if (g) return g;
@@ -2029,7 +2111,7 @@ export const settingsHandlers = [
       const it = SV_CATALOGUE.find((c) => c.group === grp && c.key === k);
       if (!it) { errs.push({ path: `/values/${k}`, code: 'unknown_key' }); continue; }
       const ok = (n: unknown) => Number.isInteger(n) && (n as number) >= (it.min ?? 0) && (n as number) <= (it.max ?? 0);
-      const good = it.kind === 'int' ? ok(v) : Array.isArray(v) && v.length >= (it.min_items ?? 1) && v.length <= (it.max_items ?? 1) && v.every(ok);
+      const good = it.kind === 'bool' ? typeof v === 'boolean' : it.kind === 'int' ? ok(v) : Array.isArray(v) && v.length >= (it.min_items ?? 1) && v.length <= (it.max_items ?? 1) && v.every(ok);
       if (!good) errs.push({ path: `/values/${k}`, code: 'invalid' });
     }
     if (errs.length) return fields(...errs);

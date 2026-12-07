@@ -202,6 +202,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/tasks/:id/blocked-by'],
   ['get', '/reports/time-in-state'],
   ['get', '/sites/:siteId/stage-times'],
+  ['get', '/knowledge/lessons'],
   ['get', '/reports/stage-times'],
   ['get', '/reports/team-calendar'],
   ['get', '/reports/site-compare'],
@@ -576,6 +577,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/login-page/background/:slot'],
   ['put', '/settings/login-page/background/:slot'],
   ['patch', '/settings/login-page/background/:slot'],
+  ['get', '/settings/signin-block'],
+  ['put', '/settings/signin-block'],
+  ['get', '/settings/signin-block/public'],
   // Contract 0.15.595 (migration 0666; apps/api: capacity): resource capacity planning (settings and the weekly plan).
   ['get', '/settings/capacity-plan'],
   ['put', '/settings/capacity-plan'],
@@ -1077,6 +1081,13 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/bi/datasets/:x'],
   ['get', '/settings/bi-feed'],
   ['put', '/settings/bi-feed'],
+  // Contract 0.15.3054 (FT-15; apps/api: mail): inbound mail addresses (Settings, Security, Email-in) and the public receive door.
+  ['get', '/settings/integrations/mail-inbound'],
+  ['post', '/settings/integrations/mail-inbound'],
+  ['put', '/settings/integrations/mail-inbound/:id'],
+  ['post', '/settings/integrations/mail-inbound/:id/delete'],
+  ['get', '/settings/integrations/mail-inbound/:id/messages'],
+  ['post', '/mail/inbound/:localPart'],
 ] as const;
 
 /** `GET /users/deleted` and `GET /users/picker` are other operations that the `:id` pattern would swallow; they stay mocked. */
