@@ -1,6 +1,6 @@
 # Settings: search and "where used" per setting
 
-Status: built in this PR. Product: Telecom Site Delivery Workspace. Non-AI, additive, web only (no migration, no new endpoint).
+Status: built in this PR. Product: Sham PMIS. Non-AI, additive, web only (no migration, no new endpoint).
 
 ## What it does
 1. **Search box** at the top of Administration > Settings (every tab). Typing filters all sections the person may open (admin-only sections stay hidden for others) by tab name, section name, the one-line description of the tab and the where-used text of each section (so a setting can be found by what it does), in English and Arabic. Each hit shows "Tab > Section" and opens that section. Arrow keys and Enter work; Escape clears. No hit shows a plain "nothing found" line.

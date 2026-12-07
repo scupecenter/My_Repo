@@ -18,9 +18,9 @@ const Wordmark = () => <b data-testid="wordmark">{useProductNameText()}</b>;
 describe('product name', () => {
   it('the public read starts at the default name; the manifest carries it with a short name', async () => {
     const n = await api.get<Name>('/ui/public/product-name');
-    expect(n).toMatchObject({ name: 'Telecom Site Delivery Workspace', is_default: true });
+    expect(n).toMatchObject({ name: 'Sham PMIS', is_default: true });
     const m = await api.get<{ name: string; short_name: string }>('/ui/public/manifest');
-    expect(m).toMatchObject({ name: 'Telecom Site Delivery Workspace', short_name: 'TSDW' });
+    expect(m).toMatchObject({ name: 'Sham PMIS', short_name: 'TSDW' });
   }, T);
 
   it('an admin changes the name with a reason; the tab title and the manifest follow; a user without the right is refused', async () => {
@@ -29,8 +29,8 @@ describe('product name', () => {
     const u = userEvent.setup();
     settings();
     const input = await screen.findByTestId('identity-product-name');
-    expect(input).toHaveValue('Telecom Site Delivery Workspace');
-    expect(screen.getByTestId('wordmark')).toHaveTextContent('Telecom Site Delivery Workspace');
+    expect(input).toHaveValue('Sham PMIS');
+    expect(screen.getByTestId('wordmark')).toHaveTextContent('Sham PMIS');
     expect(screen.getByTestId('identity-product-save')).toBeDisabled();
     await u.clear(input);
     await u.type(input, 'A');

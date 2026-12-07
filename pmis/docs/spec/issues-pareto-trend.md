@@ -1,6 +1,6 @@
 # feat(dashboard): issues Pareto with 80% marker and weekly opened vs closed trend (migration 0869, contract 0.15.869)
 
-Status: BUILT in PR #597. Product: Telecom Site Delivery Workspace.
+Status: BUILT in PR #597. Product: Sham PMIS.
 
 Draft. Issues card: Pareto view and weekly trend. Migration 0869 (mirror db/sql/868), contract 0.15.869. Numbers re-checked free against live main and all open PRs and branches at 13:35.
 

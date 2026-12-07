@@ -1,6 +1,6 @@
 # Architecture
 
-Telecom Site Delivery Workspace manages the delivery of telecom sites (towers, telecom equipment, civil works) from acquisition to handover. This page is the map: what the parts are, how they connect, where the rules are enforced, and where to read more. Numbers on this page were counted on `main` on 2026-11-28; the table at the end says how to recount them.
+Sham PMIS manages the delivery of telecom sites (towers, telecom equipment, civil works) from acquisition to handover. This page is the map: what the parts are, how they connect, where the rules are enforced, and where to read more. Numbers on this page were counted on `main` on 2026-11-28; the table at the end says how to recount them.
 
 ## 1. The system in one picture
 

@@ -1,4 +1,4 @@
-# Automation 9: final approval fills the linked record (Telecom Site Delivery Workspace)
+# Automation 9: final approval fills the linked record (Sham PMIS)
 
 Status (checked against main 2026-12-04): appears built, 7 of 7 identifiers and paths it names exist in the code.
 
