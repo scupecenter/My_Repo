@@ -27,6 +27,12 @@ describe('4216 ready notices', () => {
     expect(sql).toContain("wf_err('precondition_failed')");
     expect(sql).toContain("'ready_notify_update'");
   });
+  it('keeps the old skip: the hlc register is one per site, and a site with a current hlc record gets no notice', () => {
+    const core = readFileSync(join(__dirname, '../prisma/migrations/0019_registers_core/migration.sql'), 'utf8');
+    expect(core).toMatch(/\('hlc',\s+'HLC fiber',[^\n]*'register',\s+true,\s+false,/); // site_scoped true, multiple_per_site false
+    expect(core).toContain("register_records_one_per_site_idx ON register_records (register_key, site_id) WHERE version_no = 1 AND state <> 'voided' AND register_key IN ('gecol', 'hlc')");
+    expect(sql).toContain("IF NOT multi AND EXISTS (SELECT 1 FROM public.register_records x WHERE x.register_key = rule ->> 'target_register' AND x.site_id = n.site_id AND x.is_current AND x.state <> 'voided') THEN CONTINUE; END IF;");
+  });
   it('keeps the 0174 guards and the notice kind', () => {
     for (const g of ['app_is_seeding()', 'historical_direct_approved', 'n.site_id IS NULL', 'h.user_id <> actor']) expect(sql).toContain(g);
     expect(sql).toContain("'register_assigned'");
