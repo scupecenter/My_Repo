@@ -24,7 +24,7 @@ export const BOOTSTRAP_ADMIN = {
   password: 'Bootstrap-Admin-Pass-2026',
 };
 
-/** 32 bytes as hex, test only. Loaded into pmis_context_keys of every test database; the API signs its contexts with the same key (testConfig in helpers.ts). */
+/** 32 bytes as hex, test only. Loaded into sham_context_keys of every test database; the API signs its contexts with the same key (testConfig in helpers.ts). */
 export const TEST_CONTEXT_KEY = '5a1ec0de5e55105c0de7e57a11c0de5e55105c0de7e57a11c0de5e55105c0de7';
 
 const API_ROOT = resolve(__dirname, '..');

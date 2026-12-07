@@ -32152,7 +32152,7 @@ components:
         header: { type: [string, 'null'] }
         field: { type: [string, 'null'], description: 'Where GSDN Workspace holds the value (`B4:actual_date`, a site field, the issue projection).' }
         master_value: { type: [string, 'null'], description: The value of the file (the cached value of a formula cell). }
-        pmis_value: { type: [string, 'null'] }
+        sham_value: { type: [string, 'null'] }
         kind: { type: string, enum: [diff, missing_in_pmis, missing_in_master, exception] }
         reason: { type: string, description: '`value_differs`, `empty_in_master`, `calculated`, `owned_elsewhere`, `issue_projection`, `site_not_in_pmis`, `site_not_in_master`, `duplicate_in_file`, `formula_in_input`, `ambiguous_mapping`, `region_alias_unknown`, `role_unmapped`, `role_ambiguous`, `role_unknown`.' }
         applicable: { type: boolean, description: A typed task column the apply can enter. }

@@ -16,7 +16,7 @@
 //   PMIS_SECSUITE_APP_USER        application role under test       (sham_app)
 //   PMIS_SECSUITE_APP_PASSWORD    its password                      (testpass-123456)
 //   PMIS_SECSUITE_DB              scratch database name             (pmis_secsuite)
-//   PMIS_SECSUITE_CONTEXT_KEY     test session-context key, hex     (a fixed test key; loaded into pmis_context_keys, used by sign-context.mjs)
+//   PMIS_SECSUITE_CONTEXT_KEY     test session-context key, hex     (a fixed test key; loaded into sham_context_keys, used by sign-context.mjs)
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';

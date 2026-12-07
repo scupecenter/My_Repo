@@ -73,9 +73,14 @@ export class HealthChecks {
     }
   }
 
-  /** The installer records the level it applied as a database setting (`gsdn.migration_level`); the app role reads it from the catalogue, no new right needed. */
+  /** The installer records the level it applied as a database setting (`sham.migration_level`); the app role reads it from the catalogue, no new right needed. Until the installer (Stage 7) writes the new key, the old key (`gsdn.migration_level`) is read as a fallback (R-13). */
   async migrations(): Promise<MigrationsWord> {
     const rows = await this.db.client.$queryRaw<{ v: string }[]>(Prisma.sql`
+      SELECT substr(s, length('sham.migration_level=') + 1) AS v
+        FROM pg_db_role_setting r, unnest(r.setconfig) s
+       WHERE r.setrole = 0 AND r.setdatabase = (SELECT oid FROM pg_database WHERE datname = current_database())
+         AND s LIKE 'sham.migration_level=%'
+      UNION ALL
       SELECT substr(s, length('gsdn.migration_level=') + 1) AS v
         FROM pg_db_role_setting r, unnest(r.setconfig) s
        WHERE r.setrole = 0 AND r.setdatabase = (SELECT oid FROM pg_database WHERE datname = current_database())

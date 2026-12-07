@@ -115,7 +115,7 @@ The steps and the commands of the owner after an update are in `infra/RUNBOOK.md
 ## Session context key (migration 0069, ADR 0003 section 6, P1-DB-03)
 
 - `PMIS_CONTEXT_KEY` (32 random bytes as 64 hex characters) is generated on the first run, written to `/etc/gsdn-pmis/pmis.env` (readable by root and the
-  service user only) and **loaded into the database** (`pmis_context_keys`, readable only by `sham_definer`) with `app_ctx_key_install`. The API signs the
+  service user only) and **loaded into the database** (`sham_context_keys`, readable only by `sham_definer`) with `app_ctx_key_install`. The API signs the
   context of every transaction with it; the database verifies the signature, so SQL that runs as `sham_app` without the key cannot name another user,
   widen its regions or claim a step-up.
 - **An update keeps the key** and loads it again (the call is idempotent, so a database restored from a backup gets it back). The installer never prints

@@ -15,7 +15,7 @@ const schema = z.object({
   // 32 bytes (64 hex characters or base64): AES-256-GCM key for the TOTP secrets and base of the recovery-code hash key. Generate: openssl rand -hex 32
   TOTP_ENC_KEY: z.string().refine((v) => parseEncKey(v) !== null, 'TOTP_ENC_KEY must be 32 bytes: 64 hex characters (openssl rand -hex 32) or base64'),
   // Session context key (migration 0069, ADR 0003 section 6): 32 bytes as 64 hex characters. The API signs every transaction's context with it; the database holds the
-  // same key in pmis_context_keys and verifies. Generate once: openssl rand -hex 32. Never log it.
+  // same key in sham_context_keys and verifies. Generate once: openssl rand -hex 32. Never log it.
   PMIS_CONTEXT_KEY: z.string().refine((v) => parseContextKey(v) !== null, 'PMIS_CONTEXT_KEY must be 32 bytes as 64 hex characters (openssl rand -hex 32)'),
   // Daily job (owner answer Q84). Absent = on, except when NODE_ENV=test.
   JOBS_ENABLED: z.enum(['true', 'false']).optional(),
