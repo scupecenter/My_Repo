@@ -1,10 +1,10 @@
--- 8856: repair the "both roles exist" state (REN-S6-DB-ROLES, stage 6a).
+-- 8856: repair the state where both pmis_app and sham_app exist.
 --
--- The fixed installer renames pmis_app -> sham_app BEFORE the migrations
--- run, so on a normal live update both roles never exist at this point and
--- this migration is a no-op. It only fires on a database where BOTH roles
--- already exist: pmis_app still holding the live grants and sham_app empty
--- (created by an earlier installer run, or by hand, before the rename fix).
+-- The installer sets up sham_app BEFORE the migrations run, so on a
+-- normal update both roles never exist at this point and this migration
+-- is a no-op. It only fires on a database where BOTH roles already
+-- exist: pmis_app still holding the live grants and sham_app empty
+-- (created by an earlier installer run, or by hand).
 --
 -- Why the repair COPIES pmis_app's rights instead of just dropping them:
 -- pmis_app's rights do not all come from db/sql/app_grants.sql. Migrations
@@ -20,24 +20,24 @@
 --      GRANT OPTION where pmis_app had it), plus pmis_app's role
 --      memberships (except sham_app itself, which would be a self-grant).
 --   2. REASSIGN OWNED BY pmis_app TO sham_app moves every object pmis_app
---      owns to sham_app (ownership follows the rename, as in 8853 step 1).
+--      owns to sham_app (ownership follows the role, as in 8853 step 1).
 --   3. DROP OWNED BY pmis_app revokes every grant pmis_app still holds.
 --      sham_app keeps its copies from step 1, and the installer re-runs
 --      db/sql/app_grants.sql after the migrations, which grants everything
 --      to sham_app again.
---   4. ALTER ROLE pmis_app NOLOGIN leaves the old name as the
---      backward-compatible alias that 8853 creates on the normal path.
+--   4. ALTER ROLE pmis_app NOLOGIN leaves pmis_app as the NOLOGIN role
+--      that 8853 creates on the normal path.
 --   5. GRANT pmis_app TO sham_app keeps the app direction of 8853
---      (old -> new, so later grants to pmis_app flow to the login role
---      sham_app; audit 1370). The OWNER roles keep the opposite
---      direction in 8853 (new -> old; audit 1375); this migration only
---      repairs the app role.
+--      (pmis_app -> sham_app, so later grants to pmis_app flow to the
+--      login role sham_app; audit 1370). The OWNER roles keep the
+--      opposite direction in 8853 (sham_X -> pmis_X; audit 1375); this
+--      migration only repairs the app role.
 --   6. ALTER ROLE pmis_definer / pmis_identity_owner BYPASSRLS: the
---      OWNER-role aliases need the BYPASSRLS attribute of their originals
---      (audit 1375; role attributes are not inherited through
---      membership). 8853 sets this on the normal path; repeat it here so
---      the both-roles repair state also ends with the attribute set
---      (idempotent).
+--      OWNER-role pmis_* roles need the BYPASSRLS attribute of their
+--      sham_* counterparts (audit 1375; role attributes are not
+--      inherited through membership). 8853 sets this on the normal
+--      path; repeat it here so the both-roles repair state also ends
+--      with the attribute set (idempotent).
 --
 -- No RLS policy in this database names a role (policies are generated with
 -- USING expressions only, no TO role), and no ALTER DEFAULT PRIVILEGES
@@ -145,14 +145,14 @@ BEGIN
                    CASE WHEN r.admin_option THEN ' WITH ADMIN OPTION' ELSE '' END);
   END LOOP;
 
-  -- 2. ownership follows the rename.
+  -- 2. ownership follows the role.
   EXECUTE 'REASSIGN OWNED BY pmis_app TO sham_app';
   -- 3. revoke what pmis_app itself still holds (sham_app keeps its copies).
   EXECUTE 'DROP OWNED BY pmis_app';
-  -- 4. the old name stays only as a NOLOGIN alias.
+  -- 4. pmis_app stays only as a NOLOGIN role.
   EXECUTE 'ALTER ROLE pmis_app NOLOGIN';
-  -- 5. membership direction matches 8853's app direction (old -> new,
-  -- so later grants to pmis_app flow to the login role sham_app).
+  -- 5. membership direction matches 8853's app direction (pmis_app ->
+  -- sham_app, so later grants to pmis_app flow to the login role).
   -- DROP OWNED BY pmis_app above revokes grants TO pmis_app only, so
   -- this membership (a grant TO sham_app) survives it; the re-grant is
   -- a safety net.
@@ -161,11 +161,12 @@ BEGIN
                    AND member = 'sham_app'::regrole) THEN
     EXECUTE 'GRANT pmis_app TO sham_app';
   END IF;
-  RAISE NOTICE 'ren-sham-roles-both-exist: copied pmis_app privileges to sham_app';
+  RAISE NOTICE 'sham-roles-both-exist: copied pmis_app privileges to sham_app';
 END $$;
 
--- The OWNER-role aliases need the BYPASSRLS attribute of their originals
--- (audit 1375; role attributes are not inherited through membership).
+-- The OWNER-role pmis_* roles need the BYPASSRLS attribute of their
+-- sham_* counterparts (audit 1375; role attributes are not inherited
+-- through membership).
 -- 8853 sets this on the normal path; repeat it here so the both-roles
 -- repair state also ends with the attribute set (idempotent). This block
 -- runs even when the app repair above early-returns.
@@ -179,7 +180,7 @@ BEGIN
   END IF;
 END $$;
 
--- The old name must never be a login role again, must own nothing, and
+-- pmis_app must never be a login role again, must own nothing, and
 -- must appear in no ACL (every right it held now lives on sham_app).
 DO $$
 DECLARE
@@ -187,7 +188,7 @@ DECLARE
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app' AND rolcanlogin) THEN
-      RAISE EXCEPTION 'ren-sham-roles-both-exist: pmis_app is still a LOGIN role';
+      RAISE EXCEPTION 'sham-roles-both-exist: pmis_app is still a LOGIN role';
     END IF;
     SELECT string_agg(kind || ' ' || name, ', ' ORDER BY kind, name) INTO bad FROM (
       SELECT 'table' AS kind, relname::text AS name FROM pg_class WHERE relowner = 'pmis_app'::regrole
@@ -197,7 +198,7 @@ BEGIN
       SELECT 'type', typname::text FROM pg_type WHERE typowner = 'pmis_app'::regrole
     ) s;
     IF bad IS NOT NULL THEN
-      RAISE EXCEPTION 'ren-sham-roles-both-exist: pmis_app still owns %', bad;
+      RAISE EXCEPTION 'sham-roles-both-exist: pmis_app still owns %', bad;
     END IF;
     IF EXISTS (
       SELECT 1 FROM pg_class WHERE relacl::text LIKE '%pmis_app=%'
@@ -210,7 +211,7 @@ BEGIN
       UNION ALL
       SELECT 1 FROM pg_attribute WHERE attacl::text LIKE '%pmis_app=%'
     ) THEN
-      RAISE EXCEPTION 'ren-sham-roles-both-exist: pmis_app still appears in an ACL';
+      RAISE EXCEPTION 'sham-roles-both-exist: pmis_app still appears in an ACL';
     END IF;
   END IF;
 END $$;

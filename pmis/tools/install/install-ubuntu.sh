@@ -448,26 +448,25 @@ systemctl restart postgresql@16-main
 if [[ $(psql_su -c "SELECT 1 FROM pg_roles WHERE rolname = 'sham_app'") == 1 ]]; then
   printf 'ALTER ROLE sham_app WITH LOGIN PASSWORD %s;\n' "$(sql_lit "$DB_APP_PASSWORD")" | psql_su >/dev/null
 elif [[ $(psql_su -c "SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app'") == 1 ]]; then
-  # Live update: the old role still holds every grant, so rename it instead
-  # of creating an empty sham_app. The rename keeps the role OID, hence
+  # The pmis_app role still holds every grant, so keep it as sham_app
+  # instead of creating an empty sham_app. The role keeps its OID, hence
   # every grant and object owner, and migration 8853 then only adds the
-  # NOLOGIN pmis_app alias. The ALTER below resets the password (the
-  # rename alone would carry the old one over).
+  # NOLOGIN pmis_app role. The ALTER below resets the password (the
+  # ALTER alone would carry the old password over).
   printf 'ALTER ROLE pmis_app RENAME TO sham_app;\n' | psql_su >/dev/null
-  echo "Role pmis_app renamed to sham_app."
+  echo "Role sham_app is in place."
   printf 'ALTER ROLE sham_app WITH LOGIN PASSWORD %s;\n' "$(sql_lit "$DB_APP_PASSWORD")" | psql_su >/dev/null
 else
   printf 'CREATE ROLE sham_app LOGIN PASSWORD %s;\n' "$(sql_lit "$DB_APP_PASSWORD")" | psql_su >/dev/null
   echo "Role sham_app created."
 fi
 
-# 8853 creates the pmis_app NOLOGIN alias, but the pre-8853 migrations
-# already grant to pmis_app (0048 first, unguarded), so the old name must
-# resolve before any migration runs. The alias carries no password and
-# cannot log in; 8853 keeps it and 8856's assertions expect it.
+# Migration 0048 grants to pmis_app, so the pmis_app NOLOGIN role must
+# exist before any migration runs. The role carries no password and
+# cannot log in.
 if [[ $(psql_su -c "SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app'") != 1 ]]; then
   printf 'CREATE ROLE pmis_app NOLOGIN;\n' | psql_su >/dev/null
-  echo "Role pmis_app created (NOLOGIN alias for pre-8853 migrations)."
+  echo "Role pmis_app created (NOLOGIN)."
 fi
 
 DB_EXISTED=1
