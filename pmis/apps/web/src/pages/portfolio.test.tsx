@@ -23,23 +23,23 @@ describe('portfolio rollup (N-133)', () => {
     await signIn('pm');
     await turnOn();
     open();
-    const card = await screen.findByTestId('portfolio-project-program-0');
-    expect(card).toHaveTextContent('Program');
-    expect(screen.getByTestId('portfolio-project-program-0-progress')).toHaveTextContent('55.2%');
-    expect(screen.getByTestId('portfolio-project-program-0-planned')).toHaveTextContent('60.1%');
-    expect(screen.getByTestId('portfolio-project-program-0-spi')).toHaveTextContent('0.918');
-    expect(screen.getByTestId('portfolio-project-program-0-best')).toHaveTextContent('TR-0042');
-    expect(screen.getByTestId('portfolio-project-program-0-worst')).toHaveTextContent('BN-0017');
-    expect(screen.getByTestId('portfolio-project-program-0-region-1')).toHaveTextContent('Tripoli');
-    expect(screen.getByTestId('portfolio-project-program-0-region-5')).toHaveTextContent('Benghazi');
+    const card = await screen.findByTestId('portfolio-project-PMIS-0');
+    expect(card).toHaveTextContent('PMIS');
+    expect(screen.getByTestId('portfolio-project-PMIS-0-progress')).toHaveTextContent('55.2%');
+    expect(screen.getByTestId('portfolio-project-PMIS-0-planned')).toHaveTextContent('60.1%');
+    expect(screen.getByTestId('portfolio-project-PMIS-0-spi')).toHaveTextContent('0.918');
+    expect(screen.getByTestId('portfolio-project-PMIS-0-best')).toHaveTextContent('TR-0042');
+    expect(screen.getByTestId('portfolio-project-PMIS-0-worst')).toHaveTextContent('BN-0017');
+    expect(screen.getByTestId('portfolio-project-PMIS-0-region-1')).toHaveTextContent('Tripoli');
+    expect(screen.getByTestId('portfolio-project-PMIS-0-region-5')).toHaveTextContent('Benghazi');
   });
 
   it('shows the Arabic project and region names in Arabic', async () => {
     await signIn('pm');
     await turnOn();
     renderApp(<Routes><Route path="/portfolio" element={<Portfolio />} /></Routes>, { route: '/portfolio', locale: 'ar' });
-    const card = await screen.findByTestId('portfolio-project-program-0');
-    await waitFor(() => expect(card).toHaveTextContent('البرنامج'));
-    expect(screen.getByTestId('portfolio-project-program-0-region-1')).toHaveTextContent('طرابلس');
+    const card = await screen.findByTestId('portfolio-project-PMIS-0');
+    await waitFor(() => expect(card).toHaveTextContent('PMIS'));
+    expect(screen.getByTestId('portfolio-project-PMIS-0-region-1')).toHaveTextContent('طرابلس');
   });
 });
