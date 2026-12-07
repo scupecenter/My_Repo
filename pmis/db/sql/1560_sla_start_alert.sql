@@ -84,7 +84,7 @@ $$;
 CREATE OR REPLACE FUNCTION sla_start_alerts(p_now timestamptz DEFAULT now()) RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
-  cfg jsonb := coalesce(public.ui_features_json() #> '{sections,sla_alerts}', '{}'::jsonb);
+  cfg jsonb := coalesce(public.ui_features_seed() -> 'sla_alerts', '{}'::jsonb) || coalesce((SELECT value -> 'sections' -> 'sla_alerts' FROM public.settings WHERE key = 'ui.features'), '{}'::jsonb);
   pct integer := coalesce((cfg ->> 'start_after_pct')::integer, 50);
   n integer := 0; m integer := 0;
 BEGIN

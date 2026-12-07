@@ -13,7 +13,7 @@ SELECT set_config('app.region_ids', '*', true);
 CREATE OR REPLACE FUNCTION sla_missing_attachment_alerts(p_now timestamptz DEFAULT now()) RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
-  cfg jsonb := coalesce(public.ui_features_json() #> '{sections,sla_alerts}', '{}'::jsonb);
+  cfg jsonb := coalesce(public.ui_features_seed() -> 'sla_alerts', '{}'::jsonb) || coalesce((SELECT value -> 'sections' -> 'sla_alerts' FROM public.settings WHERE key = 'ui.features'), '{}'::jsonb);
   pct integer := coalesce((cfg ->> 'missing_after_pct')::integer, 80);
   old_regions text := coalesce(current_setting('app.region_ids', true), '');
   r record; miss text[]; n integer := 0; k integer;
