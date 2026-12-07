@@ -389,6 +389,7 @@ Planned for the end of the build, after the open work above is merged: multi-pro
 
 - 2026-12-04 (F3-151 fix, on #940): ui-features.test.ts listed the same section keys twice inside one toEqual object (merge artifact; identical values, different order). Removed the duplicate line; the expectation is unchanged.
 
+- 2026-12-04 (PR #2391, test(release): edge cases for release-notes.sh (stacked on #847); no migration; no contract change; no new strings): row added in the verification pass because the PR carried no HANDOVER line of its own.
 - 2026-12-04 (PR #847, feat(release): changelog fragments, VERSION, release notes script; no migration; no contract change; no new strings): row added in the verification pass because the PR carried no HANDOVER line of its own.
 - 2026-12-03 (DAY1-12): the unified Layout panel reaches the last two screens: Dashboard (the separate View menu removed; LayoutPanel carries the dashboard density and hint texts, storage unchanged) and Capacity (panel in the toolbar with the heat grid density, browser-only). LayoutPanel gained a generic Display source for non-table screens; unused dashView.* i18n keys removed.
 - 2026-12-04 (PR #1080, feat(web): one shared No access state for hidden dashboard data (displ; no migration; no contract change; en and ar strings): tests NoAccess.test.tsx ; row added in the verification pass because the PR carried no HANDOVER line of its own.
