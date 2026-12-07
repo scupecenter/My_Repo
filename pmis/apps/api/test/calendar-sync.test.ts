@@ -63,7 +63,7 @@ describe('calendar sync planning', () => {
     const t1 = task();
     const t2 = task({ id: '22222222-2222-2222-2222-222222222222', planned_date: '2026-12-12', updated_at: '2026-12-05T12:00:00.000Z' });
     const t3 = task({ id: '33333333-3333-3333-3333-333333333333', planned_date: null });
-    const plan = planPush([t1, t2, t3], [link(), link({ task_id: t2.id, external_event_id: 'ev-2', local_updated_at: '2026-12-05T12:00:00.000Z' }), link({ task_id: t3.id, external_event_id: 'ev-3' })]);
+    const plan = planPush([t1, t2, t3], [link({ task_id: t2.id, external_event_id: 'ev-2', local_updated_at: '2026-12-05T12:00:00.000Z' }), link({ task_id: t3.id, external_event_id: 'ev-3' })]);
     expect(plan.create.map((t) => t.id)).toEqual([t1.id]);
     expect(plan.update).toEqual([]);
     expect(plan.delete.map((l) => l.external_event_id)).toEqual(['ev-3']);
