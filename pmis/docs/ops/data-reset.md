@@ -518,6 +518,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | workflow_steps | Task step ledger. |
 | task_level_actors | Task level holders. |
 | task_level_voters | Task level votes. |
+| doc_pages | Collaborative doc pages (4258): Library content, they go with the documents part. |
+| doc_comments | Comments on a doc page (4258): they follow their page. |
+| doc_editors | Editor presence on a doc page (4258): they follow their page. |
 | task_checklist_items | Checklist items of a task; they go with their task (0887). |
 | time_entries | Timesheet minutes per person, task and day (migration 1452); they go with their task. |
 | timesheet_weeks | Submitted timesheet weeks (migration 1452); deleted with the sites part. |
