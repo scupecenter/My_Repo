@@ -280,7 +280,7 @@ describe('hybrid mode list', () => {
       'GET /reports/team-scope-mismatch', 'GET /reports/contractors-completeness', 'GET /reports/gecol-hlc-counts', 'GET /reports/contractor-performance',
       'GET /settings/contractor-performance', 'PUT /settings/contractor-performance', 'GET /settings/partial-credit', 'PUT /settings/partial-credit', 'GET /settings/alert-rules',
       'GET /settings/alert-rules/link-orphans', 'GET /settings/alert-rules/runs', 'GET /settings/alert-rules/:id/dry-run', 'GET /settings/alert-rules/:id/log',
-      'POST /settings/alert-rules', 'PUT /settings/alert-rules/:id', 'GET /settings/link-triggers', 'POST /settings/link-triggers', 'PUT /settings/link-triggers/:id',
+      'POST /settings/alert-rules', 'PUT /settings/alert-rules/:id', 'PUT /settings/alert-rules/action-settings', 'GET /settings/link-triggers', 'POST /settings/link-triggers', 'PUT /settings/link-triggers/:id',
       'POST /settings/link-triggers/:id/preview', 'GET /me/link-proposals', 'POST /link-proposals/:id/apply', 'POST /link-proposals/:id/dismiss', 'GET /me/profile', 'GET /me/sessions',
       'POST /me/sessions/revoke-others', 'POST /me/sessions/:id/revoke', 'PATCH /me/profile', 'GET /admin/document-search-index', 'PUT /admin/document-search-index/ocr-enabled', 'GET /me/push', 'GET /me/calendar-feed',
       'POST /me/calendar-feed', 'DELETE /me/calendar-feed', 'GET /me/calendar-feed/:file', 'POST /me/push/subscribe', 'POST /me/push/unsubscribe', 'GET /me/notification-prefs',
