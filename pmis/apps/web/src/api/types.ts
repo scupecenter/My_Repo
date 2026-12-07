@@ -312,4 +312,7 @@ export type StageTimesReport = S['StageTimesReport'];
 export type Whiteboard = S['Whiteboard'];
 export type WhiteboardNote = S['WhiteboardNote'];
 export type WhiteboardSettings = S['WhiteboardSettings'];
+export type WarehouseLots = S['WarehouseLots'];
+export type LotLevel = S['LotLevel'];
+export type StockMovementLot = S['StockMovementLot'];
 export type SiteCompare = S['SiteCompare'];
