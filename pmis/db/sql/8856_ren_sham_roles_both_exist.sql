@@ -3,11 +3,11 @@
 -- The fixed installer brings the login role to sham_app BEFORE the
 -- migrations run, so on a normal live update both roles never exist at
 -- this point and this migration is a no-op. It only fires on a database
--- where BOTH the earlier login role and sham_app already exist: the
--- earlier role still holding the live grants and sham_app empty (created
+-- where BOTH pmis_app and sham_app already exist: pmis_app still
+-- holding the live grants and sham_app empty (created
 -- by an earlier installer run, or by hand).
 --
--- Why the repair COPIES the earlier role's rights instead of just
+-- Why the repair COPIES pmis_app's rights instead of just
 -- dropping them: they do not all come from db/sql/app_grants.sql.
 -- Migrations also grant rights to the login role directly (e.g.
 -- migration 0069 grants EXECUTE on the app_ctx_* session-context
@@ -16,22 +16,22 @@
 -- unable to work (verified in dry run (c): SELECT FROM sites then fails
 -- with "permission denied for function app_ctx_rset"). So this
 -- migration, in order:
---   1. Copies every privilege the earlier login role holds to sham_app:
+--   1. Copies every privilege pmis_app holds to sham_app:
 --      tables / sequences / views, functions, schemas, types and column
 --      privileges (read from the ACLs with aclexplode, re-issued with
---      GRANT, WITH GRANT OPTION where the earlier role had it), plus its
+--      GRANT, WITH GRANT OPTION where pmis_app had it), plus its
 --      role memberships (except sham_app itself, which would be a
 --      self-grant).
---   2. REASSIGN OWNED moves every object the earlier role owns to
+--   2. REASSIGN OWNED moves every object pmis_app owns to
 --      sham_app (ownership follows the role, as in 8853 step 1).
---   3. DROP OWNED revokes every grant the earlier role still holds.
+--   3. DROP OWNED revokes every grant pmis_app still holds.
 --      sham_app keeps its copies from step 1, and the installer re-runs
 --      db/sql/app_grants.sql after the migrations, which grants
 --      everything to sham_app again.
---   4. The earlier name is left NOLOGIN as the backward-compatible alias
+--   4. pmis_app is left NOLOGIN as the backward-compatible alias
 --      that 8853 creates on the normal path.
---   5. The app direction of 8853 is kept (the earlier name granted TO
---      sham_app, so later grants to the earlier name flow to the login
+--   5. The app direction of 8853 is kept (pmis_app granted TO
+--      sham_app, so later grants to pmis_app flow to the login
 --      role; audit 1370). The OWNER roles keep the opposite direction in
 --      8853 (audit 1375); this migration only repairs the app role.
 --   6. The definer and identity-owner aliases get BYPASSRLS: the
@@ -44,10 +44,10 @@
 -- No RLS policy in this database names a role (policies are generated with
 -- USING expressions only, no TO role), and no ALTER DEFAULT PRIVILEGES
 -- names the login role, so no policy or default-privilege reference needs
--- moving. The assertions below fail the migration if the earlier login
--- name still owns anything, can still log in, or still appears in any
+-- moving. The assertions below fail the migration if pmis_app
+-- still owns anything, can still log in, or still appears in any
 -- ACL. On a fresh install / CI only sham_app exists: no-op. Idempotent: a
--- second run finds the earlier name already NOLOGIN with nothing owned or
+-- second run finds pmis_app already NOLOGIN with nothing owned or
 -- granted, and the GRANTs in step 1 find nothing to copy.
 
 DO $$
@@ -151,7 +151,7 @@ BEGIN
   EXECUTE 'REASSIGN OWNED BY pmis_app TO sham_app';
   -- 3. revoke what pmis_app itself still holds (sham_app keeps its copies).
   EXECUTE 'DROP OWNED BY pmis_app';
-  -- 4. the earlier name stays only as a NOLOGIN alias.
+  -- 4. pmis_app remains as a NOLOGIN alias.
   EXECUTE 'ALTER ROLE pmis_app NOLOGIN';
   -- 5. membership direction matches 8853's app direction (old -> new,
   -- so later grants to pmis_app flow to the login role sham_app).
@@ -182,7 +182,7 @@ BEGIN
   END IF;
 END $$;
 
--- The earlier name must never be a login role again, must own nothing,
+-- pmis_app must never be a login role again, must own nothing,
 -- and must appear in no ACL (every right it held now lives on sham_app).
 DO $$
 DECLARE
