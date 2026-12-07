@@ -76,14 +76,14 @@ ok(await p2.inputValue('#in-S') === '1500' && await p2.inputValue('#in-C') === '
 await p2.close();
 
 console.log('JSON save/load');
-await page.fill('#h-org', 'Aljeel IT'); await page.fill('#h-scen', 'Test A');
+await page.fill('#h-org', 'Sham IT'); await page.fill('#h-scen', 'Test A');
 const saved = await page.evaluate(() => JSON.stringify(window.exportScenario()));
 const sj = JSON.parse(saved);
-ok(sj.tool === 'gsdn-pmis-sizing' && sj.version === 1 && sj.inputs.S === 1500 && sj.header.org === 'Aljeel IT', 'exported JSON has tool, version, inputs, header');
+ok(sj.tool === 'gsdn-pmis-sizing' && sj.version === 1 && sj.inputs.S === 1500 && sj.header.org === 'Sham IT', 'exported JSON has tool, version, inputs, header');
 await page.evaluate(() => window.importScenarioText(JSON.stringify({ tool: 'gsdn-pmis-sizing', version: 1, inputs: { S: 10 } })));
 ok(await page.inputValue('#in-S') === '10', 'import changes state');
 const good = await page.evaluate(t => window.importScenarioText(t), saved);
-ok(good && await page.inputValue('#in-S') === '1500' && await page.inputValue('#in-C') === '150' && await page.inputValue('#h-org') === 'Aljeel IT', 'JSON round-trip restores inputs and header');
+ok(good && await page.inputValue('#in-S') === '1500' && await page.inputValue('#in-C') === '150' && await page.inputValue('#h-org') === 'Sham IT', 'JSON round-trip restores inputs and header');
 const rej = await page.evaluate(() => [
   'not json', '[]', '{}',
   JSON.stringify({ tool: 'gsdn-pmis-sizing', version: 2, inputs: {} }),
@@ -113,7 +113,7 @@ console.log('screenshots');
 await page.evaluate(() => { localStorage.clear(); });
 await page.goto(URL0, { waitUntil: 'domcontentloaded' });
 await page.emulateMedia({ colorScheme: 'light' });
-await page.fill('#h-org', 'Aljeel IT'); await page.fill('#h-by', 'IT Planning'); await page.fill('#h-scen', 'Full');
+await page.fill('#h-org', 'Sham IT'); await page.fill('#h-by', 'IT Planning'); await page.fill('#h-scen', 'Full');
 await page.click('#bScen');
 await page.screenshot({ path: path.join(dir, 'screenshot-ar.png'), fullPage: true });
 await page.emulateMedia({ colorScheme: 'dark' });
