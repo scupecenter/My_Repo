@@ -41,7 +41,7 @@ const refuse = async (text: string, params?: unknown[]): Promise<void> => {
 describe('scheduler registry (1097)', () => {
   it('seeds the nine named ticks, default ON, and job_enabled reads the switch', async () => {
     const r = await db.query(`SELECT code FROM job_registry ORDER BY code`);
-    expect(r.rows.map((x) => x.code)).toEqual(expect.arrayContaining(['notification_policy', 'daily_digest', 'weekly_digest', 'sla_escalation', 'module_no_grants', 'expiry_radar', 'template_change_notice', 'approval_digest', 'contractor_alerts']));
+    expect(r.rows.map((x) => x.code)).toEqual(expect.arrayContaining(['notification_policy', 'daily_digest', 'weekly_digest', 'sla_escalation', 'module_no_grants', 'expiry_radar', 'template_change_notice', 'approval_digest', 'contractor_alerts', 'alert_rules', 'link_triggers', 'calendar_year_reset', 'dashboard_snapshot']));
     await db.query('BEGIN');
     await db.query(`UPDATE job_registry SET is_active = false WHERE code = 'daily_digest'`);
     expect((await db.query(`SELECT job_enabled('daily_digest') AS on`)).rows[0].on).toBe(false);
