@@ -2,10 +2,10 @@
 --
 -- What this migration does, in order:
 --   1. Ensures the five live roles are sham_app, sham_definer,
---      sham_migrator, sham_reset_owner and sham_identity_owner. A rename
---      keeps the role's OID, so every grant, every object owner and every
---      RLS policy that names the role keeps working unchanged, and the
---      login role's password is carried over to sham_app.
+--      sham_migrator, sham_reset_owner and sham_identity_owner, each
+--      keeping its OID, so every grant, every object owner and every RLS
+--      policy that names the role keeps working unchanged, and the login
+--      role's password is carried over to sham_app.
 --   2. Re-creates the five earlier names as NOLOGIN roles. The membership
 --      direction differs by role family, because the two families use the
 --      earlier name in opposite ways (audit 1370 + audit 1375):
@@ -203,6 +203,6 @@ BEGIN
       OR coalesce(p.proargdefaults::text, '') LIKE '%pmis_reset_owner%'
       OR coalesce(p.proargdefaults::text, '') LIKE '%pmis_identity_owner%');
   IF bad IS NOT NULL THEN
-    RAISE EXCEPTION 'ren-sham-roles: function(s) still mention an old pmis_* role name: %', bad;
+    RAISE EXCEPTION 'ren-sham-roles: function(s) still name an earlier role: %', bad;
   END IF;
 END $$;

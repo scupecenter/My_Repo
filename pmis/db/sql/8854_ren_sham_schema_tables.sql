@@ -129,6 +129,6 @@ DO $$ BEGIN
                  OR coalesce(p.proargdefaults::text, '') ~ '\ypmis_context_keys\y'
                  OR coalesce(p.proargdefaults::text, '') ~ '\ypmis_value\y'
                  OR coalesce(p.proargdefaults::text, '') ~ '\ymi_pmis_row\y')) THEN
-    RAISE EXCEPTION 'a public function still mentions pmis_context_keys, pmis_value or mi_pmis_row after the 6c renames';
+    RAISE EXCEPTION 'a public function still names an earlier table, column or function after stage 6c';
   END IF;
 END $$;
