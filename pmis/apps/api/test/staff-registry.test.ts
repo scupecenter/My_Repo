@@ -447,7 +447,7 @@ describe('deactivate, reactivate, bulk and TPL-STAFF import (9103)', () => {
     expect(tpl.status).toBe(200);
     expect(String(tpl.headers['content-disposition'])).toContain('TPL-STAFF.xlsx');
     const wb = new ExcelJS.Workbook();
-    await wb.xlsx.load(tpl.body as unknown as Buffer);
+    await wb.xlsx.load(tpl.body as unknown as ExcelJS.Buffer);
     const data = wb.getWorksheet('Data')!;
     expect(data.getRow(1).getCell(1).value).toBe('employee_id');
     expect(data.getCell(2, 1).protection?.locked).toBe(false);
