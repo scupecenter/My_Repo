@@ -277,9 +277,9 @@ DECLARE def text;
 BEGIN
   def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
   IF position('''wiki_page_versions''' IN def) = 0 THEN
-    IF position('''team_scope_checks'', ''comment_mentions'', ''wiki_pages'', ' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_core: the wiki_pages anchor was not found'; END IF;
-    def := replace(def, '''team_scope_checks'', ''comment_mentions'', ''wiki_pages'', ',
-      '''team_scope_checks'', ''comment_mentions'', ''wiki_pages'', ''wiki_page_versions'', ''wiki_page_sites'', ');
+    IF position('''team_scope_checks'', ''comment_mentions'', ' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_core: the cascaded anchor was not found'; END IF;
+    def := replace(def, '''team_scope_checks'', ''comment_mentions'', ',
+      '''team_scope_checks'', ''comment_mentions'', ''wiki_page_versions'', ''wiki_page_sites'', ');
     EXECUTE def;
   END IF;
 END $$;
