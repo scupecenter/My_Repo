@@ -1,5 +1,5 @@
 /**
- * Environment variables with a fallback: `SHAM_X` is read first, then `PMIS_X`.
+ * Reads an environment variable by trying two names in order; returns the first non-empty value, or undefined.
  */
 export function readEnvWithFallback(
   newName: string,

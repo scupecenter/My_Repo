@@ -81,7 +81,7 @@ describe('session context helper (app_begin, migration 0069)', () => {
     expect(loadConfig({ ...env, SHAM_CONTEXT_KEY: TEST_CONTEXT_KEY }).contextKey).toBe(TEST_CONTEXT_KEY);
   });
 
-  it('still accepts PMIS_CONTEXT_KEY when SHAM_CONTEXT_KEY is unset', () => {
+  it('reads the context key from the environment, with the primary name taking precedence', () => {
     const env = { NODE_ENV: 'test', DATABASE_URL: 'postgresql://x', LOG_HMAC_KEY: '0123456789abcdef0123', TOTP_ENC_KEY: 'a'.repeat(64), FILE_ENC_KEY: 'b'.repeat(64) };
     expect(loadConfig({ ...env, PMIS_CONTEXT_KEY: TEST_CONTEXT_KEY }).contextKey).toBe(TEST_CONTEXT_KEY);
     expect(loadConfig({ ...env, SHAM_CONTEXT_KEY: TEST_CONTEXT_KEY, PMIS_CONTEXT_KEY: 'a'.repeat(64) }).contextKey).toBe(TEST_CONTEXT_KEY);

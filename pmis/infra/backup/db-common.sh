@@ -22,7 +22,6 @@ DB_BACKUP_STANZA=${DB_BACKUP_STANZA:-gsdn-pmis}
 DB_BACKUP_REPOS=${DB_BACKUP_REPOS:-1}              # repositories that get a full backup every night
 DB_BACKUP_WEEKLY_REPO=${DB_BACKUP_WEEKLY_REPO:-}   # optional: weekly full copy (8 kept)
 DB_BACKUP_MONTHLY_REPO=${DB_BACKUP_MONTHLY_REPO:-} # optional: monthly full copy (12 kept)
-# SHAM_DB_* first; PMIS_DB_* is also read when the SHAM_DB_* value is unset.
 SHAM_DB_PORT=${SHAM_DB_PORT:-${PMIS_DB_PORT:-5432}}
 SHAM_DB_NAME=${SHAM_DB_NAME:-${PMIS_DB_NAME:-pmis}}
 DB_LIVE_PGDATA=${DB_LIVE_PGDATA:-/var/lib/postgresql/16/main}

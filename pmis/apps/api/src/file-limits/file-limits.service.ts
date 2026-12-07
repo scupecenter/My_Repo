@@ -24,7 +24,6 @@ const REFRESH_MS = 30_000;
 
 /** The values the server reads from the environment, shown read-only (a change needs the installer and a restart). Only numbers, never a secret. */
 function environment(): { key: string; value: number; source: 'env' | 'default' }[] {
-  // SHAM_IMPORT_* first; PMIS_IMPORT_* is also read when the SHAM_IMPORT_* value is unset.
   const num = (newName: string, oldName: string, fallback: number): { value: number; source: 'env' | 'default' } => {
     const raw = readEnvWithFallback(newName, oldName);
     const v = raw === undefined ? NaN : Number(raw);

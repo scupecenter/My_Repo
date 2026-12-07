@@ -35,7 +35,7 @@ export type OpsLimitKey = keyof typeof OPS_LIMIT_DEFAULTS;
 
 let current: Partial<Record<OpsLimitKey, number>> = {};
 
-/** The installer and tests may still set SHAM_IMPORT_MAX_ROWS (PMIS_IMPORT_MAX_ROWS is also read when SHAM_IMPORT_MAX_ROWS is unset); it is the default for import.max_rows until an admin saves a value. */
+/** The installer and tests may still set SHAM_IMPORT_MAX_ROWS; it is the default for import.max_rows until an admin saves a value. */
 function defaultFor(key: OpsLimitKey): number {
   if (key === 'import.max_rows') {
     const raw = readEnvWithFallback('SHAM_IMPORT_MAX_ROWS', 'PMIS_IMPORT_MAX_ROWS');

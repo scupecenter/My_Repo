@@ -13,8 +13,7 @@ async function readStdin(): Promise<string> {
 /**
  * `node dist/cli.js hash-password`: reads one password from stdin (one trailing newline is dropped) and prints its argon2id
  * PHC hash. The installer feeds it to idm_bootstrap_admin. A weak password exits 1 with the rules it broke. Context-dependent
- * rules (email, employee ID, phone) can be given as environment variables SHAM_EMAIL, SHAM_EMPLOYEE_ID, SHAM_PHONE
- * (PMIS_EMAIL, PMIS_EMPLOYEE_ID, PMIS_PHONE are also read when the SHAM_* value is unset).
+ * rules (email, employee ID, phone) can be given as environment variables SHAM_EMAIL, SHAM_EMPLOYEE_ID, SHAM_PHONE.
  */
 /**
  * `node dist/cli.js enrol-code <user-uuid>`: makes a one-time two-factor enrolment code for that user and prints "CODE HASH" on one line

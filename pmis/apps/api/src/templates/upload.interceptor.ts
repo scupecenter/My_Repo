@@ -21,7 +21,6 @@ const envInt = (newName: string, oldName: string, fallback: number): number => {
   const v = raw === undefined ? NaN : Number(raw);
   return Number.isFinite(v) && v > 0 ? Math.floor(v) : fallback;
 };
-// SHAM_IMPORT_MAX_BYTES first; PMIS_IMPORT_MAX_BYTES is also read when SHAM_IMPORT_MAX_BYTES is unset.
 export const importMaxBytes = (): number => envInt('SHAM_IMPORT_MAX_BYTES', 'PMIS_IMPORT_MAX_BYTES', 5 * 1024 * 1024);
 /** Setting import.max_rows (Settings > Security > Limits); SHAM_IMPORT_MAX_ROWS is only its default. */
 export const importMaxRows = (): number => limit('import.max_rows');
