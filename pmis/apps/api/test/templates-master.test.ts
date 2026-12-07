@@ -149,7 +149,7 @@ describe('download', () => {
     expect(cell('Identification / Site Name')).toBe(`Site ${m.siteCode}`);
     expect(cell('Identification / Region')).toBe('Region 1');
     expect(cell('Project Phase')).toBe('Phase 1');
-    expect(cell('CW SOW / Grid power Power')).toBe('N/A');
+    expect(cell('CW SOW / Grid power')).toBe('N/A');
     expect(cell(M.b4Act)).toEqual(day('2026-02-02'));
     expect(cell(M.b4Aat)).toBe('Eng One');
     expect(cell(M.calc)).toEqual(day('2026-03-03'));

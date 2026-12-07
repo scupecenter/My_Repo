@@ -143,7 +143,7 @@ In the grid the columns are grouped as in Master row 1. "Task" names the task (c
 | X | Project Phase | list:ProjectPhases | mandatory (DQ06) |
 | Y | Delivery Batch | list:DeliveryBatches | mandatory |
 | Z | Delivery Scenario | list:DeliveryScenario | mandatory; drives scenario rules (`rules.md` §4) |
-| AA:AD | Tower Erection, Site Adaption, Grid power Power, Optical fiber | list:YesNA | mandatory; AW is blank while any of AA:AF is blank (Master AW) |
+| AA:AD | Tower Erection, Site Adaption, Grid power, Optical fiber | list:YesNA | mandatory; AW is blank while any of AA:AF is blank (Master AW) |
 | AE:AF | TE Full Scope, IP Router Only | list:YesNA | mandatory |
 | AG | CW Delivery Model | list:DeliveryModel (In-House / Outsourced) | mandatory; In-House makes PR Status N/A (Master AH) |
 
@@ -280,7 +280,7 @@ Pattern for counts (D67): Scope = Done + Pending (its turn has come, including u
 | | A-1 and A-3 within Max % | SLA sheet D10, E10 |
 | | Leases expiring / expired | Dashboard rows 25–26 |
 | | Project Status activities 1 and 2 (Actual %, Planned %, SPI) | Project Status rows 18–19; D65 |
-| CW | PRE-CW Completion, CW Completion, CW PAC, Grid power Power, Optical fiber, Site RFI: Scope / Done / Pending / Not Due / % | Dashboard rows 71–81 (CW block). Site Release is shown as the entry count (Q38) |
+| CW | PRE-CW Completion, CW Completion, CW PAC, Grid power, Optical fiber, Site RFI: Scope / Done / Pending / Not Due / % | Dashboard rows 71–81 (CW block). Site Release is shown as the entry count (Q38) |
 | | CW checkpoint (17 steps, RF Survey → Site RFI) | Dashboard row 96 (D67) |
 | | SLA within Max % and over Max for B-, C-, RFI and E2E-B steps | SLA sheet rows 10–11; `dashboard-kpis.md` SC-06 |
 | | CW sites released without PO / WO; PR → PO over B-2 Max; Grid power open over C-2 Max; Fiber open over C-4 Max; Fiber status conflicts; CW PAC dated with open conditions | Dashboard rows 29–37, 49 |

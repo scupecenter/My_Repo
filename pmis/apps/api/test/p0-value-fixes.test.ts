@@ -51,7 +51,7 @@ describe('Site Master BW Grid power Status: the workbook formula over the Grid p
     expect(v.get(done.code)!['75']).toBe('Done');
     expect(v.get(noPower.code)!['75']).toBe('Pending');
     expect(v.get(noRecord.code)!['75']).toBe('Pending');
-    // Grid power Power and Optical fiber stay apart: the Grid power record says nothing about BX
+    // Grid power and Optical fiber stay apart: the Grid power record says nothing about BX
     await db.query(`UPDATE sites SET scope_optical_fiber = 'yes' WHERE id = $1`, [done.id]);
     expect((await rowValues(a.api, [done.code])).get(done.code)!['76']).toBe('Pending');
     // a user without the Grid power register view sees no value

@@ -91,6 +91,8 @@ BEGIN
         v := regexp_replace(v, 'scope_hlc_fiber', 'scope_optical_fiber', 'g');
         v := regexp_replace(v, 'gecol_power', 'grid_power', 'g');
         v := regexp_replace(v, 'hlc_fiber', 'optical_fiber', 'g');
+        v := regexp_replace(v, 'GECOL Power(?![-A-Za-z0-9])', 'Grid power', 'g');
+        v := regexp_replace(v, 'HLC Fiber', 'Optical fiber', 'g');
         v := regexp_replace(v, 'GECOL power', 'Grid power', 'g');
         v := regexp_replace(v, 'HLC fiber', 'Optical fiber', 'g');
         v := regexp_replace(v, 'GECOL ?/ ?HLC', 'Grid power / Optical fiber', 'g');
@@ -129,6 +131,8 @@ BEGIN
         v := regexp_replace(v, 'scope_hlc_fiber', 'scope_optical_fiber', 'g');
         v := regexp_replace(v, 'gecol_power', 'grid_power', 'g');
         v := regexp_replace(v, 'hlc_fiber', 'optical_fiber', 'g');
+        v := regexp_replace(v, 'GECOL Power(?![-A-Za-z0-9])', 'Grid power', 'g');
+        v := regexp_replace(v, 'HLC Fiber', 'Optical fiber', 'g');
         v := regexp_replace(v, 'GECOL power', 'Grid power', 'g');
         v := regexp_replace(v, 'HLC fiber', 'Optical fiber', 'g');
         v := regexp_replace(v, 'GECOL ?/ ?HLC', 'Grid power / Optical fiber', 'g');

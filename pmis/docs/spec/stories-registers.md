@@ -6,7 +6,7 @@ Status (checked against main 2026-12-04): a requirements or decisions record (ru
 Each register is a separate module with its own menu (owner-answers-2026-11-04.md). Every create or change in a register goes through the stage's Matrix levels (WF-01). Its fields are those of the Master sheet named under it. One short section per register.
 
 ## RG-GEC Grid power (D21, D50; Master AC, BW)
-- **Given** a site with AC Grid power Power = Yes
+- **Given** a site with AC Grid power = Yes
   **When** a Grid power row is created
   **Then** the following are entered: PR Date (from PR-PO, Scope = Grid power), Installation Finish and Power-On Date.
   **And** Status is calculated:

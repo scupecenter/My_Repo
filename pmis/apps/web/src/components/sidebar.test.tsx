@@ -283,10 +283,10 @@ describe('Sidebar tree (N1-N12)', () => {
     }
   });
 
-  it('names the renamed registers in English: Grid power Power, Quality Control, RF & Design', async () => {
+  it('names the renamed registers in English: Grid power, Quality Control, RF & Design', async () => {
     app();
     await screen.findByTestId('nav-sites');
-    expect(screen.getByTestId('nav-grid_power')).toHaveTextContent('Grid power Power');
+    expect(screen.getByTestId('nav-grid_power')).toHaveTextContent('Grid power');
     expect(screen.getByTestId('nav-quality')).toHaveTextContent('Quality Control');
     expect(screen.getByTestId('nav-rf_design')).toHaveTextContent('RF & Design');
   });

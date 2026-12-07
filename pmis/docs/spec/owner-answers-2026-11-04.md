@@ -88,7 +88,7 @@ Status (checked against main 2026-12-04): a requirements or decisions record (ru
 
 **Role list mismatch.** Setting StaffRole (15 values, for example "Team Lead (Grid power)", "Team Lead (Fiber)", "CW Engineer") does not match the 6 main roles and 9 sub-roles in owner-answers-2026-11-04.md.
 
-**Proposed default / question:** Workspace uses the owner-answers-2026-11-04.md roles. Import maps the Master values (Team Lead (CW) → CW Team Lead, CW Engineer / Site Engineer → Site Engineers (CW), Team Lead (Grid power) → Grid power Power Team, and so on). The mapping table is editable and approved by the owner.
+**Proposed default / question:** Workspace uses the owner-answers-2026-11-04.md roles. Import maps the Master values (Team Lead (CW) → CW Team Lead, CW Engineer / Site Engineer → Site Engineers (CW), Team Lead (Grid power) → Grid power Team, and so on). The mapping table is editable and approved by the owner.
 
 **Answer:** المقترح: اعتماد أكواد أدوار Workspace المستقرة، مع جدول تحويل قابل للتحرير والمراجعة لقيم Master. لا تُمنح صلاحيات فعلية لمجرد تطابق المسمى الوظيفي المستورد؛ يراجع المسؤول الدور والمنطقة والنطاق. لا يُحوَّل Site Engineer العام إلى CW تلقائيًا إن لم يُعرف تخصصه؛ القيم الملتبسة تظهر كاستثناءات استيراد. تبقى وظائف الشبكة الكهربائية وFiber ممثلة دون فقدها في التحويل.
 

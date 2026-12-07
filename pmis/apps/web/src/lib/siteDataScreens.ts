@@ -22,7 +22,7 @@ export interface SiteDataScreen {
 export const REGISTER_SCREENS: { key: string; name: string; site: boolean; why?: string }[] = [
   { key: 'procurement', name: 'Procurement (PR / PO / WO)', site: true },
   { key: 'contractors', name: 'Contractors', site: false, why: 'companies, teams and contracts have no site' },
-  { key: 'grid_power', name: 'Grid power Power', site: true },
+  { key: 'grid_power', name: 'Grid power', site: true },
   { key: 'optical_fiber', name: 'Optical fiber', site: true },
   { key: 'permits_hse', name: 'Permits & HSE', site: true },
   { key: 'lessons_learned', name: 'Lessons Learned', site: true },

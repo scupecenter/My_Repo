@@ -127,7 +127,7 @@ describe('GET /matrix', () => {
   it('shows the four registers of migration 0019 with the defaults of Q56 and Q90 (migration 0035): entry cells for Procurement, Grid power and Optical fiber, L2 = the Team Lead', async () => {
     const { api } = await adminApi(app, db);
     const m = (await getMatrix(api)).body as MatrixBody;
-    for (const [code, role] of [['procurement', 'Project Procurement Team'], ['procurement_optical_fiber', 'Optical fiber Fiber Team'], ['grid_power', 'Grid power Power Team'], ['optical_fiber', 'Optical fiber Fiber Team']] as const) {
+    for (const [code, role] of [['procurement', 'Project Procurement Team'], ['procurement_optical_fiber', 'Optical fiber Team'], ['grid_power', 'Grid power Team'], ['optical_fiber', 'Optical fiber Team']] as const) {
       expect(cellOf(m, code, 1).assignees.map((a) => a.label), code).toEqual([role]);
       expect(cellOf(m, code, 2), code).toBeUndefined(); // no middle cell: they were never on three levels
       expect(cellOf(m, code, 3).assignees.map((a) => a.label), code).toEqual(['CW Team Lead']); // Q90

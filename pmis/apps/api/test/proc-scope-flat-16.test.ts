@@ -30,7 +30,7 @@ describe('procurement scope flat list (0173)', () => {
     const label = (code: string) => v.rows.find((r: { code: string }) => r.code === code)?.label_en;
     expect(label('CW')).toBe('Full Civil Work');
     expect(label('GRID_POWER')).toBe('Power (Grid power)');
-    expect(label('OPTICAL_FIBER')).toBe('Optical fiber Fiber');
+    expect(label('OPTICAL_FIBER')).toBe('Optical fiber');
     expect(label('Grounding')).toBe('Grounding');
   });
 

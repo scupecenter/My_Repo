@@ -153,7 +153,7 @@ Register list (W2):
 |---|---|---|---|---|---|
 | Procurement (PR / PO / WO) | /registers/procurement | done | done | done (Order Status) | done |
 | Contractors | /registers/contractors | done | done | done (Status of the company; Contract Status and Team Status on demand) | not applicable: companies, teams and contracts have no site |
-| Grid power Power | /registers/grid_power | done | done | done (approval state; its status field if the catalogue has one) | done |
+| Grid power | /registers/grid_power | done | done | done (approval state; its status field if the catalogue has one) | done |
 | Optical fiber | /registers/optical_fiber | done | done | done (Fiber Status) | done |
 | Permits & HSE | /registers/permits_hse | done | done | done (Status) | done |
 | Warehouse | /registers/warehouse | done | done | done (Transaction Status) | not applicable: stock movements are not site records (`site_scoped` false) |
@@ -251,7 +251,7 @@ Menu items (sidebar). As a System Admin every entry works with the real API. The
 |--------|-------|-------|--------|
 | My Work, Inbox, Approvals, Workload, Status updates, Dashboard, Messages, Absence & cover | works | | |
 | Site Master and its six menus (Design & Acquisition, SOW, CW, TE, HOTO, O&M) | works | | |
-| Registers & Logs: Dismantle, Procurement, Grid power Power, Optical fiber, Permits & HSE, Warehouse, Quality Control, Issue Log, Risk Register, Change Control Log, Readiness & Handover, As-Built, Meetings, RF & Design, Acquisition, Contractors, Car Dispatcher, Financial Advances, Contractor reports | works | | Contractor reports: this PR (its team / scope table could hang) |
+| Registers & Logs: Dismantle, Procurement, Grid power, Optical fiber, Permits & HSE, Warehouse, Quality Control, Issue Log, Risk Register, Change Control Log, Readiness & Handover, As-Built, Meetings, RF & Design, Acquisition, Contractors, Car Dispatcher, Financial Advances, Contractor reports | works | | Contractor reports: this PR (its team / scope table could hang) |
 | Data entry > Templates | works | | |
 | Administration: Users & Roles (users, assignments, roles, permission profiles, groups, delegation, Responsibility Matrix), Online now, Announcements, Settings | works | | |
 | Logs: Audit Log, Field changes, Security log, System Log, Online sessions, Security alerts, Job runs, Deployments, Monthly activity report, Integrity checks, Mail delivery | works | | |

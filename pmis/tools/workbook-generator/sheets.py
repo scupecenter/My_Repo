@@ -203,7 +203,7 @@ CW_STEPS = [
     step("CW Start", v("BL"), v("AZ"), CW),
     step("CW Completion", v("BP"), v("BL"), CW),
     step("CW PAC", v("BV"), v("BP"), CW),
-    step("Grid power Power", '(Master_BW="Done")', PRED38, '(Master_AC="Yes")'),
+    step("Grid power", '(Master_BW="Done")', PRED38, '(Master_AC="Yes")'),
     step("Optical fiber", '(Master_BX="Done")', PRED38, '(Master_AD="Yes")'),
     step("Site RFI", v("BZ"), v("BQ"), RFI),
 ]
@@ -239,7 +239,7 @@ POST_STEPS = [
 ]
 PROG_CW = [("Site Release", v("V"), "1", "1"), ("PRE-CW Completion", v("AW"), v("W"), "1"),
            ("CW Completion", v("BP"), v("AX"), CW), ("CW PAC", v("BV"), v("BP"), CW),
-           ("Grid power Power", '(Master_BW="Done")', PRED38, '(Master_AC="Yes")'),
+           ("Grid power", '(Master_BW="Done")', PRED38, '(Master_AC="Yes")'),
            ("Optical fiber", '(Master_BX="Done")', PRED38, '(Master_AD="Yes")'), ("Site RFI", v("BZ"), v("BQ"), RFI)]
 PROG_TE = [("TE Completion", v("CU"), v("CA"), TE), ("On-Air", v("DP"), v("CV"), TE),
            ("TE PAC", v("EL"), v("DQ"), TE), ("KPI Acceptance", v("ES"), v("EM"), TE),

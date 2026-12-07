@@ -92,7 +92,7 @@ Sources:
 | S RF Survey Date | `rf_survey_date` | left empty; an invalid or future date refuses the row |
 | X Project Phase, Y Delivery Batch | `project_phase`, `delivery_batch` | left empty |
 | Z Delivery Scenario | `delivery_scenario` (list DeliveryScenario) | **refused**: required, or not in the list |
-| AA Tower Erection, AB Site Adaption, AC Grid power Power, AD Optical fiber, AE Full Scope, AF IP Router Only | the six scope flags (Yes, No / N/A, blank) | blank is N/A; another value refuses the row; a Hot or Cold Swap with a scope flag Yes is a scenario conflict |
+| AA Tower Erection, AB Site Adaption, AC Grid power, AD Optical fiber, AE Full Scope, AF IP Router Only | the six scope flags (Yes, No / N/A, blank) | blank is N/A; another value refuses the row; a Hot or Cold Swap with a scope flag Yes is a scenario conflict |
 | AG CW Delivery Model | `cw_delivery_model` | left empty |
 | FZ Overall Status | Cancelled only: the site is created, then cancelled (Q466) | any other status is not read (it follows the work) |
 

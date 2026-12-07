@@ -318,7 +318,7 @@ flowchart TB
       <tbody>
         <tr><td>A · التصميم والاستحواذ</td><td>1 · حتى Site Release</td><td>RF &amp; Design / Acquisition Team Lead</td></tr>
         <tr><td>B · الأعمال المدنية</td><td>2 و 3 · حتى CW Completion، ثم CW PAC ضمن RFI و CW FAC ضمن الإغلاق</td><td>CW Team Lead</td></tr>
-        <tr><td>C · الكهرباء والفايبر</td><td>ضمن 4 · تبدأ من CW PR / WO (قرار D38)، وللموقع بلا نطاق CW من Site Release</td><td>CW Team Lead (Grid power Power Team · Optical fiber Team)</td></tr>
+        <tr><td>C · الكهرباء والفايبر</td><td>ضمن 4 · تبدأ من CW PR / WO (قرار D38)، وللموقع بلا نطاق CW من Site Release</td><td>CW Team Lead (Grid power Team · Optical fiber Team)</td></tr>
         <tr><td>D · TE</td><td>5 و 6 و 7 و 9 · من TE Installation Readiness حتى HOTO، ثم TE FAC ضمن الإغلاق</td><td>TE Team Lead</td></tr>
         <tr><td>E · الفك</td><td>مسار موازٍ عند الطلب: Site CW RFD و Site TE RFD حتى CW RN و TE RN</td><td>CW Team Lead (CW) · TE Team Lead (TE)</td></tr>
         <tr><td>F · التحسين</td><td>8 · لكل Cluster</td><td>RF &amp; Design / Acquisition Team Lead</td></tr>
@@ -372,8 +372,8 @@ flowchart TB
         <tr><td class="mono">MS3</td><td><b>CW Completion</b></td><td><span class="mono">BP</span></td><td>محسوب</td><td>—</td><td></td></tr>
         <tr><td colspan="6"><b>المرحلة 4 · RFI</b> · البوابة RFI Readiness · CW Team Lead</td></tr>
         <tr><td class="mono">B13</td><td>CW PAC</td><td>Snags Found · Snags Cleared · CW As-Built Submitted · CW PAC Actual <span class="mono">BR:BV</span></td><td>Master · Quality Inspections (لا Snag Major / Critical مفتوح)</td><td class="mono">B-13 · 1–3</td><td>بلا نطاق CW</td></tr>
-        <tr><td class="mono">C1</td><td>طلب الشبكة الكهربائية</td><td>Grid power PR</td><td>PR-PO (Scope = الشبكة الكهربائية)</td><td>رابط B02 · 0–1 من CW PR / WO</td><td>Grid power Power ≠ Yes</td></tr>
-        <tr><td class="mono">C2</td><td>توصيل الكهرباء</td><td>Installation Finish · Power-On Date · Grid power Status <span class="mono">BW</span></td><td>الشبكة الكهربائية</td><td class="mono">C-2 · 7–10</td><td>Grid power Power ≠ Yes</td></tr>
+        <tr><td class="mono">C1</td><td>طلب الشبكة الكهربائية</td><td>Grid power PR</td><td>PR-PO (Scope = الشبكة الكهربائية)</td><td>رابط B02 · 0–1 من CW PR / WO</td><td>Grid power ≠ Yes</td></tr>
+        <tr><td class="mono">C2</td><td>توصيل الكهرباء</td><td>Installation Finish · Power-On Date · Grid power Status <span class="mono">BW</span></td><td>الشبكة الكهربائية</td><td class="mono">C-2 · 7–10</td><td>Grid power ≠ Yes</td></tr>
         <tr><td class="mono">C3</td><td>طلب الألياف الضوئية</td><td>Optical fiber Request Date</td><td>الألياف الضوئية</td><td>رابط B03 · 0–1 من CW PR / WO</td><td>Optical fiber ≠ Yes</td></tr>
         <tr><td class="mono">C4</td><td>توصيل الفايبر</td><td>Installation Date · TX Link Tested Date · Optical fiber Status <span class="mono">BX</span></td><td>الألياف الضوئية</td><td class="mono">C-4 · 7–10</td><td>Optical fiber ≠ Yes</td></tr>
         <tr><td class="mono">MS4</td><td><b>Site RFI</b></td><td><span class="mono">BZ</span></td><td>محسوب</td><td class="mono">RFI · 1 (من RFI Readiness)</td><td>Hot / Cold Swap، أو بلا CW ولا الشبكة الكهربائية ولا الألياف الضوئية</td></tr>
@@ -1242,7 +1242,7 @@ flowchart LR
       <tbody>
         <tr><td><b>Project Manager</b></td><td>—</td><td>اعتماد النطاق والدفعة، والخطة (Baseline)، والتغييرات (Change Control)، والمخاطر، و Final Closure</td></tr>
         <tr><td><b>RF &amp; Design / Acquisition Team Lead</b></td><td>RF Engineer · Acquisition Team</td><td>المرحلة 1 حتى Site Release · RF &amp; Design · Acquisition · المرحلة 8 Cluster Optimization و KPI Acceptance</td></tr>
-        <tr><td><b>CW Team Lead</b></td><td>Site Engineers · Power Engineer · Grid power Power Team · Optical fiber Team</td><td>المراحل 2 و 3 و 4 حتى Site RFI · الشبكة الكهربائية · الألياف الضوئية · تصاريح CW · CW FAC · فك CW</td></tr>
+        <tr><td><b>CW Team Lead</b></td><td>Site Engineers · Power Engineer · Grid power Team · Optical fiber Team</td><td>المراحل 2 و 3 و 4 حتى Site RFI · الشبكة الكهربائية · الألياف الضوئية · تصاريح CW · CW FAC · فك CW</td></tr>
         <tr><td><b>TE Team Lead</b></td><td>MW Engineer · Site Engineers · HOTO Engineer</td><td>المراحل 5 و 6 و 7 و 9 · تصاريح TE · Readiness &amp; Handover · TE FAC · فك TE</td></tr>
         <tr><td><b>Inventory Supervisor</b></td><td>—</td><td>WH · WH Serials · صرف المعدات واكتماله · Material Reconciliation</td></tr>
         <tr><td><b>Project Support</b></td><td>Project Procurement Team</td><td>PR-PO والشركات والفرق · تسجيل Change Control و Baseline · Setting و Report Date · فحوص Data Quality قبل كل تقرير</td></tr>
@@ -1457,7 +1457,7 @@ erDiagram
         <tr><td class="mono">C:T</td><td>Identification · Coordinates · Classification · Tower Information · RF Survey · Acquisition Date (محسوبة من RF &amp; Design و Acquisition و As-Built)</td><td>بيانات الموقع من سجلاتها · Site Type و Uplink لاعتمادية الشبكة · RT / GF لحد SLA البرج</td></tr>
         <tr><td class="mono">U:V</td><td>Baseline · Milestone: Site Release Date</td><td>U خطة Site Release · V = MS1</td></tr>
         <tr><td class="mono">W</td><td>Phase Gate: Pre-CW Readiness</td><td>بوابة المرحلة 2</td></tr>
-        <tr><td class="mono">X:AF</td><td>Project Phase · Delivery Batch · Delivery Scenario · CW SOW (Tower Erection، Site Adaption، Grid power Power، Optical fiber) · TE SOW (Full Scope، IP Router Only)</td><td>حقول إلزامية (DQ06) · أعلام النطاق و N/A · قالب التسلسل</td></tr>
+        <tr><td class="mono">X:AF</td><td>Project Phase · Delivery Batch · Delivery Scenario · CW SOW (Tower Erection، Site Adaption، Grid power، Optical fiber) · TE SOW (Full Scope، IP Router Only)</td><td>حقول إلزامية (DQ06) · أعلام النطاق و N/A · قالب التسلسل</td></tr>
         <tr><td class="mono">AG:AK</td><td>CW Delivery Model · PR Status · PO / WO Status · Contractor Name · Contractor Team</td><td>B1 · B2 (من PR-PO)</td></tr>
         <tr><td class="mono">AL</td><td>CW Access Date</td><td>B3 (من Permits &amp; HSE)</td></tr>
         <tr><td class="mono">AM:AS</td><td>AAT SE Name · Survey Planned / Actual · Analysis Type / Result · Report Submitted / Approved</td><td>المشرف · B4 · B5 · B6 · B7</td></tr>
