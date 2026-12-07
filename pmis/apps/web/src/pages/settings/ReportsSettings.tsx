@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useReportsSettings, useSetReportsSettings, type ReportsSettings as Cfg } from '@/api/reports';
+import { useCompanyContactsSwitch, usePublicShareSwitch, useReportsSettings, useSetCompanyContactsSwitch, useSetPublicShareSwitch, useSetReportsSettings, type ReportsSettings as Cfg } from '@/api/reports';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -11,6 +11,79 @@ const FORMATS: Fmt[] = ['csv', 'pdf', 'email'];
 interface Draft { logo: boolean; header_en: string; header_ar: string; formats: Record<string, Fmt[]>; row_limit: string; hidden: string[]; retention_days: string }
 const from = (c: Cfg): Draft => ({ logo: c.logo, header_en: c.header_en, header_ar: c.header_ar, formats: c.formats as Record<string, Fmt[]>, row_limit: String(c.row_limit), hidden: c.hidden, retention_days: String(c.retention_days) });
 const whole = (v: string, lo: number, hi: number) => /^[0-9]+$/.test(v.trim()) && Number(v) >= lo && Number(v) <= hi;
+
+/**
+ * The switch "send to company contacts" (contract 0.15.613, migration 1871). OFF by default. While OFF nothing leaves the system for a company contact; ON lets a report
+ * notice (text only, no figures) go to the saved contacts of a company, by hand or from a schedule. Only a System Admin (or an all-regions Settings delegate) changes it,
+ * with a reason, and the change is audited.
+ */
+function CompanyContactsSwitch() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const q = useCompanyContactsSwitch(), set = useSetCompanyContactsSwitch();
+  const [open, setOpen] = useState(false);
+  if (!q.data) return null;
+  const cur = q.data;
+  return (
+    <fieldset className="space-y-2" data-testid="rs-contacts">
+      <legend className="font-semibold">{t('reportSettings.contacts_title')}</legend>
+      <p className="text-xs text-mute">{t('reportSettings.contacts_note')}</p>
+      <p className="text-sm" data-testid="rs-contacts-state">{cur.enabled ? t('reportSettings.contacts_on') : t('reportSettings.contacts_off')}</p>
+      {cur.can_edit && (
+        <button type="button" className={`btn ${cur.enabled ? '' : 'btn-accent'}`} data-testid="rs-contacts-toggle" onClick={() => setOpen(true)}>
+          {cur.enabled ? t('reportSettings.contacts_turn_off') : t('reportSettings.contacts_turn_on')}
+        </button>
+      )}
+      {open && (
+        <FormDialog open onClose={() => setOpen(false)} testid="rs-contacts-dialog" title={t('reportSettings.contacts_title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
+          onSubmit={(reason) => set.mutate({ version: cur.version, enabled: !cur.enabled, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); } })}>
+          <p className="text-sm text-mute">{cur.enabled ? t('reportSettings.contacts_confirm_off') : t('reportSettings.contacts_confirm_on')}</p>
+        </FormDialog>
+      )}
+    </fieldset>
+  );
+}
+
+/**
+ * The switch "public report links" (contract 0.15.614, migration 1872). OFF by default. While OFF no link can be made and every link answers "not found". ON lets a person make
+ * an expiring read-only link to the saved figures of a report; `days` is how long a new link lives (1 to 14). Only a System Admin (or an all-regions Settings delegate)
+ * changes it, with a reason, and the change is audited.
+ */
+function PublicShareSwitch() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const q = usePublicShareSwitch(), set = useSetPublicShareSwitch();
+  const [mode, setMode] = useState<'toggle' | 'days' | null>(null);
+  const [days, setDays] = useState<string | null>(null);
+  if (!q.data) return null;
+  const cur = q.data;
+  const d = days ?? String(cur.days);
+  const okDays = whole(d, 1, 14);
+  return (
+    <fieldset className="space-y-2" data-testid="rs-share">
+      <legend className="font-semibold">{t('reportSettings.share_title')}</legend>
+      <p className="text-xs text-mute">{t('reportSettings.share_note')}</p>
+      <p className="text-sm" data-testid="rs-share-state">{cur.enabled ? t('reportSettings.share_on', { days: cur.days }) : t('reportSettings.share_off')}</p>
+      {cur.can_edit && (
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="text-sm">{t('reportSettings.share_days')}
+            <input className="input block w-24" inputMode="numeric" data-testid="rs-share-days" value={d} onChange={(e) => setDays(e.target.value)} aria-invalid={!okDays} />
+          </label>
+          <button type="button" className={`btn ${cur.enabled ? '' : 'btn-accent'}`} data-testid="rs-share-toggle" disabled={!okDays && !cur.enabled} onClick={() => setMode('toggle')}>
+            {cur.enabled ? t('reportSettings.share_turn_off') : t('reportSettings.share_turn_on')}
+          </button>
+          {cur.enabled && Number(d) !== cur.days && okDays && <button type="button" className="btn" data-testid="rs-share-save" onClick={() => setMode('days')}>{t('reportSettings.share_save')}</button>}
+        </div>
+      )}
+      {mode && (
+        <FormDialog open onClose={() => setMode(null)} testid="rs-share-dialog" title={t('reportSettings.share_title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
+          onSubmit={(reason) => set.mutate({ version: cur.version, enabled: mode === 'days' ? true : !cur.enabled, days: mode === 'days' || !cur.enabled ? Number(d) : cur.days, reason }, { onSuccess: () => { toast(t('settings.audited')); setMode(null); setDays(null); } })}>
+          <p className="text-sm text-mute">{mode === 'days' ? t('reportSettings.share_confirm_days', { days: d }) : cur.enabled ? t('reportSettings.share_confirm_off') : t('reportSettings.share_confirm_on', { days: d })}</p>
+        </FormDialog>
+      )}
+    </fieldset>
+  );
+}
 
 /**
  * Settings, Data, Reports (Report Center step 5, contract 0.15.603, migration 1848): the logo and header of a report, the formats each role may use (a role not
@@ -74,6 +147,8 @@ export function ReportsSettingsScreen() {
           <label key={r.key} className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid={`rs-hide-${r.key}`} checked={d.hidden.includes(r.key)}
             onChange={(e) => upd({ hidden: e.target.checked ? [...d.hidden, r.key] : d.hidden.filter((k) => k !== r.key) })} />{ar ? r.title_ar : r.title_en}</label>))}
       </fieldset>
+      <CompanyContactsSwitch />
+      <PublicShareSwitch />
       {!valid && <p role="alert" className="text-sm text-lateInk" data-testid="rs-error">{t('reportSettings.range')}</p>}
       <p className="text-xs text-mute" data-testid="rs-updated">
         {cur.updated_by && when ? t('importsSettings.updated', { name: cur.updated_by.display_name, id: cur.updated_by.employee_id ?? '', when }) : t('importsSettings.never')}
