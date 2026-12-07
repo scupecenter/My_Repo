@@ -1,5 +1,5 @@
--- 8613_staff_competencies (FT2-13): competencies (كفاءات), a register of who holds which skill or certificate, at what level, assessed when and valid until when.
--- Mirror: apps/api/prisma/migrations/8613_staff_competencies/migration.sql (kept identical).
+-- 8616_staff_competencies (FT2-13): competencies (كفاءات), a register of who holds which skill or certificate, at what level, assessed when and valid until when.
+-- Mirror: apps/api/prisma/migrations/8616_staff_competencies/migration.sql (kept identical).
 --
 --   1. Lists CompetencyType (tower climbing, working at height, electrical safety, first aid, fibre splicing, RF survey, driving, other) and CompetencyLevel
 --      (Settings > Dropdown lists: add, rename, reorder, hide; the codes never change).
@@ -75,7 +75,7 @@ UPDATE template_definitions SET module_key = 'competencies'
 SELECT tpl_sync_all();
 
 INSERT INTO nav_item_catalogue (key, default_group, ord, added_in)
-VALUES ('competencies', 'registers', 45, '8613')
+VALUES ('competencies', 'registers', 45, '8616')
 ON CONFLICT (key) DO NOTHING;
 
 -- The data reset: patched in place and idempotently, anchored on the Tools & Equipment row (0597), which every sibling patch keeps.

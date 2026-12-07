@@ -33,7 +33,7 @@ export const MODULES: ModuleDef[] = [
   { key: 'templates', name_en: 'Templates', actions: ['view', 'create', 'edit', 'import', 'download_documents'] },
   { key: 'procurement', name_en: 'Procurement (PR/PO/WO)', actions: OPERATIONAL },
   { key: 'contractors', name_en: 'Contractors', actions: OPERATIONAL },
-  // FT2-13 (8613): Competencies has its own module, separate from Contractors; grants are made in the profile editor.
+  // FT2-13 (8616): Competencies has its own module, separate from Contractors; grants are made in the profile editor.
   { key: 'competencies', name_en: 'Competencies', actions: OPERATIONAL },
   { key: 'rf_design', name_en: 'RF survey and design', actions: OPERATIONAL },
   { key: 'acquisition', name_en: 'Acquisition', actions: OPERATIONAL },

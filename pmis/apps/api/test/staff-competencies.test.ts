@@ -3,7 +3,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loggedIn, makeAdmin, startApp, superDb } from './helpers';
 
-/** FT2-13 (migration 8613): the Competencies register. */
+/** FT2-13 (migration 8616): the Competencies register. */
 let app: NestExpressApplication;
 let db: PgClient;
 

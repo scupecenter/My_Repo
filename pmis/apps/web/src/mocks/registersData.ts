@@ -216,7 +216,7 @@ export const toolsEquipment: RegisterDefinition = {
     F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
   ],
 };
-// FT2-13 (migration 8613): Competencies.
+// FT2-13 (migration 8616): Competencies.
 export const staffCompetencies: RegisterDefinition = {
   register_key: 'staff_competencies', name_en: 'Competencies', name_ar: 'الكفاءات', module_key: 'competencies', site_scoped: false, multiple_per_site: true, approval_levels: 2,
   fields: [
