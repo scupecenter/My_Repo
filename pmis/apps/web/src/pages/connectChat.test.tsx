@@ -8,7 +8,7 @@ import { server } from '@/mocks/server';
 import { renderApp, signIn } from '@/test/utils';
 import { Messages } from './Messages';
 
-// M1 (0.15.2100): open 1:1 messaging - attachments, record links, edit/delete/forward, read state, search. The mock module is OFF by default; a test turns it on.
+// M1 (0.15.8056): open 1:1 messaging - attachments, record links, edit/delete/forward, read state, search. The mock module is OFF by default; a test turns it on.
 const T1 = '97000000-0000-4000-8000-000000000001'; // Demo User 03 (1103) -> Demo User 02 (1102)
 const messagesAt = (route = '/messages') => renderApp(<Routes><Route path="/messages" element={<Messages />} /><Route path="/messages/:threadId" element={<Messages />} /><Route path="/connect/chat/:threadId" element={<Messages />} /></Routes>, { route });
 const featuresOn = () => server.use(http.get(`${API_BASE}/messages/features`, () => HttpResponse.json({
