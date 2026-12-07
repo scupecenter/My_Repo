@@ -99,6 +99,7 @@ info:
     - 0.15.832 (2026-11-29): N-054, range copy, paste and fill-down on the Site Master grid. Additive. `TableDisplay` (GET/PUT `/settings/table-display`, the `display` of a saved view) gains the optional boolean `rangeedit` (default true), on the same framework as `groupbar`: the organization default is Settings > Screens > Tables, the personal choice is per screen in the Layout panel. Every pasted or filled cell is saved through the existing one-cell edit, so its validation, version check and audit apply. Migration 0832 (mirror `db/sql/832_range_edit_display.sql`) changes `table_display_seed()` and `admin_set_table_display` in place; no table, no new route, no permission change.
     - 0.15.945 (2026-11-29): Inbox triage (UX-2; migration 0945, mirror `db/sql/945_inbox_triage_options.sql`). Additive. `ui.features` gains the section `triage` {keys, later, group} (defaults true, tomorrow, none): the Inbox keys, what Later snoozes to and the default grouping. No endpoint change; Done is the existing mark-read and Later the existing snooze.
     - 0.15.896 (2026-11-29): the On-Air board of the regions (N-115; no migration, no table, read only). `GET /dashboard/on-air-board` (needs `dashboard.view`; the regions are those of the caller's sites view scope): per region the sites, the sites On-Air (approved MS6 task), the percentage, the sites that reached On-Air this month and last month, and the streak in months (months in a row up to this month with at least one site On-Air; a running month with none does not break it until it ends) with the best streak. Ranked by this month, then the total, then the streak. Nothing is written.
+    - 0.15.876 (2026-11-29): admin default of the comfort switches (migration 0876). New GET and PUT /settings/comfort-defaults (System Admin writes, with a reason, a step-up and If-Match; audited comfort_defaults_update). A person's own device choice still wins. Additive; it changes no data, mail or permission.
     - 0.15.490 (2026-11-28): the low-stock kind opens a prefilled purchase request (extras item 3; migration 0631, mirror `db/sql/630_stock_reorder_draft_pr.sql`): `stock_below_reorder` takes one optional param `draft_pr` (boolean). With it, the notification links to the new Procurement form (type PR, a remark naming the item, the available stock, the level and the suggested quantity). The link is a form: nothing is created until a person who may create Procurement records submits it, so the Matrix, the grants and the approval chain apply. Additive: no table, no reset-plan change, no grant.
 
     - 0.15.1630 (2026-11-29): data intake DI-4, learned mappings (migration 5061, mirror `db/sql/5061_learned_mappings.sql`; builds on 1629). Additive. A name accepted in the review queue is kept as an entity alias with `source` `learned`, so the next file that writes it is known at once; `ImportAlias` gains the optional `source` (`manual` or `learned`). No permission change.
@@ -15072,6 +15073,53 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/TrainingMode'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/comfort-defaults:
+    get:
+      tags: [settings]
+      operationId: getComfortDefaults
+      summary: The admin default of the comfort switches (0.15.876)
+      description: Every signed-in user may read it (the screens use it when a person has not chosen for their own device). `can_edit` is true for a System Admin only. Every switch is on until an admin turns it off.
+      x-db-path: comfort_defaults_state
+      responses:
+        '200':
+          description: The state.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ComfortDefaults'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setComfortDefaults
+      summary: Set the admin default of the comfort switches (System Admin, reason, step-up, If-Match, audited) (0.15.876)
+      description: |
+        System Admin only (403 `action_forbidden` otherwise, a delegate included). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required.
+        `values` holds only the switches to change (copy_link, skip_link, peek_keys, filter_folders, table_options, remember_scroll), each true or false; the others keep their value. 422 for an unknown switch or a value that is not true or false. Saving what is already in force is 409 `invalid_transition`.
+        Audited `comfort_defaults_update` with the value before and after. A person's own choice "On this device" still wins over this default. No data, mail or permission changes.
+      x-step-up: true
+      x-db-path: admin_set_comfort_defaults
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ComfortDefaultsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ComfortDefaults'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
@@ -36112,6 +36160,23 @@ components:
             on: { type: boolean }
             text_en: { type: string, maxLength: 200 }
             text_ar: { type: string, maxLength: 200 }
+    ComfortDefaults:
+      type: object
+      description: '0.15.876. The admin default of the comfort switches (setting `ui.comfort_defaults`, migration 0876).'
+      required: [values, version, can_edit]
+      properties:
+        values: { $ref: '#/components/schemas/ComfortSwitches' }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean, description: A System Admin only. }
+    ComfortDefaultsInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [values]
+          properties:
+            values: { $ref: '#/components/schemas/ComfortSwitchesPatch' }
     NavLayout:
       type: object
       description: '0.15.1. The shared order of the side menu (setting `nav.layout`).'
