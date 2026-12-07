@@ -686,6 +686,11 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/holidays/:id/confirm'],
   ['put', '/settings/weekend-days'],
   ['post', '/tasks/:task_id/delay-periods/:period_id/decision'],
+  ['get', '/recurring-tasks'],
+  ['post', '/recurring-tasks'],
+  ['put', '/recurring-tasks/:rule_id'],
+  ['delete', '/recurring-tasks/:rule_id'],
+  ['post', '/recurring-tasks/:rule_id/run'],
   ['get', '/tasks/:task_id/checklist'],
   // Contract 0.15.1452: time tracking (ENG-12)
   ['get', '/time/week'], ['put', '/time/entries'], ['post', '/time/week/submit'], ['post', '/time/week/decide'], ['get', '/time/team'], ['post', '/time/timer/start'], ['post', '/time/timer/stop'],

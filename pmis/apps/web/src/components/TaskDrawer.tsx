@@ -17,6 +17,7 @@ import { useCommentReaction, useCommentResolved } from '@/api/x';
 import { CommentsPanel } from './Comments';
 import { DelayPeriodsPanel } from './DelayPeriods';
 import { TaskChecklistPanel } from './TaskChecklist';
+import { TaskRecurrencePanel } from './TaskRecurrence';
 import { Holders } from './HolderChip';
 import { BlockedByPanel, TimeInStatePanel } from './InsightPanels';
 import { AdminTaskOverride } from './AdminTaskOverride';
@@ -189,7 +190,7 @@ function Body({ task, regFields, intent }: { task: TaskDetail; regFields: TaskRe
         <div {...panelProps('history', tab)}><History task={task} /></div>
         <div {...panelProps('time', tab)}>{tab === 'time' && <TimeInStatePanel taskId={task.id} />}</div>
         <div {...panelProps('delay', tab)}>{tab === 'delay' && <DelayPeriodsPanel taskId={task.id} />}</div>
-        <div {...panelProps('checklist', tab)}>{tab === 'checklist' && <TaskChecklistPanel taskId={task.id} />}</div>
+        <div {...panelProps('checklist', tab)}>{tab === 'checklist' && <><TaskChecklistPanel taskId={task.id} /><TaskRecurrencePanel taskId={task.id} canEdit={edit} /></>}</div>
       </div>
       <footer className="space-y-2 border-t border-line p-4">
         {intended && <p role="status" className="rounded-md bg-accentSoft p-2 text-sm" data-testid="drawer-intent">{t('board.intent', { action: t(`board.action_${intended}`) })}</p>}

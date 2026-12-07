@@ -16106,6 +16106,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/recurring-tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The recurrence rules of tasks, soonest run first (0.15.4265, FT-04)
+         * @description 0.15.4265 (FT-04). Rules of the tasks the caller may view (the `sites.view` regions), with the task, the site and the task state. Never cached.
+         */
+        get: operations["listRecurringTasks"];
+        put?: never;
+        /**
+         * Make a task recurring (reason, audited)
+         * @description 0.15.4265 (FT-04). Needs `sites.edit` in the task's region. One rule per task; a second one is 409. Send `If-Match` with the value `*` (a new rule has no version). `next_run_at` is today or later; weekly needs weekdays (ISO 1 to 7), monthly a day of the month (1 to 31, clamped on short months).
+         */
+        post: operations["createRecurringTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recurring-tasks/{rule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a recurrence rule (schedule, weekdays, next run, on or off)
+         * @description 0.15.4265 (FT-04). `If-Match` is the rule's version; a rule stays on its task. Audited with the reason.
+         */
+        put: operations["saveRecurringTask"];
+        post?: never;
+        /**
+         * Remove a recurrence rule (the task is untouched; reason, audited)
+         * @description 0.15.4265 (FT-04). Needs `sites.edit` in the task's region.
+         */
+        delete: operations["deleteRecurringTask"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recurring-tasks/{rule_id}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset the task now (0.15.4265, FT-04)
+         * @description 0.15.4265 (FT-04). Resets a finished task (approved, skipped or n/a) to open with its dates shifted forward and its checklist unticked, and moves the rule on. 409 while the task is still open or the rule is switched off.
+         */
+        post: operations["runRecurringTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tasks/{task_id}/checklist": {
         parameters: {
             query?: never;
@@ -20263,6 +20335,49 @@ export interface components {
             };
             /** Format: date-time */
             done_at: string | null;
+        };
+        RecurringRule: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            task_id: string;
+            /** Format: uuid */
+            site_id?: string;
+            region_id?: number | null;
+            /** @enum {string} */
+            frequency: "daily" | "weekly" | "monthly";
+            interval: number;
+            weekdays?: number[] | null;
+            day_of_month?: number | null;
+            /** Format: date */
+            anchor_date?: string | null;
+            /** Format: date */
+            next_run_at: string;
+            /** Format: date */
+            last_run_at?: string | null;
+            cycles: number;
+            active: boolean;
+            version: number;
+            task_state?: string;
+            task_code?: string;
+            task_name?: string;
+            site_code?: string;
+            site_name?: string;
+        };
+        RecurringRules: {
+            items: components["schemas"]["RecurringRule"][];
+        };
+        RecurringRuleInput: components["schemas"]["WithReason"] & {
+            /** Format: uuid */
+            task_id: string;
+            /** @enum {string} */
+            frequency: "daily" | "weekly" | "monthly";
+            interval: number;
+            weekdays?: number[];
+            day_of_month?: number;
+            /** Format: date */
+            next_run_at: string;
+            active: boolean;
         };
         TaskChecklist: {
             /** Format: uuid */
@@ -60960,6 +61075,164 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    listRecurringTasks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rules. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringRules"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createRecurringTask: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecurringRuleInput"];
+            };
+        };
+        responses: {
+            /** @description The rule. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringRule"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    saveRecurringTask: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecurringRuleInput"];
+            };
+        };
+        responses: {
+            /** @description The rule. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringRule"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    deleteRecurringTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"];
+            };
+        };
+        responses: {
+            /** @description Removed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        deleted: boolean;
+                        /** Format: uuid */
+                        id: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    runRecurringTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rule after the reset. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        task_id: string;
+                        task_state: string;
+                        /** Format: date */
+                        next_run_at: string;
+                        cycles: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     listTaskChecklist: {

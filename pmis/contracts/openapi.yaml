@@ -4,6 +4,7 @@ info:
   version: 0.15.8603
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.4265 (2026-12-07, FT-04): recurring tasks (migration 4265, mirror `db/sql/4265_recurring_tasks.sql`). Additive. `GET/POST /recurring-tasks`, `PUT/DELETE /recurring-tasks/{rule_id}`, `POST /recurring-tasks/{rule_id}/run`. One rule per task (daily, weekly or monthly); the hourly tick resets a finished task to open with its dates shifted and its checklist unticked, and never resets a task still open. Writes need `sites.edit` in the task's region and a reason; reads follow `sites.view`. New table `recurring_tasks` (definer only, no access for the app role).
     - 0.15.8603 (2026-12-06, FT2-16): the knowledge base (migration 8603, mirror `db/sql/8603_knowledge_values.sql`). Additive, read only, no table: the Lessons Learned register read as a library. `GET /knowledge/lessons?q=&category=&site_id=&offset=&limit=` answers the lessons (title, category, what happened, the lesson, recommendation, where applied, site, link to the record) with a count per category. Needs `view` on the module `lessons_learned` and shows only its regions (plus global records). New System values group `knowledge` (`page_size` 5 to 50, `only_approved`). No grant, role or permission change.
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
     - 0.15.4819 (2026-12-03): U-09 first slice and fold step 1 (migrations 4814 and 4819, mirrors `db/sql/4814_locks_one_view.sql`, `db/sql/4819_register_locks_mirror.sql`). Additive, database only: view `locks_open`, functions `lock_set`, `lock_parity`, kind `register_record` in `entity_locks`. No route or key.
@@ -24655,6 +24656,126 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /recurring-tasks:
+    get:
+      tags: [tasks]
+      operationId: listRecurringTasks
+      summary: The recurrence rules of tasks, soonest run first (0.15.4265, FT-04)
+      description: 0.15.4265 (FT-04). Rules of the tasks the caller may view (the `sites.view` regions), with the task, the site and the task state. Never cached.
+      x-db-path: recurring_tasks_list
+      responses:
+        '200':
+          description: The rules.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecurringRules'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [tasks]
+      operationId: createRecurringTask
+      summary: Make a task recurring (reason, audited)
+      description: 0.15.4265 (FT-04). Needs `sites.edit` in the task's region. One rule per task; a second one is 409. Send `If-Match` with the value `*` (a new rule has no version). `next_run_at` is today or later; weekly needs weekdays (ISO 1 to 7), monthly a day of the month (1 to 31, clamped on short months).
+      x-db-path: recurring_task_save
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RecurringRuleInput'}
+      responses:
+        '201':
+          description: The rule.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecurringRule'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /recurring-tasks/{rule_id}:
+    parameters:
+    - {name: rule_id, in: path, required: true, schema: {type: string, format: uuid}}
+    put:
+      tags: [tasks]
+      operationId: saveRecurringTask
+      summary: Change a recurrence rule (schedule, weekdays, next run, on or off)
+      description: 0.15.4265 (FT-04). `If-Match` is the rule's version; a rule stays on its task. Audited with the reason.
+      x-db-path: recurring_task_save
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RecurringRuleInput'}
+      responses:
+        '200':
+          description: The rule.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecurringRule'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+    delete:
+      tags: [tasks]
+      operationId: deleteRecurringTask
+      summary: Remove a recurrence rule (the task is untouched; reason, audited)
+      description: 0.15.4265 (FT-04). Needs `sites.edit` in the task's region.
+      x-db-path: recurring_task_delete
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: Removed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [deleted, id]
+                properties:
+                  deleted: {type: boolean}
+                  id: {type: string, format: uuid}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /recurring-tasks/{rule_id}/run:
+    parameters:
+    - {name: rule_id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      tags: [tasks]
+      operationId: runRecurringTask
+      summary: Reset the task now (0.15.4265, FT-04)
+      description: 0.15.4265 (FT-04). Resets a finished task (approved, skipped or n/a) to open with its dates shifted forward and its checklist unticked, and moves the rule on. 409 while the task is still open or the rule is switched off.
+      x-db-path: recurring_task_run
+      responses:
+        '200':
+          description: The rule after the reset.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, task_id, task_state, next_run_at, cycles]
+                properties:
+                  id: {type: string, format: uuid}
+                  task_id: {type: string, format: uuid}
+                  task_state: {type: string}
+                  next_run_at: {type: string, format: date}
+                  cycles: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
   /tasks/{task_id}/checklist:
     parameters:
     - {name: task_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -29640,6 +29761,48 @@ components:
               id: {type: string, format: uuid}
               display_name: {type: string}
         done_at: {type: [string, 'null'], format: date-time}
+    RecurringRule:
+      type: object
+      required: [id, task_id, frequency, interval, next_run_at, cycles, active, version]
+      properties:
+        id: {type: string, format: uuid}
+        task_id: {type: string, format: uuid}
+        site_id: {type: string, format: uuid}
+        region_id: {type: [integer, 'null']}
+        frequency: {type: string, enum: [daily, weekly, monthly]}
+        interval: {type: integer, minimum: 1, maximum: 30}
+        weekdays: {type: [array, 'null'], items: {type: integer, minimum: 1, maximum: 7}}
+        day_of_month: {type: [integer, 'null'], minimum: 1, maximum: 31}
+        anchor_date: {type: [string, 'null'], format: date}
+        next_run_at: {type: string, format: date}
+        last_run_at: {type: [string, 'null'], format: date}
+        cycles: {type: integer}
+        active: {type: boolean}
+        version: {type: integer}
+        task_state: {type: string}
+        task_code: {type: string}
+        task_name: {type: string}
+        site_code: {type: string}
+        site_name: {type: string}
+    RecurringRules:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/RecurringRule'}}
+    RecurringRuleInput:
+      allOf:
+      - {$ref: '#/components/schemas/WithReason'}
+      - type: object
+        required: [task_id, frequency, interval, next_run_at, active]
+        additionalProperties: false
+        properties:
+          task_id: {type: string, format: uuid}
+          frequency: {type: string, enum: [daily, weekly, monthly]}
+          interval: {type: integer, minimum: 1, maximum: 30}
+          weekdays: {type: array, maxItems: 7, items: {type: integer, minimum: 1, maximum: 7}}
+          day_of_month: {type: integer, minimum: 1, maximum: 31}
+          next_run_at: {type: string, format: date}
+          active: {type: boolean}
     TaskChecklist:
       type: object
       required: [task_id, can_edit, done, total, items]
