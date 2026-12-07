@@ -39,7 +39,7 @@ Additive migrations only; no permission widened; a report never shows more than 
 - The scoring engine (factors, weights, manual inputs, monthly snapshot) belongs to the Companies work (K-series, K2b and K5 to K8). This chain adds the ranking only as a ready report on top of it, and coordinates the interface with that work.
 - This chain stacks on #574 (report builder) and #618 (print layout) and merges after them.
 
-## Step 4b: schedule to system users (contract 0.15.8613, migration 8613)
+## Step 4b: schedule to system users (contract 0.15.8622, migration 8622)
 
 - Table `report_schedules` (hidden through `removed_at`, never deleted; RLS; KEEP in `data_reset_plan()`; `pmis_reset_owner` grant). One schedule: report key, options, 1 to 20 active system users, cadence daily, weekly (weekday) or monthly (day 1 to 28), at most 20 per person.
 - Routes `GET/PUT /reports/schedules`, `DELETE /reports/schedules/:id`. A person sees and changes only their own schedules.

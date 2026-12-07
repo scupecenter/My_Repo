@@ -17553,8 +17553,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Send a report to system users by email (0.15.8611)
-         * @description 0.15.8611. Saves a snapshot, logs each recipient and queues a text mail with a link and no data. Recipients are active system users only (422 otherwise).
+         * Send a report to system users by email (0.15.8621)
+         * @description 0.15.8621. Saves a snapshot, logs each recipient and queues a text mail with a link and no data. Recipients are active system users only (422 otherwise).
          */
         post: operations["sendReport"];
         delete?: never;
@@ -17591,8 +17591,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The delivery log (0.15.8611)
-         * @description 0.15.8611. The caller's own sends, newest first; a System Admin with Settings view sees all.
+         * The delivery log (0.15.8621)
+         * @description 0.15.8621. The caller's own sends, newest first; a System Admin with Settings view sees all.
          */
         get: operations["listReportDeliveries"];
         put?: never;
@@ -17611,8 +17611,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The saved figures of a delivery (0.15.8611)
-         * @description 0.15.8611. The run as it was read, for its sender or a System Admin with Settings view. Anyone else gets 404.
+         * The saved figures of a delivery (0.15.8621)
+         * @description 0.15.8621. The run as it was read, for its sender or a System Admin with Settings view. Anyone else gets 404.
          */
         get: operations["getReportSnapshot"];
         put?: never;
@@ -17631,13 +17631,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Report schedules (0.15.8613)
-         * @description 0.15.8613. The caller's own live schedules, with the state of the unattended switch.
+         * Report schedules (0.15.8622)
+         * @description 0.15.8622. The caller's own live schedules, with the state of the unattended switch.
          */
         get: operations["listReportSchedules"];
         /**
-         * Create or change a report schedule (0.15.8613)
-         * @description 0.15.8613. With `id` it changes one of the caller's own schedules (404 for anyone else's). Recipients are active system users only (422 otherwise).
+         * Create or change a report schedule (0.15.8622)
+         * @description 0.15.8622. With `id` it changes one of the caller's own schedules (404 for anyone else's). Recipients are active system users only (422 otherwise).
          */
         put: operations["saveReportSchedule"];
         post?: never;
@@ -17658,8 +17658,8 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Remove (hide) a report schedule (0.15.8613)
-         * @description 0.15.8613. The row stays, hidden.
+         * Remove (hide) a report schedule (0.15.8622)
+         * @description 0.15.8622. The row stays, hidden.
          */
         delete: operations["removeReportSchedule"];
         options?: never;

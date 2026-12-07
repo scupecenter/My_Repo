@@ -959,7 +959,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/exports/master'],
   ['get', '/exports/master'],
   ['get', '/exports/master/:id/download'],
-  // Contract 0.15.8611-0.15.8619 (migrations 8611/8613/8617/8619; apps/api: reports): the Report Center - library, runs, PDF, send, schedules, deliveries and the settings.
+  // Contract 0.15.8618, 0.15.8620, 0.15.8621, 0.15.8622, 0.15.8617, 0.15.8619 (migrations 8621/8622/8617/8619; apps/api: reports): the Report Center - library, runs, PDF, send, schedules, deliveries and the settings.
   ['get', '/reports/library'],
   ['post', '/reports/:key/run'],
   ['post', '/reports/:key/pdf'],

@@ -1,9 +1,9 @@
--- 8613: Report Center, schedule a report to system users (step 4b, contract 0.15.8613). Additive.
--- Mirror: apps/api/prisma/migrations/8613_report_schedules/migration.sql (kept byte-identical).
+-- 8622: Report Center, schedule a report to system users (step 4b, contract 0.15.8622). Additive.
+-- Mirror: apps/api/prisma/migrations/8622_report_schedules/migration.sql (kept byte-identical).
 --
 -- A schedule is a report key, its options, 1 to 20 system-user recipients and a cadence (daily, weekly on a weekday, monthly on a day 1 to 28, the same cadence
 -- rule as the scheduled exports: export_schedule_next, Libya time). It runs from the hourly API job as its owner (via = job, no session) through the normal send
--- path, so the owner's grants and region rules are derived live, the lock `disable_export` stops it, and every run lands in the delivery log (8611) with its snapshot.
+-- path, so the owner's grants and region rules are derived live, the lock `disable_export` stops it, and every run lands in the delivery log (8621) with its snapshot.
 -- It runs only while the system switch `export.unattended` (0659, Settings > Data > Exports, default OFF) is ON: no new switch, one decision for all unattended work.
 -- Removing a schedule hides it (removed_at), the row stays. Door table: RLS on, written and read only by the functions below. Data reset: KEEP.
 
@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS report_schedules (
   removed_at       timestamptz(6)
 );
 CREATE INDEX IF NOT EXISTS report_schedules_by_owner ON report_schedules (owner_id) WHERE removed_at IS NULL;
-COMMENT ON TABLE report_schedules IS 'Report Center schedules (contract 0.15.8613): a report sent to system users on a cadence by the unattended job. Door table; hidden, never deleted.';
+COMMENT ON TABLE report_schedules IS 'Report Center schedules (contract 0.15.8622): a report sent to system users on a cadence by the unattended job. Door table; hidden, never deleted.';
 ALTER TABLE report_schedules ENABLE ROW LEVEL SECURITY;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'report_schedules' AND policyname = 'report_schedules_door') THEN
@@ -124,7 +124,7 @@ DECLARE def text;
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
   IF position('''report_schedules''' IN def) = 0 THEN
-    IF position('''report_deliveries''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the report_deliveries anchor was not found (8611 first)'; END IF;
+    IF position('''report_deliveries''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the report_deliveries anchor was not found (8621 first)'; END IF;
     EXECUTE replace(def, '''report_deliveries''', '''report_deliveries'', ''report_schedules''');
   END IF;
 END $$;

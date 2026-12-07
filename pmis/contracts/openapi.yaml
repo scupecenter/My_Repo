@@ -4,12 +4,12 @@ info:
   version: 0.15.8603
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
-    - 0.15.8620 (2026-12-07, BRN-16): Report Center PDF export (no migration; migration 8611 ships the deliveries). `GET /reports/{key}/pdf` renders a run as PDF via the bundled Chromium (tools/install/install-chromium.sh). No grant, role or permission change.
+    - 0.15.8620 (2026-12-07, BRN-16): Report Center PDF export (no migration; migration 8621 ships the deliveries). `GET /reports/{key}/pdf` renders a run as PDF via the bundled Chromium (tools/install/install-chromium.sh). No grant, role or permission change.
     - 0.15.8618 (2026-12-07, BRN-16): Report Center library and runs (no migration; the register reads stay on the existing tables). `GET /reports/library` lists the reports a caller may run; `POST /reports/{key}/run` executes one. Needs `view` on the module `reports`. No grant, role or permission change.
     - 0.15.8619 (2026-12-07, BRN-16): company contacts for scheduled report emails (migration 8619, mirror `db/sql/8619_report_company_contacts.sql`). `GET|PUT /settings/reports/company-contacts` keeps the recipient list per report. No grant, role or permission change.
     - 0.15.8617 (2026-12-07, BRN-16): Report Center settings (migration 8617, mirror `db/sql/8617_report_settings.sql`). `GET|PUT /settings/reports` keeps the per-report defaults. No grant, role or permission change.
-    - 0.15.8613 (2026-12-07, BRN-16): report schedules (migration 8613, mirror `db/sql/8613_report_schedules.sql`). `GET|PUT /reports/schedules` and `DELETE /reports/schedules/{id}` keep the automatic sends. No grant, role or permission change.
-    - 0.15.8611 (2026-12-07, BRN-16): report deliveries (migration 8611, mirror `db/sql/8611_report_deliveries.sql`). `POST /reports/{key}/send` and `POST /reports/{key}/send-contacts` email a run; `GET /reports/deliveries` and `GET /reports/deliveries/{id}/snapshot` list what went out. No grant, role or permission change.
+    - 0.15.8622 (2026-12-07, BRN-16): report schedules (migration 8622, mirror `db/sql/8622_report_schedules.sql`). `GET|PUT /reports/schedules` and `DELETE /reports/schedules/{id}` keep the automatic sends. No grant, role or permission change.
+    - 0.15.8621 (2026-12-07, BRN-16): report deliveries (migration 8621, mirror `db/sql/8621_report_deliveries.sql`). `POST /reports/{key}/send` and `POST /reports/{key}/send-contacts` email a run; `GET /reports/deliveries` and `GET /reports/deliveries/{id}/snapshot` list what went out. No grant, role or permission change.
     - 0.15.8603 (2026-12-06, FT2-16): the knowledge base (migration 8603, mirror `db/sql/8603_knowledge_values.sql`). Additive, read only, no table: the Lessons Learned register read as a library. `GET /knowledge/lessons?q=&category=&site_id=&offset=&limit=` answers the lessons (title, category, what happened, the lesson, recommendation, where applied, site, link to the record) with a count per category. Needs `view` on the module `lessons_learned` and shows only its regions (plus global records). New System values group `knowledge` (`page_size` 5 to 50, `only_approved`). No grant, role or permission change.
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
     - 0.15.4819 (2026-12-03): U-09 first slice and fold step 1 (migrations 4814 and 4819, mirrors `db/sql/4814_locks_one_view.sql`, `db/sql/4819_register_locks_mirror.sql`). Additive, database only: view `locks_open`, functions `lock_set`, `lock_parity`, kind `register_record` in `entity_locks`. No route or key.
@@ -26687,8 +26687,8 @@ paths:
     post:
       tags: [reports]
       operationId: sendReport
-      summary: Send a report to system users by email (0.15.8611)
-      description: 0.15.8611. Saves a snapshot, logs each recipient and queues a text mail with a link and no data. Recipients are active system users only (422 otherwise).
+      summary: Send a report to system users by email (0.15.8621)
+      description: 0.15.8621. Saves a snapshot, logs each recipient and queues a text mail with a link and no data. Recipients are active system users only (422 otherwise).
       parameters:
       - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
       requestBody:
@@ -26733,8 +26733,8 @@ paths:
     get:
       tags: [reports]
       operationId: listReportDeliveries
-      summary: The delivery log (0.15.8611)
-      description: 0.15.8611. The caller's own sends, newest first; a System Admin with Settings view sees all.
+      summary: The delivery log (0.15.8621)
+      description: 0.15.8621. The caller's own sends, newest first; a System Admin with Settings view sees all.
       parameters:
       - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200}}
       responses:
@@ -26748,8 +26748,8 @@ paths:
     get:
       tags: [reports]
       operationId: getReportSnapshot
-      summary: The saved figures of a delivery (0.15.8611)
-      description: 0.15.8611. The run as it was read, for its sender or a System Admin with Settings view. Anyone else gets 404.
+      summary: The saved figures of a delivery (0.15.8621)
+      description: 0.15.8621. The run as it was read, for its sender or a System Admin with Settings view. Anyone else gets 404.
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
@@ -26764,8 +26764,8 @@ paths:
     get:
       tags: [reports]
       operationId: listReportSchedules
-      summary: Report schedules (0.15.8613)
-      description: 0.15.8613. The caller's own live schedules, with the state of the unattended switch.
+      summary: Report schedules (0.15.8622)
+      description: 0.15.8622. The caller's own live schedules, with the state of the unattended switch.
       responses:
         '200':
           description: The schedules.
@@ -26776,8 +26776,8 @@ paths:
     put:
       tags: [reports]
       operationId: saveReportSchedule
-      summary: Create or change a report schedule (0.15.8613)
-      description: 0.15.8613. With `id` it changes one of the caller's own schedules (404 for anyone else's). Recipients are active system users only (422 otherwise).
+      summary: Create or change a report schedule (0.15.8622)
+      description: 0.15.8622. With `id` it changes one of the caller's own schedules (404 for anyone else's). Recipients are active system users only (422 otherwise).
       requestBody:
         required: true
         content:
@@ -26796,8 +26796,8 @@ paths:
     delete:
       tags: [reports]
       operationId: removeReportSchedule
-      summary: Remove (hide) a report schedule (0.15.8613)
-      description: 0.15.8613. The row stays, hidden.
+      summary: Remove (hide) a report schedule (0.15.8622)
+      description: 0.15.8622. The row stays, hidden.
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
