@@ -20,6 +20,8 @@ slowest five.
 save may spend in triggers. The test fails when a migration adds a trigger past the cap. To add one, fold its rule into an existing trigger function (the links and the
 state rules are the usual homes), or raise the cap in the same PR and say why. The cap only goes down by itself: when a PR removes triggers, lower the numbers.
 
+Raised 2026-12-07 with the 9111 relationships work (53/34/47/35): gecol_contractor_check, record_cancel_notify, record_site_task_autolink and reciprocal_link_propose are four new row triggers, each a rule that does not fold into an existing function (contractor presence on save, cancel notice, task auto-link on write, reciprocal proposal on write).
+
 The replay does not see triggers made by a loop with `format()` (the `custom_validate_<key>` family and the audit trigger); the database test allows for them.
 
 ## Real-server run (not scheduled yet)

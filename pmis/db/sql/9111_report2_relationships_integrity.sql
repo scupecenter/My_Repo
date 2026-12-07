@@ -635,7 +635,11 @@ BEGIN
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
-  ALTER TABLE reciprocal_link_proposals OWNER TO pmis_definer;
+  -- The FK validate door above is a definer function: VALIDATE CONSTRAINT needs the table owner, so the two tables
+-- it may validate are definer-owned too (the same pattern as the other tables a definer function alters).
+ALTER TABLE public.site_weather OWNER TO pmis_definer;
+ALTER TABLE public.hlc_pr_links OWNER TO pmis_definer;
+ALTER TABLE reciprocal_link_proposals OWNER TO pmis_definer;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION relationships_settings_json(),
       admin_save_relationships_settings(jsonb, text),

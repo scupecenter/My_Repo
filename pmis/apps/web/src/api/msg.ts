@@ -183,7 +183,8 @@ export function useSetIdentity(user: UserDetail) {
 export function useMenuCounts(approvals: boolean, myWork: boolean): { approvals: number; my_work: number; link_proposals: number } {
   const poll = usePollMs().menu;
   // one light call for both numbers (N-002); the poll pauses while the tab is hidden (refetchIntervalInBackground false, N-024)
-  const q = useQuery({ queryKey: ['menu-count'], enabled: true, // 9111: also carries the link-proposals badge count refetchInterval: poll, refetchIntervalInBackground: false,
+  const q = useQuery({ queryKey: ['menu-count'], enabled: true, // 9111: also carries the link-proposals badge count
+    refetchInterval: poll, refetchIntervalInBackground: false,
     queryFn: () => api.get<{ approvals: number | null; my_work: number | null; link_proposals?: number | null }>('/me/menu-counts', { headers: LIVE }) });
   return { approvals: approvals ? q.data?.approvals ?? 0 : 0, my_work: myWork ? q.data?.my_work ?? 0 : 0, link_proposals: q.data?.link_proposals ?? 0 };
 }

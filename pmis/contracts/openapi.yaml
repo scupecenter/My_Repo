@@ -9684,7 +9684,7 @@ paths:
                 to: { type: string, format: uuid }
                 reason: { type: string, minLength: 3, maxLength: 1000 }
       responses:
-        '200': { description: Moved task, record and approval-vote counts., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '200': { description: 'Moved task, record and approval-vote counts.', content: { application/json: { schema: { type: object, additionalProperties: true } } } }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
   /settings/partial-credit:
