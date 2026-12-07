@@ -4,6 +4,7 @@ info:
   version: 0.15.8603
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9155 (2026-12-07, REP2-A4): email off is visible (no migration). `GET /admin/mail/status` (`getMailStatus`) now reports the mail policy (`policy`: the `mail.policy` switch, the mode, and the notification kinds switched off). Before, with SMTP set and the policy off, the screen still called the channel verified while every notification mail was suppressed at enqueue; the Mail delivery page now says mail is off by policy. Mandatory mail (security alerts, test mail) is unchanged: the policy never stops it (0364).
     - 0.15.8005 (2026-12-05, C3-19): which number columns warn about a duplicate is a setting of the column (migration 8005, mirror `db/sql/8005_register_warn_duplicates.sql`). Additive. `register_fields.warn_duplicates` (false = off) is served on the register definition and on `RegisterColumn`; `PUT /registers/{register_key}/fields/{code}/warn-duplicates` switches it (System Admin or a delegate of `fields.edit`; text columns only; audited `register_field_warn_duplicates`). `GET /registers/{register_key}/duplicate-check` and the `duplicate_number` warning on a record follow the flag instead of a list in code; the three columns of B2 stay on and the GECOL meter, the vehicle plate, the equipment and serial numbers and the invoice number are seeded on. Warn only, nothing is refused.
     - 0.15.8603 (2026-12-06, FT2-16): the knowledge base (migration 8603, mirror `db/sql/8603_knowledge_values.sql`). Additive, read only, no table: the Lessons Learned register read as a library. `GET /knowledge/lessons?q=&category=&site_id=&offset=&limit=` answers the lessons (title, category, what happened, the lesson, recommendation, where applied, site, link to the record) with a count per category. Needs `view` on the module `lessons_learned` and shows only its regions (plus global records). New System values group `knowledge` (`page_size` 5 to 50, `only_approved`). No grant, role or permission change.
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
@@ -39418,10 +39419,18 @@ components:
         job_run_id: { type: [string, 'null'], format: uuid }
     MailStatus:
       type: object
-      required: [enabled, state, settings, verified_at, counts, last_sent_at, last_error]
+      required: [enabled, state, policy, settings, verified_at, counts, last_sent_at, last_error]
       properties:
         enabled: { type: boolean, description: 'SMTP_HOST is set.' }
         state: { type: string, enum: [disabled, unverified, verified, failing], description: '`verified` only after a test mail went out with the current settings; `failing` when a mail was given up in the last 24 hours.' }
+        policy:
+          type: object
+          description: '0.15.9155 (REP2-A4): the mail policy (0364) as the status sees it. When `enabled` is false, notification mail is held (suppressed at enqueue) even though SMTP is set; mandatory mail is never stopped.'
+          required: [enabled, mode, kinds_off]
+          properties:
+            enabled: { type: boolean, description: 'The `mail.policy` switch.' }
+            mode: { type: string, enum: [internal_only, internal_external] }
+            kinds_off: { type: array, items: { type: string }, description: 'Notification kinds switched off in the policy.' }
         settings:
           oneOf:
             - type: 'null'
