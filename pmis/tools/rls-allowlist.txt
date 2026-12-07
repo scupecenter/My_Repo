@@ -81,3 +81,6 @@ api_tokens # personal API token hashes; REVOKE ALL from PUBLIC, definer and rese
 slack_workspaces # Slack bot token/signing secret (encrypted); REVOKE ALL from PUBLIC and pmis_app, definer functions only (4268_slack_app)
 slack_user_links # Slack user links; REVOKE ALL from PUBLIC and pmis_app, definer functions only (4268_slack_app)
 slack_created_records # Slack created-record dedup; REVOKE ALL from PUBLIC and pmis_app, definer functions only (4268_slack_app)
+inbound_sources # inbound integrations config; REVOKE ALL from PUBLIC, definer functions only (4084_inbound_integrations)
+inbound_keys # inbound integration keys; definer functions only (4084_inbound_integrations)
+inbound_requests # inbound request log; definer functions only (4084_inbound_integrations)
