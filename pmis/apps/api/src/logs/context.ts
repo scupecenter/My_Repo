@@ -17,8 +17,8 @@ export interface RequestContext {
   userAgent: string | null;
   requestId: string | null;
   sessionId?: string | null;
-  /** local or oidc (M365); break_glass for the break-glass account. */
-  authMethod?: 'local' | 'oidc' | 'break_glass' | null;
+  /** local, oidc (M365) or saml; break_glass for the break-glass account. */
+  authMethod?: 'local' | 'oidc' | 'saml' | 'break_glass' | null;
   mfa?: boolean | null;
   stepup?: boolean | null;
   /** manual (a person in the web app), api (a bearer client, later), job (a background job). bulk and batch are set by the services. */

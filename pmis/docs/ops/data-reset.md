@@ -305,6 +305,9 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 | sync_events | KEEP | External-system sync events (migration 4296): the deduplicated inbound/outbound event log. Integration audit history. |
 | releases | KEEP | Releases (migration 4296): version labels, status and target dates. Organisation records. |
 | release_items | KEEP | Release items (migration 4296): the work grouped into each release. Organisation records. |
+| saml_idps | KEEP | SAML identity providers (migration 4264): the IdP configuration of Settings > Integrations > SAML. Identity configuration, never deleted by a reset. |
+| saml_sp_config | KEEP | SAML service-provider configuration (migration 4264): entity id, ACS URL and the enabled flag. Identity configuration, never deleted by a reset. |
+| saml_used_assertions | KEEP | SAML assertion ids already accepted (migration 4264): replay protection, never data. Kept on purpose: deleting a row would reopen the replay window for a captured assertion inside its validity window. |
 | guest_accounts | KEEP | The guest accounts of Settings > Security > Guest access (migration 0872): who may see what and until when. Access control and evidence, never deleted by a reset; the end of a guest is a flag, not a delete. |
 | local_credentials | KEEP | Passwords: users sign in as before. |
 | user_totp | KEEP | Two-factor secrets and the enforced flag. |
@@ -467,6 +470,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | saved_view_region_targets | KEEP | Saved view sharing. |
 | document_grid_views | KEEP | Personal column layout of the documents grid. |
 | dashboard_share_links | KEEP | Dashboard share links (0561): kept like saved views - a link grants nothing by itself and the opener always sees their own data. Row-level security since 1120 (read by exact token only); the plan is unchanged. |
+| saml_idps | KEEP | SAML identity providers (4264): organisation configuration, like the API tokens. |
+| saml_sp_config | KEEP | The SAML service-provider row (4264). |
+| saml_used_assertions | KEEP | Accepted assertion ids (4264): replay-protection probes; expired rows are pruned by the ACS door. |
 
 ### Logs (KEEP, append-only)
 

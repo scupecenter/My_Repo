@@ -13,6 +13,11 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/auth/local/password-reset/request'],
   ['post', '/auth/local/password-reset/confirm'],
   ['post', '/auth/local/step-up'],
+  // S-13 (FT-03) SAML SSO: provider login flow and the admin IdP/SP/link management (apps/api: auth/saml*, settings saml controllers).
+  ['get', '/auth/saml/providers'],
+  ['get', '/auth/saml/metadata'],
+  ['get', '/auth/saml/login/:id'],
+  ['post', '/auth/saml/acs'],
   // Contract 0.5.0 and 0.6.0: two-factor (TOTP) for local accounts and its one-time enrolment code (apps/api: auth, users; migrations 0033, 0034).
   ['post', '/auth/local/2fa'],
   ['post', '/auth/local/2fa/device-code'],
@@ -844,6 +849,11 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/dashboard/tab-activities'],
   ['get', '/settings/dashboard/progress-rag'],
   ['put', '/settings/dashboard/progress-rag'],
+  ['get', '/settings/integrations/saml'],
+  ['put', '/settings/integrations/saml/sp'],
+  ['put', '/settings/integrations/saml/idps/:id'],
+  ['delete', '/settings/integrations/saml/idps/:id'],
+  ['put', '/settings/integrations/saml/users/:id/link'],
   ['get', '/settings/integrations/outbound'],
   ['put', '/settings/integrations/outbound/enabled'],
   ['post', '/settings/integrations/outbound/destinations'],

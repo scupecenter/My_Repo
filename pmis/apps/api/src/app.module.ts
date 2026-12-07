@@ -78,6 +78,8 @@ import { SlaController } from './sla/sla.controller';
 import { SlaService } from './sla/sla.service';
 import { AuthController } from './auth/auth.controller';
 import { AuthService } from './auth/auth.service';
+import { SamlController } from './auth/saml.controller';
+import { SamlService } from './auth/saml.service';
 import { LogHmacService } from './auth/log-hmac.service';
 import { PasswordService } from './auth/password.service';
 import { CspReportController } from './security/csp-report.controller';
@@ -402,6 +404,7 @@ GuestAccessController,
       InboundAdminController, // 0.15.4084 (own line)
       InboundReceiveController, // 0.15.4084 (own line)
       ExternalSettingsController, ScimController, EsignController, SyncWebhookController, ReleasesController, // 4296 (own line)
+      SamlController, // FT-03 (4264: SAML SSO, own line)
       ForecastMethodController, // 0.15.474 (own line)
       CurveSourceController, // 0.15.1190 (own line)
       DashboardFlowController, DashboardFlowSettingsController,
@@ -478,6 +481,7 @@ GuestAccessService,
       OutboundService, // 0.15.475 (own line)
       InboundService, // 0.15.4084 (own line)
       ExternalIntegrationsService, // 4296 (own line)
+      SamlService, // FT-03 (4264: SAML SSO, own line)
       ForecastMethodService, // 0.15.474 (own line)
       CurveSourceService, // 0.15.1190 (own line)
       DashboardFlowService,
