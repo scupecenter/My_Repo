@@ -7354,6 +7354,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/notifications-module": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The unified notifications switch (ENG-24, off by default)
+         * @description Needs `view` on `admin.settings`. While OFF nothing changes anywhere; while ON every in-app notification is written by the shared engine.
+         */
+        get: operations["getNotificationsModule"];
+        /**
+         * Turn the unified notifications module on or off (System Admin only)
+         * @description Off by default; while off every notification path behaves exactly as before. A reason, a step-up and If-Match; the database audits (`notifications_module_update`). Closed schema: only `enabled` (boolean) and `reason`.
+         */
+        put: operations["setNotificationsModule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/notification-policy": {
         parameters: {
             query?: never;
@@ -8624,6 +8648,69 @@ export interface paths {
          *     about users, no audit data. Cached 30 seconds and rate limited per address (429 `rate_limited`).
          */
         get: operations["getUiPublicIdentity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/identity/product-name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change the product name shown in the browser tab title and the app manifest (reason, step-up, If-Match, audited) (0.15.920)
+         * @description System Admin or a delegate of `settings` edit for all regions. A name of 2 to 60 characters without control characters (422 `errors[0]` `{path: /name, code: invalid}`),
+         *     a reason of 3+ characters, a step-up and If-Match (412 `precondition_failed`). Saving the name in force is 409 `invalid_transition`. Audited `ui_product_name_update`
+         *     with before and after.
+         */
+        put: operations["setUiProductName"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ui/public/product-name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The product name (no session) (0.15.920)
+         * @description No session. The organization product name with its version; an organization label only, nothing about people. Cached 30 seconds and rate limited per address (429 `rate_limited`).
+         */
+        get: operations["getUiPublicProductName"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ui/public/manifest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The web app manifest with the product name (no session) (0.15.920)
+         * @description No session. The installed-app manifest (`application/manifest+json`); `name` is the product name and `short_name` is the name itself when it has 12 characters or fewer,
+         *     else the initials of its words. The rest is the fixed field-mode manifest. Cached 30 seconds and rate limited per address (429 `rate_limited`).
+         */
+        get: operations["getUiPublicManifest"];
         put?: never;
         post?: never;
         delete?: never;
@@ -11574,7 +11661,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** The preview of a change or a delete (nothing is written) */
+        /** The preview of a change or a delete (nothing is written), with the dependency report of the column (0.15.1876) */
         get: operations["getRegisterColumnImpact"];
         put?: never;
         post?: never;
@@ -18760,7 +18847,7 @@ export interface components {
          * @description Part key. Every register key used by `/registers` (including `dismantle`), plus the four non-register parts.
          * @enum {string}
          */
-        ExportPartKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "contract_boq" | "acceptance_tests" | "warranty_dlp" | "sites" | "milestones" | "tasks" | "project_status" | "rf_design" | "acquisition";
+        ExportPartKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "contract_boq" | "acceptance_tests" | "warranty_dlp" | "tenders" | "sites" | "milestones" | "tasks" | "project_status" | "rf_design" | "acquisition";
         ExportPart: {
             key: components["schemas"]["ExportPartKey"];
             label_en: string;
@@ -24695,9 +24782,16 @@ export interface components {
             delete_mode: "hard" | "deactivate" | "blocked";
             conversion?: components["schemas"]["RegisterColumnConversion"] | null;
             required_missing?: number | null;
+            /** @description 0.15.1876. What uses the column: computed columns of the register whose formula names it, derive rules that read it, link triggers that watch it, and whether the current register template carries it. */
+            dependencies?: {
+                computed_columns?: string[];
+                derive_rules?: string[];
+                link_triggers?: string[];
+                in_template?: boolean;
+            };
         };
         /** @enum {string} */
-        RegisterKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "contract_boq" | "acceptance_tests" | "warranty_dlp";
+        RegisterKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "contract_boq" | "acceptance_tests" | "warranty_dlp" | "tenders";
         RegisterField: {
             code: string;
             label_en: string;
@@ -25865,6 +25959,15 @@ export interface components {
         UiPublicIdentity: {
             login: components["schemas"]["UiPublicLogo"] | null;
             favicon: components["schemas"]["UiPublicLogo"] | null;
+        };
+        UiProductName: {
+            name: string;
+            is_default: boolean;
+            version: number;
+        };
+        UiProductNameInput: {
+            name: string;
+            reason: string;
         };
         UiPublicLogo: {
             version: number;
@@ -29368,6 +29471,15 @@ export interface components {
             readonly mandatory?: boolean;
             /** @description On or off per column. A column without a cell uses the catalogue default recipients. */
             cells: components["schemas"]["NotificationPolicyCell"][];
+        };
+        NotificationsModule: {
+            /** @description Off by default; while off nothing changes anywhere (ENG-24). */
+            enabled: boolean;
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            /** Format: uuid */
+            updated_by?: string | null;
         };
         NotificationPolicy: {
             /** @description Master switch. Mandatory types are still sent when false. */
@@ -45273,6 +45385,64 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    getNotificationsModule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The module state. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationsModule"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setNotificationsModule: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                } & components["schemas"]["WithReason"];
+            };
+        };
+        responses: {
+            /** @description Changed. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationsModule"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     getNotificationPolicy: {
         parameters: {
             query?: never;
@@ -47569,6 +47739,84 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UiPublicIdentity"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    setUiProductName: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UiProductNameInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UiProductName"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getUiPublicProductName: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The product name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UiProductName"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getUiPublicManifest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The manifest. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/manifest+json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             429: components["responses"]["TooManyRequests"];

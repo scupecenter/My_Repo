@@ -665,6 +665,9 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/identity/logo'],
   ['patch', '/settings/identity/logo'],
   ['patch', '/settings/identity/logo/display'],
+  ['put', '/settings/identity/product-name'],
+  ['get', '/ui/public/product-name'],
+  ['get', '/ui/public/manifest'],
   ['get', '/ui/public/identity'],
   ['get', '/ui/public/logo/:purpose'],
   ['get', '/ui/assets/:key'],
@@ -968,6 +971,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/notification-policy/catalogue'],
   ['get', '/settings/notification-policy'],
   ['put', '/settings/notification-policy'],
+  ['get', '/settings/notifications-module'],
+  ['put', '/settings/notifications-module'],
   ['post', '/settings/holidays/import'],
   // Contract 0.15.54 (migration 0140; apps/api: reassignment): absence records and the lead decisions on tasks (B12b, B14).
   // Contract 0.15.67 (migration 0149): My Work > Daily Plan and its settings.
