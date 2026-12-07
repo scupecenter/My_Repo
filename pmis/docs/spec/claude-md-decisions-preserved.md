@@ -17,7 +17,7 @@ All paths below are relative to `pmis/` unless marked as repository root. The pr
 <!-- CLAUDE.md line 9 -->
 Read before any work:
 <!-- CLAUDE.md line 10 -->
-1. `docs/reference/GSDN_Workspace_Blueprint_v1.1.html`: the functional blueprint (sections 03, 06, 14, 17, 21).
+1. `docs/reference/PMIS_Workspace_Blueprint_v1.1.html`: the functional blueprint (sections 03, 06, 14, 17, 21).
 <!-- CLAUDE.md line 11 -->
 2. `docs/reference/GSDN_Rebuild_Decisions.md`: decisions D1–D88 that define the Master logic.
 <!-- CLAUDE.md line 12 -->
