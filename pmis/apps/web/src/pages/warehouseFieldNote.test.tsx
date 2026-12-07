@@ -47,6 +47,9 @@ describe('Warehouse field note (10c)', () => {
     await u.selectOptions(itemSel, await within(itemSel).findByRole('option', { name: /CBL-FEED/ }));
     expect(within(dlg).getByTestId('wh-fn-unit')).toHaveTextContent('m');
     expect((within(dlg).getByTestId('wh-fn-qty') as HTMLInputElement).value).toBe('100');
+    // Picking the item also fills the site from its last movement, so all three are set.
+    expect(within(dlg).getByTestId('wh-fn-submit')).toBeEnabled();
+    await u.selectOptions(within(dlg).getByTestId('wh-fn-site'), '');
     expect(within(dlg).getByTestId('wh-fn-submit')).toBeDisabled();
   });
 });
