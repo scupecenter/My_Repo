@@ -121,4 +121,26 @@ describe('scheduled Master export', () => {
     expect((await db.query(`SELECT count(*)::int AS n FROM document_export_jobs WHERE requested_by = $1`, [a.user.id])).rows[0].n).toBe(1);
     await db.query(`UPDATE settings SET value = '{"enabled": false}'::jsonb WHERE key = 'export.unattended'`);
   });
+
+  it('an unattended schedule of a register part runs when the register has current records (the actor carries the admin flag of its owner)', async () => {
+    const a = await plainAdmin(app, db);
+    const svc = app.get(ExportSchedulesService);
+    await db.query(
+      `INSERT INTO register_records (entity_id, register_key, is_global, is_current, state, current_level, levels_required, level_round, created_by)
+       VALUES (gen_random_uuid(), 'procurement', true, true, 'entry', 1, 3, 0, $1)`,
+      [a.user.id],
+    );
+    const made = await a.api.call('put', '/exports/schedules', { name: 'Nightly procurement', cadence: 'daily', spec: { parts: ['procurement'] }, mail: false, unattended: true });
+    expect(made.status).toBe(200);
+    const id = (made.body.items as Item[]).find((i) => i.name === 'Nightly procurement')?.id as string;
+    await db.query(`UPDATE settings SET value = jsonb_set(value, '{items}', (SELECT jsonb_agg(CASE WHEN x ->> 'id' = $1 THEN x || jsonb_build_object('created_at', (now() - interval '3 days')::text) ELSE x END) FROM jsonb_array_elements(value -> 'items') x)) WHERE key = 'master_export.schedules'`, [id]);
+    await db.query(`UPDATE settings SET value = '{"enabled": true}'::jsonb WHERE key = 'export.unattended'`);
+    expect(await svc.runUnattended()).toBeGreaterThanOrEqual(1);
+    await app.get(MasterExportService).idle();
+    const after = ((await a.api.call('get', '/exports/schedules')).body.items as Item[]).find((i) => i.id === id) as Item;
+    expect(after.last_job_id).not.toBeNull();
+    const job = await db.query(`SELECT status, error FROM document_export_jobs WHERE id = $1`, [after.last_job_id]);
+    expect(job.rows[0].status).toBe('done');
+    await db.query(`UPDATE settings SET value = '{"enabled": false}'::jsonb WHERE key = 'export.unattended'`);
+  });
 });
