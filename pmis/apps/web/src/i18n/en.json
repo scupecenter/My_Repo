@@ -12083,6 +12083,32 @@
     "max_hours_per_day": "Most hours per person per day",
     "lock_days": "Days after approval until the week cannot be reopened"
   },
+  "ntp": {
+    "title": "Notification presets and daily summary",
+    "note": "Pick a preset for each channel, or build your own. Mandatory types always arrive. Nothing changes until you choose.",
+    "ch_inbox": "Inbox (bell)",
+    "ch_email": "E-mail",
+    "ch_browser": "Browser / desktop",
+    "ch_mobile": "Mobile",
+    "preset_default": "Default",
+    "preset_focused": "Focused",
+    "preset_mentions": "Mentions only",
+    "preset_custom": "Custom",
+    "preset_off": "Off",
+    "help_default": "Every notification type is on.",
+    "help_focused": "Only what needs your action: approvals, returned tasks, missing holders and SLA breaches.",
+    "help_mentions": "Mentions and assignments only. Governed types are off except the mandatory ones.",
+    "help_custom": "Choose the types yourself.",
+    "help_off": "Everything optional is off. Mandatory types still arrive.",
+    "client_side": "Saved for this channel; the app or browser applies it.",
+    "due_title": "Daily due-date summary e-mail",
+    "due_note": "One e-mail a day, at the hour you choose, listing your tasks that are overdue, due today or due tomorrow. Sent only when there is something to list. Off by default.",
+    "due_enabled": "Send me the summary",
+    "due_hour": "Hour (system time zone)",
+    "due_scope": "Tasks to include",
+    "scope_assigned": "Assigned to me",
+    "scope_followed": "Assigned to me and sites I follow"
+  },
   "noAccess": {
     "line": "No access"
   }

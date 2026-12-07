@@ -135,9 +135,40 @@ const npBody = () => ({
   snooze_until: npState.snooze_until, quiet_now: !!npState.snooze_until && new Date(npState.snooze_until) > new Date(),
   org: { allow_personal: npState.org.allow_personal, allow_dnd: npState.org.allow_dnd, dedupe_minutes: npState.org.dedupe_minutes },
 });
+// Contract 0.15.4269 (FT-24): per-channel presets and the due-date summary (the real work is the database, migration 4269). Synthetic: one in-memory row each.
+const PRESET_CHANNELS = ['inbox', 'email', 'browser', 'mobile'] as const;
+const presetState: Record<string, { preset: string; types: Record<string, boolean>; version: number }> = Object.fromEntries(PRESET_CHANNELS.map((c) => [c, { preset: 'default', types: {}, version: 0 }]));
+const presetBody = () => ({ channels: PRESET_CHANNELS.map((c) => ({ channel: c, ...presetState[c]! })) });
+const dueState = { enabled: false, hour: 8, scope: 'assigned', timezone: null as string | null, version: 0 };
+const presetHandlers = [
+  http.get(`${B}/me/notification-presets`, () => { const g = guard(); if (g) return g; return HttpResponse.json(presetBody()); }),
+  http.put(`${B}/me/notification-presets`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as { channel?: string; preset?: string; types?: Record<string, boolean> };
+    const cur = b.channel ? presetState[b.channel] : undefined;
+    if (!cur || !['default', 'focused', 'mentions', 'custom', 'off'].includes(b.preset ?? '')) return problem(422, 'validation_failed', 'Unknown channel or preset');
+    const im = request.headers.get('if-match');
+    if (im !== '*' && im !== `"${cur.version}"`) return problem(412, 'precondition_failed', 'Changed since read');
+    if (b.preset === 'custom' && (!b.types || Object.keys(b.types).length === 0)) return problem(422, 'validation_failed', 'A custom preset needs its toggles');
+    cur.preset = b.preset!; cur.types = b.preset === 'custom' ? { ...b.types } : {}; cur.version += 1;
+    return HttpResponse.json(presetBody());
+  }),
+  http.get(`${B}/me/due-summary`, () => { const g = guard(); if (g) return g; return HttpResponse.json(dueState); }),
+  http.put(`${B}/me/due-summary`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const im = request.headers.get('if-match');
+    if (im !== '*' && im !== `"${dueState.version}"`) return problem(412, 'precondition_failed', 'Changed since read');
+    const b = (await request.json()) as Partial<typeof dueState>;
+    if (b.hour !== undefined && (!Number.isInteger(b.hour) || b.hour < 0 || b.hour > 23)) return problem(422, 'validation_failed', 'Hour 0-23');
+    Object.assign(dueState, { enabled: b.enabled ?? dueState.enabled, hour: b.hour ?? dueState.hour, scope: b.scope ?? dueState.scope, timezone: b.timezone === undefined ? dueState.timezone : b.timezone });
+    dueState.version += 1;
+    return HttpResponse.json(dueState);
+  }),
+];
 let npLastTest = 0;
 let escState: { version: number; steps: { kind: string; after_hours: number; to_manager?: boolean; to_role?: string; max_steps?: number }[] } = { version: 0, steps: [] };
 const npHandlers = [
+  ...presetHandlers,
   http.get(`${B}/me/notification-prefs`, () => { const g = guard(); if (g) return g; return HttpResponse.json(npBody()); }),
   http.put(`${B}/me/notification-prefs`, async ({ request }) => {
     const g = guard(); if (g) return g;

@@ -53,9 +53,9 @@ describe('notification presets and due summary settings', () => {
 
     // a mutation without If-Match is refused; a stale version is a conflict
     expect((await api.call('put', '/me/notification-presets', { channel: 'email', preset: 'focused' })).status).toBe(428);
-    expect((await api.call('put', '/me/notification-presets', { channel: 'email', preset: 'focused' }, { 'if-match': '"99"' })).status).toBe(412);
+    expect((await api.call('put', '/me/notification-presets', { channel: 'email', preset: 'focused' }, { 'If-Match': '"99"' })).status).toBe(412);
 
-    const focused = await api.call('put', '/me/notification-presets', { channel: 'email', preset: 'focused' }, { 'if-match': '*' });
+    const focused = await api.call('put', '/me/notification-presets', { channel: 'email', preset: 'focused' }, { 'If-Match': '*' });
     expect(focused.status).toBe(200);
     const email = (focused.body.channels as { channel: string; preset: string; types: Record<string, boolean>; version: number }[]).find((c) => c.channel === 'email')!;
     expect(email.preset).toBe('focused');
@@ -63,25 +63,28 @@ describe('notification presets and due summary settings', () => {
     expect(Object.values(email.types).some((v) => v === false)).toBe(true);
     // the preset took effect in the personal layer: some kinds are now off for e-mail, none for the bell
     const prefs = await api.call('get', '/me/notification-prefs');
-    const types = prefs.body.types as Record<string, { in_app?: boolean; email?: boolean }>;
-    expect(Object.values(types).some((v) => v.email === false)).toBe(true);
-    expect(Object.values(types).some((v) => v.in_app === false)).toBe(false);
+    const types = prefs.body.types as { code: string; mandatory: boolean; in_app: boolean; email: boolean }[];
+    expect(types.some((v) => v.email === false)).toBe(true);
+    expect(types.some((v) => v.in_app === false)).toBe(false);
+    expect(types.filter((v) => v.mandatory).every((v) => v.email && v.in_app)).toBe(true);
 
-    const custom = await api.call('put', '/me/notification-presets', { channel: 'inbox', preset: 'custom', types: { task_submitted_review: true } }, { 'if-match': '*' });
+    const custom = await api.call('put', '/me/notification-presets', { channel: 'inbox', preset: 'custom', types: { task_submitted_review: true } }, { 'If-Match': '*' });
     expect(custom.status).toBe(200);
     const inbox = (custom.body.channels as { channel: string; preset: string; types: Record<string, boolean> }[]).find((c) => c.channel === 'inbox')!;
     expect(inbox.preset).toBe('custom');
     expect(inbox.types.task_submitted_review).toBe(true);
-    expect((await api.call('put', '/me/notification-presets', { channel: 'inbox', preset: 'custom', types: {} }, { 'if-match': '*' })).status).toBe(400);
+    expect(inbox.types.task_idle).toBe(false);
+    expect((await api.call('put', '/me/notification-presets', { channel: 'inbox', preset: 'custom', types: { not_a_type: true } }, { 'If-Match': '*' })).status).toBe(422);
+    expect((await api.call('put', '/me/notification-presets', { channel: 'inbox', preset: 'custom', types: {} }, { 'If-Match': '*' })).status).toBe(422);
 
     // the due summary: defaults off, then on at the current Tripoli hour, assigned scope
     const summaryDefaults = await api.call('get', '/me/due-summary');
     expect(summaryDefaults.body).toMatchObject({ enabled: false, hour: 8, scope: 'assigned', version: 0 });
-    const saved = await api.call('put', '/me/due-summary', { enabled: true, hour: Number(tripoli('hour')), scope: 'assigned' }, { 'if-match': '*' });
+    const saved = await api.call('put', '/me/due-summary', { enabled: true, hour: Number(tripoli('hour')), scope: 'assigned' }, { 'If-Match': '*' });
     expect(saved.status).toBe(200);
     expect(saved.body).toMatchObject({ enabled: true, hour: Number(tripoli('hour')), scope: 'assigned' });
-    expect((await api.call('put', '/me/due-summary', { enabled: false }, { 'if-match': '"99"' })).status).toBe(412);
-    expect((await api.call('put', '/me/due-summary', { hour: 24 }, { 'if-match': '*' })).status).toBe(400);
+    expect((await api.call('put', '/me/due-summary', { enabled: false }, { 'If-Match': '"99"' })).status).toBe(412);
+    expect((await api.call('put', '/me/due-summary', { hour: 24 }, { 'If-Match': '*' })).status).toBe(422);
 
     // the job's list: an open task due today, ball in the caller's court, is due for the summary mail
     const site = await makeSite(db, 5);

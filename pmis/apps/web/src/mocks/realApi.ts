@@ -311,6 +311,10 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/me/push/subscribe'],
   ['post', '/me/push/unsubscribe'],
   // Contract 0.15.531: personal notification settings (apps/api: notifications; migration 0583).
+  ['get', '/me/notification-presets'],
+  ['put', '/me/notification-presets'],
+  ['get', '/me/due-summary'],
+  ['put', '/me/due-summary'],
   ['get', '/me/notification-prefs'],
   ['put', '/me/notification-prefs'],
   ['post', '/me/notification-prefs/snooze'],

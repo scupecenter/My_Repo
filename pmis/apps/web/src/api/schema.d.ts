@@ -28,6 +28,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/notification-presets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's notification preset for each channel
+         * @description 0.15.4269 (FT-24). One row per channel (inbox, email, browser, mobile) with the preset (default, focused, mentions, custom, off), the resolved per-type toggles and a version. Default means every type on, so nothing changes until a person chooses another preset.
+         */
+        get: operations["getMyNotificationPresets"];
+        /**
+         * Apply one preset to one channel
+         * @description 0.15.4269 (FT-24). Send `If-Match` (the channel's version, or `*`). Inbox and e-mail presets are written into the caller's per-type choices of `PUT /me/notification-prefs`; a mandatory type is never turned off. Browser and mobile presets are stored for the clients to honour. A custom preset sends its own per-type toggles (catalogue codes).
+         */
+        put: operations["setMyNotificationPreset"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/due-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's daily due-date summary e-mail choice
+         * @description 0.15.4269 (FT-24). Off by default.
+         */
+        get: operations["getMyDueSummary"];
+        /**
+         * Save the caller's daily due-date summary e-mail choice
+         * @description 0.15.4269 (FT-24). Send `If-Match`. `hour` is 0 to 23 in `timezone` (the system time zone when null). `scope` assigned is the tasks in the caller's court; followed adds the open tasks of the sites the caller follows. One mail per person per day, only when something is overdue, due today or due tomorrow. A person who set digests to off gets none.
+         */
+        put: operations["setMyDueSummary"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/notification-prefs/snooze": {
         parameters: {
             query?: never;
@@ -17519,6 +17567,26 @@ export interface components {
                 dedupe_minutes?: number;
             };
         };
+        NotificationPresets: {
+            channels: {
+                /** @enum {string} */
+                channel: "inbox" | "email" | "browser" | "mobile";
+                /** @enum {string} */
+                preset: "default" | "focused" | "mentions" | "custom" | "off";
+                types: {
+                    [key: string]: boolean;
+                };
+                version: number;
+            }[];
+        };
+        DueSummarySettings: {
+            enabled: boolean;
+            hour: number;
+            /** @enum {string} */
+            scope: "assigned" | "followed";
+            timezone: string | null;
+            version: number;
+        };
         NotificationEscalationStep: {
             kind: string;
             after_hours: number;
@@ -32479,6 +32547,122 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getMyNotificationPresets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The four channels. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPresets"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setMyNotificationPreset: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    channel: "inbox" | "email" | "browser" | "mobile";
+                    /** @enum {string} */
+                    preset: "default" | "focused" | "mentions" | "custom" | "off";
+                    types?: {
+                        [key: string]: boolean;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Saved; the four channels. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPresets"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getMyDueSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The choice. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DueSummarySettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setMyDueSummary: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled?: boolean;
+                    hour?: number;
+                    /** @enum {string} */
+                    scope?: "assigned" | "followed";
+                    timezone?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DueSummarySettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];

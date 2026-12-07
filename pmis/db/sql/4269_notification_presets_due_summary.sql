@@ -47,13 +47,12 @@ CREATE POLICY rls_select ON due_summary_settings FOR SELECT USING (app_is_seedin
 DROP POLICY IF EXISTS rls_seed_write ON due_summary_settings;
 CREATE POLICY rls_seed_write ON due_summary_settings FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 
--- The bundles, as notification kinds (the `kind` of a notification row). Focused is the digest's important kinds; Mentions is mentions only.
--- Default turns every catalogue type on; off turns every non-mandatory type off. A custom preset sends its own per-code map.
-CREATE OR REPLACE FUNCTION notif_preset_kinds(p_preset text) RETURNS text[]
+-- The bundles, as catalogue codes (notif_catalogue() governs approvals, tasks, SLA, registers and security notices; mentions and assignments are not governed
+-- types, so they are delivered under every preset). Focused keeps what needs the person to act. Mentions only and off keep only the mandatory types.
+CREATE OR REPLACE FUNCTION notif_preset_codes(p_preset text) RETURNS text[]
 LANGUAGE sql IMMUTABLE AS $$
   SELECT CASE p_preset
-    WHEN 'focused' THEN ARRAY['mention', 'task_assigned', 'reassigned', 'no_holder', 'approval_due', 'task_returned', 'task_rejected', 'task_approved']
-    WHEN 'mentions' THEN ARRAY['mention']
+    WHEN 'focused' THEN ARRAY['task_submitted_review', 'task_submitted_approval', 'approval_overdue_reminder', 'approval_overdue_escalation', 'no_holder', 'task_rejected', 'sla_exceeded']
     ELSE NULL END
 $$;
 
@@ -73,7 +72,7 @@ $$;
 CREATE OR REPLACE FUNCTION notif_channel_preset_set(p_channel text, p_preset text, p_types jsonb, p_version integer) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE a uuid := public.app_actor(); cur public.notification_channel_presets%ROWTYPE; resolved jsonb := '{}'::jsonb;
-        entry jsonb; code text; kind text; mandatory boolean; on_ boolean; key text; cur_types jsonb := '{}'::jsonb; obj jsonb;
+        entry jsonb; code text; mandatory boolean; on_ boolean; key text; cur_types jsonb := '{}'::jsonb; obj jsonb;
 BEGIN
   IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF p_channel NOT IN ('inbox', 'email', 'browser', 'mobile') THEN RAISE EXCEPTION 'unknown channel %', p_channel USING ERRCODE = 'check_violation'; END IF;
@@ -81,6 +80,10 @@ BEGIN
   IF p_preset = 'custom' THEN
     IF p_types IS NULL OR jsonb_typeof(p_types) <> 'object' OR p_types = '{}'::jsonb THEN
       RAISE EXCEPTION 'a custom preset needs its per-type toggles' USING ERRCODE = 'check_violation'; END IF;
+    FOR code IN SELECT jsonb_object_keys(p_types) LOOP
+      IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(public.notif_catalogue()) x WHERE x ->> 'code' = code) THEN
+        RAISE EXCEPTION 'unknown notification type %', code USING ERRCODE = 'check_violation'; END IF;
+    END LOOP;
   END IF;
   INSERT INTO public.notification_channel_presets (user_id, channel, preset) VALUES (a, p_channel, 'default')
     ON CONFLICT (user_id, channel) DO NOTHING;
@@ -88,22 +91,15 @@ BEGIN
   IF p_version IS NOT NULL AND p_version <> cur.version THEN RAISE EXCEPTION 'precondition_failed' USING ERRCODE = '40001'; END IF;
 
   FOR entry IN SELECT x FROM jsonb_array_elements(public.notif_catalogue()) x LOOP
-    code := entry ->> 'code'; kind := entry ->> 'kind'; mandatory := coalesce((entry ->> 'mandatory')::boolean, false);
+    code := entry ->> 'code'; mandatory := coalesce((entry ->> 'mandatory')::boolean, false);
     on_ := CASE p_preset
       WHEN 'default' THEN true
       WHEN 'off' THEN mandatory
-      WHEN 'focused' THEN mandatory OR kind = ANY (public.notif_preset_kinds('focused'))
-      WHEN 'mentions' THEN mandatory OR kind = 'mention'
+      WHEN 'focused' THEN mandatory OR code = ANY (public.notif_preset_codes('focused'))
+      WHEN 'mentions' THEN mandatory
       ELSE coalesce((p_types ->> code)::boolean, false) OR mandatory END;
     resolved := resolved || jsonb_build_object(code, on_);
   END LOOP;
-  IF p_preset = 'custom' THEN
-    FOR code IN SELECT jsonb_object_keys(p_types) LOOP
-      SELECT x INTO entry FROM jsonb_array_elements(public.notif_catalogue()) x WHERE x ->> 'code' = code;
-      IF entry IS NULL THEN RAISE EXCEPTION 'unknown notification type %', code USING ERRCODE = 'check_violation'; END IF;
-    END LOOP;
-  END IF;
-
   UPDATE public.notification_channel_presets
      SET preset = p_preset, types = resolved, version = version + 1, updated_at = now()
    WHERE user_id = a AND channel = p_channel;
@@ -160,7 +156,11 @@ END $$;
 -- not turn digests off, and who has at least one open task overdue or due today/tomorrow. Assigned scope is the ball in their court;
 -- followed scope adds the open tasks of the sites they follow. The mail queue dedupes by day (dedup key due_summary:<user>:<day>).
 CREATE OR REPLACE FUNCTION due_summary_due() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  -- Job only: it returns other people's tasks and addresses, so a signed-in person (an actor) is refused.
+  IF public.app_actor() IS NOT NULL THEN RAISE EXCEPTION 'job only' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN (
   WITH today AS (SELECT public.cal_today() AS d),
   due AS (
     SELECT s.user_id, u.email,
@@ -183,33 +183,44 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
     GROUP BY s.user_id, u.email
   )
   SELECT coalesce(jsonb_agg(jsonb_build_object('user_id', user_id, 'email', email, 'items', items)), '[]'::jsonb) FROM due
-$$;
+  );
+END $$;
 
--- The mail kind catalogue gains due_date_summary (patched in place, the migration 0713 pattern); it is mailed only by the job, never by an admin listing.
+-- The scheduler registry row: the Settings job list can switch the summary off (a missing row means on, 1097).
+INSERT INTO job_registry (code, label_en, label_ar, cadence) VALUES
+  ('due_date_summary', 'Due-date summary e-mail', 'رسالة ملخص المواعيد المستحقة', 'hourly')
+ON CONFLICT (code) DO NOTHING;
+
+-- The mail kind catalogue gains due_date_summary (patched in place, the migration 1070 pattern, anchor checked); the job mails it, never an admin listing.
+SELECT set_config('app.region_ids', '*', true);
 DO $$
 DECLARE def text;
 BEGIN
-  SELECT pg_get_functiondef('public.mail_kind_catalogue()'::regprocedure) INTO def;
-  IF def NOT LIKE '%due_date_summary%' THEN
-    def := regexp_replace(def, E'(\\\\n\\\\s*)\\\\]\\\\) WITH ORDINALITY', E',\\\\1  ''due_date_summary''\\\\1]) WITH ORDINALITY');
+  def := pg_get_functiondef('public.mail_kind_catalogue()'::regprocedure);
+  IF position('''due_date_summary''' IN def) = 0 THEN
+    IF def !~ E'\\n\\s*\\]\\) WITH ORDINALITY' THEN RAISE EXCEPTION 'mail_kind_catalogue: the end of the kind list was not found'; END IF;
+    def := regexp_replace(def, E'(\\n\\s*)\\]\\) WITH ORDINALITY', E',\\1  ''due_date_summary''\\1]) WITH ORDINALITY');
     EXECUTE def;
   END IF;
 END $$;
 
-ALTER FUNCTION notif_preset_kinds(text) OWNER TO pmis_definer;
+ALTER FUNCTION notif_preset_codes(text) OWNER TO pmis_definer;
 ALTER FUNCTION notif_channel_presets() OWNER TO pmis_definer;
 ALTER FUNCTION notif_channel_preset_set(text, text, jsonb, integer) OWNER TO pmis_definer;
 ALTER FUNCTION due_summary_settings_get() OWNER TO pmis_definer;
 ALTER FUNCTION due_summary_settings_set(boolean, integer, text, text, integer) OWNER TO pmis_definer;
 ALTER FUNCTION due_summary_due() OWNER TO pmis_definer;
-REVOKE ALL ON FUNCTION notif_preset_kinds(text), notif_channel_presets(), notif_channel_preset_set(text, text, jsonb, integer),
-  due_summary_settings_get(), due_summary_settings_set(boolean, integer, text, text, integer), due_summary_due() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION notif_preset_kinds(text), notif_channel_presets(), notif_channel_preset_set(text, text, jsonb, integer),
-  due_summary_settings_get(), due_summary_settings_set(boolean, integer, text, text, integer), due_summary_due() TO pmis_definer;
-GRANT SELECT, INSERT, UPDATE, DELETE ON notification_channel_presets, due_summary_settings TO pmis_definer;
-IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-  GRANT SELECT ON notification_channel_presets, due_summary_settings TO pmis_app;
-  REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON notification_channel_presets, due_summary_settings FROM pmis_app;
-  GRANT EXECUTE ON FUNCTION notif_channel_presets(), notif_channel_preset_set(text, text, jsonb, integer),
-    due_summary_settings_get(), due_summary_settings_set(boolean, integer, text, text, integer), due_summary_due() TO pmis_app;
-END IF;
+DO $$
+BEGIN
+  REVOKE ALL ON FUNCTION notif_preset_codes(text), notif_channel_presets(), notif_channel_preset_set(text, text, jsonb, integer),
+    due_summary_settings_get(), due_summary_settings_set(boolean, integer, text, text, integer), due_summary_due() FROM PUBLIC;
+  GRANT EXECUTE ON FUNCTION notif_preset_codes(text), notif_channel_presets(), notif_channel_preset_set(text, text, jsonb, integer),
+    due_summary_settings_get(), due_summary_settings_set(boolean, integer, text, text, integer), due_summary_due() TO pmis_definer;
+  GRANT SELECT, INSERT, UPDATE, DELETE ON notification_channel_presets, due_summary_settings TO pmis_definer;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT SELECT ON notification_channel_presets, due_summary_settings TO pmis_app;
+    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON notification_channel_presets, due_summary_settings FROM pmis_app;
+    GRANT EXECUTE ON FUNCTION notif_channel_presets(), notif_channel_preset_set(text, text, jsonb, integer),
+      due_summary_settings_get(), due_summary_settings_set(boolean, integer, text, text, integer), due_summary_due() TO pmis_app;
+  END IF;
+END $$;

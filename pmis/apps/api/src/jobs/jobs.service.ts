@@ -275,31 +275,35 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     return result;
   }
 
-  /** 0.15.4269 (FT-24): the daily due-date summary e-mail at each person's chosen hour. Idempotent: the queue dedupes by day. */
+  /** 0.15.4269 (FT-24): the daily due-date summary e-mail at each person's chosen hour. Idempotent: the mail queue dedupes by person and day. */
   private async dueDateSummary(): Promise<number> {
     if (!(await this.jobEnabled('due_date_summary'))) return 0;
-    const list = await this.runs.run('due_date_summary', async (tx) => {
+    const here = zoneParts(new Date(), JOB_TIME_ZONE);
+    const day = `${here.y}-${String(here.m).padStart(2, '0')}-${String(here.d).padStart(2, '0')}`;
+    const n = await this.runs.run('due_date_summary', async (tx) => {
       const rows = await tx.$queryRaw<{ due: DueSummaryRow[] }[]>`SELECT due_summary_due() AS due`;
-      return rows[0]?.due ?? [];
+      const list = rows[0]?.due ?? [];
+      // the mails are queued in the job's own transaction (a failure rolls back every one of them)
+      return this.db.runIn(tx, async () => {
+        let sent = 0;
+        for (const row of list) {
+          const id = await this.mail.sendToUser(row.user_id, {
+            kind: 'due_date_summary',
+            subject: buildDueSummarySubject(row.items),
+            text: buildDueSummaryMail(row.items),
+            dedupKey: `due_summary:${row.user_id}:${day}`,
+          });
+          if (id !== null) sent++;
+        }
+        return sent;
+      });
     });
-    if (list === null) {
+    if (n === null) {
       this.log.warn('due-date summary failed');
       await this.syslog.write('error', 'due-date summary failed', {});
       return 0;
     }
-    const here = zoneParts(new Date(), JOB_TIME_ZONE);
-    const day = `${here.y}-${String(here.m).padStart(2, '0')}-${String(here.d).padStart(2, '0')}`;
-    let sent = 0;
-    for (const row of list) {
-      const id = await this.mail.sendToUser(row.user_id, {
-        kind: 'due_date_summary',
-        subject: buildDueSummarySubject(row.items),
-        text: buildDueSummaryMail(row.items),
-        dedupKey: `due_summary:${row.user_id}:${day}`,
-      });
-      if (id !== null) sent++;
-    }
-    return sent;
+    return n;
   }
   /** 0714 (item 12): the daily digest of what changed for each person, in-app only. Idempotent: a later run of the same day writes nothing twice. */
   private async dailyDigest(): Promise<number> {

@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: GSDN Workspace API
-  version: 0.15.8603
+  version: 0.15.4269
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.4269 (2026-12-07, FT-24): per-channel notification presets and a daily due-date summary e-mail (migration 4269, mirror `db/sql/4269_notification_presets_due_summary.sql`). Additive; both are off by default (the Default preset keeps every type on, the summary is opt-in per person). `GET`/`PUT /me/notification-presets` (one preset per channel: inbox, email, browser, mobile; Default, Focused, Mentions only, Custom, off) and `GET`/`PUT /me/due-summary` (on or off, hour, scope assigned or followed, time zone). Inbox and e-mail presets are written into the same per-type choices as `PUT /me/notification-prefs`; a mandatory type is never turned off. Two per-person tables with deny-by-default RLS and owner-only select, written only by definer functions; the scheduler row `due_date_summary` switches the mail off from Settings. No permission key, role or existing grant changes. Spec `docs/plans/specs/ft24-notification-presets-due-summary.md`.
     - 0.15.8603 (2026-12-06, FT2-16): the knowledge base (migration 8603, mirror `db/sql/8603_knowledge_values.sql`). Additive, read only, no table: the Lessons Learned register read as a library. `GET /knowledge/lessons?q=&category=&site_id=&offset=&limit=` answers the lessons (title, category, what happened, the lesson, recommendation, where applied, site, link to the record) with a count per category. Needs `view` on the module `lessons_learned` and shows only its regions (plus global records). New System values group `knowledge` (`page_size` 5 to 50, `only_approved`). No grant, role or permission change.
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
     - 0.15.4819 (2026-12-03): U-09 first slice and fold step 1 (migrations 4814 and 4819, mirrors `db/sql/4814_locks_one_view.sql`, `db/sql/4819_register_locks_mirror.sql`). Additive, database only: view `locks_open`, functions `lock_set`, `lock_parity`, kind `register_record` in `entity_locks`. No route or key.
@@ -714,6 +715,90 @@ paths:
               schema: {$ref: '#/components/schemas/NotificationPrefs'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /me/notification-presets:
+    get:
+      tags: [notifications]
+      operationId: getMyNotificationPresets
+      summary: The caller's notification preset for each channel
+      description: 0.15.4269 (FT-24). One row per channel (inbox, email, browser, mobile) with the preset (default, focused, mentions, custom, off), the resolved per-type toggles and a version. Default means every type on, so nothing changes until a person chooses another preset.
+      responses:
+        '200':
+          description: The four channels.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationPresets'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [notifications]
+      operationId: setMyNotificationPreset
+      summary: Apply one preset to one channel
+      description: 0.15.4269 (FT-24). Send `If-Match` (the channel's version, or `*`). Inbox and e-mail presets are written into the caller's per-type choices of `PUT /me/notification-prefs`; a mandatory type is never turned off. Browser and mobile presets are stored for the clients to honour. A custom preset sends its own per-type toggles (catalogue codes).
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [channel, preset]
+              properties:
+                channel: { type: string, enum: [inbox, email, browser, mobile] }
+                preset: { type: string, enum: [default, focused, mentions, custom, off] }
+                types: { type: object, additionalProperties: { type: boolean } }
+      responses:
+        '200':
+          description: Saved; the four channels.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationPresets'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /me/due-summary:
+    get:
+      tags: [notifications]
+      operationId: getMyDueSummary
+      summary: The caller's daily due-date summary e-mail choice
+      description: 0.15.4269 (FT-24). Off by default.
+      responses:
+        '200':
+          description: The choice.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DueSummarySettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [notifications]
+      operationId: setMyDueSummary
+      summary: Save the caller's daily due-date summary e-mail choice
+      description: 0.15.4269 (FT-24). Send `If-Match`. `hour` is 0 to 23 in `timezone` (the system time zone when null). `scope` assigned is the tasks in the caller's court; followed adds the open tasks of the sites the caller follows. One mail per person per day, only when something is overdue, due today or due tomorrow. A person who set digests to off gets none.
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                enabled: { type: boolean }
+                hour: { type: integer, minimum: 0, maximum: 23 }
+                scope: { type: string, enum: [assigned, followed] }
+                timezone: { type: [string, 'null'], maxLength: 64 }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DueSummarySettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
@@ -26884,6 +26969,29 @@ components:
             allow_personal: { type: boolean }
             allow_dnd: { type: boolean }
             dedupe_minutes: { type: integer }
+    NotificationPresets:
+      type: object
+      required: [channels]
+      properties:
+        channels:
+          type: array
+          items:
+            type: object
+            required: [channel, preset, types, version]
+            properties:
+              channel: { type: string, enum: [inbox, email, browser, mobile] }
+              preset: { type: string, enum: [default, focused, mentions, custom, off] }
+              types: { type: object, additionalProperties: { type: boolean } }
+              version: { type: integer }
+    DueSummarySettings:
+      type: object
+      required: [enabled, hour, scope, timezone, version]
+      properties:
+        enabled: { type: boolean }
+        hour: { type: integer, minimum: 0, maximum: 23 }
+        scope: { type: string, enum: [assigned, followed] }
+        timezone: { type: [string, 'null'] }
+        version: { type: integer }
     NotificationEscalationStep:
       type: object
       additionalProperties: false
