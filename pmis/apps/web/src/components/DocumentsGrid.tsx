@@ -106,7 +106,7 @@ export function DocumentsGrid() {
       </details>
       {g.isError && <p role="alert" className="text-lateInk" data-testid="docs-grid-error">{g.error instanceof ApiError && g.error.status === 403 ? t('docsGrid.forbidden') : t('docsGrid.error')}</p>}
       {g.isLoading ? <p className="text-mute">{t('docsGrid.loading')}</p> : (
-        <div className="card overflow-auto" style={{ maxHeight: '70vh' }} onScroll={vr.onScroll}>
+        <div className="card overflow-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" style={{ maxHeight: '70vh' }} onScroll={vr.onScroll} tabIndex={0} aria-label={t('docsGrid.title')}>
           <table className="w-full border-collapse text-sm" data-testid="docs-grid-table">
             <thead className="sticky top-0 bg-card">
               <tr className="text-start text-mute">
