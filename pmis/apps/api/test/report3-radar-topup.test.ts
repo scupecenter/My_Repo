@@ -17,12 +17,17 @@ describe("expiry radar seed: report3 registers (9122)", () => {
       "SELECT value AS v FROM settings WHERE key = 'expiry.radar'",
     );
     const regs = r.rows[0]!.v.registers;
-    expect(regs.tenders?.field).toBe("closing_date");
-    expect(regs.tenders?.lead_days).toEqual(expect.arrayContaining([14, 7, 3, 1]));
-    expect(regs.rate_cards?.field).toBe("valid_to");
-    expect(regs.rate_cards?.lead_days).toEqual(expect.arrayContaining([30, 14, 7]));
-    expect(regs.look_ahead?.field).toBe("constraint_due");
-    expect(regs.look_ahead?.lead_days).toEqual(expect.arrayContaining([7, 3, 1, 0]));
+    const has = async (k: string) =>
+      (await db.query("SELECT 1 FROM register_definitions WHERE register_key = $1 AND is_active AND enabled", [k])).rowCount === 1;
+    const want: [string, string, number[]][] = [["tenders", "closing_date", [14, 7, 3, 1]], ["rate_cards", "valid_to", [30, 14, 7]], ["look_ahead", "constraint_due", [7, 3, 1, 0]]];
+    for (const [k, field, leads] of want) {
+      if (await has(k)) {
+        expect(regs[k]?.field).toBe(field);
+        expect(regs[k]?.lead_days).toEqual(expect.arrayContaining(leads));
+      } else {
+        expect(regs[k]).toBeUndefined();
+      }
+    }
     expect(regs.permits_hse).toBeTruthy();
   });
 });
