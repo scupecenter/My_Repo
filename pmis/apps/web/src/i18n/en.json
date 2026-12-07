@@ -2807,7 +2807,7 @@
     "optical_fiber_legacy_title": "Request entered before the move to Procurement",
     "optical_fiber_legacy_body": "Request {{no}} of {{date}}. Read only: the Optical fiber purchase request is now entered in Procurement (scope Optical fiber).",
     "warnings_title": "For the reviewer (not blocking)",
-    "scope_optical_fiber_only": "You may enter scope Optical fiber only (Optical fiber Fiber Team).",
+    "scope_optical_fiber_only": "You may enter scope Optical fiber only (Optical fiber Team).",
     "transfer": "Transfer the draft",
     "transferred": "The draft was moved to a qualified holder.",
     "transfer_note": "The person holding this draft no longer holds Data Entry (L1) of the permit's stream. Transfer it so a qualified holder can finish it; nothing in it is lost.",
