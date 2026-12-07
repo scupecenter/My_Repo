@@ -41352,6 +41352,277 @@ components:
               data_in: {type: object, additionalProperties: {type: array, items: {type: string}}}
               sort_order: {type: integer}
               is_active: {type: boolean}
+    ReportAlert:
+      type: [object, 'null']
+      description: '0.15.607. Send the scheduled report only when the total of `metric` (`count` or a number column code of the report) meets the condition. Absent or null: always send.'
+      required: [metric, op, value]
+      additionalProperties: false
+      properties:
+        metric: {type: string, minLength: 1, maxLength: 40}
+        op: {type: string, enum: [gt, gte, lt, lte]}
+        value: {type: number}
+    ReportDeliveries:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, report_key, as_of, row_count, created_by, created_by_name, created_at, recipients]
+            additionalProperties: false
+            properties:
+              id: {type: string, format: uuid}
+              report_key: {type: string}
+              params: {type: object, additionalProperties: true}
+              as_of: {type: string, format: date-time}
+              row_count: {type: integer}
+              note: {type: [string, 'null']}
+              created_by: {type: string, format: uuid}
+              created_by_name: {type: string}
+              created_at: {type: string, format: date-time}
+              recipients:
+                type: array
+                items:
+                  type: object
+                  required: [user_id, name, status]
+                  additionalProperties: false
+                  properties:
+                    user_id: {type: string, format: uuid}
+                    name: {type: string}
+                    status: {type: string, enum: [queued, skipped, failed]}
+                    error: {type: [string, 'null']}
+              contacts:
+                type: array
+                description: '0.15.613. The company contacts that got a notice.'
+                items:
+                  type: object
+                  required: [contact_id, name, company, status]
+                  additionalProperties: false
+                  properties:
+                    contact_id: {type: string, format: uuid}
+                    name: {type: string}
+                    company: {type: string}
+                    status: {type: string, enum: [queued, skipped, failed]}
+                    error: {type: [string, 'null']}
+    ReportDesign:
+      type: object
+      required: [id, report_key, name, options, shared, mine, updated_at]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        report_key: {type: string}
+        name: {type: string}
+        options: {$ref: '#/components/schemas/ReportDesignOptions'}
+        shared: {type: boolean}
+        mine: {type: boolean}
+        owner_name: {type: [string, 'null']}
+        updated_at: {type: string, format: date-time}
+    ReportDesignOptions:
+      type: object
+      additionalProperties: false
+      properties:
+        view: {type: string, enum: [table, cards, grouped, chart]}
+        region_id: {type: integer, minimum: 1, maximum: 99}
+        from: {type: string, format: date}
+        to: {type: string, format: date}
+        group_by: {type: string, enum: [state, region, record_type, site_code]}
+        canvas: {$ref: '#/components/schemas/ReportRunInput/properties/canvas'}
+        join: {$ref: '#/components/schemas/ReportRunInput/properties/join'}
+        calc: {$ref: '#/components/schemas/ReportRunInput/properties/calc'}
+        colours: {$ref: '#/components/schemas/ReportRunInput/properties/colours'}
+    ReportDesigns:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/ReportDesign'}}
+    ReportLibrary:
+      type: object
+      required: [groups, items]
+      additionalProperties: false
+      properties:
+        groups:
+          type: array
+          items:
+            type: object
+            required: [key, label_en, label_ar]
+            additionalProperties: false
+            properties: {key: {type: string}, label_en: {type: string}, label_ar: {type: string}}
+        items:
+          type: array
+          items:
+            type: object
+            required: [key, group, title_en, title_ar, group_by, default_view]
+            additionalProperties: false
+            properties:
+              key: {type: string}
+              group: {type: string}
+              title_en: {type: string}
+              title_ar: {type: string}
+              group_by: {type: string, enum: [state, region, record_type, site_code]}
+              default_view: {type: string, enum: [table, grouped, chart, cards]}
+    ReportRun:
+      type: object
+      required: [key, title_en, title_ar, as_of, freshness, params, columns, rows, truncated, groups, totals, chart]
+      additionalProperties: false
+      properties:
+        key: {type: string}
+        register: {type: [string, 'null'], description: '0.15.605. The register the rows come from; a row with an id opens its record at /registers/{register}/records/{id}. Null or absent when the rows are not register records.'}
+        title_en: {type: string}
+        title_ar: {type: string}
+        as_of: {type: string, format: date-time}
+        freshness: {type: string, enum: [live]}
+        params:
+          type: object
+          required: [region_id, from, to, company_id, group_by]
+          additionalProperties: false
+          properties:
+            region_id: {type: [integer, 'null']}
+            from: {type: [string, 'null']}
+            to: {type: [string, 'null']}
+            company_id: {type: [string, 'null']}
+            group_by: {type: string}
+        columns:
+          type: array
+          items:
+            type: object
+            required: [code, label_en, label_ar, kind]
+            additionalProperties: false
+            properties:
+              code: {type: string}
+              label_en: {type: string}
+              label_ar: {type: string}
+              kind: {type: string, enum: [text, number, date]}
+              width: {type: string, enum: [narrow, normal, wide]}
+        rows:
+          type: array
+          items: {type: object, additionalProperties: true}
+        available_columns:
+          type: array
+          description: '0.15.612. The full column list when a canvas hides or reorders columns.'
+          items:
+            type: object
+            required: [code, label_en, label_ar, kind]
+            additionalProperties: false
+            properties:
+              code: {type: string}
+              label_en: {type: string}
+              label_ar: {type: string}
+              kind: {type: string, enum: [text, number, date]}
+              width: {type: string, enum: [narrow, normal, wide]}
+        truncated: {type: boolean}
+        cell_colours:
+          type: array
+          description: '0.15.608. Cells painted by the colour rules of the run.'
+          items:
+            type: object
+            required: [row, column, colour]
+            additionalProperties: false
+            properties:
+              row: {type: integer, minimum: 0}
+              column: {type: string}
+              colour: {type: string, enum: [red, amber, green]}
+        groups:
+          type: array
+          items:
+            type: object
+            required: [key, label, count, sums]
+            additionalProperties: false
+            properties:
+              key: {type: string}
+              label: {type: string}
+              count: {type: integer}
+              sums: {type: object, additionalProperties: {type: number}}
+        totals:
+          type: object
+          required: [count, sums]
+          additionalProperties: false
+          properties:
+            count: {type: integer}
+            sums: {type: object, additionalProperties: {type: number}}
+        chart:
+          type: object
+          required: [type, series]
+          additionalProperties: false
+          properties:
+            type: {type: string, enum: [bar]}
+            series:
+              type: array
+              items:
+                type: object
+                required: [label, value]
+                additionalProperties: false
+                properties: {label: {type: string}, value: {type: number}}
+    ReportSchedule:
+      type: object
+      required: [id, name, report_key, recipients, cadence, enabled, owner_id, next_due_at]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        report_key: {type: string}
+        params: {type: object, additionalProperties: true}
+        recipients: {type: array, items: {type: string, format: uuid}}
+        contact_ids: {type: array, items: {type: string, format: uuid}}
+        note: {type: [string, 'null']}
+        cadence: {type: string, enum: [daily, weekly, monthly]}
+        weekday: {type: [integer, 'null']}
+        day_of_month: {type: [integer, 'null']}
+        enabled: {type: boolean}
+        owner_id: {type: string, format: uuid}
+        last_run_at: {type: [string, 'null'], format: date-time}
+        last_error: {type: [string, 'null']}
+        last_delivery_id: {type: [string, 'null'], format: uuid}
+        alert: {$ref: '#/components/schemas/ReportAlert'}
+        last_alert_hit: {type: [boolean, 'null']}
+        last_alert_value: {type: [number, 'null']}
+        next_due_at: {type: string, format: date-time}
+    ReportScheduleInput:
+      type: object
+      required: [name, report_key, recipients, cadence]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string, minLength: 1, maxLength: 80}
+        report_key: {type: string, maxLength: 60}
+        params: {$ref: '#/components/schemas/ReportRunInput'}
+        recipients: {type: array, minItems: 1, maxItems: 20, items: {type: string, format: uuid}}
+        contact_ids: {type: array, maxItems: 20, items: {type: string, format: uuid}, description: '0.15.613. Saved company contacts that also get a text notice while the switch in Settings > Data > Reports is ON.'}
+        note: {type: string, maxLength: 500}
+        cadence: {type: string, enum: [daily, weekly, monthly]}
+        weekday: {type: integer, minimum: 0, maximum: 6}
+        day_of_month: {type: integer, minimum: 1, maximum: 28}
+        enabled: {type: boolean}
+        alert: {$ref: '#/components/schemas/ReportAlert'}
+    ReportSchedules:
+      type: object
+      required: [unattended, items]
+      additionalProperties: false
+      properties:
+        unattended: {type: boolean}
+        items: {type: array, items: {$ref: '#/components/schemas/ReportSchedule'}}
+    ReportSendInput:
+      type: object
+      required: [recipients]
+      additionalProperties: false
+      properties:
+        recipients: {type: array, minItems: 1, maxItems: 20, items: {type: string, format: uuid}}
+        note: {type: string, maxLength: 500}
+        region_id: {type: integer, minimum: 1, maximum: 99}
+        from: {type: string, format: date}
+        to: {type: string, format: date}
+        company_id: {type: string, format: uuid}
+        group_by: {type: string, enum: [state, region, record_type, site_code]}
+    ReportSendResult:
+      type: object
+      required: [id, as_of, recipients]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        as_of: {type: string, format: date-time}
+        recipients: {type: integer}
     ReportRunInput:
       type: object
       additionalProperties: false
@@ -41438,9 +41709,9 @@ components:
               created_by_name: {type: string}
               created_at: {type: string, format: date-time}
               expires_at: {type: string, format: date-time}
-              revoked_at: {type: string, format: date-time, nullable: true}
+              revoked_at: {type: [string, 'null'], format: date-time}
               open_count: {type: integer}
-              last_opened_at: {type: string, format: date-time, nullable: true}
+              last_opened_at: {type: [string, 'null'], format: date-time}
               state: {type: string, enum: [live, expired, revoked]}
     ReportsPublicShare:
       type: object
@@ -41449,7 +41720,7 @@ components:
       properties:
         enabled: {type: boolean, description: 'OFF by default. No link can be made, and every link answers 404, while OFF.'}
         days: {type: integer, minimum: 1, maximum: 14}
-        updated_at: {type: string, format: date-time, nullable: true}
-        updated_by: {type: string, format: uuid, nullable: true}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {type: [string, 'null'], format: uuid}
         version: {type: integer}
         can_edit: {type: boolean}

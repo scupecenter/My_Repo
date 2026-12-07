@@ -223,6 +223,7 @@ import { ExportLockInterceptor } from './security/export-lock';
 import { UiIdentityService } from './settings/ui-identity.service';
 import { ReportSharesController } from './reports/report-shares.controller';
 import { ReportSharesService } from './reports/report-shares.service';
+import { ReportsService } from './reports/reports.service';
 import { CapacityController } from './capacity/capacity.controller';
 import { CapacityService } from './capacity/capacity.service';
 import { LoginPageController } from './settings/login-page.controller';
@@ -447,6 +448,7 @@ LinkTriggersService,
 GuestAccessService,
       CapacityService, HealthChecks,
       ReportSharesService,
+      ReportsService, // R2-12: ReportSharesService runs a report through it (requireFormat/run)
       PartialCreditService, // 0.15.269 progress standards
       TaskChecklistService, // 0.15.887 (own line)
       TimeService, // 0.15.1452 (own line)
