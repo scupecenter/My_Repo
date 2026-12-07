@@ -31,10 +31,10 @@ describe('Acceptance tests follow-ups (G-2): rules', () => {
     expect(snagText({}).title).toBe('Acceptance test failed: ?');
   });
 
-  it('first-time pass rate: insufficient under the sample, amber and red below the limits', () => {
-    expect(passRateLevel(0, 0, 90, 75, 3)).toEqual({ pct: null, level: 'insufficient' });
-    expect(passRateLevel(1, 2, 90, 75, 3)).toEqual({ pct: 50, level: 'insufficient' });
-    expect(passRateLevel(9, 10, 90, 75, 3)).toEqual({ pct: 90, level: 'ok' });
+  it('first-time pass rate: none under the sample, amber and red below the limits', () => {
+    expect(passRateLevel(0, 0, 90, 75, 3)).toEqual({ pct: null, level: 'none' });
+    expect(passRateLevel(1, 2, 90, 75, 3)).toEqual({ pct: 50, level: 'none' });
+    expect(passRateLevel(9, 10, 90, 75, 3)).toEqual({ pct: 90, level: 'green' });
     expect(passRateLevel(8, 10, 90, 75, 3)).toEqual({ pct: 80, level: 'amber' });
     expect(passRateLevel(7, 10, 90, 75, 3)).toEqual({ pct: 70, level: 'red' });
   });
