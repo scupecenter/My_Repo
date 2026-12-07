@@ -60,7 +60,7 @@ function Bubble({ m, testid, label, threadId }: { m: MessageItem; testid: string
 }
 
 /** FT-10: the `@` suggestion for the one other person of a 1:1 thread (or the chosen recipient). */
-function MentionSuggest({ text, other, onPick }: { text: string; other: { id: string; display_name: string; employee_id: string | null } | undefined; onPick: (next: string) => void }) {
+function MentionSuggest({ text, other, onPick }: { text: string; other: { id: string; display_name: string; employee_id?: string | null } | undefined; onPick: (next: string) => void }) {
   const q = mentionQuery(text);
   if (q === null || !other?.employee_id || !other.employee_id.startsWith(q)) return null;
   return (
