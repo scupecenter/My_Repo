@@ -1030,6 +1030,13 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/me/notify-admins'],
   ['post', '/auth/employee-id'],
   // Contract 0.15.62 (migration 0146; apps/api: settings): the project data reset in Settings, with two System Admins.
+  ['get', '/retention/settings'],
+  ['put', '/retention/settings'],
+  ['get', '/retention/rules'],
+  ['post', '/retention/rules'],
+  ['post', '/retention/dry-run'],
+  ['get', '/retention/runs'],
+  ['post', '/retention/confirm'],
   ['get', '/settings/data-reset'],
   ['put', '/settings/data-reset/settings'],
   ['post', '/settings/data-reset/requests'],

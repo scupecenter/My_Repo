@@ -363,6 +363,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | phase_gate_rules | KEEP | Gates and their conditions. |
 | scenario_task_rules | KEEP | Scenario applicability rules. |
 | scenario_rule_state | KEEP | Version counter of those rules. |
+| retention_rules | KEEP | Record retention rules (GAP2-18, migration 8931): one row per register with its keep-days. Configuration. |
 | sla_rules | KEEP | SLA rules. |
 | sla_rule_sets | KEEP | SLA rule set versions. |
 | sla_rule_set_items | KEEP | SLA rule set items. |
@@ -560,6 +561,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | snags | QC snags. |
 | snag_photos | QC photos (TRUNCATE, see Guards; files quarantined). |
 | snag_level_voters | Snag votes. |
+| retention_runs | Retention preparations (GAP2-18, migration 8931): the computed and confirmed dry-runs with their counts and backup snapshot. Project-facing run records; they go with the sites group. |
 | document_site_overrides | Document "not required" per site. |
 | document_task_snapshots | Snapshot of a task's documents. |
 | document_export_jobs | Export jobs, Master and log exports (files quarantined). |
