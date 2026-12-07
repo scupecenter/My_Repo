@@ -1,5 +1,5 @@
--- 9121_approval_quorum_hook (GAP2-06)
--- Mirror: db/sql/9121_approval_quorum_hook.sql (kept byte-identical).
+-- 9124_approval_quorum_hook (GAP2-06)
+-- Mirror: db/sql/9124_approval_quorum_hook.sql (kept byte-identical).
 -- GAP2-06 approval quorum hook into the live approval path.
 -- Today every approve level is decided by one person, or by all members of the
 -- level (rule all_members). With Advanced operations > Approval quorum ON and an
@@ -73,12 +73,12 @@ BEGIN
     a2 := E'  -- all_members: record the vote; the level completes with the last vote\n';
     IF (length(def) - length(replace(def, a1, ''))) / length(a1) <> 1
        OR (length(def) - length(replace(def, a2, ''))) / length(a2) <> 1 THEN
-      RAISE EXCEPTION '9121: wf_complete_hw anchors not found exactly once'; END IF;
+      RAISE EXCEPTION '9124: wf_complete_hw anchors not found exactly once'; END IF;
     pos := position(a1 IN def);
-    def := substr(def, 1, pos - 1) || E'  q_vote jsonb;   -- 9121: approval quorum\n' || substr(def, pos);
+    def := substr(def, 1, pos - 1) || E'  q_vote jsonb;   -- 9124: approval quorum\n' || substr(def, pos);
     pos := position(a2 IN def);
     def := substr(def, 1, pos - 1) ||
-      E'  -- 9121 (GAP2-06): an active quorum policy decides the approve level\n'
+      E'  -- 9124 (GAP2-06): an active quorum policy decides the approve level\n'
       '  IF p_action = ''approve'' AND k = ''approve'' AND public.wf_quorum_policy(p_task) IS NOT NULL THEN\n'
       '    q_vote := public.wf_quorum_cast(p_task, t.level_round, ''approve'', p_note);\n'
       '    mode := ''quorum'';\n'
@@ -100,12 +100,12 @@ BEGIN
     a4 := E'  PERFORM public.wf_require_actor(p_task, k, actor);\n';
     IF (length(def) - length(replace(def, a3, ''))) / length(a3) <> 1
        OR (length(def) - length(replace(def, a4, ''))) / length(a4) <> 1 THEN
-      RAISE EXCEPTION '9121: wf_reject anchors not found exactly once'; END IF;
+      RAISE EXCEPTION '9124: wf_reject anchors not found exactly once'; END IF;
     pos := position(a3 IN def);
-    def := substr(def, 1, pos - 1) || E'  q_vote jsonb;   -- 9121: approval quorum\n' || substr(def, pos);
+    def := substr(def, 1, pos - 1) || E'  q_vote jsonb;   -- 9124: approval quorum\n' || substr(def, pos);
     pos := position(a4 IN def) + length(a4);
     def := substr(def, 1, pos - 1) ||
-      E'  -- 9121 (GAP2-06): with a quorum policy the task returns when reject_n people reject\n'
+      E'  -- 9124 (GAP2-06): with a quorum policy the task returns when reject_n people reject\n'
       '  IF k = ''approve'' AND public.wf_quorum_policy(p_task) IS NOT NULL THEN\n'
       '    q_vote := public.wf_quorum_cast(p_task, t.level_round, ''reject'', p_note);\n'
       '    IF NOT coalesce((q_vote ->> ''rejected'')::boolean, false) THEN\n'
@@ -129,7 +129,7 @@ BEGIN
   IF position('workflow_task' IN def) = 0 THEN
     a := '''can_edit'', (public.app_actor_is_admin(''settings'', ''edit'')';
     IF (length(def) - length(replace(def, a, ''))) / length(a) <> 1 THEN
-      RAISE EXCEPTION '9121: advanced_ops_settings_json anchor not found exactly once'; END IF;
+      RAISE EXCEPTION '9124: advanced_ops_settings_json anchor not found exactly once'; END IF;
     pos := position(a IN def);
     def := substr(def, 1, pos - 1) ||
       '''policies'', (SELECT coalesce(jsonb_agg(to_jsonb(p) ORDER BY p.created_at, p.id), ''[]''::jsonb)' ||

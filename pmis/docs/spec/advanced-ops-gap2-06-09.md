@@ -64,7 +64,7 @@ repeat root-cause categories. Routes: `POST /incident-investigations`,
 والتحقيق المنظم في الحوادث مع السبب الجذري وإغلاق الإجراءات التصحيحية
 ومؤشرات السلامة. الكل معطّل افتراضيًا والإشعار الخارجي معطّل.
 
-## B6 hook into the live approval path (migration 9121)
+## B6 hook into the live approval path (migration 9124)
 The quorum is read by the real approval engine, not only by the stand-alone
 doors. While `advanced_ops.approval_quorum.enabled` is true, `wf_quorum_policy`
 picks the active policy of area `workflow_task` that matches the task: its

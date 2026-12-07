@@ -6,7 +6,7 @@ import { loggedIn, makeAdmin, startApp, superDb } from './helpers';
 import { Actor, actor, makeSite, makeTask, setCell } from './wf-helpers';
 
 /**
- * GAP2-06 (migration 9121): an active approval quorum policy decides the approve level of a task.
+ * GAP2-06 (migration 9124): an active approval quorum policy decides the approve level of a task.
  * Off, or with no matching policy, the level is decided as before. Region 6.
  * The policy matches only tasks whose value q_amt is at least 777000, so no other suite meets it.
  */

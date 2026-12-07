@@ -13,7 +13,7 @@ const EMPTY: Form = { task: '', name_en: '', name_ar: '', n: '2', m: '3', reject
 const num = (v: string): number | null => (v.trim() === '' || Number.isNaN(Number(v)) ? null : Number(v));
 
 /**
- * Settings > Workflow > Advanced operations > approval policies (GAP2-06, migration 9121).
+ * Settings > Workflow > Advanced operations > approval policies (GAP2-06, migration 9124).
  * One list and one form for the policies the live approval path reads (area workflow_task).
  */
 export function QuorumPolicies({ policies, canEdit }: { policies: QuorumPolicy[]; canEdit: boolean }) {

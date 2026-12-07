@@ -20,7 +20,7 @@ export interface AdvancedOpsSettings {
     document_review: AdvancedOpsArea;
     incident_investigation: AdvancedOpsArea;
   };
-  /** 9121: the approval quorum policies of workflow tasks (area workflow_task). */
+  /** 9124: the approval quorum policies of workflow tasks (area workflow_task). */
   policies?: QuorumPolicy[];
   version: number;
   can_edit: boolean;
@@ -43,7 +43,7 @@ export function useSaveAdvancedOps() {
   });
 }
 
-/** 9121: creates or edits a quorum policy for workflow tasks (the live approval path reads it while the area is on). */
+/** 9124: creates or edits a quorum policy for workflow tasks (the live approval path reads it while the area is on). */
 export function useSaveQuorumPolicy() {
   const qc = useQueryClient();
   return useMutation({
