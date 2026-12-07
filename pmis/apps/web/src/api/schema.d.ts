@@ -7380,6 +7380,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/notifications-module": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The unified notifications switch (ENG-24, off by default)
+         * @description Needs `view` on `admin.settings`. While OFF nothing changes anywhere; while ON every in-app notification is written by the shared engine.
+         */
+        get: operations["getNotificationsModule"];
+        /**
+         * Turn the unified notifications module on or off (System Admin only)
+         * @description Off by default; while off every notification path behaves exactly as before. A reason, a step-up and If-Match; the database audits (`notifications_module_update`). Closed schema: only `enabled` (boolean) and `reason`.
+         */
+        put: operations["setNotificationsModule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/notification-policy": {
         parameters: {
             query?: never;
@@ -8650,6 +8674,69 @@ export interface paths {
          *     about users, no audit data. Cached 30 seconds and rate limited per address (429 `rate_limited`).
          */
         get: operations["getUiPublicIdentity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/identity/product-name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change the product name shown in the browser tab title and the app manifest (reason, step-up, If-Match, audited) (0.15.920)
+         * @description System Admin or a delegate of `settings` edit for all regions. A name of 2 to 60 characters without control characters (422 `errors[0]` `{path: /name, code: invalid}`),
+         *     a reason of 3+ characters, a step-up and If-Match (412 `precondition_failed`). Saving the name in force is 409 `invalid_transition`. Audited `ui_product_name_update`
+         *     with before and after.
+         */
+        put: operations["setUiProductName"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ui/public/product-name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The product name (no session) (0.15.920)
+         * @description No session. The organization product name with its version; an organization label only, nothing about people. Cached 30 seconds and rate limited per address (429 `rate_limited`).
+         */
+        get: operations["getUiPublicProductName"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ui/public/manifest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The web app manifest with the product name (no session) (0.15.920)
+         * @description No session. The installed-app manifest (`application/manifest+json`); `name` is the product name and `short_name` is the name itself when it has 12 characters or fewer,
+         *     else the initials of its words. The rest is the fixed field-mode manifest. Cached 30 seconds and rate limited per address (429 `rate_limited`).
+         */
+        get: operations["getUiPublicManifest"];
         put?: never;
         post?: never;
         delete?: never;
@@ -11145,6 +11232,208 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/integrations/inbound": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Inbound sources, keys and today counts (0.15.4084)
+         * @description 0.15.4084. `admin.settings` view. A secret is never returned.
+         */
+        get: operations["getInbound"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/inbound/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add an inbound source (off and in dry run)
+         * @description 0.15.4084. `admin.settings` edit. Audited `inbound_source_save`. Body: code, label, register_key, record_type, site_id, field_map [{from,to}], enabled, dry_run, daily_cap, rate_per_min, ip_allowlist, reason.
+         */
+        post: operations["createInboundSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/inbound/sources/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change an inbound source (If-Match is the rev)
+         * @description 0.15.4084. `admin.settings` edit. Switching on needs a key and a field map. Audited `inbound_source_save`.
+         */
+        put: operations["updateInboundSource"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/inbound/sources/{id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archive a source (hidden, never deleted, switched off)
+         * @description 0.15.4084. `admin.settings` edit.
+         */
+        post: operations["archiveInboundSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/inbound/sources/{id}/keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a signing key (the secret is shown once)
+         * @description 0.15.4084. `admin.settings` edit. Returns key_id and secret ONCE (never again). At most 3 active keys per source: add the new key, switch the sender, revoke the old one.
+         */
+        post: operations["addInboundKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/inbound/keys/{keyId}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke a signing key (a source left without a key is switched off)
+         * @description 0.15.4084. `admin.settings` edit. Audited `inbound_key_revoke`.
+         */
+        post: operations["revokeInboundKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/inbound/sources/{id}/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The request log of a source (accepted and rejected, latest 100)
+         * @description 0.15.4084. `admin.settings` view. Never the secret or the signature.
+         */
+        get: operations["listInboundRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/inbound/requests/{id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retry a failed request by hand
+         * @description 0.15.4084. `admin.settings` edit. Only retry or dead requests that still hold their body.
+         */
+        post: operations["retryInboundRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/inbound/sources/{id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test button: map a sample body, write nothing
+         * @description 0.15.4084. `admin.settings` view. Body `{body: {...}}`.
+         */
+        post: operations["previewInboundSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inbound/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Signed inbound push that opens one entry draft (public, signed)
+         * @description 0.15.4084. No session: the caller signs the exact body. Headers `X-GSDN-Key` (key id), `X-GSDN-Timestamp` (unix seconds, within 5 minutes), `X-GSDN-Nonce` (8 to 64 URL-safe characters, once per source),
+         *     `X-GSDN-Signature` = `sha256=` + hex HMAC-SHA256 of `<timestamp>.<nonce>.<raw body>` with the key secret. 401 for any failed check (the reason is logged, not told),
+         *     409 replay, 422 nothing or a bad value mapped, 429 rate or daily cap. A source in dry run answers 202 `dry_run` and makes no draft.
+         */
+        post: operations["receiveInbound"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/dashboard/progress-rag": {
         parameters: {
             query?: never;
@@ -11600,7 +11889,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** The preview of a change or a delete (nothing is written) */
+        /** The preview of a change or a delete (nothing is written), with the dependency report of the column (0.15.1876) */
         get: operations["getRegisterColumnImpact"];
         put?: never;
         post?: never;
@@ -11643,6 +11932,26 @@ export interface paths {
          * @description 0.15.731 (B3). System Admin or a delegate of `fields.edit` (403 otherwise). On a NEW record the register form fills a flagged column from the latest record of the chosen site and shows it as prefilled; the server never applies it by itself (a template import, an API call or a record saved without the column stay as sent). `enabled` false switches the flag off. If-Match (the column version) is optional. Audited (`register_field_prefill`). Setting the flag never changes a record.
          */
         put: operations["setRegisterFieldPrefill"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/{register_key}/fields/{code}/warn-duplicates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch the duplicate-number warning of a register text column
+         * @description 0.15.8005 (C3-19). System Admin or a delegate of `fields.edit` (403 otherwise). A flagged text column warns, on the form and on the saved record, when another current record of the register holds the same value (trimmed, case-insensitive). Warn only, nothing is refused; `enabled` true on a column that is not text answers 422. If-Match (the column version) is optional. Audited (`register_field_warn_duplicates`). Setting the flag never changes a record.
+         */
+        put: operations["setRegisterFieldWarnDuplicates"];
         post?: never;
         delete?: never;
         options?: never;
@@ -24606,6 +24915,8 @@ export interface components {
             default_value?: unknown;
             /** @description 0.15.731 (B3). On a new record the form prefills the column from the latest record of the chosen site (absent = no); never applied by the server. */
             prefill_from_last?: boolean;
+            /** @description 0.15.8005 (C3-19). The form and the record warn when another current record of the register holds the same value (absent = no); warn only. */
+            warn_duplicates?: boolean;
             is_active: boolean;
             /** @description Protected: code or a derived rule depends on it. */
             is_system: boolean;
@@ -24721,6 +25032,13 @@ export interface components {
             delete_mode: "hard" | "deactivate" | "blocked";
             conversion?: components["schemas"]["RegisterColumnConversion"] | null;
             required_missing?: number | null;
+            /** @description 0.15.1876. What uses the column: computed columns of the register whose formula names it, derive rules that read it, link triggers that watch it, and whether the current register template carries it. */
+            dependencies?: {
+                computed_columns?: string[];
+                derive_rules?: string[];
+                link_triggers?: string[];
+                in_template?: boolean;
+            };
         };
         /** @enum {string} */
         RegisterKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "contract_boq" | "acceptance_tests" | "warranty_dlp" | "tenders";
@@ -24745,6 +25063,8 @@ export interface components {
             default_value?: unknown;
             /** @description 0.15.731 (B3). On a new record the form prefills the field from the latest record of the chosen site (absent = no); never applied by the server. */
             prefill_from_last?: boolean;
+            /** @description 0.15.8005 (C3-19). The form and the record warn when another current record of the register holds the same value (absent = no); warn only. */
+            warn_duplicates?: boolean;
             is_custom?: boolean;
             /** @description 0.4.6. The form section of a base field (for example `Request`, `Validity`, `PTW checks`), in English, in the order of the fields. Absent for custom fields. */
             section?: string | null;
@@ -25948,6 +26268,15 @@ export interface components {
         UiPublicIdentity: {
             login: components["schemas"]["UiPublicLogo"] | null;
             favicon: components["schemas"]["UiPublicLogo"] | null;
+        };
+        UiProductName: {
+            name: string;
+            is_default: boolean;
+            version: number;
+        };
+        UiProductNameInput: {
+            name: string;
+            reason: string;
         };
         UiPublicLogo: {
             version: number;
@@ -29452,6 +29781,15 @@ export interface components {
             readonly mandatory?: boolean;
             /** @description On or off per column. A column without a cell uses the catalogue default recipients. */
             cells: components["schemas"]["NotificationPolicyCell"][];
+        };
+        NotificationsModule: {
+            /** @description Off by default; while off nothing changes anywhere (ENG-24). */
+            enabled: boolean;
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            /** Format: uuid */
+            updated_by?: string | null;
         };
         NotificationPolicy: {
             /** @description Master switch. Mandatory types are still sent when false. */
@@ -45412,6 +45750,64 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    getNotificationsModule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The module state. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationsModule"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setNotificationsModule: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                } & components["schemas"]["WithReason"];
+            };
+        };
+        responses: {
+            /** @description Changed. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationsModule"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     getNotificationPolicy: {
         parameters: {
             query?: never;
@@ -47708,6 +48104,84 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UiPublicIdentity"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    setUiProductName: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UiProductNameInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UiProductName"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getUiPublicProductName: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The product name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UiProductName"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getUiPublicManifest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The manifest. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/manifest+json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             429: components["responses"]["TooManyRequests"];
@@ -51952,6 +52426,298 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    getInbound: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createInboundSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    updateInboundSource: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    archiveInboundSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    addInboundKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    revokeInboundKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                keyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listInboundRequests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    retryInboundRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    previewInboundSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    receiveInbound: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Accepted (a draft was opened, or the dry run was logged). */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not accepted. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Replay. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not mappable. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     getProgressRag: {
         parameters: {
             query?: never;
@@ -52842,6 +53608,47 @@ export interface operations {
                         code: string;
                         version: number;
                         prefill_from_last: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setRegisterFieldWarnDuplicates: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                register_key: string;
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    reason: components["schemas"]["Reason"];
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        version: number;
+                        warn_duplicates: boolean;
                     };
                 };
             };

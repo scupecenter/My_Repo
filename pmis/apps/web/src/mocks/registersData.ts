@@ -195,17 +195,24 @@ export const toolsEquipment: RegisterDefinition = {
   fields: [
     F('equipment_no', 'Equipment No.', 'رقم المعدة', 'text', 'Equipment', { required: true, in_list: true }),
     F('name', 'Name', 'الاسم', 'text', 'Equipment', { required: true, in_list: true }),
-    F('category', 'Category', 'الفئة', 'list', 'Equipment', { required: true, in_list: true, options: ['TestInstrument', 'HandTool', 'PowerTool', 'Lifting', 'Safety', 'Climbing', 'Other'] }),
+    F('category', 'Category', 'الفئة', 'list', 'Equipment', { required: true, in_list: true, options: ['TestInstrument', 'HandTool', 'PowerTool', 'Generator', 'Lifting', 'Safety', 'Climbing', 'Other'] }),
     F('manufacturer', 'Manufacturer', 'الشركة المصنعة', 'text', 'Equipment'),
     F('model', 'Model', 'الطراز', 'text', 'Equipment'),
     F('serial_no', 'Serial No.', 'الرقم التسلسلي', 'text', 'Equipment', { in_list: true }),
     F('equipment_status', 'Status', 'الحالة', 'list', 'Equipment', { in_list: true, options: ['InUse', 'InStore', 'UnderRepair', 'Lost', 'Retired'] }),
     F('custodian', 'Custodian', 'المسؤول عن العهدة', 'user', 'Custody', { in_list: true }),
     F('custody_date', 'Custody Since', 'تاريخ التسليم', 'date', 'Custody'),
-    F('due_kind', 'Due For', 'الاستحقاق لـ', 'list', 'Calibration and inspection', { in_list: true, options: ['Calibration', 'Inspection'] }),
+    F('due_kind', 'Due For', 'الاستحقاق لـ', 'list', 'Calibration and inspection', { in_list: true, options: ['Calibration', 'Inspection', 'Service'] }),
     F('last_checked_date', 'Last Calibrated or Inspected', 'تاريخ آخر معايرة أو فحص', 'date', 'Calibration and inspection'),
     F('next_due_date', 'Next Due Date', 'تاريخ الاستحقاق القادم', 'date', 'Calibration and inspection', { in_list: true }),
     F('certificate_no', 'Certificate No.', 'رقم الشهادة', 'text', 'Calibration and inspection'),
+    F('gen_kva', 'Rated Power (kVA)', 'القدرة المقدرة (kVA)', 'number', 'Generator'),
+    F('gen_fuel', 'Fuel Type', 'نوع الوقود', 'list', 'Generator', { options: ['Diesel', 'Petrol', 'Gas', 'Hybrid'] }),
+    F('gen_run_hours', 'Run Hours', 'ساعات التشغيل', 'number', 'Generator', { in_list: true }),
+    F('gen_fuel_pct', 'Fuel Level (%)', 'مستوى الوقود (%)', 'number', 'Generator'),
+    F('gen_service_interval', 'Service Interval (hours)', 'فترة الصيانة (ساعات)', 'number', 'Generator'),
+    F('gen_last_service_hours', 'Run Hours at Last Service', 'ساعات التشغيل عند آخر صيانة', 'number', 'Generator'),
+    F('gen_next_service_date', 'Next Service Date', 'تاريخ الصيانة القادم', 'date', 'Generator'),
     F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
   ],
 };
@@ -369,6 +376,11 @@ export const REGISTER_DEFS: RegisterDefinition[] = [
 /** The template of each register (contract 0.7.0: one `TPL-*` per register, issued by the database). Only these four have a sample upload in the mock. */
 // 0.15.240: intake triage on the Issue Log and the Change Control Log (RegisterDefinition.triage_enabled)
 for (const d of REGISTER_DEFS) if (d.register_key === 'issues' || d.register_key === 'change_control') d.triage_enabled = true;
+// 8005 (C3-19): the number columns that warn about a duplicate (migration seed; an admin switches any text column in Settings > Register columns)
+for (const [reg, code] of [['procurement', 'pr_no'], ['procurement', 'po_wo_no'], ['gecol', 'pr_no'], ['gecol', 'meter_no'], ['car_dispatcher', 'plate_no'], ['tools_equipment', 'equipment_no'], ['tools_equipment', 'serial_no'], ['invoices', 'invoice_no']] as const) {
+  const f = REGISTER_DEFS.find((d) => d.register_key === reg)?.fields.find((x) => x.code === code);
+  if (f) (f as { warn_duplicates?: boolean }).warn_duplicates = true;
+}
 export const REGISTER_TEMPLATES: Record<string, RegisterKey> = { 'TPL-PROCUREMENT': 'procurement', 'TPL-GECOL': 'gecol', 'TPL-HLC': 'hlc', 'TPL-PERMITS': 'permits_hse' };
 /** Contract 0.11.5: one Site Register template per stream, and the whole Master (kind master). */
 export const STREAM_TEMPLATES: Record<string, 'DESIGN_ACQ' | 'CW' | 'TE' | 'CLOSURE'> = { 'TPL-DESIGN-ACQ': 'DESIGN_ACQ', 'TPL-CIVIL': 'CW', 'TPL-INSTALL': 'TE', 'TPL-CLOSURE': 'CLOSURE' };
