@@ -6,7 +6,7 @@
 // Prints one JSON line {"ctx": {...}, "sig": "<hex>"}; psql reads it with \set wire `node ... :txid ...` and calls
 //   SELECT app_begin(:'wire'::jsonb -> 'ctx', decode(:'wire'::jsonb ->> 'sig', 'hex')) AS began \gset
 //
-// The key comes from SHAM_SECSUITE_CONTEXT_KEY (hex; PMIS_SECSUITE_CONTEXT_KEY still works as a deprecated fallback), the test key the runner loaded into pmis_context_keys. It is a test-only key and is never printed.
+// The key comes from SHAM_SECSUITE_CONTEXT_KEY (hex; PMIS_SECSUITE_CONTEXT_KEY is also read when SHAM_SECSUITE_CONTEXT_KEY is unset), the test key the runner loaded into pmis_context_keys. It is a test-only key and is never printed.
 // Options (all optional): issued=<seconds from now, negative = in the past>, key=wrong (sign with a key the database does not hold), via=, session=,
 // stepup=<seconds from now>, mfa=true|false, ip=, request=, job=, on_behalf=, sigtxid=<another transaction id to sign for>.
 //

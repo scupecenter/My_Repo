@@ -6,7 +6,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { SyslogService } from '../auth/syslog.service';
 import { ProblemException } from '../common/problem';
 import { limit } from '../ops/ops-limits';
-import { readRenamedEnv } from '../config/deprecated-env';
+import { readEnvWithFallback } from '../config/env-fallback';
 
 export interface UploadedFile {
   originalname: string;
@@ -17,7 +17,7 @@ export interface UploadedFile {
 
 /** Largest accepted template file, and the most data rows (environment overrides are for tests and the installer). */
 const envInt = (newName: string, oldName: string, fallback: number): number => {
-  const raw = readRenamedEnv(newName, oldName);
+  const raw = readEnvWithFallback(newName, oldName);
   const v = raw === undefined ? NaN : Number(raw);
   return Number.isFinite(v) && v > 0 ? Math.floor(v) : fallback;
 };

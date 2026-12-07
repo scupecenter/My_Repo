@@ -638,7 +638,7 @@ LOG_HMAC_KEY=${PREV_LOG_HMAC_KEY:-$(openssl rand -hex 32)}
 # Two-factor secrets are encrypted with this key (32 bytes). An update keeps the existing one and creates it for an installation that lacks it. Never regenerate a key that is in use: every enrolled user would have to enrol again.
 TOTP_ENC_KEY=${PREV_TOTP_ENC_KEY:-$(openssl rand -hex 32)}
 # Stored files are encrypted with this key (32 bytes, ADR 0008 amendment). Kept on update; never regenerate a key in use (the stored files
-# could not be read). Settings of the optional steps (virus scan, key id, old keys) and the template upload limits (SHAM_IMPORT_*, PMIS_IMPORT_* as a deprecated fallback) are kept
+# could not be read). Settings of the optional steps (virus scan, key id, old keys) and the template upload limits (SHAM_IMPORT_*, PMIS_IMPORT_* also read when the SHAM_IMPORT_* value is unset) are kept
 # from the previous file as they are.
 FILE_ENC_KEY=${PREV_FILE_ENC_KEY:-$(openssl rand -hex 32)}
 KEEP_LINES=$( [[ -r $CONF_DIR/pmis.env ]] && grep -E '^(FILE_ENC_KEY_ID|FILE_ENC_OLD_KEYS|MALWARE_SCAN|CLAMD_SOCKET|CLAMD_HOST|CLAMD_PORT|CLAMD_TIMEOUT_MS|SCAN_FAILURE|SHAM_IMPORT_MAX_BYTES|SHAM_IMPORT_MAX_ROWS|SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES|PMIS_IMPORT_MAX_BYTES|PMIS_IMPORT_MAX_ROWS|PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES)=' "$CONF_DIR/pmis.env" || true )
@@ -743,7 +743,7 @@ fi
 # ---------------------------------------------------------------- optional: virus scan and backup of the stored files (owner answer Q134)
 # Each step asks once; an update keeps the answer (the settings it wrote stay in pmis.env and backup.env).
 # Owner answer Q195 (2026-11-04): the virus scan is ON by default on a production install, without a question. It is skipped only when the owner
-# says so: SHAM_VIRUS_SCAN=off on the command line (PMIS_VIRUS_SCAN=off still works as a deprecated fallback), or MALWARE_SCAN=off already in pmis.env (an earlier explicit choice, kept on every update).
+# says so: SHAM_VIRUS_SCAN=off on the command line (PMIS_VIRUS_SCAN=off is also read when SHAM_VIRUS_SCAN is unset), or MALWARE_SCAN=off already in pmis.env (an earlier explicit choice, kept on every update).
 if grep -q '^MALWARE_SCAN=clamd' "$CONF_DIR/pmis.env"; then CLAM_ON=1
 elif [[ ${SHAM_VIRUS_SCAN:-${PMIS_VIRUS_SCAN-}} == off ]] || grep -q '^MALWARE_SCAN=off' "$CONF_DIR/pmis.env"; then
   CLAM_ON=0

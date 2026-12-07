@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { parseEncKey } from '../auth/totp';
 import { MasterKeys, parseMasterKeys } from '../documents/file-crypto';
 import { parseContextKey } from '../db/session-context';
-import { readRenamedEnv } from './deprecated-env';
+import { readEnvWithFallback } from './env-fallback';
 
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('production'),
@@ -218,7 +218,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   // SHAM_CONTEXT_KEY first; PMIS_CONTEXT_KEY is also read when SHAM_CONTEXT_KEY is unset.
   const resolved = { ...env };
   if (resolved.SHAM_CONTEXT_KEY === undefined || resolved.SHAM_CONTEXT_KEY === '') {
-    const old = readRenamedEnv('SHAM_CONTEXT_KEY', 'PMIS_CONTEXT_KEY', env);
+    const old = readEnvWithFallback('SHAM_CONTEXT_KEY', 'PMIS_CONTEXT_KEY', env);
     if (old !== undefined) resolved.SHAM_CONTEXT_KEY = old;
   }
   const parsed = schema.safeParse(resolved);

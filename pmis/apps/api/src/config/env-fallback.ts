@@ -1,10 +1,10 @@
 /**
- * Environment variables with a legacy fallback: each `SHAM_*` variable is read
- * first, falling back to the corresponding `PMIS_*` name when the `SHAM_*`
+ * Environment variables with a fallback: each `SHAM_*` variable is read
+ * first; the corresponding `PMIS_*` name is also read when the `SHAM_*`
  * value is unset, so an existing install keeps working until its env file
  * is rewritten.
  */
-export function readRenamedEnv(
+export function readEnvWithFallback(
   newName: string,
   oldName: string,
   env: NodeJS.ProcessEnv = process.env,

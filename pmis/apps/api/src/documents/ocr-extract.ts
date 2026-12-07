@@ -1,4 +1,4 @@
-import { readRenamedEnv } from '../config/deprecated-env';
+import { readEnvWithFallback } from '../config/env-fallback';
 import { resolve } from 'node:path';
 import { PDFParse } from 'pdf-parse';
 import { createWorker } from 'tesseract.js';
@@ -30,7 +30,7 @@ export function ocrLangPathDefault(): string {
 }
 
 export function ocrWorkerOptions(): { langPath: string; cacheMethod: 'none'; gzip: boolean } {
-  const langPath = readRenamedEnv('SHAM_OCR_LANG_PATH', 'PMIS_OCR_LANG_PATH')?.trim() || ocrLangPathDefault();
+  const langPath = readEnvWithFallback('SHAM_OCR_LANG_PATH', 'PMIS_OCR_LANG_PATH')?.trim() || ocrLangPathDefault();
   return { langPath, cacheMethod: 'none', gzip: true };
 }
 

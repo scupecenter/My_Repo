@@ -5,7 +5,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { parseIfMatch } from '../common/etag';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { readRenamedEnv } from '../config/deprecated-env';
+import { readEnvWithFallback } from '../config/env-fallback';
 import { limit } from '../ops/ops-limits';
 import { applyFileLimits, FILE_LIMIT_DEFAULTS, FILE_LIMIT_RANGES, type FileLimitKey } from './file-limits';
 import { fileLimitsPutSchema } from './file-limits.schema';
@@ -26,14 +26,14 @@ const REFRESH_MS = 30_000;
 function environment(): { key: string; value: number; source: 'env' | 'default' }[] {
   // SHAM_IMPORT_* first; PMIS_IMPORT_* is also read when the SHAM_IMPORT_* value is unset.
   const num = (newName: string, oldName: string, fallback: number): { value: number; source: 'env' | 'default' } => {
-    const raw = readRenamedEnv(newName, oldName);
+    const raw = readEnvWithFallback(newName, oldName);
     const v = raw === undefined ? NaN : Number(raw);
     return Number.isFinite(v) && v > 0 ? { value: Math.floor(v), source: 'env' } : { value: fallback, source: 'default' };
   };
   return [
     { key: 'SHAM_IMPORT_MAX_BYTES', ...num('SHAM_IMPORT_MAX_BYTES', 'PMIS_IMPORT_MAX_BYTES', 5 * 1024 * 1024) },
     { key: 'SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES', ...num('SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES', 'PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES', 50 * 1024 * 1024) },
-    { key: 'SHAM_IMPORT_MAX_ROWS', value: limit('import.max_rows'), source: readRenamedEnv('SHAM_IMPORT_MAX_ROWS', 'PMIS_IMPORT_MAX_ROWS') ? 'env' : 'default' },
+    { key: 'SHAM_IMPORT_MAX_ROWS', value: limit('import.max_rows'), source: readEnvWithFallback('SHAM_IMPORT_MAX_ROWS', 'PMIS_IMPORT_MAX_ROWS') ? 'env' : 'default' },
   ];
 }
 
