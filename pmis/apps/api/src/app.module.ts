@@ -60,6 +60,8 @@ import { InsightsController } from './insights/insights.controller';
 import { InsightsService } from './insights/insights.service';
 import { StageTimesController } from './insights/stage-times.controller';
 import { StageTimesService } from './insights/stage-times.service';
+import { KnowledgeController } from './knowledge/knowledge.controller';
+import { KnowledgeService } from './knowledge/knowledge.service';
 import { NotificationsController } from './notifications/notifications.controller';
 import { NotificationPersonalController } from './notifications/notification-personal.controller';
 import { NotificationPersonalService } from './notifications/notification-personal.service';
@@ -200,6 +202,8 @@ import { FileLimitsController } from './file-limits/file-limits.controller';
 import { FileLimitsService } from './file-limits/file-limits.service';
 import { OpsLimitsController } from './ops/ops-limits.controller';
 import { OpsLimitsService } from './ops/ops-limits.service';
+import { SigninBlockController } from './settings/signin-block.controller';
+import { SigninBlockService } from './settings/signin-block.service';
 import { SecurityLocksController } from './security/security-locks.controller';
 import { SecurityPagesController } from './security/security-pages.controller';
 import { SecurityPagesService } from './security/security-pages.service';
@@ -374,6 +378,7 @@ LinkTriggersController,
 GuestAccessController,
       CapacityController,
       PartialCreditController, // 0.15.269 progress standards
+      SigninBlockController, // sign-in block (own line)
       DashboardFinanceController, // 0.15.206 (own line: the restricted financial summary)
       IssuesTrendController, // 0.15.869 (own line)
       TaskChecklistController, // 0.15.887 (own line)
@@ -386,6 +391,7 @@ GuestAccessController,
       SnapshotWeekdayController, // 0.15.430 (own line)
       DashboardTabActivitiesController, // 0.15.1220 (own line)
       StageTimesController, // 0.15.482 (own line)
+      KnowledgeController, // 0.15.8603 (own line)
       ProgressRagController, // 0.15.432 (own line)
       ChangeLogController, // 0.15.433 (own line)
       OutboundController, // 0.15.475 (own line)
@@ -423,7 +429,7 @@ GuestAccessController,
       LibraryMenuController, // 0.15.70 (0151, W5): Library > Forms and Archive
       DataHubController, // 0.15.311 (0400): Data hub landing page
       FinanceHubController, // 0.15.361 (0406): Finance hub landing page
-      WhiteboardController, // 0.15.835 (whiteboards)
+      WhiteboardController, // 0.15.8043 (whiteboards)
       FinanceBudgetController, // 0.15.673 (0673): budget and cost tracking
     ],
     providers: [
@@ -447,6 +453,7 @@ LinkTriggersService,
 GuestAccessService,
       CapacityService, HealthChecks,
       PartialCreditService, // 0.15.269 progress standards
+      SigninBlockService, // sign-in block (own line)
       TaskChecklistService, // 0.15.887 (own line)
       TimeService, // 0.15.1452 (own line)
       MediaExportService, // media export (own line)
@@ -457,6 +464,7 @@ GuestAccessService,
       SnapshotWeekdayService, // 0.15.430 (own line)
       DashboardTabActivitiesService, // 0.15.1220 (own line)
       StageTimesService, // 0.15.482 (own line)
+      KnowledgeService, // 0.15.8603 (own line)
       ProgressRagService, // 0.15.432 (own line)
       ChangeLogService, // 0.15.433 (own line)
       OutboundService, // 0.15.475 (own line)
@@ -502,7 +510,7 @@ GuestAccessService,
       { provide: APP_INTERCEPTOR, useClass: TxInterceptor },
       { provide: APP_INTERCEPTOR, useClass: ExportLockInterceptor }, // 0.15.190 (0290): after TxInterceptor, so the lock is read inside the request transaction
       { provide: APP_FILTER, useClass: ProblemFilter },
-      WhiteboardService, // 0.15.835
+      WhiteboardService, // 0.15.8043
     ],
   })
   class AppModule {}

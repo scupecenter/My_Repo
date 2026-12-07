@@ -5,7 +5,7 @@ import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { WhiteboardDto, WhiteboardNoteDto, WhiteboardService, WhiteboardSettingsDto } from './whiteboard.service';
 
-/** Contract 0.15.835 (Whiteboards, N-096): boards of sticky notes and mind-map branches. */
+/** Contract 0.15.8043 (Whiteboards, N-096): boards of sticky notes and mind-map branches. */
 @Controller()
 export class WhiteboardController {
   constructor(private readonly svc: WhiteboardService) {}

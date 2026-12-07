@@ -11,7 +11,7 @@ import { UnsavedGuard } from '@/lib/unsavedGuard';
 type Draft = { enabled: boolean; max_notes: number };
 
 /**
- * Settings > Screens > Whiteboard (N-096, C-107; migration 0835, contract 0.15.835). On by default. Off stops changing boards; reading stays. The limit is the most active
+ * Settings > Screens > Whiteboard (N-096, C-107; migration 8043, contract 0.15.8043). On by default. Off stops changing boards; reading stays. The limit is the most active
  * notes one board holds. A System Admin changes it with a reason and a step-up (audited).
  */
 export function WhiteboardSettings() {

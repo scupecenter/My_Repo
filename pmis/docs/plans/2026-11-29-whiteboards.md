@@ -1,6 +1,6 @@
 # Whiteboards, a sticky-note canvas (N-096, C-107)
 
-Migration 0835 (db/sql/835_whiteboards.sql), contract 0.15.835. Additive only. Design to confirm with Ahmed: the report line C-107 (Mind-map / whiteboard canvas for rollout planning sessions, Screens setting) is short, so this is the reading.
+Migration 8043 (db/sql/8043_whiteboards.sql), contract 0.15.8043. Additive only. Design to confirm with Ahmed: the report line C-107 (Mind-map / whiteboard canvas for rollout planning sessions, Screens setting) is short, so this is the reading.
 
 - **Data**: `whiteboards` (title, version, hidden flag), `whiteboard_notes` (text, colour, x, y, parent note, version, hidden flag). RLS on both, KEPT by `data_reset_plan()`, `pmis_reset_owner` grant. Setting `whiteboard.canvas` {enabled true, max_notes 200}. Menu key `library.whiteboards`.
 - **Rights**: everyone signed in reads. Writing and hiding need `documents.edit` (existing; nothing widened). The settings need a System Admin (reason, step-up, audited).

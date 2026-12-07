@@ -10,7 +10,7 @@ import { Whiteboards } from './Whiteboards';
 const note = (t: string) => screen.findByRole('button', { name: new RegExp(`^${t}\\.`) });
 const renderWb = (route = '/library/whiteboards') => renderApp(<Routes><Route path="/library/whiteboards" element={<Whiteboards />} /><Route path="/library/whiteboards/:id" element={<Whiteboards />} /></Routes>, { route });
 
-/** Whiteboards (N-096, 0835): sticky notes on a canvas with mind-map branches. A writer creates, adds, branches, moves and hides; the settings switch stops writing. */
+/** Whiteboards (N-096, 8043): sticky notes on a canvas with mind-map branches. A writer creates, adds, branches, moves and hides; the settings switch stops writing. */
 describe('Whiteboards', () => {
   it('a writer creates a board, adds a note, branches from it, moves it with the keyboard and hides it', async () => {
     await signIn('pm');

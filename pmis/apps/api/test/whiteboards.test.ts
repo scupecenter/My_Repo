@@ -7,7 +7,7 @@ import { G } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 
 /**
- * Whiteboards (migration 0835, N-096). Everyone signed in reads; documents.edit changes; a note keeps its place, colour and branch; boards and notes are hidden, never deleted;
+ * Whiteboards (migration 8043, N-096). Everyone signed in reads; documents.edit changes; a note keeps its place, colour and branch; boards and notes are hidden, never deleted;
  * a System Admin switches the section with a reason, If-Match and audit. The suite puts the setting back to its default.
  */
 let app: NestExpressApplication;
@@ -33,7 +33,7 @@ afterAll(async () => {
 
 const etag = (res: { headers: Record<string, unknown> }): string => String(res.headers.etag);
 
-describe('Whiteboards (0835)', () => {
+describe('Whiteboards (8043)', () => {
   it('everyone reads the settings, only a System Admin edits (reason, If-Match, audit), a signed-out caller gets 401', async () => {
     for (const [who, can] of [[reader, false], [admin, true]] as [Actor, boolean][]) {
       const r = await who.api.call('get', '/settings/whiteboard');

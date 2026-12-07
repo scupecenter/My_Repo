@@ -29,7 +29,7 @@ export interface WhiteboardDto { id: string; title: string; version: number; upd
 export interface WhiteboardSettingsDto { enabled: boolean; max_notes: number; updated_at: string | null; updated_by: Ref; version: number; can_edit: boolean; can_write: boolean }
 
 /**
- * Whiteboards (migration 0835, N-096 / C-107): a canvas of sticky notes and mind-map branches for rollout planning. Everyone signed in reads; changing needs documents.edit.
+ * Whiteboards (migration 8043, N-096 / C-107): a canvas of sticky notes and mind-map branches for rollout planning. Everyone signed in reads; changing needs documents.edit.
  * Boards and notes are hidden, never deleted; nothing is shared by link. A System Admin switches the section and sets the notes per board in Settings (reason, step-up,
  * If-Match, audited).
  */

@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './client';
 import type { Whiteboard, WhiteboardNote, WhiteboardSettings } from './types';
 
-/** 0.15.835 (migration 0835, N-096): whiteboards of sticky notes and mind-map branches, and their settings. */
+/** 0.15.8043 (migration 8043, N-096): whiteboards of sticky notes and mind-map branches, and their settings. */
 export const useWhiteboardSettings = () => useQuery({ queryKey: ['whiteboard-settings'], queryFn: () => api.get<WhiteboardSettings>('/settings/whiteboard'), staleTime: 60_000 });
 export const useSetWhiteboardSettings = () => {
   const qc = useQueryClient();

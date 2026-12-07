@@ -17,7 +17,7 @@ const W = 160, H = 80, STEP = 10, MAX = 5000;
 const clamp = (v: number) => Math.max(0, Math.min(MAX, Math.round(v)));
 
 /**
- * Whiteboards (N-096, C-107; migration 0835, contract 0.15.835): a canvas of sticky notes for rollout planning sessions. A note is dragged with the pointer or moved with the arrow
+ * Whiteboards (N-096, C-107; migration 8043, contract 0.15.8043): a canvas of sticky notes for rollout planning sessions. A note is dragged with the pointer or moved with the arrow
  * keys (10 units, Shift for 50), can branch from another note (a mind map), has a colour and is hidden, never deleted. Everyone signed in reads; whoever may edit documents changes.
  * Internal only: nothing is shared by link. A System Admin switches it in Settings > Screens > Whiteboard.
  */

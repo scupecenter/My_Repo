@@ -1,4 +1,4 @@
-// MSW handlers of whiteboards (contract 0.15.835, N-096), in memory like the real API: everyone signed in reads, the System Admin of the mock (key pm) changes, a note has a place on
+// MSW handlers of whiteboards (contract 0.15.8043, N-096), in memory like the real API: everyone signed in reads, the System Admin of the mock (key pm) changes, a note has a place on
 // the canvas (0 to 5000), a colour from the list and an optional parent (same board, no loop), one version number per note, hidden and never deleted. The switch is on by default.
 import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';

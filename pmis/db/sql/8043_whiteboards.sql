@@ -1,4 +1,4 @@
--- 0835: Whiteboards, a canvas of sticky notes and mind-map branches for rollout planning sessions (N-096, C-107). Mirror: apps/api/prisma/migrations/0835_whiteboards/migration.sql (kept byte-identical).
+-- 8043: Whiteboards, a canvas of sticky notes and mind-map branches for rollout planning sessions (N-096, C-107). Mirror: apps/api/prisma/migrations/8043_whiteboards/migration.sql (kept byte-identical).
 --
 -- Additive. Every signed-in user reads the boards; creating and changing needs documents.edit (an existing permission, nothing is widened). A note has text, a colour, a place on the
 -- canvas and, for a mind map, the note it branches from. Boards and notes are never deleted: "hide" sets is_active = false. A board is internal: nothing is shared by link. The section
@@ -12,7 +12,7 @@ SELECT set_config('app.region_ids', '*', true);
 GRANT SELECT, INSERT, UPDATE ON settings TO pmis_definer;
 
 INSERT INTO settings (key, value, description, updated_at)
-VALUES ('whiteboard.canvas', '{"enabled": true, "max_notes": 200}'::jsonb, 'N-096 (0835): the whiteboard canvas. Changed only through admin_set_whiteboard.', now())
+VALUES ('whiteboard.canvas', '{"enabled": true, "max_notes": 200}'::jsonb, 'N-096 (8043): the whiteboard canvas. Changed only through admin_set_whiteboard.', now())
 ON CONFLICT (key) DO NOTHING;
 
 DROP TRIGGER IF EXISTS b_settings_whiteboard ON settings;
@@ -64,7 +64,7 @@ BEGIN
   IF p_max_notes IS NULL OR p_max_notes NOT BETWEEN 10 AND 1000 THEN PERFORM public.wfe_err1('/max_notes', 'out_of_range', 'Use a value from 10 to 1000.'); END IF;
   clean := jsonb_build_object('enabled', p_enabled, 'max_notes', p_max_notes);
   INSERT INTO public.settings (key, value, description, updated_at)
-  VALUES ('whiteboard.canvas', '{"enabled": true, "max_notes": 200}'::jsonb, 'N-096 (0835): the whiteboard canvas. Changed only through admin_set_whiteboard.', now())
+  VALUES ('whiteboard.canvas', '{"enabled": true, "max_notes": 200}'::jsonb, 'N-096 (8043): the whiteboard canvas. Changed only through admin_set_whiteboard.', now())
   ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'whiteboard.canvas' FOR UPDATE;
   cur := public.whiteboard_state();
@@ -302,10 +302,10 @@ GRANT SELECT, UPDATE ON public.whiteboards, public.whiteboard_notes TO pmis_rese
 
 -- The menu key (Library > Whiteboards), after Pages.
 INSERT INTO nav_item_catalogue (key, default_group, ord, added_in) VALUES
-  ('library.whiteboards', 'library', 103, '0835')
+  ('library.whiteboards', 'library', 103, '8043')
 ON CONFLICT (key) DO NOTHING;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('whiteboard_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'whiteboard.canvas', 'read', 'whiteboard_state', 'write', 'admin_set_whiteboard', 'audit', jsonb_build_array('whiteboard_update')),
-        'N-096: the whiteboard canvas (migration 0835).');
+        'N-096: the whiteboard canvas (migration 8043).');
