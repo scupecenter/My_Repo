@@ -248,7 +248,7 @@ BEGIN
       public.app_actor(), public.app_actor()) RETURNING id INTO rid;
   END IF;
   SELECT * INTO cur FROM public.saml_idps WHERE id = rid;
-  after := jsonb_build_object('entity_id', cur.entity_id, 'label', cur.label, 'sso_url', cur.sso_url, 'enabled', cur.enabled,
+  after := jsonb_build_object('id', rid, 'entity_id', cur.entity_id, 'label', cur.label, 'sso_url', cur.sso_url, 'enabled', cur.enabled,
     'enforce_sso', cur.enforce_sso, 'jit_provision', cur.jit_provision, 'allowed_domains', to_jsonb(cur.allowed_domains), 'version', cur.version, 'cert_sha256', public.saml_cert_sha256(cur.certificate));
   PERFORM public.log_audit_write('saml_idp_save', 'saml_idp', rid::text, before, after, btrim(p_reason));
   RETURN after;
@@ -379,7 +379,7 @@ BEGIN
 END $$;
 GRANT SELECT, UPDATE ON public.saml_idps TO pmis_reset_owner;
 GRANT SELECT, UPDATE ON public.saml_sp_config TO pmis_reset_owner;
-GRANT SELECT, DELETE ON public.saml_used_assertions TO pmis_reset_owner;
+GRANT SELECT, UPDATE ON public.saml_used_assertions TO pmis_reset_owner;
 
 DO $$
 DECLARE f text;
