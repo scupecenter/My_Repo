@@ -146,3 +146,18 @@ BEGIN
     END LOOP;
   END IF;
 END $$;
+
+-- The definer functions above write the new table, so its owner role needs the table rights (like every other definer table).
+GRANT SELECT, INSERT, UPDATE ON public.message_attachments TO pmis_definer;
+
+-- Data reset coverage (0152): chat attachments belong with the messages they are linked to (KEEP).
+DO $$
+DECLARE def text; marker text := '''message_participants'', ';
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('message_attachments' IN def) = 0 THEN
+    IF position(marker IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan() has no message_participants row to patch'; END IF;
+    EXECUTE replace(def, marker, marker || '''message_attachments'', ');
+  END IF;
+END $$;
+GRANT SELECT, UPDATE ON public.message_attachments TO pmis_reset_owner;
