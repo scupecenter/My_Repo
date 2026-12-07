@@ -46,7 +46,7 @@ export class MessagesController {
     await this.messages.markRead(auth, id);
   }
 
-  // ---------------------------------------------------------------- M1 (2100): open messaging
+  // ---------------------------------------------------------------- M1 (8056): open messaging
 
   @Get('features')
   features(): Promise<Record<string, unknown>> {

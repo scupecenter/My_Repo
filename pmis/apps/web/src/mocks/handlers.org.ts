@@ -209,7 +209,7 @@ export const orgHandlers = [
     return new HttpResponse(null, { status: 204 });
   }),
 
-  // ---- M1 (0.15.2100): features, search, attachments, edit/delete/forward, per-message read
+  // ---- M1 (0.15.8056): features, search, attachments, edit/delete/forward, per-message read
   http.get(`${B}/messages/features`, () => {
     const g = guard(); if (g) return g;
     return HttpResponse.json(msgFeaturesState());

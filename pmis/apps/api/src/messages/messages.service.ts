@@ -17,7 +17,7 @@ import { sniff } from '../documents/sniff';
 import { StorageService, newObjectKey } from '../documents/storage.service';
 import type { UserRef } from '../users/users.repo';
 
-// M1 (2100): record chips of a message - a site, a register, or one record of a register.
+// M1 (8056): record chips of a message - a site, a register, or one record of a register.
 const linkSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('site'), site_id: z.guid() }).strict(),
   z.object({ kind: z.literal('register'), register_key: z.string().trim().min(1).max(40) }).strict(),
@@ -36,7 +36,7 @@ const startSchema = z.object({
 const replySchema = z.object({ body: z.string().trim().min(1).max(5000), ...extrasSchema }).strict();
 const editSchema = z.object({ body: z.string().trim().min(1).max(5000) }).strict();
 const forwardSchema = z.object({ to_user_id: z.guid() }).strict();
-// Settings > Messaging (2100): the whole closed shape, every key optional (the door merges with what is in force).
+// Settings > Messaging (8056): the whole closed shape, every key optional (the door merges with what is in force).
 const featuresBody = z.object({
   reason: z.string().trim().min(3).max(500),
   value: z.record(z.string(), z.unknown()),
@@ -259,7 +259,7 @@ export class MessagesService {
     return this.get(auth, id);
   }
 
-  // ---------------------------------------------------------------- M1 (2100): open messaging
+  // ---------------------------------------------------------------- M1 (8056): open messaging
 
   private async showReadState(): Promise<boolean> {
     const rows = await this.db.tx.$queryRaw<{ f: { show_read_state?: boolean } }[]>`SELECT messaging_features() AS f`;
@@ -364,7 +364,7 @@ export class MessagesService {
     return { items: rows.map((r) => ({ message_id: r.mid, thread_id: r.tid, subject: r.subject, snippet: r.snippet, created_at: r.created_at, author: ref(r.aid, r.aname, r.aemp) })) };
   }
 
-  /** Settings > Messaging (2100). */
+  /** Settings > Messaging (8056). */
   async settingsState(): Promise<Record<string, unknown>> {
     try {
       const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>`SELECT messaging_features_state() AS r`;
