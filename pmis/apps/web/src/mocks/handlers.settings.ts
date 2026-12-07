@@ -956,6 +956,7 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     cwState = { ...cwState, version: cwState.version + 1, items: b.items!, updated_at: new Date().toISOString() };
     return HttpResponse.json({ ...cwState }, tag(cwState.version));
+  }),
   // ------------------------------------------------------------------ entity kinds (FR-1, contract 0.15.921)
   http.get(`${B}/entity-kinds`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: entityKinds }); }),
   http.patch(`${B}/settings/entity-kinds/:kind`, async ({ params, request }) => {
