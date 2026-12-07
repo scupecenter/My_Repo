@@ -21,6 +21,21 @@ OLD_DIRS=(/etc/gsdn-pmis /var/lib/gsdn-pmis /var/backups/gsdn-pmis /usr/local/li
 NEW_DIRS=(/etc/sham /var/lib/sham /var/backups/sham /usr/local/lib/sham /opt/sham /var/www/sham /etc/ssl/sham)
 UNIT_DIR=$R/etc/systemd/system
 
+# Units that were running are started again however this script ends (a failed nginx test, a refusal, a crash on the next run). The list is kept in
+# a file outside the moved folders: "<old unit> <new unit>" per line. A run that finds the file starts those units first.
+STATE=$R/etc/sham-layout.restart
+start_listed() {
+  [[ -f $STATE ]] || return 0
+  local o n
+  while read -r o n; do
+    [[ -n $n ]] || continue
+    if [[ -e $UNIT_DIR/$n ]]; then "$SYSTEMCTL" start "$n" 2>/dev/null || echo "WARNING: could not start $n; check: journalctl -u $n" >&2
+    elif [[ -e $UNIT_DIR/$o ]]; then "$SYSTEMCTL" start "$o" 2>/dev/null || echo "WARNING: could not start $o; check: journalctl -u $o" >&2; fi
+  done < "$STATE"
+  rm -f "$STATE"
+}
+start_listed
+
 is_legacy_dir() { [[ -d $R$1 && ! -L $R$1 ]]; }
 legacy=0
 for i in "${!OLD_DIRS[@]}"; do
@@ -40,15 +55,15 @@ fi
 log "moving the installation to the new names (sham)"
 
 # 1. stop the services that use the old names (they are started again, under the new names, at the end)
-declare -a WAS_ACTIVE=()
 unit_new_name() { local n=$1; n=${n/#gsdn-pmis-minio/sham-minio}; n=${n/#gsdn-minio/sham-minio}; n=${n/#gsdn-pmis-/sham-}; echo "$n"; }
 shopt -s nullglob
 OLD_UNITS=("$UNIT_DIR"/gsdn-pmis-*.service "$UNIT_DIR"/gsdn-pmis-*.timer)
 [[ ! -e $UNIT_DIR/gsdn-minio.service ]] || OLD_UNITS+=("$UNIT_DIR/gsdn-minio.service")
 for f in "${OLD_UNITS[@]}"; do
   u=$(basename "$f")
-  if "$SYSTEMCTL" is-active -q "$u" 2>/dev/null; then WAS_ACTIVE+=("$(unit_new_name "$u")"); fi
+  if "$SYSTEMCTL" is-active -q "$u" 2>/dev/null; then echo "$u $(unit_new_name "$u")" >> "$STATE"; fi
 done
+trap start_listed EXIT
 for f in "${OLD_UNITS[@]}"; do "$SYSTEMCTL" stop "$(basename "$f")" 2>/dev/null || true; done
 
 # 2. the service users (the login, the group and the home folder follow the new name)
@@ -149,5 +164,5 @@ if [[ -e $H/reload-nginx-gsdn-pmis || -L $H/reload-nginx-gsdn-pmis ]]; then
 fi
 
 # 7. start again, under the new names, what ran before
-for u in ${WAS_ACTIVE[@]+"${WAS_ACTIVE[@]}"}; do "$SYSTEMCTL" start "$u" 2>/dev/null || echo "WARNING: could not start $u; check: journalctl -u $u" >&2; done
+start_listed
 log "done. The old paths are links for this release only; use the new ones (/etc/sham, sham-api, user sham)."

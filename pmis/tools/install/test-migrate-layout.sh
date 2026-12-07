@@ -51,7 +51,7 @@ cat > "$T/groupmod" <<EOF
 echo "groupmod \$*" >> "$T/calls"
 sed -i "s/^\$3\$/\$2/" "$T/groups"
 EOF
-printf '#!/bin/sh\nexit 0\n' > "$T/nginx"
+printf '#!/bin/sh\n[ "$1" = "-t" ] && [ -e "%s/nginxfail" ] && exit 1\nexit 0\n' "$T" > "$T/nginx"
 chmod +x "$T/systemctl" "$T/idcmd" "$T/usermod" "$T/groupmod" "$T/nginx"
 run() { LAYOUT_ROOT="$R" SYSTEMCTL="$T/systemctl" IDCMD="$T/idcmd" USERMOD="$T/usermod" GROUPMOD="$T/groupmod" NGINX="$T/nginx" bash "$HERE/migrate-layout.sh"; }
 
@@ -85,6 +85,23 @@ grep -q 'ssl_certificate /etc/ssl/sham/cert.pem; root /var/www/sham;' "$R/etc/ng
 before=$(find "$R" | sort | tr '\n' ' '); calls=$(wc -l < "$T/calls")
 run >"$T/out2" 2>&1 || { cat "$T/out2"; bad "second run failed"; }
 [[ $before == "$(find "$R" | sort | tr '\n' ' ')" && $calls == "$(wc -l < "$T/calls")" ]] && ok "a second run changes nothing" || bad "not idempotent"
+
+# nginx refuses the moved site: the nginx files are put back, the stopped services are started anyway, and a later run finishes the move
+R4=$T/nginxbad; mkdir -p "$R4/etc/gsdn-pmis" "$R4/etc/systemd/system" "$R4/etc/nginx/sites-available" "$R4/etc/nginx/sites-enabled"
+printf '[Service]\nUser=gsdn-pmis\n' > "$R4/etc/systemd/system/gsdn-pmis-api.service"
+printf 'server { root /var/www/gsdn-pmis; }\n' > "$R4/etc/nginx/sites-available/gsdn-pmis"; ln -s /etc/nginx/sites-available/gsdn-pmis "$R4/etc/nginx/sites-enabled/gsdn-pmis"
+printf 'gsdn-pmis\n' > "$T/users"; printf 'gsdn-pmis\n' > "$T/groups"; printf 'gsdn-pmis-api.service\n' > "$T/active"; : > "$T/calls"; : > "$T/nginxfail"
+run4() { LAYOUT_ROOT="$R4" SYSTEMCTL="$T/systemctl" IDCMD="$T/idcmd" USERMOD="$T/usermod" GROUPMOD="$T/groupmod" NGINX="$T/nginx" bash "$HERE/migrate-layout.sh"; }
+if run4 >"$T/out4" 2>&1; then bad "a refused nginx test was accepted"; fi
+grep -q 'nginx refused' "$T/out4" && [[ -f $R4/etc/nginx/sites-available/gsdn-pmis && -L $R4/etc/nginx/sites-enabled/gsdn-pmis && ! -e $R4/etc/nginx/sites-available/sham ]] && ok "a failing nginx test puts the old nginx files back and stops with a message" || bad "nginx rollback"
+grep -q '^stop gsdn-pmis-api.service$' "$T/calls" && grep -q '^start sham-api.service$' "$T/calls" && [[ ! -e $R4/etc/sham-layout.restart ]] && ok "the services stopped for the move are started again (under the new names) on that failure" || bad "services not restarted after nginx failure"
+rm -f "$T/nginxfail"; : > "$T/calls"
+run4 >"$T/out5" 2>&1 || { cat "$T/out5"; bad "re-run after the nginx fix failed"; }
+[[ -f $R4/etc/nginx/sites-available/sham && ! -e $R4/etc/nginx/sites-available/gsdn-pmis ]] && ok "a re-run after the fix finishes the nginx move" || bad "re-run nginx"
+# a crash left the restart list: the next run starts those units before anything else
+printf 'gsdn-pmis-api.service sham-api.service\n' > "$R4/etc/sham-layout.restart"; : > "$T/calls"
+run4 >/dev/null 2>&1
+grep -q '^start sham-api.service$' "$T/calls" && [[ ! -e $R4/etc/sham-layout.restart ]] && ok "a restart list left by an interrupted run is honoured and removed" || bad "restart list"
 
 # a new installation (no old names): nothing happens
 R2=$T/new; mkdir -p "$R2/etc/sham" "$R2/etc/systemd/system"; : > "$T/calls"; printf 'sham\n' > "$T/users"
