@@ -97,7 +97,6 @@ describe('inbound integrations (migration 4084)', () => {
   });
 
   it('the app role cannot read or write the inbound tables directly (C3: app_grants revoke)', async () => {
-    await db.query('BEGIN');
     await db.query('SET ROLE pmis_app');
     try {
       for (const t of ['inbound_sources', 'inbound_keys', 'inbound_requests', 'inbound_proposals']) {
@@ -108,7 +107,6 @@ describe('inbound integrations (migration 4084)', () => {
       }
     } finally {
       await db.query('RESET ROLE');
-      await db.query('ROLLBACK');
     }
   });
 });
