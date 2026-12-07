@@ -24,7 +24,9 @@ export const settingHistoryHandlers = [
   http.put(`${B}/settings/setting-history`, async ({ request }) => {
     if (!isAdmin()) return problem(403, 'action_forbidden', 'Administrators only');
     const raw = await request.json().catch(() => null);
-    const b = (raw as { body?: Record<string, unknown> } | null)?.body;
+    // the client sends the body flat; an older shape wrapped it in { body }
+    const wrapped = (raw as { body?: Record<string, unknown> } | null)?.body;
+    const b = wrapped ?? (raw as Record<string, unknown> | null);
     if (!b) return new Response(null, { status: 422 });
     if (b.rows === 0) return problem(422, 'validation_failed', 'Validation failed');
     Object.assign(state, { enabled: b.enabled, restore: b.restore, rows: b.rows });
