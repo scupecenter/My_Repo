@@ -164,7 +164,7 @@ const toDto = (r: Row): InvitationDto => ({
 export const INVITE_MAIL = {
   invite: (name: string, token: string, until: Date) => ({
     kind: "identity.user_invitation",
-    subject: "PMIS Workspace: you are invited to join",
+    subject: "Sham PMIS: you are invited to join",
     sensitive: true,
     text:
       `Hello ${name},\n\nYou are invited to PMIS Workspace. Open this link once and choose your password; your account is created with the access an administrator prepared for you:\n` +

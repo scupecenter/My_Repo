@@ -69,7 +69,7 @@ install -d -m 755 /usr/local/lib/gsdn-pmis
 install -m 755 "$SCRIPT" /usr/local/lib/gsdn-pmis/files-backup.sh   # a copy, so the timer does not depend on the checkout
 cat >/etc/systemd/system/gsdn-pmis-files-backup.service <<EOF
 [Unit]
-Description=PMIS Workspace nightly backup of the stored files (restic)
+Description=Sham PMIS nightly backup of the stored files (restic)
 After=network-online.target gsdn-pmis-api.service
 Wants=network-online.target
 

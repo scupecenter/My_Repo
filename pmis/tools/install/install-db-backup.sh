@@ -282,7 +282,7 @@ echo "==> Timers"
 unit_timer() { # unit_timer NAME ONCALENDAR DESCRIPTION EXEC_ARG
   cat >/etc/systemd/system/$1.service <<EOF
 [Unit]
-Description=PMIS Workspace: $3
+Description=Sham PMIS: $3
 After=postgresql@$PG_VER-$PG_CLUSTER.service
 
 [Service]

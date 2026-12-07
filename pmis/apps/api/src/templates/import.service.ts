@@ -931,7 +931,7 @@ export class ImportService {
       buffer = await this.templates.build(t, t.columns, layout, { prefill: false, employeeId: me[0]?.employee_id?.trim() ?? null, issuedAt: new Date(), extra: errorsSheet });
     } else {
       const wb = new ExcelJS.Workbook();
-      wb.creator = 'PMIS Workspace';
+      wb.creator = 'Sham PMIS';
       errorsSheet(wb);
       buffer = Buffer.from(await wb.xlsx.writeBuffer() as ArrayBuffer);
     }

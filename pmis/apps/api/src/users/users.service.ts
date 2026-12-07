@@ -85,7 +85,7 @@ export interface MfaExemptionDto {
 /** The mail to the user (0143). It never carries the reason or a link that signs in. */
 const MFA_MAIL = (granted: boolean, until: Date | null): Omit<MailMessage, 'to'> => ({
   category: 'security_notice',
-  subject: granted ? 'PMIS Workspace: your account is exempt from the MFA requirement' : 'PMIS Workspace: your MFA exemption was revoked',
+  subject: granted ? 'Sham PMIS: your account is exempt from the MFA requirement' : 'Sham PMIS: your MFA exemption was revoked',
   text: (granted
     ? `An administrator exempted your PMIS Workspace account from the PMIS Workspace MFA requirement ${until ? `until ${until.toISOString().slice(0, 16).replace('T', ' ')} UTC` : 'until it is revoked'}. `
       + 'MFA required by Microsoft 365 is not changed. '

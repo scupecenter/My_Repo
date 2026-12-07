@@ -747,7 +747,7 @@ export class TemplatesService {
     t: TemplateRow, parts: BookPart[], meta: { prefill: boolean; employeeId: string | null; issuedAt: Date; extra?: (wb: ExcelJS.Workbook) => void; structure?: StructureField[] }, extraKv: [string, string | number][],
   ): Promise<Buffer> {
     const wb = new ExcelJS.Workbook();
-    wb.creator = 'PMIS Workspace';
+    wb.creator = 'Sham PMIS';
     wb.created = meta.issuedAt;
     wb.title = `${t.template_id} v${t.current_version}`;
     const isSite = t.kind === 'stream' || t.kind === 'master';

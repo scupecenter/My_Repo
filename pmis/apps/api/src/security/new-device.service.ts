@@ -133,7 +133,7 @@ export class NewDeviceService {
     try {
       const id = await this.mail.sendToUser(userId, {
         kind: 'identity.new_device_code',
-        subject: 'PMIS Workspace: your sign-in code',
+        subject: 'Sham PMIS: your sign-in code',
         text: mailText(code, minutes),
         sensitive: true,
       });
