@@ -3,7 +3,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
-import { actor, makeSite, plainAdmin } from './wf-helpers';
+import { actor, makeSite, makeTask, plainAdmin } from './wf-helpers';
 import { putUiFeatures } from './ui-features-write';
 
 /**
@@ -123,5 +123,120 @@ describe('what-if simulation', () => {
     } finally {
       await putUiFeatures(admin, { sections: { what_if: { enabled: false } }, reason: 'N-134 test done' });
     }
+  });
+});
+
+
+/**
+ * The same rules, one per test, so a regression names its rule: supply_delay, shift, extra_crew, a done milestone never moves, region scope, 412 on a stale
+ * version, 404 with the switch off and a run that writes nothing.
+ */
+describe('what-if rules, one at a time', () => {
+  let s2: { id: string; code: string; region: number };
+  let s3: { id: string; code: string; region: number };
+  let admin: Awaited<ReturnType<typeof plainAdmin>>;
+  let reader: Awaited<ReturnType<typeof actor>>;
+  let outsider: Awaited<ReturnType<typeof actor>>;
+
+  beforeAll(async () => {
+    s2 = await makeSite(db, REGION);
+    s3 = await makeSite(db, REGION);
+    const v = 820000 + Math.floor(Math.random() * 100000);
+    const bv = (await db.query(`INSERT INTO baseline_versions (version, label, status, approved_at) VALUES ($1, 'what-if focused', 'approved', now()) RETURNING id`, [v])).rows[0].id;
+    await db.query(
+      `INSERT INTO baseline_entries (version_id, site_id, region_id, milestone_code, baseline_date)
+       VALUES ($1, $2, $3, 'MS1', '2099-01-10'), ($1, $2, $3, 'MS2', '2099-02-10'), ($1, $4, $3, 'MS1', '2099-01-10'), ($1, $4, $3, 'MS2', '2099-02-10')`,
+      [bv, s2.id, REGION, s3.id],
+    );
+    // s3's MS1 is done (approved, actual 2099-03-01): it is the site end and must never move
+    await makeTask(db, s3, 'MS1', 'approved', { actualDate: '2099-03-01' });
+    admin = await plainAdmin(app, db);
+    reader = await actor(app, db, { level: 'view', grants: G('dashboard', 'view'), regions: [REGION], modules: null });
+    outsider = await actor(app, db, { level: 'view', grants: G('dashboard', 'view'), regions: [1], modules: null });
+    await putUiFeatures(admin, { sections: { what_if: { enabled: true } }, reason: 'N-134 focused tests' });
+  });
+
+  afterAll(async () => {
+    await db.query(`DELETE FROM what_if_adjustments WHERE scenario_id IN (SELECT id FROM what_if_scenarios WHERE name LIKE 'Focused%')`);
+    await db.query(`DELETE FROM what_if_scenarios WHERE name LIKE 'Focused%'`);
+    await putUiFeatures(admin, { sections: { what_if: { enabled: false } }, reason: 'N-134 focused tests done' });
+  });
+
+  it('answers 404 while the switch is off', async () => {
+    try {
+      await putUiFeatures(admin, { sections: { what_if: { enabled: false } }, reason: 'N-134 off check' });
+      expect((await reader.api.call('post', '/what-if/run', { adjustments: [{ kind: 'supply_delay', days: 1 }] })).status).toBe(404);
+      expect((await reader.api.call('get', '/what-if/scenarios')).status).toBe(404);
+    } finally {
+      await putUiFeatures(admin, { sections: { what_if: { enabled: true } }, reason: 'N-134 on again' });
+    }
+  });
+
+  it('supply_delay moves every open milestone in scope later by the days', async () => {
+    const run = await reader.api.call('post', '/what-if/run', { region_id: REGION, adjustments: [{ kind: 'supply_delay', days: 10 }] });
+    expect(run.status).toBe(200);
+    const row = run.body.sites.find((x: { site_id: string }) => x.site_id === s2.id);
+    expect(row.delta).toBe(10);
+    expect(row.cur_end).toBe('2099-02-10');
+    expect(row.sim_end).toBe('2099-02-20');
+    expect(run.body.source.kind).toBe('baseline');
+  });
+
+  it('shift moves that milestone and the later open ones only', async () => {
+    const run = await reader.api.call('post', '/what-if/run', { region_id: REGION, adjustments: [{ kind: 'shift', site_id: s2.id, milestone_code: 'MS2', days: -5 }] });
+    expect(run.status).toBe(200);
+    const row = run.body.sites.find((x: { site_id: string }) => x.site_id === s2.id);
+    expect(row.delta).toBe(-5);
+    expect(row.sim_end).toBe('2099-02-05');
+  });
+
+  it('extra_crew shortens the time left on the open milestones', async () => {
+    const run = await reader.api.call('post', '/what-if/run', { region_id: REGION, adjustments: [{ kind: 'extra_crew', crews_pct: 100, site_id: s2.id }] });
+    expect(run.status).toBe(200);
+    const row = run.body.sites.find((x: { site_id: string }) => x.site_id === s2.id);
+    expect(row.delta).toBeLessThan(0);
+  });
+
+  it('a done milestone never moves', async () => {
+    const run = await reader.api.call('post', '/what-if/run', { region_id: REGION, adjustments: [{ kind: 'supply_delay', days: 10 }] });
+    expect(run.status).toBe(200);
+    // s3's end is its done MS1 (2099-03-01): MS2 moving to 2099-02-20 stays under it, so the site does not change and is not listed (delta 0)
+    expect(run.body.sites.some((x: { site_id: string }) => x.site_id === s3.id)).toBe(false);
+    expect(run.body.totals.unchanged).toBeGreaterThanOrEqual(1);
+  });
+
+  it('limits the read to the caller regions', async () => {
+    const run = await outsider.api.call('post', '/what-if/run', { adjustments: [{ kind: 'supply_delay', days: 10 }] });
+    expect(run.status).toBe(200);
+    expect(run.body.sites.some((x: { site_id: string }) => x.site_id === s2.id || x.site_id === s3.id)).toBe(false);
+    expect(run.body.sites.some((x: { region_id: number }) => x.region_id === REGION)).toBe(false);
+  });
+
+  it('refuses a stale version with 412', async () => {
+    const made = await admin.api.call('post', '/what-if/scenarios', { name: 'Focused cable late', region_id: REGION, adjustments: [{ kind: 'supply_delay', days: 10 }] });
+    expect(made.status).toBe(201);
+    const id = made.body.id as string;
+    expect((await admin.api.call('put', `/what-if/scenarios/${id}`, { name: 'Focused cable later', region_id: REGION, adjustments: [{ kind: 'supply_delay', days: 20 }], version: 7 })).status).toBe(412);
+    const ok = await admin.api.call('put', `/what-if/scenarios/${id}`, { name: 'Focused cable later', region_id: REGION, adjustments: [{ kind: 'supply_delay', days: 20 }], version: 1 });
+    expect(ok.status).toBe(200);
+    expect(ok.body.version).toBe(2);
+  });
+
+  it('a run writes nothing', async () => {
+    const before = {
+      entries: (await db.query(`SELECT count(*)::int AS n FROM baseline_entries WHERE region_id = $1`, [REGION])).rows[0].n,
+      tasks: (await db.query(`SELECT count(*)::int AS n FROM task_instances WHERE region_id = $1`, [REGION])).rows[0].n,
+      scenarios: (await db.query(`SELECT count(*)::int AS n FROM what_if_scenarios WHERE name LIKE 'Focused%'`)).rows[0].n,
+      adjustments: (await db.query(`SELECT count(*)::int AS n FROM what_if_adjustments WHERE scenario_id IN (SELECT id FROM what_if_scenarios WHERE name LIKE 'Focused%')`)).rows[0].n,
+    };
+    const run = await reader.api.call('post', '/what-if/run', { region_id: REGION, adjustments: [{ kind: 'supply_delay', days: 10 }, { kind: 'extra_crew', crews_pct: 50 }] });
+    expect(run.status).toBe(200);
+    const after = {
+      entries: (await db.query(`SELECT count(*)::int AS n FROM baseline_entries WHERE region_id = $1`, [REGION])).rows[0].n,
+      tasks: (await db.query(`SELECT count(*)::int AS n FROM task_instances WHERE region_id = $1`, [REGION])).rows[0].n,
+      scenarios: (await db.query(`SELECT count(*)::int AS n FROM what_if_scenarios WHERE name LIKE 'Focused%'`)).rows[0].n,
+      adjustments: (await db.query(`SELECT count(*)::int AS n FROM what_if_adjustments WHERE scenario_id IN (SELECT id FROM what_if_scenarios WHERE name LIKE 'Focused%')`)).rows[0].n,
+    };
+    expect(after).toEqual(before);
   });
 });
