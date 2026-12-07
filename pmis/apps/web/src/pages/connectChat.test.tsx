@@ -140,4 +140,17 @@ describe('connect chat (M1)', () => {
     }
     expect(screen.getByTestId('reply-attach-input')).toBeDisabled();
   });
+
+  it('lists a picked file as a chip and lets it be removed before sending', async () => {
+    featuresOn();
+    await signIn('reviewer');
+    const u = userEvent.setup();
+    messagesAt(`/messages/${T1}`);
+    await screen.findByTestId('msg-original');
+    await u.upload(screen.getByTestId('reply-attach-input'), new File(['%PDF-1.4'], 'plan.pdf', { type: 'application/pdf' }));
+    const extras = screen.getByTestId('reply-extras');
+    await within(extras).findByText('plan.pdf');
+    await u.click(within(extras).getAllByRole('button', { name: /remove|إزالة/i })[0]!);
+    expect(within(extras).queryByText('plan.pdf')).toBeNull();
+  });
 });

@@ -24,6 +24,8 @@ const threadWithMentionAndFile = () => ({
   replies: [], last_read_at: null,
 });
 
+const hits: string[] = [];
+
 describe('chat mentions (FT-10, 0.15.4256)', () => {
   it('shows a @token as a chip', async () => {
     await signIn('reviewer');
@@ -44,5 +46,24 @@ describe('chat mentions (FT-10, 0.15.4256)', () => {
     await waitFor(() => expect(screen.getByTestId('mention-suggest')).toHaveTextContent('Demo User 03'));
     await u.click(screen.getByTestId('mention-suggest'));
     expect(screen.getByTestId('reply-body')).toHaveValue('Hi @1103 ');
+  });
+
+  it('shows a linked file next to the mention as a download button that fetches it', async () => {
+    await signIn('reviewer');
+    const fid = '99000000-0000-4000-8000-000000000001';
+    const t = threadWithMentionAndFile();
+    server.use(
+      http.get(`${API_BASE}/messages/threads/:id`, () => HttpResponse.json({ ...t, original: { ...t.original, attachments: [{ id: fid, original_name: 'plan.pdf', mime_type: 'application/pdf', size_bytes: 2048 }] } })),
+      http.get(`${API_BASE}/messages/attachments/:id/download`, () => { hits.push('download'); return new HttpResponse('%PDF-1.4', { headers: { 'Content-Type': 'application/pdf' } }); }),
+    );
+    const u = userEvent.setup();
+    messagesAt(`/messages/${T1}`);
+    const original = await screen.findByTestId('msg-original');
+    expect(original.querySelector('[data-testid="mention-token"]')).toHaveTextContent('@1102');
+    const btn = await screen.findByTestId(`msg-original-att-${fid}`);
+    expect(btn).toHaveTextContent('plan.pdf');
+    expect(btn.tagName).toBe('BUTTON');
+    await u.click(btn);
+    await waitFor(() => expect(hits).toContain('download'));
   });
 });
