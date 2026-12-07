@@ -87,6 +87,9 @@ CREATE OR REPLACE FUNCTION settings_resolve(p_key text, p_project text DEFAULT N
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE v jsonb;
 BEGIN
+  IF NOT (public.app_actor_is_admin('admin.settings', 'view') OR public.app_actor_is_admin('admin.settings', 'edit')) THEN
+    RAISE EXCEPTION 'settings lists: System Admin or a delegation covering admin.settings required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   IF p_user IS NOT NULL THEN
     SELECT value INTO v FROM public.settings_scoped WHERE key = p_key AND scope = 'user' AND scope_user = p_user;
     IF v IS NOT NULL THEN RETURN jsonb_build_object('found', true, 'value', v, 'scope', 'user'); END IF;
@@ -112,6 +115,9 @@ CREATE OR REPLACE FUNCTION settings_scoped_list(p_scope text, p_project text DEF
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE out_ jsonb;
 BEGIN
+  IF NOT (public.app_actor_is_admin('admin.settings', 'view') OR public.app_actor_is_admin('admin.settings', 'edit')) THEN
+    RAISE EXCEPTION 'settings lists: System Admin or a delegation covering admin.settings required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   IF p_scope = 'global' THEN
     SELECT jsonb_build_object('scope', 'global', 'items', coalesce(jsonb_agg(jsonb_build_object(
       'key', key, 'value', value, 'updated_at', updated_at,

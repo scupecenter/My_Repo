@@ -46,6 +46,10 @@ describe('settings inheritance (P-18)', () => {
   it('the migration and its mirror are identical, and the table is behind forced row-level security', async () => {
     expect(mig).toBe(mirror);
     expect(mig).not.toMatch(/CREATE POLICY .* FOR (INSERT|UPDATE|DELETE)/i);
+    for (const fn of ['settings_resolve', 'settings_scoped_list']) {
+      const body = mig.slice(mig.indexOf(`CREATE OR REPLACE FUNCTION ${fn}(`), mig.indexOf('$$;', mig.indexOf(`CREATE OR REPLACE FUNCTION ${fn}(`)));
+      expect(body).toContain("app_actor_is_admin('admin.settings', 'view')");
+    }
     expect(mig).not.toMatch(/GRANT (INSERT|UPDATE|DELETE) ON (TABLE )?settings_scoped/i);
     const c = (await db.query(`SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE oid = 'public.settings_scoped'::regclass`)).rows[0];
     expect(c).toEqual({ relrowsecurity: true, relforcerowsecurity: true });
