@@ -3,7 +3,8 @@
 // task, labels into the checklist state of handlers.dashboard). The state is per mock database and per viewer.
 import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
-import type { TaskDetail, TaskTemplate, TaskTemplateApplyResult } from '@/api/taskTemplates';
+import type { TaskTemplate, TaskTemplateApplyResult } from '@/api/taskTemplates';
+import type { TaskDetail } from '@/api/types';
 import { db, toDetail, viewer, type Db } from './db';
 import { taskChecklistAdd, taskChecklistLabels } from './handlers.dashboard';
 import { find, guard, problem } from './handlers';
