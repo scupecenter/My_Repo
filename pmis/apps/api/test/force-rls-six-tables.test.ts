@@ -13,7 +13,7 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
  * site_weather. The bulk FORCE passes (0003, 0009) predate all six tables.
  */
 const sql = readFileSync(resolve(__dirname, "../prisma/migrations/9151_force_rls_six_tables/migration.sql"), "utf8");
-const mirror = readFileSync(resolve(__dirname, "../../db/sql/9151_force_rls_six_tables.sql"), "utf8");
+const mirror = readFileSync(resolve(__dirname, "../../../db/sql/9151_force_rls_six_tables.sql"), "utf8");
 const TABLES = [
   "access_requests",
   "dashboard_share_links",
