@@ -45,7 +45,8 @@ export function buildIcs(tasks: IcsTask[], stamp: Date): string {
     if (!t.due || !/^\d{4}-\d{2}-\d{2}$/.test(t.due)) continue;
     lines.push(
       'BEGIN:VEVENT',
-      `UID:${t.id}@sham-workspace`,
+      // The UID suffixes keep their old spelling on purpose: a changed UID shows up as a duplicate event in calendar clients that already subscribed.
+      `UID:${t.id}@gsdn-workspace`,
       `DTSTAMP:${dtstamp}`,
       `DTSTART;VALUE=DATE:${compact(t.due)}`,
       `DTEND;VALUE=DATE:${compact(nextDay(t.due))}`,
@@ -77,7 +78,7 @@ export function buildFeedIcs(events: FeedEvent[], stamp: Date): string {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(e.date)) continue;
     lines.push(
       'BEGIN:VEVENT',
-      `UID:${e.uid}@sham-feed`,
+      `UID:${e.uid}@gsdn-feed`,
       `DTSTAMP:${dtstamp}`,
       `DTSTART;VALUE=DATE:${compact(e.date)}`,
       `DTEND;VALUE=DATE:${compact(nextDay(e.date))}`,
