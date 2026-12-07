@@ -14,8 +14,11 @@ let db: PgClient;
 let saved: unknown;
 
 const policy = (v: object) =>
+  // settings.updated_at is NOT NULL with no database default (Prisma @updatedAt is application-level only), so a raw
+  // upsert must set it explicitly — otherwise the INSERT path fails with a not-null violation when the row does not
+  // exist yet (migration 0364 and admin_save_mail_policy both set it the same way).
   db.query(
-    `INSERT INTO settings (key, value) VALUES ('mail.policy', $1::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+    `INSERT INTO settings (key, value, updated_at) VALUES ('mail.policy', $1::jsonb, now()) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = EXCLUDED.updated_at`,
     [JSON.stringify({ version: 1, enabled: true, mode: 'internal_only', internal_domains: [], kinds: {}, ...v })],
   );
 
