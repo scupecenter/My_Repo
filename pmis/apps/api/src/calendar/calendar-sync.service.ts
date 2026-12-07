@@ -110,8 +110,12 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
    */
   private async appCfg(provider: Provider): Promise<CalendarOAuthClient> {
     if (!(await this.publicState()).enabled) throw this.notConfigured(provider, 'it is turned off');
-    const r = await this.db.tx.$queryRaw<{ j: { client_id: string; client_secret_enc: string } | null }[]>(Prisma.sql`SELECT calendar_sync_app_get(${provider}::text) AS j`);
-    const stored = r[0]?.j;
+    // the encrypted secret is released to the internal (job) context only, never to a user session: read it in its own transaction without an actor
+    const stored = await this.db.client.$transaction(async (tx) => {
+      await applyContext(tx, jobContext('calendar_sync'));
+      const r = await tx.$queryRaw<{ j: { client_id: string; client_secret_enc: string } | null }[]>(Prisma.sql`SELECT calendar_sync_app_get(${provider}::text) AS j`);
+      return r[0]?.j ?? null;
+    }, { maxWait: 10_000, timeout: 30_000 });
     if (stored) {
       const redirectUri = this.redirectUri();
       if (!redirectUri) throw this.notConfigured(provider, 'the public address of the workspace is not set');

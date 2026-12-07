@@ -157,6 +157,18 @@ describe('calendar sync admin settings (0.15.4259)', () => {
     const rows = await db.query('SELECT client_id, client_secret_enc FROM calendar_sync_apps WHERE provider = $1', ['google']);
     expect(rows.rows[0].client_id).toBe('client-1');
     expect(rows.rows[0].client_secret_enc).not.toContain('secret-value-1');
+    // the encrypted secret is released to the internal context only: a signed-in session (a non-admin and an admin alike) is refused
+    const person = await actor(app, db, { level: 'entry', regions: [5] });
+    for (const uid of [person.user.id, admin.user.id]) {
+      await db.query('BEGIN');
+      await db.query("SELECT set_config('app.user_id', $1, true)", [uid]);
+      await expect(db.query("SELECT calendar_sync_app_get('google')")).rejects.toThrow(/job only/);
+      await db.query('ROLLBACK');
+    }
+    await db.query('BEGIN');
+    const internal = await db.query("SELECT calendar_sync_app_get('google') AS j");
+    await db.query('ROLLBACK');
+    expect(internal.rows[0].j.client_id).toBe('client-1');
     expect((await admin.api.call('put', '/settings/calendar-sync/apps/other', { client_id: 'c1', client_secret: 'secret-2', reason: 'bad provider' })).status).toBe(422);
   });
 });
