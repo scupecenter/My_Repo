@@ -5,7 +5,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 words='Libya|Libyan|ليبيا|الليبي|GSDN|Africa/Tripoli|ClickUp|Smartsheet|Asana|Procore|Primavera|Airtable|Jira'
-files=$(ls CLAUDE.md HANDOVER.md ORCHESTRATION.md ../SECURITY.md ../CONTRIBUTING.md README_AR.md ../.github/PULL_REQUEST_TEMPLATE.md infra/*.md apps/api/README.md apps/api/.env.example apps/web/README.md 2>/dev/null; find docs/customer docs/ops docs/spec docs/test-plans -name '*.md' ! -name 'owner-answers-*' ! -name 'technical-decisions-*' | sort)
+files=$(ls HANDOVER.md ../SECURITY.md ../CONTRIBUTING.md README_AR.md ../.github/PULL_REQUEST_TEMPLATE.md infra/*.md apps/api/README.md apps/api/.env.example apps/web/README.md 2>/dev/null; find docs/customer docs/ops docs/spec docs/test-plans -name '*.md' ! -name 'owner-answers-*' ! -name 'technical-decisions-*' | sort)
+files=$(ls HANDOVER.md docs/reference/delivery-phases.md ../SECURITY.md ../CONTRIBUTING.md README_AR.md ../.github/PULL_REQUEST_TEMPLATE.md infra/*.md apps/api/README.md apps/api/.env.example apps/web/README.md 2>/dev/null; find docs/customer docs/ops docs/spec docs/test-plans -name '*.md' ! -name 'owner-answers-*' ! -name 'technical-decisions-*' | sort)
 bad=0
 for f in $files; do
   hits=$(sed -E 's/GSDN[_-][A-Za-z0-9_.-]*//g; s#/etc/gsdn-pmis[A-Za-z0-9_./-]*##g' "$f" | grep -nE "$words" || true)
