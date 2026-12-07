@@ -1,0 +1,28 @@
+import { z } from "zod";
+
+const reason = z.string().trim().min(3).max(1000);
+const fieldKey = z.string().trim().regex(/^[A-Za-z0-9_]{1,40}(\.[A-Za-z0-9_]{1,40}){0,3}$/);
+
+/** POST and PUT of an inbound source (migration 4084). The code cannot change. A new source starts switched off and in dry run. */
+export const inboundSourceSchema = z
+  .object({
+    reason,
+    code: z.string().trim().regex(/^[a-z][a-z0-9_-]{2,39}$/),
+    label: z.string().trim().min(1).max(120),
+    register_key: z.string().trim().min(1).max(80),
+    record_type: z.string().trim().min(1).max(80).nullable().default(null),
+    site_id: z.string().uuid().nullable().default(null),
+    field_map: z.array(z.object({ from: fieldKey, to: z.string().trim().regex(/^[a-z][a-z0-9_]{0,40}$/) }).strict()).max(40).default([]),
+    enabled: z.boolean().default(false),
+    dry_run: z.boolean().default(true),
+    daily_cap: z.number().int().min(1).max(5000).default(200),
+    rate_per_min: z.number().int().min(1).max(600).default(60),
+    ip_allowlist: z.array(z.string().trim().min(3).max(64)).max(50).default([]),
+  })
+  .strict();
+
+export const inboundArchiveSchema = z.object({ reason, archived: z.boolean().default(true) }).strict();
+export const inboundKeySchema = z.object({ reason, expires_at: z.string().datetime().nullable().default(null) }).strict();
+export const inboundRevokeSchema = z.object({ reason }).strict();
+export const inboundRetrySchema = z.object({ reason }).strict();
+export const inboundPreviewSchema = z.object({ body: z.record(z.string(), z.unknown()) }).strict();
