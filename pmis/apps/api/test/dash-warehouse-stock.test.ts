@@ -52,4 +52,31 @@ describe("dashboard warehouse stock (contract 0.15.593)", () => {
     const onlyWh = await actor(app, db, { level: "entry", grants: G("warehouse", "view"), regions: [7], modules: null });
     expect((await onlyWh.api.call("get", "/dashboard/warehouse-stock")).status).toBe(403);
   });
+
+  it("carries the stock value only while the warehouse valuation is on (7262)", async () => {
+    const admin = await plainAdmin(app, db);
+    const off = await admin.api.call("get", "/dashboard/warehouse-stock");
+    expect(off.status).toBe(200);
+    expect(off.body.totals.stock_value).toBeUndefined();
+    // the valuation door wants the ETag of the last read in If-Match (precondition_required without it)
+    const cur = await admin.api.call("get", "/warehouse/valuation");
+    expect(cur.status).toBe(200);
+    const put = await admin.api.call("put", "/warehouse/valuation", { enabled: true, reason: "dashboard stock value test" }, { "if-match": String(cur.headers["etag"]) });
+    expect(put.status, JSON.stringify(put.body)).toBe(200);
+    try {
+      const on = await admin.api.call("get", "/dashboard/warehouse-stock");
+      expect(on.status).toBe(200);
+      expect(on.body.totals).toHaveProperty("stock_value");
+      for (const g of on.body.groups as { stock_value?: number | null }[]) expect(g).toHaveProperty("stock_value");
+    } finally {
+      // read the current state back: switch the valuation off again only if it is on
+      const now = await admin.api.call("get", "/warehouse/valuation");
+      if (now.status === 200 && now.body.enabled === true) {
+        const offPut = await admin.api.call("put", "/warehouse/valuation", { enabled: false, reason: "dashboard stock value test" }, { "if-match": String(now.headers["etag"]) });
+        expect(offPut.status, JSON.stringify(offPut.body)).toBe(200);
+      }
+    }
+    const off2 = await admin.api.call("get", "/dashboard/warehouse-stock");
+    expect(off2.body.totals.stock_value).toBeUndefined();
+  });
 });

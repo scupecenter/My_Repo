@@ -291,6 +291,8 @@ export type UploadedBatch = ImportBatch & { parts?: ImportBatch[]; warnings?: Up
 export const batchPath = (b: Pick<ImportBatch, 'id' | 'register_key' | 'stream'> & { entity?: ImportBatch['entity']; upload?: ImportBatch['upload'] }, fallbackKey?: string | null): string =>
   b.stream || b.entity === 'site' || (b.upload && !b.register_key) ? `/templates/batches/${b.id}` : `/registers/${b.register_key ?? fallbackKey ?? ''}/batches/${b.id}`;
 export type WarehouseItem = S['WarehouseItem'];
+export type WarehouseValuation = S['WarehouseValuation'];
+export type SerialLookup = S['SerialLookup'];
 export type StockLevel = S['StockLevel'];
 export type StockMovement = S['StockMovement'];
 export type SiteDispatch = S['SiteDispatch'];
