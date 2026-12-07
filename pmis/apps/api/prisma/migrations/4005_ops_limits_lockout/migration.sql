@@ -25,7 +25,7 @@ DECLARE
   pairs text[][] := ARRAY[
     ARRAY['public.auth_local_result(uuid,boolean)', 'lockout'],
     ARRAY['public.auth_totp_note_failure(uuid)', 'lockout'],
-    ARRAY['public.auth_pending_create(uuid,text,text,inet,text)', 'pending'],
+    ARRAY['public.auth_pending_create(uuid,text,text,inet)', 'pending'],
     ARRAY['public.auth_passkey_challenge_create(uuid,text,text)', 'pending'],
     ARRAY['public.auth_totp_begin_enrol(uuid,text,text,text)', 'enrol'],
     ARRAY['public.auth_totp_self_pending_secret(uuid,uuid)', 'enrol'],
