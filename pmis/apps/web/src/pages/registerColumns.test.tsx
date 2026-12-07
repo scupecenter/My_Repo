@@ -167,14 +167,14 @@ describe('register columns (0.15.103): the default value of a column', () => {
 describe('register columns (8005, C3-19): the duplicate warning of a text column', () => {
   it('is admin only and text only, is seeded on for the numbers of B2, and is switched from the column list and served to the form', async () => {
     await signIn('engineer');
-    expect(await errCode(api.put('/registers/gecol/fields/remark/warn-duplicates', { body: { enabled: true, reason: 'Warn on duplicates' } }))).toBe('403:action_forbidden');
+    expect(await errCode(api.put('/registers/grid_power/fields/remark/warn-duplicates', { body: { enabled: true, reason: 'Warn on duplicates' } }))).toBe('403:action_forbidden');
     await signIn('pm');
     const scr = await screenOf();
     expect(scr.fields.find((f) => f.code === 'pr_no')?.warn_duplicates).toBe(true);
     expect(scr.fields.find((f) => f.code === 'meter_no')?.warn_duplicates).toBe(true);
     expect(scr.fields.find((f) => f.code === 'remark')?.warn_duplicates ?? false).toBe(false);
     const dateCol = scr.fields.find((f) => f.type === 'date');
-    expect(await errCode(api.put(`/registers/gecol/fields/${dateCol?.code}/warn-duplicates`, { body: { enabled: true, reason: 'Warn on duplicates' } }))).toBe('422:validation_failed');
+    expect(await errCode(api.put(`/registers/grid_power/fields/${dateCol?.code}/warn-duplicates`, { body: { enabled: true, reason: 'Warn on duplicates' } }))).toBe('422:validation_failed');
     const u = userEvent.setup();
     page();
     expect(await screen.findByTestId('regcols-dupwarn-pr_no')).toHaveTextContent('On');
@@ -185,9 +185,9 @@ describe('register columns (8005, C3-19): the duplicate warning of a text column
     await u.click(within(dlg).getByTestId('column-dupwarn-submit'));
     await waitFor(() => expect(screen.getByTestId('regcols-dupwarn-remark')).toHaveTextContent('On'));
     const { REGISTER_DEFS } = await import('@/mocks/registersData');
-    expect((REGISTER_DEFS.find((d) => d.register_key === 'gecol')?.fields.find((f) => f.code === 'remark') as { warn_duplicates?: boolean }).warn_duplicates).toBe(true);
-    expect((await api.get<{ count: number }>('/registers/gecol/duplicate-check', { query: { field: 'remark', value: 'zzz-none' } })).count).toBe(0);
-    await api.put('/registers/gecol/fields/remark/warn-duplicates', { body: { enabled: false, reason: 'Not needed any more' } });
-    expect(await errCode(api.get('/registers/gecol/duplicate-check', { query: { field: 'remark', value: 'x' } }))).toBe('422:validation_failed');
+    expect((REGISTER_DEFS.find((d) => d.register_key === 'grid_power')?.fields.find((f) => f.code === 'remark') as { warn_duplicates?: boolean }).warn_duplicates).toBe(true);
+    expect((await api.get<{ count: number }>('/registers/grid_power/duplicate-check', { query: { field: 'remark', value: 'zzz-none' } })).count).toBe(0);
+    await api.put('/registers/grid_power/fields/remark/warn-duplicates', { body: { enabled: false, reason: 'Not needed any more' } });
+    expect(await errCode(api.get('/registers/grid_power/duplicate-check', { query: { field: 'remark', value: 'x' } }))).toBe('422:validation_failed');
   });
 });
