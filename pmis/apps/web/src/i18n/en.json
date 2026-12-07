@@ -552,7 +552,7 @@
     "too_many": "Only the first {{max}} IDs are checked"
   },
   "login": {
-    "title": "Sign in to GSDN Workspace",
+    "title": "Sign in to {{name}}",
     "subtitle": "Enter your 4-digit employee ID, company email or registered phone, and your password.",
     "label": "Email, employee ID or phone",
     "placeholder": "name@company.com · 1234 · +218…",
@@ -8606,6 +8606,11 @@
     "confirm": "Allowed roles after saving: {{count}}. Your password is asked again and the change is written to the audit log."
   },
   "identity": {
+    "product_title": "Product name",
+    "product_note": "Shown in the browser tab title (page name, then this name) and in the installed app. Default: Telecom Site Delivery Workspace.",
+    "product_default": "Use the default name",
+    "product_invalid": "Use 2 to 60 characters.",
+    "product_confirm": "Change the product name to \"{{name}}\"? It shows in every browser tab and in the installed app.",
     "title": "Identity & themes",
     "note": "The design everyone sees, and whether each person may choose their own in My profile. Light or dark stays each person's own choice.",
     "default": "Organization default design",
@@ -10728,6 +10733,22 @@
     "title": "Confirm bulk action",
     "go": "Continue",
     "text": "{{what}} will be applied to {{count}} items. Continue?"
+  },
+  "mywork_bulk": {
+    "bar": "Bulk actions on selected tasks",
+    "selected": "{{count}} selected",
+    "status": "Status",
+    "op_claim": "Claim",
+    "op_release": "Release",
+    "op_start": "Start",
+    "op_submit": "Submit",
+    "apply": "Apply",
+    "date": "Planned date",
+    "assignee": "Assignee",
+    "find": "Find a person (2 letters or more)",
+    "assignee_note": "The same rule as a single reassignment: it needs the reassign right and an eligible holder; tasks the server refuses are counted and left as they are.",
+    "result": "{{what}}: {{done}} done, {{failed}} not done.",
+    "select_group": "Select all in {{group}}"
   },
   "totals": {"label": "Totals", "sum": "Sum", "avg": "Average", "count": "Count", "min": "Min", "max": "Max", "of_rows": "Total of {{count}} loaded rows", "fn_for": "Function for the total of {{col}}"},
   "ui": {
