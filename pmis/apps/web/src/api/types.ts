@@ -137,6 +137,8 @@ export type CapacityPlan = S['CapacityPlan'];
 export type CapacityCell = S['CapacityCell'];
 export type LoginPage = S['LoginPage'];
 export type LoginPagePublic = S['LoginPagePublic'];
+export type SigninBlock = S['SigninBlock'];
+export type SigninBlockPublic = S['SigninBlockPublic'];
 export type LoginPageInput = Omit<S['LoginPageInput'], never>;
 export type LoginBgSlot = S['LoginBgSlot'];
 export type SupportLink = S['SupportLink'];
@@ -176,6 +178,8 @@ export type ContractorPerformanceSettings = S['ContractorPerformanceSettings'];
 export type SlaTaskItem = S['SlaTaskItem'];
 export type SlaTaskList = S['SlaTaskList'];
 export type NotificationPolicy = S['NotificationPolicy'];
+/** ENG-24 (3030): the unified notifications switch, off by default. */
+export type NotificationsModule = S['NotificationsModule'];
 export type NotificationPolicyInput = S['NotificationPolicyInput'];
 export type NotificationPolicyRow = S['NotificationPolicyRow'];
 export type NotificationThresholds = S['NotificationThresholds'];

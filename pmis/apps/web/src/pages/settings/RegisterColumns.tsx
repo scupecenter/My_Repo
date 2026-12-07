@@ -270,6 +270,15 @@ function RegisterColumnsOf() {
         onSubmit={(reason) => dlg?.k === 'delete' && void run(async () => { const r = await del.mutateAsync({ code: dlg.c.code, reason }); toast(r.mode === 'deleted' ? t('regcols.deleted') : t('regcols.deactivated')); }, '')}>
         {impact.isLoading && <p className="text-mute">{t('common.loading')}</p>}
         {impact.data && <p data-testid="column-delete-mode">{impact.data.delete_mode === 'hard' ? t('regcols.delete_hard') : t('regcols.delete_deactivate', { count: impact.data.usage.records_with_value ?? 0 })}</p>}
+        {(() => { const d = impact.data?.dependencies; return d && ((d.computed_columns?.length ?? 0) > 0 || (d.derive_rules?.length ?? 0) > 0 || (d.link_triggers?.length ?? 0) > 0 || d.in_template) ? (
+          <div className="space-y-1" data-testid="column-delete-deps">
+            <p className="font-medium">{t('regcols.dep_title')}</p>
+            {(d.computed_columns?.length ?? 0) > 0 && <p data-testid="column-delete-dep-computed">{t('regcols.dep_computed', { list: (d.computed_columns ?? []).join(', ') })}</p>}
+            {(d.derive_rules?.length ?? 0) > 0 && <p data-testid="column-delete-dep-derive">{t('regcols.dep_derive', { list: (d.derive_rules ?? []).join(', ') })}</p>}
+            {(d.link_triggers?.length ?? 0) > 0 && <p data-testid="column-delete-dep-triggers">{t('regcols.dep_triggers', { list: (d.link_triggers ?? []).join(', ') })}</p>}
+            {d.in_template && <p data-testid="column-delete-dep-template">{t('regcols.dep_template')}</p>}
+          </div>
+        ) : null; })()}
       </FormDialog>
 
       <FormDialog inline open={dlg?.k === 'default'} onClose={close} testid="column-default" title={dlg?.k === 'default' ? t('regcols.default_title', { code: dlg.c.code }) : ''} error={err} busy={setDefault.isPending}
