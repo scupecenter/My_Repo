@@ -485,7 +485,7 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'site_weather_site_fk' AND NOT convalidated) THEN
     IF (orph ->> 'site_weather_bad_site')::int = 0 THEN
       ALTER TABLE public.site_weather VALIDATE CONSTRAINT site_weather_site_fk;
-      validated := validated || 'site_weather_site_fk';
+      validated := validated || ARRAY['site_weather_site_fk'];
     ELSE blocked := blocked || jsonb_build_object('site_weather_site_fk', (orph ->> 'site_weather_bad_site')::int); END IF;
   END IF;
   IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'hlc_pr_links_site_fk' AND NOT convalidated) THEN
@@ -496,7 +496,7 @@ BEGIN
           (SELECT 1 FROM public.sites s WHERE s.id = l.site_id AND s.region_id = l.region_id)));
     ELSE
       ALTER TABLE public.hlc_pr_links VALIDATE CONSTRAINT hlc_pr_links_site_fk;
-      validated := validated || 'hlc_pr_links_site_fk';
+      validated := validated || ARRAY['hlc_pr_links_site_fk'];
     END IF;
   END IF;
   PERFORM public.log_audit_write('relationship_fks_validated', 'setting', 'relationships', NULL,
