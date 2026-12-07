@@ -467,26 +467,37 @@ if (( DB_EXISTED )) && [[ ${GSDN_SKIP_PRE_UPDATE_BACKUP:-0} != 1 ]]; then
 fi
 
 say "Applying migrations"
-# Applied migrations are recorded in pmis_admin.migrations (outside the public schema, so the app role cannot see it).
-psql_su -d "$DB_NAME" -c "CREATE SCHEMA IF NOT EXISTS pmis_admin" \
-  -c "CREATE TABLE IF NOT EXISTS pmis_admin.migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())"
-RECORDED=$(psql_su -d "$DB_NAME" -c "SELECT count(*) FROM pmis_admin.migrations")
+# Applied migrations are recorded in <tracking schema>.migrations (outside the public schema, so the app role cannot see it).
+# The tracking schema is sham_admin once migration 8854 has renamed it, and pmis_admin before that (older installations, fresh databases).
+# It is looked up again for every migration, because 8854 renames the schema in the middle of a run. A schema is only created when neither exists.
+track_schema() {
+  if [[ $(psql_su -d "$DB_NAME" -c "SELECT to_regclass('sham_admin.migrations') IS NOT NULL") == t ]]; then echo sham_admin; else echo pmis_admin; fi
+}
+if [[ $(psql_su -d "$DB_NAME" -c "SELECT to_regnamespace('sham_admin') IS NULL AND to_regnamespace('pmis_admin') IS NULL") == t ]]; then
+  psql_su -d "$DB_NAME" -c "CREATE SCHEMA pmis_admin"
+fi
+TRACK=$(psql_su -d "$DB_NAME" -c "SELECT CASE WHEN to_regnamespace('sham_admin') IS NOT NULL THEN 'sham_admin' ELSE 'pmis_admin' END")
+psql_su -d "$DB_NAME" -c "CREATE TABLE IF NOT EXISTS $TRACK.migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())"
+RECORDED=$(psql_su -d "$DB_NAME" -c "SELECT count(*) FROM $(track_schema).migrations")
 HAS_USERS=$(psql_su -d "$DB_NAME" -c "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'users'")
 if (( RECORDED == 0 && HAS_USERS == 1 )); then
   echo "   Adopting the existing database: migrations up to $LEGACY_LAST were applied by the first installer."
   for d in "$MIGRATIONS_DIR"/[0-9]*/; do
     n=$(basename "$d"); [[ $n > $LEGACY_LAST ]] && break
-    psql_su -d "$DB_NAME" -c "INSERT INTO pmis_admin.migrations (name) VALUES ('$n') ON CONFLICT DO NOTHING"
+    psql_su -d "$DB_NAME" -c "INSERT INTO $(track_schema).migrations (name) VALUES ('$n') ON CONFLICT DO NOTHING"
   done
 fi
 APPLIED=0
 APPLIED_NAMES=()
 for d in "$MIGRATIONS_DIR"/[0-9]*/; do
   n=$(basename "$d")
-  [[ $(psql_su -d "$DB_NAME" -c "SELECT 1 FROM pmis_admin.migrations WHERE name = '$n'") == 1 ]] && continue
+  [[ $(psql_su -d "$DB_NAME" -c "SELECT 1 FROM $(track_schema).migrations WHERE name = '$n'") == 1 ]] && continue
   echo "   $n"
-  # Each migration and its record commit together, or neither does.
-  { echo "BEGIN;"; cat "$d/migration.sql"; echo; echo "INSERT INTO pmis_admin.migrations (name) VALUES ('$n');"; echo "COMMIT;"; } \
+  # Each migration and its record commit together, or neither does. The record goes to whichever tracking schema exists after the migration ran
+  # (8854 renames pmis_admin to sham_admin), so the insert is built at run time instead of naming a schema that may just have been renamed.
+  { echo "BEGIN;"; cat "$d/migration.sql"; echo
+    echo "DO \$rec\$ BEGIN EXECUTE format('INSERT INTO %s.migrations (name) VALUES (%L)', CASE WHEN to_regclass('sham_admin.migrations') IS NOT NULL THEN 'sham_admin' ELSE 'pmis_admin' END, '$n'); END \$rec\$;"
+    echo "COMMIT;"; } \
     | psql_su -d "$DB_NAME" >/dev/null
   APPLIED=$((APPLIED + 1))
   APPLIED_NAMES+=("$n")
@@ -494,7 +505,8 @@ done
 (( APPLIED )) || echo "   Nothing new."
 # The level of the schema, kept as a database setting: GET /health compares it with the newest migration shipped with the code.
 LEVEL=$(find "$MIGRATIONS_DIR" -mindepth 1 -maxdepth 1 -type d -name '0*' -printf '%f\n' | sort | tail -1)
-printf 'ALTER DATABASE "%s" SET gsdn.migration_level = %s;\n' "$DB_NAME" "$(sql_lit "$LEVEL")" | psql_su >/dev/null
+# sham.migration_level is the name the application reads first; gsdn.migration_level is still written so code from before the rename keeps working.
+printf 'ALTER DATABASE "%s" SET sham.migration_level = %s;\nALTER DATABASE "%s" SET gsdn.migration_level = %s;\n' "$DB_NAME" "$(sql_lit "$LEVEL")" "$DB_NAME" "$(sql_lit "$LEVEL")" | psql_su >/dev/null
 psql_su -d "$DB_NAME" < "$PMIS_DIR/db/sql/app_grants.sql" >/dev/null
 echo "   Application role rights refreshed (db/sql/app_grants.sql)."
 

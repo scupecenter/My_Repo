@@ -27,7 +27,9 @@ bad=0
 for t in users groups audit_log; do
   [[ $(pg -d "$SCRATCH" -c "SELECT to_regclass('public.$t') IS NOT NULL") == t ]] || { echo "MISSING table $t"; bad=$((bad+1)); continue; }
 done
-mig=$(pg -d "$SCRATCH" -c "SELECT count(*) FROM pmis_admin.migrations")
+# sham_admin after migration 8854, pmis_admin before it.
+track=$(pg -d "$SCRATCH" -c "SELECT CASE WHEN to_regclass('sham_admin.migrations') IS NOT NULL THEN 'sham_admin' ELSE 'pmis_admin' END")
+mig=$(pg -d "$SCRATCH" -c "SELECT count(*) FROM $track.migrations")
 n=$(pg -d "$SCRATCH" -c "SELECT count(*) FROM pg_stat_user_tables")
 echo "- Dump: ${DUMP##*/}, $(stat -c %s "$DUMP") bytes"
 echo "- Restore into scratch database: $((t1-t0)) s; tables: $n; recorded migrations: $mig"
