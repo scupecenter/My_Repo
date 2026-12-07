@@ -80,4 +80,6 @@ company_score_custom # one row of custom factors; REVOKE ALL from pmis_app, read
 api_tokens # personal API token hashes; REVOKE ALL from PUBLIC, definer and reset owner only, writes blocked outside the admin path by the api_tokens_guarded trigger (0890_api_tokens)
 github_repos # GitHub inbound repos; REVOKE ALL from PUBLIC and pmis_app, definer/reset owner only (4263_github_inbound)
 github_links # GitHub inbound links; REVOKE ALL from PUBLIC and pmis_app, definer/reset owner only (4263_github_inbound)
-github_events # GitHub inbound events; REVOKE ALL from PUBLIC and pmis_app, definer/reset owner only (4263_github_inbound)
+github_events # GitHub inbound events; REVOKE ALL from PUBLIC and pmis_app, definer/reset owner only (4263_github_inbound)inbound_sources # inbound integrations config; REVOKE ALL from PUBLIC, definer functions only (4084_inbound_integrations)
+inbound_keys # inbound integration keys; definer functions only (4084_inbound_integrations)
+inbound_requests # inbound request log; definer functions only (4084_inbound_integrations)
