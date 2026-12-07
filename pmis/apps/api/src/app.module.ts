@@ -1,6 +1,7 @@
 import { DashboardFlowController, DashboardFlowSettingsController } from './dashboard/dashboard-flow.controller';
 import { DashboardFlowService } from './dashboard/dashboard-flow.service';
 import { Module } from '@nestjs/common';
+import { BI_CONTROLLERS, BI_PROVIDERS } from './bi/bi.providers';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { AccessService } from './access/access.service';
 import { AnnouncementsController, MeAnnouncementsController } from './announcements/announcements.controller';
@@ -59,6 +60,8 @@ import { InsightsController } from './insights/insights.controller';
 import { InsightsService } from './insights/insights.service';
 import { StageTimesController } from './insights/stage-times.controller';
 import { StageTimesService } from './insights/stage-times.service';
+import { KnowledgeController } from './knowledge/knowledge.controller';
+import { KnowledgeService } from './knowledge/knowledge.service';
 import { NotificationsController } from './notifications/notifications.controller';
 import { NotificationPersonalController } from './notifications/notification-personal.controller';
 import { NotificationPersonalService } from './notifications/notification-personal.service';
@@ -352,6 +355,7 @@ import { CustomWidgetsService } from './dashboard/custom-widgets.service';
 export function appModuleFor(config: AppConfig) {
   @Module({
     controllers: [
+      ...BI_CONTROLLERS,
       CustomWidgetsController, // 0.15.594 (own line)
       CustomRegistersController,
       WarehouseLotsController, // 3822 (own line)
@@ -382,6 +386,7 @@ GuestAccessController,
       SnapshotWeekdayController, // 0.15.430 (own line)
       DashboardTabActivitiesController, // 0.15.1220 (own line)
       StageTimesController, // 0.15.482 (own line)
+      KnowledgeController, // 0.15.8603 (own line)
       ProgressRagController, // 0.15.432 (own line)
       ChangeLogController, // 0.15.433 (own line)
       OutboundController, // 0.15.475 (own line)
@@ -422,6 +427,7 @@ GuestAccessController,
       FinanceBudgetController, // 0.15.673 (0673): budget and cost tracking
     ],
     providers: [
+      ...BI_PROVIDERS,
       CustomWidgetsService, // 0.15.594 (own line)
       WarehouseLotsService, // 3822 (own line)
       CustomRegistersService,
@@ -451,6 +457,7 @@ GuestAccessService,
       SnapshotWeekdayService, // 0.15.430 (own line)
       DashboardTabActivitiesService, // 0.15.1220 (own line)
       StageTimesService, // 0.15.482 (own line)
+      KnowledgeService, // 0.15.8603 (own line)
       ProgressRagService, // 0.15.432 (own line)
       ChangeLogService, // 0.15.433 (own line)
       OutboundService, // 0.15.475 (own line)

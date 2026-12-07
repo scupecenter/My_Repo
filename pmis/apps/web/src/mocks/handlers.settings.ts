@@ -13,7 +13,8 @@ import { accountKeyOf, capacityPlan, CARD_KEYS, cred, db, identity, loginBgSlots
 import { BRANDS, isBrand } from '@/lib/brands';
 import { APPEARANCE_OPTIONS } from '../lib/appearance';
 import { guard, page, problem, stepUp } from './handlers';
-import { byId, uid } from './ids';
+import { byId, staffRef, uid } from './ids';
+import { STAFF } from './staff';
 import { mapItem, SITE_COUNT } from './sites';
 import type { TableDisplaySetting } from '@/api/display';
 import { UI_FEATURES_SEED, type UiFeaturesSetting } from '@/api/uiFeatures';
@@ -125,12 +126,14 @@ const needAdmin = () => guard() ?? (isAdmin() ? null : problem(403, 'action_forb
 const fields = (...errors: { path: string; code: string }[]) => problem(422, 'validation_failed', 'Validation failed', { errors });
 const reasonErr = (r?: string) => ((r ?? '').trim().length < 3 || (r ?? '').length > 1000 ? fields({ path: '/reason', code: 'required' }) : null);
 const tag = (n: number) => ({ headers: { ETag: `"${n}"` } });
-type SvItem = { group: string; key: string; kind: 'int' | 'int_list'; min: number; max: number; min_items?: number; max_items?: number; default: number | number[] };
+type SvItem = { group: string; key: string; kind: 'int' | 'int_list' | 'bool'; min?: number; max?: number; min_items?: number; max_items?: number; default: number | number[] | boolean };
 const SV_CATALOGUE: SvItem[] = [
   { group: 'timing', key: 'invitations.expiry_hours', kind: 'int', min: 1, max: 720, default: 72 },
   { group: 'timing', key: 'drafts.retention_days', kind: 'int', min: 1, max: 365, default: 30 },
   { group: 'timing', key: 'dashboard.snapshot_catchup_days', kind: 'int', min: 1, max: 31, default: 7 },
   { group: 'timing', key: 'mail.retry_minutes', kind: 'int_list', min: 1, max: 1440, min_items: 1, max_items: 10, default: [1, 5, 15, 60, 240] },
+  { group: 'knowledge', key: 'knowledge.page_size', kind: 'int', min: 5, max: 50, default: 20 },
+  { group: 'knowledge', key: 'knowledge.only_approved', kind: 'bool', default: true },
 ];
 const svState = { version: 0, values: {} as Record<string, unknown> };
 const svOut = (group: string) => {
@@ -696,6 +699,14 @@ const tokRows: TokRow[] = [];
 const tokView = () => ({ ...tokCfg, scopes: TOKEN_SCOPES, can_edit: true });
 const tokDto = (k: TokRow) => ({ id: k.id, name: k.name, prefix: k.prefix, scopes: k.scopes, expires_at: k.expires_at, created_at: k.created_at, last_used_at: k.last_used_at, revoked_at: k.revoked_at,
   revoke_reason: k.revoke_reason, owner: { id: k.owner_id, display_name: viewer()?.name ?? '', employee_id: viewer()?.employee_id ?? null }, state: k.revoked_at ? 'revoked' : new Date(k.expires_at) <= new Date() ? 'expired' : 'active' });
+/** Migration 1701: the BI feed (off by default). The setting is System-Admin-only; only a named owner may list the datasets while the feed is on. Kept in db().cfg so resetDb clears it. */
+interface BiCfg { enabled: boolean; row_cap: number; owner_ids: string[]; version: number; updated_at: string | null; updated_by: { id: string; display_name: string } | null }
+const BI = (): BiCfg => { const c = C() as ReturnType<typeof C> & { biFeed?: BiCfg }; return (c.biFeed ??= { enabled: false, row_cap: 1000, owner_ids: [], version: 1, updated_at: null, updated_by: null }); };
+const BI_DATASETS = [
+  { key: 'reports.weekly_status', group: 'reports', title_en: 'Weekly status', title_ar: 'الحالة الأسبوعية' },
+  { key: 'reports.contractor_performance', group: 'reports', title_en: 'Contractor performance', title_ar: 'أداء المقاولين' },
+];
+const biView = () => ({ ...BI(), owners: BI().owner_ids.map((id) => { const s = STAFF.find((x) => uid(x.employee_id) === id); return s ? staffRef(s) : { id, display_name: id, employee_id: null }; }), can_edit: isAdmin() });
 
 // N-062 (0833): the switch of comment replies and field comments (on by default); handlers.sites.ts and handlers.x.ts read it through commentThreadsOn()
 // N-062 (0833): the switch of comment replies and field comments (on by default), kept in commentThreads.ts for the comment handlers
@@ -791,6 +802,33 @@ export const settingsHandlers = [
     if (r.revoked_at) return problem(409, 'invalid_transition', 'The token is already ended.');
     r.revoked_at = new Date().toISOString(); r.revoke_reason = (b.reason ?? '').trim();
     return HttpResponse.json(tokDto(r));
+  }),
+  // ------------------------------------------------------------------ migration 1701: the BI feed
+  http.get(`${B}/settings/bi-feed`, () => { const g = needAdmin(); if (g) return g; const j = biView(); return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/bi-feed`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ enabled?: unknown; row_cap?: unknown; owner_ids?: unknown; reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['enabled', 'row_cap', 'owner_ids', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
+    if (typeof b.row_cap !== 'number' || !Number.isInteger(b.row_cap) || b.row_cap < 100 || b.row_cap > 5000) errs.push({ path: '/row_cap', code: 'invalid' });
+    if (!Array.isArray(b.owner_ids) || b.owner_ids.length > 20 || !b.owner_ids.every((x) => typeof x === 'string')) errs.push({ path: '/owner_ids', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 900) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, BI().version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    const v = viewer()!;
+    Object.assign(BI(), { enabled: b.enabled, row_cap: b.row_cap, owner_ids: b.owner_ids, version: BI().version + 1, updated_at: new Date().toISOString(),
+      updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name } });
+    const j = biView();
+    return HttpResponse.json(j, tag(j.version));
+  }),
+  http.get(`${B}/bi/datasets`, () => {
+    const g = guard(); if (g) return g;
+    if (!BI().enabled) return problem(409, 'invalid_transition', 'The BI feed is switched off (Settings > Data > BI feed).');
+    const me = uid(viewer()?.employee_id ?? '9999');
+    if (!BI().owner_ids.includes(me)) return problem(403, 'action_forbidden', 'This account is not an owner of the BI feed.');
+    return HttpResponse.json({ datasets: BI_DATASETS, row_cap: BI().row_cap });
   }),
   http.get(`${B}/recycle-bin`, () => { const g = guard(); if (g) return g; return HttpResponse.json(BIN, tag(BIN.version)); }),
   http.put(`${B}/recycle-bin/retention`, async ({ request }) => { const g = guard(); if (g) return g; const b = (await request.json()) as { retention_days: number }; BIN.retention_days = b.retention_days; BIN.version += 1; return HttpResponse.json({ retention_days: BIN.retention_days, version: BIN.version }, tag(BIN.version)); }),
@@ -1993,7 +2031,7 @@ export const settingsHandlers = [
       const it = SV_CATALOGUE.find((c) => c.group === grp && c.key === k);
       if (!it) { errs.push({ path: `/values/${k}`, code: 'unknown_key' }); continue; }
       const ok = (n: unknown) => Number.isInteger(n) && (n as number) >= (it.min ?? 0) && (n as number) <= (it.max ?? 0);
-      const good = it.kind === 'int' ? ok(v) : Array.isArray(v) && v.length >= (it.min_items ?? 1) && v.length <= (it.max_items ?? 1) && v.every(ok);
+      const good = it.kind === 'bool' ? typeof v === 'boolean' : it.kind === 'int' ? ok(v) : Array.isArray(v) && v.length >= (it.min_items ?? 1) && v.length <= (it.max_items ?? 1) && v.every(ok);
       if (!good) errs.push({ path: `/values/${k}`, code: 'invalid' });
     }
     if (errs.length) return fields(...errs);
@@ -2447,6 +2485,16 @@ export const settingsHandlers = [
         for (const k of Object.keys(o)) {
           if (!['filter_header', 'card_csv'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
           else if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
+        }
+      } else if (name === 'acceptance') {
+        const bools = ['fail_opens_snag', 'gate_requires_pass', 'pass_rate_in_report'];
+        for (const k of Object.keys(o)) {
+          if (bools.includes(k)) { if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' }); }
+          else if (['snag_type_id', 'snag_severity'].includes(k)) { if (typeof o[k] !== 'string') errs.push({ path: `${path}/${k}`, code: 'invalid' }); }
+          else if (k === 'snag_scope') { if (o[k] !== 'CW' && o[k] !== 'TE') errs.push({ path: `${path}/${k}`, code: 'invalid' }); }
+          else if (k === 'gate_codes') { if (!Array.isArray(o[k]) || (o[k] as unknown[]).length > 20 || (o[k] as unknown[]).some((c) => typeof c !== 'string' || !/^[A-Za-z0-9_.-]{1,30}$/.test(c))) errs.push({ path: `${path}/${k}`, code: 'invalid' }); }
+          else if (['pass_rate_amber', 'pass_rate_red'].includes(k)) { if (!Number.isInteger(o[k]) || (o[k] as number) < 0 || (o[k] as number) > 100) errs.push({ path: `${path}/${k}`, code: 'invalid' }); }
+          else errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         }
       } else if (name === 'row_quick') {
         for (const k of Object.keys(o)) {
