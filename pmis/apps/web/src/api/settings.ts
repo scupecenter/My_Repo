@@ -6,7 +6,7 @@ import type { LoginPageInput, CapacityPlan, CapacityPlanSettings, OpsLimits, Tra
   AccessExplanation, AccessReview, ViewLogSettings, ViewLog,
 } from './types';
 
-import type { DuplicateRowsSettings, SecurityPagesAccess, SecurityRoleAccess } from './types';
+import type { DuplicateRowsSettings, SecurityPagesAccess, SecurityRoleAccess, SigninBlock, SigninBlockPublic } from './types';
 
 const refresh = (qc: QueryClient, ...ks: string[]) => ks.forEach((k) => void qc.invalidateQueries({ queryKey: [k] }));
 type Snap = { rollback: () => void };
@@ -115,6 +115,15 @@ export const useSetCapacitySettings = () => {
 /** 0.15.97 (migration 0197): Settings, Screens, Login page. The public read answers only what the signed-out pages render. */
 export const useLoginPage = () => useQuery({ queryKey: ['login-page'], queryFn: () => api.get<LoginPage>('/settings/login-page') });
 export const useLoginPagePublic = () => useQuery({ queryKey: ['login-page-public'], queryFn: () => api.get<LoginPagePublic>('/settings/login-page/public'), staleTime: 30_000, retry: 1 });
+/** 0.15.1631 (migration 0904, N-108 block part): the sign-in block. System Admin only; the public read is what the sign-in page shows. */
+export const useSigninBlock = () => useQuery({ queryKey: ['signin-block'], queryFn: () => api.get<SigninBlock>('/settings/signin-block'), staleTime: 60_000 });
+export const useSigninBlockPublic = () => useQuery({ queryKey: ['signin-block-public'], queryFn: () => api.get<SigninBlockPublic>('/settings/signin-block/public'), staleTime: 30_000, retry: 1 });
+export const useSetSigninBlock = () => {
+  const qc = useQueryClient();
+  return useMutation<SigninBlock, ApiError, { version: number; enabled: boolean; text_en: string; text_ar: string; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/signin-block', { version, body }), onSettled: () => refresh(qc, 'signin-block', 'signin-block-public'),
+  });
+};
 export const useSetLoginPage = () => {
   const qc = useQueryClient();
   return useMutation<LoginPage, ApiError, { version: number } & LoginPageInput>({
@@ -784,6 +793,20 @@ export const useRevokeApiToken = () => {
     mutationFn: ({ id, reason }) => api.post(`/me/api-tokens/${id}/revoke`, { body: { reason } }), onSettled: () => refresh(qc, 'api-tokens'),
   });
 };
+
+/** The BI feed (migration 1701, spec docs/spec/bi-feed.md): the switch, the owner accounts and the row cap; System Admin only, a reason and a fresh step-up to change. */
+export interface BiFeedOwner { id: string; display_name: string; employee_id: string | null }
+export interface BiFeedSettingView { enabled: boolean; row_cap: number; owner_ids: string[]; owners: BiFeedOwner[]; updated_at: string | null; updated_by: { id: string; display_name: string } | null; version: number; can_edit: boolean }
+export interface BiDatasetInfo { key: string; group: string; title_en: string; title_ar: string }
+export const useBiFeedSetting = () => useQuery({ queryKey: ['bi-feed-setting'], retry: false, queryFn: () => api.get<BiFeedSettingView>('/settings/bi-feed') });
+export const useSetBiFeedSetting = () => {
+  const qc = useQueryClient();
+  return useMutation<BiFeedSettingView, ApiError, { version: number; enabled: boolean; row_cap: number; owner_ids: string[]; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/bi-feed', { version, body }), onSettled: () => { void refresh(qc, 'bi-feed-setting'); void refresh(qc, 'bi-datasets'); },
+  });
+};
+/** The datasets the feed exposes. The database gate refuses anyone but a named owner while the feed is on, so the page treats an error as information. */
+export const useBiDatasets = (on: boolean) => useQuery({ queryKey: ['bi-datasets'], retry: false, enabled: on, queryFn: () => api.get<{ datasets: BiDatasetInfo[]; row_cap: number }>('/bi/datasets') });
 /** GET /settings/start-checklist (0.15.660): the standard set-up items of a new project, computed from live state. */
 export interface StartChecklist { done: number; total: number; items: { key: string; done: boolean; count: number; link: string }[] }
 export const useStartChecklist = () => useQuery({ queryKey: ['startChecklist'], retry: false, queryFn: () => api.get<StartChecklist>('/settings/start-checklist') });

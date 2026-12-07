@@ -491,6 +491,7 @@
     "tools_equipment": "Tools & Equipment",
     "contract_boq": "Contract Quantities (BOQ)",
     "warranty_dlp": "Warranty / DLP Tracker",
+    "acceptance_tests": "Acceptance Tests & Commissioning",
     "incidents": "Incidents & Security"
   },
   "toast": {
@@ -567,7 +568,7 @@
     "forgot": "Forgot password?",
     "busy": "Please wait…",
     "need_access": "Need access? Ask your Project Manager or a System Admin to create your account.",
-    "session_ended": "You were signed out. Sign in again to continue."
+    "session_ended": "You were signed out. Sign in again to continue.", "paused": "Sign-ins are paused for maintenance. A System Admin can still sign in."
   },
   "mock": {
     "title": "Microsoft 365 (mock)",
@@ -1698,6 +1699,7 @@
     "section_registers_derive": "Derived values (between registers)",
     "section_registers_gecol": "GECOL order warnings",
     "section_registers_issue-map": "Issue category by task",
+    "section_registers_acceptance": "Acceptance tests",
     "section_registers_team-scope": "Team / scope match",
     "section_documents_library": "Document Library",
     "section_documents_mail": "Mail kinds",
@@ -1738,6 +1740,7 @@
     "startChecklist_step_staff": "Active users",
     "section_data_quality": "Data quality",
     "section_data_export": "Scheduled export",
+    "section_data_bi": "BI feed",
     "section_screens_motion": "Motion",
     "section_workflow_coverage": "Matrix coverage",
     "section_screens_login": "Login page",
@@ -1750,7 +1753,7 @@
     "section_screens_data-hub": "Data hub",
     "section_screens_finance-hub": "Finance hub",
     "section_screens_goals": "Goals",
-    "section_security_newdevice": "New-device code",
+    "section_security_newdevice": "New-device code", "section_security_signinblock": "Sign-in block",
     "section_security_tokens": "API tokens",
     "section_security_passkeys": "Passkeys",
     "section_security_pages": "Pages access",
@@ -6709,7 +6712,26 @@
     "m_avg_days_access_to_start": "Days from access to first work start",
     "m_avg_days_assigned_to_access": "Days from assignment to access"
   },
+  "acc": {
+    "title": "Acceptance tests",
+    "note": "Three options for the Acceptance Tests register. All are off by default. Saved with a reason and recorded in the settings history.",
+    "fail_opens_snag": "A saved test with result Fail opens a QC snag",
+    "fail_opens_snag_hint": "The snag is opened with the rights of the person who saves the test, and its id is kept in the test (Snag / Quality Record). A test is never given a second snag. Choose the snag type, severity and stream.",
+    "snag_type": "Snag type",
+    "snag_severity": "Severity",
+    "snag_scope": "Stream",
+    "snag_incomplete": "Choose the snag type and the severity first.",
+    "gate_requires_pass": "A passed test is needed to release a gate",
+    "gate_hint": "The gates listed here stay blocked until the site has an approved acceptance test with result Pass. Other gates do not change. A task held by the gate opens at the next calculation of the site.",
+    "gate_codes": "Gate codes, separated by commas",
+    "pass_rate_in_report": "Show the first-time pass rate in the contractor performance report",
+    "pass_rate_hint": "The share of approved first tests (not retests) with result Pass, per contractor. It counts in the overall level of the contractor.",
+    "amber_below": "Amber below",
+    "red_below": "Red below",
+    "rate_bad": "The red limit cannot be above the amber limit."
+  },
   "contractorPerf": {
+    "first_pass": "First-time pass",
     "none_hint": "Performance rows appear once contractors have contracts and activity.",
     "title": "Contractor performance",
     "note": "Worked out automatically from the delay days of the issues, the snags, the quality results, the Procurement orders and the contract end. Nothing is typed. The thresholds are set in Settings, Registers, Contractors.",
@@ -8350,6 +8372,43 @@
     "scope_warehouse": "Warehouse",
     "scope_as_built": "As-built"
   },
+  "bifeed": {
+    "title": "BI feed",
+    "note": "The BI feed lets a BI tool (Power BI, Tableau, Metabase, Superset, Grafana, Looker Studio, Excel) read the report library as paged JSON, under a named owner account, with a personal API token that carries only the scope reports:bi_read. Off by default. Every read is audited, and the feed writes nothing.",
+    "enable": "Switch the BI feed on",
+    "enable_note": "While off, every call to the feed is refused. While on, only the named owner accounts reach it.",
+    "row_cap": "Row cap per page",
+    "owners": "Owner accounts",
+    "owners_note": "Only these accounts read the feed, and a token with the scope reports:bi_read can be made only by one of them while the feed is on.",
+    "save": "Save the BI feed setting",
+    "datasets": "Datasets",
+    "datasets_off": "The feed is off, so nothing is exposed.",
+    "datasets_none": "No dataset source is connected yet, so the feed exposes nothing.",
+    "datasets_error": "Only a named owner account may list the datasets. Sign in as one, or add this account above.",
+    "col_key": "Key",
+    "col_title": "Title",
+    "col_group": "Group",
+    "col_endpoint": "Endpoint",
+    "guide": "Connect a BI tool",
+    "guide_common": "Every tool reads the same two JSON endpoints with a personal API token (Settings > Security > API tokens) that carries only the scope reports:bi_read, sent as the header Authorization: Bearer <token>. GET {base}/bi/datasets lists the datasets; GET {base}/bi/datasets/<key> returns rows as paged JSON: page, page_size (at most the row cap) and the optional filters region_id, from and to (YYYY-MM-DD). Page until has_more is false.",
+    "guide_powerbi_t": "Power BI",
+    "guide_powerbi": "Power BI Desktop: Get data > Blank query > Advanced Editor, and paste the template from docs/guides/bi-feed-template.pq. Power BI has no setting for a static Bearer token, so the token is sent as a header from Power Query: Web.Contents(url, [Headers = [Authorization = \"Bearer \" & BiToken]]), or for OData: OData.Feed(url, [Authorization = \"Bearer \" & BiToken]). Choose Anonymous for the credentials and keep the token in a parameter. Use https only; a feed on the internal network needs an on-premises data gateway. One token may make 120 requests per minute, so use the largest page size the row cap allows. The certificate must be trusted by the machine that refreshes. See docs/guides/bi-power-bi.md.",
+    "guide_excel_t": "Excel (Power Query)",
+    "guide_excel": "Excel: Data > Get Data > From Other Sources > From Web > Advanced. Paste the dataset URL and add the Authorization header as for Power BI, then expand the rows list into a table.",
+    "guide_tableau_t": "Tableau",
+    "guide_tableau": "Tableau reads JSON files, not header-authorized endpoints. Use a Web Data Connector, or land the feed in a database (any scheduler that calls the URL with the Bearer header and appends the pages) and connect Tableau to that database.",
+    "guide_metabase_t": "Metabase",
+    "guide_metabase": "Metabase queries databases, not JSON endpoints: sync the pages into a table (a small scheduled script that calls the URL with the Bearer header) and point Metabase at that database.",
+    "guide_superset_t": "Apache Superset",
+    "guide_superset": "Superset queries databases too: land the feed in a table the same way as Metabase, then add that database as a Superset data source.",
+    "guide_grafana_t": "Grafana",
+    "guide_grafana": "Grafana: add the Infinity data source (JSON API), set the dataset URL, add the Authorization header under Headers, and page with the page parameter. An OData endpoint for the feed is planned as a separate step; it will also suit Grafana's OData data source.",
+    "guide_looker_t": "Looker Studio",
+    "guide_looker": "Looker Studio cannot set request headers on a plain URL fetch: use a community connector, or a small hosted script that calls the feed with the token and republishes the rows at a URL Looker Studio reads. Keep the token in the script, never in the report.",
+    "confirm_set": "Set the BI feed {state}, row cap {cap}, {owners} owner account(s)?",
+    "on": "on",
+    "off_word": "off"
+  },
   "portal": {
     "welcome": "Welcome, {{name}}",
     "intro": "A read-only view of the data shared with you on the Telecom Site Delivery Workspace.",
@@ -9670,7 +9729,8 @@
     "templates_title": "Templates",
     "templates_sub": "Create, edit, preview and approve the document templates. A new version is a draft until it is approved.",
     "templates_denied": "You do not have the right to manage templates.",
-    "tab_media": "Media"
+    "tab_media": "Media",
+    "tab_knowledge": "Knowledge"
   },
   "ft": {
     "pac_source": "CW PAC quantities",
@@ -11251,6 +11311,13 @@
       "radius_invalid": "Enter a whole number from 50 to 5000.",
       "confirm": "The new radius applies to photos uploaded from now on. Photos already stored keep their result."
   },
+  "photoRules": {
+    "title": "Snag photo camera rule",
+    "note": "The in-app camera rule for the fix photos of a QC snag. Every change is audited with a reason.",
+    "in_app": "Require the in-app camera",
+    "in_app_note": "When on, a fix photo that is not marked as taken with the in-app camera is refused. Off by default, so the web upload stays allowed until the mobile app is live.",
+    "confirm": "Save this photo rule?"
+  },
   "mediaGeo": {
     "title": "Photo location and panoramas",
     "note": "Reads where a photo was taken from the file, flags a photo far from its site, and finds 360 degree panoramas and drone files. The file is never changed.",
@@ -11396,7 +11463,33 @@
     "domains_note": "An address whose domain is not listed is external. With no domain listed every address counts as internal.",
     "confirm_note": "The change is audited and applies to the next mail."
   },
+  "knowledge": {
+    "title": "Knowledge base",
+    "site_title": "Lessons of this site",
+    "note": "The lessons of the project, from the Lessons Learned register. A card opens its record.",
+    "tab": "Lessons",
+    "search": "Search the lessons",
+    "categories": "Categories",
+    "all": "All",
+    "total": "{{count}} lessons",
+    "only_approved": "approved only",
+    "empty": "No lesson matches.",
+    "more": "Load more",
+    "add": "Add a lesson",
+    "open_all": "All lessons",
+    "recommendation": "Recommendation",
+    "what_happened": "What happened",
+    "applied_to": "Applied to",
+    "source": "Source",
+    "not_approved": "Not approved yet"
+  },
   "systemValues": {
+    "group_knowledge": "Knowledge base",
+    "group_knowledge_note": "The Library > Knowledge screen and the Lessons tab of a site. Nothing changes until you save.",
+    "key_knowledge_page_size": "Lessons per page",
+    "hint_knowledge_page_size": "From {{min}} to {{max}}. Default {{def}}.",
+    "key_knowledge_only_approved": "Show approved lessons only",
+    "hint_knowledge_only_approved": "On by default. Off also shows lessons still in entry or review, marked as not approved.",
     "group_timing": "Timing",
     "group_timing_note": "Numbers the system already used. The value in force before is the default, so nothing changes until you save.",
     "key_invitations_expiry_hours": "Invitation link validity (hours)",
@@ -11504,7 +11597,7 @@
     "bad_session": "The longest session cannot be shorter than the idle sign-out.",
     "in_force": "Changed"
   },
-  "presence": {
+  "sblock": {"title": "Sign-in block", "note": "Pause new sign-ins, for example while the database is moved. Only new sign-ins pause: everyone signed in keeps working, and a System Admin always signs in to switch this off. The sign-in page shows the message below. Independent of the maintenance window: an announcement never blocks, a block never announces. Only a System Admin changes this, with a reason; the change is audited.", "enabled": "Pause new sign-ins", "enabled_note": "Everyone except a System Admin sees the message instead of signing in.", "text_en": "Message on the sign-in page (English)", "text_ar": "Message on the sign-in page (Arabic)", "default": "Sign-ins are paused for maintenance", "never": "Never changed: sign-ins have never been paused.", "confirm_on": "This pauses new sign-ins for everyone except System Admins. Your password is asked again and the change is written to the audit log.", "confirm_off": "This lets everyone sign in again. Your password is asked again and the change is written to the audit log."}, "presence": {
     "editing_record_one": "{{names}} is editing this record",
     "editing_record_other": "{{names}} are editing this record",
     "editing_task_one": "{{names}} is editing this task",
