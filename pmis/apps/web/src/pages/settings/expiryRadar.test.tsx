@@ -43,6 +43,22 @@ describe('expiry radar screen', () => {
     expect(screen.getByTestId('radar-save')).toBeDisabled();
   });
 
+  it('adds a lead time of 0 (the day itself, FT-45) and ignores an empty or negative box', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    open();
+    await screen.findByTestId('radar-row-permits_hse');
+    await u.click(screen.getByTestId('radar-lead-add-permits_hse'));
+    expect(screen.queryByTestId('radar-lead-permits_hse-0')).not.toBeInTheDocument();
+    await u.type(screen.getByTestId('radar-lead-input-permits_hse'), '-1');
+    await u.click(screen.getByTestId('radar-lead-add-permits_hse'));
+    expect(screen.queryByTestId('radar-lead-permits_hse--1')).not.toBeInTheDocument();
+    await u.clear(screen.getByTestId('radar-lead-input-permits_hse'));
+    await u.type(screen.getByTestId('radar-lead-input-permits_hse'), '0');
+    await u.click(screen.getByTestId('radar-lead-add-permits_hse'));
+    expect(screen.getByTestId('radar-lead-permits_hse-0')).toBeInTheDocument();
+  });
+
   it('removes a register and a lead time; refuses a register with no lead time', async () => {
     await signIn('pm');
     const u = userEvent.setup();

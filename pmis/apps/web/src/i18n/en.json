@@ -6078,7 +6078,7 @@
     "days_other": "{{count}} days",
     "remove_hint": "Stop watching {{name}}",
     "lead_remove_hint": "Remove the warning {{days}} days before",
-    "lead_add_label": "Days before the date (1 to 365)",
+    "lead_add_label": "Days before the date (0 to 365; 0 = on the day)",
     "lead_add_hint": "Add this warning (up to 6)",
     "preview": "Warns {{days}} days before the date in \"{{field}}\".",
     "add": "Watch another register",
