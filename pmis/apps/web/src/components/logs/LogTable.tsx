@@ -13,7 +13,7 @@ export function LogTable<T>({ tbl, label, rows, rowId, cell, onOpen, activeId, t
   if (loading) return <LoadingSkeleton />;
   return (
     <div data-testid={testid}>
-      <div className="card overflow-x-auto" role="table" aria-label={testid}>
+      <div className="card overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" role="table" tabIndex={0} aria-label={testid}>
         <HeaderRow api={tbl} label={label} testid={`${testid}-head`} />
         <div role="rowgroup" data-testid={`${testid}-body`}>
           {rows.map((r) => {
