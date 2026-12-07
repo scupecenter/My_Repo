@@ -29,7 +29,7 @@ const itemSchema = z.object({
     ...layoutShape,
   }).strict().default({}),
   recipients: z.array(z.string().uuid()).min(1).max(20),
-  /** 8626: saved company contacts that also get a text notice (only while Settings > Data > Reports > company contacts is ON; the schedule can be saved while it is OFF). */
+  /** 8627: saved company contacts that also get a text notice (only while Settings > Data > Reports > company contacts is ON; the schedule can be saved while it is OFF). */
   contact_ids: z.array(z.string().uuid()).max(20).default([]),
   note: z.string().max(500).optional(),
   cadence: z.enum(['daily', 'weekly', 'monthly']),
@@ -141,7 +141,7 @@ export class ReportSchedulesService implements OnApplicationBootstrap, OnModuleD
               }
               const r = await this.reports.send(auth, s.report_key, { ...s.params, recipients: s.recipients, ...(s.note ? { note: s.note } : {}) });
               await this.db.tx.$executeRaw`RELEASE SAVEPOINT report_sched`;
-              // 8626: the contacts of the schedule get their notice only while the switch is ON; while OFF the run records that they were skipped, and the users still got theirs
+              // 8627: the contacts of the schedule get their notice only while the switch is ON; while OFF the run records that they were skipped, and the users still got theirs
               let contactNote: string | null = null;
               if (s.contact_ids?.length) {
                 await this.db.tx.$executeRaw`SAVEPOINT report_sched_contacts`;

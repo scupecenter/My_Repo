@@ -1,5 +1,5 @@
--- 8624: Report Center, alert me when a figure crosses a limit (R9, contract 0.15.607). Additive.
--- Mirror: db/sql/8624_report_alerts.sql (kept byte-identical).
+-- 8625: Report Center, alert me when a figure crosses a limit (R9, contract 0.15.607). Additive.
+-- Mirror: db/sql/8625_report_alerts.sql (kept byte-identical).
 --
 -- A report schedule (8622) may carry an alert: {"metric": "count" or a number column code of the report, "op": "gt" | "gte" | "lt" | "lte", "value": number}.
 -- The hourly job still runs the schedule on its cadence as its owner, through the same path and the same switch (export.unattended) and lock (disable_export),

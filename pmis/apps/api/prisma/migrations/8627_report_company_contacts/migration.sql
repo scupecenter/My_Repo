@@ -1,5 +1,5 @@
 -- 0825_report_company_contacts: scheduled reports to the saved contacts of a company, behind a switch that is OFF (Report Center step 7, contract 0.15.613).
--- Mirror: db/sql/8626_report_company_contacts.sql (kept identical to prisma/migrations/8626_report_company_contacts/migration.sql). Needs 0745 (company contacts), 8621, 8622, 8623 and 8624.
+-- Mirror: db/sql/8627_report_company_contacts.sql (kept identical to prisma/migrations/8627_report_company_contacts/migration.sql). Needs 0745 (company contacts), 8621, 8622, 8624 and 8625.
 --
 -- A report (a manual send or a schedule of step 4b) may also name saved contacts of a company (company_contacts, 0745). The mail to a contact is a NOTICE only: the
 -- report name, the as-of time and the sender's note, with no figures and no file (a contact has no sign-in, so there is nothing to open). Nothing external is sent
@@ -15,7 +15,7 @@ SELECT set_config('app.region_ids', '*', true);
 -- 1. the switch -------------------------------------------------------------------------------------------------------------------------------------------------
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('reports.company_contacts', '{"enabled": false}'::jsonb,
-        'Report Center (8626): send a report notice to the saved contacts of a company. OFF by default; nothing external is sent while OFF. Changed in Settings > Data > Reports.', now())
+        'Report Center (8627): send a report notice to the saved contacts of a company. OFF by default; nothing external is sent while OFF. Changed in Settings > Data > Reports.', now())
 ON CONFLICT (key) DO NOTHING;
 
 CREATE OR REPLACE FUNCTION reports_company_contacts_json() RETURNS jsonb
@@ -39,7 +39,7 @@ BEGIN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/enabled', 'invalid', 'true or false.')));
   END IF;
   INSERT INTO public.settings (key, value, description, updated_at)
-  VALUES ('reports.company_contacts', '{"enabled": false}'::jsonb, 'Report Center (8626).', now()) ON CONFLICT (key) DO NOTHING;
+  VALUES ('reports.company_contacts', '{"enabled": false}'::jsonb, 'Report Center (8627).', now()) ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'reports.company_contacts' FOR UPDATE;
   cur := public.reports_company_contacts_json();
   IF p_version IS NOT NULL AND p_version <> (cur ->> 'version')::integer THEN PERFORM public.wf_err('precondition_failed'); END IF;
