@@ -2,7 +2,6 @@ import { Body, Controller, Get, Headers, Param, Patch, Put, Query, Res } from '@
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
-import { decodeCursor, encodeCursor, parseLimit } from '../common/cursor';
 import { etagHeader } from '../common/etag';
 import { StaffRegistryService } from './staff-registry.service';
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useStaffDirectory } from '@/api/hooks';
 import type { StaffCard } from '@/api/types';
@@ -22,13 +22,19 @@ export function StaffDirectory() {
   const [next, setNext] = useState<string | null>(null);
   const f = useMemo(() => ({ q, team: team || undefined, region: region || undefined, status, limit: 50, cursor: cursor || undefined }), [q, team, region, status, cursor]);
   const page = useStaffDirectory(f);
+  const [prevData, setPrevData] = useState(page.data);
+  const [prevCursor, setPrevCursor] = useState(cursor);
   // A new page replaces the list; "Load more" appends to it (deduped by employee ID).
-  useEffect(() => {
-    if (!page.data) return;
-    const rows = page.data.items;
-    setItems((prev) => (cursor === '' ? rows : [...prev, ...rows.filter((x) => !prev.some((p) => p.employee_id === x.employee_id))]));
-    setNext(page.data.page.next_cursor ?? null);
-  }, [page.data, cursor]);
+  // Adjust during render (not in an effect) when the page or the cursor changes.
+  if (page.data !== prevData || cursor !== prevCursor) {
+    setPrevData(page.data);
+    setPrevCursor(cursor);
+    if (page.data) {
+      const rows = page.data.items;
+      setItems((prev) => (cursor === '' ? rows : [...prev, ...rows.filter((x) => !prev.some((p) => p.employee_id === x.employee_id))]));
+      setNext(page.data.page.next_cursor ?? null);
+    }
+  }
   const reset = () => setCursor('');
   return (
     <section className="space-y-4" data-testid="page-staff-directory">
