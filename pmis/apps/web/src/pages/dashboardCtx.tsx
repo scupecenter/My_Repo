@@ -58,7 +58,7 @@ export function useDashCtx() {
   const nav = useNavigate();
   const [sp, setSp] = useSearchParams();
   const me = useMe(true);
-  const { prefs: dashPrefs } = useDashPrefs();
+  const { prefs: dashPrefs, set: setDashPrefs, reset: resetDashPrefs } = useDashPrefs();
   const today = tripoliToday();
   const userId = me.data?.user?.id;
   // F6: the tab (PMO, CW, TE) is the view filter; an explicit ?tab= wins, then the team, then the last tab used
@@ -625,6 +625,6 @@ export function useDashCtx() {
     { label: t("dash.print_compare"), value: cmp ? t(`dash.compare.${cmp}`) : "" },
   ]);
 
-  return { shownTabs, tabRefs, onTabsKeyDown, ckey, collapsed, setCollapsedSaved, isCollapsed, toggleBlock, blockLabel, flowSettings, pipelineTab, setPipelineTab, errorView, gate, t, i18n, ar, issuesBy, setIssuesBy, toast, nav, sp, setSp, me, today, userId, tabsAllowed, tab, dashSettings, rag, q, advTree, refDate, dash, d: d as NonNullable<typeof d>, extras, ops, snaps, psByPhase, exporting, setExporting, linkCopied, setLinkCopied, format, setFormat, shareOpen, setShareOpen, preview, setPreview, canExport, setParam, selectTab, activeFilters, name, sites, doExport, statusRing, streamBars, slaBars, ownerBars, catBars, reasonBars, delayBars, gauge, delayLabel, nodes, byCode, ms, regionName, ps, spiValue, spiTone, gapTone, fc, basis, basisNote, mileKpi, barSticky, catPareto, cmp, cmpAll, cmpChip, defFilter, emptyCfg, issuesTrend, myLayouts, pd, pipeDefault, pipeSetting, pipeStyle, prevRegion, prevStream, reasonPareto, setBarSticky, sparks, trendBars, regionRow, regionLabel, printFilter, dashPrint, dashPrefs, savedCodes };
+  return { shownTabs, tabRefs, onTabsKeyDown, ckey, collapsed, setCollapsedSaved, isCollapsed, toggleBlock, blockLabel, flowSettings, pipelineTab, setPipelineTab, errorView, gate, t, i18n, ar, issuesBy, setIssuesBy, toast, nav, sp, setSp, me, today, userId, tabsAllowed, tab, dashSettings, rag, q, advTree, refDate, dash, d: d as NonNullable<typeof d>, extras, ops, snaps, psByPhase, exporting, setExporting, linkCopied, setLinkCopied, format, setFormat, shareOpen, setShareOpen, preview, setPreview, canExport, setParam, selectTab, activeFilters, name, sites, doExport, statusRing, streamBars, slaBars, ownerBars, catBars, reasonBars, delayBars, gauge, delayLabel, nodes, byCode, ms, regionName, ps, spiValue, spiTone, gapTone, fc, basis, basisNote, mileKpi, barSticky, catPareto, cmp, cmpAll, cmpChip, defFilter, emptyCfg, issuesTrend, myLayouts, pd, pipeDefault, pipeSetting, pipeStyle, prevRegion, prevStream, reasonPareto, setBarSticky, sparks, trendBars, regionRow, regionLabel, printFilter, dashPrint, dashPrefs, setDashPrefs, resetDashPrefs, savedCodes };
 }
 export type DashCtx = ReturnType<typeof useDashCtx>;

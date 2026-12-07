@@ -4,7 +4,8 @@ import { CardPinToggle } from "./dashboardCardPins";
 import { DashboardWidgets } from "./dashboardWidgets";
 import { ShareDashboardButton } from "@/components/DashboardShare";
 import { DefaultFilterBar } from "./dashboardDefaultFilter";
-import { DashViewMenu } from "@/components/DashViewMenu";
+import { DASH_DENSITIES, type DashDensity } from "@/lib/dashPrefs";
+import { LayoutPanel } from "@/components/LayoutPanel";
 import { PeriodCompareSelect } from "./dashboardPeriod";
 import { DashboardAlertsStrip } from "./DashboardAlertsStrip";
 import { savePref } from "@/lib/localPref";
@@ -28,7 +29,7 @@ import { useDashCtx } from "./dashboardCtx";
 export function Dashboard() {
   const ctx = useDashCtx();
   if (ctx.errorView) return ctx.errorView;
-  const { shownTabs, tabRefs, onTabsKeyDown, setCollapsedSaved, isCollapsed, toggleBlock, blockLabel, gate, t, i18n, ar, sp, today, tab, dashSettings, q, advTree, refDate, dash, d, exporting, linkCopied, setLinkCopied, format, setFormat, shareOpen, setShareOpen, canExport, setParam, selectTab, activeFilters, name, doExport, basis , barSticky, cmp, cmpAll, defFilter, emptyCfg, myLayouts, setBarSticky, userId, dashPrint, dashPrefs, printFilter} = ctx;
+  const { shownTabs, tabRefs, onTabsKeyDown, setCollapsedSaved, isCollapsed, toggleBlock, blockLabel, gate, t, i18n, ar, sp, today, tab, dashSettings, q, advTree, refDate, dash, d, exporting, linkCopied, setLinkCopied, format, setFormat, shareOpen, setShareOpen, canExport, setParam, selectTab, activeFilters, name, doExport, basis , barSticky, cmp, cmpAll, defFilter, emptyCfg, myLayouts, setBarSticky, userId, dashPrint, dashPrefs, setDashPrefs, resetDashPrefs, printFilter} = ctx;
 
   return (
     <div className="space-y-4" data-testid="page-dashboard" data-dash-density={dashPrefs.density}>
@@ -204,7 +205,20 @@ export function Dashboard() {
           />
         </label>
         <PeriodCompareSelect value={cmp} onChange={(v) => { if (cmpAll.remember && userId) savePref(`dash.compare.${userId}`, v); setParam({ cmp: v }); }} />
-        <DashViewMenu />
+        {/* the one Layout panel (decision of 2026-11-27): the dashboard's own look (density) lives here like on every other screen; still saved in this browser via useDashPrefs */}
+        <LayoutPanel
+          testid="dash-view"
+          display={{
+            density: { value: dashPrefs.density, options: DASH_DENSITIES, onChange: (v) => setDashPrefs({ density: v as DashDensity }) },
+            extra: (
+              <>
+                <p className="text-xs text-mute">{t("dashView.density_hint")}</p>
+                <p className="text-xs text-mute">{t("dashView.saved_here")}</p>
+              </>
+            ),
+            onReset: resetDashPrefs,
+          }}
+        />
         <button
           type="button"
           className="btn"
