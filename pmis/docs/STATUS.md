@@ -16,7 +16,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | AGR-UPLOAD-POLICY-SETTING | In progress |  |
 | AI-1 | In progress | #1784 open, #1785 open, #1786 open, #1787 open, #1788 open, #1795 open, #1796 open, #1797 open, #1798 open, #1799 open |
 | AI-2 | In progress | #1788 open, #1795 open, #1799 open, #1811 open |
-| AI-3 | In progress | #1900 #2000 #2001 #2002 #2177 open |
+| AI-3 | In progress | #1900 #2000 #2001 #2002 #2177 merged |
 | ALERT-ROLE-1948 | In progress | #2641 open |
 | ARIA-LABELS | In progress | #2617 #2637 #2641 #2649 #2655 #2664 #2672 #2674 #2678 #2683 #2702 #2703 |
 | AU-01 | In progress | #853 open |
@@ -57,10 +57,10 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | AUD-WH-MOVEMENT-SCREEN-STEP9 | In progress | none |
 | AUD-WIDE-VIEW-VISUAL-REVIEW | In progress | none |
 | AUDIT-1100-1199 | In progress | #1000 open, #1123 closed, #1164 closed, #1756 open, #1997 open |
-| AUDIT-1200-1299 | In progress | #988 open, #1065 open, #1069 open, #1168 open, #1203 open, #1207 closed, #1214 open, #1224 open, #1229 open, #1238 open, #1242 open, #1245 closed, #1253 open, #1261 open, #1262 closed, #1263 closed, #1264 open, #1265 open, #1267 open, #1269 open, #1272 open, #1273 open, #1274 open, #1276 open, #1278 open, #1281 open, #1293 open, #1620 open |
-| AUDIT-1400-1499 | In progress | #1404 closed, #1409 open, #1417 closed, #1418 open, #1423 open, #1426 open, #1427 open, #1437 open, #1443 open, #1452 open, #1455 open, #1473 closed, #1481 open, #1482 open, #1486 open, #1489 open, #1494 open, #1495 open, #1496 open, #1500 open, #1503 open, #1512 open, #1517 closed, #1695 open |
-| AUDIT-1500-1599 | In progress | #1500 open, #1505 closed, #1506 open, #1507 closed, #1509 closed, #1510 closed, #1511 closed, #1512 open, #1529 open, #1530 open, #1536 open, #1538 open, #1541 open, #1543 open, #1560 open, #1569 open, #1571 closed, #1579 open, #1582 open, #1585 open, #1588 open, #1595 open, #1596 open, #1597 open, #1825 open, #1831 open |
-| AUDIT-1600-1699 | In progress | #900 open, #999 open, #1100 open, #1199 open, #1299 open, #1600 open, #1604 open, #1605 open, #1606 open, #1612 open, #1617 open, #1619 open, #1624 open, #1627 open, #1644 open, #1665 closed, #1675 open, #1800 open |
+| AUDIT-1200-1299 | In progress | #988 merged, #1065 open, #1069 open, #1168 open, #1203 open, #1207 closed, #1214 open, #1224 open, #1229 open, #1238 open, #1242 open, #1245 closed, #1253 open, #1261 open, #1262 closed, #1263 closed, #1264 open, #1265 open, #1267 open, #1269 open, #1272 open, #1273 open, #1274 open, #1276 open, #1278 open, #1281 open, #1293 open, #1620 open |
+| AUDIT-1400-1499 | In progress | #1404 closed, #1409 merged, #1417 closed, #1418 open, #1423 open, #1426 open, #1427 open, #1437 open, #1443 open, #1452 open, #1455 open, #1473 closed, #1481 open, #1482 open, #1486 open, #1489 open, #1494 open, #1495 open, #1496 open, #1500 open, #1503 open, #1512 open, #1517 closed, #1695 open |
+| AUDIT-1500-1599 | In progress | #1500 open, #1505 closed, #1506 open, #1507 closed, #1509 closed, #1510 closed, #1511 closed, #1512 open, #1529 open, #1530 open, #1536 open, #1538 open, #1541 merged, #1543 open, #1560 open, #1569 merged, #1571 closed, #1579 open, #1582 open, #1585 merged, #1588 open, #1595 open, #1596 open, #1597 open, #1825 open, #1831 open |
+| AUDIT-1600-1699 | In progress | #900 open, #999 open, #1100 open, #1199 open, #1299 open, #1600 open, #1604 open, #1605 open, #1606 open, #1612 merged, #1617 open, #1619 open, #1624 open, #1627 open, #1644 open, #1665 closed, #1675 open, #1800 open |
 | AUDIT-2000-2099 | In progress | #2000 open, #2005 open, #2006 open, #2007 open, #2162 open |
 | AUDIT-800-899 | In progress | #803 closed, #828 closed, #842 closed, #852 closed, #854 closed, #860 closed, #878 closed, #1348 open, #1577 open, #1767 open, #1840 open |
 | BR-settings-ui-confirmations | In progress | #2733 open |
@@ -95,7 +95,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | DASH-OPS-THRESHOLDS | In progress | #2482 open |
 | DAY1-1 | In progress | #2122 open (P-2122) |
 | DAY1-11 | In progress |  |
-| DAY1-12 | Done | #2126 open (draft) |
+| DAY1-12 | Done | #2126 merged (draft) |
 | DAY1-13 | In progress | #2132 open (draft) |
 | DAY1-14 | In progress | #2118 open |
 | DAY1-15 | In progress | #2155 open draft |
@@ -124,7 +124,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | DAY1-47 | In progress | #684 merged; #686 spec+built on main per main 03:23; #2144 open draft |
 | DAY1-48 | In progress | #1628 open draft (carrier), follow-ups #1629 #1635 |
 | DAY1-49 | In progress | #1621 open draft; #2146 open draft |
-| DAY1-50 | Done | #2178 open |
+| DAY1-50 | Done | #2178 merged |
 | DAY1-6 | In progress |  |
 | DAY1-7 | In progress |  |
 | DAY1-8 | In progress | #2820 open |
@@ -139,7 +139,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | DB-H | In progress | #1043 open |
 | DB-IDX | In progress | #1049 open |
 | DB-K | In progress | #1996 open |
-| DB-M2 | Done | #1218 merged, #1456 merged, #1460 merged, #1465 open |
+| DB-M2 | Done | #1218 merged, #1456 merged, #1460 merged, #1465 merged |
 | DB-N | In progress | #1124 open, #1217 merged |
 | DB-O | In progress | #1046 open |
 | DB-P10b | In progress | #1234 merged, #1402 merged, #1717 open, #1727 open |
@@ -151,7 +151,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | DB-P6 | In progress | #1216 open, #1608 open, #1611 open, #1616 open, #1618 open, #1625 open |
 | DB-P7 | In progress | #1044 open |
 | DB-P8 | In progress | #1047 open, #1909 open |
-| DB-T | Done | #1244 merged, #1685 open |
+| DB-T | Done | #1244 merged, #1685 merged |
 | DE-BATCH-2 | In progress | #1342 #1343 #1345 #1346 open |
 | DEMAND-TRUNC-FLAG | In progress | #2403 open |
 | DEP-1 | In progress |  |
@@ -159,7 +159,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | DI-11 | In progress | #964 open, #982 open |
 | DI-14 | In progress | #921 open, #1146 open, #1897 open |
 | DI-15 | Done | #1667 merged |
-| DI-4 | Done | #892 open |
+| DI-4 | Done | #892 merged |
 | DI-5 | In progress | #898 open, #917 closed, #1686 open, #1872 open, #1876 open |
 | DI-7 | In progress | #1692 open, #1702 open |
 | DI-8 | In progress | #1682 open |
@@ -168,7 +168,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | DISMANTLE-API-STREAM | In progress | #2751 open draft, #2757 open draft |
 | DOCFAM-T | In progress | #2157 open draft |
 | DOCFAM-T-SCOPE | In progress | #2827 draft head d1b313bcd8 |
-| DOCS-FOLLOWUP-3-FILES | Done | #2885 open (draft) |
+| DOCS-FOLLOWUP-3-FILES | Done | #2885 merged (draft) |
 | DRIVE-1 | In progress | none |
 | DROP-F1-952 | In progress | #2770 #2159 open |
 | DROP-F2-1112 | In progress | #1840 open |
@@ -198,7 +198,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | ENG-1 | In progress | #624 merged, #1627 open, #1661 open |
 | ENG-10 | In progress | #1552 open |
 | ENG-11 | In progress | #1532 open, #1533 open |
-| ENG-12 | In progress | #1168 open, #1541 open, #1595 open |
+| ENG-12 | In progress | #1168 open, #1541 merged, #1595 open |
 | ENG-13 | In progress | #1549 open |
 | ENG-14 | In progress | #1552 open |
 | ENG-15 | In progress | #1536 open |
@@ -212,7 +212,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | ENG-21 | In progress | #1939 open |
 | ENG-22 | In progress | #1940 open |
 | ENG-23 | In progress | #1935 closed, #1948 open |
-| ENG-24 | Done | #1943 open |
+| ENG-24 | Done | #1943 merged |
 | ENG-25 | In progress | #1947 open |
 | ENG-26 | In progress | #1942 open |
 | ENG-27 | In progress | #1941 open |
@@ -229,7 +229,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | F7-TESTS | In progress | #2229 #2233 #2235 #2236 #2243 #2303 #2330 (open drafts) |
 | F8-1406-ALIGNMENT-CHECK | In progress | #2800 open |
 | F8-P1-1415 | In progress | #2803 open |
-| F8-P2-1416 | Done | #2802 open |
+| F8-P2-1416 | Done | #2802 merged |
 | F8-P3-1838 | In progress | #2804 open |
 | FINAL-C1 | In progress | #771 open, #1066 open |
 | FINAL-C2 | In progress | #1117 merged, #1136 merged, #1562 open |
@@ -244,7 +244,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | FINAL-D3 | In progress | #1266 merged, #1419 open, #1420 merged, #1455 open |
 | FINAL-D4 | In progress | #978 open, #1077 merged, #1083 open |
 | FINAL-D5 | In progress | #650 closed, #661 merged, #680 closed, #792 merged, #1257 open, #1260 merged, #1325 open |
-| FINAL-H1 | In progress | #876 open, #987 open, #998 merged, #1168 open, #1229 open, #1541 open, #1767 open, #1777 open |
+| FINAL-H1 | In progress | #876 open, #987 open, #998 merged, #1168 open, #1229 open, #1541 merged, #1767 open, #1777 open |
 | FINAL-H2 | In progress | #1032 merged, #1128 open, #1140 open |
 | FINAL-H3 | In progress | #793 merged, #986 closed, #994 open, #1026 merged, #1028 merged |
 | FINAL-H4 | In progress | #1242 open, #1524 merged |
@@ -280,7 +280,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | FINAL-U4b | In progress | #1079 open, #1183 open |
 | FINAL-U4c | In progress | #1110 open |
 | FINAL-U4d | In progress | #1027 open, #1121 open, #1142 open, #1144 open |
-| FINAL-U5 | In progress | #940 open, #1163 open |
+| FINAL-U5 | In progress | #940 merged, #1163 open |
 | FR-1 | In progress | #778 closed, #793 merged, #801 open, #814 merged, #844 merged, #876 open, #878 closed, #1716 open |
 | FR-10 | In progress | #1249 open |
 | FR-11 | In progress | #1036 open |
@@ -296,12 +296,12 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | FR-2 | In progress | #778 closed, #793 merged, #799 merged, #801 open, #814 merged, #815 merged, #844 merged, #876 open, #878 closed, #1718 closed, #1720 open, #1723 open, #1767 open |
 | FR-3 | In progress | #876 open, #1222 open, #1767 open, #1815 open |
 | FR-4 | In progress | #778 closed, #793 merged, #799 merged, #801 open, #814 merged, #815 merged, #844 merged, #1470 open, #1485 open, #1490 open, #1497 open, #1501 open, #1505 closed, #1506 open |
-| FR-5 | In progress | #778 closed, #793 merged, #799 merged, #801 open, #814 merged, #815 merged, #844 merged, #886 open, #1778 open, #1782 open, #1780 open, #1781 open |
+| FR-5 | In progress | #778 closed, #793 merged, #799 merged, #801 open, #814 merged, #815 merged, #844 merged, #886 open, #1778 open, #1782 open, #1780 merged, #1781 open |
 | FR-6 | In progress | #876 open, #919 open, #1141 open, #1479 merged, #1481 open, #1504 open, #1507 closed, #1509 closed, #1510 closed, #1511 closed, #1767 open, #1825 open, #1831 open, #1852 open |
 | FR-8 | In progress | #1252 merged, #1676 open |
 | FR-9 | In progress | #1254 merged, #1683 open |
 | FU-117 | In progress | #877 open |
-| G-10 | Done | #1988 open (draft) |
+| G-10 | Done | #1988 merged (draft) |
 | G-11 | In progress | #1954 open |
 | G-12 | In progress | #980 open, #1143 open, #1144 open, #1984 open |
 | G-13 | In progress | #1971 open |
@@ -310,9 +310,9 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | G-16 | In progress | #1973 open |
 | G-17 | In progress | #1965 open |
 | G-18 | In progress | #2230 open (draft) |
-| G-2 | In progress | #967 open, #1766 open |
+| G-2 | In progress | #967 merged, #1766 open |
 | G-3 | In progress | #968 open |
-| G-4 | In progress | #963 merged, #987 open, #988 open |
+| G-4 | In progress | #963 merged, #987 open, #988 merged |
 | G-5 | In progress | #855 open |
 | G-6 | In progress | #977 open, #980 open, #1134 merged |
 | G-7 | In progress | #989 open |
@@ -377,7 +377,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | HOLD-1595 | In progress | #1595 open (draft) |
 | HOLD-1597 | In progress | #1597 open (draft) |
 | HOLD-1606 | In progress | #1606 open (draft) |
-| HOLD-1612 | Done | #1612 open (draft) |
+| HOLD-1612 | Done | #1612 merged (draft) |
 | HOLD-1636 | In progress | #1636 open (draft) |
 | HOLD-1664 | In progress | #1664 open (draft) |
 | HOLD-1694 | In progress | #1694 open (draft) |
@@ -434,7 +434,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | LI-4 | In progress | #924 open |
 | LI-5 | In progress | #1139 open |
 | LI-6 | In progress | #908 open, #1004 open |
-| LI-7 | Done | #1185 open |
+| LI-7 | Done | #1185 merged |
 | LI-8 | In progress | #1015 open, #1029 open |
 | LI-EXPLORER | In progress | #1424 open, #1431 open, #1432 open, #1437 open, #1438 open |
 | LNK-1 | In progress |  |
@@ -519,7 +519,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | MIG-COLLISIONS | In progress | none |
 | MIG-LEFT-1931 | In progress | #1931 open |
 | MIG-LEFT-2225 | In progress | #2225 open |
-| MIG-LEFT-791 | Done | #791 open |
+| MIG-LEFT-791 | Done | #791 merged |
 | MO-1 | In progress | #901 open |
 | MO-2 | In progress | #1006 open |
 | MO-3 | In progress | #1079 open, #1021 open, #1740 open |
@@ -529,7 +529,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | MOBILE-CARDS | In progress | #2397 open, #2398 open |
 | MOBILE-NONSETTINGS | In progress | #2397 open, #2398 open |
 | MSG-1 | In progress | #1913 #1915 #1916 #1917 #1918 #1919 #1920 #1989 #1990 #1991 #2003 #2005 #2006 #2007 #2008 #2009 #2010 #2011 #2014 open |
-| MSG-1-GAP1 | Done | #2003 open |
+| MSG-1-GAP1 | Done | #2003 merged |
 | MSG-1-GAP2 | In progress | #2011 open |
 | MSG-1-GAP3 | In progress | #2014 open |
 | MSG-1-GAP4 | In progress | #2009 open |
@@ -537,20 +537,20 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | MSG-1-GAP6 | In progress | #2005 open, #2006 open, #2007 open |
 | MSG-1-GAP7 | In progress | #2008 open |
 | MSG-1-GAP8 | In progress | #1913 open |
-| N-002 | Done | #691 open |
+| N-002 | Done | #691 merged |
 | N-003 | In progress | #707 open |
 | N-006 | In progress | #808 open |
 | N-007 | In progress | #787 open |
 | N-012 | In progress | #806 open |
 | N-013 | In progress | #749 open |
-| N-014 | Done | #750 open |
+| N-014 | Done | #750 merged |
 | N-015 | In progress | #751 open |
 | N-016 | In progress | #723 open |
-| N-019 | In progress | #619 open, #701 open, #811 open, #2340 open |
+| N-019 | In progress | #619 open, #701 open, #811 merged, #2340 open |
 | N-020 | In progress | #529 closed, #794 open, #1999 open |
 | N-021 | In progress | #788 open |
 | N-022 | In progress | #701 open |
-| N-024 | Done | #691 open |
+| N-024 | Done | #691 merged |
 | N-025 | In progress | #813 open |
 | N-028 | In progress | #788 open |
 | N-045 | In progress |  |
@@ -560,10 +560,10 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | N-053 | In progress | #788 open |
 | N-054 | In progress | #798 merged, #1013 open, #1774 open |
 | N-055 | In progress | #813 open |
-| N-056 | In progress | #796 open, #1541 open |
+| N-056 | In progress | #796 open, #1541 merged |
 | N-057 | In progress | #725 open, #1974 open |
 | N-057-SITE-STAGE-LINKS-HELD | In progress | #1974 open |
-| N-059 | Done | #784 open |
+| N-059 | Done | #784 merged |
 | N-060 | In progress | #806 open |
 | N-061 | In progress | #790 merged, #1680 open |
 | N-062 | In progress | #1182 open |
@@ -575,16 +575,16 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | N-072 | In progress | #777 open |
 | N-073 | In progress | #808 open |
 | N-075 | In progress | #599 closed, #803 closed, #1577 open |
-| N-078 | Done | #761 open |
+| N-078 | Done | #761 merged |
 | N-079 | In progress | #805 open |
 | N-084 | In progress | #1066 open |
 | N-085 | In progress | #807 open |
 | N-086 | In progress | #588 merged, #590 merged, #725 open |
-| N-087 | In progress | #738 open, #1664 open |
-| N-090 | Done | #704 merged, #819 open |
+| N-087 | In progress | #738 merged, #1664 open |
+| N-090 | Done | #704 merged, #819 merged |
 | N-091 | In progress |  |
 | N-092 | In progress | #831 merged, #850 open |
-| N-094 | Done | #791 open |
+| N-094 | Done | #791 merged |
 | N-094-SMS-CAL | In progress | #2817 open (draft) |
 | N-096 | In progress | #708 merged, #714 open, #728 merged, #795 open, #801 open, #802 open |
 | N-097 | In progress | #753 open |
@@ -592,9 +592,9 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | N-100 | In progress | #740 merged, #781 closed, #1264 open, #1998 open |
 | N-102 | In progress | #752 merged, #779 open |
 | N-103 | In progress | #606 merged, #840 open |
-| N-108 | In progress | #822 open, #846 open |
+| N-108 | In progress | #822 open, #846 merged |
 | N-114 | In progress | #1675 open |
-| N-118 | Done | #774 open |
+| N-118 | Done | #774 merged |
 | N-120 | In progress | #770 open |
 | N-124 | In progress | #1912 open |
 | N-125 | In progress | #1946 open |
@@ -692,7 +692,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | P-1076 | In progress | #1076 open |
 | P-1078 | In progress | #1078 open |
 | P-1079 | In progress | #1079 open |
-| P-1080 | Done | #1080 open |
+| P-1080 | Done | #1080 merged |
 | P-1081 | In progress | #1081 open |
 | P-1082 | In progress | #1082 open |
 | P-1083 | In progress |  |
@@ -914,7 +914,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | P-1352 | In progress | #1352 open |
 | P-1355 | In progress |  |
 | P-1356 | In progress |  |
-| P-1357 | Done | #1357 open |
+| P-1357 | Done | #1357 merged |
 | P-1363 | In progress |  |
 | P-1364 | In progress |  |
 | P-1365 | In progress | #1365 open |
@@ -1035,7 +1035,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | P-1566 | In progress |  |
 | P-1567 | In progress |  |
 | P-1568 | In progress |  |
-| P-1569 | Done | #1569 open |
+| P-1569 | Done | #1569 merged |
 | P-1570 | In progress |  |
 | P-1571 | In progress |  |
 | P-1573 | In progress |  |
@@ -1048,7 +1048,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | P-1580 | In progress |  |
 | P-1581 | In progress |  |
 | P-1582 | In progress |  |
-| P-1585 | In progress | #1500 open, #1585 open |
+| P-1585 | In progress | #1500 open, #1585 merged |
 | P-1587 | In progress |  |
 | P-1588 | In progress |  |
 | P-1589 | In progress |  |
@@ -1334,7 +1334,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | P-1897 | In progress |  |
 | P-1898 | In progress | #1800 open |
 | P-1899 | In progress |  |
-| P-1900 | Done | #1900 open |
+| P-1900 | Done | #1900 merged |
 | P-1901 | In progress | #1901 open |
 | P-1906 | In progress |  |
 | P-1908 | In progress |  |
@@ -1568,17 +1568,17 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | P-2175 | In progress |  |
 | P-2176 | In progress |  |
 | P-2177 | In progress |  |
-| P-383 | Done | #383 open |
-| P-384 | Done | #384 open |
-| P-385 | Done | #385 open |
-| P-386 | Done | #386 open |
-| P-387 | Done | #387 open |
+| P-383 | Done | #383 merged |
+| P-384 | Done | #384 merged |
+| P-385 | Done | #385 merged |
+| P-386 | Done | #386 merged |
+| P-387 | Done | #387 merged |
 | P-388 | In progress | #388 open |
-| P-389 | Done | #389 open |
-| P-390 | Done | #390 open |
-| P-391 | Done | #391 open |
-| P-393 | Done | #393 open |
-| P-446 | Done | #446 open |
+| P-389 | Done | #389 merged |
+| P-390 | Done | #390 merged |
+| P-391 | Done | #391 merged |
+| P-393 | Done | #393 merged |
+| P-446 | Done | #446 merged |
 | P-452 | In progress | #452 open |
 | P-466 | In progress | #466 open |
 | P-498 | In progress | #498 open |
@@ -1617,7 +1617,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | P-671 | Done | #671 merged |
 | P-681 | In progress |  |
 | P-690 | In progress | #690 open |
-| P-691 | Done | #691 open |
+| P-691 | Done | #691 merged |
 | P-701 | In progress | #701 open |
 | P-714 | In progress | #714 open |
 | P-723 | In progress |  |
@@ -1625,12 +1625,12 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | P-735 | In progress | #735 open |
 | P-738 | In progress |  |
 | P-749 | In progress | #749 open |
-| P-750 | Done | #750 open |
+| P-750 | Done | #750 merged |
 | P-751 | In progress | #751 open |
 | P-753 | In progress | #753 open |
 | P-759 | In progress | #759 open |
 | P-760 | In progress | #760 open |
-| P-761 | Done | #761 open |
+| P-761 | Done | #761 merged |
 | P-766 | In progress |  |
 | P-770 | In progress |  |
 | P-771 | In progress |  |
@@ -1652,7 +1652,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | P-807 | In progress |  |
 | P-808 | In progress | #808 open |
 | P-810 | In progress |  |
-| P-811 | Done | #811 open |
+| P-811 | Done | #811 merged |
 | P-813 | In progress |  |
 | P-816 | In progress |  |
 | P-817 | In progress | #498 open, #817 open, #912 open, #1015 open, #1188 open, #1455 open |
@@ -1669,7 +1669,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | P-841 | In progress | #841 open |
 | P-843 | In progress | #843 open |
 | P-845 | In progress | #845 open |
-| P-846 | Done | #846 open |
+| P-846 | Done | #846 merged |
 | P-847 | In progress | #847 open |
 | P-848 | In progress | #848 open |
 | P-849 | In progress | #849 open |
@@ -1698,7 +1698,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | P-905 | In progress |  |
 | P-906 | In progress | #906 open |
 | P-907 | In progress |  |
-| P-909 | Done | #909 open |
+| P-909 | Done | #909 merged |
 | P-912 | In progress |  |
 | P-919 | In progress |  |
 | P-920 | In progress | #920 open draft |
@@ -1745,7 +1745,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | P-984 | In progress |  |
 | P-985 | In progress |  |
 | P-987 | In progress |  |
-| P-988 | Done | #988 open |
+| P-988 | Done | #988 merged |
 | P-989 | In progress | #989 open |
 | P-990 | In progress | #990 open |
 | P-991 | In progress | #991 open |
@@ -2082,7 +2082,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | PR-2471 | In progress |  |
 | PR-2472 | In progress |  |
 | PR-2473 | In progress |  |
-| PR-2474 | Done | #2474 open (draft) |
+| PR-2474 | Done | #2474 merged (draft) |
 | PR-2475 | In progress |  |
 | PR-2476 | In progress |  |
 | PR-2477 | In progress |  |
@@ -2145,7 +2145,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | PR-2534 | In progress |  |
 | PR-2535 | In progress |  |
 | PR-2536 | In progress |  |
-| PR-2537 | Done | #2537 open (draft) |
+| PR-2537 | Done | #2537 merged (draft) |
 | PR-2538 | In progress |  |
 | PR-2539 | In progress |  |
 | PR-2540 | In progress |  |
@@ -2163,7 +2163,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | PR-2552 | In progress | #2552 open (draft) |
 | PR-2553 | In progress | #2553 open (draft) |
 | PR-2554 | In progress | #2554 open (draft) |
-| PR-2555 | Done | #2555 open (draft) |
+| PR-2555 | Done | #2555 merged (draft) |
 | PR-2556 | In progress | #2556 open (draft) |
 | PR-2557 | In progress |  |
 | PR-2558 | In progress | #2558 open (draft) |
@@ -2389,13 +2389,13 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | PR-2805 | In progress |  |
 | PR-2806 | In progress |  |
 | PR-2807 | In progress |  |
-| PR-2810 | Done | #2810 open (draft) |
+| PR-2810 | Done | #2810 merged (draft) |
 | PR-2811 | In progress | #2811 open |
 | PR-2812 | In progress | #2812 open |
 | PR-2813 | In progress | #2813 open |
 | PR-2814 | In progress | #2814 open |
 | PR-2817 | In progress | #2817 open |
-| PR-2818 | Done | #2818 open (draft) |
+| PR-2818 | Done | #2818 merged (draft) |
 | PR-2819 | In progress | #2819 open |
 | PR-2823 | In progress | #2823 open (draft) |
 | PR-2829 | In progress | #2829 open |
@@ -2438,7 +2438,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | PR-2876 | In progress | #2876 open (draft) |
 | PR-2877 | In progress | #2877 open (draft) |
 | PR-2878 | In progress | #2878 open (draft) |
-| PR-2879 | Done | #2879 open (draft) |
+| PR-2879 | Done | #2879 merged (draft) |
 | PR-2880 | In progress | #2880 open (draft) |
 | PR-2881 | In progress | #2881 open (draft) |
 | PR-2882 | In progress | #2882 open (draft) |
@@ -2503,7 +2503,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | PRROW-2673 | In progress | #2673 open |
 | PRROW-2674 | In progress | #2674 open |
 | PRROW-2675 | In progress | #2675 open |
-| PRROW-2676 | Done | #2676 open |
+| PRROW-2676 | Done | #2676 merged |
 | PRROW-2677 | In progress | #2677 open |
 | PRROW-2678 | In progress | #2678 open |
 | PRROW-2679 | In progress | #2679 open |
@@ -2562,7 +2562,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | PRROW-2734 | In progress | #2734 open |
 | PRROW-2736 | In progress | #2736 open |
 | PRROW-2737 | In progress | #2737 open |
-| PRROW-2739 | Done | #2739 open |
+| PRROW-2739 | Done | #2739 merged |
 | PRROW-2740 | In progress | #2740 open |
 | PRROW-2741 | In progress | #2741 open |
 | PRROW-2743 | In progress | #2743 open |
@@ -2621,7 +2621,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | PRROW-2799 | In progress | #2799 open |
 | PRROW-2800 | In progress | #2800 open |
 | PRROW-2801 | In progress | #2801 open |
-| PRROW-2802 | Done | #2802 open |
+| PRROW-2802 | Done | #2802 merged |
 | PRROW-2803 | In progress | #2803 open |
 | PRROW-2804 | In progress | #2804 open |
 | PRROW-2805 | In progress | #2805 open |
@@ -2703,8 +2703,8 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | R3-3 | In progress | #900 open |
 | R3-30 | In progress | #876 open, #984 open, #994 open, #1767 open, #1771 open |
 | R3-31 | In progress | #1011 merged, #1031 open |
-| R3-32 | In progress | #876 open, #965 open, #1104 merged, #1767 open, #1805 open |
-| R3-33 | In progress | #880 open, #1520 open |
+| R3-32 | In progress | #876 open, #965 open, #1104 merged, #1767 open, #1805 merged |
+| R3-33 | In progress | #880 merged, #1520 open |
 | R3-34 | In progress | #1169 open |
 | R3-35 | In progress | #932 open |
 | R3-36 | In progress | #1189 open, #1190 open, #1191 open |
@@ -2714,11 +2714,11 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | R3-3A | In progress | #2588 open |
 | R3-3B | In progress | #2618 open |
 | R3-4 | In progress | #1013 open |
-| R3-40 | In progress | #1188 open, #1407 closed, #1409 open, #1428 open |
+| R3-40 | In progress | #1188 open, #1407 closed, #1409 merged, #1428 open |
 | R3-40-FR12 | In progress | #2357 |
 | R3-5 | In progress | #1129 open, #1145 open |
 | R3-5A | In progress | #2607 open |
-| R3-6 | In progress | #1003 open, #1805 open |
+| R3-6 | In progress | #1003 open, #1805 merged |
 | R3-7 | In progress | #1127 open |
 | R3-8 | In progress | #1111 open |
 | R3-8A | In progress | #2585 open |
@@ -2756,21 +2756,21 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | REG-PROP-8 | In progress | #2694 open |
 | REG-PROP-9 | In progress |  |
 | REL-1120-REGISTER-ENTRY | In progress | #2769 open |
-| REN-1 | In progress | #624 merged, #1585 open, #1592 open, #1627 open, #1661 open |
+| REN-1 | In progress | #624 merged, #1585 merged, #1592 open, #1627 open, #1661 open |
 | REN-1a | In progress | #1610 open, #1633 open |
 | REN-1b | In progress | #1580 open, #1615 open, #1649 open |
-| REN-1c | In progress | #1585 open, #1592 open, #1643 open, #1653 open |
-| REN-1d | In progress | #1585 open, #1592 open, #1656 open |
+| REN-1c | In progress | #1585 merged, #1592 open, #1643 open, #1653 open |
+| REN-1d | In progress | #1585 merged, #1592 open, #1656 open |
 | REN-1e | In progress | #1604 open |
 | REN-1g | In progress | #1617 open, #1634 open |
 | REN-1i | In progress | #1613 open, #1640 open |
-| REN-R1 | In progress | #624 merged, #1585 open, #1592 open |
+| REN-R1 | In progress | #624 merged, #1585 merged, #1592 open |
 | REN-R13 | In progress | #1581 open |
 | REN-R14 | In progress | #1581 open |
-| REN-R2 | In progress | #624 merged, #1585 open, #1592 open |
+| REN-R2 | In progress | #624 merged, #1585 merged, #1592 open |
 | REN-R3 | In progress | #1605 open, #1631 open |
 | REN-R4 | In progress | #1537 merged, #1604 open, #1632 open |
-| REN-R5 | In progress | #624 merged, #1585 open, #1592 open, #1864 open |
+| REN-R5 | In progress | #624 merged, #1585 merged, #1592 open, #1864 open |
 | REN-S1 | In progress | #1604 open, #1632 open |
 | REN-S2 | In progress | #1604 open, #1632 open |
 | REN-S3 | In progress | #1604 open, #1632 open |
@@ -2781,13 +2781,13 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | RET-TEST-FIX-1811 | In progress | #1811 #2000 #2001 open |
 | REVIEW-JSON-DUP | In progress | #2532 #920 #2645 #1949 #2567 #2557 #1120 closed |
 | REVIEW-LEFT-1 | In progress | #650 closed, #2086 open |
-| REVIEW-LEFT-10 | Done | #392 open draft |
-| REVIEW-LEFT-11 | Done | #395 open draft |
+| REVIEW-LEFT-10 | Done | #392 merged draft |
+| REVIEW-LEFT-11 | Done | #395 merged draft |
 | REVIEW-LEFT-12 | In progress | #251 closed, #2091 open |
 | REVIEW-LEFT-13 | In progress | #2768 open |
 | REVIEW-LEFT-16 | In progress | #541 closed, #2088 open |
 | REVIEW-LEFT-17 | In progress | #543 closed, #2093 open |
-| REVIEW-LEFT-18 | In progress | #1665 closed, #2087 open |
+| REVIEW-LEFT-18 | In progress | #1665 closed, #2087 merged |
 | REVIEW-LEFT-19 | In progress | #440 closed, #2100 open |
 | REVIEW-LEFT-2 | In progress | #655 closed, #2086 open |
 | REVIEW-LEFT-22 | In progress | #430 open draft |
@@ -2799,7 +2799,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | REVIEW-LEFT-6 | In progress | #837 closed, #2086 open |
 | REVIEW-LEFT-7 | In progress | #484 closed, #2086 open |
 | REVIEW-LEFT-8 | In progress | #534 closed, #2086 open |
-| REVIEW-LEFT-9 | Done | #373 open draft |
+| REVIEW-LEFT-9 | Done | #373 merged draft |
 | RN-1 | In progress | #933 merged, #1148 open |
 | RPT-1 | In progress | none |
 | RPT-10 | In progress | none |
@@ -2828,12 +2828,12 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | S-2 | In progress | #860 closed, #1355 open, #1889 merged |
 | S-4 | In progress | #863 merged, #876 open, #1060 open, #1542 merged, #1543 open, #1714 open, #1767 open |
 | S-5 | In progress | #864 merged, #1768 open, #2092 open |
-| S-7 | Done | #819 open, #866 merged |
+| S-7 | Done | #819 merged, #866 merged |
 | S-8 | In progress | #857 open |
 | S-9 | In progress | #858 open |
 | SC-09 | In progress | #2880 open (draft) |
 | SC-1 | In progress | #1628 open, #1629 open, #1635 open |
-| SC-13 | Done | #2879 open (draft) |
+| SC-13 | Done | #2879 merged (draft) |
 | SC-2 | In progress | #1628 open, #1629 open, #1635 open |
 | SC-21 | In progress | #2881 open (draft) |
 | SC-26 | In progress | #2883 open (draft) |
@@ -2879,7 +2879,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | SET-DEEP-7 | In progress | #2235 open (draft) |
 | SET-DEEP-8 | In progress | #2816 open (draft) |
 | SET-DEEP-9 | In progress | #2229 open (draft) |
-| SET-GAP-A | Done | #2421 open |
+| SET-GAP-A | Done | #2421 merged |
 | SET-GAP-B | In progress | #2425 open |
 | SET-GAP-C | In progress | #2429 open |
 | SET-GAP-D | In progress | #2430 open |
@@ -2942,18 +2942,18 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | SUP-40 | In progress | #854 closed, #1348 open, #1879 open |
 | SUP-44 | In progress | #1352 open |
 | SUP-45 | In progress | #860 closed, #1355 open |
-| SUP-46 | Done | #862 merged, #1357 open |
+| SUP-46 | Done | #862 merged, #1357 merged |
 | SUP-47 | In progress | #1353 open |
 | SUP-48 | In progress | #1353 open, #1354 open |
 | SUP-49 | In progress | #1356 open |
 | SUP-51 | In progress | #860 closed, #1355 open, #1365 open, #1823 open |
 | SUP-53 | In progress | #1387 open |
 | SUP-54 | In progress | #1384 open |
-| SUP-61 | Done | #1401 open |
+| SUP-61 | Done | #1401 merged |
 | SUP-63 | In progress | #1458 open |
 | SUP-64 | In progress | #1526 merged, #1902 open |
 | SUP-65 | In progress | #1445 closed, #1446 closed |
-| SUP-67 | In progress | #1357 open, #1543 open |
+| SUP-67 | In progress | #1357 merged, #1543 open |
 | SUP-70 | In progress | #1580 open |
 | SUP-72 | In progress | #876 open, #881 open, #1767 open |
 | SUP-73 | In progress | #876 open, #935 closed, #1767 open |
@@ -3024,7 +3024,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | U-26 | In progress | #2033 open |
 | U-27 | In progress | #2289, #2294, #2849 open |
 | UI-1 | In progress |  |
-| UI-2 | Done | #875 open |
+| UI-2 | Done | #875 merged |
 | USERS-GROUPS-STATES | In progress | #2625 open |
 | UX-1 | In progress | #895 open, #943 open |
 | UX-10 | In progress | #1390 closed, #1391 closed, #1392 closed, #1395 open, #1678 open |
@@ -3032,7 +3032,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | UX-12 | In progress | #1863 closed, #1904 open, #1674 open (near-duplicate of #1863, main is deciding) |
 | UX-13 | In progress | #1385 open, #1369 open, #1371 open, #1372 open, #1374 open, #1377 open |
 | UX-14 | In progress | #1899 open, #1905 open |
-| UX-2 | Done | #909 open, #940 open |
+| UX-2 | Done | #909 merged, #940 merged |
 | UX-3 | In progress | #1211 merged, #1227 open |
 | UX-4 | In progress | #1155 open, #1896 open |
 | UX-5 | In progress | #912 open |
@@ -3049,11 +3049,11 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | VIS-1 | In progress | #1588 open |
 | WF-SITE-LOCKS-ERROR | In progress | #2648 open |
 | WH-1 | In progress | #1539 open |
-| WH-10 | In progress | #1552 open, #1565 open, #1579 open, #1586 merged, #1591 open, #1594 open, #1600 open, #1601 open, #1606 open, #1612 open, #1636 open, #1637 open, #1638 open, #1639 open, #1646 open, #1652 open |
+| WH-10 | In progress | #1552 open, #1565 open, #1579 open, #1586 merged, #1591 open, #1594 open, #1600 open, #1601 open, #1606 open, #1612 merged, #1636 open, #1637 open, #1638 open, #1639 open, #1646 open, #1652 open |
 | WH-12 | In progress | #624 merged, #1619 open |
 | WH-13 | In progress | #1582 open |
 | WH-15 | In progress | #1581 open |
-| WH-16 | In progress | #1541 open, #1595 open |
+| WH-16 | In progress | #1541 merged, #1595 open |
 | WH-17 | In progress | #1536 |
 | WH-18 | In progress | #1551 open, #1630 open, #1644 open |
 | WH-19 | In progress | #1551 open, #1644 open |
@@ -3062,7 +3062,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | WH-21 | In progress | #1551 open, #1593 open, #1644 open |
 | WH-22 | In progress | #1552 open, #1591 open, #1626 open |
 | WH-23 | In progress | #1614 open |
-| WH-24 | In progress | #967 open, #1623 open, #1624 open, #1641 open, #1660 open |
+| WH-24 | In progress | #967 merged, #1623 open, #1624 open, #1641 open, #1660 open |
 | WH-25 | In progress | #1584 merged, #1596 open |
 | WH-26 | In progress | #1545 open, #1590 open, #1599 open, #1910 open, #1911 open |
 | WH-27 | In progress | #1576 open |
@@ -3074,7 +3074,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | WH-32 | In progress | #1980 open |
 | WH-4 | In progress | #1552 open, #1591 open, #1600 open, #1650 open |
 | WH-5 | In progress | #1602 merged, #1647 open, #1651 open, #1655 open, #1657 open, #1857 open, #1869 open, #1873 open, #1875 open, #1877 open |
-| WH-7 | In progress | #1569 open, #1579 open |
+| WH-7 | In progress | #1569 merged, #1579 open |
 | WH-8 | In progress | #1565 open |
 | WH-9 | In progress | #1565 open |
 | WH-ASN | In progress | #1963 open |
@@ -3119,7 +3119,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | m047 | In progress | #466 open |
 | m048 | In progress | #360 merged, #490 merged, #548 open, #1867 open |
 | m059 | In progress | #276 merged, #598 open |
-| m070 | In progress | #446 open, #452 open, #577 merged |
+| m070 | In progress | #446 merged, #452 open, #577 merged |
 | m071 | In progress | #585 open, #591 closed, #597 merged, #605 merged, #613 open, #1818 open, #1819 open, #1820 open |
 | m074 | In progress | #646 open, #650 closed, #655 closed, #672 closed, #1684 open, #1698 open, #1721 open |
 | m075 | In progress | #646 open, #650 closed, #655 closed, #665 closed, #672 closed, #1684 open, #1698 open |
@@ -3130,7 +3130,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | m090 | In progress | #498 open, #504 open, #558 open |
 | m096 | In progress | #523 open |
 | m097 | In progress | #572 merged, #586 open, #588 merged, #589 merged, #590 merged, #596 closed |
-| m110 | In progress | #373 open, #381 merged, #382 merged, #383 open, #384 open, #385 open, #386 open, #387 open, #388 open, #389 open, #390 open, #391 open, #392 open, #393 open, #394 merged, #395 open |
+| m110 | In progress | #373 merged, #381 merged, #382 merged, #383 merged, #384 merged, #385 merged, #386 merged, #387 merged, #388 open, #389 merged, #390 merged, #391 merged, #392 merged, #393 merged, #394 merged, #395 merged |
 | m113 | In progress | #933 merged, #1011 merged, #1148 open |
 | m117 | In progress | #523 open |
 | m124 | In progress | #455 merged, #487 merged, #876 open, #1471 merged, #1493 closed, #1498 closed, #1503 open, #1555 open, #1767 open |
@@ -3139,9 +3139,9 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | m155 | In progress | #621 merged, #1556 open |
 | m158 | In progress | #645 open, #1763 open |
 | m159 | In progress | #593 open, #651 merged, #1421 open |
-| m159b | In progress | #618 merged, #651 merged, #681 open, #804 open |
+| m159b | In progress | #618 merged, #651 merged, #681 merged, #804 open |
 | m159e | In progress | #669 merged, #1405 open, #1648 open |
-| m160 | Done | #620 merged, #648 open |
+| m160 | Done | #620 merged, #648 merged |
 | m161 | In progress | #645 open |
 | m164 | In progress | #625 open |
 | m165 | In progress | #598 open, #602 open |
@@ -3157,7 +3157,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | m180 | In progress | #1772 open |
 | m182 | In progress | #510 merged, #817 open |
 | m184 | In progress | #512 open, #814 merged |
-| m189 | Done | #648 open, #676 merged |
+| m189 | Done | #648 merged, #676 merged |
 | m191 | In progress | #649 merged, #1776 open, #1729 open |
 | m192 | In progress | #631 open |
 | m193 | In progress | #1994 open |
@@ -3168,7 +3168,7 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | m201 | In progress | #616 open, #617 open, #619 open, #622 open, #623 merged, #1560 open |
 | m202 | In progress | #572 merged, #573 merged, #574 merged, #575 merged, #576 merged, #577 merged, #578 open, #579 merged, #580 merged, #581 open, #592 merged |
 | m203 | In progress | #653 open |
-| m208 | In progress | #1112 closed, #1739 open, #1748 open, #1751 open, #1758 open, #1761 open, #1788 open, #1790 open, #1791 open, #1792 open, #1793 open, #1794 open |
+| m208 | In progress | #1112 closed, #1739 open, #1748 merged, #1751 open, #1758 open, #1761 open, #1788 open, #1790 open, #1791 open, #1792 open, #1793 open, #1794 open |
 | m243 | In progress | #531 open |
 | m245 | In progress | #534 closed, #536 open, #539 merged, #545 open |
 | rule-1 | In progress |  |
@@ -3357,10 +3357,10 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | PR-2845 | Done | #2845 open (draft) |
 | PR-2846 | Done | #2846 open (draft) |
 | PR-2847 | Done | #2847 open (draft) |
-| PR-2884 | Done | #2884 open (draft) |
-| PR-2885 | Done | #2885 open (draft) |
-| PRROW-2735 | Done | #2735 open |
-| PRROW-2808 | Done | #2808 open |
+| PR-2884 | Done | #2884 merged (draft) |
+| PR-2885 | Done | #2885 merged (draft) |
+| PRROW-2735 | Done | #2735 merged |
+| PRROW-2808 | Done | #2808 merged |
 | R3-17 | Done | #1026 merged |
 | R3-21 | Done | #1151 merged |
 | R3-23 | Done | #1032 merged |
