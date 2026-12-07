@@ -167,9 +167,9 @@ export const INVITE_MAIL = {
     subject: "Sham PMIS: you are invited to join",
     sensitive: true,
     text:
-      `Hello ${name},\n\nYou are invited to PMIS Workspace. Open this link once and choose your password; your account is created with the access an administrator prepared for you:\n` +
+      `Hello ${name},\n\nYou are invited to Sham PMIS. Open this link once and choose your password; your account is created with the access an administrator prepared for you:\n` +
       `{{app_url}}/invite/${token}\n\nThe link works once and expires at ${until.toISOString()}. If you did not expect this invitation, ignore this message.\n\n` +
-      `تمت دعوتك للانضمام إلى نظام PMIS Workspace. افتح الرابط أعلاه مرة واحدة واختر كلمة المرور، وسيُنشأ حسابك بالصلاحيات التي جهّزها لك المسؤول. ` +
+      `تمت دعوتك للانضمام إلى نظام Sham PMIS. افتح الرابط أعلاه مرة واحدة واختر كلمة المرور، وسيُنشأ حسابك بالصلاحيات التي جهّزها لك المسؤول. ` +
       "الرابط يعمل مرة واحدة وينتهي في الموعد المذكور أعلاه. إن لم تتوقع هذه الدعوة فتجاهل الرسالة.\n",
   }),
 };

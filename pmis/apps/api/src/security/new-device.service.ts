@@ -181,5 +181,5 @@ export class NewDeviceService {
 }
 
 export const newDeviceMailText = (code: string, minutes: number): string =>
-  `Someone signed in to your PMIS Workspace account from a browser it has not seen before.\n\nYour sign-in code is: ${code}\n\nIt works once and expires in ${minutes} minutes. `
+  `Someone signed in to your Sham PMIS account from a browser it has not seen before.\n\nYour sign-in code is: ${code}\n\nIt works once and expires in ${minutes} minutes. `
   + 'If this was not you, do not share the code and tell a System Admin: your password may be known to someone else.';
