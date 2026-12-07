@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useRegisterRecords } from '@/api/registers';
 import { useSites } from '@/api/sites';
-import { useCreateMovement, useMovements, useWhItems } from '@/api/warehouse';
+import { useCreateFieldNote, useMovements, useWhItems } from '@/api/warehouse';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 
@@ -10,7 +10,7 @@ import { useToast } from '@/components/Toast';
 export function FieldNoteDialog({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
   const toast = useToast();
-  const save = useCreateMovement();
+  const save = useCreateFieldNote();
   const items = useWhItems({ q: '', include_inactive: false });
   const mvts = useMovements('', '');
   const orders = useRegisterRecords('procurement', { q: '', region_id: '', state: 'approved', record_type: 'po' });
