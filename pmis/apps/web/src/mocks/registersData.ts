@@ -213,6 +213,17 @@ export const toolsEquipment: RegisterDefinition = {
 export const contractBoq: RegisterDefinition = {
   register_key: 'contract_boq', name_en: 'Contract Quantities (BOQ)', name_ar: 'كميات العقد (BOQ)', module_key: 'contract_boq', site_scoped: false, multiple_per_site: true, approval_levels: 2,
   fields: [
+    F('test_no', 'Test No.', 'رقم الاختبار', 'text', 'Test', { required: true, in_list: true }),
+    F('test_type', 'Test Type', 'نوع الاختبار', 'list', 'Test', { required: true, in_list: true, options: ['RF', 'VSWR', 'Throughput', 'MwLink', 'PowerDc', 'Earthing', 'Other'] }),
+    F('test_date', 'Test Date', 'تاريخ الاختبار', 'date', 'Test', { required: true, in_list: true }),
+    F('sector', 'Sector / Equipment', 'القطاع / المعدة', 'text', 'Test', { in_list: true }),
+    F('equipment_serial', 'Equipment Serial', 'الرقم التسلسلي', 'text', 'Test'),
+    F('measured_value', 'Measured Value', 'القيمة المقاسة', 'number', 'Result', { in_list: true }),
+    F('limit_min', 'Limit Min', 'الحد الأدنى', 'number', 'Result'),
+    F('limit_max', 'Limit Max', 'الحد الأعلى', 'number', 'Result'),
+    F('result', 'Result', 'النتيجة', 'list', 'Result', { required: true, in_list: true, options: ['Pass', 'Fail', 'Retest'] }),
+    F('retest_of_id', 'Retest Of', 'إعادة اختبار لـ', 'text', 'Result'),
+    F('contractor_record_id', 'Contractor', 'المقاول', 'text', 'Links', { in_list: true }),
     F('boq_no', 'BOQ Line No.', 'رقم بند الكميات', 'text', 'Line', { required: true, in_list: true }),
     F('item_desc', 'Item', 'البند', 'text', 'Line', { required: true, in_list: true }),
     F('package', 'Package', 'الحزمة', 'list', 'Line', { required: true, in_list: true, options: ['Civil', 'Installation', 'Power', 'Fiber', 'Supply', 'Other'] }),
@@ -224,6 +235,49 @@ export const contractBoq: RegisterDefinition = {
     F('unit_price', 'Unit Price', 'سعر الوحدة', 'number', 'Quantity'),
     F('warehouse_item_id', 'Warehouse Item', 'صنف المخزن', 'text', 'Links'),
     F('procurement_record_id', 'Procurement Record', 'سجل المشتريات', 'text', 'Links'),
+    F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
+  ],
+};
+
+// FT2-06 (migration 8260): Bids & Tenders.
+export const tenders: RegisterDefinition = {
+  register_key: 'tenders', name_en: 'Bids & Tenders', name_ar: 'العطاءات والمناقصات', module_key: 'tenders', site_scoped: false, multiple_per_site: true, approval_levels: 2,
+  fields: [
+    F('tender_no', 'Tender No.', 'رقم العطاء', 'text', 'Tender', { required: true, in_list: true }),
+    F('title', 'Title', 'العنوان', 'text', 'Tender', { required: true, in_list: true }),
+    F('tender_type', 'Tender Type', 'نوع العطاء', 'list', 'Tender', { required: true, in_list: true, options: ['Open', 'Limited', 'Direct', 'Framework'] }),
+    F('package', 'Package', 'الحزمة', 'list', 'Tender', { in_list: true }),
+    F('status', 'Status', 'الحالة', 'list', 'Tender', { required: true, in_list: true, options: ['Draft', 'Issued', 'Evaluating', 'Awarded', 'Cancelled'] }),
+    F('issue_date', 'Issue Date', 'تاريخ الإصدار', 'date', 'Dates', { in_list: true }),
+    F('closing_date', 'Closing Date', 'تاريخ الإغلاق', 'date', 'Dates', { required: true, in_list: true }),
+    F('evaluation_date', 'Evaluation Date', 'تاريخ التقييم', 'date', 'Dates'),
+    F('estimated_value', 'Estimated Value', 'القيمة التقديرية', 'number', 'Bids'),
+    F('invited_count', 'Bidders Invited', 'عدد المدعوين', 'number', 'Bids'),
+    F('bids_received', 'Bids Received', 'العطاءات المستلمة', 'number', 'Bids', { in_list: true }),
+    F('lowest_bid', 'Lowest Bid', 'أقل عطاء', 'number', 'Bids'),
+    F('awarded_contractor_record_id', 'Awarded Contractor', 'المقاول المرسى عليه', 'text', 'Award', { in_list: true }),
+    F('award_value', 'Award Value', 'قيمة الترسية', 'number', 'Award'),
+    F('award_date', 'Award Date', 'تاريخ الترسية', 'date', 'Award'),
+    F('procurement_record_id', 'Procurement Record', 'سجل المشتريات', 'text', 'Award'),
+    F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
+  ],
+};
+
+// G-9 (migration 8852): Stakeholder Directory.
+export const stakeholderDirectory: RegisterDefinition = {
+  register_key: 'stakeholder_directory', name_en: 'Stakeholder Directory', name_ar: 'دليل الجهات', module_key: 'stakeholder_directory', site_scoped: false, multiple_per_site: true, approval_levels: 2,
+  fields: [
+    F('org_name', 'Organisation', 'الجهة', 'text', 'Party', { required: true, in_list: true }),
+    F('category', 'Category', 'الفئة', 'list', 'Party', { required: true, in_list: true, options: ['Electricity', 'Municipality', 'Security', 'Aviation', 'Regulator', 'Environment', 'Community', 'Other'] }),
+    F('org_type', 'Type', 'النوع', 'list', 'Party', { required: true, in_list: true, options: ['Owner', 'Landlord', 'Authority', 'Contractor', 'Supplier', 'Community', 'Utility'] }),
+    F('scope', 'Scope', 'النطاق', 'text', 'Party'),
+    F('contact_name', 'Contact Person', 'جهة الاتصال', 'text', 'Contact', { in_list: true }),
+    F('role_title', 'Role', 'الوظيفة', 'text', 'Contact'),
+    F('contact_role', 'Contact Role', 'صفة جهة الاتصال', 'text', 'Contact'),
+    F('phone', 'Phone', 'الهاتف', 'text', 'Contact', { in_list: true }),
+    F('email', 'Email', 'البريد', 'text', 'Contact'),
+    F('address', 'Address', 'العنوان', 'text', 'Contact'),
+    F('region_note', 'Region / Area', 'المنطقة', 'text', 'Contact', { in_list: true }),
     F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
   ],
 };
@@ -244,26 +298,32 @@ export const warrantyDlp: RegisterDefinition = {
     F('claim_date', 'Claim Date', 'تاريخ المطالبة', 'date', 'Claim'),
     F('contractor_record_id', 'Contractor / Supplier', 'المقاول / المورد', 'text', 'Links', { in_list: true }),
     F('as_built_record_id', 'As-Built Record', 'سجل كما نُفّذ', 'text', 'Links'),
-    F('snag_record_id', 'Snag / Quality Record', 'سجل العيب', 'text', 'Links'),
-    F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
+    F('snag_record_id', 'Snag / Quality Record', 'سجل العيب / الجودة', 'text', 'Links'),
+    F('evidence_ref', 'Evidence Reference', 'مرجع الدليل', 'text', 'Evidence'),
   ],
 };
 
-// G-9 (migration 1134): Stakeholder Directory.
-export const stakeholderDirectory: RegisterDefinition = {
-  register_key: 'stakeholder_directory', name_en: 'Stakeholder Directory', name_ar: 'دليل الجهات', module_key: 'stakeholder_directory', site_scoped: false, multiple_per_site: true, approval_levels: 2,
+// G-2 (migration 1131): Acceptance Tests & Commissioning.
+export const acceptanceTests: RegisterDefinition = {
+  register_key: 'acceptance_tests', name_en: 'Acceptance Tests & Commissioning', name_ar: 'اختبارات القبول والتشغيل', module_key: 'acceptance_tests', site_scoped: true, multiple_per_site: true, approval_levels: 2,
   fields: [
-    F('org_name', 'Organisation', 'الجهة', 'text', 'Party', { required: true, in_list: true }),
-    F('category', 'Category', 'الفئة', 'list', 'Party', { required: true, in_list: true, options: ['Electricity', 'Municipality', 'Security', 'Aviation', 'Regulator', 'Environment', 'Community', 'Other'] }),
-    F('contact_name', 'Contact Person', 'جهة الاتصال', 'text', 'Contact', { in_list: true }),
-    F('role_title', 'Role', 'الوظيفة', 'text', 'Contact'),
-    F('phone', 'Phone', 'الهاتف', 'text', 'Contact', { in_list: true }),
-    F('email', 'Email', 'البريد', 'text', 'Contact'),
-    F('region_note', 'Region / Area', 'المنطقة', 'text', 'Contact', { in_list: true }),
+    F('test_no', 'Test No.', 'رقم الاختبار', 'text', 'Test', { required: true, in_list: true }),
+    F('test_type', 'Test Type', 'نوع الاختبار', 'list', 'Test', { required: true, in_list: true, options: ['RF', 'VSWR', 'Throughput', 'MwLink', 'PowerDc', 'Earthing', 'Other'] }),
+    F('test_date', 'Test Date', 'تاريخ الاختبار', 'date', 'Test', { required: true, in_list: true }),
+    F('sector', 'Sector / Equipment', 'القطاع / المعدة', 'text', 'Test', { in_list: true }),
+    F('equipment_serial', 'Equipment Serial', 'الرقم التسلسلي', 'text', 'Test'),
+    F('measured_value', 'Measured Value', 'القيمة المقاسة', 'number', 'Result', { in_list: true }),
+    F('limit_min', 'Limit Min', 'الحد الأدنى', 'number', 'Result'),
+    F('limit_max', 'Limit Max', 'الحد الأعلى', 'number', 'Result'),
+    F('result', 'Result', 'النتيجة', 'list', 'Result', { required: true, in_list: true, options: ['Pass', 'Fail', 'Retest'] }),
+    F('retest_of_id', 'Retest Of', 'إعادة اختبار لـ', 'text', 'Result'),
+    F('contractor_record_id', 'Contractor', 'المقاول', 'text', 'Links', { in_list: true }),
+    F('as_built_record_id', 'As-Built Record', 'سجل كما نُفّذ', 'text', 'Links'),
+    F('snag_record_id', 'Snag / Quality Record', 'سجل العيب / الجودة', 'text', 'Links'),
+    F('evidence_ref', 'Evidence Reference', 'مرجع الدليل', 'text', 'Evidence'),
     F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
   ],
 };
-
 // Owner approval 2026-11-26 (migration 0183): Incidents & Security, one register for safety incidents, near-misses and security events.
 export const incidents: RegisterDefinition = {
   register_key: 'incidents', name_en: 'Incidents & Security', name_ar: 'الحوادث والأمن', module_key: 'incidents', site_scoped: true, multiple_per_site: true, approval_levels: 2,
@@ -322,7 +382,8 @@ export const REGISTER_DEFS: RegisterDefinition[] = [
   more('quality', 'Quality', 'الجودة', 'quality', true, ['qc', 'snag', 'itp', 'ncr']), more('issues', 'Issue Log', 'سجل المشاكل', 'issues', true), more('risks', 'Risk Register', 'سجل المخاطر', 'risks', false),
   more('change_control', 'Change Control', 'ضبط التغيير', 'change_control', true), more('readiness_handover', 'Readiness & Handover', 'الجاهزية والتسليم', 'readiness', true),
   more('as_built', 'As-Built', 'كما نُفّذ', 'as_built', true, ['cw_part', 'te_part']), meetings,
-  more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, contractBoq, warrantyDlp, stakeholderDirectory, invoices, deliverables, toolsEquipment,
+  more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, contractBoq, warrantyDlp, tenders, stakeholderDirectory, invoices, deliverables, toolsEquipment,
+  more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, acceptanceTests, invoices, deliverables, toolsEquipment,
 ];
 /** The template of each register (contract 0.7.0: one `TPL-*` per register, issued by the database). Only these four have a sample upload in the mock. */
 // 0.15.240: intake triage on the Issue Log and the Change Control Log (RegisterDefinition.triage_enabled)
@@ -340,7 +401,9 @@ export const TEMPLATE_OF_REGISTER: Record<string, string> = {
   tools_equipment: 'TPL-TOOLS-EQUIPMENT',
   contract_boq: 'TPL-CONTRACT-BOQ',
   warranty_dlp: 'TPL-WARRANTY-DLP',
+  tenders: 'TPL-TENDERS',
   stakeholder_directory: 'TPL-STAKEHOLDER-DIRECTORY',
+  acceptance_tests: 'TPL-ACCEPTANCE-TESTS',
 };
 
 export type MockRecord = {

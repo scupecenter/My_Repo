@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## What the PR changes
 - Title: G-9: Stakeholder Directory register
 - Base branch: `main`
-- Migration: 1134_stakeholder_directory_register 
+- Migration: 8852_stakeholder_directory_register 
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 
