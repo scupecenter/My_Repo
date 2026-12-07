@@ -36,6 +36,7 @@ for (const c of [{ locale: 'en', w: 1280 }, { locale: 'ar', w: 1280 }, { locale:
     // the Field screen (in-app: the mock keeps its state until a reload)
     await page.evaluate(() => { history.pushState({}, '', '/field'); dispatchEvent(new PopStateEvent('popstate')); });
     await expect(page.getByTestId('page-field')).toBeVisible();
+    await page.getByTestId('field-tab-snags').click(); // the site picker lives in the Snags tab of the Field screen
     const site = page.getByTestId('field-site');
     await site.waitFor();
     await site.selectOption({ index: 1 });
