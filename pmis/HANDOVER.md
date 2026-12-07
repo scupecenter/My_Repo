@@ -16,6 +16,8 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 
 > **Outbound links (2026-12-05, migration 4146):** `permits_hse`, `procurement` and `contractors` gained outbound link fields (`register_links`, enforce off), and the five site-scoped procurement links are now same-site (G-B08, G-B22, G-B23, G-B24). Plan: `docs/plans/2026-12-05-p1-outbound-links.md`.
 
+> **Settings review item 13 (2026-12-03):** the settings the API reads from its environment are listed read-only in Settings > Data > Health (contract 0.15.3271, spec `docs/specs/s13-env-settings.md`): name, group, required and set-or-not only, never a value. `GET /settings/env`, System Admin. No migration, no table, no key.
+
 ## 1. Read in this order
 1. `owner-answers-2026-11-04.md`: the binding rules and every owner decision. If code and this file disagree, this file wins until an ADR changes it.
 2. `CHANGELOG.md`: why and when each rule changed, newest first. Add an entry with every PR.

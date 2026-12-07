@@ -16,6 +16,9 @@ info:
 
     - 0.15.3030 (2026-12-02): ENG-24, the unified notifications module (migration 3030, mirror `db/sql/3030_unified_notifications.sql`). Additive and off by default. `GET /settings/notifications-module` and `PUT /settings/notifications-module` read and change the `notifications.module` switch (System Admin only, a reason, a step-up and If-Match; audited, `notifications_module_update`). While OFF every notification path behaves exactly as before; while ON every in-app write goes through the shared engine (`notify_emit` / `notify_one`: kind check, loud log and delivery for an unknown kind, the unchanged per-user gate, quiet hours and digests). No endpoint is removed or narrowed.
     - 0.15.2770 (2026-12-02): N-136, the weather overlay (migration 2770, mirror `db/sql/2770_weather_overlay.sql`). Additive. The setting `weather.config` (off by default) with `GET`/`PUT /settings/weather`, and `GET /weather/forecast` (cached days per site, only sites the caller can see). One new table `site_weather` (cache, no direct grant). Free sources only: Open-Meteo and MET Norway.
+    - 0.15.3271 (2026-12-03): Settings deep review item 13, the environment settings (no migration, no table, no key). Additive, read only.
+      New `GET /settings/env` (`getEnvSettings`; System Admin): every environment setting the API reads, with its group, whether it is required
+      and whether it is a secret, and only whether it is set, never the value. Nothing is stored. No permission, role or grant change.
     - 0.15.2771 (2026-12-02): settings review item 5, the files and exports limits (migration 2771, mirror `db/sql/2771_file_limits.sql`). Additive. The setting `files.limits` (company file size, media export size, online presence minutes, finance control rows; defaults are the former code values) with `GET`/`PUT /settings/file-limits` (`admin.settings`, reason, If-Match, audit `file_limits_update`). The answer also lists the import limits read from the server environment, read-only. No table.
     - 0.15.2772 (2026-12-02): settings review item 3, the schedules (migration 2772, mirror `db/sql/2772_job_hours.sql`). Additive. The setting `jobs.hours` (the hour 0 to 23 of the daily job, the storage purge, the malware rescan and the log integrity check; defaults 2, 3, 4, 3) and a run-now door. Paths `GET` and `PUT /settings/schedules` and `POST /settings/schedules/run-now`. Functions `job_hours_json`, `admin_save_job_hours` and `admin_audit_job_run_now`. No table, permission key or role.
     - 0.15.4084 (2026-12-03): inbound integrations (migration 4084, mirror `db/sql/4084_inbound_integrations.sql`; spec `docs/plans/specs/inbound-integrations.md`). Additive: `POST /inbound/{code}` (public, HMAC signed, replay protected) and the admin doors under `/settings/integrations/inbound`. Off by default; opens entry drafts only.
@@ -11659,6 +11662,23 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/env:
+    get:
+      tags: [settings]
+      operationId: getEnvSettings
+      summary: The environment settings, set or not set (0.15.3271)
+      description: |
+        0.15.3271 (Settings deep review item 13). System Admin only (403 `action_forbidden` otherwise). Every setting the API reads from its environment:
+        the `name`, the `group`, whether it is `required` for the server to start, whether it is a `secret`, and only whether it is `set`. The value is
+        never returned, for secret and non-secret rows alike. Read only; nothing is stored, changed or sent.
+      responses:
+        '200':
+          description: The list.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EnvSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/notification-policy:
     get:
       tags: [settings]
@@ -36715,6 +36735,24 @@ components:
               description: { type: [string, 'null'] }
               updated_at: { type: [string, 'null'], format: date-time }
               updated_by_name: { type: [string, 'null'] }
+    EnvSetting:
+      description: '0.15.3271. One environment setting: the name, the group and the state only, never the value.'
+      type: object
+      required: [name, group, required, secret, set]
+      properties:
+        name: { type: string, pattern: '^[A-Z][A-Z0-9_]*$' }
+        group: { type: string, enum: [core, database, security, storage, scan, push, mail, links, logs, imports, pdf, dashboard, setup] }
+        required: { type: boolean, description: 'The server refuses to start without it.' }
+        secret: { type: boolean, description: 'A key, password or connection string. The value is never returned, for secret and non-secret rows alike.' }
+        set: { type: boolean, description: 'A non-empty value is present in the environment.' }
+    EnvSettings:
+      description: '0.15.3271. The read-only catalogue of the environment settings (Settings deep review item 13).'
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/EnvSetting' }
     MailPolicyInput:
       type: object
       required: [enabled, mode, internal_domains, kinds]
