@@ -205,6 +205,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/tasks/:id/blocked-by'],
   ['get', '/reports/time-in-state'],
   ['get', '/sites/:siteId/stage-times'],
+  ['get', '/knowledge/lessons'],
   ['get', '/reports/stage-times'],
   ['get', '/reports/team-calendar'],
   ['get', '/reports/site-compare'],
