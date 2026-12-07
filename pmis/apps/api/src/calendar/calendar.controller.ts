@@ -86,6 +86,21 @@ export class CalendarController {
     return this.calendar.reminderDays();
   }
 
+  /** ENG-28: the shared calendar engine switch (read like the confirmation, written with a reason and If-Match). */
+  @Get('calendar/engine')
+  async engine(@Res({ passthrough: true }) res: Response) {
+    const r = await this.calendar.getEngine();
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  @Put('calendar/engine')
+  async setEngine(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.calendar.setEngine(auth, ifMatch, body);
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
   @Put('calendar/reminder-days')
   setReminderDays(@Body() body: unknown) {
     return this.calendar.setReminderDays(body);
