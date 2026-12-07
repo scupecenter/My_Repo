@@ -28,6 +28,8 @@ END $$;
 ALTER FUNCTION public.revoke_sessions_on_disable() OWNER TO pmis_definer;
 REVOKE ALL ON FUNCTION public.revoke_sessions_on_disable() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.revoke_sessions_on_disable() TO pmis_definer;
+-- The trigger runs as pmis_definer: it needs the two columns it stamps, nothing else.
+GRANT UPDATE (revoked_at, revoke_reason) ON public.user_sessions TO pmis_definer;
 
 DROP TRIGGER IF EXISTS z_revoke_sessions_on_disable ON public.users;
 CREATE TRIGGER z_revoke_sessions_on_disable

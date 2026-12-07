@@ -289,9 +289,9 @@ BEGIN
       END IF;
     ELSE
       -- Provisioned accounts wait for an administrator assignment; SCIM never grants access by itself.
-      INSERT INTO public.users (email, display_name, status)
+      INSERT INTO public.users (email, display_name, status, updated_at)
       VALUES (v_mail, left(v_name, 200),
-              CASE WHEN v_active THEN 'pending_assignment'::"UserStatus" ELSE 'disabled'::"UserStatus" END)
+              CASE WHEN v_active THEN 'pending_assignment'::"UserStatus" ELSE 'disabled'::"UserStatus" END, now())
       RETURNING * INTO u;
     END IF;
     INSERT INTO public.scim_identities (external_id, user_id, user_name, email, display_name, active, attrs)
