@@ -6,14 +6,31 @@
 --      A rename keeps the role's OID, so every grant, every object owner and
 --      every RLS policy that names the role keeps working unchanged, and the
 --      login password of pmis_app is carried over to sham_app.
---   2. Re-create the five old names as NOLOGIN roles and grant the old name
---      to the new role (GRANT pmis_app TO sham_app, ...), so a surviving
---      script, monitor or GRANT ... TO pmis_app statement still resolves the
---      name while nothing can log in as the old role, AND so privileges
---      granted to the old name by later migrations flow to the login role
---      (later migrations keep granting EXECUTE ... TO pmis_app, while
---      app_grants.sql grants to sham_app directly). The other direction
---      would strand those later grants on the NOLOGIN alias (audit 1370).
+--   2. Re-create the five old names as NOLOGIN roles. The membership
+--      direction differs by role family, because the two families use the
+--      old name in opposite ways (audit 1370 + audit 1375):
+--      - pmis_app (the login role): grant old -> new (GRANT pmis_app TO
+--        sham_app), so privileges granted to the old name by later
+--        migrations flow to the login role (later migrations keep granting
+--        EXECUTE ... TO pmis_app, while app_grants.sql grants to sham_app
+--        directly). The other direction would strand those later grants on
+--        the NOLOGIN alias (audit 1370).
+--      - the four OWNER roles (definer, migrator, reset_owner,
+--        identity_owner): grant new -> old (GRANT sham_definer TO
+--        pmis_definer, ...), so the alias inherits the privileges
+--        app_grants.sql grants to the new role. Later migrations do
+--        ALTER FUNCTION ... OWNER TO pmis_definer and GRANT ... TO
+--        pmis_definer (335 files on main), so the alias -- the owner the
+--        SECURITY DEFINER admin-door functions run as -- must hold the
+--        rights. The reversed direction would strand the new role's table
+--        privileges on sham_X while the alias could not see the tables
+--        (audit 1375). Role attributes are NOT inherited through
+--        membership, so the two aliases whose originals bypass RLS are
+--        given the attribute directly: ALTER ROLE pmis_definer BYPASSRLS
+--        and ALTER ROLE pmis_identity_owner BYPASSRLS (their originals,
+--        now sham_definer / sham_identity_owner, have BYPASSRLS since
+--        0002). Without it, the admin-door functions owned by the alias
+--        would hit RLS.
 --      The aliases are dropped in a later release, after the deprecation
 --      window.
 --   3. Redefine every function whose stored body (or argument default) still
@@ -67,17 +84,41 @@ BEGIN
   END LOOP;
 END $$;
 
--- Backward-compatible aliases (plan section 5.3): the old names resolve, but
--- nothing can log in as them. The membership is granted old -> new
--- (GRANT pmis_app TO sham_app), so rights granted to the old name flow to
--- the login role; the other direction would strand later grants on the
--- NOLOGIN alias (audit 1370).
+-- Backward-compatible alias for the login role (plan section 5.3, audit
+-- 1370): the old name resolves, but nothing can log in as it. The
+-- membership is granted old -> new (GRANT pmis_app TO sham_app), so rights
+-- granted to the old name flow to the login role; the other direction
+-- would strand later grants on the NOLOGIN alias.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    EXECUTE 'CREATE ROLE pmis_app NOLOGIN';
+    RAISE NOTICE 'ren-sham-roles: created NOLOGIN alias role pmis_app';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    EXECUTE 'GRANT pmis_app TO sham_app';
+  END IF;
+END $$;
+
+-- Backward-compatible aliases for the OWNER roles (audit 1375): the old
+-- names resolve, but nothing can log in as them. The membership is granted
+-- new -> old (GRANT sham_definer TO pmis_definer, ...), so the alias
+-- inherits the privileges app_grants.sql grants to the new role -- and so
+-- later migrations that do ALTER FUNCTION ... OWNER TO pmis_definer /
+-- GRANT ... TO pmis_definer leave the alias holding the rights the
+-- SECURITY DEFINER admin-door functions run with. The reversed direction
+-- would strand the new role's table privileges on sham_X while the alias
+-- (the function owner) could not see the tables.
+-- Role attributes are NOT inherited through membership, so the two aliases
+-- whose originals bypass RLS get the attribute directly: pmis_definer and
+-- pmis_identity_owner are ALTERed BYPASSRLS (their originals, now
+-- sham_definer / sham_identity_owner, have BYPASSRLS since 0002). Without
+-- it, the admin-door functions owned by the alias would hit RLS.
 DO $$
 DECLARE
   pair text[];
 BEGIN
   FOREACH pair SLICE 1 IN ARRAY ARRAY[
-    ARRAY['pmis_app', 'sham_app'],
     ARRAY['pmis_definer', 'sham_definer'],
     ARRAY['pmis_migrator', 'sham_migrator'],
     ARRAY['pmis_reset_owner', 'sham_reset_owner'],
@@ -88,9 +129,17 @@ BEGIN
       RAISE NOTICE 'ren-sham-roles: created NOLOGIN alias role %', pair[1];
     END IF;
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = pair[2]) THEN
-      EXECUTE format('GRANT %I TO %I', pair[1], pair[2]);
+      EXECUTE format('GRANT %I TO %I', pair[2], pair[1]);
     END IF;
   END LOOP;
+  -- BYPASSRLS is a role attribute, not a privilege: membership does not
+  -- carry it, so set it on the aliases directly (idempotent).
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
+    EXECUTE 'ALTER ROLE pmis_definer BYPASSRLS';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_identity_owner') THEN
+    EXECUTE 'ALTER ROLE pmis_identity_owner BYPASSRLS';
+  END IF;
 END $$;
 
 -- Function bodies that hard-code a role name (guard triggers, the admin-path

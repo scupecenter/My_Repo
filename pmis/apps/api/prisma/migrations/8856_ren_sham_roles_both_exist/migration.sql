@@ -27,7 +27,17 @@
 --      to sham_app again.
 --   4. ALTER ROLE pmis_app NOLOGIN leaves the old name as the
 --      backward-compatible alias that 8853 creates on the normal path.
---   5. GRANT pmis_app TO sham_app keeps the membership direction of 8853.
+--   5. GRANT pmis_app TO sham_app keeps the app direction of 8853
+--      (old -> new, so later grants to pmis_app flow to the login role
+--      sham_app; audit 1370). The OWNER roles keep the opposite
+--      direction in 8853 (new -> old; audit 1375); this migration only
+--      repairs the app role.
+--   6. ALTER ROLE pmis_definer / pmis_identity_owner BYPASSRLS: the
+--      OWNER-role aliases need the BYPASSRLS attribute of their originals
+--      (audit 1375; role attributes are not inherited through
+--      membership). 8853 sets this on the normal path; repeat it here so
+--      the both-roles repair state also ends with the attribute set
+--      (idempotent).
 --
 -- No RLS policy in this database names a role (policies are generated with
 -- USING expressions only, no TO role), and no ALTER DEFAULT PRIVILEGES
@@ -141,16 +151,32 @@ BEGIN
   EXECUTE 'DROP OWNED BY pmis_app';
   -- 4. the old name stays only as a NOLOGIN alias.
   EXECUTE 'ALTER ROLE pmis_app NOLOGIN';
-  -- 5. membership direction matches 8853 (old -> new, so later grants to
-  -- pmis_app flow to the login role sham_app). DROP OWNED BY pmis_app
-  -- above revokes grants TO pmis_app only, so this membership (a grant TO
-  -- sham_app) survives it; the re-grant is a safety net.
+  -- 5. membership direction matches 8853's app direction (old -> new,
+  -- so later grants to pmis_app flow to the login role sham_app).
+  -- DROP OWNED BY pmis_app above revokes grants TO pmis_app only, so
+  -- this membership (a grant TO sham_app) survives it; the re-grant is
+  -- a safety net.
   IF NOT EXISTS (SELECT 1 FROM pg_auth_members
                  WHERE roleid = 'pmis_app'::regrole
                    AND member = 'sham_app'::regrole) THEN
     EXECUTE 'GRANT pmis_app TO sham_app';
   END IF;
   RAISE NOTICE 'ren-sham-roles-both-exist: copied pmis_app privileges to sham_app';
+END $$;
+
+-- The OWNER-role aliases need the BYPASSRLS attribute of their originals
+-- (audit 1375; role attributes are not inherited through membership).
+-- 8853 sets this on the normal path; repeat it here so the both-roles
+-- repair state also ends with the attribute set (idempotent). This block
+-- runs even when the app repair above early-returns.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
+    EXECUTE 'ALTER ROLE pmis_definer BYPASSRLS';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_identity_owner') THEN
+    EXECUTE 'ALTER ROLE pmis_identity_owner BYPASSRLS';
+  END IF;
 END $$;
 
 -- The old name must never be a login role again, must own nothing, and
