@@ -10,6 +10,7 @@ import { parse } from '../common/zod';
 import { problems } from '../common/problem';
 import { DbService } from '../db/db.service';
 import { uiPrefsSchema, UiPrefs } from './ui-prefs';
+import { sniff } from '../documents/sniff';
 
 /** The UI designs (owner decision 2026-11-19, migration 0130). `current` is today's look and the default. */
 export const UI_BRANDS = ['current', 'aljeel', 'executive', 'field', 'obsidian', 'sahara'] as const;
@@ -145,6 +146,11 @@ export class UiIdentityService {
   /** PUT /settings/identity/logo (0243): upload the workspace logo; an upload always enables it. */
   async putLogo(auth: AuthContext, ifMatch: string | undefined, file: { mimetype: string; buffer: Buffer } | undefined, reason: unknown): Promise<UiAssetDto> {
     if (!file || !file.buffer?.length) throw problems.validation([{ path: '/file', code: 'required', message: 'Choose an image file.' }]);
+    if (file.buffer.length > UI_LOGO_MAX_BYTES) throw problems.validation([{ path: '/file', code: 'file_too_large', message: 'The logo image is too large.' }]);
+    // The client-sent MIME type is never trusted: the stored type is decided from the bytes (an SVG with
+    // scripts, including entity-encoded ones, is refused by the same check documents use).
+    const sniffed = sniff(file.buffer);
+    if (!sniffed.ok || !['png', 'jpg', 'svg', 'webp'].includes(sniffed.ext)) throw problems.validation([{ path: '/file', code: 'format_not_allowed', message: 'Choose a PNG, JPEG, SVG or WebP image.' }]);
     const r = z.string().trim().min(3).max(1000).safeParse(reason);
     if (!r.success) throw problems.validation([{ path: '/reason', code: 'invalid', message: 'A reason of 3+ characters is required.' }]);
     await this.access.requireAdmin('settings', 'edit');
@@ -152,7 +158,7 @@ export class UiIdentityService {
     const first = (ifMatch === undefined || ifMatch.trim() === '') && !(await this.get()).logo;
     const etag = first ? null : parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
-    return this.asset(Prisma.sql`SELECT admin_put_ui_asset('logo', ${file.mimetype}::text, ${file.buffer}::bytea, ${r.data}::text, ${etag}::int) AS r`);
+    return this.asset(Prisma.sql`SELECT admin_put_ui_asset('logo', ${sniffed.mime}::text, ${file.buffer}::bytea, ${r.data}::text, ${etag}::int) AS r`);
   }
 
   /** PATCH /settings/identity/logo (0243): show or hide the logo (hide never delete). */
