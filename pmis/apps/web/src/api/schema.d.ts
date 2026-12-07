@@ -30503,7 +30503,7 @@ export interface components {
             offset?: number;
         };
         FilterValue: string | number | boolean | components["schemas"]["FilterRelativeDate"];
-        /** @description One condition. `value` is one value, a list (in, not_in), a pair [from, to] (between), a number of days (in_last_days, in_next_days) or absent (empty, not_empty). */
+        /** @description One condition. `value` is one value, a list (in, not_in), a pair [from, to] (between), a number of days (in_last_days, in_next_days) or absent (empty, not_empty, linked, not_linked). */
         FilterCondition: {
             /** @description A key of `GET /saved-views/filter-fields`. */
             field: string;
@@ -30511,9 +30511,9 @@ export interface components {
             value?: components["schemas"]["FilterValue"] | components["schemas"]["FilterValue"][] | null;
         };
         /** @enum {string} */
-        FilterOperator: "is" | "is_not" | "in" | "not_in" | "contains" | "not_contains" | "empty" | "not_empty" | "eq" | "ne" | "lt" | "lte" | "gt" | "gte" | "between" | "before" | "after" | "in_last_days" | "in_next_days";
+        FilterOperator: "is" | "is_not" | "in" | "not_in" | "contains" | "not_contains" | "empty" | "not_empty" | "eq" | "ne" | "lt" | "lte" | "gt" | "gte" | "between" | "before" | "after" | "in_last_days" | "in_next_days" | "linked" | "not_linked";
         /** @enum {string} */
-        FilterFieldType: "text" | "enum" | "number" | "date" | "bool";
+        FilterFieldType: "text" | "enum" | "number" | "date" | "bool" | "link";
         FilterField: {
             /** @description Built-in key, `f:<code>` (register field), `c:<code>` (site custom field), `ms:<STAGE>` (approved milestone date) or, on `site360-<menu>` (0.15.45), `m:<ord>` (a Master column of the menu). */
             key: string;
