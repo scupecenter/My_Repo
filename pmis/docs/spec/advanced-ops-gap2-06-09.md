@@ -63,3 +63,15 @@ repeat root-cause categories. Routes: `POST /incident-investigations`,
 دورية، مقارنة إصدارات المستندات والتخطيط الأحمر مع أختام مراجعين متعددين،
 والتحقيق المنظم في الحوادث مع السبب الجذري وإغلاق الإجراءات التصحيحية
 ومؤشرات السلامة. الكل معطّل افتراضيًا والإشعار الخارجي معطّل.
+
+## B9 UI and read door (migration 8930, stacked on this PR)
+The record side of B9: the incident record drawer carries the investigation
+(open it, method, lead, due date, root cause and category, contributing
+factors, timeline), the CAPA list (add, status, effectiveness check,
+verification) and closure with the refusal rules shown before the button and
+from the server. The incidents register page shows the safety indicators card
+with a date range. Everything renders only while the
+`advanced_ops.incident_investigation` switch is on. `GET
+/incident-investigations/{incident_entity_id}` reads one investigation with
+its CAPA actions (null when none), region-scoped like a register record, with
+the lead and owner display names the panels show.

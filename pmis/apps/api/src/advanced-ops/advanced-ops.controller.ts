@@ -81,4 +81,9 @@ export class AdvancedOpsController {
   indicators(@Query('from') from?: string, @Query('to') to?: string) {
     return this.svc.indicators(from, to);
   }
+
+  @Get('incident-investigations/:incident_entity_id')
+  investigation(@Param('incident_entity_id') incidentEntityId: string) {
+    return this.svc.investigation(incidentEntityId);
+  }
 }
