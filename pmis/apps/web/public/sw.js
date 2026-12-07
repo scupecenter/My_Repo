@@ -8,7 +8,7 @@ const safeUrl = (value) => {
 self.addEventListener('push', (event) => {
   let url = '/inbox';
   try { const d = event.data ? event.data.json() : null; if (d) url = safeUrl(d.url); } catch (_e) { /* fixed notice below */ }
-  event.waitUntil(self.registration.showNotification('GSDN Workspace', { body: 'You have a new notification. / لديك إشعار جديد.', tag: 'gsdn-notification', renotify: true, data: { url }, dir: 'auto' }));
+  event.waitUntil(self.registration.showNotification('PMIS Workspace', { body: 'You have a new notification. / لديك إشعار جديد.', tag: 'gsdn-notification', renotify: true, data: { url }, dir: 'auto' }));
 });
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();

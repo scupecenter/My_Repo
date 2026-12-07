@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GSDN Workspace: prove that the newest pre-update dump restores. Restores it into a scratch database (name starts with drill_), checks that the
+# PMIS Workspace: prove that the newest pre-update dump restores. Restores it into a scratch database (name starts with drill_), checks that the
 # core tables are there and not empty where the live database has rows, drops the scratch database, prints a result block.
 #   sudo bash pmis/tools/install/restore-drill.sh [dump-file]
 # Never touches the live database. For a row-by-row comparison of the live database use infra/backup/drill-logical.sh.

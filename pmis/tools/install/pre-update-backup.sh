@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GSDN Workspace: copy of the database taken by the installer before an update touches it (pg_dump, custom format), kept for rollback.sh.
+# PMIS Workspace: copy of the database taken by the installer before an update touches it (pg_dump, custom format), kept for rollback.sh.
 #   pre-update-backup.sh <database> <port>
 # Writes $BACKUP_DIR/<database>-<UTC time>.dump (owner and privileges kept, so a restore brings the grants back), checks that pg_restore can read it,
 # and keeps the newest KEEP files (default 3). Prints the file name. Run as root; the dump runs as the postgres user.

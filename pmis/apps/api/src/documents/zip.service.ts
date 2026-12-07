@@ -303,7 +303,7 @@ export class ZipService implements OnApplicationBootstrap {
     this.requireOwner(auth, j, 'export');
     if (j.status !== 'done' || !j.storage_key) throw new ProblemException(409, 'invalid_transition', { detail: `The export is ${j.status}.` });
     if (j.expires_at && j.expires_at.getTime() < Date.now()) throw new ProblemException(410, 'export_expired', { detail: 'The export has expired: start it again.' });
-    const name = `GSDN_Documents_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.zip`;
+    const name = `PMIS_Documents_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.zip`;
     await this.db.tx.$executeRaw(Prisma.sql`SELECT doc_audit('document_zip_download', 'document_zip_export', ${j.id}::text, NULL, NULL,
       ${JSON.stringify({ export_id: j.id, download_name: name, file_count: j.file_count, size_bytes: j.size_bytes === null ? null : Number(j.size_bytes) })}::jsonb)`);
     void auth;
