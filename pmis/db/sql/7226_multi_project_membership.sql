@@ -1,5 +1,5 @@
--- 7222_multi_project_membership (contract 0.15.7222): Multi Project membership, picker and switcher preparation.
--- Mirror: db/sql/7222_multi_project_membership.sql (kept byte-identical).
+-- 7226_multi_project_membership (contract 0.15.7226): Multi Project membership, picker and switcher preparation.
+-- Mirror: db/sql/7226_multi_project_membership.sql (kept byte-identical).
 -- Additive and off by default: project_members, full multi_project.config settings, a permission-filtered project
 -- directory for the post-login picker, and an own-default-project door for the switcher. Project isolation in the
 -- signed RLS context is a later slice; this slice changes no existing answer while the setting is off.

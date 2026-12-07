@@ -61,6 +61,6 @@ New table `projects`, new column `sites.project_id`, GRANT SELECT on `projects`,
 admin_save_portfolio, portfolio_rollup) with EXECUTE granted to the application role, the seed and backfill of `PMIS`, the
 setting key `dashboard.portfolio`.
 
-## Multi Project membership slice (7222)
+## Multi Project membership slice (7226)
 
 Membership (`project_members`, forced RLS), full settings (`multi_project.config`, off by default), the permission-filtered directory (`GET /projects`), the post-login picker, the switcher and the own-default door (`PUT /projects/default`) are prepared on this carrier. The default project is PMIS. Signed-context project isolation follows after the link-enforcement carriers merge.

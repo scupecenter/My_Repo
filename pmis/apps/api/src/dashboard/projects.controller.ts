@@ -5,7 +5,7 @@ import { Auth } from "../auth/decorators";
 import { etagHeader } from "../common/etag";
 import { ProjectsService } from "./projects.service";
 
-/** Multi Project picker, switcher and settings (contract 0.15.7222). */
+/** Multi Project picker, switcher and settings (contract 0.15.7226). */
 @Controller()
 export class ProjectsController {
   constructor(private readonly svc: ProjectsService) {}

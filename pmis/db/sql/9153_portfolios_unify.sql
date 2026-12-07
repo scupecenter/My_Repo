@@ -1,7 +1,7 @@
 -- 9153_portfolios_unify (contract 0.15.9153): P-03, the portfolio layer that unifies projects and portfolios.
 -- Mirror: db/sql/9153_portfolios_unify.sql (kept byte-identical).
 --
--- Stacks on #2488 (migration 2640, the projects table and the per-project portfolio_rollup; migration 7222, membership):
+-- Stacks on #2488 (migration 2640, the projects table and the per-project portfolio_rollup; migration 7226, membership):
 --   1. The table `portfolios`: a portfolio groups projects. One project belongs to one portfolio, so the rollup of a portfolio
 --      is unambiguous; a project with no row in `portfolio_projects` is unassigned and rolls up under `unassigned`.
 --   2. The table `portfolio_projects`: portfolio_id x project_id, UNIQUE on project_id.

@@ -330,7 +330,7 @@ model Project {
   @@map("projects")
 }
 
-// Multi Project (7222): membership drives the post-login picker and the switcher. One default per user.
+// Multi Project (7226): membership drives the post-login picker and the switcher. One default per user.
 model ProjectMember {
   project_id String   @db.Uuid
   user_id    String   @db.Uuid

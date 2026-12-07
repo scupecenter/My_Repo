@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
 
-/** Multi Project (contract 0.15.7222): picker directory, switcher default and full settings. */
+/** Multi Project (contract 0.15.7226): picker directory, switcher default and full settings. */
 export interface MultiProjectSettings {
   enabled: boolean;
   picker_after_login: boolean;

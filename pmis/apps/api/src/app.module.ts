@@ -402,7 +402,7 @@ GuestAccessController,
       KnowledgeController, // 0.15.8603 (own line)
       ProgressRagController, // 0.15.432 (own line)
       PortfolioController, // 0.15.2003 (N-133, own line)
-      ProjectsController, // 0.15.7222 (Multi Project, own line)
+      ProjectsController, // 0.15.7226 (Multi Project, own line)
       RagThresholdsController, // 0.15.2860 (own line)
       ChangeLogController, // 0.15.433 (own line)
       OutboundController, // 0.15.475 (own line)
