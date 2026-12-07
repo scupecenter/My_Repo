@@ -301,7 +301,7 @@ The copy is a pg_dump file encrypted with a passphrase file, sent to one Drive f
 Run it after the nightly backup, for example with a timer unit that starts after `gsdn-pmis-db-backup.service`, as postgres: `sudo -u postgres bash infra/backup/db-drive-upload.sh`.
 With the setting off it prints "off" and does nothing. With it on, it stops at the first failed step and uploads nothing after it: the repository check, a successful
 backup in the System Log inside the window, the private-folder check, the encrypted file read back, then the upload with a size and checksum comparison.
-Older copies beyond the keep count are removed only after a good upload and only the script's own files (marked on upload).
+Older copies beyond the keep count are moved to the Drive bin (reversible, never deleted for good) only after a good upload, and only the script's own files (marked on upload). Empty the bin yourself when you want the space back.
 Each run writes one job row (Logs > Job runs, `db_drive_upload`) and one System Log row (source `backup_drive`). That row is not a backup row: the data reset still needs a real backup.
 
 Key custody: the passphrase file is needed to read a copy. Keep a sealed copy of it away from the server and from the Drive folder (8.4). A copy without its passphrase cannot be opened.

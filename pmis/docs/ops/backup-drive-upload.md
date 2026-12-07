@@ -19,7 +19,7 @@ Migration 8860 (mirror `db/sql/8860_backup_drive_values.sql`, contract 0.15.8860
 4. The copy is encrypted and read back (listed with pg_restore) before it leaves the server.
 5. After the upload, the size and the checksum of the stored file equal the local file.
 
-Older copies are removed only after step 5, and only files the script marked itself. Each run records one job row and one System Log row (source `backup_drive`); that row never counts as a backup for the data reset.
+Older copies are moved to the Drive bin (reversible, never deleted for good) only after step 5, and only files the script marked itself. Each run records one job row and one System Log row (source `backup_drive`); that row never counts as a backup for the data reset.
 
 ## Applies / does not apply
 

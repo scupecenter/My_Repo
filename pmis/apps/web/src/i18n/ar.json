@@ -11657,7 +11657,7 @@
     "key_backup_drive_upload_enabled": "إرسال نسخة النسخ الاحتياطي إلى Drive",
     "hint_backup_drive_upload_enabled": "متوقف افتراضياً. المجلد والمفتاح يُضبطان على الخادم، ومع الإيقاف لا يفعل السكربت شيئاً.",
     "key_backup_drive_keep_copies": "عدد النسخ المحفوظة في المجلد",
-    "hint_backup_drive_keep_copies": "من {{min}} إلى {{max}}. الافتراضي {{def}}. تُحذف النسخ الأقدم بعد رفع ناجح.",
+    "hint_backup_drive_keep_copies": "من {{min}} إلى {{max}}. الافتراضي {{def}}. تُنقل النسخ الأقدم إلى سلة Drive بعد رفع ناجح.",
     "group_timing": "المدد",
     "group_timing_note": "أرقام كان النظام يستخدمها أصلاً. القيمة السارية سابقاً هي الافتراضية، فلا يتغير شيء حتى تحفظ.",
     "key_invitations_expiry_hours": "صلاحية رابط الدعوة (ساعات)",

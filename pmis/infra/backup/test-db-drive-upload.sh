@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # GSDN Workspace: test of db-drive-upload.sh with stand-ins (no database, no network, no Drive). Run: bash infra/backup/test-db-drive-upload.sh
 # Cases: (1) setting off: nothing happens; (2) on, configuration missing: exit 2; (3) on, backup check fails: exit 1 and no request reaches Drive;
-# (4) on, folder shared with anyone: exit 1 and no upload; (5) on, all good: encrypted file uploaded, size and checksum match, copies beyond the keep count removed.
+# (4) on, folder shared with anyone: exit 1 and no upload; (5) on, all good: encrypted file uploaded, size and checksum match, copies beyond the keep count moved to the Drive bin (never deleted for good).
 set -euo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 T=$(mktemp -d); trap 'kill "${SRV:-0}" 2>/dev/null || true; rm -rf "$T"' EXIT
@@ -64,8 +64,8 @@ class H(BaseHTTPRequestHandler):
         if "q=" in self.path: return self.send(200, {"files": [{"id": "newid"}] + [{"id": i} for i in state["files"]]})
         perms = [{"type": "anyone", "role": "reader"}] if state["shared"] else [{"type": "user", "role": "writer"}]
         self.send(200, {"id": "folder", "mimeType": "application/vnd.google-apps.folder", "trashed": False, "permissions": perms})
-    def do_DELETE(self):
-        log.write("DELETE " + self.path.split("?")[0] + "\n"); log.flush(); self.send(200, {})
+    def do_PATCH(self):
+        n = int(self.headers.get("Content-Length", 0)); body = self.rfile.read(n).decode(); log.write("PATCH " + self.path.split("?")[0] + " " + body + "\n"); log.flush(); self.send(200, {})
 srv = HTTPServer(("127.0.0.1", 0), H)
 open(sys.argv[3], "w").write(str(srv.server_port)); srv.serve_forever()
 PY
@@ -95,7 +95,8 @@ kill "$SRV"; wait "$SRV" 2>/dev/null || true
 start_server private
 rc=$(T_ENABLED=true run); [[ $rc == 0 ]] || { cat "$T/out"; fail "case 5 exit $rc"; }
 grep -q "^PUT upload" "$T/req" || fail "case 5 no upload"
-[[ $(grep -c '^DELETE' "$T/req") == 2 ]] || fail "case 5 expected 2 removed (keep 2 of 4), got $(grep -c '^DELETE' "$T/req")"
+[[ $(grep -c '^PATCH .*"trashed": true' "$T/req") == 2 ]] || fail "case 5 expected 2 moved to the bin (keep 2 of 4), got $(grep -c '^PATCH' "$T/req")"
+grep -q '^DELETE' "$T/req" && fail "case 5 deleted a copy for good"
 grep -q "drive_upload_ok" "$LOG" || fail "case 5 no ok row"
 ls "$T/work"/pmis-db-*.enc >/dev/null 2>&1 && fail "case 5 left the encrypted file behind"
 echo "test-db-drive-upload: 5 cases passed"

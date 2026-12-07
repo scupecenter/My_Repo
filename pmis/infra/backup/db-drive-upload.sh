@@ -10,7 +10,7 @@
 #   4. the Drive folder is checked: it is a folder, not in the bin, and not shared with anyone or a whole domain;
 #   5. a logical copy is taken and encrypted with the key file, and the encrypted file is read back and listed (a copy that cannot be read is not sent);
 #   6. the file is uploaded and its size and checksum are compared with the local file;
-#   7. only then older copies beyond backup.drive_keep_copies (default 7) are removed, from this script's own files in that folder only;
+#   7. only then older copies beyond backup.drive_keep_copies (default 7) are moved to the Drive bin (reversible, never deleted for good), from this script's own files in that folder only;
 #   8. one System Log row (source backup_drive) and one job_runs row (name db_drive_upload) record the result. The row is never of the kind that the
 #      data reset accepts as a backup, so a copy sent to Drive never stands in for a real backup.
 #
@@ -153,7 +153,7 @@ LIST=$(curl -fsS "${auth[@]}" -G "$DRIVE_API/drive/v3/files" --data-urlencode "q
   --data-urlencode "orderBy=createdTime desc" --data-urlencode "fields=files(id)" --data-urlencode "pageSize=200" --data-urlencode "supportsAllDrives=true" --data-urlencode "includeItemsFromAllDrives=true") \
   || fail "uploaded, but the list of older copies could not be read"
 for id in $(printf '%s' "$LIST" | python3 -c 'import json,sys; [print(f["id"]) for f in json.load(sys.stdin)["files"][int(sys.argv[1]):]]' "$KEEP"); do
-  curl -fsS "${auth[@]}" -X DELETE "$DRIVE_API/drive/v3/files/$id?supportsAllDrives=true" >/dev/null || fail "uploaded, but an older copy could not be removed"
+  curl -fsS "${auth[@]}" -X PATCH -H "Content-Type: application/json" -d '{"trashed": true}' "$DRIVE_API/drive/v3/files/$id?supportsAllDrives=true" >/dev/null || fail "uploaded, but an older copy could not be moved to the bin"
   REMOVED=$((REMOVED + 1))
 done
 
@@ -161,4 +161,4 @@ STEP=done
 CTX="{\"script\":\"db-drive-upload\",\"event\":\"drive_upload_ok\",\"name\":\"$NAME\",\"bytes\":$SIZE,\"sha256\":\"$SHA\",\"kept\":$KEEP,\"removed\":$REMOVED}"
 log_row info "Backup copy sent to Drive ($NAME)" "$CTX"
 db_job_finish "$RUN_ID" ok "" "" "$CTX"
-echo "db-drive-upload: $NAME sent ($SIZE bytes, sha256 $SHA); older copies removed: $REMOVED; kept: $KEEP"
+echo "db-drive-upload: $NAME sent ($SIZE bytes, sha256 $SHA); older copies moved to the bin: $REMOVED; kept: $KEEP"
