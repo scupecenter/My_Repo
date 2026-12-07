@@ -18,7 +18,7 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, p
 DECLARE pid uuid;
 BEGIN
   -- order independent: the tables come with 9120; before it nothing matches
-  IF to_regclass('public.approval_quorum_policies') IS NULL OR to_regproc('public.advanced_ops_enabled(text)') IS NULL THEN
+  IF to_regclass('public.approval_quorum_policies') IS NULL OR to_regprocedure('public.advanced_ops_enabled(text)') IS NULL THEN
     RETURN NULL; END IF;
   IF NOT public.advanced_ops_enabled('approval_quorum') THEN RETURN NULL; END IF;
   SELECT p.id INTO pid

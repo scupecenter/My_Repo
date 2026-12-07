@@ -46,6 +46,8 @@ describe('approval quorum decides the approve level of a task', () => {
       const a1 = await actor(app, db, { level: 'approve' });
       const a2 = await actor(app, db, { level: 'approve' });
       const site = await makeSite(db, REGION, { prefix: PREFIX });
+      const site2 = await makeSite(db, REGION, { prefix: PREFIX });
+      const site3 = await makeSite(db, REGION, { prefix: PREFIX });
       await setCell(db, 'A1', REGION, 'approve', { user: [a1.user.id, a2.user.id] });
       const pol = await adminApi.call('post', '/approval-quorum/policies', {
         area: 'workflow_task', register_key: 'A1', name_en: 'Quorum hook test', name_ar: 'اختبار نصاب',
@@ -71,7 +73,7 @@ describe('approval quorum decides the approve level of a task', () => {
       expect(await votes(t1, 'approve')).toBe(2);
 
       // reject: one reject keeps the task, the second returns it
-      const t2 = await makeTask(db, site, 'A1', 'in_approval', { level: 2, levels: 2 });
+      const t2 = await makeTask(db, site2, 'A1', 'in_approval', { level: 2, levels: 2 });
       await db.query('UPDATE task_instances SET values = $2::jsonb WHERE id = $1', [t2, JSON.stringify({ q_amt: 900000 })]);
       expect((await act(a1, t2, 'reject', await ver(a1, t2), { note: 'first reject' })).status).toBe(200);
       expect(await state(t2)).toBe('in_approval');
@@ -80,7 +82,7 @@ describe('approval quorum decides the approve level of a task', () => {
       expect(await votes(t2, 'reject')).toBe(2);
 
       // a task outside the value band: one approver, as before
-      const t3 = await makeTask(db, site, 'A1', 'in_approval', { level: 2, levels: 2 });
+      const t3 = await makeTask(db, site3, 'A1', 'in_approval', { level: 2, levels: 2 });
       await db.query('UPDATE task_instances SET values = $2::jsonb WHERE id = $1', [t3, JSON.stringify({ q_amt: 10 })]);
       expect((await act(a1, t3, 'approve', await ver(a1, t3))).status).toBe(200);
       expect(await state(t3)).toBe('approved');
