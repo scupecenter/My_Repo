@@ -179,7 +179,7 @@ LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, public, pg_temp AS $$
   UNION ALL
   SELECT t, 'log', NULL::text, '''{}''::text[]' FROM unnest(ARRAY[
     'audit_log', 'audit_log_chain', 'audit_field_changes', 'security_log', 'security_log_chain', 'log_chain_heads', 'log_integrity_runs', 'system_log',
-    'security_alerts', 'security_alert_state', 'job_runs', 'deployments', 'mail_outbox', 'status_transitions', 'status_updates',
+    'security_alerts', 'security_alert_state', 'job_runs', 'deployments', 'mail_outbox', 'mail_attachments', 'status_transitions', 'status_updates',
     'data_reset_requests', 'data_reset_request_files'
   ]) t
   UNION ALL
