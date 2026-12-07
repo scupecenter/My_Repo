@@ -7,6 +7,7 @@ info:
     - 0.15.8603 (2026-12-06, FT2-16): the knowledge base (migration 8603, mirror `db/sql/8603_knowledge_values.sql`). Additive, read only, no table: the Lessons Learned register read as a library. `GET /knowledge/lessons?q=&category=&site_id=&offset=&limit=` answers the lessons (title, category, what happened, the lesson, recommendation, where applied, site, link to the record) with a count per category. Needs `view` on the module `lessons_learned` and shows only its regions (plus global records). New System values group `knowledge` (`page_size` 5 to 50, `only_approved`). No grant, role or permission change.
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
     - 0.15.4819 (2026-12-03): U-09 first slice and fold step 1 (migrations 4814 and 4819, mirrors `db/sql/4814_locks_one_view.sql`, `db/sql/4819_register_locks_mirror.sql`). Additive, database only: view `locks_open`, functions `lock_set`, `lock_parity`, kind `register_record` in `entity_locks`. No route or key.
+    - 0.15.4256 (2026-12-05): FT-10, @mentions and file attachments in Connect Chat (migration 4256, mirror `db/sql/4256_chat_mentions_attachments.sql`; plan `docs/plans/2026-12-05-ft10-chat-mentions-attachments.md`). Additive. A message carries `mention_user_ids` (at most 20) and `attachment_ids` (at most 10) on start and reply: `@1234` employee-ID tokens in the body plus explicit ids resolve through the comment mention machinery to the thread's participants only, are stored on the message row, and notify each mentioned participant with the existing kind `mention` and a link to the thread. Files upload first (`POST /messages/attachments` staged, or `POST /messages/threads/{thread_id}/attachments` for a thread) through the object store — clamd scan before storing, magic-bytes sniff, 25 MB per file — and are linked to the message atomically inside `msg_start` / `msg_reply`; `GET /messages/threads/{thread_id}/attachments/{attachment_id}` downloads a linked file for participants. Messages stay append-only; the old `msg_start` / `msg_reply` signatures stay as wrappers. Voice notes are NOT built here: open PR #2003 already covers them. New table `message_attachments` (participant-only RLS).
     - 0.15.6204 (2026-12-05, AT-01): the weekly status draft carries the ids its links need (no migration). Additive. `SiteWeeklyDraftIssue.register_entity_id` and `SiteWeeklyDraftStopped.task_id`; the Site page draft shows the milestone, progress, open issues and the stopped-at task as links above the editable text. Still read only; nothing is stored or sent. No grant, role or permission change.
     - 0.15.2785 (2026-12-03, SETTINGS-GAP A): the System values screen (migration 2785, mirror `db/sql/2785_system_values_timing.sql`). Additive. `GET`/`PUT /settings/system-values/{group}` edit keys of the settings table that the database already read and no screen edited. Group `timing`: `invitations.expiry_hours` (1 to 720), `drafts.retention_days` (1 to 365), `dashboard.snapshot_catchup_days` (1 to 31), `mail.retry_minutes` (1 to 10 steps of 1 to 1440 minutes). Same limits the readers clamp to. `admin.settings` (read: view; write: edit for all regions), reason, If-Match, audit `system_values_update`. Functions `system_values_catalogue`, `system_values_json`, `admin_save_system_values`. No table, permission key or role.
     - 0.15.1379 (2026-12-01): DB-M Flow metrics and Settings configuration; recorded facts, working-day durations, no default-style change.
@@ -1787,6 +1788,30 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/MessageContacts' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /messages/attachments:
+    post:
+      tags: [messages]
+      operationId: uploadStagedChatAttachment
+      summary: Stage a file for the first message of a thread not yet started
+      description: Multipart `file` (25 MB at most; the magic-bytes sniff refuses executables, scripts, archives, macros and unknown types — and it knows no audio format, so a voice file cannot arrive here; voice notes are open PR #2003). The bytes go through the object store, which scans with clamd before storing. The file is linked when the thread starts with `attachment_ids`; until then it is visible to nobody.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '201':
+          description: Staged.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageAttachment' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /messages/threads:
     get:
       tags: [messages]
@@ -1828,7 +1853,8 @@ paths:
                 to_user_id: { type: string, format: uuid }
                 subject: { type: string, minLength: 1, maxLength: 200 }
                 body: { type: string, minLength: 1, maxLength: 5000 }
-                attachment_ids: { type: array, maxItems: 10, items: { type: string, format: uuid }, description: '0.15.8056: pending uploads of the sender, claimed by this message (open messaging only).' }
+                mention_user_ids: { type: array, maxItems: 20, description: 'Explicit mentions; `@1234` tokens in the body resolve the same way. Only the thread participants are kept.', items: { type: string, format: uuid } }
+                attachment_ids: { type: array, maxItems: 10, description: 'Files staged by POST /messages/attachments, linked to the first message.', items: { type: string, format: uuid } }
                 links: { type: array, maxItems: 10, items: { $ref: '#/components/schemas/MessageLinkInput' }, description: '0.15.8056: record chips (open messaging only).' }
       responses:
         '201':
@@ -1873,7 +1899,8 @@ paths:
               required: [body]
               properties:
                 body: { type: string, minLength: 1, maxLength: 5000 }
-                attachment_ids: { type: array, maxItems: 10, items: { type: string, format: uuid }, description: '0.15.8056: pending uploads of the sender, claimed by this message (open messaging only).' }
+                mention_user_ids: { type: array, maxItems: 20, description: 'Explicit mentions; `@1234` tokens in the body resolve the same way. Only the thread participants are kept.', items: { type: string, format: uuid } }
+                attachment_ids: { type: array, maxItems: 10, description: 'Files uploaded by POST .../attachments, linked to this reply.', items: { type: string, format: uuid } }
                 links: { type: array, maxItems: 10, items: { $ref: '#/components/schemas/MessageLinkInput' }, description: '0.15.8056: record chips (open messaging only).' }
       responses:
         '201':
@@ -1894,6 +1921,50 @@ paths:
       x-db-path: msg_mark_read
       responses:
         '204': { description: 'Marked.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /messages/threads/{thread_id}/attachments:
+    parameters:
+      - { name: thread_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [messages]
+      operationId: uploadChatAttachment
+      summary: Upload a file for this thread
+      description: Multipart `file` (25 MB at most; same sniff and clamd scan as the staged upload). The file is linked when the next message sends with `attachment_ids`.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '201':
+          description: Uploaded.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageAttachment' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /messages/threads/{thread_id}/attachments/{attachment_id}:
+    parameters:
+      - { name: thread_id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: attachment_id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [messages]
+      operationId: downloadChatAttachment
+      summary: Download a linked attachment of this thread
+      description: Participants only; a staged (unlinked) file is not downloadable.
+      responses:
+        '200':
+          description: The file.
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
 
@@ -31040,6 +31111,7 @@ components:
         attachments: { type: array, items: { $ref: '#/components/schemas/MessageAttachment' }, description: '0.15.8056.' }
         links: { type: array, items: { $ref: '#/components/schemas/MessageLink' }, description: '0.15.8056.' }
         read_by: { type: array, items: { $ref: '#/components/schemas/MessageRead' }, description: '0.15.8056; only when the show_read_state option is on.' }
+        mentions: { type: array, description: 'The participants this message mentions, as user refs.', items: { $ref: '#/components/schemas/UserRef' } }
     MessagingFeatures:
       type: object
       additionalProperties: false

@@ -865,6 +865,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/messages/attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stage a file for the first message of a thread not yet started
+         * @description Multipart `file` (25 MB at most; the magic-bytes sniff refuses executables, scripts, archives, macros and unknown types — and it knows no audio format, so a voice file cannot arrive here; voice notes are open PR
+         */
+        post: operations["uploadStagedChatAttachment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/messages/threads": {
         parameters: {
             query?: never;
@@ -1112,6 +1132,51 @@ export interface paths {
          * @description 0.15.8056. A System Admin or an all-regions delegate of `admin.settings`; step-up, a reason, If-Match; audited `messaging_features_update`. The body merges: only the sent keys change.
          */
         put: operations["setMessagingFeaturesSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/threads/{thread_id}/attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload a file for this thread
+         * @description Multipart `file` (25 MB at most; same sniff and clamd scan as the staged upload). The file is linked when the next message sends with `attachment_ids`.
+         */
+        post: operations["uploadChatAttachment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/threads/{thread_id}/attachments/{attachment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+                attachment_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Download a linked attachment of this thread
+         * @description Participants only; a staged (unlinked) file is not downloadable.
+         */
+        get: operations["downloadChatAttachment"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -21661,6 +21726,8 @@ export interface components {
             links?: components["schemas"]["MessageLink"][];
             /** @description 0.15.8056; only when the show_read_state option is on. */
             read_by?: components["schemas"]["MessageRead"][];
+            /** @description The participants this message mentions, as user refs. */
+            mentions?: components["schemas"]["UserRef"][];
         };
         /** @description 0.15.8056. Every key optional in a write (merged); all present in a read. */
         MessagingFeatures: {
@@ -33974,6 +34041,36 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
+    uploadStagedChatAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Staged. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageAttachment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     listMessageThreads: {
         parameters: {
             query?: {
@@ -34018,7 +34115,9 @@ export interface operations {
                     to_user_id: string;
                     subject: string;
                     body: string;
-                    /** @description 0.15.8056: pending uploads of the sender, claimed by this message (open messaging only). */
+                    /** @description Explicit mentions; `@1234` tokens in the body resolve the same way. Only the thread participants are kept. */
+                    mention_user_ids?: string[];
+                    /** @description Files staged by POST /messages/attachments, linked to the first message. */
                     attachment_ids?: string[];
                     /** @description 0.15.8056: record chips (open messaging only). */
                     links?: components["schemas"]["MessageLinkInput"][];
@@ -34077,7 +34176,9 @@ export interface operations {
             content: {
                 "application/json": {
                     body: string;
-                    /** @description 0.15.8056: pending uploads of the sender, claimed by this message (open messaging only). */
+                    /** @description Explicit mentions; `@1234` tokens in the body resolve the same way. Only the thread participants are kept. */
+                    mention_user_ids?: string[];
+                    /** @description Files uploaded by POST .../attachments, linked to this reply. */
                     attachment_ids?: string[];
                     /** @description 0.15.8056: record chips (open messaging only). */
                     links?: components["schemas"]["MessageLinkInput"][];
@@ -34381,6 +34482,64 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    uploadChatAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Uploaded. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageAttachment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    downloadChatAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+                attachment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
     listAnnouncements: {

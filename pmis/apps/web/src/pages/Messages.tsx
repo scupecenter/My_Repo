@@ -17,7 +17,7 @@ import { PeoplePicker } from '@/components/PeoplePicker';
 import { SavedViews } from '@/components/SavedViews';
 import { PersonTag } from '@/components/PersonTag';
 import { fmtDateTime, fmtTime } from '@/lib/time';
-import { applyMention, dedupeTargets, matchMentions, mentionQuery, splitMentions, type MentionTarget } from '@/lib/mentions';
+import { insertMention, mentionQuery, splitMentions } from '@/lib/x';
 
 const SUBJECT_MAX = 200, BODY_MAX = 5000;
 
@@ -172,55 +172,22 @@ function VoiceRecorder({ onRecorded, testid, allowed, disabled }: { onRecorded: 
   );
 }
 
-/** CON-1: a textarea that suggests people after "@"; picking one writes "@Name " into the text. Escape closes the list. */
-function MentionTextarea({ value, onChange, targets, testid, id, placeholder, maxLength, className, onKeyDown }: {
-  value: string; onChange: (v: string) => void; targets: MentionTarget[]; testid: string;
-  id?: string; placeholder?: string; maxLength?: number; className?: string; onKeyDown?: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void;
-}) {
-  const { t } = useTranslation();
-  const ref = useRef<HTMLTextAreaElement>(null);
-  const [caret, setCaret] = useState(0);
-  const [closed, setClosed] = useState(false);
-  const q = mentionQuery(value, caret);
-  const hits = q && !closed ? matchMentions(targets, q.query) : [];
-  const pick = (name: string) => {
-    const next = applyMention(value, caret, name);
-    if (!next) return;
-    onChange(next.value);
-    setCaret(next.caret);
-    requestAnimationFrame(() => { ref.current?.focus(); ref.current?.setSelectionRange(next.caret, next.caret); });
-  };
+/** FT-10 (from #3088, the mentions source of truth): the `@` suggestion for the one other person of a 1:1 thread (or the chosen recipient). The server resolves the @1234 tokens at send. */
+function MentionSuggest({ text, other, onPick }: { text: string; other: { id: string; display_name: string; employee_id: string | null } | undefined; onPick: (next: string) => void }) {
+  const q = mentionQuery(text);
+  if (q === null || !other?.employee_id || !other.employee_id.startsWith(q)) return null;
   return (
-    <div className="relative">
-      <textarea ref={ref} id={id} data-testid={testid} className={className} maxLength={maxLength} placeholder={placeholder} value={value}
-        onChange={(e) => { onChange(e.target.value); setCaret(e.target.selectionStart ?? e.target.value.length); setClosed(false); }}
-        onSelect={(e) => setCaret(e.currentTarget.selectionStart ?? 0)}
-        onKeyDown={(e) => { if (e.key === 'Escape' && hits.length > 0) { e.preventDefault(); e.stopPropagation(); setClosed(true); return; } onKeyDown?.(e); }} />
-      {hits.length > 0 && (
-        <ul className="card absolute z-10 mt-1 max-h-48 w-full overflow-y-auto" data-testid={`${testid}-mentions`} aria-label={t('messages.mentions')}>
-          {hits.map((h) => (
-            <li key={h.id}>
-              <button type="button" className="block w-full border-b border-line p-2 text-start text-sm hover:bg-hover" data-testid={`${testid}-mention-${h.employee_id ?? h.id}`}
-                onMouseDown={(e) => { e.preventDefault(); pick(h.display_name); }}>
-                <span dir="auto">{h.display_name}</span> <IdChip id={h.employee_id} />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+    <button type="button" className="btn px-2 py-1 text-xs" data-testid="mention-suggest" onClick={() => onPick(insertMention(text, other.employee_id!))}>
+      {other.display_name} (@{other.employee_id})
+    </button>
   );
 }
 
-/** CON-1: the body with the @-mentions of known people as chips; still plain text, nothing rendered as HTML. */
-function MentionBody({ body, targets, testid }: { body: string; targets: MentionTarget[]; testid: string }) {
-  const segs = splitMentions(body, targets);
-  if (!segs.some((s) => s.target)) return <div className="whitespace-pre-wrap break-words" dir="auto" data-testid={testid}>{body}</div>;
+/** FT-10: the body with @1234 mention tokens as chips; still plain text, nothing rendered as HTML. */
+function MentionBody({ body, testid }: { body: string; testid: string }) {
   return (
     <div className="whitespace-pre-wrap break-words" dir="auto" data-testid={testid}>
-      {segs.map((s, i) => s.target
-        ? <span key={i} className="chip bg-openBg text-openInk" dir="auto" data-testid={`${testid}-mention-${s.target.employee_id ?? s.target.id}`}>{s.text}</span>
-        : <span key={i}>{s.text}</span>)}
+      {splitMentions(body).map((p, i) => (p.token ? <span key={i} className="chip mono mx-0.5 bg-openBg text-openInk" data-testid="mention-token">{p.text}</span> : <span key={i}>{p.text}</span>))}
     </div>
   );
 }
@@ -313,8 +280,8 @@ function ForwardDialog({ messageId, onClose, onDone }: { messageId: string; onCl
   );
 }
 
-function Bubble({ m, testid, label, meId, threadId, features, onForwarded, seenAt, targets }: {
-  m: MessageItem; testid: string; label?: string; meId: string; threadId: string; features?: MessagingFeaturesState; onForwarded: (id: string) => void; seenAt?: string; targets: MentionTarget[];
+function Bubble({ m, testid, label, meId, threadId, features, onForwarded, seenAt }: {
+  m: MessageItem; testid: string; label?: string; meId: string; threadId: string; features?: MessagingFeaturesState; onForwarded: (id: string) => void; seenAt?: string;
 }) {
   const { t, i18n } = useTranslation();
   const edit = useEditMessage(threadId);
@@ -356,7 +323,7 @@ function Bubble({ m, testid, label, meId, threadId, features, onForwarded, seenA
           </div>
         </div>
       ) : (
-        <MentionBody body={m.body} targets={targets} testid={`${testid}-body`} />
+        <MentionBody body={m.body} testid={`${testid}-body`} />
       )}
       {err && <p role="alert" className="mt-1 text-sm text-lateInk" data-testid={`${testid}-error`}>{errText(err, t)}</p>}
       {!m.deleted && <AttachmentChips atts={m.attachments ?? []} testid={testid} />}
@@ -378,7 +345,6 @@ function Bubble({ m, testid, label, meId, threadId, features, onForwarded, seenA
 function ThreadView({ id, features }: { id: string; features?: MessagingFeaturesState }) {
   const { t } = useTranslation();
   const me = useMe(true);
-  const contacts = useMessageContacts();
   const nav = useNavigate();
   const q = useThread(id);
   const read = useMarkRead();
@@ -393,10 +359,8 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
   const th: MessageThread | undefined = q.data;
   if (!th) return <p className="p-6 text-mute">{t('common.loading')}</p>;
   const replies = [...th.replies].sort((a, b) => b.created_at.localeCompare(a.created_at)); // newest first, whatever the order of arrival
-  // CON-1: mention suggestions come from my messaging contacts plus this thread's participants.
-  const cc = contacts.data;
-  const targets = dedupeTargets([...(cc?.manager ? [cc.manager] : []), ...(cc?.reports ?? []), ...th.participants]);
   const author = { id: me.data?.user.id ?? '', display_name: me.data?.user.display_name ?? '', employee_id: me.data?.user.employee_id ?? null };
+  const other = th.participants.find((p) => p.id !== author.id);
   const open = features?.enabled === true;
   const send = () => {
     const text = body.trim();
@@ -404,7 +368,8 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
     const ex: MessageExtras = open ? { attachment_ids: extras.files.map((f) => f.id), links: extras.links } : {};
     setBody('');
     setExtras({ files: [], links: [] });
-    reply.mutate({ body: text, author, ...ex }, { onError: () => setBody(text) }); // the text comes back with the error
+    const mention_user_ids = undefined; // the server resolves @1234 tokens in the text; explicit ids are for other clients
+    reply.mutate({ body: text, author, mention_user_ids, ...ex }, { onError: () => setBody(text) }); // the text comes back with the error
   };
   // M1: the read state of a 1:1 thread - "seen" under my newest message.
   const myLast = [th.original, ...th.replies].filter((m) => m.author.id === author.id).sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
@@ -417,11 +382,13 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
         <h2 className="text-xl font-bold" dir="auto" data-testid="thread-title">{th.subject}</h2>
         <p className="flex flex-wrap items-center gap-1 text-sm text-mute">{t('messages.between')} {th.participants.map((p, i) => <span key={p.id}>{i > 0 && <span className="me-1">·</span>}<PersonTag name={p.display_name} employeeId={p.employee_id} /></span>)}</p>
       </div>
-      <Bubble m={th.original} testid="msg-original" label={t('messages.original')} meId={author.id} threadId={id} features={features} onForwarded={(tid) => nav(`/connect/chat/${tid}`)}  seenAt={myLast?.id === th.original.id ? seenAt : undefined} targets={targets} />
+      <Bubble m={th.original} testid="msg-original" label={t('messages.original')} meId={author.id} threadId={id} features={features} onForwarded={(tid) => nav(`/connect/chat/${tid}`)}  seenAt={myLast?.id === th.original.id ? seenAt : undefined} />
       <div className="card p-3" data-testid="reply-box">
         <label htmlFor="reply-body" className="text-sm font-semibold">{t('messages.reply')}</label>
-        <MentionTextarea id="reply-body" testid="reply-body" className="input mt-1 min-h-20" maxLength={BODY_MAX} placeholder={t('messages.reply_placeholder')} value={body} onChange={setBody} targets={targets}
+        <textarea id="reply-body" data-testid="reply-body" className="input mt-1 min-h-20" maxLength={BODY_MAX} placeholder={t('messages.reply_placeholder')} value={body} onChange={(e) => setBody(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } }} />
+        <p className="mt-1 text-xs text-mute" data-testid="reply-mention-hint">{t('messages.mention_hint')}</p>
+        <MentionSuggest text={body} other={other} onPick={setBody} />
         {open && <ComposerExtras extras={extras} setExtras={setExtras} testid="reply" features={features} />}
         {reply.isError && <p role="alert" data-testid="reply-error" className="mt-1 text-lateInk">{errText(reply.error, t)}</p>}
         <div className="mt-2 flex justify-end"><button className="btn btn-accent" data-testid="reply-send" disabled={!body.trim() || reply.isPending} onClick={send}><Send size={14} className="rtl:-scale-x-100" />{t('messages.send')}</button></div>
@@ -429,7 +396,7 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
       <section aria-label={t('messages.replies')} data-testid="reply-list" className="space-y-2">
         <h3 className="text-sm font-semibold text-mute">{t('messages.replies_newest', { count: replies.length })}</h3>
         {replies.length === 0 && <p className="text-sm text-mute" data-testid="replies-empty">{t('messages.no_replies')}</p>}
-        {replies.map((r) => <Bubble key={r.id} m={r} testid={`reply-${r.id}`} meId={author.id} threadId={id} features={features} onForwarded={(tid) => nav(`/connect/chat/${tid}`)} seenAt={myLast?.id === r.id ? seenAt : undefined} targets={targets} />)}
+        {replies.map((r) => <Bubble key={r.id} m={r} testid={`reply-${r.id}`} meId={author.id} threadId={id} features={features} onForwarded={(tid) => nav(`/connect/chat/${tid}`)} seenAt={myLast?.id === r.id ? seenAt : undefined} />)}
       </section>
     </div>
   );
@@ -459,7 +426,7 @@ export function NewMessageDialog({ onClose }: { onClose: () => void }) {
       error={start.isError ? errText(start.error, t) : null}
       onSubmit={() => {
         const ex: MessageExtras = open ? { attachment_ids: extras.files.map((f) => f.id), links: extras.links } : {};
-        start.mutate({ to_user_id: target!, subject: subject.trim(), body, ...ex }, { onSuccess: (th) => { onClose(); nav(`/connect/chat/${th.id}`); } });
+        start.mutate({ to_user_id: target!, subject: subject.trim(), body, mention_user_ids: undefined, ...ex }, { onSuccess: (th) => { onClose(); nav(`/connect/chat/${th.id}`); } });
       }}>
       {anyone ? (
         <div><span className="text-sm font-semibold">{t('messages.to')}</span><PeoplePicker id="new-message-picker" single value={picked} onChange={setPicked} /></div>
@@ -473,7 +440,9 @@ export function NewMessageDialog({ onClose }: { onClose: () => void }) {
       )}
       {none && <p className="rounded-md bg-waitBg p-2 text-sm text-waitInk" data-testid="new-message-none">{t('messages.no_contacts')}</p>}
       <label className="block text-sm font-semibold">{t('messages.subject')}<input className="input mt-1 font-normal" data-testid="new-message-subject" maxLength={SUBJECT_MAX} value={subject} onChange={(e) => setSubject(e.target.value)} /></label>
-      <label className="block text-sm font-semibold">{t('messages.body')}<MentionTextarea testid="new-message-body" className="input mt-1 min-h-28 font-normal" maxLength={BODY_MAX} value={body} onChange={setBody} targets={dedupeTargets([...options, ...picked])} /></label>
+      <label className="block text-sm font-semibold">{t('messages.body')}<textarea className="input mt-1 min-h-28 font-normal" data-testid="new-message-body" maxLength={BODY_MAX} value={body} onChange={(e) => setBody(e.target.value)} /></label>
+      <p className="mt-1 text-xs text-mute" data-testid="new-message-mention-hint">{t('messages.mention_hint')}</p>
+      <MentionSuggest text={body} other={anyone ? picked[0] : options.find((o) => o.id === target)} onPick={setBody} />
       {open && <ComposerExtras extras={extras} setExtras={setExtras} testid="new-message" features={fx} />}
     </FormDialog>
   );

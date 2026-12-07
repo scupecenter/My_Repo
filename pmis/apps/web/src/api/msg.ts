@@ -1,6 +1,6 @@
 // Messages, announcements, departments and the direct manager (contract 0.4.0, ADR 0013).
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { api, ApiError, downloadFile } from './client';
+import { api, ApiError, downloadFile, viewFile } from './client';
 import { usePollMs } from './uiFeatures';
 import type {
   AnnouncementDetail, AnnouncementInput, AnnouncementResponse, AnnouncementSummary, Department, DepartmentInput, MessageAttachment, MessageContacts, MessageItem, MessageLinkInput, MessageSearchHit, MessageThread, MessageThreadSummary,
@@ -45,16 +45,31 @@ export const useStartThread = () => {
   });
 };
 
+/** FT-10: one file into a thread (or staged, with a null thread, for a thread not yet started). */
+export function useUploadChatAttachment(threadId: string | null) {
+  return useMutation<MessageAttachment, ApiError, { file: File }>({
+    mutationFn: ({ file }) => {
+      const f = new FormData();
+      f.append('file', file);
+      return api.post<MessageAttachment>(threadId ? `/messages/threads/${threadId}/attachments` : '/messages/attachments', { body: f });
+    },
+  });
+}
+
+/** FT-10: open a linked attachment (a safe type shows in a tab, anything else downloads). */
+export const downloadChatAttachment = (threadId: string, a: MessageAttachment) =>
+  viewFile(`/messages/threads/${threadId}/attachments/${a.id}`, a.mime_type);
+
 /** The reply shows at once at the top of the replies; it is taken back when the server refuses. */
 export function useReply(threadId: string) {
   const qc = useQueryClient();
   return useMutation<MessageThread, ApiError, { body: string; author: UserRef } & MessageExtras, Snap>({
-    mutationFn: ({ body, attachment_ids, links }) => api.post(`/messages/threads/${threadId}/replies`, { body: { body, attachment_ids, links } }),
+    mutationFn: ({ body, mention_user_ids, attachment_ids, links }) => api.post(`/messages/threads/${threadId}/replies`, { body: { body, mention_user_ids, attachment_ids, links } }),
     onMutate: async ({ body, author }) => {
       const k = ['thread', threadId];
       await qc.cancelQueries({ queryKey: k });
       const before = qc.getQueryData<MessageThread>(k);
-      if (before) qc.setQueryData<MessageThread>(k, { ...before, replies: [{ id: `pending-${Date.now()}`, author, body, created_at: new Date().toISOString() }, ...before.replies] });
+      if (before) qc.setQueryData<MessageThread>(k, { ...before, replies: [{ id: `pending-${Date.now()}`, author, body, created_at: new Date().toISOString(), mentions: [], attachments: [] }, ...before.replies] });
       return { rollback: () => qc.setQueryData(k, before) };
     },
     onError: (_e, _v, c) => c?.rollback(),
@@ -164,7 +179,7 @@ export const useUploadAttachment = () => useMutation<MessageAttachment, ApiError
   mutationFn: (file) => { const fd = new FormData(); fd.append('file', file); return api.post('/messages/uploads', { body: fd }); },
 });
 
-export type MessageExtras = { attachment_ids?: string[]; links?: MessageLinkInput[] };
+export type MessageExtras = { mention_user_ids?: string[]; attachment_ids?: string[]; links?: MessageLinkInput[] };
 
 export function useEditMessage(threadId: string) {
   const qc = useQueryClient();
