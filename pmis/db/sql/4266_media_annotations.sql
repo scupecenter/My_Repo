@@ -50,11 +50,13 @@ CREATE INDEX IF NOT EXISTS annotation_rounds_annotation ON public.annotation_rou
 ALTER TABLE public.media_annotations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.media_annotations FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS rls_select ON public.media_annotations;
-CREATE POLICY rls_select ON public.media_annotations FOR SELECT USING (public.app_actor() IS NOT NULL);
+-- Region-scoped read (the register_records pattern): a direct table read sees only rows of the caller's visible regions.
+-- Writes go through the SECURITY DEFINER doors (pmis_definer is BYPASSRLS); pmis_app has no write grant on the tables.
+CREATE POLICY rls_select ON public.media_annotations FOR SELECT USING (public.app_region_read(false, region_id));
 ALTER TABLE public.annotation_rounds ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.annotation_rounds FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS rls_select ON public.annotation_rounds;
-CREATE POLICY rls_select ON public.annotation_rounds FOR SELECT USING (public.app_actor() IS NOT NULL);
+CREATE POLICY rls_select ON public.annotation_rounds FOR SELECT USING (EXISTS (SELECT 1 FROM public.media_annotations a WHERE a.id = annotation_rounds.annotation_id AND public.app_region_read(false, a.region_id)));
 
 DROP TRIGGER IF EXISTS a_wf_backstop ON public.media_annotations;
 CREATE TRIGGER a_wf_backstop BEFORE INSERT OR UPDATE OR DELETE ON public.media_annotations FOR EACH ROW EXECUTE FUNCTION public.wf_backstop();
