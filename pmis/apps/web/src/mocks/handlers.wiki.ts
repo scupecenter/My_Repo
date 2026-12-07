@@ -1,4 +1,4 @@
-// MSW handlers of Pages (contract 0.15.834, N-096), in memory like the real API: everyone signed in reads, the System Admin of the mock (key pm) writes, links only to known
+// MSW handlers of Pages (contract 0.15.8042, N-096), in memory like the real API: everyone signed in reads, the System Admin of the mock (key pm) writes, links only to known
 // sites, one version number per page, the earlier text kept, hidden and never deleted. The switch is on by default.
 import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';

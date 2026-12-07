@@ -29,7 +29,7 @@ export function PageBody({ text }: { text: string }) {
 }
 
 /**
- * Pages (N-096, C-098; migration 0834, contract 0.15.834): SOPs, site rules and method statements, each linked to the sites it is about. Everyone signed in reads and searches;
+ * Pages (N-096, C-098; migration 8042, contract 0.15.8042): SOPs, site rules and method statements, each linked to the sites it is about. Everyone signed in reads and searches;
  * whoever may edit documents writes. Hiding never deletes, and every save keeps the earlier text (History). A System Admin switches it in Settings > Documents > Pages.
  */
 export function Pages() {

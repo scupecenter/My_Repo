@@ -46,7 +46,7 @@ export interface WikiSettingsDto {
 type Raw = Omit<WikiPageDto, 'sites'> & { site_ids: string[] };
 
 /**
- * Pages (migration 0834, N-096 / C-098): a wiki for SOPs, site rules and method statements, linked to sites. Everyone signed in reads; writing needs documents.edit. The
+ * Pages (migration 8042, N-096 / C-098): a wiki for SOPs, site rules and method statements, linked to sites. Everyone signed in reads; writing needs documents.edit. The
  * links to sites are returned only for the sites the caller can see (region security applies to that lookup); a save keeps the links the caller cannot see. Pages are hidden,
  * never deleted, and every save keeps the earlier text. A System Admin switches the section and sets the page size in Settings (reason, step-up, If-Match, audited).
  */

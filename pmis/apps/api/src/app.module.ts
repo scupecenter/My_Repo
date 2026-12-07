@@ -431,7 +431,7 @@ GuestAccessController,
       FinanceHubController, // 0.15.361 (0406): Finance hub landing page
 
       FinanceBudgetController, // 0.15.673 (0673): budget and cost tracking
-      WikiController, // 0.15.834 (0834): Pages (wiki)
+      WikiController, // 0.15.8042 (8042): Pages (wiki)
     ],
     providers: [
       ...BI_PROVIDERS,
@@ -511,7 +511,7 @@ GuestAccessService,
       { provide: APP_INTERCEPTOR, useClass: TxInterceptor },
       { provide: APP_INTERCEPTOR, useClass: ExportLockInterceptor }, // 0.15.190 (0290): after TxInterceptor, so the lock is read inside the request transaction
       { provide: APP_FILTER, useClass: ProblemFilter },
-      WikiService, // 0.15.834
+      WikiService, // 0.15.8042
     ],
   })
   class AppModule {}

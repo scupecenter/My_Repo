@@ -11,7 +11,7 @@ import { PageBody, Pages } from './Pages';
 const REASON = 'Pages for the field teams';
 const renderPages = (route = '/library/pages') => renderApp(<Routes><Route path="/library/pages" element={<Pages />} /><Route path="/library/pages/:id" element={<Pages />} /></Routes>, { route });
 
-/** Pages (N-096, 0834): a wiki linked to sites. A writer creates, edits and hides; a page keeps its history; the settings switch stops writing. */
+/** Pages (N-096, 8042): a wiki linked to sites. A writer creates, edits and hides; a page keeps its history; the settings switch stops writing. */
 describe('Pages wiki', () => {
   it('renders # as a heading and - as a bullet, as plain text', () => {
     renderApp(<PageBody text={'# Safety\nWear a harness\n- helmet\n<b>x</b>'} />);

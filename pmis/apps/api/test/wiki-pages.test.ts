@@ -7,7 +7,7 @@ import { G } from './reg-helpers';
 import { Actor, actor, makeSite, plainAdmin } from './wf-helpers';
 
 /**
- * Pages (migration 0834, N-096). Everyone signed in reads; documents.edit writes; links to sites are returned only for sites the caller can see; a page is hidden, never
+ * Pages (migration 8042, N-096). Everyone signed in reads; documents.edit writes; links to sites are returned only for sites the caller can see; a page is hidden, never
  * deleted; each save keeps the earlier text; a System Admin switches the section with a reason, If-Match and audit. The suite puts the setting back to its default.
  */
 let app: NestExpressApplication;
@@ -39,7 +39,7 @@ afterAll(async () => {
 
 const etag = (res: { headers: Record<string, unknown> }): string => String(res.headers.etag);
 
-describe('Pages (0834)', () => {
+describe('Pages (8042)', () => {
   it('everyone reads the settings, only a System Admin edits, a signed-out caller gets 401', async () => {
     for (const [who, can] of [[reader, false], [admin, true]] as [Actor, boolean][]) {
       const r = await who.api.call('get', '/settings/wiki-pages');

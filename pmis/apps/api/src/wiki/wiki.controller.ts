@@ -5,7 +5,7 @@ import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { WikiPageDto, WikiService, WikiSettingsDto } from './wiki.service';
 
-/** Contract 0.15.834 (Pages, N-096): wiki pages linked to sites. */
+/** Contract 0.15.8042 (Pages, N-096): wiki pages linked to sites. */
 @Controller()
 export class WikiController {
   constructor(private readonly svc: WikiService) {}

@@ -11,7 +11,7 @@ import { UnsavedGuard } from '@/lib/unsavedGuard';
 type Draft = { enabled: boolean; max_body: number };
 
 /**
- * Settings > Documents > Pages (N-096, C-098; migration 0834, contract 0.15.834). On by default. Off stops writing and hiding pages; reading stays. The page size is the most
+ * Settings > Documents > Pages (N-096, C-098; migration 8042, contract 0.15.8042). On by default. Off stops writing and hiding pages; reading stays. The page size is the most
  * characters one page holds. A System Admin changes it with a reason and a step-up (audited).
  */
 export function WikiPagesSettings() {

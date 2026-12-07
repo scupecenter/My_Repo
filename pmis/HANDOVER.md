@@ -88,7 +88,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | Comment threads | `docs/plans/2026-11-29-comment-threads.md` | Replies under a comment and comments about one field of a record, a Settings switch, default on (migration 0833, contract 0.15.833) |
 | Range copy, paste and fill-down | `docs/plans/2026-11-29-range-edit.md` | Spreadsheet editing of a range on the Site Master grid, a Display option, default on (migration 0832, contract 0.15.832) |
 
-| Pages (wiki) | `docs/plans/2026-11-29-wiki-pages.md` | Wiki pages linked to sites for SOPs and site rules; Library > Pages, Settings > Documents > Pages (migration 0834, contract 0.15.834) |
+| Pages (wiki) | `docs/plans/2026-11-29-wiki-pages.md` | Wiki pages linked to sites for SOPs and site rules; Library > Pages, Settings > Documents > Pages (migration 8042, contract 0.15.8042) |
 
 | Find and replace | `docs/specs/n058-find-replace.md` | Selection bar of a register list: preview, apply and undo on one text field (web only) |
 | Roadmap and dependency network | `docs/specs/c091-c092-roadmap-network.md` | Read only roadmap lanes in Settings > Sequence; Network layout on the site timeline (web only) |

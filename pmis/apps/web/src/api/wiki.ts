@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './client';
 import type { WikiPage, WikiPageInput, WikiPagesSettings } from './types';
 
-/** 0.15.834 (migration 0834, N-096): Pages, a wiki linked to sites, and its settings. */
+/** 0.15.8042 (migration 8042, N-096): Pages, a wiki linked to sites, and its settings. */
 export const useWikiSettings = () => useQuery({ queryKey: ['wiki-settings'], queryFn: () => api.get<WikiPagesSettings>('/settings/wiki-pages'), staleTime: 60_000 });
 export const useSetWikiSettings = () => {
   const qc = useQueryClient();

@@ -1,4 +1,4 @@
--- 0834: Pages, a wiki for SOPs, site rules and method statements, with links to sites (N-096, C-098). Mirror: apps/api/prisma/migrations/0834_wiki_pages/migration.sql (kept byte-identical).
+-- 8042: Pages, a wiki for SOPs, site rules and method statements, with links to sites (N-096, C-098). Mirror: apps/api/prisma/migrations/8042_wiki_pages/migration.sql (kept byte-identical).
 --
 -- Additive. Every signed-in user reads the pages; creating and editing needs documents.edit (an existing permission, nothing is widened). A page links to any number of sites; the
 -- API only returns the links to sites the caller can see (region security applies to that lookup). A page is never deleted: "hide" sets is_active = false. Every save keeps
@@ -12,7 +12,7 @@ SELECT set_config('app.region_ids', '*', true);
 GRANT SELECT, INSERT, UPDATE ON settings TO pmis_definer;
 
 INSERT INTO settings (key, value, description, updated_at)
-VALUES ('wiki.pages', '{"enabled": true, "max_body": 20000}'::jsonb, 'N-096 (0834): the Pages wiki. Changed only through admin_set_wiki_pages.', now())
+VALUES ('wiki.pages', '{"enabled": true, "max_body": 20000}'::jsonb, 'N-096 (8042): the Pages wiki. Changed only through admin_set_wiki_pages.', now())
 ON CONFLICT (key) DO NOTHING;
 
 DROP TRIGGER IF EXISTS b_settings_wiki_pages ON settings;
@@ -64,7 +64,7 @@ BEGIN
   IF p_max_body IS NULL OR p_max_body NOT BETWEEN 1000 AND 100000 THEN PERFORM public.wfe_err1('/max_body', 'out_of_range', 'Use a value from 1000 to 100000.'); END IF;
   clean := jsonb_build_object('enabled', p_enabled, 'max_body', p_max_body);
   INSERT INTO public.settings (key, value, description, updated_at)
-  VALUES ('wiki.pages', '{"enabled": true, "max_body": 20000}'::jsonb, 'N-096 (0834): the Pages wiki. Changed only through admin_set_wiki_pages.', now())
+  VALUES ('wiki.pages', '{"enabled": true, "max_body": 20000}'::jsonb, 'N-096 (8042): the Pages wiki. Changed only through admin_set_wiki_pages.', now())
   ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'wiki.pages' FOR UPDATE;
   cur := public.wiki_pages_state();
@@ -256,10 +256,10 @@ GRANT SELECT, UPDATE ON public.wiki_pages, public.wiki_page_versions, public.wik
 
 -- The menu key (Library > Pages), after Forms and Archive.
 INSERT INTO nav_item_catalogue (key, default_group, ord, added_in) VALUES
-  ('library.pages', 'library', 102, '0834')
+  ('library.pages', 'library', 102, '8042')
 ON CONFLICT (key) DO NOTHING;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('wiki_pages_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'wiki.pages', 'read', 'wiki_pages_state', 'write', 'admin_set_wiki_pages', 'audit', jsonb_build_array('wiki_pages_update')),
-        'N-096: the Pages wiki (migration 0834).');
+        'N-096: the Pages wiki (migration 8042).');

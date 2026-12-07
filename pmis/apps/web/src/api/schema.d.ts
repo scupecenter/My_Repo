@@ -17134,12 +17134,12 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The Pages settings (0.15.834)
+         * The Pages settings (0.15.8042)
          * @description Every signed-in user reads them. `can_edit` is true for a System Admin only; `can_write` is true for whoever may write pages (documents.edit or System Admin).
          */
         get: operations["getWikiPagesSettings"];
         /**
-         * Change the Pages settings (System Admin, reason, step-up, If-Match, audited) (0.15.834)
+         * Change the Pages settings (System Admin, reason, step-up, If-Match, audited) (0.15.8042)
          * @description System Admin only (403 `action_forbidden` otherwise). 422 for a value out of range. Saving what is already in force is 409 `invalid_transition`. Audited `wiki_pages_update`.
          */
         put: operations["setWikiPagesSettings"];
@@ -17158,13 +17158,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The active pages, by title (0.15.834)
+         * The active pages, by title (0.15.8042)
          * @description At most 500. `q` matches the title or the text; `site_id` keeps the pages linked to that site. `sites` holds only the sites the caller can see.
          */
         get: operations["listWikiPages"];
         put?: never;
         /**
-         * Write a page (documents.edit) (0.15.834)
+         * Write a page (documents.edit) (0.15.8042)
          * @description 403 without the right. 404 when a linked site is not visible to the caller. 409 `invalid_transition` while Pages is off. 422 for a title or text outside its limits.
          */
         post: operations["createWikiPage"];
@@ -17181,10 +17181,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One page with its text and history (0.15.834) */
+        /** One page with its text and history (0.15.8042) */
         get: operations["getWikiPage"];
         /**
-         * Save a page (documents.edit) (0.15.834)
+         * Save a page (documents.edit) (0.15.8042)
          * @description Carries the `version` the caller read; a different one is 412. Nothing changed is 409. The earlier text is kept. Links to sites the caller cannot see are kept as they are. 422 for a page under itself.
          */
         put: operations["updateWikiPage"];
@@ -17205,7 +17205,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Hide a page (never deleted) (0.15.834)
+         * Hide a page (never deleted) (0.15.8042)
          * @description Its sub-pages stay and move to the top level. 403 without documents.edit.
          */
         post: operations["hideWikiPage"];
@@ -32198,14 +32198,14 @@ export interface components {
                 items: components["schemas"]["DashboardRegion"][];
             };
         };
-        /** @description 0.15.834. A linked site the caller can see. */
+        /** @description 0.15.8042. A linked site the caller can see. */
         WikiSiteRef: {
             /** Format: uuid */
             id: string;
             site_code: string;
             name: string;
         };
-        /** @description 0.15.834. A page. The list omits body, created_at, created_by and history. */
+        /** @description 0.15.8042. A page. The list omits body, created_at, created_by and history. */
         WikiPage: {
             /** Format: uuid */
             id: string;
@@ -32240,7 +32240,7 @@ export interface components {
         WikiPageUpdate: components["schemas"]["WikiPageInput"] & {
             version: number;
         };
-        /** @description 0.15.834. The setting `wiki.pages` (migration 0834). */
+        /** @description 0.15.8042. The setting `wiki.pages` (migration 8042). */
         WikiPagesSettings: {
             enabled: boolean;
             max_body: number;
