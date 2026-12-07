@@ -91,7 +91,7 @@ export class NotificationPersonalService {
     const dnd = b.dnd === undefined ? null : JSON.stringify(b.dnd);
     if (b.digest_frequency !== undefined) await this.run<unknown>(Prisma.sql`SELECT notif_my_digest_set(${b.digest_frequency}::text) AS r`);
     const optout = b.channel_optout === undefined ? null : `{${b.channel_optout.join(',')}}`;
-    if (optout !== null) await this.run<unknown>(Prisma.sql`SELECT notif_my_channel_optout_set(${optout}::text[]) AS r`);
+    if (optout !== null) await this.run<unknown>(Prisma.sql`SELECT notif_my_channel_optout_set(${optout}::text[]) IS NULL AS r`);
     return this.run<Json>(Prisma.sql`SELECT notif_my_prefs_set(${types}::jsonb, ${dnd}::jsonb, ${version}::integer) AS r`);
   }
 

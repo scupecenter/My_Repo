@@ -287,7 +287,7 @@ describe("send to the recipient (contract 0.15.4039)", () => {
   it("a person without a phone or who opted out get nothing; the opt-out is theirs and is returned", async () => {
     const none = await makeUser(db, { status: "active" });
     await db.query(`UPDATE users SET phone = NULL WHERE id = $1`, [none.id]);
-    const out = await makeUser(db, { status: "active" });
+    const out = await makeUser(db, { status: "active", assigned: true });
     const api = await loggedIn(app, out);
     await open();
     try {
