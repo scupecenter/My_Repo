@@ -10942,6 +10942,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/resolved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The effective value of one setting key (P-18, 0.15.9152)
+         * @description 0.15.9152. The effective value of one key for the caller, with the scope it won at: user (the caller), then device, then project,
+         *     then global (the `settings` table), then system. `project` and `device` are query parameters; the user is always the caller. Needs
+         *     `admin.settings` view (403 `action_forbidden`). 404 `not_found` when no layer holds the key. Read only; nothing is stored.
+         */
+        get: operations["getResolvedSetting"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/scoped": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The rows of one settings list (P-18, 0.15.9152)
+         * @description 0.15.9152. The rows of one list: `system` (the platform defaults), `global` (the `settings` table), `project` (one project code),
+         *     `user` (one user id) or `device` (one device id). Needs `admin.settings` view (403 `action_forbidden`). Read only; nothing is stored.
+         */
+        get: operations["listScopedSettings"];
+        /**
+         * Save one scoped setting value (P-18, 0.15.9152)
+         * @description 0.15.9152. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). A scope takes only
+         *     its own owner: system none, project a project code, user a user id, device a device id. Field errors (422 `validation_failed`): `invalid`
+         *     (bad key, scope or owner), `required` (no value), `not_found` (no user with this id). The global layer is not writable here — it stays owned
+         *     by the existing per-setting doors. One audit row `scoped_setting_update` with before and after values and the reason.
+         */
+        put: operations["saveScopedSetting"];
+        post?: never;
+        /**
+         * Delete one scoped setting value (P-18, 0.15.9152)
+         * @description 0.15.9152. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). A missing row is a
+         *     no-op that reports `deleted` false and writes no audit row. One audit row `scoped_setting_delete` with the reason when a row is deleted.
+         */
+        delete: operations["deleteScopedSetting"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/system-values/{group}": {
         parameters: {
             query?: never;
@@ -28050,6 +28105,58 @@ export interface components {
                 fetched_at: string;
                 days: components["schemas"]["WeatherDay"][];
             }[];
+        };
+        ResolvedSetting: {
+            /** @description 0.15.9152 (P-18). The effective value of one setting key, with the scope it won at. */
+            key: string;
+            found: boolean;
+            value?: unknown;
+            /** @enum {string|null} */
+            scope: "user" | "device" | "project" | "global" | "system" | null;
+        };
+        ScopedSettingDeleteInput: {
+            reason: string;
+            key: string;
+            scope: "system" | "project" | "user" | "device";
+            project?: string;
+            user?: string;
+            device?: string;
+        };
+        ScopedSettingDeleteResult: {
+            key: string;
+            scope: "system" | "project" | "user" | "device";
+            deleted: boolean;
+        };
+        ScopedSettingItem: {
+            key: string;
+            value?: unknown;
+            scope_project?: string | null;
+            /** Format: uuid */
+            scope_user?: string | null;
+            scope_device?: string | null;
+            /** Format: date-time */
+            updated_at?: string | null;
+            /** Format: uuid */
+            updated_by?: string | null;
+        };
+        ScopedSettingSaveInput: {
+            reason: string;
+            key: string;
+            scope: "system" | "project" | "user" | "device";
+            project?: string;
+            user?: string;
+            device?: string;
+            value?: unknown;
+        };
+        ScopedSettingSaveResult: {
+            key: string;
+            scope: "system" | "project" | "user" | "device";
+            value?: unknown;
+        };
+        ScopedSettingsList: {
+            /** @description 0.15.9152 (P-18). The rows of one settings list. */
+            scope: "system" | "global" | "project" | "user" | "device";
+            items: components["schemas"]["ScopedSettingItem"][];
         };
         SystemValuesInput: {
             values: {
@@ -51832,6 +51939,116 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getResolvedSetting: {
+        parameters: {
+            query: {
+                key: string;
+                project?: string;
+                device?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The resolved value. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResolvedSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listScopedSettings: {
+        parameters: {
+            query: {
+                scope: "system" | "global" | "project" | "user" | "device";
+                project?: string;
+                user?: string;
+                device?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScopedSettingsList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveScopedSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScopedSettingSaveInput"];
+            };
+        };
+        responses: {
+            /** @description The saved value. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScopedSettingSaveResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteScopedSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScopedSettingDeleteInput"];
+            };
+        };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScopedSettingDeleteResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getSystemValues: {

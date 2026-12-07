@@ -27,5 +27,5 @@ html='''<!doctype html>
 %s
 %s
 </script></body></html>'''%(fonts,open(D+'tokens.css').read(),open(P+'app.css').read(),data,js)
-open(D+'GSDN_Workspace_Prototype_v2.html','w').write(html)
+open(D+'PMIS_Workspace_Prototype_v2.html','w').write(html)
 print(len(html))

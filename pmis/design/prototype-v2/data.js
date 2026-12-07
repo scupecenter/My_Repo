@@ -174,7 +174,7 @@ function prevAct(site, i) { for (let j = i - 1; j >= 0; j--) { const t = site.ta
 SITES.forEach(recompute);
 /* a few site issues */
 const ISSUE_TXT = ["No team available", "Access refused by owner", "GECOL meter delayed", "Uplink site not On-Air", "Material shortage (cabinet)", "Layout returned with comments", "Permit renewal pending"];
-SITES.forEach(s => { if (R() < .28 && s.stage < 10) s.issues.push({ text: pick(ISSUE_TXT), owner: pick(["A&T Global", s.contractor, "GECOL", "Aljeel"]), raised: addWd("2026-06-01", Math.floor(R() * 90)), status: R() < .8 ? "Open" : "In Progress" }); });
+SITES.forEach(s => { if (R() < .28 && s.stage < 10) s.issues.push({ text: pick(ISSUE_TXT), owner: pick(["A&T Global", s.contractor, "GECOL", "Sham"]), raised: addWd("2026-06-01", Math.floor(R() * 90)), status: R() < .8 ? "Open" : "In Progress" }); });
 /* GECOL register rows */
 const GECOL = SITES.filter(s => s.gecol).map(s => {
   const t = s.tasks[STEPS.find(x => x.code === "C2").i];
