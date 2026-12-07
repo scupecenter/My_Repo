@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import type { Client as PgClient } from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { beginAs, makeUser, superDb } from './helpers';
 import { addAssignment, makeSite, taskDef } from './wf-helpers';
 
@@ -9,6 +9,8 @@ import { addAssignment, makeSite, taskDef } from './wf-helpers';
  * Migration 1560 (S1): sla_start_alerts() tells the holder of a step that nobody has started it once the step has been open for a share of its SLA.
  * Off by default; once per opening; only the holder when to_leads is off; a step inside the share is left alone.
  */
+// the suites share one database: a row lock held by a parallel suite (ui.features, sla_rules) can make a statement wait longer than the 30 s default
+vi.setConfig({ testTimeout: 120_000 });
 const REGION = 7;
 const PREFIX = `SSA${randomBytes(3).toString('hex').toUpperCase()}`;
 let db: PgClient;
