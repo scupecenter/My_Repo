@@ -485,6 +485,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | data_reset_request_files | KEEP | The files of each Settings reset and where they went (moved, missing, refused). Evidence, never deleted. |
 | mail_inbound_messages | KEEP | The mail received on the inbound addresses (migration 4267): sender, subject, status and the record it made. Evidence, kept by a reset. |
 | mail_inbound_attachments | KEEP | The files of the received inbound mail (migration 4267): name, type, size and hash. Evidence, kept by a reset. |
+| mail_inbound_drafts | KEEP | The review drafts of mail held for a reviewer on an inbound address (migration 8083): body, status, the review note and the record made. Evidence, kept by a reset. |
 
 ### MIXED
 

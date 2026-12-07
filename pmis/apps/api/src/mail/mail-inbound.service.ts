@@ -17,6 +17,11 @@ const MAX_TOTAL_BYTES = 25 * 1024 * 1024;
 /** Only the SHA-256 of the token is stored (the token is random, 192 bits, so a bare hash is enough); the token itself is shown once. */
 function tokenHash(token: string): string { return createHash('sha256').update(token, 'utf8').digest('hex'); }
 const EMAIL_RE = /^[^\s<>@]+@[^\s<>@]+$/;
+/** A sender entry is a full address or a whole domain written @example.com. */
+const DOMAIN_ENTRY_RE = /^@[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/;
+const senderEntryOk = (s: string): boolean => EMAIL_RE.test(s) || DOMAIN_ENTRY_RE.test(s.toLowerCase());
+const AUTH_RESULT = z.string().trim().toLowerCase().max(20);
+const reviewSchema = z.object({ action: z.enum(['converted', 'discarded']), note: z.string().trim().min(3).max(1000), record_id: z.string().uuid().nullable().optional() }).strict();
 
 const saveSchema = z.object({
   id: z.string().uuid().optional(),
@@ -27,6 +32,8 @@ const saveSchema = z.object({
   site_id: z.string().uuid().nullable().optional(),
   allowed_senders: z.array(z.string().trim().toLowerCase().max(254)).max(50).optional(),
   enabled: z.boolean().optional(),
+  require_auth: z.boolean().optional(),
+  review_drafts: z.boolean().optional(),
   rotate: z.boolean().optional(),
   reason: z.string().trim().min(3).max(1000),
 }).strict();
@@ -46,11 +53,19 @@ const receiveSchema = z.object({
   text: z.string().max(20000).optional(),
   html: z.string().max(100000).optional(),
   attachments: z.array(attachmentSchema).max(MAX_FILES).optional(),
+  /** The sender-authentication results the relay saw (pass, fail, neutral, none ...). */
+  spf: AUTH_RESULT.optional(),
+  dkim: AUTH_RESULT.optional(),
 }).strict();
 
 interface AddressRow {
   id: string; register_key: string; local_part: string; title_column: string; body_column: string;
-  site_id: string | null; allowed_senders: string[]; token_hash: string; enabled: boolean; owner_id: string;
+  site_id: string | null; allowed_senders: string[]; token_hash: string; enabled: boolean; require_auth: boolean; review_drafts: boolean; owner_id: string;
+}
+
+/** The text of a mail: the plain part, or the html part with its tags removed. */
+function mailBody(b: { text?: string; html?: string }): string {
+  return (b.text ?? '').trim() || (b.html ? b.html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim() : '');
 }
 
 /** Email-in (FT-15, contract 0.15.4267, migration 4267): a per-register inbound address turns a forwarded mail into a register record. */
@@ -79,7 +94,7 @@ export class MailInboundService {
     void auth;
     const b = parse(saveSchema, raw);
     if (id && b.id && b.id !== id) throw problems.validation([{ path: '/id', code: 'invalid', message: 'The id in the body must match the URL.' }]);
-    if (b.allowed_senders) for (const s of b.allowed_senders) if (!EMAIL_RE.test(s)) throw problems.validation([{ path: '/allowed_senders', code: 'invalid', message: 'A valid email address.' }]);
+    if (b.allowed_senders) for (const s of b.allowed_senders) if (!senderEntryOk(s)) throw problems.validation([{ path: '/allowed_senders', code: 'invalid', message: 'A valid email address, or a whole domain written @example.com.' }]);
     const creating = !id && !b.id;
     const token = creating || b.rotate ? randomBytes(24).toString('base64url') : null;
     const aid = (id ?? b.id ?? randomUUID()) as string;
@@ -90,6 +105,8 @@ export class MailInboundService {
       ...(b.allowed_senders !== undefined ? { allowed_senders: b.allowed_senders } : {}),
       ...(hash ? { token_hash: hash } : {}),
       ...(b.enabled !== undefined ? { enabled: b.enabled } : {}),
+      ...(b.require_auth !== undefined ? { require_auth: b.require_auth } : {}),
+      ...(b.review_drafts !== undefined ? { review_drafts: b.review_drafts } : {}),
       reason: b.reason,
     })}::jsonb) AS j`);
     const row = r[0]!.j;
@@ -115,6 +132,44 @@ export class MailInboundService {
     return r[0]!.j as { items: unknown[] };
   }
 
+  // ------------------------------------------------------------------ review drafts (migration 8083)
+  /** GET /settings/integrations/mail-inbound/drafts?status= (System Admin). */
+  async drafts(auth: AuthContext, status: string | undefined) {
+    await this.access.requireAdmin('admin.settings', 'view');
+    void auth;
+    const st = parse(z.enum(['pending', 'converted', 'discarded']).optional(), status || undefined) ?? null;
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT mail_inbound_drafts_json(${st}::text, 100::int) AS j`);
+    return r[0]!.j as { items: unknown[] };
+  }
+
+  /**
+   * POST /settings/integrations/mail-inbound/drafts/:id/review (System Admin, audited): discard a pending draft, or convert it. Converting
+   * creates the record as the address owner through the normal register write path, unless the reviewer names a record already made.
+   */
+  async review(auth: AuthContext, id: string, raw: unknown) {
+    await this.access.requireAdmin('admin.settings', 'edit');
+    const b = parse(reviewSchema, raw);
+    const u = parse(uuidSchema, id);
+    let recordId: string | null = b.record_id ?? null;
+    if (b.action === 'converted' && !recordId) {
+      const g = await this.db.tx.$queryRaw<{ j: { status: string; body: string; subject: string; register_key: string; title_column: string; body_column: string; site_id: string | null; owner_id: string } }[]>(
+        Prisma.sql`SELECT mail_inbound_draft_get(${u}::uuid) AS j`);
+      const d = g[0]!.j;
+      if (d.status !== 'pending') throw new ProblemException(409, 'invalid_transition', { detail: 'The draft was already reviewed.' });
+      const owner = { user: { id: d.owner_id } } as unknown as AuthContext;
+      const made = await this.registers.create(owner, d.register_key, {
+        site_id: d.site_id ?? undefined,
+        data: { [d.title_column]: (d.subject || '(no subject)').slice(0, 500), [d.body_column]: d.body.slice(0, 20000) },
+      });
+      const rid = (made as { id?: unknown }).id;
+      if (typeof rid !== 'string') throw new Error('The register did not return the created record.');
+      recordId = rid;
+    }
+    void auth;
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT mail_inbound_draft_review(${u}::uuid, ${b.action}::text, ${b.note}::text, ${recordId}::uuid) AS j`);
+    return r[0]!.j;
+  }
+
   // ------------------------------------------------------------------ the receive endpoint
   /**
    * POST /mail/inbound/:localPart (public: the per-address token is the credential). Never throws a stack: a rejected mail is
@@ -132,11 +187,20 @@ export class MailInboundService {
     if (claim.duplicate) return { status: 'duplicate', message_id: messageId, record_id: null, attachments: 0 };
     const mid = claim.id;
     try {
+      if (b.spf !== undefined || b.dkim !== undefined) await this.db.tx.$queryRaw(Prisma.sql`SELECT mail_inbound_set_auth(${mid}::uuid, ${b.spf ?? ''}::text, ${b.dkim ?? ''}::text)`);
+      if (addr.require_auth && !(b.spf === 'pass' && b.dkim === 'pass')) {
+        await this.mark(mid, 'rejected', null, 'Sender authentication (SPF and DKIM) did not pass.');
+        return { status: 'rejected', message_id: messageId, record_id: null, attachments: 0 };
+      }
       if (!(await this.senderAllowed(addr, b.from))) {
         await this.mark(mid, 'rejected', null, `Sender ${b.from} is not allowed for this address.`);
         return { status: 'rejected', message_id: messageId, record_id: null, attachments: 0 };
       }
       const files = await this.storeAttachments(mid, b.attachments ?? []);
+      if (addr.review_drafts) {
+        await this.db.tx.$queryRaw(Prisma.sql`SELECT mail_inbound_draft_add(${mid}::uuid, ${mailBody(b)}::text)`);
+        return { status: 'draft', message_id: messageId, record_id: null, attachments: files };
+      }
       const recordId = await this.createRecord(addr, b);
       await this.mark(mid, 'created', recordId, null);
       return { status: 'created', message_id: messageId, record_id: recordId, attachments: files };
@@ -167,7 +231,11 @@ export class MailInboundService {
 
   /** An allow-list, when set, is the whole rule; without one, only the address of an active user of the system may file records. */
   private async senderAllowed(addr: AddressRow, from: string): Promise<boolean> {
-    if (addr.allowed_senders.length > 0) return addr.allowed_senders.map((s) => s.toLowerCase()).includes(from.toLowerCase());
+    if (addr.allowed_senders.length > 0) {
+      const f = from.toLowerCase();
+      const dom = f.slice(f.lastIndexOf('@'));
+      return addr.allowed_senders.some((s) => { const e = s.toLowerCase(); return e === f || (e.startsWith('@') && e === dom); });
+    }
     const r = await this.db.tx.$queryRaw<{ ok: boolean }[]>(Prisma.sql`SELECT EXISTS (SELECT 1 FROM public.users WHERE lower(email) = ${from.toLowerCase()}::text AND status = 'active' AND deleted_at IS NULL) AS ok`);
     return r[0]?.ok === true;
   }
@@ -192,7 +260,7 @@ export class MailInboundService {
 
   /** The record is created as the address owner, through the normal register write path, so every grant, rule and audit of the register applies. */
   private async createRecord(addr: AddressRow, b: z.infer<typeof receiveSchema>): Promise<string> {
-    const body = (b.text ?? '').trim() || (b.html ? b.html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim() : '');
+    const body = mailBody(b);
     const auth = { user: { id: addr.owner_id } } as unknown as AuthContext;
     const made = await this.registers.create(auth, addr.register_key, {
       site_id: addr.site_id ?? undefined,
