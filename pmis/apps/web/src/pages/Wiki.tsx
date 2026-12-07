@@ -1,5 +1,5 @@
 import { BookOpen, CheckCircle2, Clock, EyeOff, History, Plus, X } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { cleanBlocks, DocBlocksView, RichDocEditor, type DocBlock } from '@/components/RichDocEditor';
@@ -52,6 +52,9 @@ export function Wiki() {
   const [sites, setSites] = useState<SiteChip[]>([]);
   const [blocks, setBlocks] = useState<DocBlock[]>([{ type: 'p', text: '' }]);
   useUnsavedGuard({ scope: 'pages', dirty: editing, label: t('wiki.title') });
+  // after a first save the page opens only once the editor is closed and the guard has seen it clean, or it asks about unsaved changes that are saved
+  const [openId, setOpenId] = useState<string | null>(null);
+  useEffect(() => { if (openId && !editing) { nav(`/wiki/${openId}`); setOpenId(null); } }, [openId, editing, nav]);
   const lang = i18n.language === 'ar' ? 'ar' : 'en';
   const canWrite = !!cfg.data?.can_write && cfg.data.enabled;
   const searching = q.trim().length > 0 || siteFilter !== null;
@@ -91,7 +94,7 @@ export function Wiki() {
         { onSuccess: () => setEditing(false) });
     } else {
       save.mutate({ body: input },
-        { onSuccess: (r) => { setEditing(false); nav(`/wiki/${r.id}`); } });
+        { onSuccess: (r) => { setEditing(false); setOpenId(r.id); } });
     }
   };
 
