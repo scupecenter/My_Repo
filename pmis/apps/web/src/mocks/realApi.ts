@@ -745,6 +745,7 @@ export const REAL_API_AUTH_USERS = [
   ['patch', '/registers/:key/fields/:code'],
   ['put', '/registers/:key/fields/:code/default'],
   ['put', '/registers/:key/fields/:code/prefill-from-last'], // 0.15.731 (B3)
+  ['put', '/registers/:key/fields/:code/warn-duplicates'], // 8005 (C3-19)
   ['delete', '/registers/:key/fields/:code'],
   ['post', '/registers/:key/sections'],
   ['patch', '/registers/:key/sections/:id'],
@@ -1051,6 +1052,15 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/library/forms/:id/generate'],
   ['get', '/library/generated/:id/download'],
   ['post', '/library/generated/:id/void'],
+  ['get', '/settings/wiki-pages'],
+  ['put', '/settings/wiki-pages'],
+  ['get', '/wiki'],
+  ['post', '/wiki'],
+  ['get', '/wiki/stale'],
+  ['get', '/wiki/:id'],
+  ['put', '/wiki/:id'],
+  ['post', '/wiki/:id/verify'],
+  ['post', '/wiki/:id/hide'],
   ['get', '/library/archive'],
   ['get', '/library/archive/rows'],
   ['post', '/library/archive/zip'],
