@@ -95,6 +95,10 @@ export function GoogleMapsSettings({ v, setV, can, errs }: { v: UiMap; setV: (m:
               <input type="checkbox" disabled={!can} data-testid="google-hard-stop" checked={g.hard_stop} onChange={(e) => set({ hard_stop: e.target.checked })} />
               {t('googleMaps.hard_stop')}
             </label>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" disabled={!can} data-testid="google-persist-usage" checked={g.persist_usage} onChange={(e) => set({ persist_usage: e.target.checked })} />
+              {t('googleMaps.persist_usage')}
+            </label>
             <p className="text-xs text-mute">{t('googleMaps.caps_note')}</p>
           </fieldset>
           {usage.data && (

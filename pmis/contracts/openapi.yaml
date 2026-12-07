@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: GSDN Workspace API
-  version: 0.15.8900
+  version: 0.15.8901
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.8901 (2026-12-07): MAPS-GOOGLE-USAGE-PERSIST (migration 8901, mirror `db/sql/8901_maps_google_usage.sql`). Additive, off by default. The `google` object gains `persist_usage`: while on, the monthly usage counters of the Google caps live in the database (definer-only `maps_google_usage`, reached only through `maps_usage_add` / `maps_usage_month`), so a server restart keeps the counts; while off the counts stay in the server process as before. No new route, no new permission key.
     - 0.15.8900 (2026-12-07): MAPS-GOOGLE-PROVIDER (migration 8900, mirror `db/sql/8900_maps_google_provider.sql`). Additive. `UiMap` gains the optional `google` object; new routes `GET /maps/google/status`, `/geocode`, `/reverse`, `/places/autocomplete`, `/places/{place_id}`, `/route`, `/tiles/{layer}/{z}/{x}/{y}` (tag `maps`). The key stays on the server.
     - 0.15.8005 (2026-12-05, C3-19): which number columns warn about a duplicate is a setting of the column (migration 8005, mirror `db/sql/8005_register_warn_duplicates.sql`). Additive. `register_fields.warn_duplicates` (false = off) is served on the register definition and on `RegisterColumn`; `PUT /registers/{register_key}/fields/{code}/warn-duplicates` switches it (System Admin or a delegate of `fields.edit`; text columns only; audited `register_field_warn_duplicates`). `GET /registers/{register_key}/duplicate-check` and the `duplicate_number` warning on a record follow the flag instead of a list in code; the three columns of B2 stay on and the GECOL meter, the vehicle plate, the equipment and serial numbers and the invoice number are seeded on. Warn only, nothing is refused.
     - 0.15.8603 (2026-12-06, FT2-16): the knowledge base (migration 8603, mirror `db/sql/8603_knowledge_values.sql`). Additive, read only, no table: the Lessons Learned register read as a library. `GET /knowledge/lessons?q=&category=&site_id=&offset=&limit=` answers the lessons (title, category, what happened, the lesson, recommendation, where applied, site, link to the record) with a count per category. Needs `view` on the module `lessons_learned` and shows only its regions (plus global records). New System values group `knowledge` (`page_size` 5 to 50, `only_approved`). No grant, role or permission change.
@@ -33634,7 +33635,7 @@ components:
         google:
           type: object
           description: '0.15.8900. Google Maps as a second provider next to the local tiles. Optional in a stored section. The API key is never stored here: the server reads it from its environment (GOOGLE_MAPS_API_KEY).'
-          required: [enabled, default_provider, geocoding, places, routing, road_tiles, satellite, street_view, click_pin, tier, cap_geocoding, cap_places, cap_routes, cap_tiles, alert_percent, hard_stop, region]
+          required: [enabled, default_provider, geocoding, places, routing, road_tiles, satellite, street_view, click_pin, tier, cap_geocoding, cap_places, cap_routes, cap_tiles, alert_percent, hard_stop, region, persist_usage]
           additionalProperties: false
           properties:
             enabled: { type: boolean }
@@ -33654,6 +33655,7 @@ components:
             alert_percent: { type: integer, minimum: 1, maximum: 100 }
             hard_stop: { type: boolean }
             region: { type: string, pattern: '^([A-Za-z]{2})?$' }
+            persist_usage: { type: boolean, description: '0.15.8901. On: the monthly usage counters live in the database and survive a server restart. Off (default): the counts are kept in the server process.' }
         route_link_url: { type: string, maxLength: 200, description: '0.15.863. The map link of the route planner: empty (the built-in default) or an https address with {points}. Optional in a stored section.' }
     UiUnsavedGuard:
       type: object

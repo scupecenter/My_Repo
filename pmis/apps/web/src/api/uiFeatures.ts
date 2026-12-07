@@ -10,7 +10,7 @@ export type UiFeaturesPatch = components['schemas']['UiFeaturesPatch'];
 /** MAPS-GOOGLE-PROVIDER (migration 8900): the Google Maps options of the map section. Off by default; the key is never here (the server reads it from its environment). */
 export const GOOGLE_SEED: NonNullable<UiFeatures['map']['google']> = {
   enabled: false, default_provider: 'osm', geocoding: true, places: true, routing: true, road_tiles: true, satellite: true, street_view: true, click_pin: true, tier: 'free',
-  cap_geocoding: 10000, cap_places: 10000, cap_routes: 10000, cap_tiles: 100000, alert_percent: 80, hard_stop: true, region: '',
+  cap_geocoding: 10000, cap_places: 10000, cap_routes: 10000, cap_tiles: 100000, alert_percent: 80, hard_stop: true, region: '', persist_usage: false,
 };
 
 /** The look before anything is saved (the seed of the migration), also used while the setting loads. */

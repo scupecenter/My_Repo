@@ -12220,6 +12220,7 @@
     "free_cap": "free {{n}}",
     "alert_percent": "Warn at this percent of a cap (1 to 100)",
     "hard_stop": "Hard stop: refuse calls when a cap is reached (0 = no cap)",
+    "persist_usage": "Keep the monthly counts in the database, so a server restart does not reset them (off: the counts reset on a restart)",
     "caps_note": "The count is kept by the server since it started and restarts at zero with it. Set the same limits as quotas in Google Cloud so they hold for certain.",
     "usage_title": "Use in {{month}}",
     "cap_reached": "Cap reached",
