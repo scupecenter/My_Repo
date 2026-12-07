@@ -1,7 +1,7 @@
 # Workspace: runbook
 
 This runbook covers the storage protection of uploaded files (owner answer Q134; ADR 0008, amendment 2026-11-02). Every command runs on the
-PMIS server as root unless it says otherwise. Secrets are read from `/etc/gsdn-pmis/pmis.env` and `/etc/gsdn-pmis/backup.env`; never paste
+Sham server as root unless it says otherwise. Secrets are read from `/etc/gsdn-pmis/pmis.env` and `/etc/gsdn-pmis/backup.env`; never paste
 them into a ticket or a chat.
 
 Sections: 1 what is protected and how, 2 enable ClamAV, 3 backup target, 4 re-encrypt existing files, 5 key rotation, 6 restore drill,
@@ -147,7 +147,7 @@ sudo -u gsdn-pmis env STORAGE_DIR=/var/restore/gsdn-files/<path> DATABASE_URL=<s
 ```
 
 Pass: `verify` prints `{"checked":N,"bad":0}` and the file count of the snapshot equals N plus the number of plain legacy files. Fail:
-any `BAD` line. A failed drill is a reportable incident: raise it at the next PMIS status meeting.
+any `BAD` line. A failed drill is a reportable incident: raise it at the next Sham status meeting.
 
 Time the drill. The RTO is 4 hours in working hours (owner-answers-2026-11-04.md); the drill records the minutes for restore, database and verify.
 

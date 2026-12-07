@@ -295,7 +295,7 @@ elif [[ $TLS_MODE == 0 && $PREV_TLS_MODE == le-existing ]]; then
 fi
 
 say "3/6 Database (PostgreSQL 16, listens on localhost only)"
-# Other PostgreSQL clusters on this server are left alone; PMIS gets its own 16/main cluster.
+# Other PostgreSQL clusters on this server are left alone; Sham gets its own 16/main cluster.
 PG16_PORT=$(awk '/^port *=/ {print $3}' /etc/postgresql/16/main/postgresql.conf 2>/dev/null || true)
 if command -v pg_lsclusters >/dev/null && pg_lsclusters -h 2>/dev/null | grep -q .; then
   echo "PostgreSQL clusters already on this server (only 16/main is used by GSDN Workspace):"

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # GSDN Workspace: point-in-time restore of GSDN Workspace database into a SCRATCH cluster (owner answer Q196; RTO 4 hours, owner-answers-2026-11-04.md).
 # It never touches the live cluster: the data directory must be new or empty and outside DB_LIVE_PGDATA, and the port must be neither
-# 5432 nor the live PMIS port. The restored server runs on the given port, is verified, then stopped (unless --keep-running).
+# 5432 nor the live Sham port. The restored server runs on the given port, is verified, then stopped (unless --keep-running).
 #
 # Usage: db-restore.sh --pgdata DIR --port PORT [--target-time 'YYYY-MM-DD HH:MM:SS+02'] [--repo N] [--set LABEL]
 #                      [--verify-sql FILE] [--keep-running]
