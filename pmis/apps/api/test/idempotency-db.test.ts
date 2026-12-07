@@ -85,15 +85,15 @@ describe('Idempotency-Key in the database', () => {
   it('is reachable only through the five doors: row security forced, no table right for the application role, EXECUTE only on the doors', async () => {
     const t = await sdb.query(`SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE relname = 'idempotency_keys'`);
     expect(t.rows[0]).toEqual({ relrowsecurity: true, relforcerowsecurity: true });
-    const app_ = await sdb.query(`SELECT rolname FROM pg_roles WHERE rolname = 'pmis_app'`);
+    const app_ = await sdb.query(`SELECT rolname FROM pg_roles WHERE rolname = 'sham_app'`);
     if (app_.rows.length === 1) {
-      const priv = await sdb.query(`SELECT has_table_privilege('pmis_app', 'idempotency_keys', 'SELECT') AS s, has_table_privilege('pmis_app', 'idempotency_keys', 'INSERT') AS i,
-        has_table_privilege('pmis_app', 'idempotency_keys', 'DELETE') AS d`);
+      const priv = await sdb.query(`SELECT has_table_privilege('sham_app', 'idempotency_keys', 'SELECT') AS s, has_table_privilege('sham_app', 'idempotency_keys', 'INSERT') AS i,
+        has_table_privilege('sham_app', 'idempotency_keys', 'DELETE') AS d`);
       expect(priv.rows[0]).toEqual({ s: false, i: false, d: false });
       for (const f of ['idem_begin(text,text,bigint,bigint,bigint)', 'idem_get(text,text)', 'idem_finish(text,jsonb)', 'idem_release(text)', 'idem_sweep(bigint,bigint,bigint,integer)']) {
-        expect((await sdb.query(`SELECT has_function_privilege('pmis_app', $1, 'EXECUTE') AS x`, [f])).rows[0].x).toBe(true);
+        expect((await sdb.query(`SELECT has_function_privilege('sham_app', $1, 'EXECUTE') AS x`, [f])).rows[0].x).toBe(true);
       }
-      expect((await sdb.query(`SELECT has_function_privilege('pmis_app', 'idem_state(text,text)', 'EXECUTE') AS x`)).rows[0].x).toBe(false);
+      expect((await sdb.query(`SELECT has_function_privilege('sham_app', 'idem_state(text,text)', 'EXECUTE') AS x`)).rows[0].x).toBe(false);
     }
   });
 

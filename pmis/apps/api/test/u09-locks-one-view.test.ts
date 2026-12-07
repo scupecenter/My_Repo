@@ -14,7 +14,7 @@ beforeAll(async () => {
 });
 afterAll(async () => { await db.end(); });
 
-const as = async (id: string) => { await db.query('SET LOCAL ROLE pmis_app'); await db.query(`SELECT set_config('app.user_id', $1, true)`, [id]); };
+const as = async (id: string) => { await db.query('SET LOCAL ROLE sham_app'); await db.query(`SELECT set_config('app.user_id', $1, true)`, [id]); };
 
 describe('locks_open and lock_set (4814)', () => {
   it('an entity lock set through lock_set shows in locks_open and clears with the same door', async () => {

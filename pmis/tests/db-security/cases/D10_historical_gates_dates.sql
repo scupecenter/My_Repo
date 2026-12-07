@@ -1,8 +1,8 @@
 -- Gates and milestone dates of the historical load (migration 0127, owner decisions 2026-11-19, contract 0.15.39): on a site of a historical Master load
 -- approved directly, a gate the site moved past is open and a milestone with no date takes the date of the earliest later task approved, both as admin
--- overrides. The rule, the restores and the catch-up are decided only by definer code: hgd_* are internal (owner pmis_definer, PUBLIC revoked, nothing granted
--- to pmis_app); the flags task_instances.historical_inferred_date and site_gate_state.historical_open_override are written only under the definer AND its
--- transaction marker (guards hgd_guard_task and hgd_guard_gate; a GUC alone never passes); the overrides are admin_overrides rows (no right for pmis_app),
+-- overrides. The rule, the restores and the catch-up are decided only by definer code: hgd_* are internal (owner sham_definer, PUBLIC revoked, nothing granted
+-- to sham_app); the flags task_instances.historical_inferred_date and site_gate_state.historical_open_override are written only under the definer AND its
+-- transaction marker (guards hgd_guard_task and hgd_guard_gate; a GUC alone never passes); the overrides are admin_overrides rows (no right for sham_app),
 -- taken back only through the existing door admin_override_revert. Alice: CW Team Lead in Tripoli, not a System Admin. ADMIN: the System Admin. Each case is
 -- rolled back.
 
@@ -81,40 +81,40 @@ VALUES ('site', '{{SITE_BEN}}'::uuid, 'historical_gate_open', 'forged override',
 -- @end
 
 -- @case HGD-09
--- @title The shape: the new functions (SECURITY DEFINER, search_path ending in pg_temp, owner pmis_definer, PUBLIC revoked, nothing for pmis_app), the two guards (run as their writer) and their triggers, the revert door kept and gate_eval still readable, the flag columns and the override table unwritable, the catch-up recorded
+-- @title The shape: the new functions (SECURITY DEFINER, search_path ending in pg_temp, owner sham_definer, PUBLIC revoked, nothing for sham_app), the two guards (run as their writer) and their triggers, the revert door kept and gate_eval still readable, the flag columns and the override table unwritable, the catch-up recorded
 -- @category historical-gates-dates
 -- @expect output ok
 WITH f AS (
   SELECT p.proname, p.prosecdef, coalesce(p.proconfig::text, '') AS cfg, pg_get_userbyid(p.proowner) AS owner,
-         has_function_privilege('public', p.oid, 'EXECUTE') AS pub, has_function_privilege('pmis_app', p.oid, 'EXECUTE') AS app
+         has_function_privilege('public', p.oid, 'EXECUTE') AS pub, has_function_privilege('sham_app', p.oid, 'EXECUTE') AS app
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
   WHERE n.nspname = 'public' AND p.proname IN ('hgd_after_defs', 'hgd_evidence', 'hgd_waiting', 'hgd_restore_milestone', 'hgd_restore_gate',
                                               'hgd_settle_site', 'hgd_apply_sites', 'hgd_catch_up')
 ), g AS (
-  SELECT p.prosecdef, coalesce(p.proconfig::text, '') AS cfg, has_function_privilege('pmis_app', p.oid, 'EXECUTE') AS app, pg_get_userbyid(p.proowner) AS owner
+  SELECT p.prosecdef, coalesce(p.proconfig::text, '') AS cfg, has_function_privilege('sham_app', p.oid, 'EXECUTE') AS app, pg_get_userbyid(p.proowner) AS owner
   FROM pg_proc p WHERE p.oid IN ('public.hgd_guard_task()'::regprocedure, 'public.hgd_guard_gate()'::regprocedure)
 )
 SELECT CASE
   WHEN (SELECT count(*) FROM f) <> 8 THEN 'functions: ' || (SELECT count(*) FROM f)::text
   WHEN EXISTS (SELECT 1 FROM f WHERE NOT prosecdef) THEN 'not SECURITY DEFINER'
   WHEN EXISTS (SELECT 1 FROM f WHERE cfg NOT ILIKE '%search_path=pg_catalog, public, pg_temp%') THEN 'search_path'
-  WHEN EXISTS (SELECT 1 FROM f WHERE owner <> 'pmis_definer') THEN 'owner'
+  WHEN EXISTS (SELECT 1 FROM f WHERE owner <> 'sham_definer') THEN 'owner'
   WHEN EXISTS (SELECT 1 FROM f WHERE pub) THEN 'PUBLIC'
-  WHEN EXISTS (SELECT 1 FROM f WHERE app) THEN 'granted to pmis_app'
+  WHEN EXISTS (SELECT 1 FROM f WHERE app) THEN 'granted to sham_app'
   WHEN (SELECT count(*) FROM g) <> 2
-    OR EXISTS (SELECT 1 FROM g WHERE prosecdef OR app OR owner <> 'pmis_definer' OR cfg NOT ILIKE '%search_path=pg_catalog, public, pg_temp%') THEN 'guards'
+    OR EXISTS (SELECT 1 FROM g WHERE prosecdef OR app OR owner <> 'sham_definer' OR cfg NOT ILIKE '%search_path=pg_catalog, public, pg_temp%') THEN 'guards'
   WHEN (SELECT count(*) FROM pg_trigger WHERE tgrelid = 'public.task_instances'::regclass AND tgname IN ('hgd_guard_task_ins', 'hgd_guard_task_upd')) <> 2 THEN 'task guard triggers'
   WHEN (SELECT count(*) FROM pg_trigger WHERE tgrelid = 'public.site_gate_state'::regclass AND tgname IN ('hgd_guard_gate_ins', 'hgd_guard_gate_upd')) <> 2 THEN 'gate guard triggers'
-  WHEN NOT has_function_privilege('pmis_app', 'public.admin_override_revert(uuid,text)', 'EXECUTE') THEN 'revert door'
-  WHEN NOT has_function_privilege('pmis_app', 'public.gate_eval(uuid,text)', 'EXECUTE') THEN 'gate_eval'
+  WHEN NOT has_function_privilege('sham_app', 'public.admin_override_revert(uuid,text)', 'EXECUTE') THEN 'revert door'
+  WHEN NOT has_function_privilege('sham_app', 'public.gate_eval(uuid,text)', 'EXECUTE') THEN 'gate_eval'
   WHEN EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid IN ('public.admin_override_revert(uuid,text)'::regprocedure, 'public.ao_current_matches(uuid)'::regprocedure,
                  'public.hns_apply_sites(uuid[],text,boolean,uuid)'::regprocedure)
                AND (NOT p.prosecdef OR coalesce(p.proconfig::text, '') NOT ILIKE '%search_path=pg_catalog, public, pg_temp%')) THEN 'redefined'
-  WHEN has_column_privilege('pmis_app', 'public.task_instances', 'historical_inferred_date', 'UPDATE')
-    OR has_column_privilege('pmis_app', 'public.task_instances', 'historical_inferred_at', 'UPDATE') THEN 'task flag writable'
-  WHEN has_column_privilege('pmis_app', 'public.site_gate_state', 'historical_open_override', 'UPDATE')
-    OR has_column_privilege('pmis_app', 'public.site_gate_state', 'historical_open_override', 'INSERT') THEN 'gate flag writable'
-  WHEN has_table_privilege('pmis_app', 'public.admin_overrides', 'INSERT') THEN 'overrides writable'
+  WHEN has_column_privilege('sham_app', 'public.task_instances', 'historical_inferred_date', 'UPDATE')
+    OR has_column_privilege('sham_app', 'public.task_instances', 'historical_inferred_at', 'UPDATE') THEN 'task flag writable'
+  WHEN has_column_privilege('sham_app', 'public.site_gate_state', 'historical_open_override', 'UPDATE')
+    OR has_column_privilege('sham_app', 'public.site_gate_state', 'historical_open_override', 'INSERT') THEN 'gate flag writable'
+  WHEN has_table_privilege('sham_app', 'public.admin_overrides', 'INSERT') THEN 'overrides writable'
   WHEN NOT EXISTS (SELECT 1 FROM audit_log WHERE action = 'historical_gates_dates_catch_up') THEN 'catch-up'
   ELSE 'ok' END;
 -- @end

@@ -2,7 +2,7 @@
 # GSDN Workspace: interactive installer and upgrader for Ubuntu 22.04 / 24.04.
 #
 # Installs what the repository can run today (see HANDOVER.md §2 and ADR 0012):
-#   - PostgreSQL 16 with GSDN Workspace database, the pmis_app role and every migration not applied yet
+#   - PostgreSQL 16 with GSDN Workspace database, the sham_app role and every migration not applied yet
 #   - the API (apps/api, NestJS) as the systemd service gsdn-pmis-api: local sign-in, users and groups
 #   - the first System Admin (asked here, only while none exists)
 #   - document storage: a directory on local disk (default) or, optionally, a MinIO server on this machine (installed here, with its bucket
@@ -314,11 +314,11 @@ if [[ $DB_PORT != "${PG16_PORT:-}" ]] && port_busy "$DB_PORT"; then
   die "Port $DB_PORT is already used by another service. Choose a free port."
 fi
 [[ $DB_NAME =~ ^[a-z_][a-z0-9_]*$ ]] || die "Use lowercase letters, digits and _ only."
-echo "The application role is pmis_app (fixed: the migrations grant rights to this name)."
-if [[ -n $PREV_DB_PASSWORD ]] && ask_no "Keep the current password of pmis_app?"; then
+echo "The application role is sham_app (fixed: the migrations grant rights to this name)."
+if [[ -n $PREV_DB_PASSWORD ]] && ask_no "Keep the current password of sham_app?"; then
   DB_APP_PASSWORD=$PREV_DB_PASSWORD
 else
-  ask_secret DB_APP_PASSWORD "Password for database role pmis_app"
+  ask_secret DB_APP_PASSWORD "Password for database role sham_app"
 fi
 echo "The PostgreSQL superuser 'postgres' keeps peer login only (sudo -u postgres psql), no password over the network."
 
@@ -403,7 +403,7 @@ Summary
   App URL:        $APP_URL
   HTTP port:      $HTTP_PORT (redirect)
   Certificate:    $( case $TLS_MODE in 0) echo "keep $PREV_CERT_PATH";; 1) echo "Let's Encrypt ($LE_EMAIL)";; 2) echo "$CERT_FILE";; 3) echo "self-signed";; 4) echo "existing Let's Encrypt $TLS_LE_NAME, in place ($LE_DIR/live/$TLS_LE_NAME)";; esac )
-  Database:       $DB_NAME on 127.0.0.1:$DB_PORT, role pmis_app
+  Database:       $DB_NAME on 127.0.0.1:$DB_PORT, role sham_app
   API:            127.0.0.1:$API_PORT (service gsdn-pmis-api)
   Documents:      $( [[ $STORAGE_MODE == minio ]] && echo "MinIO on 127.0.0.1:$MINIO_PORT, data in $MINIO_DIR, bucket pmis" || echo "local disk, $STORAGE_DIR" )
   First admin:    $( (( NEED_ADMIN )) && echo "$ADMIN_NAME <$ADMIN_EMAIL>" || echo "already exists" )
@@ -445,11 +445,11 @@ sed -i -E "s/^#?listen_addresses = .*/listen_addresses = 'localhost'/" "$PG_CONF
 systemctl enable -q postgresql
 systemctl restart postgresql@16-main
 
-if [[ $(psql_su -c "SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app'") == 1 ]]; then
-  printf 'ALTER ROLE pmis_app WITH LOGIN PASSWORD %s;\n' "$(sql_lit "$DB_APP_PASSWORD")" | psql_su >/dev/null
+if [[ $(psql_su -c "SELECT 1 FROM pg_roles WHERE rolname = 'sham_app'") == 1 ]]; then
+  printf 'ALTER ROLE sham_app WITH LOGIN PASSWORD %s;\n' "$(sql_lit "$DB_APP_PASSWORD")" | psql_su >/dev/null
 else
-  printf 'CREATE ROLE pmis_app LOGIN PASSWORD %s;\n' "$(sql_lit "$DB_APP_PASSWORD")" | psql_su >/dev/null
-  echo "Role pmis_app created."
+  printf 'CREATE ROLE sham_app LOGIN PASSWORD %s;\n' "$(sql_lit "$DB_APP_PASSWORD")" | psql_su >/dev/null
+  echo "Role sham_app created."
 fi
 
 DB_EXISTED=1
@@ -499,7 +499,7 @@ psql_su -d "$DB_NAME" < "$PMIS_DIR/db/sql/app_grants.sql" >/dev/null
 echo "   Application role rights refreshed (db/sql/app_grants.sql)."
 
 # Session context key (migration 0069, ADR 0003 section 6): 32 random bytes. The API signs every transaction's context with it (PMIS_CONTEXT_KEY in pmis.env);
-# the database keeps the same key in pmis_context_keys (readable only by pmis_definer) and verifies. Created once; an update keeps it, and loads it again
+# the database keeps the same key in pmis_context_keys (readable only by sham_definer) and verifies. Created once; an update keeps it, and loads it again
 # (the call is idempotent, so a database restored from a backup gets it back). Never printed, never logged: it travels by stdin only.
 PMIS_CONTEXT_KEY=${PREV_PMIS_CONTEXT_KEY:-$(openssl rand -hex 32)}
 [[ $PMIS_CONTEXT_KEY =~ ^[0-9a-fA-F]{64}$ ]] || { echo "PMIS_CONTEXT_KEY in $CONF_DIR/pmis.env is not 64 hex characters; fix or remove it and run again." >&2; exit 1; }
@@ -665,7 +665,7 @@ APP_URL=$APP_URL
 HOST=127.0.0.1
 PORT=$API_PORT
 COOKIE_SECURE=true
-DATABASE_URL=postgresql://pmis_app:$DB_URL_PW@127.0.0.1:$DB_PORT/$DB_NAME
+DATABASE_URL=postgresql://sham_app:$DB_URL_PW@127.0.0.1:$DB_PORT/$DB_NAME
 LOG_HMAC_KEY=$LOG_HMAC_KEY
 TOTP_ENC_KEY=$TOTP_ENC_KEY
 FILE_ENC_KEY=$FILE_ENC_KEY

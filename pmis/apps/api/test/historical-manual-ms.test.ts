@@ -301,7 +301,7 @@ describe('0129: a Site RFI the site moved past is approved directly with its pre
       await app2.end();
     }
     const ms4 = (await tasks(idle.id)).MS4!.id;
-    for (const role of ['hmm_forger', 'pmis_definer']) {
+    for (const role of ['hmm_forger', 'sham_definer']) {
       await db.query('BEGIN');
       try {
         if (role === 'hmm_forger') {

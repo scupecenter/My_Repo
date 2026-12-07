@@ -12,13 +12,13 @@ describe("wh_movement_lots grants (migration 3822)", () => {
     expect(mirror).toBe(sql);
   });
   it("the reset owner holds SELECT and DELETE only, as every delete table of the reset plan", () => {
-    const reset = grants.filter((l) => /pmis_reset_owner/.test(l));
+    const reset = grants.filter((l) => /sham_reset_owner/.test(l));
     expect(reset).toHaveLength(1);
-    expect(reset[0]).toMatch(/GRANT SELECT, DELETE ON public\.wh_movement_lots TO pmis_reset_owner;/);
-    expect(sql).not.toMatch(/GRANT[^;]*UPDATE[^;]*wh_movement_lots[^;]*pmis_reset_owner/);
+    expect(reset[0]).toMatch(/GRANT SELECT, DELETE ON public\.wh_movement_lots TO sham_reset_owner;/);
+    expect(sql).not.toMatch(/GRANT[^;]*UPDATE[^;]*wh_movement_lots[^;]*sham_reset_owner/);
   });
   it("no other role gets a write privilege on the table", () => {
-    for (const l of grants) if (!/pmis_reset_owner/.test(l)) expect(l).not.toMatch(/INSERT|UPDATE|DELETE|ALL/i);
-    expect(sql).toMatch(/REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON wh_movement_lots FROM pmis_app;/);
+    for (const l of grants) if (!/sham_reset_owner/.test(l)) expect(l).not.toMatch(/INSERT|UPDATE|DELETE|ALL/i);
+    expect(sql).toMatch(/REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON wh_movement_lots FROM sham_app;/);
   });
 });

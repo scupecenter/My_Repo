@@ -9,7 +9,7 @@ import { beginAs, ensureRole, makeAdmin, makeUser, superDb, type TestUser } from
 /**
  * The helper that builds, signs and starts the verified session context (migration 0069), and what the database does with it.
  * The database-only attacks (forged settings, tampered MAC, replay) are in tests/db-security/cases/C3_session_context.sql; here the API helper itself
- * is exercised against the real database as pmis_app.
+ * is exercised against the real database as sham_app.
  */
 describe('session context helper (app_begin, migration 0069)', () => {
   let sup: Client;
@@ -41,7 +41,7 @@ describe('session context helper (app_begin, migration 0069)', () => {
     await sup.end();
   });
 
-  /** A transaction on the pmis_app connection; always rolled back. */
+  /** A transaction on the sham_app connection; always rolled back. */
   async function inTx<T>(fn: () => Promise<T>): Promise<T> {
     await app.query('BEGIN');
     try {

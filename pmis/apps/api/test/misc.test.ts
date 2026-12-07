@@ -68,7 +68,7 @@ describe('problem+json, request ids, unknown routes', () => {
       expect(res.body).toMatchObject({ status: 500, code: 'internal_error' });
       expect(res.body.request_id).toBe(res.headers['x-request-id']);
       const text = JSON.stringify(res.body);
-      expect(text).not.toMatch(/pmis_app|127\.0\.0\.1|prisma|ECONN|password/i);
+      expect(text).not.toMatch(/sham_app|127\.0\.0\.1|prisma|ECONN|password/i);
     } finally {
       await broken.close();
     }

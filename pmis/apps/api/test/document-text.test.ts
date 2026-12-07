@@ -81,7 +81,7 @@ describe('search inside file contents', () => {
     expect(st.status).toBe(200);
     expect(st.body.indexed).toBeGreaterThanOrEqual(1);
     // the app role can read but never write the text table directly
-    const write = await db.query(`SELECT has_table_privilege('pmis_app', 'document_texts', 'INSERT') AS w`);
+    const write = await db.query(`SELECT has_table_privilege('sham_app', 'document_texts', 'INSERT') AS w`);
     expect(write.rows[0].w).toBe(false);
   });
 });

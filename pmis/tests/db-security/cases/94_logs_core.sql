@@ -1,4 +1,4 @@
--- Logs core (migration 0045). pmis_app writes no log at all: the Audit Log, the field change log, the System Log, the security log, the hash
+-- Logs core (migration 0045). sham_app writes no log at all: the Audit Log, the field change log, the System Log, the security log, the hash
 -- chains, the alerts, the job runs and the deployments are written only by triggers and SECURITY DEFINER functions. The security log and the
 -- field change log are not readable directly; the readers check the grant (view_security_log) and the Audit Log scope (B4). A hash cannot be
 -- forged and the chain head cannot be moved. Alice holds one CW entry assignment and no Audit Log, security log or Settings right.

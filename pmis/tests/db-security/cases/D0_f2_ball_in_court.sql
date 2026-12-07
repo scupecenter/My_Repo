@@ -3,12 +3,12 @@
 -- task_stale_idle_days(), the idle limit of the existing dashboard setting. Alice: CW Team Lead in Tripoli (region 1). ADMIN: the System Admin.
 
 -- @case F2-01
--- @title Both functions of 0116 are SECURITY DEFINER with search_path ending in pg_temp, owner pmis_definer, PUBLIC revoked; the application role holds both
+-- @title Both functions of 0116 are SECURITY DEFINER with search_path ending in pg_temp, owner sham_definer, PUBLIC revoked; the application role holds both
 -- @category f2-ball-in-court
 -- @expect output ok
 WITH f AS (
   SELECT p.proname, p.prosecdef, p.proconfig, pg_get_userbyid(p.proowner) AS owner, has_function_privilege('public', p.oid, 'EXECUTE') AS pub,
-         has_function_privilege('pmis_app', p.oid, 'EXECUTE') AS app
+         has_function_privilege('sham_app', p.oid, 'EXECUTE') AS app
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
   WHERE n.nspname = 'public' AND p.proname IN ('task_last_activity', 'task_stale_idle_days')
 )
@@ -16,7 +16,7 @@ SELECT CASE
   WHEN (SELECT count(*) FROM f) <> 2 THEN 'functions: ' || (SELECT count(*) FROM f)::text
   WHEN EXISTS (SELECT 1 FROM f WHERE NOT prosecdef) THEN 'not SECURITY DEFINER'
   WHEN EXISTS (SELECT 1 FROM f WHERE proconfig IS NULL OR NOT (proconfig::text ILIKE '%search_path=pg_catalog, public, pg_temp%')) THEN 'search_path'
-  WHEN EXISTS (SELECT 1 FROM f WHERE owner <> 'pmis_definer') THEN 'owner'
+  WHEN EXISTS (SELECT 1 FROM f WHERE owner <> 'sham_definer') THEN 'owner'
   WHEN EXISTS (SELECT 1 FROM f WHERE pub) THEN 'PUBLIC'
   WHEN EXISTS (SELECT 1 FROM f WHERE NOT app) THEN 'not granted to the application role'
   ELSE 'ok' END;

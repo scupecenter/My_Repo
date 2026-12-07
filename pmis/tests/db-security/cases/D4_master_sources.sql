@@ -1,10 +1,10 @@
 -- P1 Master sources (migration 0121, contract 0.15.35): the source of each Master cell is read from site_master_values with the caller's own
 -- rights (security-invoker views, row security of every table), so a record of another region never yields its id; the column source kinds are
--- configuration (master_columns stays read-only for pmis_app); site_master_date is a plain invoker helper (owner pmis_definer, PUBLIC revoked).
+-- configuration (master_columns stays read-only for sham_app); site_master_date is a plain invoker helper (owner sham_definer, PUBLIC revoked).
 -- No SECURITY DEFINER function is added. Alice: CW Team Lead in Tripoli (region 1). ADMIN: the System Admin. Each case is rolled back.
 
 -- @case MSRC-01
--- @title site_master_values and site_master_task_cells are security-invoker views; site_master_date is not SECURITY DEFINER, has a fixed search path, owner pmis_definer, PUBLIC revoked, EXECUTE for pmis_app
+-- @title site_master_values and site_master_task_cells are security-invoker views; site_master_date is not SECURITY DEFINER, has a fixed search path, owner sham_definer, PUBLIC revoked, EXECUTE for sham_app
 -- @category master-sources
 -- @expect output ok
 WITH v AS (
@@ -12,7 +12,7 @@ WITH v AS (
   WHERE n.nspname = 'public' AND c.relname IN ('site_master_values', 'site_master_task_cells')
 ), f AS (
   SELECT p.prosecdef, p.proconfig, pg_get_userbyid(p.proowner) AS owner, has_function_privilege('public', p.oid, 'EXECUTE') AS pub,
-         has_function_privilege('pmis_app', p.oid, 'EXECUTE') AS app
+         has_function_privilege('sham_app', p.oid, 'EXECUTE') AS app
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname = 'site_master_date'
 )
 SELECT CASE
@@ -21,9 +21,9 @@ SELECT CASE
   WHEN (SELECT count(*) FROM f) <> 1 THEN 'function missing'
   WHEN (SELECT prosecdef FROM f) THEN 'SECURITY DEFINER'
   WHEN (SELECT proconfig FROM f) IS NULL OR NOT ((SELECT proconfig FROM f)::text ILIKE '%search_path=pg_catalog, public, pg_temp%') THEN 'search_path'
-  WHEN (SELECT owner FROM f) <> 'pmis_definer' THEN 'owner'
+  WHEN (SELECT owner FROM f) <> 'sham_definer' THEN 'owner'
   WHEN (SELECT pub FROM f) THEN 'PUBLIC'
-  WHEN NOT (SELECT app FROM f) THEN 'not granted to pmis_app'
+  WHEN NOT (SELECT app FROM f) THEN 'not granted to sham_app'
   ELSE 'ok' END;
 -- @end
 

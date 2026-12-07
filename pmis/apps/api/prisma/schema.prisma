@@ -419,7 +419,7 @@ model User {
   @@map("users")
 }
 
-// Local sign-in (migration 0010, ADR 0012). Not readable by pmis_app: auth_local_* and idm_* functions only.
+// Local sign-in (migration 0010, ADR 0012). Not readable by sham_app: auth_local_* and idm_* functions only.
 model LocalCredential {
   user_id         String    @id @db.Uuid
   password_hash   String // argon2id PHC string, made by the API
@@ -462,7 +462,7 @@ model UserSession {
   @@map("user_sessions")
 }
 
-// Two-factor (TOTP) of a local account (migration 0033, ADR 0014). Not readable by pmis_app: auth_totp_*, auth_pending_* and idm_*_two_factor functions only.
+// Two-factor (TOTP) of a local account (migration 0033, ADR 0014). Not readable by sham_app: auth_totp_*, auth_pending_* and idm_*_two_factor functions only.
 model UserTotp {
   user_id            String    @id @db.Uuid
   required           Boolean   @default(false) // two-factor is on (set by an admin)
@@ -483,7 +483,7 @@ model UserTotp {
 }
 
 // Self-service email change (migration 0044): the user asks, an admin approves or rejects with a reason; only an approval changes users.email.
-// Not readable by pmis_app: idm_request_email_change, idm_cancel_email_change, idm_decide_email_change, idm_my_email_changes, idm_email_change_list.
+// Not readable by sham_app: idm_request_email_change, idm_cancel_email_change, idm_decide_email_change, idm_my_email_changes, idm_email_change_list.
 model EmailChangeRequest {
   id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   user_id         String    @db.Uuid
@@ -2722,7 +2722,7 @@ model AuditLog {
   @@map("audit_log")
 }
 
-// Migration 0045: one row per changed field of an audit row (AFTER INSERT trigger on audit_log). Append-only; pmis_app reads it only
+// Migration 0045: one row per changed field of an audit row (AFTER INSERT trigger on audit_log). Append-only; sham_app reads it only
 // through log_field_changes_read (decision B4 scope).
 model AuditFieldChange {
   id             BigInt   @id @default(autoincrement())
@@ -2847,7 +2847,7 @@ model Setting {
   @@map("settings")
 }
 
-// Departments, messages and announcements (migration 0011, ADR 0013). pmis_app only reads these tables (row-level
+// Departments, messages and announcements (migration 0011, ADR 0013). sham_app only reads these tables (row-level
 // security); writes go through idm_department_save / idm_set_user_org, msg_* and ann_* functions.
 model Department {
   id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -3169,7 +3169,7 @@ model StatusUpdate {
 }
 
 /// 0074: the background run of the send or the approval of a big New sites batch (status processing, chunks of 25 rows). Written only by the
-/// imp_async_* functions (owner pmis_definer); pmis_app has no right on it and reads the progress through imp_batch_job_json.
+/// imp_async_* functions (owner sham_definer); sham_app has no right on it and reads the progress through imp_batch_job_json.
 model ImportBatchJob {
   id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   batch_id        String    @db.Uuid
@@ -3209,7 +3209,7 @@ model ImportBatchJob {
 }
 
 /// 0070 (G1, Q460): a proposed site (manual entry, or one row of a New sites file). It becomes a site only when L2 approves (site_create_apply).
-/// Written only by the site_draft_* and imp_*_site_batch functions; pmis_app reads it through row level security.
+/// Written only by the site_draft_* and imp_*_site_batch functions; sham_app reads it through row level security.
 model SiteDraft {
   id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   site_code        String

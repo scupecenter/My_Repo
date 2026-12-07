@@ -43,7 +43,7 @@ describe('ops alerts', () => {
   });
 
   it('the app role may raise job_failed but not backup_late', async () => {
-    const r = await db.query(`SELECT has_function_privilege('pmis_app', 'job_failed_alert(text,text)', 'EXECUTE') AS a, has_function_privilege('pmis_app', 'backup_late_alert(text)', 'EXECUTE') AS b`);
+    const r = await db.query(`SELECT has_function_privilege('sham_app', 'job_failed_alert(text,text)', 'EXECUTE') AS a, has_function_privilege('sham_app', 'backup_late_alert(text)', 'EXECUTE') AS b`);
     expect(r.rows[0].a).toBe(true);
     expect(r.rows[0].b).toBe(false);
   });

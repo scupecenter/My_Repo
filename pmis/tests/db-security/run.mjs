@@ -2,7 +2,7 @@
 // GSDN Workspace: database security suite (P1-QA-02).
 //
 // Builds a scratch database, applies the migrations and the grants, loads synthetic fixtures, then runs every negative
-// case as the application role pmis_app and checks the outcome. Zero dependencies: it drives the psql client.
+// case as the application role sham_app and checks the outcome. Zero dependencies: it drives the psql client.
 //
 // Usage:   node tests/db-security/run.mjs [--keep-db] [--only <category>] [--list]
 // Exit:    0 = every case PASS, 1 = at least one case FAIL, 2 = setup failed (no verdict on the cases)
@@ -13,7 +13,7 @@
 //   PMIS_SECSUITE_PGPORT          port                              (5432)
 //   PMIS_SECSUITE_SUPER_USER      superuser that builds the DB      (postgres)
 //   PMIS_SECSUITE_SUPER_PASSWORD  its password                      (localtest)
-//   PMIS_SECSUITE_APP_USER        application role under test       (pmis_app)
+//   PMIS_SECSUITE_APP_USER        application role under test       (sham_app)
 //   PMIS_SECSUITE_APP_PASSWORD    its password                      (testpass-123456)
 //   PMIS_SECSUITE_DB              scratch database name             (pmis_secsuite)
 //   PMIS_SECSUITE_CONTEXT_KEY     test session-context key, hex     (a fixed test key; loaded into pmis_context_keys, used by sign-context.mjs)
@@ -38,7 +38,7 @@ const cfg = {
   port: env('PMIS_SECSUITE_PGPORT', '5432'),
   superUser: env('PMIS_SECSUITE_SUPER_USER', 'postgres'),
   superPassword: env('PMIS_SECSUITE_SUPER_PASSWORD', 'localtest'),
-  appUser: env('PMIS_SECSUITE_APP_USER', 'pmis_app'),
+  appUser: env('PMIS_SECSUITE_APP_USER', 'sham_app'),
   appPassword: env('PMIS_SECSUITE_APP_PASSWORD', 'testpass-123456'),
   db: env('PMIS_SECSUITE_DB', 'pmis_secsuite'),
   // Test key of the verified session context (migration 0069). Never a production key; the child processes (psql, sign-context.mjs) inherit it.
@@ -290,15 +290,15 @@ function buildDatabase() {
   let r = q(`DROP DATABASE IF EXISTS ${cfg.db} WITH (FORCE); CREATE DATABASE ${cfg.db};`);
   if (r.status !== 0) setupFail('create database', r);
 
-  // On a fresh server the role does not exist yet (migration 0003 creates pmis_migrator);
+  // On a fresh server the role does not exist yet (migration 0003 creates sham_migrator);
   // create it first so the grant below can proceed (ports the run-local.mjs pre-creation).
-  r = q(`DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_migrator') THEN CREATE ROLE pmis_migrator NOLOGIN; END IF; END $$;`);
-  if (r.status !== 0) setupFail('create pmis_migrator', r);
+  r = q(`DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_migrator') THEN CREATE ROLE sham_migrator NOLOGIN; END IF; END $$;`);
+  if (r.status !== 0) setupFail('create sham_migrator', r);
 
-  // The migrations run as a member of pmis_migrator, the documented deployment role (0003). The superuser gets the
-  // membership here, as a deployment would with GRANT pmis_migrator TO <deploy_login>.
-  r = q(`GRANT pmis_migrator TO ${cfg.superUser};`);
-  if (r.status !== 0) setupFail('grant pmis_migrator', r);
+  // The migrations run as a member of sham_migrator, the documented deployment role (0003). The superuser gets the
+  // membership here, as a deployment would with GRANT sham_migrator TO <deploy_login>.
+  r = q(`GRANT sham_migrator TO ${cfg.superUser};`);
+  if (r.status !== 0) setupFail('grant sham_migrator', r);
 
   const dirs = readdirSync(migrationsDir).filter((d) => /^\d+_/.test(d)).sort();
   if (!dirs.length) setupFail('migrations', { stderr: `no migrations in ${migrationsDir}`, status: 1 });
@@ -341,15 +341,15 @@ function preflight() {
 
   const who = asApp(`SELECT current_user || ' ' || (SELECT rolsuper::text FROM pg_roles WHERE rolname = current_user)
       || ' ' || (SELECT rolbypassrls::text FROM pg_roles WHERE rolname = current_user)
-      || ' ' || pg_has_role(current_user, 'pmis_migrator', 'member')::text
-      || ' ' || pg_has_role(current_user, 'pmis_identity_owner', 'member')::text
-      || ' ' || pg_has_role(current_user, 'pmis_definer', 'member')::text
+      || ' ' || pg_has_role(current_user, 'sham_migrator', 'member')::text
+      || ' ' || pg_has_role(current_user, 'sham_identity_owner', 'member')::text
+      || ' ' || pg_has_role(current_user, 'sham_definer', 'member')::text
       || ' ' || (SELECT count(*) FROM pg_tables WHERE schemaname = 'public' AND tableowner = current_user)::text;`, { tuples: true });
   const parts = lastNonEmpty(who.stdout).split(' ');
   add('connected as the application role', parts[0] === cfg.appUser, `current_user=${parts[0]}`);
   add('application role is not a superuser and has no BYPASSRLS', parts[1] === 'false' && parts[2] === 'false');
-  add('application role is not a member of pmis_migrator', parts[3] === 'false');
-  add('application role is not a member of pmis_identity_owner or pmis_definer', parts[4] === 'false' && parts[5] === 'false');
+  add('application role is not a member of sham_migrator', parts[3] === 'false');
+  add('application role is not a member of sham_identity_owner or sham_definer', parts[4] === 'false' && parts[5] === 'false');
   add('application role owns no table in public', parts[6] === '0', `owned tables=${parts[6]}`);
   return checks;
 }

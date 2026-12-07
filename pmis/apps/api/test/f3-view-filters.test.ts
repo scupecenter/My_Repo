@@ -242,8 +242,8 @@ describe('hidden fields and sharing', () => {
     expect(audit.rows[0].after.filters.advanced).toEqual(tree);
     expect(audit.rows[1].after.audience.regions.map((r: { id: number }) => r.id)).toEqual([4]);
     expect(audit.rows[2].actor).toBe(admin.user.id);
-    // pmis_app cannot write the region audience directly
-    const direct = await db.query(`SELECT has_table_privilege('pmis_app', 'saved_view_region_targets', 'INSERT') AS i, has_table_privilege('pmis_app', 'saved_view_region_targets', 'SELECT') AS s`);
+    // sham_app cannot write the region audience directly
+    const direct = await db.query(`SELECT has_table_privilege('sham_app', 'saved_view_region_targets', 'INSERT') AS i, has_table_privilege('sham_app', 'saved_view_region_targets', 'SELECT') AS s`);
     expect(direct.rows[0]).toEqual({ i: false, s: true });
   });
 });

@@ -31,10 +31,10 @@ describe('system values', () => {
     expect(sql('054_p9_logs_mail.sql')).toContain('least(greatest(coalesce((steps ->> (m.attempts - 1))::int, 60), 1), 1440)');
   });
 
-  it('the door is owned by pmis_definer, closed to PUBLIC and open to pmis_app, with no table', () => {
-    expect(mig).toMatch(/OWNER TO pmis_definer/);
+  it('the door is owned by sham_definer, closed to PUBLIC and open to sham_app, with no table', () => {
+    expect(mig).toMatch(/OWNER TO sham_definer/);
     expect(mig).toMatch(/REVOKE ALL ON FUNCTION %s FROM PUBLIC/);
-    expect(mig).toMatch(/GRANT EXECUTE ON FUNCTION %s TO pmis_app/);
+    expect(mig).toMatch(/GRANT EXECUTE ON FUNCTION %s TO sham_app/);
     expect(mig).not.toMatch(/CREATE TABLE/i);
     expect(mig).toContain("calc_require_admin('admin.settings', true)");
   });
