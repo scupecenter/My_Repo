@@ -285,7 +285,7 @@ describe('Q186: blocked gates that cannot be known for a date are historically u
     expect(s2.gates).toMatchObject({ status: 'snapshot', available: false, blocked_total: 1 });
     expect(s2.pipeline.nodes.find((n: J) => n.code === 'MS5')).toMatchObject({ blocked: 1, blocked_available: true });
     expect(s2.basis.snapshot_kinds.find((k: J) => k.date === d2)).toMatchObject({ rebuilt: false });
-  });
+  }, 90_000); // two full rebuilds of the facts, which can outlast the default 30 seconds when the runner is loaded
 });
 
 // ---------------------------------------------------------------------------------------------------------------------------- delay
