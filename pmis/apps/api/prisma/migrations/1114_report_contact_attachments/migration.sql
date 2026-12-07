@@ -234,3 +234,18 @@ BEGIN
     GRANT EXECUTE ON FUNCTION mail_attachment_of(uuid), report_contact_file_types(), report_contact_file_check(text, bytea, jsonb), report_contact_send(uuid, uuid[], text, text, text, text, bytea, text) TO pmis_app;
   END IF;
 END $$;
+
+-- Data reset coverage (0152): mail_attachments is a log with its mail (ON DELETE CASCADE from mail_outbox, a KEEP log), so it joins the log list next to mail_outbox.
+-- data_reset_plan() is an accumulating function: patched in place and idempotently; the anchor must hit exactly once.
+GRANT SELECT, UPDATE ON mail_attachments TO pmis_reset_owner;
+DO $$
+DECLARE def text; n integer; a text := '''mail_outbox'', ';
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''mail_attachments''' IN def) = 0 THEN
+    n := (length(def) - length(replace(def, a, ''))) / length(a);
+    IF n <> 1 THEN RAISE EXCEPTION 'data_reset_plan: the mail_outbox anchor matched % times, expected exactly 1', n; END IF;
+    def := replace(def, a, a || '''mail_attachments'', ');
+    EXECUTE def;
+  END IF;
+END $$;
