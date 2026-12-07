@@ -387,6 +387,7 @@
     "admin_note": "These open the existing Settings screens."
   },
   "nav": {
+    "unified_query": "Unified query",
     "group_home": "Dashboard",
     "group_work": "Work",
     "group_data": "Data hub",
@@ -526,6 +527,7 @@
     "appearance": "Appearance"
   },
   "palette": {
+    "open_query": "Open in Unified query",
     "fuzzy": "similar",
     "title": "Go to",
     "placeholder": "Search sites, records, documents, people, or type a page name. Paste Site IDs to check a list",
