@@ -123,6 +123,7 @@ const isAdmin = () => viewer()?.key === 'pm';
 const targetPolicy: { manual_override: boolean; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
   { manual_override: false, version: 1, updated_at: null, updated_by: null };
 const targetPolicyView = () => ({ ...targetPolicy, can_edit: isAdmin() });
+const CM_ACCESS = { on: false, version: 1, at: null as string | null };
 const needAdmin = () => guard() ?? (isAdmin() ? null : problem(403, 'action_forbidden', 'Administrators only'));
 const fields = (...errors: { path: string; code: string }[]) => problem(422, 'validation_failed', 'Validation failed', { errors });
 const reasonErr = (r?: string) => ((r ?? '').trim().length < 3 || (r ?? '').length > 1000 ? fields({ path: '/reason', code: 'required' }) : null);
@@ -1381,6 +1382,18 @@ export const settingsHandlers = [
     const b = await body<{ keep?: string; duplicate?: string; reason?: string }>(request);
     if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
     return HttpResponse.json({ ok: true, keep: { id: '00000000-0000-4000-8000-0000000000c1', name: b.keep, type: 'cw_contractor' }, duplicate: { id: '00000000-0000-4000-8000-0000000000c2', name: b.duplicate, type: 'cw_contractor' }, moved: [], aliases: 1 });
+  }),
+  http.get(`${B}/settings/contractor-merge/access`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ templates_owner: CM_ACCESS.on, default: false, updated_at: CM_ACCESS.at, updated_by: null, version: CM_ACCESS.version, can_edit: isAdmin(), can_merge: isAdmin() || CM_ACCESS.on });
+  }),
+  http.put(`${B}/settings/contractor-merge/access`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ templates_owner?: boolean; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (typeof b.templates_owner !== 'boolean') return fields({ path: '/templates_owner', code: 'required' });
+    CM_ACCESS.on = b.templates_owner; CM_ACCESS.version += 1; CM_ACCESS.at = new Date().toISOString();
+    return HttpResponse.json({ templates_owner: CM_ACCESS.on, default: false, updated_at: CM_ACCESS.at, updated_by: null, version: CM_ACCESS.version, can_edit: true, can_merge: true });
   }),
   http.get(`${B}/settings/contractor-merge/log`, () => {
     const g = needAdmin(); if (g) return g;

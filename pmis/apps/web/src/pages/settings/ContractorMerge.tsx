@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useContractorMerge, useContractorMergeLog, useContractorMergePreview } from '@/api/contractorMerge';
+import { useContractorMerge, useContractorMergeAccess, useContractorMergeLog, useContractorMergePreview, useSetContractorMergeAccess } from '@/api/contractorMerge';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -8,7 +8,7 @@ import { useToast } from '@/components/Toast';
 /**
  * Settings > Imports > Merge duplicate contractors (migration 8460, contract 0.15.3151). Name the contractor that stays and the duplicate; the preview shows the tables and rows
  * that would move, the aliases that follow and what makes the merge refuse. The merge repoints the references, hides the duplicate and audits the counts. Nothing is deleted.
- * Door (8461): the System Admin, or a holder of templates edit while the setting imports.merge allows it; anyone else gets a 403 and the page shows the error.
+ * Door (8462): the System Admin, or a holder of templates edit while the setting imports.merge_contractors (off by default) allows it; anyone else gets a 403 and the page shows the error.
  */
 export function ContractorMerge() {
   const { t } = useTranslation();
@@ -21,10 +21,25 @@ export function ContractorMerge() {
   const merge = useContractorMerge();
   const log = useContractorMergeLog(true);
   const p = preview.data;
+  const access = useContractorMergeAccess();
+  const setAccess = useSetContractorMergeAccess();
+  const [accessOpen, setAccessOpen] = useState(false);
   return (
     <section className="card space-y-3 p-4" data-testid="page-contractor-merge">
       <h2 className="font-bold">{t('contractorMerge.title')}</h2>
       <p className="text-sm text-mute">{t('contractorMerge.note')}</p>
+      {access.data?.can_edit && (
+        <div className="space-y-1 border-b pb-3" data-testid="cm-access">
+          <h3 className="text-sm font-semibold">{t('contractorMerge.access_title')}</h3>
+          <p className="text-xs text-mute">{t('contractorMerge.access_note')}</p>
+          <p className="text-sm" data-testid="cm-access-state">{t(access.data.templates_owner ? 'contractorMerge.access_is_on' : 'contractorMerge.access_is_off')}</p>
+          <button className="btn" data-testid="cm-access-change" onClick={() => setAccessOpen(true)}>{t('contractorMerge.access_change')}</button>
+          {accessOpen && (
+            <FormDialog open onClose={() => setAccessOpen(false)} testid="cm-access-dialog" title={t('contractorMerge.access_reason')} busy={setAccess.isPending} error={setAccess.isError ? errText(setAccess.error, t) : null}
+              onSubmit={(reason) => setAccess.mutate({ version: access.data!.version, templates_owner: !access.data!.templates_owner, reason }, { onSuccess: () => { toast(t('settings.audited')); setAccessOpen(false); } })} />
+          )}
+        </div>
+      )}
       <div className="flex flex-wrap items-end gap-2">
         <label className="text-sm font-semibold">{t('contractorMerge.keep')}<input className="input mt-1 font-normal" data-testid="cm-keep" value={names.keep} onChange={(e) => setNames({ ...names, keep: e.target.value })} /></label>
         <label className="text-sm font-semibold">{t('contractorMerge.duplicate')}<input className="input mt-1 font-normal" data-testid="cm-dup" value={names.duplicate} onChange={(e) => setNames({ ...names, duplicate: e.target.value })} /></label>

@@ -11756,7 +11756,13 @@
       "both_have_row": "Both contractors have a row in a table that holds one row per contractor.",
       "no_access": "A column that points at contractors cannot be updated by the merge.",
       "unknown_contractor": "A contractor was not found."
-    }
+    },
+    "access_title": "Who may merge contractors",
+    "access_note": "The System Admin can always merge. Turn this on to let people who can edit templates and the aliases merge duplicate contractors too. Off by default.",
+    "access_is_on": "People with templates edit may merge contractors: on",
+    "access_is_off": "People with templates edit may merge contractors: off",
+    "access_change": "Change",
+    "access_reason": "Change who may merge contractors"
   },
   "siteMerge": {
     "clashes": "Rows both sites have",

@@ -5224,7 +5224,7 @@ export interface paths {
         };
         /**
          * Preview the merge of a duplicate contractor (read only)
-         * @description 0.15.3151. `keep` and `duplicate` are an exact contractor name or id. Lists the tables and rows that would move, the aliases that would follow, and the conflicts that make the merge refuse. The System Admin, or a holder of `templates` edit while the setting `imports.merge` allows it (8461, `merge_allowed()`); 403 `action_forbidden` otherwise.
+         * @description 0.15.3151. `keep` and `duplicate` are an exact contractor name or id. Lists the tables and rows that would move, the aliases that would follow, and the conflicts that make the merge refuse. The System Admin, or a holder of `templates` edit while the setting `imports.merge_contractors` allows it (8462, off by default, `contractor_merge_allowed()`); 403 `action_forbidden` otherwise.
          */
         get: operations["getContractorMergePreview"];
         put?: never;
@@ -5246,7 +5246,7 @@ export interface paths {
         put?: never;
         /**
          * Merge a duplicate contractor into the one that stays (reason, audited)
-         * @description 0.15.3151. Nothing is deleted: the duplicate is hidden and points at the contractor that stays. 422 `merge_refused` names the conflict, including a unique key both contractors hold a row for. Same door as the preview (8461): the System Admin, or a holder of `templates` edit while `imports.merge` allows it; 403 otherwise.
+         * @description 0.15.3151. Nothing is deleted: the duplicate is hidden and points at the contractor that stays. 422 `merge_refused` names the conflict, including a unique key both contractors hold a row for. Same door as the preview (8462): the System Admin, or a holder of `templates` edit while `imports.merge_contractors` allows it; 403 otherwise.
          */
         post: operations["mergeContractors"];
         delete?: never;
@@ -5264,10 +5264,34 @@ export interface paths {
         };
         /**
          * The log of contractor merges
-         * @description 0.15.3151. For the people who may merge: the System Admin, or a holder of `templates` edit while `imports.merge` allows it (8461); 403 otherwise.
+         * @description 0.15.3151. For the people who may merge: the System Admin, or a holder of `templates` edit while `imports.merge_contractors` allows it (8462); 403 otherwise.
          */
         get: operations["getContractorMergeLog"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/contractor-merge/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who may merge duplicate contractors (imports.merge_contractors)
+         * @description 0.15.8462. Every signed-in user may read it. `templates_owner` (default false): a holder of `templates` edit may merge besides the System Admin. `can_merge` tells whether the caller may merge now.
+         */
+        get: operations["getContractorMergeAccess"];
+        /**
+         * Change who may merge duplicate contractors (reason, If-Match, audited)
+         * @description 0.15.8462. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise).
+         */
+        put: operations["setContractorMergeAccess"];
         post?: never;
         delete?: never;
         options?: never;
@@ -26078,6 +26102,22 @@ export interface components {
             }[];
             aliases: number;
         };
+        /** @description 0.15.8462. The setting `imports.merge_contractors`. */
+        ContractorMergeAccess: {
+            templates_owner: boolean;
+            default: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+            can_merge: boolean;
+        };
+        ContractorMergeAccessInput: {
+            templates_owner: boolean;
+            reason: string;
+        };
         ContractorMergeLog: {
             items: {
                 /** Format: uuid */
@@ -41723,6 +41763,62 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getContractorMergeAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractorMergeAccess"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setContractorMergeAccess: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContractorMergeAccessInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractorMergeAccess"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     getSiteMergePreview: {
