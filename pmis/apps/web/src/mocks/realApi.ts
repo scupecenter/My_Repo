@@ -203,6 +203,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/tasks/:id/blocked-by'],
   ['get', '/reports/time-in-state'],
   ['get', '/sites/:siteId/stage-times'],
+  ['get', '/knowledge/lessons'],
   ['get', '/reports/stage-times'],
   ['get', '/reports/team-calendar'],
   ['get', '/reports/site-compare'],
@@ -577,6 +578,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/login-page/background/:slot'],
   ['put', '/settings/login-page/background/:slot'],
   ['patch', '/settings/login-page/background/:slot'],
+  ['get', '/settings/signin-block'],
+  ['put', '/settings/signin-block'],
+  ['get', '/settings/signin-block/public'],
   // Contract 0.15.595 (migration 0666; apps/api: capacity): resource capacity planning (settings and the weekly plan).
   ['get', '/settings/capacity-plan'],
   ['put', '/settings/capacity-plan'],
@@ -965,6 +969,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/notification-policy/catalogue'],
   ['get', '/settings/notification-policy'],
   ['put', '/settings/notification-policy'],
+  ['get', '/settings/notifications-module'],
+  ['put', '/settings/notifications-module'],
   ['post', '/settings/holidays/import'],
   // Contract 0.15.54 (migration 0140; apps/api: reassignment): absence records and the lead decisions on tasks (B12b, B14).
   // Contract 0.15.67 (migration 0149): My Work > Daily Plan and its settings.

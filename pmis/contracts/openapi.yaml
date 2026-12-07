@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: GSDN Workspace API
-  version: 0.15.3404
+  version: 0.15.8603
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.8603 (2026-12-06, FT2-16): the knowledge base (migration 8603, mirror `db/sql/8603_knowledge_values.sql`). Additive, read only, no table: the Lessons Learned register read as a library. `GET /knowledge/lessons?q=&category=&site_id=&offset=&limit=` answers the lessons (title, category, what happened, the lesson, recommendation, where applied, site, link to the record) with a count per category. Needs `view` on the module `lessons_learned` and shows only its regions (plus global records). New System values group `knowledge` (`page_size` 5 to 50, `only_approved`). No grant, role or permission change.
     - 0.15.3404 (2026-12-06, GAP2-11): additive (migration 3404, mirror `db/sql/3404_field_events.sql`). `POST /sites/{site_id}/field-events` receives a queued field event (`crew_checkin`, `customer_signoff`, `field_completion`) with `Idempotency-Key`; the server re-checks the ui.features `field_checkin` gates and recomputes the geofence, then stores it in `field_events` through `field_event_record` (audit `field_event_recorded`). Sites view in the site region, otherwise 404. No permission key or role change.
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
     - 0.15.4819 (2026-12-03): U-09 first slice and fold step 1 (migrations 4814 and 4819, mirrors `db/sql/4814_locks_one_view.sql`, `db/sql/4819_register_locks_mirror.sql`). Additive, database only: view `locks_open`, functions `lock_set`, `lock_parity`, kind `register_record` in `entity_locks`. No route or key.
@@ -13,6 +14,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.3030 (2026-12-02): ENG-24, the unified notifications module (migration 3030, mirror `db/sql/3030_unified_notifications.sql`). Additive and off by default. `GET /settings/notifications-module` and `PUT /settings/notifications-module` read and change the `notifications.module` switch (System Admin only, a reason, a step-up and If-Match; audited, `notifications_module_update`). While OFF every notification path behaves exactly as before; while ON every in-app write goes through the shared engine (`notify_emit` / `notify_one`: kind check, loud log and delivery for an unknown kind, the unchanged per-user gate, quiet hours and digests). No endpoint is removed or narrowed.
     - 0.15.2770 (2026-12-02): N-136, the weather overlay (migration 2770, mirror `db/sql/2770_weather_overlay.sql`). Additive. The setting `weather.config` (off by default) with `GET`/`PUT /settings/weather`, and `GET /weather/forecast` (cached days per site, only sites the caller can see). One new table `site_weather` (cache, no direct grant). Free sources only: Open-Meteo and MET Norway.
     - 0.15.2771 (2026-12-02): settings review item 5, the files and exports limits (migration 2771, mirror `db/sql/2771_file_limits.sql`). Additive. The setting `files.limits` (company file size, media export size, online presence minutes, finance control rows; defaults are the former code values) with `GET`/`PUT /settings/file-limits` (`admin.settings`, reason, If-Match, audit `file_limits_update`). The answer also lists the import limits read from the server environment, read-only. No table.
     - 0.15.2772 (2026-12-02): settings review item 3, the schedules (migration 2772, mirror `db/sql/2772_job_hours.sql`). Additive. The setting `jobs.hours` (the hour 0 to 23 of the daily job, the storage purge, the malware rescan and the log integrity check; defaults 2, 3, 4, 3) and a run-now door. Paths `GET` and `PUT /settings/schedules` and `POST /settings/schedules/run-now`. Functions `job_hours_json`, `admin_save_job_hours` and `admin_audit_job_run_now`. No table, permission key or role.
@@ -66,6 +68,7 @@ info:
     - 0.15.1503 (2026-12-01): free text to Settings lists (FINAL-S3, migration 1503, mirror `db/sql/1503_free_text_to_lists.sql`). Additive, no route and no schema change. `lessons_learned.applied_to` and `warehouse.exit_reason` become open lists (another value is still accepted as typed with the `list_other` warning), `warehouse.exit_kind` an open list seeded with its three kinds (repaired, written_off, returned_to_supplier; the record keeps the wording the exit document writes, Q270; the API enum and stock rules are unchanged). Lists: LessonAppliedTo, WarehouseExitReason, WarehouseExitKind, editable in Settings > Lists. Spec `docs/plans/specs/free-text-lists.md`.
     - 0.15.1010 (2026-12-01): notify-only escalation (FINAL-T5 (b), migration 1008, mirror `db/sql/1008_notification_escalation.sql`). Additive. `GET/PUT /admin/notification-escalation` (System Admin, audited, reason required, `If-Match`): the setting `notifications.escalation`, a list of steps (kind, after_hours, to_manager or to_role, max_steps), empty by default. No permission change; it writes in-app notices only.
     - 0.15.1009 (2026-12-01): personal digest choice (FINAL-T5 (a), migration 1007, mirror `db/sql/1007_notification_digest_frequency.sql`). Additive. `NotificationPrefs.digest_frequency` (default, daily, weekly, off) and the same optional field on `PUT /me/notification-prefs`. No new endpoint, no permission change.
+    - 0.15.1876 (2026-12-03): DAY1-50 phase 1, the dependency report of a register column (migration 1876, mirror `db/sql/1876_column_delete_dependencies.sql`). Additive. `getRegisterColumnImpact` answers `dependencies`: the computed columns of the register whose formula names the column, the derive rules that read it (the target's link field or the named source value), the link triggers that watch it, and whether the current register template carries it. Shown in the delete dialog before the reason; a delete or a deactivation is unchanged.
     - 0.15.1501 (2026-12-01): the team of a weekly status update is a code of the new critical list `StatusUpdateTeam` (audit B7; migration 1501, mirror `db/sql/1501_status_update_teams_list.sql`). The `team` query parameter and `StatusUpdateInput.team` lose the fixed enum `cw` / `te` and take any code of the list (seeded cw and te; admins manage the teams in Settings > Registers > Lists, a new team needs no deploy); the filter accepts an inactive code (a deactivated team keeps its updates). `x_status_post` validates against the list (`not_in_list`); the column CHECK is gone. Health, calendar kinds and label colours stay fixed.
     - 0.15.1076 (2026-11-30): DB-P15, dashboard print and export (migration 1076, mirror `db/sql/1076_dash_print.sql`). Additive. The interface features setting gains the section `dash_print`. No other operation changes.
     - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
@@ -249,6 +252,7 @@ info:
     - 0.15.869 (2026-11-28): the Issues card gains a Pareto view and a weekly trend (migration 0869, mirror `db/sql/868_issues_trend.sql`). Additive. `GET /dashboard/issues-trend` (`getIssuesTrend`, `dashboard.view`, the caller's issues regions): per ISO week opened, closed and open at week end, 4 to 52 weeks (default 12). The Pareto line (cumulative share with an 80 % marker) is computed in the web app from the existing `by_category` and `by_reason` lists. No table, setting or grant.
     - 0.15.899 (2026-11-29): access transparency, the read-only part of N-092 (part of the security section; migration 0899, mirror `db/sql/899_access_transparency.sql`). `GET /settings/access-explanation` (`getAccessExplanation`, self or System Admin): the sources that grant (module, action) to a user. `GET /settings/access-review` (`getAccessReview`, System Admin only): the active users with at least one action in a module. `GET /settings/view-log-settings` + `PUT /settings/view-log-settings` (`getViewLogSettings` / `setViewLogSettings`, System Admin only, reason, step-up, If-Match, audited `security_view_log_update`): which sensitive reads the who-viewed log records (staff, site, audit; empty by default). `GET /settings/view-log` (`getViewLog`, System Admin only): the recent `record_view` rows. View-as is a separate change with its own switch. No new table.
     - 0.15.871 (2026-11-29): performance of the 0593 site-complexity weighting (review item after the 0593 merge; migration 0871, mirror `db/sql/871_dscf_once.sql`). The per-site complexity coefficient map `_dscf` is built once per transaction and key instead of once per dash_core call (the weekly snapshot build rebuilt it per region), the `dashboard.site_complexity_weighting` setting is read once per call instead of per site row, and the applicability scan is one pass over task_instances. No endpoint, shape, permission or figure changes.
+    - 0.15.1631 (2026-11-29): the sign-in block (N-108, block part, part of the security section; migration 0904, mirror `db/sql/904_signin_block.sql`). Additive. New guarded setting `security.signin_block` (`enabled` false by default, with a message in English and Arabic), independent of the maintenance window of 0.15.894: an announcement never blocks, a block never announces. New `GET /settings/signin-block` (`getSigninBlock`, System Admin only), `PUT /settings/signin-block` (`setSigninBlock`, System Admin only; reason, step-up, If-Match, change-only, audited `signin_block_update`) and `GET /settings/signin-block/public` (`getSigninBlockPublic`, no session; only `enabled` and the two texts; cached 30 seconds, rate limited per address). While the block is on, `POST /auth/local/login` after a correct password answers 403 `sign_in_paused` for everyone except a System Admin; a wrong-password attempt still answers the same 401 `invalid_credentials`; active sessions are untouched. `ErrorCode` gains `sign_in_paused`. No new table, no permission change.
     - 0.15.893 (2026-11-29): the security settings pages are hidden from view-only roles (N-050, part of the security section; migration 0893, mirror `db/sql/893_security_settings_role_access.sql`). `GET /settings/security-pages-access` (`getSecurityPagesAccess`, every signed-in user) answers `may_view`: true for a System Admin, a delegate of `settings` edit, or a holder of an allowed role. `GET /settings/security-role-access` (`getSecurityRoleAccess`, System Admin or `settings` edit) and `PUT /settings/security-role-access` (`setSecurityRoleAccess`, System Admin only, reason, step-up, If-Match, audited `security_settings_roles_update`) manage the allowlist `security.settings_roles` (empty by default = hidden from every view-only role). The reads of the security settings pages (`/settings/dlp`, `/settings/log-retention`, `/settings/security-alerts`, `/staff-registry/visibility`, `/settings/ops-limits`, `/settings/support-access`, `/settings/new-device-code`, `/settings/passkeys`) answer 403 `module_forbidden` for a caller without `may_view`; `GET /settings/security-locks` stays readable by every signed-in user because the share and export UI of every screen reads the two lock booleans (0290). Writes keep their existing stricter checks. No new table; no existing permission logic altered.
     - 0.15.879 (2026-11-29): the 0593 site-complexity coefficients derive from the request's own applicability aggregation `_dic` instead of a separate pass over task_instances / site_snapshots (Package 2; migration 0879, mirror `db/sql/879_dscf_from_dic.sql`). Unfiltered views are exactly unchanged. Filtered and regional views, live and snapshot, average the coefficient denominator over their in-scope sites and follow the view's exclude-overrides flag, so their weighted figures shift slightly (the weekly snapshot stores the region-local figures from now on; stored per-site rows are unchanged). No endpoint, shape or permission change.
     - 0.15.430 (2026-11-28): the weekday of the weekly dashboard snapshot is editable (Settings review gap 3; migration 0570, mirror `db/sql/569_snapshot_weekday.sql`). Additive. `GET /settings/dashboard/snapshot-schedule` (`getSnapshotSchedule`, needs `dashboard.view`) and `PUT /settings/dashboard/snapshot-schedule` (`setSnapshotSchedule`, `admin.settings` edit for all regions, reason, If-Match, audited as `snapshot_weekday_update` with before and after): the existing setting `dashboard.snapshot_weekday` (0 = Sunday to 6 = Saturday, Africa/Tripoli dates, default 4 = Thursday). The nightly job reads the same setting as before. `dashboard.snapshot_every_days` is NOT exposed: it has been unused since migration 0046 (only the weekday drives the weekly snapshot, and a month-end snapshot is taken on the last day of each month), so a field for it would change nothing. A change applies from the next snapshot; stored snapshots are never moved or rewritten. No new table.
@@ -11602,6 +11606,55 @@ paths:
               schema: {$ref: '#/components/schemas/GecolHlcCounts'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/notifications-module:
+    get:
+      tags: [settings]
+      operationId: getNotificationsModule
+      summary: The unified notifications switch (ENG-24, off by default)
+      description: Needs `view` on `admin.settings`. While OFF nothing changes anywhere; while ON every in-app notification is written by the shared engine.
+      responses:
+        '200':
+          description: The module state.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationsModule'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setNotificationsModule
+      summary: Turn the unified notifications module on or off (System Admin only)
+      description: 'Off by default; while off every notification path behaves exactly as before. A reason, a step-up and If-Match; the database audits (`notifications_module_update`). Closed schema: only `enabled` (boolean) and `reason`.'
+      x-step-up: always
+      x-db-path: admin_set_notifications_module
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - type: object
+                required: [enabled]
+                properties:
+                  enabled: {type: boolean}
+              - {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: Changed.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationsModule'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/notification-policy:
     get:
       tags: [settings]
@@ -14091,6 +14144,71 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/signin-block:
+    get:
+      tags: [settings]
+      operationId: getSigninBlock
+      summary: The sign-in block (System Admin only) (0.15.1631)
+      description: System Admin only (403 `action_forbidden` otherwise). `enabled` is false until a System Admin turns it on. N-108, block part (migration 0904).
+      x-db-path: signin_block_state
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SigninBlock'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setSigninBlock
+      summary: Turn the sign-in block on or off (System Admin, reason, step-up, If-Match, audited) (0.15.1631)
+      description: |
+        System Admin only (403 `action_forbidden` otherwise). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required.
+        Texts are 200 characters at most. Saving the block already in force is 409 `invalid_transition`. Audited `signin_block_update` with before and after.
+        While the block is on, new local sign-ins are refused for everyone except a System Admin (403 `sign_in_paused`); active sessions are untouched.
+      x-step-up: true
+      x-db-path: admin_set_signin_block
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SigninBlockInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SigninBlock'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/signin-block/public:
+    get:
+      tags: [settings]
+      operationId: getSigninBlockPublic
+      summary: The public sign-in block state (no session) (0.15.1631)
+      description: |
+        No session: what the sign-in page shows while the block is on, and nothing else - `enabled` and the message in English and Arabic.
+        No version, no audit data, nothing about users. Cached 30 seconds (`Cache-Control: public, max-age=30`) and rate limited per address
+        (429 `rate_limited` with `Retry-After`).
+      x-db-path: signin_block_public
+      responses:
+        '200':
+          description: The public sign-in block state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SigninBlockPublic'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
   /settings/support-access:
     get:
       tags: [settings]
@@ -17718,7 +17836,7 @@ paths:
     get:
       tags: [registers]
       operationId: getRegisterColumnImpact
-      summary: The preview of a change or a delete (nothing is written)
+      summary: The preview of a change or a delete (nothing is written), with the dependency report of the column (0.15.1876)
       x-db-path: admin_reg_field_impact
       parameters:
         - { name: field_type, in: query, required: false, schema: { $ref: '#/components/schemas/RegisterColumnType' } }
@@ -23424,6 +23542,26 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /knowledge/lessons:
+    get:
+      tags: [insights]
+      operationId: listKnowledgeLessons
+      summary: The knowledge base, the lessons of the project (0.15.8603)
+      description: 0.15.8603 (FT2-16). The Lessons Learned register as a library, newest lesson first. Needs `view` on `lessons_learned`; a caller without it gets an empty answer. Only approved lessons unless Settings > Data > System values > Knowledge says otherwise. Nothing is written.
+      parameters:
+        - { name: q, in: query, required: false, schema: { type: string, maxLength: 100 } }
+        - { name: category, in: query, required: false, description: 'A code of the list LessonCategory.', schema: { type: string, maxLength: 60 } }
+        - { name: site_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: offset, in: query, required: false, schema: { type: integer, minimum: 0, maximum: 5000, default: 0 } }
+        - { name: limit, in: query, required: false, description: 'Default: the page size of Settings.', schema: { type: integer, minimum: 1, maximum: 50 } }
+      responses:
+        '200':
+          description: One page of lessons.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KnowledgeLessons'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /reports/stage-times:
     get:
       tags: [insights]
@@ -27898,6 +28036,7 @@ components:
         - storage_not_supported
         - quarantine_unavailable
         - maintenance
+        - sign_in_paused
         - scope_changed
         - thumbnail_unsupported
         - thumbnails_unavailable
@@ -28153,7 +28292,7 @@ components:
     ExportPartKey:
       type: string
       description: Part key. Every register key used by `/registers` (including `dismantle`), plus the four non-register parts.
-      enum: [procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, dismantle, car_dispatcher, financial_advances, incidents, lessons_learned, invoices, deliverables, tools_equipment, contract_boq, acceptance_tests, warranty_dlp, sites, milestones, tasks, project_status, rf_design, acquisition]
+      enum: [procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, dismantle, car_dispatcher, financial_advances, incidents, lessons_learned, invoices, deliverables, tools_equipment, contract_boq, acceptance_tests, warranty_dlp, tenders, sites, milestones, tasks, project_status, rf_design, acquisition]
     ExportPart:
       type: object
       required: [key, label_en, label_ar, master_sheet]
@@ -33864,10 +34003,18 @@ components:
         delete_mode: { type: string, enum: [hard, deactivate, blocked] }
         conversion: { oneOf: [{ $ref: '#/components/schemas/RegisterColumnConversion' }, { type: 'null' }] }
         required_missing: { type: [integer, 'null'] }
+        dependencies:
+          description: '0.15.1876. What uses the column: computed columns of the register whose formula names it, derive rules that read it, link triggers that watch it, and whether the current register template carries it.'
+          type: object
+          properties:
+            computed_columns: { type: array, items: { type: string } }
+            derive_rules: { type: array, items: { type: string } }
+            link_triggers: { type: array, items: { type: string } }
+            in_template: { type: boolean }
     # ---------------------------------------------------------- registers (B11) and Dismantle
     RegisterKey:
       type: string
-      enum: [procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, dismantle, car_dispatcher, financial_advances, incidents, lessons_learned, invoices, deliverables, tools_equipment, contract_boq, acceptance_tests, warranty_dlp]
+      enum: [procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, dismantle, car_dispatcher, financial_advances, incidents, lessons_learned, invoices, deliverables, tools_equipment, contract_boq, acceptance_tests, warranty_dlp, tenders]
     RegisterField:
       type: object
       required: [code, label_en, type]
@@ -35552,6 +35699,32 @@ components:
           properties:
             block_public_sharing: { type: boolean }
             disable_export: { type: boolean }
+    SigninBlock:
+      type: object
+      required: [enabled, text_en, text_ar, updated_at, updated_by, version, can_edit]
+      properties:
+        enabled: {type: boolean, description: "True while new local sign-ins are paused for everyone except a System Admin."}
+        text_en: {type: string, maxLength: 200, description: "The message the sign-in page shows while the block is on (English; empty for the default text)."}
+        text_ar: {type: string, maxLength: 200, description: "The same message in Arabic."}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
+        version: {type: integer, description: "The optimistic-concurrency token; PUT takes it as If-Match."}
+        can_edit: {type: boolean, description: "Always true here: only a System Admin reads this."}
+    SigninBlockInput:
+      type: object
+      required: [enabled, text_en, text_ar, reason]
+      properties:
+        enabled: {type: boolean}
+        text_en: {type: string, maxLength: 200}
+        text_ar: {type: string, maxLength: 200}
+        reason: {type: string, minLength: 3, maxLength: 1000}
+    SigninBlockPublic:
+      type: object
+      required: [enabled, text_en, text_ar]
+      properties:
+        enabled: {type: boolean}
+        text_en: {type: string, maxLength: 200}
+        text_ar: {type: string, maxLength: 200}
     AccessExplanation:
       type: object
       description: '0.15.899. Why a user holds a (module, action) grant (migration 0899).'
@@ -38610,6 +38783,14 @@ components:
         channels: { $ref: '#/components/schemas/NotificationChannels' }
         mandatory: { type: boolean, readOnly: true, description: 'From the catalogue; a mandatory type cannot be switched off.' }
         cells: { type: array, items: { $ref: '#/components/schemas/NotificationPolicyCell' }, description: 'On or off per column. A column without a cell uses the catalogue default recipients.' }
+    NotificationsModule:
+      type: object
+      required: [enabled, version]
+      properties:
+        enabled: { type: boolean, description: 'Off by default; while off nothing changes anywhere (ENG-24).' }
+        version: { type: integer }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { type: [string, 'null'], format: uuid }
     NotificationPolicy:
       type: object
       required: [enabled, timezone, digest_hour, work_days_follow_calendar, work_days, thresholds, columns, matrix, version]
@@ -39615,6 +39796,51 @@ components:
               seconds: {type: integer}
               working_days: {type: integer}
               handled_by: {$ref: '#/components/schemas/UserRef'}
+    KnowledgeLessons:
+      type: object
+      required: [only_approved, page_size, total, truncated, items, categories]
+      properties:
+        only_approved: { type: boolean }
+        page_size: { type: integer }
+        total: { type: integer }
+        truncated: { type: boolean }
+        offset: { type: integer }
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, entity_id, state, title, href]
+            properties:
+              id: { type: string, format: uuid }
+              entity_id: { type: string, format: uuid }
+              state: { type: string }
+              title: { type: string }
+              category: { type: [string, 'null'] }
+              lesson_date: { type: [string, 'null'] }
+              lesson: { type: [string, 'null'] }
+              what_happened: { type: [string, 'null'] }
+              recommendation: { type: [string, 'null'] }
+              applied_to: { type: [string, 'null'] }
+              source: { type: [string, 'null'] }
+              closed_date: { type: [string, 'null'] }
+              site:
+                type: [object, 'null']
+                properties:
+                  id: { type: string, format: uuid }
+                  site_code: { type: string }
+                  name: { type: string }
+              region_id: { type: [integer, 'null'] }
+              href: { type: string }
+        categories:
+          type: array
+          items:
+            type: object
+            required: [code, label_en, count]
+            properties:
+              code: { type: string }
+              label_en: { type: string }
+              label_ar: { type: [string, 'null'] }
+              count: { type: integer }
     SiteStageTimes:
       type: object
       required: [site_id, site_code, as_of, stages]
