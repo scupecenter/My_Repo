@@ -274,6 +274,21 @@ BEGIN
   END IF;
 END $$;
 
+-- Data reset coverage (4268): the Slack configuration, the user links and the created-record log all survive a data reset (KEEP):
+-- the workspace connection is configuration, a user link is identity, and the created-record log is the audit trail of what a Slack message made.
+DO $$
+DECLARE def text; marker text := '''api_tokens'', ';
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('slack_workspaces' IN def) = 0 THEN
+    IF position(marker IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan() has no api_tokens row to patch'; END IF;
+    EXECUTE replace(def, marker, marker || '''slack_workspaces'', ''slack_user_links'', ''slack_created_records'', ');
+  END IF;
+END $$;
+GRANT SELECT, UPDATE ON public.slack_workspaces TO pmis_reset_owner;
+GRANT SELECT, UPDATE ON public.slack_user_links TO pmis_reset_owner;
+GRANT SELECT, UPDATE ON public.slack_created_records TO pmis_reset_owner;
+
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('slack_app_applied', 'workflow', NULL,
         jsonb_build_object('migration', 4268, 'tables', jsonb_build_array('slack_workspaces', 'slack_user_links', 'slack_created_records')),
