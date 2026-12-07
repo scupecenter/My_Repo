@@ -221,6 +221,23 @@ describe('github api token (4271)', () => {
     expect((await api.call('post', '/settings/integrations/github/repos/00000000-0000-0000-0000-000000000000/token', { api_token: TOKEN, scopes: ['metadata:read'], reason: 'github token test' })).status).toBe(404);
   });
 
+  it('the token doors refuse pmis_app without an admin session (audit 1193)', async () => {
+    // The doors are EXECUTE TO pmis_app, but the token must not leave the database without an admin session:
+    // connect as the app role itself, with no actor context, and both doors must refuse — and refuse to
+    // change anything.
+    const { Client } = await import('pg');
+    const appRole = new Client({ connectionString: process.env.TEST_DATABASE_URL as string });
+    await appRole.connect();
+    try {
+      await expect(appRole.query('SELECT github_token_for_repo($1::uuid)', [repoId])).rejects.toThrow(/admin path/);
+      await expect(appRole.query('SELECT github_token_verify_mark($1::uuid, $2::text)', [repoId, 'valid'])).rejects.toThrow(/admin path/);
+    } finally {
+      await appRole.end();
+    }
+    const { api } = await adminApi(app, db);
+    expect((await repoRow(api)).api_token_status).toBe('unknown');
+  });
+
   it('test-connection maps GitHub answers and records them; revoke clears the token', async () => {
     const { api } = await adminApi(app, db);
     const test = () => api.call('post', `/settings/integrations/github/repos/${repoId}/token/test`, {});
