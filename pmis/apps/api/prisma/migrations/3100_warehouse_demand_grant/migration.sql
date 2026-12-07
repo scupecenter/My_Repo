@@ -1,4 +1,4 @@
--- 4258: GET /warehouse/demand (migration 0851, N-101) calls wh_site_need_lines(uuid)
+-- 3100: GET /warehouse/demand (migration 0851, N-101) calls wh_site_need_lines(uuid)
 -- from the API service as pmis_app, but migration 0053 §9 made that function
 -- pmis_definer-owned and granted EXECUTE on it to pmis_app for wh_site_dispatch
 -- and the other doors -- never for wh_site_need_lines itself. The call therefore
@@ -6,6 +6,6 @@
 -- whenever the demand window holds at least one site with an open planned task
 -- (with no such site the function is never called and the endpoint answers 200,
 -- which is why the failure looks intermittent). Root-cause fix: grant the execute
--- right the endpoint's contract needs. Mirror: db/sql/4258_warehouse_demand_grant.sql
+-- right the endpoint's contract needs. Mirror: db/sql/3100_warehouse_demand_grant.sql
 -- (kept byte-identical).
 GRANT EXECUTE ON FUNCTION wh_site_need_lines(uuid) TO pmis_app;
