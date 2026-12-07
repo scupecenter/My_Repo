@@ -48,6 +48,12 @@ describe('report schedules', () => {
     const made = await a.api.call('put', '/reports/schedules', { name: 'Daily procurement', report_key: 'procurement_status', recipients: [b.user.id], cadence: 'daily' });
     expect(made.status).toBe(200);
     await db.query(`UPDATE report_schedules SET created_at = now() - interval '3 days' WHERE id = $1`, [made.body.id]);
+    // a current record must exist so the run goes through the row view of the registers, which reads the admin flag of the actor
+    await db.query(
+      `INSERT INTO register_records (entity_id, register_key, is_global, is_current, state, current_level, levels_required, level_round, created_by)
+       VALUES (gen_random_uuid(), 'procurement', true, true, 'entry', 1, 3, 0, $1)`,
+      [a.user.id],
+    );
     await db.query(`UPDATE settings SET value = '{"enabled": false}'::jsonb WHERE key = 'export.unattended'`);
     await svc.runUnattended();
     expect((await db.query(`SELECT last_run_at FROM report_schedules WHERE id = $1`, [made.body.id])).rows[0].last_run_at).toBeNull();   // switch OFF: nothing ran

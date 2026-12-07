@@ -105,7 +105,9 @@ export class ReportSchedulesService implements OnApplicationBootstrap, OnModuleD
           return this.db.runIn(tx, async () => {
             const lock = await this.db.tx.$queryRaw<{ on: boolean }[]>(Prisma.sql`SELECT security_lock_active('disable_export') AS "on"`);
             if (lock[0]?.on) return false;
-            const auth = { user: { id: s.owner_id } } as unknown as AuthContext;
+            // no session: the registers read the user id and the admin flag of the actor, so the flag is read for the owner (never taken as true)
+            const adm = await this.db.tx.$queryRaw<{ a: boolean }[]>(Prisma.sql`SELECT app_user_is_system_admin(${s.owner_id}::uuid) AS a`);
+            const auth = { user: { id: s.owner_id }, state: { isAdmin: adm[0]?.a === true, hasAssignment: true, mustChange: false, pending: false, guest: null } } as unknown as AuthContext;
             await this.db.tx.$executeRaw`SAVEPOINT report_sched`;
             try {
               const r = await this.reports.send(auth, s.report_key, { ...s.params, recipients: s.recipients, ...(s.note ? { note: s.note } : {}) });
