@@ -1,0 +1,152 @@
+import { randomBytes } from 'node:crypto';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { Client as PgClient } from 'pg';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { q } from './calc-helpers';
+import { startApp, superDb } from './helpers';
+import { G } from './reg-helpers';
+import { type Actor, actor, plainAdmin } from './wf-helpers';
+
+/**
+ * Migration 4297 (I-1 stage 1, contract 0.15.4297, spec I-1 #3070): the HTTP surface of the automation rules Settings screen (trigger +
+ * conditions + actions; the daily job calls AutomationRulesService.runDaily). Create/update run through admin_automation_rule_save with
+ * If-Match, non-admins get 403, and the fire journal claims one fire per (rule, period, target) — a second fire adds nothing.
+ */
+const PREFIX = `ar${randomBytes(3).toString('hex')}`;
+let app: NestExpressApplication;
+let db: PgClient;
+let admin: Actor;
+let plain: Actor;
+
+beforeAll(async () => {
+  app = await startApp();
+  db = await superDb();
+  admin = await plainAdmin(app, db);
+  plain = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [5], modules: null });
+});
+beforeEach(async () => {
+  await db.query('SELECT pg_advisory_lock(7704297)');
+});
+afterEach(async () => {
+  await db.query('SELECT pg_advisory_unlock(7704297)');
+});
+afterAll(async () => {
+  await db.end();
+  await app.close();
+});
+
+const PATH = '/settings/automation-rules';
+const RULE = {
+  code: `${PREFIX}-approved`,
+  name_en: 'Issue approved',
+  name_ar: 'اعتماد مشكلة',
+  trigger: { kind: 'state_changed', register_key: 'issues', to: ['approved'] },
+  conditions: null,
+  actions: [{ type: 'notify', audience: { type: 'system_admin' }, title_en: 'Issue approved: {{record}}', title_ar: 'تم اعتماد مشكلة: {{record}}', body_en: '{{record}} was approved.', body_ar: 'تم اعتماد {{record}}.' }],
+  enabled: false,
+};
+const WEEKLY = {
+  code: `${PREFIX}-weekly`,
+  name_en: 'Weekly status missing',
+  name_ar: 'تحديث أسبوعي مفقود',
+  trigger: { kind: 'weekly_status_missing' },
+  conditions: null,
+  actions: [{ type: 'notify', audience: { type: 'system_admin' }, title_en: 'No weekly status: {{region}}', title_ar: 'لا يوجد تحديث أسبوعي: {{region}}', body_en: 'Week {{week}}', body_ar: 'أسبوع {{week}}' }],
+  enabled: true,
+};
+
+describe('automation-rules routes (4297)', () => {
+  it('lists rules with the catalogue and the reused engines, and refuses non-admins', async () => {
+    const res = await admin.api.call('get', PATH);
+    expect(res.status).toBe(200);
+    expect(Array.isArray(res.body.rules)).toBe(true);
+    expect(res.body.catalogue.triggers.map((t: { kind: string }) => t.kind)).toEqual(['state_changed', 'date_reached', 'record_idle', 'weekly_status_missing']);
+    expect(res.body.catalogue.states).toEqual(['submitted', 'in_review', 'approved', 'returned']);
+    expect(res.body.catalogue.audiences).toContain('ball_holder');
+    expect(res.body.catalogue.registers.some((r: { register_key: string }) => r.register_key === 'issues')).toBe(true);
+    expect(res.body.catalogue.date_fields.some((d: { register_key: string; code: string }) => d.register_key === 'issues' && d.code === 'target_date')).toBe(true);
+    expect(Array.isArray(res.body.alert_rules)).toBe(true);
+    expect(res.body.alert_rules.every((r: { kind: string }) => ['weekly_status_missing', 'record_idle'].includes(r.kind))).toBe(true);
+    expect(res.body.link_triggers).toHaveProperty('triggers');
+    expect((await plain.api.call('get', PATH)).status).toBe(403);
+    expect((await plain.api.call('post', PATH, { ...RULE, reason: 'x' })).status).toBe(403);
+  });
+
+  it('creates, then updates with If-Match (428 without it, 412 on a stale version), and audits both writes', async () => {
+    const created = await admin.api.call('post', PATH, { ...RULE, reason: 'Track approved issues' });
+    expect(created.status).toBe(201);
+    expect(created.body).toMatchObject({ version: 1 });
+    const id = created.body.id as string;
+
+    const noTag = await admin.api.call('put', `${PATH}/${id}`, { ...RULE, reason: 'Longer window' });
+    expect(noTag.status).toBe(428);
+    const stale = await admin.api.call('put', `${PATH}/${id}`, { ...RULE, reason: 'Longer window' }, { 'If-Match': '"99"' });
+    expect(stale.status).toBe(412);
+    const body2 = { ...RULE, name_en: 'Issue approved (renamed)' };
+    const updated = await admin.api.call('put', `${PATH}/${id}`, { ...body2, reason: 'Rename it' }, { 'If-Match': '"1"' });
+    expect(updated.status).toBe(200);
+    expect(updated.body).toMatchObject({ id, version: 2 });
+
+    const rows = await q<{ action: string; entity_id: string; reason: string }>(
+      db,
+      `SELECT action, entity_id, reason FROM audit_log WHERE action IN ('automation_rule_create', 'automation_rule_update') AND entity_id = $1 ORDER BY id`,
+      [id],
+    );
+    expect(rows.map((r) => [r.action, r.reason])).toEqual([
+      ['automation_rule_create', 'Track approved issues'],
+      ['automation_rule_update', 'Rename it'],
+    ]);
+  });
+
+  it('rejects a bad trigger, bad actions, a duplicate code, a code change and a missing reason (422)', async () => {
+    const badKind = await admin.api.call('post', PATH, { ...RULE, code: `${PREFIX}-bad-kind`, trigger: { kind: 'nope' }, reason: 'Try it' });
+    expect(badKind.status).toBe(422);
+    const badAction = await admin.api.call('post', PATH, { ...RULE, code: `${PREFIX}-bad-action`, actions: [{ type: 'explode' }], reason: 'Try it' });
+    expect(badAction.status).toBe(422);
+    const badAudience = await admin.api.call('post', PATH, { ...RULE, code: `${PREFIX}-bad-aud`, actions: [{ ...RULE.actions[0], audience: { type: 'everyone' } }], reason: 'Try it' });
+    expect(badAudience.status).toBe(422);
+    const badConditions = await admin.api.call('post', PATH, { ...RULE, code: `${PREFIX}-bad-cond`, conditions: { op: 'and', items: [{ field: 'no_such_field', op: 'eq', value: 1 }] }, reason: 'Try it' });
+    expect(badConditions.status).toBe(422);
+    const weeklyCond = await admin.api.call('post', PATH, { ...WEEKLY, code: `${PREFIX}-weekly-cond`, conditions: { op: 'and', items: [] }, reason: 'Try it' });
+    expect(weeklyCond.status).toBe(422);
+    const noReason = await admin.api.call('post', PATH, RULE);
+    expect(noReason.status).toBe(422);
+
+    const made = await admin.api.call('post', PATH, { ...RULE, code: `${PREFIX}-dup`, reason: 'First copy' });
+    expect(made.status).toBe(201);
+    const dup = await admin.api.call('post', PATH, { ...RULE, code: `${PREFIX}-dup`, reason: 'Second copy' });
+    expect(dup.status).toBe(422);
+    const id = made.body.id as string;
+    const codeChange = await admin.api.call('put', `${PATH}/${id}`, { ...RULE, code: `${PREFIX}-renamed`, reason: 'Rename the code' }, { 'If-Match': '"1"' });
+    expect(codeChange.status).toBe(422);
+  });
+
+  it('previews a weekly rule without writing anything, then fires it once and logs the fire', async () => {
+    const made = await admin.api.call('post', PATH, { ...WEEKLY, reason: 'Watch weekly status' });
+    expect(made.status).toBe(201);
+    const id = made.body.id as string;
+
+    const preview = await admin.api.call('get', `${PATH}/${id}/preview`);
+    expect(preview.status).toBe(200);
+    expect(preview.body.dry_run).toBe(true);
+    expect(preview.body.total).toBeGreaterThanOrEqual(0);
+    const firesBefore = Number((await db.query('SELECT count(*)::int AS n FROM automation_rule_fires WHERE rule_id = $1', [id])).rows[0].n);
+    expect(firesBefore).toBe(0);
+
+    // The weekly fire targets a region (region 5 exists in the test database); the first fire notifies, the second adds nothing.
+    const first = await db.query('SELECT automation_rule_fire($1::uuid, $2, $3) AS n', [id, 'week:2026-12-07', '5']);
+    expect(Number(first.rows[0].n)).toBeGreaterThan(0);
+    const second = await db.query('SELECT automation_rule_fire($1::uuid, $2, $3) AS n', [id, 'week:2026-12-07', '5']);
+    expect(Number(second.rows[0].n)).toBe(0);
+    const fires = await db.query('SELECT period_key, target FROM automation_rule_fires WHERE rule_id = $1', [id]);
+    expect(fires.rows).toEqual([{ period_key: 'week:2026-12-07', target: '5' }]);
+
+    const log = await admin.api.call('get', `${PATH}/${id}/log`);
+    expect(log.status).toBe(200);
+    expect(log.body.fires).toHaveLength(1);
+    expect(log.body.fires[0]).toMatchObject({ period_key: 'week:2026-12-07', target: '5' });
+    const previewAfter = await admin.api.call('get', `${PATH}/${id}/preview`);
+    expect(previewAfter.status).toBe(200);
+    expect(previewAfter.body.targets.some((t: { period_key: string; target: string }) => t.period_key === 'week:2026-12-07' && t.target === '5')).toBe(false);
+  });
+});

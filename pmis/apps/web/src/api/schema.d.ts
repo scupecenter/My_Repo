@@ -6172,6 +6172,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/automation-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The automation rules, the reused alert rules and link triggers, and the form catalogues
+         * @description 0.15.4297 (migration 4297): System Admin. `rules` are the saved automation rules (code, name_en, name_ar, trigger, conditions, actions, enabled, version); `alert_rules` are the alert rules of the two kinds the triggers reuse (`weekly_status_missing`, `record_idle`), read through; `link_triggers` are the link triggers (`links`, `triggers`), read through. `catalogue` lists the closed triggers with their params, the audiences, the action types, the active registers and their date fields, the active groups and roles, and the PM schedules a `pm_draft` action picks from. The database owns the validation.
+         */
+        get: operations["getAutomationRules"];
+        put?: never;
+        /**
+         * Create an automation rule (starts OFF)
+         * @description 0.15.4297 (migration 4297): System Admin, a reason. Closed body (`unknown_key`): `code` (lowercase letters, digits and dashes, fixed once the rule exists, unique), `name_en`, `name_ar`, `trigger` (closed per kind, field errors at `/trigger/<key>`), `conditions` (a filter tree on screen `register-<key>`, compiled server-side; a weekly rule takes none), `actions` (1 to 10: `notify`, `link_proposal`, `pm_draft`), `enabled` (default false). Audited (`automation_rule_create`). A rule never writes an approved record in place.
+         */
+        post: operations["createAutomationRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/automation-rules/{id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What an automation rule would do today, nothing is done (0.15.4297)
+         * @description 0.15.4297 (migration 4297): System Admin. Evaluates the rule as the daily run would today (same pending selection, same compiled conditions) and returns `total` and up to 50 `targets` with the `actions` that would run. Writes nothing; targets already fired in the current period are left out. Works for a switched-off rule too.
+         */
+        get: operations["getAutomationRulePreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/automation-rules/{id}/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The fire log of one automation rule (0.15.4297)
+         * @description 0.15.4297 (migration 4297): System Admin. The last 50 firings of the rule, newest first: `fired_at`, `period_key`, `target`.
+         */
+        get: operations["getAutomationRuleLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/automation-rules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update an automation rule
+         * @description 0.15.4297 (migration 4297): System Admin, a reason and If-Match (the rule's `version`). The whole rule is sent; the `code` does not change. Audited (`automation_rule_update`, before and after).
+         */
+        put: operations["updateAutomationRule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/ui-features": {
         parameters: {
             query?: never;
@@ -24124,6 +24208,127 @@ export interface components {
                     name_en: string;
                 }[];
             };
+        };
+        AutomationRule: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name_en: string;
+            name_ar: string;
+            /** @description Closed per kind: state_changed {register_key, to [submitted, in_review, approved, returned]}, date_reached {register_key, date_field, days_before 0..365, days_after 0..365}, record_idle {register_key, state, days 1..3650}, weekly_status_missing {}. */
+            trigger: {
+                [key: string]: unknown;
+            };
+            /** @description A filter tree on screen register-<register_key> (the saved-views grammar), or null. A weekly rule takes none. */
+            conditions: {
+                [key: string]: unknown;
+            } | null;
+            /** @description notify {audience, title_en, title_ar, body_en, body_ar, link?}, link_proposal {link_trigger_id}, pm_draft {schedule_id}. */
+            actions: {
+                [key: string]: unknown;
+            }[];
+            /** @description Rules start OFF. */
+            enabled: boolean;
+            /** @description The If-Match of PUT /settings/automation-rules/{id}. */
+            version: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        AutomationRuleInput: {
+            code: string;
+            name_en: string;
+            name_ar: string;
+            trigger: {
+                [key: string]: unknown;
+            };
+            conditions?: {
+                [key: string]: unknown;
+            } | null;
+            actions: {
+                [key: string]: unknown;
+            }[];
+            enabled?: boolean;
+        };
+        AutomationRuleSaved: {
+            /** Format: uuid */
+            id: string;
+            version: number;
+        };
+        AutomationRulesResponse: {
+            rules: components["schemas"]["AutomationRule"][];
+            /** @description The alert rules of the two kinds the triggers reuse, read through. */
+            alert_rules: components["schemas"]["AlertRule"][];
+            /** @description The link triggers, read through (links, triggers). */
+            link_triggers: {
+                [key: string]: unknown;
+            };
+            catalogue: {
+                triggers: {
+                    kind: string;
+                    params: string[];
+                }[];
+                states: ("submitted" | "in_review" | "approved" | "returned")[];
+                record_states: ("entry" | "in_review" | "in_approval" | "approved")[];
+                audiences: ("system_admin" | "module" | "group" | "role" | "ball_holder")[];
+                action_types: ("notify" | "link_proposal" | "pm_draft")[];
+                registers: {
+                    register_key: string;
+                    name_en: string;
+                    name_ar: string | null;
+                    module_key: string;
+                }[];
+                date_fields: {
+                    register_key: string;
+                    code: string;
+                    label_en: string;
+                    label_ar: string | null;
+                }[];
+                groups: {
+                    /** Format: uuid */
+                    id: string;
+                    name: string;
+                }[];
+                roles: {
+                    code: string;
+                    name_en: string;
+                }[];
+                /** @description The PM schedules a pm_draft action picks from. */
+                schedules: {
+                    [key: string]: unknown;
+                }[];
+                modules: {
+                    key: string;
+                    name_en: string;
+                }[];
+            };
+        };
+        AutomationRulePreview: {
+            /** Format: uuid */
+            rule_id: string;
+            dry_run: boolean;
+            total: number;
+            targets: {
+                period_key: string;
+                target: string;
+                /** @enum {string} */
+                target_kind: "record" | "region";
+                label: string | null;
+            }[];
+            actions: {
+                [key: string]: unknown;
+            }[];
+        };
+        AutomationRuleLog: {
+            /** Format: uuid */
+            rule_id: string;
+            fires: {
+                /** Format: date-time */
+                fired_at: string;
+                period_key: string;
+                target: string;
+            }[];
         };
         IdleTaskAlertSetting: {
             enabled: boolean;
@@ -43332,6 +43537,140 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AlertRuleSaved"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getAutomationRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rules and the catalogues. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationRulesResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createAutomationRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutomationRuleInput"] & components["schemas"]["WithReason"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationRuleSaved"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getAutomationRulePreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The preview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationRulePreview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getAutomationRuleLog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The log. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationRuleLog"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateAutomationRule: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutomationRuleInput"] & components["schemas"]["WithReason"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationRuleSaved"];
                 };
             };
             401: components["responses"]["Unauthorized"];

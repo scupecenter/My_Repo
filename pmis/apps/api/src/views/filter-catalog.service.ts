@@ -613,10 +613,11 @@ export class FilterCatalogService {
     };
   }
 
-  private async register(key: string): Promise<Built> {
+  private async register(key: string, system = false): Promise<Built> {
     const def = await this.db.tx.$queryRaw<{ register_key: string; module_key: string }[]>`SELECT register_key, module_key FROM register_definitions WHERE register_key = ${key} AND is_active`;
     if (!def.length) throw problems.validation([{ path: '/screen_key', code: 'invalid', message: 'Unknown register.' }]);
-    const regs = await this.access.regions(def[0]!.module_key, 'view');
+    // I-1 (4297): the daily job has no actor, so no region scope: the whole register (the rule was validated at save by its admin author).
+    const regs = system ? null : await this.access.regions(def[0]!.module_key, 'view');
     const regions = await this.regionOptions();
     const wants = new Map<string, OptionWant>();
     const data = Prisma.sql`reg_data_for(r.id, r.register_key, r.record_type, r.entity_id, r.data)`;
@@ -822,7 +823,7 @@ export class FilterCatalogService {
   }
 
   /** The visible fields of a screen (hidden ones left out) and where the value list of each enum field comes from. */
-  private async build(screen: string, withOptions: boolean): Promise<Built> {
+  private async build(screen: string, withOptions: boolean, system = false): Promise<Built> {
     if (!FilterCatalogService.supports(screen)) {
       throw problems.validation([
         {
@@ -851,12 +852,15 @@ export class FilterCatalogService {
                     ? await this.securityLog()
                     : screen === 'warehouse-movements'
                       ? await this.warehouseMovements()
-                      : await this.register(screen.slice('register-'.length));
+                      : await this.register(screen.slice('register-'.length), system);
     const hidden = new Set(
-      await this.hidden(
-        screen,
-        built.fields.map((f) => f.key),
-      ),
+      // I-1 (4297): the daily job has no actor and no hidden fields (the rule was validated at save by its admin author).
+      system
+        ? []
+        : await this.hidden(
+            screen,
+            built.fields.map((f) => f.key),
+          ),
     );
     const fields = built.fields.filter((f) => !hidden.has(f.key));
     if (withOptions) await this.resolveOptions(fields, built.wants);
@@ -864,9 +868,23 @@ export class FilterCatalogService {
   }
 
   /** The whitelist of a screen for the signed-in caller (hidden fields left out); `withOptions` loads the value lists of the enum fields (the builder only). */
-  async catalog(screen: string, withOptions = false): Promise<FilterCatalog> {
-    const { fields } = await this.build(screen, withOptions);
+  async catalog(screen: string, withOptions = false, system = false): Promise<FilterCatalog> {
+    const { fields } = await this.build(screen, withOptions, system);
     return new Map(fields.map((f) => [f.key, f]));
+  }
+
+  /**
+   * I-1 (4297): the compiled WHERE of a stored filter tree for the daily job (or the preview, which evaluates exactly as the run does). Register
+   * screens only: the system whitelist (no actor, all regions, no hidden fields — the rule was validated at save by its admin author, and the job
+   * reads system-wide like alert_rules_run). The result is a boolean SQL expression over the aliases `r` (register_records) and `s` (sites).
+   */
+  async compileSystem(screen: string, raw: unknown): Promise<Prisma.Sql | null> {
+    if (!/^register-[a-z0-9_]{2,60}$/.test(screen)) {
+      throw problems.validation([{ path: '/conditions', code: 'invalid', message: 'Automation conditions filter a register.' }]);
+    }
+    const tree = parseFilterTree(raw, '/conditions');
+    if (tree.items.length === 0) return null;
+    return compileFilter(tree, await this.catalog(screen, false, true), []);
   }
 
   /**

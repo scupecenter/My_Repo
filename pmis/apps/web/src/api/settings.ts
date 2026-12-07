@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api, ApiError, downloadFile, type RequestOptions } from './client';
-import type { NotificationsModule, LoginPageInput, CapacityPlan, CapacityPlanSettings, OpsLimits, TrainingMode, PasskeyItem, PasskeySetting, MyPasskeys, AlertRuleInput, AlertRuleSaved, AlertRulesResponse, IssueStoppedRowList, IssueTaskMapItem, IssueTaskMapList, ActiveSession, ActOnBehalfRequest, DownloadLocks, UiAsset, UiPublicIdentity, Calendar, CalendarConfirmation, MailNotificationKinds, ImportsSettings, ContractorPerformanceReport, ContractorPerformanceThresholds, DashboardFinanceReaders, ContractorPerformanceSettings, NavLayoutSetting, UiIdentity, UiBrand, LoginPage, SecurityLocks, SupportAccessSetting, GuestAccessSetting, Guest, Delegation, LoginPagePublic, NavLayoutT, ContractorRules, ContractorRulesInput, GecolHlcCounts, ContractorsCompletenessReport, TeamScopeMismatchReport, DeletedUser, PurgedUser, DlpSettings, DlpVersion, DlpVersionInput, Holiday, HolidayChangeResult, HolidayInput, HolidayPatch, HolidaySummary, IdleTaskAlertSetting, Job, LogIntegrity, LogRetention, LogRetentionInput, NewDeviceCodeSetting, DashboardTargetPolicy, AlertRuleRun, ApiToken, ApiTokenSetting, WarehouseLots, CalendarEngine,
+import type { NotificationsModule, LoginPageInput, CapacityPlan, CapacityPlanSettings, OpsLimits, TrainingMode, PasskeyItem, PasskeySetting, MyPasskeys, AlertRuleInput, AlertRuleSaved, AlertRulesResponse, AutomationRuleSaved, IssueStoppedRowList, IssueTaskMapItem, IssueTaskMapList, ActiveSession, ActOnBehalfRequest, DownloadLocks, UiAsset, UiPublicIdentity, Calendar, CalendarConfirmation, MailNotificationKinds, ImportsSettings, ContractorPerformanceReport, ContractorPerformanceThresholds, DashboardFinanceReaders, ContractorPerformanceSettings, NavLayoutSetting, UiIdentity, UiBrand, LoginPage, SecurityLocks, SupportAccessSetting, GuestAccessSetting, Guest, Delegation, LoginPagePublic, NavLayoutT, ContractorRules, ContractorRulesInput, GecolHlcCounts, ContractorsCompletenessReport, TeamScopeMismatchReport, DeletedUser, PurgedUser, DlpSettings, DlpVersion, DlpVersionInput, Holiday, HolidayChangeResult, HolidayInput, HolidayPatch, HolidaySummary, IdleTaskAlertSetting, Job, LogIntegrity, LogRetention, LogRetentionInput, NewDeviceCodeSetting, DashboardTargetPolicy, AlertRuleRun, ApiToken, ApiTokenSetting, WarehouseLots, CalendarEngine,
   NotificationPolicy, NotificationPolicyInput, NotificationTypeDef, Page, ReassignmentAlert, SecurityLogEntry, SessionRevokeResult, SlaPublishPreview, SlaRuleSet, SlaRuleSetPublishResult, SlaRuleSetSummary, SlaTaskRule, StaffCard, StaffVisibility, StructuralFreeze,
   TaskDefinition, TeamScopeMatch, TeamScopeMatchInput, TransitionResultT, User, UserDetail, WeekendDaysResult, WeightSet, WeightSetCode, WeightSetInput, WeightSetPreview, WeightSetPublishResult, WorkflowVersion, WorkflowVersionSummary,
   AccessExplanation, AccessReview, ViewLogSettings, ViewLog,
@@ -745,6 +745,29 @@ export const useUpdateAlertRule = () => {
   return useMutation<AlertRuleSaved, ApiError, { id: string; version: number; body: AlertRuleInput & { reason: string } }>({
     mutationFn: ({ id, version, body }) => api.put(`/settings/alert-rules/${id}`, { version, body }),
     onSettled: () => refresh(qc, 'alertRules'),
+  });
+};
+
+// ---------------------------------------------------------------- automation rules (I-1 stage 1, 0.15.4297, migration 4297): trigger + conditions + actions
+export type AutomationRulesData = import('./schema').components['schemas']['AutomationRulesResponse'];
+export type AutomationRuleInput = import('./schema').components['schemas']['AutomationRuleInput'];
+export type AutomationRulePreview = import('./schema').components['schemas']['AutomationRulePreview'];
+export type AutomationRuleLog = import('./schema').components['schemas']['AutomationRuleLog'];
+export const useAutomationRules = () => useQuery({ queryKey: ['automationRules'], queryFn: () => api.get<AutomationRulesData>('/settings/automation-rules') });
+export const getAutomationRulePreview = (id: string) => api.get<AutomationRulePreview>(`/settings/automation-rules/${id}/preview`);
+export const getAutomationRuleLog = (id: string) => api.get<AutomationRuleLog>(`/settings/automation-rules/${id}/log`);
+export const useCreateAutomationRule = () => {
+  const qc = useQueryClient();
+  return useMutation<AutomationRuleSaved, ApiError, AutomationRuleInput & { reason: string }>({
+    mutationFn: (body) => api.post('/settings/automation-rules', { body }),
+    onSettled: () => refresh(qc, 'automationRules'),
+  });
+};
+export const useUpdateAutomationRule = () => {
+  const qc = useQueryClient();
+  return useMutation<AutomationRuleSaved, ApiError, { id: string; version: number; body: AutomationRuleInput & { reason: string } }>({
+    mutationFn: ({ id, version, body }) => api.put(`/settings/automation-rules/${id}`, { version, body }),
+    onSettled: () => refresh(qc, 'automationRules'),
   });
 };
 

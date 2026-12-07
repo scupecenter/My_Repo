@@ -1,0 +1,215 @@
+import { Injectable } from '@nestjs/common';
+import { Prisma } from '../generated/prisma/client';
+import { z } from 'zod';
+import { AccessService } from '../access/access.service';
+import { parseIfMatch } from '../common/etag';
+import { ProblemException, problems } from '../common/problem';
+import { parse } from '../common/zod';
+import { DbService, type Tx } from '../db/db.service';
+import { MODULES } from '../permissions/catalogue';
+import { customModuleDefs } from '../permissions/custom-modules';
+import { FilterCatalogService } from '../views/filter-catalog.service';
+
+/**
+ * I-1 automation builder, stage 1 (migration 4297, contract 0.15.4297, spec I-1 #3070): one rule = trigger + conditions + actions. The database owns
+ * the rules, the closed trigger/action checks, the fire journal and the actions; this service shapes the calls, validates the conditions tree
+ * against the register whitelist (FilterCatalogService, the saved-views grammar) and drives the daily run. A rule never writes an approved record
+ * in place: its strongest action is a proposal or an entry draft a person confirms. Rules start OFF (enabled false) until an admin switches one on.
+ */
+
+const reason = z.string().trim().min(3).max(1000);
+
+const ruleSchema = z.object({
+  code: z.string().min(2).max(61),
+  name_en: z.string().max(200),
+  name_ar: z.string().max(200),
+  trigger: z.record(z.string(), z.unknown()),
+  conditions: z.record(z.string(), z.unknown()).nullish(),
+  actions: z.array(z.record(z.string(), z.unknown())).min(1).max(10),
+  enabled: z.boolean().optional(),
+}).strict();
+
+const bodySchema = z.intersection(ruleSchema, z.object({ reason }));
+
+interface AutomationRule {
+  id: string; code: string; name_en: string; name_ar: string;
+  trigger: Record<string, unknown>; conditions: Record<string, unknown> | null; actions: Record<string, unknown>[];
+  enabled: boolean; version: number; created_at: string; updated_at: string;
+}
+
+interface PendingRow {
+  rule_id: string; code: string; trigger: Record<string, unknown>; conditions: Record<string, unknown> | null;
+  actions: Record<string, unknown>[]; period_key: string; target: string; target_kind: string;
+}
+
+@Injectable()
+export class AutomationRulesService {
+  constructor(
+    private readonly db: DbService,
+    private readonly access: AccessService,
+    private readonly filters: FilterCatalogService,
+  ) {}
+
+  private async requireAdmin(): Promise<void> {
+    if (!(await this.access.isSystemAdmin())) throw new ProblemException(403, 'action_forbidden', { detail: 'Only a System Admin manages the automation rules.' });
+  }
+
+  /** GET /settings/automation-rules: the rules, the alert rules of the two reused kinds and the link triggers (read through), plus the form catalogues. */
+  async get() {
+    await this.requireAdmin();
+    const data = (await this.db.tx.$queryRaw<{ j: { rules: AutomationRule[]; alert_rules: unknown[]; link_triggers: unknown } }[]>(Prisma.sql`SELECT automation_rules_json() AS j`))[0]!.j;
+    const registers = await this.db.tx.$queryRaw<{ register_key: string; name_en: string; name_ar: string | null; module_key: string }[]>(Prisma.sql`
+      SELECT register_key, name_en, name_ar, module_key FROM register_definitions WHERE is_active ORDER BY sort_order`);
+    const date_fields = await this.db.tx.$queryRaw<{ register_key: string; code: string; label_en: string; label_ar: string | null }[]>(Prisma.sql`
+      SELECT f.register_key, f.code, f.label_en, f.label_ar FROM register_fields f JOIN register_definitions d ON d.register_key = f.register_key
+       WHERE d.is_active AND f.field_type = 'date' ORDER BY d.sort_order, f.sort_order`);
+    const groups = await this.db.tx.$queryRaw<{ id: string; name: string }[]>(Prisma.sql`SELECT id::text AS id, name FROM groups WHERE is_active ORDER BY name`);
+    const roles = await this.db.tx.$queryRaw<{ code: string; name_en: string }[]>(Prisma.sql`SELECT code, name_en FROM roles WHERE is_active ORDER BY code`);
+    const schedules = (await this.db.tx.$queryRaw<{ j: { schedules: unknown[] } }[]>(Prisma.sql`SELECT pm_schedules_json() AS j`))[0]!.j.schedules;
+    return {
+      ...data,
+      catalogue: {
+        triggers: [
+          { kind: 'state_changed', params: ['register_key', 'to'] },
+          { kind: 'date_reached', params: ['register_key', 'date_field', 'days_before', 'days_after'] },
+          { kind: 'record_idle', params: ['register_key', 'state', 'days'] },
+          { kind: 'weekly_status_missing', params: [] },
+        ],
+        states: ['submitted', 'in_review', 'approved', 'returned'],
+        record_states: ['entry', 'in_review', 'in_approval', 'approved'],
+        audiences: ['system_admin', 'module', 'group', 'role', 'ball_holder'],
+        action_types: ['notify', 'link_proposal', 'pm_draft'],
+        registers,
+        date_fields,
+        groups,
+        roles,
+        schedules,
+        modules: [...MODULES, ...(await customModuleDefs(this.db, true))].map((m) => ({ key: m.key, name_en: m.name_en })),
+      },
+    };
+  }
+
+  /** The conditions tree, validated against the register whitelist of the trigger (the database checks only its shape). */
+  private async validateConditions(rule: z.infer<typeof ruleSchema>): Promise<void> {
+    const trigger = rule.trigger as Record<string, unknown>;
+    if (rule.conditions === undefined || rule.conditions === null) return;
+    const registerKey = trigger.register_key;
+    if (typeof registerKey !== 'string' || !registerKey) {
+      throw problems.validation([{ path: '/conditions', code: 'invalid', message: 'Conditions need a register trigger.' }]);
+    }
+    await this.filters.validate(`register-${registerKey}`, rule.conditions, '/conditions');
+  }
+
+  /** POST /settings/automation-rules: create a rule (starts OFF). */
+  async create(raw: unknown): Promise<{ id: string; version: number }> {
+    await this.requireAdmin();
+    const b = parse(bodySchema, raw);
+    await this.validateConditions(b);
+    const { reason: r, ...rule } = b;
+    const out = await this.db.tx.$queryRaw<{ j: { id: string; version: number } }[]>(Prisma.sql`
+      SELECT admin_automation_rule_save(${JSON.stringify(rule)}::jsonb, ${r}::text, NULL::uuid, NULL::int) AS j`);
+    return out[0]!.j;
+  }
+
+  /** PUT /settings/automation-rules/{id} (If-Match): update a rule. */
+  async update(id: string, ifMatch: string | undefined, raw: unknown): Promise<{ id: string; version: number }> {
+    await this.requireAdmin();
+    if (!/^[0-9a-f-]{36}$/i.test(id)) throw problems.validation([{ path: '/id', code: 'invalid', message: 'The rule id.' }]);
+    const version = parseIfMatch(ifMatch);
+    const b = parse(bodySchema, raw);
+    await this.validateConditions(b);
+    const { reason: r, ...rule } = b;
+    const out = await this.db.tx.$queryRaw<{ j: { id: string; version: number } }[]>(Prisma.sql`
+      SELECT admin_automation_rule_save(${JSON.stringify(rule)}::jsonb, ${r}::text, ${id}::uuid, ${version}::int) AS j`);
+    return out[0]!.j;
+  }
+
+  private async one(id: string): Promise<AutomationRule> {
+    if (!/^[0-9a-f-]{36}$/i.test(id)) throw problems.validation([{ path: '/id', code: 'invalid', message: 'The rule id.' }]);
+    const data = (await this.db.tx.$queryRaw<{ j: { rules: AutomationRule[] } }[]>(Prisma.sql`SELECT automation_rules_json() AS j`))[0]!.j;
+    const rule = data.rules.find((x) => x.id === id);
+    if (!rule) throw problems.notFound();
+    return rule;
+  }
+
+  /** GET /settings/automation-rules/{id}/preview: what the rule would do today, evaluated exactly as the run evaluates it. Writes nothing. */
+  async preview(id: string) {
+    await this.requireAdmin();
+    const rule = await this.one(id);
+    const pending = (await this.db.tx.$queryRaw<{ period_key: string; target: string; target_kind: string }[]>(Prisma.sql`
+      SELECT period_key, target, target_kind FROM automation_rule_pending(${id}::uuid)`));
+    let targets = pending;
+    if (rule.conditions) {
+      const where = await this.filters.compileSystem(`register-${String(rule.trigger.register_key)}`, rule.conditions);
+      if (where) {
+        const kept = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
+          SELECT r.id::text AS id FROM register_records r LEFT JOIN sites s ON s.id = r.site_id
+          WHERE r.id = ANY(${targets.filter((t) => t.target_kind === 'record').map((t) => t.target)}::uuid[]) AND ${where}`);
+        const keep = new Set(kept.map((k) => k.id));
+        targets = targets.filter((t) => t.target_kind !== 'record' || keep.has(t.target));
+      }
+    }
+    // Targets already fired in the current period are not counted again.
+    const log = (await this.db.tx.$queryRaw<{ j: { fires: { period_key: string; target: string }[] } }[]>(Prisma.sql`
+      SELECT automation_rule_log_json(${id}::uuid, 200) AS j`))[0]!.j;
+    const fired = new Set(log.fires.map((f) => `${f.period_key}\x00${f.target}`));
+    targets = targets.filter((t) => !fired.has(`${t.period_key}\x00${t.target}`));
+    const recordIds = targets.filter((t) => t.target_kind === 'record').map((t) => t.target);
+    const labels = recordIds.length
+      ? new Map((await this.db.tx.$queryRaw<{ id: string; label: string | null }[]>(Prisma.sql`
+          SELECT r.id::text AS id, public.reg_label(r.id) AS label FROM register_records r WHERE r.id = ANY(${recordIds}::uuid[])`)).map((r) => [r.id, r.label]))
+      : new Map<string, string | null>();
+    const shown = targets.slice(0, 50);
+    return {
+      rule_id: id,
+      dry_run: true,
+      total: targets.length,
+      targets: shown.map((t) => ({ period_key: t.period_key, target: t.target, target_kind: t.target_kind, label: labels.get(t.target) ?? null })),
+      actions: rule.actions,
+    };
+  }
+
+  /** GET /settings/automation-rules/{id}/log: the fire log of one rule. System Admin. */
+  async log(id: string) {
+    await this.requireAdmin();
+    if (!/^[0-9a-f-]{36}$/i.test(id)) throw problems.validation([{ path: '/id', code: 'invalid', message: 'The rule id.' }]);
+    return (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT automation_rule_log_json(${id}::uuid, 50) AS j`))[0]!.j;
+  }
+
+  /**
+   * The daily run (jobs.service, automationRules step): the pending targets of every enabled rule, narrowed by each rule's compiled conditions,
+   * fired one by one (the database claims each fire row, so a second run adds nothing), then one PM draft per pm action of a rule that fired.
+   * Runs inside the job's transaction (tx); the condition compile reads configuration on the plain client, as the KPI values of alertRules do.
+   */
+  async runDaily(tx: Tx): Promise<number> {
+    const pending = await tx.$queryRaw<PendingRow[]>(Prisma.sql`SELECT * FROM automation_rules_pending()`);
+    let total = 0;
+    const byRule = new Map<string, PendingRow[]>();
+    for (const p of pending) byRule.set(p.rule_id, [...(byRule.get(p.rule_id) ?? []), p]);
+    for (const rows of byRule.values()) {
+      const first = rows[0]!;
+      let targets = rows;
+      if (first.conditions) {
+        const where = await this.filters.compileSystem(`register-${String(first.trigger.register_key)}`, first.conditions);
+        if (where) {
+          const kept = await tx.$queryRaw<{ id: string }[]>(Prisma.sql`
+            SELECT r.id::text AS id FROM register_records r LEFT JOIN sites s ON s.id = r.site_id
+            WHERE r.id = ANY(${targets.filter((t) => t.target_kind === 'record').map((t) => t.target)}::uuid[]) AND ${where}`);
+          const keep = new Set(kept.map((k) => k.id));
+          targets = targets.filter((t) => t.target_kind !== 'record' || keep.has(t.target));
+        }
+      }
+      for (const t of targets) {
+        total += Number((await tx.$queryRaw<{ n: number }[]>`SELECT automation_rule_fire(${t.rule_id}::uuid, ${t.period_key}::text, ${t.target}::text) AS n`)[0]?.n ?? 0);
+      }
+      if (targets.length > 0) {
+        for (const a of first.actions) {
+          if (a.type !== 'pm_draft' || typeof a.schedule_id !== 'string') continue;
+          const made = (await tx.$queryRaw<{ id: string | null }[]>`SELECT automation_rule_pm_draft(${first.rule_id}::uuid, ${a.schedule_id}::text) AS id`)[0]?.id;
+          if (made) total += 1;
+        }
+      }
+    }
+    return total;
+  }
+}
