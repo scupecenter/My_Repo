@@ -459,6 +459,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | saved_view_targets | KEEP | Saved view sharing. |
 | saved_view_region_targets | KEEP | Saved view sharing. |
 | document_grid_views | KEEP | Personal column layout of the documents grid. |
+| whiteboards | KEEP | Whiteboards of Library > Whiteboards (planning canvases, migration 0835): shared reference boards, kept like saved views. A reset does not remove them; a board is only ever hidden. |
+| whiteboard_notes | KEEP | Sticky notes and mind-map branches of a whiteboard (0835): kept with their board; a note is only ever hidden. |
 | dashboard_share_links | KEEP | Dashboard share links (0561): kept like saved views - a link grants nothing by itself and the opener always sees their own data. Row-level security since 1120 (read by exact token only); the plan is unchanged. |
 
 ### Logs (KEEP, append-only)
