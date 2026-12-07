@@ -8,7 +8,10 @@
 -- test call (GET /repos/{full_name}) needs it. The token is used only for GETs: no write-back to GitHub, the
 -- read-only-first brief of FT-14 still holds. No new table: the token lives on github_repos, so there is no
 -- data-reset change, no app_grants.sql change (the 4263 REVOKE ALL ON github_repos already covers the new
--- columns) and no rls-allowlist change. The four new doors follow the 4263 grant pattern exactly.
+-- columns) and no rls-allowlist change. The four new doors follow the 4263 grant pattern (owner pmis_definer,
+-- REVOKE ALL FROM PUBLIC, EXECUTE TO pmis_app); unlike the 4263 webhook-secret door, which the unauthenticated
+-- webhook must read after its HMAC check, the two token doors additionally require System Admin (admin.settings)
+-- inside the database (audit 1193), because their only caller is the admin-guarded token test.
 ALTER TABLE github_repos
   ADD COLUMN api_token_enc TEXT,
   ADD COLUMN api_token_scopes TEXT[] NOT NULL DEFAULT '{}',
@@ -92,22 +95,33 @@ END;
 $$;
 
 -- The service's read of a stored token (for the test call only): the row for a repository id, token included, so
--- the service can decrypt it. The table itself is closed to the app role; this door is the only way the token
--- leaves the database, and the service never returns or logs it.
+-- the service can decrypt it. System Admin only (admin.settings): the token leaves the database only under an
+-- admin session. The test endpoint is admin-guarded and this door re-checks in the database, so no app caller
+-- can read the token without admin (audit 1193). The table itself is closed to the app role; this door is the
+-- only way the token leaves the database, and the service never returns or logs it.
 CREATE OR REPLACE FUNCTION github_token_for_repo(p_repo_id uuid)
-RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE
+  v_row jsonb;
+BEGIN
+  PERFORM calc_require_admin('admin.settings', true);
   SELECT jsonb_build_object('id', r.id, 'full_name', r.full_name, 'active', r.active,
     'api_token_enc', r.api_token_enc, 'api_token_scopes', r.api_token_scopes)
-  FROM github_repos r WHERE r.id = p_repo_id
+  INTO v_row
+  FROM github_repos r WHERE r.id = p_repo_id;
+  RETURN v_row;
+END;
 $$;
 
 -- The test call's record of its outcome: the verification status and time on the repository row. A test never
--- changes the token itself. Returns NULL when the repository holds no token.
+-- changes the token itself. Returns NULL when the repository holds no token. System Admin only
+-- (admin.settings): only the admin-guarded test call may mark a verification (audit 1193).
 CREATE OR REPLACE FUNCTION github_token_verify_mark(p_repo_id uuid, p_status text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
   v_row github_repos;
 BEGIN
+  PERFORM calc_require_admin('admin.settings', true);
   IF p_status NOT IN ('unknown', 'valid', 'invalid') THEN
     RAISE EXCEPTION 'wf:validation_failed:{"errors":[{"path":"/api_token_status","code":"invalid","message":"The token status is not one of unknown, valid, invalid."}]}';
   END IF;
