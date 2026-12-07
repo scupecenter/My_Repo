@@ -169,7 +169,7 @@ export class LibraryController {
   }
 
   @Get('delete-settings')
-  deleteSettings(@Auth() auth: AuthContext) { return this.lib.deleteSettings(auth); }
+  deleteSettings() { return this.lib.deleteSettings(); }
 
   @Put('delete-settings')
   saveDeleteSettings(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown) {

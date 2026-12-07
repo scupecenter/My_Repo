@@ -217,7 +217,7 @@ export class LibraryService {
     return { published_version: res.published_version, affected_open_tasks: res.affected_open_tasks };
   }
 
-  async deleteSettings(auth: AuthContext) {
+  async deleteSettings() {
     await this.access.requireAdmin('admin.settings', 'edit');
     const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(Prisma.sql`SELECT document_library_delete_settings_json() AS r`);
     return rows[0]!.r;

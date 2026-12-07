@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import {
-  downloadDocument, useBlankForm, useCreateDoc, useDeleteImpact, useDeleteSettings, useFinalDeleteDoc, useLibrary, useLibraryItem, useLibraryVersions, usePublishDoc, useSaveDeleteSettings, useSaveDoc, type DocumentType, type DocumentTypeInput,
+  downloadDocument, useBlankForm, useCreateDoc, useDeleteImpact, useDeleteSettings, useFinalDeleteDoc, useLibrary, useLibraryItem, useLibraryVersions, usePublishDoc, useSaveDeleteSettings, useSaveDoc, type DocDeleteSettings, type DocumentType, type DocumentTypeInput,
 } from '@/api/documents';
 import { Tip } from '@/components/Tip';
 import { errText, FormDialog } from '@/components/FormDialog';
@@ -246,7 +246,7 @@ function DeleteSettings() {
   const { t } = useTranslation(); const toast = useToast();
   const q = useDeleteSettings(), save = useSaveDeleteSettings();
   const [open, setOpen] = useState(false);
-  const [v, setV] = useState<Record<string, boolean> | null>(null);
+  const [v, setV] = useState<DocDeleteSettings | null>(null);
   if (!q.data) return null;
   const cur = v ?? q.data;
   const keys = ['enabled', 'require_inactive_first', 'require_step_up', 'require_typed_code', 'deactivate_when_used'] as const;
@@ -273,7 +273,7 @@ export function DocumentLibrary() {
   const { t, i18n } = useTranslation();
   const [f, setF] = useState({ kind: '', placement_ref: '', include_inactive: false });
   const q = useLibrary({ ...(f.kind ? { kind: f.kind } : {}), ...(f.placement_ref.trim() ? { placement_ref: f.placement_ref.trim() } : {}), include_inactive: f.include_inactive });
-  const [dlg, setDlg] = useState<{ kind: 'edit' | 'new' | 'publish' | 'versions'; id: string | null } | null>(null);
+  const [dlg, setDlg] = useState<{ kind: 'edit' | 'new' | 'publish' | 'versions' | 'delete'; id: string | null } | null>(null);
   const rows = q.data ?? [];
   return (
     <section className="card space-y-3 p-4" data-testid="page-document-library">
