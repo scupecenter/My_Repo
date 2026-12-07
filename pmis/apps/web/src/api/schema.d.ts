@@ -11258,7 +11258,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/portfolios": {
+    "/project-portfolios": {
         parameters: {
             query?: never;
             header?: never;
@@ -11271,7 +11271,7 @@ export interface paths {
          *     `code`. Reads need `dashboard.view` (403 `module_forbidden` otherwise). 404 `not_found` while the setting
          *     `dashboard.portfolio` is off (default). Read only; nothing is stored.
          */
-        get: operations["listPortfolios"];
+        get: operations["listProjectPortfolios"];
         put?: never;
         /**
          * Make a portfolio (P-03, 0.15.9153)
@@ -11279,14 +11279,14 @@ export interface paths {
          *     `validation_failed`): `required` (`code`, `name_en`), `invalid` (`code` is 2 to 32 characters, letters, digits, spaces, `-` and `_`),
          *     `conflict` (a portfolio with this code already exists). One audit row `portfolio_create` with the reason.
          */
-        post: operations["createPortfolio"];
+        post: operations["createProjectPortfolio"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/portfolios/assign": {
+    "/project-portfolios/assign": {
         parameters: {
             query?: never;
             header?: never;
@@ -11308,7 +11308,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/portfolios/rollup": {
+    "/project-portfolios/rollup": {
         parameters: {
             query?: never;
             header?: never;
@@ -11324,7 +11324,7 @@ export interface paths {
          *     `rag` (`green`, `amber`, `red`) comes from the unified RAG engine ENG-19, context `progress_spi`, and is null until an admin turns that
          *     context on in Settings > RAG thresholds. 404 `not_found` while the setting `dashboard.portfolio` is off (default). Read only; nothing is stored.
          */
-        get: operations["getPortfoliosRollup"];
+        get: operations["getProjectPortfoliosRollup"];
         put?: never;
         post?: never;
         delete?: never;
@@ -52853,7 +52853,7 @@ export interface operations {
             };
         };
     };
-    listPortfolios: {
+    listProjectPortfolios: {
         parameters: {
             query?: never;
             header?: never;
@@ -52876,7 +52876,7 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
-    createPortfolio: {
+    createProjectPortfolio: {
         parameters: {
             query?: never;
             header?: never;
@@ -52930,7 +52930,7 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    getPortfoliosRollup: {
+    getProjectPortfoliosRollup: {
         parameters: {
             query?: never;
             header?: never;

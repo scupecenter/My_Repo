@@ -16,26 +16,26 @@ export class PortfolioController {
     return this.svc.rollup();
   }
 
-  /** GET /portfolios/rollup: the same figures rolled one layer up, per portfolio (P-03, contract 0.15.9153). */
-  @Get("portfolios/rollup")
+  /** GET /project-portfolios/rollup: the same figures rolled one layer up, per portfolio (P-03, contract 0.15.9153). */
+  @Get("project-portfolios/rollup")
   async portfoliosRollup() {
     return this.svc.portfoliosRollup();
   }
 
-  /** GET /portfolios: every portfolio with the codes of its projects (P-03, contract 0.15.9153). */
-  @Get("portfolios")
+  /** GET /project-portfolios: every portfolio with the codes of its projects (P-03, contract 0.15.9153). */
+  @Get("project-portfolios")
   async listPortfolios(@Auth() auth: AuthContext) {
     return this.svc.listPortfolios(auth);
   }
 
-  /** POST /portfolios: make a portfolio (P-03, contract 0.15.9153). */
-  @Post("portfolios")
+  /** POST /project-portfolios: make a portfolio (P-03, contract 0.15.9153). */
+  @Post("project-portfolios")
   async createPortfolio(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.createPortfolio(auth, body);
   }
 
-  /** POST /portfolios/assign: put a project in a portfolio, or take it out (P-03, contract 0.15.9153). */
-  @Post("portfolios/assign")
+  /** POST /project-portfolios/assign: put a project in a portfolio, or take it out (P-03, contract 0.15.9153). */
+  @Post("project-portfolios/assign")
   async assignProject(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.assignProject(auth, body);
   }

@@ -8,7 +8,7 @@ export const portfolioPutSchema = z
   })
   .strict();
 
-/** POST /portfolios body (contract 0.15.9153). The database checks the shape again. */
+/** POST /project-portfolios body (contract 0.15.9153). The database checks the shape again. */
 export const portfolioCreateSchema = z
   .object({
     reason: z.string().trim().min(3).max(1000),
@@ -18,7 +18,7 @@ export const portfolioCreateSchema = z
   })
   .strict();
 
-/** POST /portfolios/assign body (contract 0.15.9153). portfolio_code null takes the project out of its portfolio. */
+/** POST /project-portfolios/assign body (contract 0.15.9153). portfolio_code null takes the project out of its portfolio. */
 export const portfolioAssignSchema = z
   .object({
     reason: z.string().trim().min(3).max(1000),

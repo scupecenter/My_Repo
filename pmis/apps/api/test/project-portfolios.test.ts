@@ -66,7 +66,7 @@ describe('portfolios unify projects (P-03)', () => {
   });
 
   it('lists every portfolio with the codes of its projects', async () => {
-    const res = await admin.api.call('get', '/portfolios');
+    const res = await admin.api.call('get', '/project-portfolios');
     expect(res.status).toBe(200);
     const all = (res.body as { code: string; project_codes: string[] }[]).find((p) => p.code === 'ALL');
     expect(all).toBeTruthy();
@@ -80,7 +80,7 @@ describe('portfolios unify projects (P-03)', () => {
     const second = (proj.body.projects as ProjectRow[]).find((p) => p.project?.code === 'SECOND');
     expect(pmis!.sites).toBe(6);
     expect(second!.sites).toBe(2);
-    const res = await admin.api.call('get', '/portfolios/rollup');
+    const res = await admin.api.call('get', '/project-portfolios/rollup');
     expect(res.status).toBe(200);
     const all = (res.body.portfolios as PortfolioRow[]).find((p) => p.portfolio.code === 'ALL');
     expect(all).toBeTruthy();
@@ -94,7 +94,7 @@ describe('portfolios unify projects (P-03)', () => {
   });
 
   it('shows a region-restricted caller only the sites of their own regions in the portfolio rollup', async () => {
-    const res = await viewer.api.call('get', '/portfolios/rollup');
+    const res = await viewer.api.call('get', '/project-portfolios/rollup');
     expect(res.status).toBe(200);
     const all = (res.body.portfolios as PortfolioRow[]).find((p) => p.portfolio.code === 'ALL');
     expect(all).toBeTruthy();
@@ -104,25 +104,25 @@ describe('portfolios unify projects (P-03)', () => {
   });
 
   it('moves a project between portfolios, and taking it out leaves it under unassigned', async () => {
-    const created = await admin.api.call('post', '/portfolios', { reason: 'P-03 test: a north portfolio', code: 'NORTH', name_en: 'North' });
+    const created = await admin.api.call('post', '/project-portfolios', { reason: 'P-03 test: a north portfolio', code: 'NORTH', name_en: 'North' });
     expect(created.status).toBe(200);
     expect(created.body.code).toBe('NORTH');
-    const moved = await admin.api.call('post', '/portfolios/assign', { reason: 'P-03 test: PMIS goes north', project_id: (await db.query(`SELECT id FROM projects WHERE code = 'PMIS'`)).rows[0].id, portfolio_code: 'NORTH' });
+    const moved = await admin.api.call('post', '/project-portfolios/assign', { reason: 'P-03 test: PMIS goes north', project_id: (await db.query(`SELECT id FROM projects WHERE code = 'PMIS'`)).rows[0].id, portfolio_code: 'NORTH' });
     expect(moved.status).toBe(200);
     expect(moved.body.portfolio_code).toBe('NORTH');
-    const list = await admin.api.call('get', '/portfolios');
+    const list = await admin.api.call('get', '/project-portfolios');
     const north = (list.body as { code: string; project_codes: string[] }[]).find((p) => p.code === 'NORTH');
     const all = (list.body as { code: string; project_codes: string[] }[]).find((p) => p.code === 'ALL');
     expect(north!.project_codes).toEqual(['PMIS']);
     expect(all!.project_codes).toEqual(['SECOND']);
-    const rollup = await admin.api.call('get', '/portfolios/rollup');
+    const rollup = await admin.api.call('get', '/project-portfolios/rollup');
     const northRow = (rollup.body.portfolios as PortfolioRow[]).find((p) => p.portfolio.code === 'NORTH');
     expect(northRow!.sites).toBe(6);
     expect(rollup.body.unassigned).toBeNull();
-    const out = await admin.api.call('post', '/portfolios/assign', { reason: 'P-03 test: PMIS leaves its portfolio', project_id: (await db.query(`SELECT id FROM projects WHERE code = 'PMIS'`)).rows[0].id, portfolio_code: null });
+    const out = await admin.api.call('post', '/project-portfolios/assign', { reason: 'P-03 test: PMIS leaves its portfolio', project_id: (await db.query(`SELECT id FROM projects WHERE code = 'PMIS'`)).rows[0].id, portfolio_code: null });
     expect(out.status).toBe(200);
     expect(out.body.portfolio_code).toBeNull();
-    const rollup2 = await admin.api.call('get', '/portfolios/rollup');
+    const rollup2 = await admin.api.call('get', '/project-portfolios/rollup');
     expect(rollup2.body.portfolios.map((p: PortfolioRow) => p.portfolio.code)).toEqual(['ALL']);
     expect(rollup2.body.unassigned).not.toBeNull();
     expect(rollup2.body.unassigned.projects.map((p: ProjectRow) => p.project?.code)).toEqual(['PMIS']);
@@ -130,27 +130,27 @@ describe('portfolios unify projects (P-03)', () => {
   });
 
   it('refuses a bad code, an unknown project and an unknown portfolio', async () => {
-    const badCode = await admin.api.call('post', '/portfolios', { reason: 'P-03 test: bad code', code: 'x', name_en: 'Bad' });
+    const badCode = await admin.api.call('post', '/project-portfolios', { reason: 'P-03 test: bad code', code: 'x', name_en: 'Bad' });
     expect(badCode.status).toBe(422);
-    const dup = await admin.api.call('post', '/portfolios', { reason: 'P-03 test: duplicate code', code: 'ALL', name_en: 'Again' });
+    const dup = await admin.api.call('post', '/project-portfolios', { reason: 'P-03 test: duplicate code', code: 'ALL', name_en: 'Again' });
     expect(dup.status).toBe(422);
-    const badProject = await admin.api.call('post', '/portfolios/assign', { reason: 'P-03 test: unknown project', project_id: '00000000-0000-0000-0000-000000000000', portfolio_code: 'ALL' });
+    const badProject = await admin.api.call('post', '/project-portfolios/assign', { reason: 'P-03 test: unknown project', project_id: '00000000-0000-0000-0000-000000000000', portfolio_code: 'ALL' });
     expect(badProject.status).toBe(422);
-    const badPortfolio = await admin.api.call('post', '/portfolios/assign', { reason: 'P-03 test: unknown portfolio', project_id: secondId, portfolio_code: 'NOPE' });
+    const badPortfolio = await admin.api.call('post', '/project-portfolios/assign', { reason: 'P-03 test: unknown portfolio', project_id: secondId, portfolio_code: 'NOPE' });
     expect(badPortfolio.status).toBe(422);
   });
 
   it('answers 404 while the hub setting is off, and 403 without the portfolio.view grant', async () => {
-    const denied = await reader.api.call('get', '/portfolios/rollup');
+    const denied = await reader.api.call('get', '/project-portfolios/rollup');
     expect(denied.status).toBe(403);
-    const deniedList = await reader.api.call('get', '/portfolios');
+    const deniedList = await reader.api.call('get', '/project-portfolios');
     expect(deniedList.status).toBe(403);
     const settings = await admin.api.call('get', '/settings/dashboard/portfolio');
     const off = await admin.api.call('put', '/settings/dashboard/portfolio', { reason: 'P-03 test: close the hub setting', enabled: false }, { 'if-match': `"${settings.body.version}"` });
     expect(off.status).toBe(200);
-    const rollup = await admin.api.call('get', '/portfolios/rollup');
+    const rollup = await admin.api.call('get', '/project-portfolios/rollup');
     expect(rollup.status).toBe(404);
-    const list = await admin.api.call('get', '/portfolios');
+    const list = await admin.api.call('get', '/project-portfolios');
     expect(list.status).toBe(404);
     const on = await admin.api.call('put', '/settings/dashboard/portfolio', { reason: 'P-03 test: open the hub setting again', enabled: true }, { 'if-match': `"${off.body.version}"` });
     expect(on.status).toBe(200);
