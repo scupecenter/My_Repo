@@ -242,7 +242,7 @@ describe('Q122: delay attribution periods', () => {
   });
 
   it('the reviewer (L2 holder) proposes a period; another viewer may not; the panel says who may', async () => {
-    expect((await periods(reviewer, t1b8)).body).toMatchObject({ can_edit: true, can_propose: true, items: [], parties: ['gecol', 'hlc', 'client', 'contractor', 'external', 'aljeel'] });
+    expect((await periods(reviewer, t1b8)).body).toMatchObject({ can_edit: true, can_propose: true, items: [], parties: ['gecol', 'hlc', 'client', 'contractor', 'external', 'sham'] });
     expect((await periods(tripoli, t1b8)).body).toMatchObject({ can_edit: false, can_propose: false });
     const body = { from_date: await ago(db, 20), to_date: await ago(db, 11), party: 'gecol', reason: 'no power from GECOL' };
     expect((await addPeriod(tripoli, t1b8, body)).status).toBe(403);
