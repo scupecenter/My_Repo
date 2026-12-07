@@ -9,9 +9,16 @@ let config = {
   incident_investigation: { enabled: false, require_capa_verification: true, external_notify: false },
 };
 let version = 1;
-const body = () => ({ config, version, can_edit: true, updated_at: null });
+let policies: Record<string, unknown>[] = [];
+const body = () => ({ config, version, can_edit: true, updated_at: null, policies });
 
 export const advancedOpsHandlers = [
+  http.post(`${B}/approval-quorum/policies`, async ({ request }) => {
+    const b = (await request.json()) as Record<string, unknown>;
+    const row = { ...b, id: (b.id as string) ?? `pol-${policies.length + 1}`, branch_key: 'main', currency: null };
+    policies = [...policies.filter((p) => p.id !== row.id), row];
+    return HttpResponse.json(row);
+  }),
   http.get(`${B}/settings/advanced-ops`, () => HttpResponse.json(body())),
   http.put(`${B}/settings/advanced-ops`, async ({ request }) => {
     const b = (await request.json()) as { config: typeof config };

@@ -63,3 +63,25 @@ repeat root-cause categories. Routes: `POST /incident-investigations`,
 دورية، مقارنة إصدارات المستندات والتخطيط الأحمر مع أختام مراجعين متعددين،
 والتحقيق المنظم في الحوادث مع السبب الجذري وإغلاق الإجراءات التصحيحية
 ومؤشرات السلامة. الكل معطّل افتراضيًا والإشعار الخارجي معطّل.
+
+## B6 hook into the live approval path (migration 9121)
+The quorum is read by the real approval engine, not only by the stand-alone
+doors. While `advanced_ops.approval_quorum.enabled` is true, `wf_quorum_policy`
+picks the active policy of area `workflow_task` that matches the task: its
+task code (empty = every task) and, when the policy has a value band, the
+number in `task_instances.values` under `value_field` (a task without that
+number does not match a banded policy). The most specific policy wins.
+- Approve (`wf_complete_hw`): each eligible voter's approve is stored in
+  `approval_quorum_votes` (subject `workflow_task`, round = `level_round`);
+  the level passes at `quorum_n` approvals, then the usual completion runs
+  (step-up on the final level, successors unlock). Before that the call
+  records the step and answers `votes_missing`.
+- Reject (`wf_reject`): reject votes are stored the same way; the task returns
+  as today when `reject_n` people reject.
+- Someone outside `eligible_user_ids` (other than a System Admin) gets
+  `not_eligible_holder`; a second vote of the same person on a round is
+  refused; the reason rule of the area (`require_reason`) applies to the note.
+- No match, or the area off: nothing changes (two levels, `all_members`).
+- Settings page: the policy list and editor sit under the area switch;
+  `GET /settings/advanced-ops` returns `policies`. No new table, permission key
+  or grant. Votes are deleted with the task on reset, policies are kept.
