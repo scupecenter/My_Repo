@@ -130,12 +130,14 @@ const needAdmin = () => guard() ?? (isAdmin() ? null : problem(403, 'action_forb
 const fields = (...errors: { path: string; code: string }[]) => problem(422, 'validation_failed', 'Validation failed', { errors });
 const reasonErr = (r?: string) => ((r ?? '').trim().length < 3 || (r ?? '').length > 1000 ? fields({ path: '/reason', code: 'required' }) : null);
 const tag = (n: number) => ({ headers: { ETag: `"${n}"` } });
-type SvItem = { group: string; key: string; kind: 'int' | 'int_list'; min: number; max: number; min_items?: number; max_items?: number; default: number | number[] };
+type SvItem = { group: string; key: string; kind: 'int' | 'int_list' | 'bool'; min?: number; max?: number; min_items?: number; max_items?: number; default: number | number[] | boolean };
 const SV_CATALOGUE: SvItem[] = [
   { group: 'timing', key: 'invitations.expiry_hours', kind: 'int', min: 1, max: 720, default: 72 },
   { group: 'timing', key: 'drafts.retention_days', kind: 'int', min: 1, max: 365, default: 30 },
   { group: 'timing', key: 'dashboard.snapshot_catchup_days', kind: 'int', min: 1, max: 31, default: 7 },
   { group: 'timing', key: 'mail.retry_minutes', kind: 'int_list', min: 1, max: 1440, min_items: 1, max_items: 10, default: [1, 5, 15, 60, 240] },
+  { group: 'knowledge', key: 'knowledge.page_size', kind: 'int', min: 5, max: 50, default: 20 },
+  { group: 'knowledge', key: 'knowledge.only_approved', kind: 'bool', default: true },
 ];
 const svState = { version: 0, values: {} as Record<string, unknown> };
 const svOut = (group: string) => {
@@ -2033,7 +2035,7 @@ export const settingsHandlers = [
       const it = SV_CATALOGUE.find((c) => c.group === grp && c.key === k);
       if (!it) { errs.push({ path: `/values/${k}`, code: 'unknown_key' }); continue; }
       const ok = (n: unknown) => Number.isInteger(n) && (n as number) >= (it.min ?? 0) && (n as number) <= (it.max ?? 0);
-      const good = it.kind === 'int' ? ok(v) : Array.isArray(v) && v.length >= (it.min_items ?? 1) && v.length <= (it.max_items ?? 1) && v.every(ok);
+      const good = it.kind === 'bool' ? typeof v === 'boolean' : it.kind === 'int' ? ok(v) : Array.isArray(v) && v.length >= (it.min_items ?? 1) && v.length <= (it.max_items ?? 1) && v.every(ok);
       if (!good) errs.push({ path: `/values/${k}`, code: 'invalid' });
     }
     if (errs.length) return fields(...errs);
