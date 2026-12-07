@@ -16,7 +16,7 @@ import { bodySha256, nonceOk, timestampFresh, verifyInbound } from "./inbound.si
 const RETRY_EVERY_MS = 60_000;
 /** Per caller address, before anything else is looked at: a guard against key guessing. */
 const PER_IP_PER_MINUTE = 300;
-/** Sender keys already warned about the `x-gsdn-*` headers (dual-read window; one log line per key). */
+/** Sender keys already warned about the `x-gsdn-*` headers (one log line per key). */
 const LEGACY_HEADER_WARNED = new Set<string>();
 
 interface SourceRow {
@@ -162,9 +162,8 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
       const v = headers[n];
       return Array.isArray(v) ? v[0] : v;
     };
-    // The `x-sham-*` headers are read first; the `x-gsdn-*` set is still accepted for one
-    // full release (dual-read) so senders using it keep working. A request that arrives on the `x-gsdn-*` set is
-    // logged once per sender key. The `x-gsdn-*` set is removed in a follow-up PR after the window.
+    // The `x-sham-*` headers are read first; when one is missing, the `x-gsdn-*` header of the same name is read.
+    // A request that arrives with an `x-gsdn-*` key is logged once per sender key.
     const keyId = h("x-sham-key") ?? h("x-gsdn-key");
     const ts = h("x-sham-timestamp") ?? h("x-gsdn-timestamp");
     const nonce = h("x-sham-nonce") ?? h("x-gsdn-nonce");

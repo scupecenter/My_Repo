@@ -422,8 +422,6 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
       const signature = `sha256=${signPayload(secret, ts, body)}`;
       const status = await requestPinnedHttps(resolved.target, {
         method: "POST",
-        // REN-S4 (plan §5.2): both header sets are sent with the same signature for one full release (dual-send), so
-        // receivers that check either name keep working. The old set is removed in a follow-up PR after the window.
         headers: { "content-type": "application/json", "x-sham-timestamp": ts, "x-sham-signature": signature, "x-gsdn-timestamp": ts, "x-gsdn-signature": signature },
         body,
       });
