@@ -3,7 +3,7 @@ import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
 import { ProblemException, problems } from '../common/problem';
 import { INCOMPLETE_OK_KEY, PUBLIC_KEY } from './decorators';
-import { COOKIE_NAME, SessionService, parseCookie } from './session.service';
+import { COOKIE_NAME, LEGACY_COOKIE_NAME, SessionService, parseCookie } from './session.service';
 import { UserStateService } from './user-state.service';
 import { ApiTokenAuthService } from './api-token-auth.service';
 import { RateLimiter } from './rate-limiter';
@@ -39,7 +39,7 @@ export class SessionGuard implements CanActivate {
     const incompleteOk = this.reflector.getAllAndOverride<boolean>(INCOMPLETE_OK_KEY, targets) === true;
 
     const req = ctx.switchToHttp().getRequest<Request>();
-    const token = parseCookie(req.headers.cookie, COOKIE_NAME);
+    const token = parseCookie(req.headers.cookie, COOKIE_NAME) ?? parseCookie(req.headers.cookie, LEGACY_COOKIE_NAME);
     if (!token) {
       const bearer = /^Bearer (\S+)$/.exec(req.header('authorization') ?? '')?.[1];
       if (bearer) return this.canActivateWithToken(req, bearer, incompleteOk);
@@ -50,14 +50,15 @@ export class SessionGuard implements CanActivate {
     const { session, user } = found;
     if (user.status === 'suspended' || user.status === 'disabled') throw problems.unauthenticated('The session has ended. Sign in again.');
 
-    const live = req.header('x-sham-live') === '1';
+    // x-pmis-live and x-pmis-screen are the names before the Sham rename; accepted as fallbacks for one release.
+    const live = (req.header('x-sham-live') ?? req.header('x-pmis-live')) === '1';
 
     if (!SAFE_METHODS.has(req.method) && !this.sessions.csrfOk(session, req)) {
       throw new ProblemException(403, 'action_forbidden', { detail: 'The CSRF token is missing or wrong. Send the X-CSRF-Token from GET /auth/session.' });
     }
 
     if (!live) {
-      const screen = req.header('x-sham-screen');
+      const screen = req.header('x-sham-screen') ?? req.header('x-pmis-screen');
       await this.sessions.touch(session.id, screen && SCREEN_RE.test(screen) ? screen : null);
     }
 

@@ -2,11 +2,12 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { createHash } from 'node:crypto';
 import { Client as PgClient } from 'pg';
 import type { Client as Pg } from 'pg';
+import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { RateLimiter } from '../src/auth/rate-limiter';
 import { TwoFactorService } from '../src/auth/two-factor.service';
 import { base32Decode, hotp, stepOf, totpCode } from '../src/auth/totp';
-import { Api, adminApi, beginAs, delegate, grantProfile, loggedIn, makeAdmin, makeUser, startApp, superDb, TestUser } from './helpers';
+import { API, Api, adminApi, beginAs, delegate, grantProfile, loggedIn, makeAdmin, makeUser, startApp, superDb, TestUser } from './helpers';
 
 let app: NestExpressApplication;
 let db: Pg;
@@ -463,6 +464,20 @@ describe('sign-in with a code', () => {
     expect((await api.pendingCall('/auth/local/2fa', { code: '123456', recovery_code: 'AAAAA-BBBBB' })).status).toBe(422);
     expect((await api.pendingCall('/auth/local/2fa', { code: '123456', extra: 1 })).status).toBe(422);
     expect((await api.pendingCall('/auth/local/2fa', { code: 'abcdef' })).status).toBe(401);
+  });
+});
+
+describe('one-release fallback: the old pending cookie name', () => {
+  it('pmis_2fa still carries the pending sign-in', async () => {
+    const { api: admin } = await adminApi(app, db);
+    const e = await enrolledUser(admin);
+    const api = new Api(app);
+    const login = await api.login(e.user.email, e.user.password);
+    expect(login.body).toMatchObject({ authenticated: false, next: 'two_factor' });
+    tick();
+    const res = await request(app.getHttpServer()).post(`${API}/auth/local/2fa`).set('X-Forwarded-For', api.ip).set('Cookie', `pmis_2fa=${api.pending}`).send({ code: codeOf(e.secret) });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ authenticated: true, mfa: true });
   });
 });
 
