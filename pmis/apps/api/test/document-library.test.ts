@@ -67,7 +67,7 @@ describe('the seed library', () => {
     expect(items).toHaveLength(39);
     expect(items.every((i) => i.published_version === 1 && !i.needs_review && !i.has_unpublished_changes && i.is_active)).toBe(true);
     const f = await docFlow(app, db, 'D16', { region: 6 });
-    expect((await slots(f.e.api, f.taskId)).map((s) => s.doc_code)).toEqual(['D16_PAC']);
+    expect((await slots(f.e.api, f.taskId)).map((s) => s.doc_code)).toEqual(['D16_PAC', 'D16_SNAGLIST']);
   });
 });
 
@@ -225,17 +225,19 @@ describe('publish: new tasks only, or also open tasks', () => {
     const x = await made(admin, base(code('TX'), ['F1']));
     const f = await docFlow(app, db, 'F1', { region: 6 });
     const t1 = f.taskId;
-    expect((await slots(f.e.api, t1)).map((s) => s.doc_code)).toEqual([x.code]);
+    expect((await slots(f.e.api, t1)).map((s) => s.doc_code)).toEqual(['F1_REPORT', x.code]);
     // an approved task and a task in approval, built before the publishes below
     const approvedTask = await makeTask(db, await makeSite(db, 6), 'F1', 'approved');
     const reviewTask = await makeTask(db, await makeSite(db, 6), 'F1', 'in_approval');
 
     // new_only: a new mandatory document is not on the open task, and does not block its submission
     const y = await made(admin, base(code('TY'), ['F1']), 'new_only');
-    expect((await slots(f.e.api, t1)).map((s) => s.doc_code)).toEqual([x.code]);
+    expect((await slots(f.e.api, t1)).map((s) => s.doc_code)).toEqual(['F1_REPORT', x.code]);
     const f2 = await docFlow(app, db, 'F1', { region: 6, entry: f.e, approve: f.a });
-    expect((await slots(f.e.api, f2.taskId)).map((s) => s.doc_code).sort()).toEqual([x.code, y.code].sort());
+    expect((await slots(f.e.api, f2.taskId)).map((s) => s.doc_code).sort()).toEqual(['F1_REPORT', x.code, y.code].sort());
     await upload(f.e.api, t1, (await slotOf(f.e.api, t1, x.code)).id, PDF, 'x.pdf');
+    // the published stage-4 report is mandatory on F1 tasks too: fill it, then nothing blocks submission
+    await upload(f.e.api, t1, (await slotOf(f.e.api, t1, 'F1_REPORT')).id, PDF, 'f1-report.pdf');
     expect((await f.e.api.call('get', `/tasks/${t1}`)).body.missing_for_submit).toEqual([]);
 
     // open_too: the open tasks get it; approved tasks and tasks in review do not change
@@ -247,7 +249,7 @@ describe('publish: new tasks only, or also open tasks', () => {
     expect(pz.body.affected_open_tasks).toBe(Number(open[0]!.n));
     expect(pz.body.affected_open_tasks).toBeGreaterThanOrEqual(2);
     const s1 = await slots(f.e.api, t1);
-    expect(s1.map((s) => s.doc_code).sort()).toEqual([x.code, zc].sort());
+    expect(s1.map((s) => s.doc_code).sort()).toEqual(['F1_REPORT', x.code, zc].sort());
     expect(s1.find((s) => s.doc_code === zc)).toMatchObject({ status: 'missing', mandatory: true });
     expect((await f.e.api.call('get', `/tasks/${t1}`)).body.missing_for_submit).toEqual([zc]);
     expect((await slots(f.e.api, f2.taskId)).map((s) => s.doc_code)).toContain(zc);
