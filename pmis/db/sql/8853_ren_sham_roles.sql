@@ -6,9 +6,11 @@
 --      keeping its OID, so every grant, every object owner and every RLS
 --      policy that names the role keeps working unchanged, and the login
 --      role's password is carried over to sham_app.
---   2. Re-creates the five earlier names as NOLOGIN roles. The membership
---      direction differs by role family, because the two families use the
---      earlier name in opposite ways (audit 1370 + audit 1375):
+--   2. Re-creates the five pmis_* names (pmis_app, pmis_definer,
+--      pmis_migrator, pmis_reset_owner and pmis_identity_owner) as
+--      NOLOGIN roles. The membership direction differs by role family,
+--      because the two families use their pmis_* alias in opposite ways
+--      (audit 1370 + audit 1375):
 --      - the login alias is granted TO sham_app, so privileges granted to
 --        the alias by later migrations flow to the login role (later
 --        migrations keep granting EXECUTE ... TO the alias, while
@@ -51,7 +53,7 @@
 --
 -- Idempotency: every step tolerates a database where the sham roles
 -- already exist (fresh install / CI, where the installer creates sham_app
--- before the migrations run) and one where only the earlier roles exist
+-- before the migrations run) and one where only the pmis_* roles exist
 -- (live update). The grants themselves live in db/sql/app_grants.sql,
 -- issued to the sham role names in the same PR and re-run by the
 -- installer after every migration run; this migration issues no grants
@@ -77,7 +79,7 @@ BEGIN
 END $$;
 
 -- Backward-compatible alias for the login role (plan section 5.3, audit
--- 1370): the earlier name resolves, but nothing can log in as it. The
+-- 1370): pmis_app resolves, but nothing can log in as it. The
 -- membership is granted alias -> sham_app, so rights granted to the alias
 -- by later migrations flow to the login role; the other direction would
 -- strand later grants on the NOLOGIN alias.
@@ -93,7 +95,7 @@ BEGIN
 END $$;
 
 -- Backward-compatible aliases for the OWNER roles (audit 1375): the
--- earlier names resolve, but nothing can log in as them. Each alias holds
+-- four owner pmis_* names resolve, but nothing can log in as them. Each alias holds
 -- the matching sham_* role (GRANT sham_definer TO the definer alias,
 -- ...), so the alias inherits the privileges app_grants.sql grants to the
 -- sham role -- and so later migrations that do ALTER FUNCTION ... OWNER
