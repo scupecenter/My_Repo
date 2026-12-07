@@ -34,7 +34,7 @@ INSERT INTO list_values (catalogue_code, code, label_en, label_ar, sort_order) V
 ON CONFLICT (catalogue_code, code) DO NOTHING;
 
 INSERT INTO register_definitions (register_key, name_en, name_ar, module_key, kind, site_scoped, multiple_per_site, record_types, approval_levels, rules, enabled, sort_order) VALUES
-  ('stakeholder_directory', 'Stakeholder Directory', 'دليل الجهات', 'stakeholder_directory', 'register', false, true, ARRAY[]::text[], 2, '{}'::jsonb, true, 219)
+  ('stakeholder_directory', 'Stakeholder Directory', 'دليل أصحاب المصلحة', 'stakeholder_directory', 'register', false, true, ARRAY[]::text[], 2, '{}'::jsonb, true, 219)
 ON CONFLICT (register_key) DO NOTHING;
 
 INSERT INTO register_fields (register_key, code, label_en, label_ar, field_type, required, is_actual, derived, options, in_list, section, sort_order, list_catalogue) VALUES
@@ -42,11 +42,11 @@ INSERT INTO register_fields (register_key, code, label_en, label_ar, field_type,
   ('stakeholder_directory', 'category', 'Category', 'الفئة', 'list_code', true, false, false, NULL, true, 'Party', 20, 'StakeholderCategory'),
   ('stakeholder_directory', 'org_type', 'Type', 'النوع', 'list_code', true, false, false, NULL, true, 'Party', 30, 'StakeholderType'),
   ('stakeholder_directory', 'scope', 'Scope', 'النطاق', 'text', false, false, false, NULL, false, 'Party', 40, NULL),
-  ('stakeholder_directory', 'contact_name', 'Contact Person', 'جهة الاتصال', 'text', false, false, false, NULL, true, 'Contact', 50, NULL),
+  ('stakeholder_directory', 'contact_name', 'Contact Person', 'جهة الاتصال', 'text', true, false, false, NULL, true, 'Contact', 50, NULL),
   ('stakeholder_directory', 'role_title', 'Role', 'الوظيفة', 'text', false, false, false, NULL, false, 'Contact', 60, NULL),
   ('stakeholder_directory', 'contact_role', 'Contact Role', 'صفة جهة الاتصال', 'text', false, false, false, NULL, false, 'Contact', 70, NULL),
   ('stakeholder_directory', 'phone', 'Phone', 'الهاتف', 'text', false, false, false, NULL, true, 'Contact', 80, NULL),
-  ('stakeholder_directory', 'email', 'Email', 'البريد', 'text', false, false, false, NULL, false, 'Contact', 90, NULL),
+  ('stakeholder_directory', 'email', 'Email', 'البريد الإلكتروني', 'text', false, false, false, NULL, false, 'Contact', 90, NULL),
   ('stakeholder_directory', 'address', 'Address', 'العنوان', 'text', false, false, false, NULL, false, 'Contact', 100, NULL),
   ('stakeholder_directory', 'region_note', 'Region / Area', 'المنطقة', 'text', false, false, false, NULL, true, 'Contact', 110, NULL),
   ('stakeholder_directory', 'remark', 'Remark', 'ملاحظات', 'text', false, false, false, NULL, false, 'Remark', 120, NULL)
@@ -74,7 +74,7 @@ ON CONFLICT (key) DO NOTHING;
 DO $$
 DECLARE def text;
   marker text := '    (''warranty_dlp'', ''registers'', ''project'', 303, ''Warranty / DLP Tracker'', ''متابعة الضمان وفترة العيوب'', ''{sites}''::text[]),';
-  add text := E'\n    (''stakeholder_directory'', ''registers'', ''project'', 300, ''Stakeholder Directory'', ''دليل الجهات'', ''{sites}''::text[]),';
+  add text := E'\n    (''stakeholder_directory'', ''registers'', ''project'', 300, ''Stakeholder Directory'', ''دليل أصحاب المصلحة'', ''{sites}''::text[]),';
 BEGIN
   def := pg_get_functiondef('public.data_reset_parts()'::regprocedure);
   IF position('''stakeholder_directory''' IN def) = 0 THEN

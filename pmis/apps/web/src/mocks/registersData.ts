@@ -265,17 +265,17 @@ export const tenders: RegisterDefinition = {
 
 // G-9 (migration 8852): Stakeholder Directory.
 export const stakeholderDirectory: RegisterDefinition = {
-  register_key: 'stakeholder_directory', name_en: 'Stakeholder Directory', name_ar: 'دليل الجهات', module_key: 'stakeholder_directory', site_scoped: false, multiple_per_site: true, approval_levels: 2,
+  register_key: 'stakeholder_directory', name_en: 'Stakeholder Directory', name_ar: 'دليل أصحاب المصلحة', module_key: 'stakeholder_directory', site_scoped: false, multiple_per_site: true, approval_levels: 2,
   fields: [
     F('org_name', 'Organisation', 'الجهة', 'text', 'Party', { required: true, in_list: true }),
     F('category', 'Category', 'الفئة', 'list', 'Party', { required: true, in_list: true, options: ['Electricity', 'Municipality', 'Security', 'Aviation', 'Regulator', 'Environment', 'Community', 'Other'] }),
     F('org_type', 'Type', 'النوع', 'list', 'Party', { required: true, in_list: true, options: ['Owner', 'Landlord', 'Authority', 'Contractor', 'Supplier', 'Community', 'Utility'] }),
     F('scope', 'Scope', 'النطاق', 'text', 'Party'),
-    F('contact_name', 'Contact Person', 'جهة الاتصال', 'text', 'Contact', { in_list: true }),
+    F('contact_name', 'Contact Person', 'جهة الاتصال', 'text', 'Contact', { required: true, in_list: true }),
     F('role_title', 'Role', 'الوظيفة', 'text', 'Contact'),
     F('contact_role', 'Contact Role', 'صفة جهة الاتصال', 'text', 'Contact'),
     F('phone', 'Phone', 'الهاتف', 'text', 'Contact', { in_list: true }),
-    F('email', 'Email', 'البريد', 'text', 'Contact'),
+    F('email', 'Email', 'البريد الإلكتروني', 'text', 'Contact'),
     F('address', 'Address', 'العنوان', 'text', 'Contact'),
     F('region_note', 'Region / Area', 'المنطقة', 'text', 'Contact', { in_list: true }),
     F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
