@@ -4,7 +4,7 @@ import { Public } from '../auth/decorators';
 import { problems } from '../common/problem';
 import { GithubService } from './github.service';
 
-/** FT-14 (migration 4263): GitHub integration, inbound only — PR/CI webhooks linked to tasks and records by reference. */
+/** FT-14 (migration 4263): GitHub integration, inbound only — PR/CI webhooks linked to tasks and records by reference. FT-14 (migration 4271): the per-repository API token scope on top of it. */
 @Controller('integrations/github')
 export class GithubController {
   constructor(private readonly svc: GithubService) {}
@@ -56,5 +56,24 @@ export class GithubAdminController {
   @Delete('repos/:id')
   deleteRepo(@Param('id') id: string, @Body() body: unknown) {
     return this.svc.deleteRepo(id, body);
+  }
+
+  /** Stores (or rotates, on a second save) the repository's GitHub API token (System Admin). */
+  @Post('repos/:id/token')
+  saveToken(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.saveToken(id, body);
+  }
+
+  /** Clears the stored GitHub API token (System Admin). */
+  @Delete('repos/:id/token')
+  revokeToken(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.revokeToken(id, body);
+  }
+
+  /** Proves the stored token against GitHub with one read-only GET (System Admin). */
+  @Post('repos/:id/token/test')
+  @HttpCode(200)
+  testToken(@Param('id') id: string) {
+    return this.svc.testToken(id);
   }
 }
