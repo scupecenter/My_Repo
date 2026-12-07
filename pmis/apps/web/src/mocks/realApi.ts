@@ -988,6 +988,10 @@ export const REAL_API_AUTH_USERS = [
   ['delete', '/reports/shares/:id'],
   ['post', '/reports/:key/share'],
   ['get', '/public/reports/:token'],
+  // Migration 8630: a file on the notice to company contacts.
+  ['get', '/reports/company-contacts/options'],
+  ['post', '/reports/:key/send-contacts/preview'],
+  ['post', '/reports/:key/send-contacts/preview-file'],
   ['get', '/exports/schedules'],
   ['put', '/exports/schedules'],
   ['delete', '/exports/schedules/:id'],

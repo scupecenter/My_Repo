@@ -7156,7 +7156,15 @@
     "contacts_turn_on": "تفعيل",
     "contacts_turn_off": "إيقاف",
     "contacts_confirm_on": "يتيح هذا للنظام إرسال إشعار نصي إلى أشخاص من خارج النظام على عناوين البريد المحفوظة لجهات اتصال الشركات. أكّد فقط إذا كنت تقصد ذلك.",
-    "contacts_confirm_off": "لن يُرسل شيء إلى جهات اتصال الشركات بعد ذلك. الجدولات التي تذكر جهات اتصال تستمر لمستخدمي النظام فقط."
+    "contacts_confirm_off": "لن يُرسل شيء إلى جهات اتصال الشركات بعد ذلك. الجدولات التي تذكر جهات اتصال تستمر لمستخدمي النظام فقط.",
+    "contacts_text_enabled": "السماح بالإشعار نصاً",
+    "contacts_attachments_enabled": "السماح بملف مع الإشعار (معطل افتراضياً)",
+    "contacts_allow_upload": "السماح بملف يرفعه المرسل",
+    "contacts_allow_executables": "السماح بأنواع ملفات البرامج (لا يُنصح)",
+    "contacts_allowed_types": "أنواع الملفات المسموح بإرفاقها",
+    "contacts_max_kb": "أكبر ملف بالكيلوبايت (من 100 إلى 10240)",
+    "contacts_kb_range": "يجب أن يكون الحجم عدداً صحيحاً من 100 إلى 10240.",
+    "contacts_save": "حفظ الخيارات"
   },
   "reportCenter": {
     "des_title": "التصاميم المحفوظة",
@@ -7352,7 +7360,25 @@
     "sort": "الفرز",
     "sort_asc": "تصاعدي",
     "sort_desc": "تنازلي",
-    "sort_none": "ترتيب التقرير"
+    "sort_none": "ترتيب التقرير",
+    "contacts_format": "ما الذي تستلمه جهات الاتصال",
+    "contacts_form_text": "الإشعار نصاً",
+    "contacts_form_pdf": "التقرير بصيغة PDF",
+    "contacts_form_upload": "ملف من جهازي",
+    "contacts_choose_file": "اختر الملف",
+    "contacts_file_limit": "حتى {{kb}} ك.ب. الأنواع: {{types}}.",
+    "contacts_format_required": "اختر ما سيُرسل، واختر ملفاً إن اخترت الرفع.",
+    "contacts_no_form": "الإعدادات لا تسمح بأي شكل للإشعار لهذه الشركة.",
+    "contacts_preview": "معاينة",
+    "contacts_confirm_title": "راجع الرسالة قبل إرسالها",
+    "contacts_to": "إلى",
+    "contacts_send_now": "أرسل الآن",
+    "contacts_attached": "الملف المرفق: {{name}} (نحو {{kb}} ك.ب.، من التقرير).",
+    "contacts_attached_upload": "الملف المرفق: {{name}} (نحو {{kb}} ك.ب.، من جهازك).",
+    "contacts_no_file": "لا يوجد ملف مرفق.",
+    "contacts_pdf_preview": "ملف PDF الذي سيُرفق",
+    "contacts_external_note": "هذه الرسالة تخرج من النظام. لا تُرسل إلا إذا سمحت سياسة البريد بهذا النوع إلى عناوين خارجية، وإلا تُسجَّل كمتخطاة.",
+    "contacts_sent": "تم الإرسال إلى جهات الاتصال."
   },
   "print": {
     "filters": "الفلاتر",

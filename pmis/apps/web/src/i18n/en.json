@@ -7104,7 +7104,15 @@
     "contacts_turn_on": "Switch on",
     "contacts_turn_off": "Switch off",
     "contacts_confirm_on": "This lets the system send a text notice to people outside the system, at the email addresses saved for company contacts. Confirm only if you intend that.",
-    "contacts_confirm_off": "Nothing will be sent to company contacts after this. Schedules that name contacts keep running for the system users only."
+    "contacts_confirm_off": "Nothing will be sent to company contacts after this. Schedules that name contacts keep running for the system users only.",
+    "contacts_text_enabled": "Allow the notice as text",
+    "contacts_attachments_enabled": "Allow a file on the notice (off by default)",
+    "contacts_allow_upload": "Allow a file uploaded by the sender",
+    "contacts_allow_executables": "Allow program file types (not advised)",
+    "contacts_allowed_types": "File types that may be attached",
+    "contacts_max_kb": "Largest file in KB (100 to 10240)",
+    "contacts_kb_range": "The size must be a whole number from 100 to 10240.",
+    "contacts_save": "Save the options"
   },
   "reportCenter": {
     "canvas_title": "Page layout (drag columns)",
@@ -7300,7 +7308,25 @@
     "sort": "Sort",
     "sort_asc": "Ascending",
     "sort_desc": "Descending",
-    "sort_none": "Report order"
+    "sort_none": "Report order",
+    "contacts_format": "What the contacts get",
+    "contacts_form_text": "The notice as text",
+    "contacts_form_pdf": "The report as a PDF file",
+    "contacts_form_upload": "A file from my computer",
+    "contacts_choose_file": "Choose the file",
+    "contacts_file_limit": "Up to {{kb}} KB. Types: {{types}}.",
+    "contacts_format_required": "Choose what to send, and a file if you chose to upload one.",
+    "contacts_no_form": "Settings allow no form of notice for this company.",
+    "contacts_preview": "Preview",
+    "contacts_confirm_title": "Check the mail before it goes",
+    "contacts_to": "To",
+    "contacts_send_now": "Send now",
+    "contacts_attached": "File attached: {{name}} (about {{kb}} KB, made from the report).",
+    "contacts_attached_upload": "File attached: {{name}} (about {{kb}} KB, from your computer).",
+    "contacts_no_file": "No file is attached.",
+    "contacts_pdf_preview": "The PDF that will be attached",
+    "contacts_external_note": "This mail goes outside the system. It leaves only if the Mail policy allows this kind of mail to outside addresses; otherwise it is logged as skipped.",
+    "contacts_sent": "Sent to the contacts."
   },
   "print": {
     "filters": "Filters",

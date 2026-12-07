@@ -457,7 +457,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | report_schedules | KEEP | Report Center schedules (8622): configuration of the user, like saved views. Removing a schedule only hides it; the runs stay in the delivery log. |
 | report_deliveries | KEEP | The Report Center delivery log (8621): who was sent what and when, with the saved figures. Evidence of what left the system, never deleted. |
 | report_delivery_recipients | KEEP | The recipients of each report delivery (8621); part of the same evidence. |
-| report_delivery_contacts | KEEP | The company contacts of each report delivery (8627), with the address as it was when sent; part of the same evidence. |
+| report_delivery_contacts | KEEP | The company contacts of each report delivery (8627; forced row security 8629 and 8631), with the address as it was when sent; part of the same evidence. |
 | report_designs | KEEP | Saved Report Center designs (8626): the options of one report, kept like saved views. |
 | report_shares | KEEP | Report Center public links (8628): the saved snapshot and the expiring link of a report; evidence of what was shared, never deleted by a reset. |
 | home_view_pins | KEEP | Saved views pinned as home dashboard cards (personal display preference, 0344). |
@@ -488,6 +488,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | status_updates | KEEP | Weekly status updates by region or team (append-only by design, never removed); see Open. |
 | data_reset_requests | KEEP | The requests of the Settings reset (migration 0146): who asked, who approved, who ran, the backup, the result. Evidence, never deleted. |
 | data_reset_request_files | KEEP | The files of each Settings reset and where they went (moved, missing, refused). Evidence, never deleted. |
+| report_deliveries | KEEP | The Report Center delivery log (8401): who was sent what and when, with the saved figures. Evidence of what left the system, never deleted. |
+| report_delivery_recipients | KEEP | The recipients of each report delivery (8401); part of the same evidence. |
+| mail_attachments | KEEP | The one file stored with a queued report mail to a company contact (8630; door policy and forced row security 8631); follows `mail_outbox`, which is KEEP, and goes with its mail at the retention purge. |
 
 ### MIXED
 

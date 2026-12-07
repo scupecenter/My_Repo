@@ -27080,12 +27080,80 @@ paths:
         content:
           application/json:
             schema: {$ref: '#/components/schemas/ReportSendContactsInput'}
+          multipart/form-data:
+            schema: {$ref: '#/components/schemas/ReportSendContactsForm'}
       responses:
         '201':
           description: Queued.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ReportSendContactsResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/{key}/send-contacts/preview:
+    post:
+      tags: [reports]
+      operationId: previewReportContact
+      summary: Preview the notice to company contacts (file options, migration 8630)
+      description: Migration 8630. The exact subject, text, addresses and file a send would use. Sends and saves nothing. Same rules and refusals as the send. JSON, or multipart with the field `payload` and the file for the upload format.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportSendContactsInput'}
+          multipart/form-data:
+            schema: {$ref: '#/components/schemas/ReportSendContactsForm'}
+      responses:
+        '200':
+          description: The preview.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportContactPreview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/{key}/send-contacts/preview-file:
+    post:
+      tags: [reports]
+      operationId: previewReportContactFile
+      summary: The PDF a send to company contacts would attach (file options, migration 8630)
+      description: Migration 8630. The generated report PDF (format pdf). Nothing is sent or saved. The export lock applies.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportSendContactsInput'}
+      responses:
+        '200':
+          description: The PDF.
+          content:
+            application/pdf:
+              schema: {type: string, format: binary}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/company-contacts/options:
+    get:
+      tags: [reports]
+      operationId: getReportContactOptions
+      summary: What the send form offers for one company (file options, migration 8630)
+      description: Migration 8630. Needs view and edit of Contractors (or System Admin). While the switch is OFF it offers nothing.
+      parameters:
+      - {name: party_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The options.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportContactOptions'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -27149,7 +27217,7 @@ paths:
       tags: [reports]
       operationId: setReportsCompanyContacts
       summary: Switch sending to company contacts ON or OFF (0.15.613)
-      description: 0.15.613. System Admin or an all-regions delegate of settings edit. A reason of 3 or more characters, If-Match required. Audited as reports_company_contacts_update.
+      description: 0.15.613. System Admin or an all-regions delegate of settings edit. A reason of 3 or more characters, If-Match required. Migration 8630 adds the file options. A key that is not sent keeps its value. Changing a file option (not the switch or the text form) needs a System Admin with step-up. Audited as reports_company_contacts_update.
       parameters:
       - {name: If-Match, in: header, required: true, schema: {type: string}}
       requestBody:
@@ -27163,6 +27231,12 @@ paths:
               properties:
                 enabled: {type: boolean}
                 reason: {type: string, minLength: 3, maxLength: 1000}
+                text_enabled: {type: boolean}
+                attachments_enabled: {type: boolean}
+                allowed_types: {type: array, maxItems: 30, items: {type: string, maxLength: 10}}
+                allow_upload: {type: boolean}
+                allow_executables: {type: boolean}
+                max_attachment_kb: {type: integer, minimum: 100, maximum: 10240}
       responses:
         '200':
           description: The switch after the change.
@@ -27847,6 +27921,7 @@ components:
         group_by: {type: string, enum: [state, region, record_type, site_code]}
         sort_by: {type: string, pattern: '^[a-z][a-z0-9_]{0,59}$', description: 'Code of one column of the report: the rows are sorted by it (numbers as numbers, text with numeric collation, empty values last, stable). 422 when the report has no such column.'}
         sort_dir: {type: string, enum: [asc, desc], description: 'Ascending when omitted.'}
+        format: {type: string, enum: [text, pdf, upload], default: text, description: 'Migration 8630. text is the notice only; pdf attaches the generated report; upload attaches the file sent with the request.'}
     ReportShareResult:
       type: object
       required: [id, expires_at, as_of, path]
@@ -27891,6 +27966,64 @@ components:
         updated_by: {type: string, format: uuid, nullable: true}
         version: {type: integer}
         can_edit: {type: boolean}
+    ReportSendContactsForm:
+      type: object
+      required: [payload]
+      additionalProperties: false
+      properties:
+        payload: {type: string, description: 'The ReportSendContactsInput as JSON text.'}
+        file: {type: string, format: binary}
+    ReportContactPreview:
+      type: object
+      required: [subject, body, format, attachment, recipients]
+      additionalProperties: false
+      properties:
+        subject: {type: string}
+        body: {type: string}
+        format: {type: string, enum: [text, pdf, upload]}
+        attachment:
+          type: object
+          nullable: true
+          required: [filename, size_bytes, source]
+          additionalProperties: false
+          properties:
+            filename: {type: string}
+            size_bytes: {type: integer}
+            source: {type: string, enum: [generated, upload]}
+        recipients:
+          type: array
+          items:
+            type: object
+            required: [id, name, email]
+            additionalProperties: false
+            properties:
+              id: {type: string, format: uuid}
+              name: {type: string}
+              email: {type: string}
+    ReportContactOptions:
+      type: object
+      required: [enabled, text_enabled, attachments_enabled, allowed_types, allow_upload, pdf_available, max_attachment_kb, contacts]
+      additionalProperties: false
+      properties:
+        enabled: {type: boolean}
+        text_enabled: {type: boolean}
+        attachments_enabled: {type: boolean}
+        allowed_types: {type: array, items: {type: string}}
+        allow_upload: {type: boolean}
+        pdf_available: {type: boolean}
+        max_attachment_kb: {type: integer}
+        contacts:
+          type: array
+          items:
+            type: object
+            required: [id, name, email, is_primary]
+            additionalProperties: false
+            properties:
+              id: {type: string, format: uuid}
+              name: {type: string}
+              role: {type: string, nullable: true}
+              email: {type: string}
+              is_primary: {type: boolean}
     ReportSendContactsResult:
       type: object
       required: [id, as_of, contacts]
@@ -27901,7 +28034,7 @@ components:
         contacts: {type: integer}
     ReportsCompanyContacts:
       type: object
-      required: [enabled, version, can_edit]
+      required: [enabled, version, can_edit, text_enabled, attachments_enabled, allowed_types, allow_upload, allow_executables, max_attachment_kb, file_types]
       additionalProperties: false
       properties:
         enabled: {type: boolean, description: 'OFF by default. Nothing is sent to a company contact while OFF.'}
@@ -27909,6 +28042,13 @@ components:
         updated_by: {type: string, format: uuid, nullable: true}
         version: {type: integer}
         can_edit: {type: boolean}
+        text_enabled: {type: boolean}
+        attachments_enabled: {type: boolean, description: 'OFF by default.'}
+        allowed_types: {type: array, items: {type: string}}
+        allow_upload: {type: boolean}
+        allow_executables: {type: boolean}
+        max_attachment_kb: {type: integer}
+        file_types: {type: object, additionalProperties: {type: string}}
     ReportSendResult:
       type: object
       required: [id, as_of, recipients]

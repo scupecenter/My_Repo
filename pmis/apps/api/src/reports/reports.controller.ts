@@ -1,4 +1,6 @@
-import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Put, Query, Res, StreamableFile } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Put, Query, Res, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { memoryStorage } from 'multer';
 import type { Response } from 'express';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
@@ -9,7 +11,9 @@ import { reportHtml, reportWordDoc } from './report-html';
 import { reportXlsx } from './report-xlsx';
 import { ReportDesignsService } from './report-designs.service';
 import { ReportSchedulesService } from './report-schedules.service';
-import { ReportsService } from './reports.service';
+import { ReportsService, type UploadedBlob } from './reports.service';
+
+const fileUpload = () => FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 + 1024, files: 1, fields: 4, parts: 6 } });
 
 /** Report Center (contract 0.15.598): the ready report library and a run. Reads only, through the register screens' own read path. */
 @Controller()
@@ -40,8 +44,8 @@ export class ReportsController {
   }
 
   @Put('settings/reports/company-contacts')
-  async putCompanyContacts(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
-    const r = await this.svc.putCompanyContactsSwitch(ifMatch, body);
+  async putCompanyContacts(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.putCompanyContactsSwitch(auth, ifMatch, body);
     res.setHeader('ETag', etagHeader(r.version));
     return r;
   }
@@ -101,11 +105,41 @@ export class ReportsController {
     return this.svc.send(auth, key, body);
   }
 
-  /** A text notice to the saved contacts of a company (8627). Refuses while the switch in Settings > Data > Reports is OFF; a file-out action, so the export lock applies. */
+  /** What the send form offers for one company: the contacts, and the forms and file options the Settings allow (8630). */
+  @Get('reports/company-contacts/options')
+  companyContactOptions(@Query() q: Record<string, unknown>) {
+    return this.svc.companyContactOptions(q);
+  }
+
+  /**
+   * A notice to the saved contacts of a company (8627), as text, the report as a PDF, or a file the sender uploads (8630). Refuses while the switch in Settings > Data > Reports is OFF;
+   * a file-out action, so the export lock applies. A file goes as multipart: one field `payload` (the JSON body as text) and the field `file`.
+   */
   @ExportAction()
   @Post('reports/:key/send-contacts')
-  sendContacts(@Auth() auth: AuthContext, @Param('key') key: string, @Body() body: unknown) {
-    return this.svc.sendToContacts(auth, key, body);
+  @UseInterceptors(fileUpload())
+  sendContacts(@Auth() auth: AuthContext, @Param('key') key: string, @Body() body: unknown, @UploadedFile() file?: UploadedBlob) {
+    return this.svc.sendToContacts(auth, key, body, file);
+  }
+
+  /** The exact subject, text, addresses and file a send to contacts would use. Sends and saves nothing. */
+  @HttpCode(200)
+  @Post('reports/:key/send-contacts/preview')
+  @UseInterceptors(fileUpload())
+  previewContacts(@Auth() auth: AuthContext, @Param('key') key: string, @Body() body: unknown, @UploadedFile() file?: UploadedBlob) {
+    return this.svc.previewContacts(auth, key, body, file);
+  }
+
+  /** The generated PDF a send to contacts would attach, for the preview. Sends nothing. */
+  @ExportAction()
+  @HttpCode(200)
+  @Post('reports/:key/send-contacts/preview-file')
+  async previewContactsFile(@Auth() auth: AuthContext, @Param('key') key: string, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const f = await this.svc.previewContactsFile(auth, key, body);
+    res.setHeader('Content-Type', f.mime);
+    res.setHeader('Content-Disposition', `inline; filename="${f.filename}"`);
+    res.setHeader('Cache-Control', 'no-store');
+    return new StreamableFile(f.buffer);
   }
 
   @Post('reports/:key/run')
