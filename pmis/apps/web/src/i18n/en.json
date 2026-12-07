@@ -2453,6 +2453,7 @@
     "attach": "Attach a file",
     "voice": "Record a voice note",
     "voice_stop": "Stop and attach",
+    "mentions": "Mention suggestions",
     "voice_denied": "The microphone is not available or was refused.",
     "attach_hint": "The file is scanned before anyone can open it.",
     "attachments": "Attachments",

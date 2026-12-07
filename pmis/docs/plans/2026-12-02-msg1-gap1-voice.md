@@ -16,3 +16,6 @@ API `voice-sniff.test.ts` (byte checks, refusals; run with the web runner here, 
 
 ## Not in this step
 Playback inside the thread (the chip downloads the file, as every attachment does); transcription (not planned).
+
+## CON-1 (FT-10): @-mentions (added 2026-12-07)
+Typing "@" in a composer (reply or new message) suggests people from the messaging contacts and the thread's participants; a pick writes "@Display Name" as plain text. On reading, a known "@Display Name" is drawn as a chip; unknown names stay plain text. Client-side convention over the stored body: no migration, table, key, RLS or server change. Notifying the mentioned person is deliberately out of this step.

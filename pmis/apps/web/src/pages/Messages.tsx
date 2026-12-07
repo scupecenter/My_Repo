@@ -17,6 +17,7 @@ import { PeoplePicker } from '@/components/PeoplePicker';
 import { SavedViews } from '@/components/SavedViews';
 import { PersonTag } from '@/components/PersonTag';
 import { fmtDateTime, fmtTime } from '@/lib/time';
+import { applyMention, dedupeTargets, matchMentions, mentionQuery, splitMentions, type MentionTarget } from '@/lib/mentions';
 
 const SUBJECT_MAX = 200, BODY_MAX = 5000;
 
@@ -171,6 +172,59 @@ function VoiceRecorder({ onRecorded, testid, allowed, disabled }: { onRecorded: 
   );
 }
 
+/** CON-1: a textarea that suggests people after "@"; picking one writes "@Name " into the text. Escape closes the list. */
+function MentionTextarea({ value, onChange, targets, testid, id, placeholder, maxLength, className, onKeyDown }: {
+  value: string; onChange: (v: string) => void; targets: MentionTarget[]; testid: string;
+  id?: string; placeholder?: string; maxLength?: number; className?: string; onKeyDown?: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void;
+}) {
+  const { t } = useTranslation();
+  const ref = useRef<HTMLTextAreaElement>(null);
+  const [caret, setCaret] = useState(0);
+  const [closed, setClosed] = useState(false);
+  const q = mentionQuery(value, caret);
+  const hits = q && !closed ? matchMentions(targets, q.query) : [];
+  const pick = (name: string) => {
+    const next = applyMention(value, caret, name);
+    if (!next) return;
+    onChange(next.value);
+    setCaret(next.caret);
+    requestAnimationFrame(() => { ref.current?.focus(); ref.current?.setSelectionRange(next.caret, next.caret); });
+  };
+  return (
+    <div className="relative">
+      <textarea ref={ref} id={id} data-testid={testid} className={className} maxLength={maxLength} placeholder={placeholder} value={value}
+        onChange={(e) => { onChange(e.target.value); setCaret(e.target.selectionStart ?? e.target.value.length); setClosed(false); }}
+        onSelect={(e) => setCaret(e.currentTarget.selectionStart ?? 0)}
+        onKeyDown={(e) => { if (e.key === 'Escape' && hits.length > 0) { e.preventDefault(); e.stopPropagation(); setClosed(true); return; } onKeyDown?.(e); }} />
+      {hits.length > 0 && (
+        <ul className="card absolute z-10 mt-1 max-h-48 w-full overflow-y-auto" data-testid={`${testid}-mentions`} aria-label={t('messages.mentions')}>
+          {hits.map((h) => (
+            <li key={h.id}>
+              <button type="button" className="block w-full border-b border-line p-2 text-start text-sm hover:bg-hover" data-testid={`${testid}-mention-${h.employee_id ?? h.id}`}
+                onMouseDown={(e) => { e.preventDefault(); pick(h.display_name); }}>
+                <span dir="auto">{h.display_name}</span> <IdChip id={h.employee_id} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** CON-1: the body with the @-mentions of known people as chips; still plain text, nothing rendered as HTML. */
+function MentionBody({ body, targets, testid }: { body: string; targets: MentionTarget[]; testid: string }) {
+  const segs = splitMentions(body, targets);
+  if (!segs.some((s) => s.target)) return <div className="whitespace-pre-wrap break-words" dir="auto" data-testid={testid}>{body}</div>;
+  return (
+    <div className="whitespace-pre-wrap break-words" dir="auto" data-testid={testid}>
+      {segs.map((s, i) => s.target
+        ? <span key={i} className="chip bg-openBg text-openInk" dir="auto" data-testid={`${testid}-mention-${s.target.employee_id ?? s.target.id}`}>{s.text}</span>
+        : <span key={i}>{s.text}</span>)}
+    </div>
+  );
+}
+
 /** M1: attachments and record links of the message being written. */
 function ComposerExtras({ extras, setExtras, testid, features }: {
   extras: { files: { id: string; name: string }[]; links: MessageLinkInput[] };
@@ -259,8 +313,8 @@ function ForwardDialog({ messageId, onClose, onDone }: { messageId: string; onCl
   );
 }
 
-function Bubble({ m, testid, label, meId, threadId, features, onForwarded, seenAt }: {
-  m: MessageItem; testid: string; label?: string; meId: string; threadId: string; features?: MessagingFeaturesState; onForwarded: (id: string) => void; seenAt?: string;
+function Bubble({ m, testid, label, meId, threadId, features, onForwarded, seenAt, targets }: {
+  m: MessageItem; testid: string; label?: string; meId: string; threadId: string; features?: MessagingFeaturesState; onForwarded: (id: string) => void; seenAt?: string; targets: MentionTarget[];
 }) {
   const { t, i18n } = useTranslation();
   const edit = useEditMessage(threadId);
@@ -302,8 +356,7 @@ function Bubble({ m, testid, label, meId, threadId, features, onForwarded, seenA
           </div>
         </div>
       ) : (
-        /* Plain text only: line breaks kept, nothing is rendered as HTML. */
-        <div className="whitespace-pre-wrap break-words" dir="auto" data-testid={`${testid}-body`}>{m.body}</div>
+        <MentionBody body={m.body} targets={targets} testid={`${testid}-body`} />
       )}
       {err && <p role="alert" className="mt-1 text-sm text-lateInk" data-testid={`${testid}-error`}>{errText(err, t)}</p>}
       {!m.deleted && <AttachmentChips atts={m.attachments ?? []} testid={testid} />}
@@ -325,6 +378,7 @@ function Bubble({ m, testid, label, meId, threadId, features, onForwarded, seenA
 function ThreadView({ id, features }: { id: string; features?: MessagingFeaturesState }) {
   const { t } = useTranslation();
   const me = useMe(true);
+  const contacts = useMessageContacts();
   const nav = useNavigate();
   const q = useThread(id);
   const read = useMarkRead();
@@ -339,6 +393,9 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
   const th: MessageThread | undefined = q.data;
   if (!th) return <p className="p-6 text-mute">{t('common.loading')}</p>;
   const replies = [...th.replies].sort((a, b) => b.created_at.localeCompare(a.created_at)); // newest first, whatever the order of arrival
+  // CON-1: mention suggestions come from my messaging contacts plus this thread's participants.
+  const cc = contacts.data;
+  const targets = dedupeTargets([...(cc?.manager ? [cc.manager] : []), ...(cc?.reports ?? []), ...th.participants]);
   const author = { id: me.data?.user.id ?? '', display_name: me.data?.user.display_name ?? '', employee_id: me.data?.user.employee_id ?? null };
   const open = features?.enabled === true;
   const send = () => {
@@ -360,10 +417,10 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
         <h2 className="text-xl font-bold" dir="auto" data-testid="thread-title">{th.subject}</h2>
         <p className="flex flex-wrap items-center gap-1 text-sm text-mute">{t('messages.between')} {th.participants.map((p, i) => <span key={p.id}>{i > 0 && <span className="me-1">·</span>}<PersonTag name={p.display_name} employeeId={p.employee_id} /></span>)}</p>
       </div>
-      <Bubble m={th.original} testid="msg-original" label={t('messages.original')} meId={author.id} threadId={id} features={features} onForwarded={(tid) => nav(`/connect/chat/${tid}`)}  seenAt={myLast?.id === th.original.id ? seenAt : undefined} />
+      <Bubble m={th.original} testid="msg-original" label={t('messages.original')} meId={author.id} threadId={id} features={features} onForwarded={(tid) => nav(`/connect/chat/${tid}`)}  seenAt={myLast?.id === th.original.id ? seenAt : undefined} targets={targets} />
       <div className="card p-3" data-testid="reply-box">
         <label htmlFor="reply-body" className="text-sm font-semibold">{t('messages.reply')}</label>
-        <textarea id="reply-body" data-testid="reply-body" className="input mt-1 min-h-20" maxLength={BODY_MAX} placeholder={t('messages.reply_placeholder')} value={body} onChange={(e) => setBody(e.target.value)}
+        <MentionTextarea id="reply-body" testid="reply-body" className="input mt-1 min-h-20" maxLength={BODY_MAX} placeholder={t('messages.reply_placeholder')} value={body} onChange={setBody} targets={targets}
           onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } }} />
         {open && <ComposerExtras extras={extras} setExtras={setExtras} testid="reply" features={features} />}
         {reply.isError && <p role="alert" data-testid="reply-error" className="mt-1 text-lateInk">{errText(reply.error, t)}</p>}
@@ -372,7 +429,7 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
       <section aria-label={t('messages.replies')} data-testid="reply-list" className="space-y-2">
         <h3 className="text-sm font-semibold text-mute">{t('messages.replies_newest', { count: replies.length })}</h3>
         {replies.length === 0 && <p className="text-sm text-mute" data-testid="replies-empty">{t('messages.no_replies')}</p>}
-        {replies.map((r) => <Bubble key={r.id} m={r} testid={`reply-${r.id}`} meId={author.id} threadId={id} features={features} onForwarded={(tid) => nav(`/connect/chat/${tid}`)} seenAt={myLast?.id === r.id ? seenAt : undefined} />)}
+        {replies.map((r) => <Bubble key={r.id} m={r} testid={`reply-${r.id}`} meId={author.id} threadId={id} features={features} onForwarded={(tid) => nav(`/connect/chat/${tid}`)} seenAt={myLast?.id === r.id ? seenAt : undefined} targets={targets} />)}
       </section>
     </div>
   );
@@ -416,7 +473,7 @@ export function NewMessageDialog({ onClose }: { onClose: () => void }) {
       )}
       {none && <p className="rounded-md bg-waitBg p-2 text-sm text-waitInk" data-testid="new-message-none">{t('messages.no_contacts')}</p>}
       <label className="block text-sm font-semibold">{t('messages.subject')}<input className="input mt-1 font-normal" data-testid="new-message-subject" maxLength={SUBJECT_MAX} value={subject} onChange={(e) => setSubject(e.target.value)} /></label>
-      <label className="block text-sm font-semibold">{t('messages.body')}<textarea className="input mt-1 min-h-28 font-normal" data-testid="new-message-body" maxLength={BODY_MAX} value={body} onChange={(e) => setBody(e.target.value)} /></label>
+      <label className="block text-sm font-semibold">{t('messages.body')}<MentionTextarea testid="new-message-body" className="input mt-1 min-h-28 font-normal" maxLength={BODY_MAX} value={body} onChange={setBody} targets={dedupeTargets([...options, ...picked])} /></label>
       {open && <ComposerExtras extras={extras} setExtras={setExtras} testid="new-message" features={fx} />}
     </FormDialog>
   );
