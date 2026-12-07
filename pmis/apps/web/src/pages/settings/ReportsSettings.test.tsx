@@ -44,6 +44,7 @@ describe('Settings > Reports', () => {
     page();
     fireEvent.click(await screen.findByTestId('rs-contacts-attachments'));
     fireEvent.click(screen.getByTestId('rs-contacts-upload'));
+    fireEvent.click(screen.getByTestId('rs-contacts-figures'));
     fireEvent.click(screen.getByTestId('rs-contacts-type-docx'));
     fireEvent.change(screen.getByTestId('rs-contacts-kb'), { target: { value: '50' } });
     expect(screen.getByTestId('rs-contacts-save')).toBeDisabled();
@@ -55,5 +56,6 @@ describe('Settings > Reports', () => {
     await waitFor(() => expect((screen.getByTestId('rs-contacts-attachments') as HTMLInputElement).checked).toBe(true));
     expect((screen.getByTestId('rs-contacts-kb') as HTMLInputElement).value).toBe('2048');
     expect((screen.getByTestId('rs-contacts-type-docx') as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByTestId('rs-contacts-figures') as HTMLInputElement).checked).toBe(true);
   });
 });

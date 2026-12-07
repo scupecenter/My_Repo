@@ -1,0 +1,13 @@
+# Reports to company contacts (Report Center step 7, migrations 8404, 8405, 8408, 8409; contract 0.15.8404 and later)
+
+A user with the right can send a report notice to the saved contacts of a company (the contacts on the company page) by mail.
+
+- Switch: Settings > Data > Reports, "Reports to company contacts". OFF by default; while OFF the API refuses (403 action_forbidden) before the report is even run and no send button is shown. System Admin only, with a reason, step-up and If-Match; every change is audited by the database (`reports_company_contacts_update`).
+- Who may send: the Contractors view and edit grants, or System Admin. The database checks this again on every send.
+- Contacts: active contacts with an email address of an active company. An unknown, inactive or address-less contact, or a typed-in address, is refused and nothing is queued. The options of one company never list the contacts of another.
+- Flow: pick the report and the contacts, preview shows the exact subject, text, addresses and file, then send. Each send is saved as a snapshot with the as-of time and logged per contact (`report_delivery_contacts`) with the address used and the result.
+- Forms (8405, each behind its own switch in the same section): the text notice (on by default), a generated PDF of the report (needs the PDF engine on the server), or a file the sender uploads. Files follow a closed type catalogue, a size limit (100 to 10240 KB, default 5120), and no executables unless that switch is on; the checks run in the database at send time and again in the preview. One file per mail, stored in `mail_attachments`, kept only for a queued mail.
+- The text of a notice holds no figures and no link by default: it names the report and the as-of time and points to the project team. With the option `figures_in_text` ON (8409, default OFF), a notice for the company ranking report also carries the score of that one company (total, band, factor values), never another company's figures and no rank. Other reports stay figure-free either way.
+- Allowed reports (8408): a closed list of report codes in the same setting. No list (null) means every report, as before; an empty list allows none. The database checks the list again at send time.
+- Mail policy: kind `report_company_contact`. Its recipients always count as outside addresses, so the Mail policy must allow internal plus external for this kind, otherwise the mail is held back and the log says skipped.
+- Rollout: one setting, one mail kind, the routes under `/reports/company-contacts/*` and `/reports/:key/send-contacts*`, a section in Settings and a send dialog in Report Center. No permission seeded; no change to the Matrix.
