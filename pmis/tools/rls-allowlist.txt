@@ -82,3 +82,6 @@ mail_inbound_addresses # email-in; REVOKE ALL from PUBLIC, definer functions onl
 mail_inbound_messages # email-in; REVOKE ALL from PUBLIC, definer functions only, pmis_app execute-only (4267_mail_inbound)
 mail_inbound_attachments # email-in; REVOKE ALL from PUBLIC, definer functions only, pmis_app execute-only (4267_mail_inbound)
 mail_inbound_drafts # email-in review drafts; REVOKE ALL from PUBLIC, definer functions only, pmis_app execute-only (8083_mail_inbound_review)
+inbound_sources # inbound integrations config; REVOKE ALL from PUBLIC, definer functions only (4084_inbound_integrations)
+inbound_keys # inbound integration keys; definer functions only (4084_inbound_integrations)
+inbound_requests # inbound request log; definer functions only (4084_inbound_integrations)
