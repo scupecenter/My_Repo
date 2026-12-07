@@ -35,14 +35,16 @@ describe('report door tables', () => {
     }
   });
 
-  it('mail_attachments (8407) has row security forced, a door policy for the definer only, and no application right', async () => {
-    const t = await db.query(`SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE relname = 'mail_attachments' AND relkind = 'r'`);
-    expect(t.rows).toEqual([{ relrowsecurity: true, relforcerowsecurity: true }]);
-    const pol = await db.query(`SELECT policyname, roles::text AS roles FROM pg_policies WHERE tablename = 'mail_attachments'`);
-    expect(pol.rows).toEqual([{ policyname: 'mail_attachments_door', roles: '{pmis_definer}' }]);
-    const r = await db.query(`SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app'`);
-    if (r.rows.length === 0) return;
-    const p = await db.query(`SELECT has_table_privilege('pmis_app', 'public.mail_attachments', 'SELECT') AS s, has_table_privilege('pmis_app', 'public.mail_attachments', 'INSERT') AS i`);
-    expect(p.rows[0]).toEqual({ s: false, i: false });
+  it('mail_attachments and report_delivery_contacts (8407) have row security forced, a door policy for the definer only, and no application right', async () => {
+    for (const tb of ['mail_attachments', 'report_delivery_contacts']) {
+      const t = await db.query(`SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE relname = $1 AND relkind = 'r'`, [tb]);
+      expect(t.rows).toEqual([{ relrowsecurity: true, relforcerowsecurity: true }]);
+      const pol = await db.query(`SELECT policyname, roles::text AS roles FROM pg_policies WHERE tablename = $1`, [tb]);
+      expect(pol.rows).toEqual([{ policyname: `${tb}_door`, roles: '{pmis_definer}' }]);
+      const r = await db.query(`SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app'`);
+      if (r.rows.length === 0) continue;
+      const p = await db.query(`SELECT has_table_privilege('pmis_app', $1, 'SELECT') AS s, has_table_privilege('pmis_app', $1, 'INSERT') AS i`, [`public.${tb}`]);
+      expect(p.rows[0]).toEqual({ s: false, i: false });
+    }
   });
 });

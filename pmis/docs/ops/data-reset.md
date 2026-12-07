@@ -485,7 +485,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | data_reset_request_files | KEEP | The files of each Settings reset and where they went (moved, missing, refused). Evidence, never deleted. |
 | report_deliveries | KEEP | The Report Center delivery log (8401): who was sent what and when, with the saved figures. Evidence of what left the system, never deleted. |
 | report_delivery_recipients | KEEP | The recipients of each report delivery (8401); part of the same evidence. |
-| report_delivery_contacts | KEEP | The company contacts of each report delivery (8404), with the address as it was when sent; part of the same evidence. |
+| report_delivery_contacts | KEEP | The company contacts of each report delivery (8404; forced row security 8407), with the address as it was when sent; part of the same evidence. |
 | mail_attachments | KEEP | The one file stored with a queued report mail to a company contact (8405; door policy and forced row security 8407); follows `mail_outbox`, which is KEEP, and goes with its mail at the retention purge. |
 
 ### MIXED
