@@ -4,6 +4,7 @@ info:
   version: 0.15.8603
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.8083 (2026-12-07, FT-15 carry-over of the review-draft design): per-address options `require_auth` (SPF and DKIM pass), `review_drafts` (mail waits as a draft) and whole-domain sender entries (`@example.com`), migration 8083 (mirror `db/sql/8083_mail_inbound_review.sql`). Additive, all off by default. New `GET /settings/integrations/mail-inbound/drafts` and `POST .../drafts/{id}/review`; the receive door accepts `spf` and `dkim`; a mail can answer `draft`.
     - 0.15.3054 (FT-15, web): the Email-in settings page. Additive paths under `/settings/integrations/mail-inbound` and the receive door `/mail/inbound/{localPart}` with their schemas, as the API of the per-register inbound addresses answers them.
     - 0.15.8603 (2026-12-06, FT2-16): the knowledge base (migration 8603, mirror `db/sql/8603_knowledge_values.sql`). Additive, read only, no table: the Lessons Learned register read as a library. `GET /knowledge/lessons?q=&category=&site_id=&offset=&limit=` answers the lessons (title, category, what happened, the lesson, recommendation, where applied, site, link to the record) with a count per category. Needs `view` on the module `lessons_learned` and shows only its regions (plus global records). New System values group `knowledge` (`page_size` 5 to 50, `only_approved`). No grant, role or permission change.
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
@@ -17118,6 +17119,64 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/mail-inbound/drafts:
+    get:
+      tags: [settings]
+      operationId: listMailInboundDrafts
+      summary: The review drafts of the inbound addresses
+      description: 0.15.8083. `admin.settings` view. Mail held for review by an address with `review_drafts` on. Newest first, at most 100; `status` narrows to pending, converted or discarded.
+      parameters:
+      - {name: status, in: query, required: false, schema: {type: string, enum: [pending, converted, discarded]}}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/MailInboundDraft'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/mail-inbound/drafts/{id}/review:
+    post:
+      tags: [settings]
+      operationId: reviewMailInboundDraft
+      summary: Discard or convert a pending draft (note, audited)
+      description: 0.15.8083. `admin.settings` edit. `converted` creates the record as the address owner through the normal register write path (all grants and rules of the register apply), unless `record_id` names a record already made. `discarded` takes no record. A draft is reviewed once; a second review answers 409. Audited as `mail_inbound_draft_review`.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action, note]
+              additionalProperties: false
+              properties:
+                action: {type: string, enum: [converted, discarded]}
+                note: {type: string, minLength: 3, maxLength: 1000}
+                record_id: {type: [string, 'null'], format: uuid}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, status]
+                properties:
+                  id: {type: string, format: uuid}
+                  status: {type: string, enum: [converted, discarded]}
+                  record_id: {type: [string, 'null'], format: uuid}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/integrations/mail-inbound/{id}:
     put:
       tags: [settings]
@@ -17208,6 +17267,8 @@ paths:
                 subject: {type: string, maxLength: 500}
                 text: {type: string, maxLength: 20000}
                 html: {type: string, maxLength: 100000}
+                spf: {type: string, maxLength: 20, description: 'The SPF result the relay saw (pass, fail, neutral, none ...). Needed when the address has require_auth on.'}
+                dkim: {type: string, maxLength: 20}
                 attachments:
                   type: array
                   items:
@@ -17226,7 +17287,7 @@ paths:
                 type: object
                 required: [status, message_id, record_id, attachments]
                 properties:
-                  status: {type: string, enum: [created, rejected, duplicate]}
+                  status: {type: string, enum: [created, rejected, duplicate, draft]}
                   message_id: {type: string}
                   record_id: {type: [string, 'null'], format: uuid}
                   attachments: {type: integer}
@@ -36960,6 +37021,8 @@ components:
         site_id: {type: [string, 'null'], format: uuid}
         allowed_senders: {type: array, items: {type: string}}
         enabled: {type: boolean}
+        require_auth: {type: boolean, description: '0.15.8083. Accept only mail the relay reports SPF pass and DKIM pass for. Off by default.'}
+        review_drafts: {type: boolean, description: '0.15.8083. Hold an accepted mail as a pending review draft instead of creating the record. Off by default.'}
         owner_id: {type: [string, 'null'], format: uuid}
         created_at: {type: string, format: date-time}
         updated_at: {type: string, format: date-time}
@@ -36979,10 +37042,31 @@ components:
         title_column: {type: string}
         body_column: {type: string}
         site_id: {type: [string, 'null'], format: uuid}
-        allowed_senders: {type: array, maxItems: 50, items: {type: string, maxLength: 254}}
+        allowed_senders: {type: array, maxItems: 50, items: {type: string, maxLength: 254}, description: 'Full addresses, or a whole domain written @example.com (0.15.8083).'}
         enabled: {type: boolean}
+        require_auth: {type: boolean}
+        review_drafts: {type: boolean}
         rotate: {type: boolean}
         reason: {type: string, minLength: 3, maxLength: 1000}
+    MailInboundDraft:
+      type: object
+      required: [id, address_id, local_part, register_key, from_address, subject, body, status, created_at]
+      properties:
+        id: {type: string, format: uuid}
+        address_id: {type: string, format: uuid}
+        local_part: {type: string}
+        register_key: {type: string}
+        message_id: {type: string}
+        from_address: {type: string}
+        subject: {type: string}
+        body: {type: string}
+        spf: {type: [string, 'null']}
+        dkim: {type: [string, 'null']}
+        status: {type: string, enum: [pending, converted, discarded]}
+        record_id: {type: [string, 'null'], format: uuid}
+        note: {type: [string, 'null']}
+        reviewed_at: {type: [string, 'null'], format: date-time}
+        created_at: {type: string, format: date-time}
     MailInboundMessage:
       type: object
       required: [id, message_id, from_address, subject, status, created_at]
@@ -36991,7 +37075,9 @@ components:
         message_id: {type: string}
         from_address: {type: string}
         subject: {type: string}
-        status: {type: string, enum: [created, failed, rejected, duplicate]}
+        status: {type: string, enum: [created, failed, rejected, duplicate, draft]}
+        spf: {type: [string, 'null']}
+        dkim: {type: [string, 'null']}
         record_id: {type: [string, 'null'], format: uuid}
         record_key: {type: [string, 'null']}
         error: {type: [string, 'null']}
