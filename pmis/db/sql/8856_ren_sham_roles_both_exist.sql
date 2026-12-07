@@ -147,11 +147,11 @@ BEGIN
                    CASE WHEN r.admin_option THEN ' WITH ADMIN OPTION' ELSE '' END);
   END LOOP;
 
-  -- 2. ownership follows the rename.
+  -- 2. ownership moves to sham_app.
   EXECUTE 'REASSIGN OWNED BY pmis_app TO sham_app';
   -- 3. revoke what pmis_app itself still holds (sham_app keeps its copies).
   EXECUTE 'DROP OWNED BY pmis_app';
-  -- 4. the old name stays only as a NOLOGIN alias.
+  -- 4. the earlier name stays only as a NOLOGIN alias.
   EXECUTE 'ALTER ROLE pmis_app NOLOGIN';
   -- 5. membership direction matches 8853's app direction (old -> new,
   -- so later grants to pmis_app flow to the login role sham_app).
