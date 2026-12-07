@@ -260,3 +260,7 @@ INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('readiness_notify_write_fill_applied', 'register_definitions', NULL,
         jsonb_build_object('decision', 'G10 full-automation review 2026-12-05: readiness notice beyond HLC (GECOL link, handover-ready) and readiness filled at write time'),
         'Migration 4273: GECOL ready notice, handover-ready notice and the site_readiness write-time fill.');
+
+-- Data reset coverage (verdict 1449): the stored readiness is derived and goes with its site through the FK cascade,
+-- so it needs no data_reset_plan row; pmis_reset_owner still reads it for the plan's counts.
+GRANT SELECT ON public.site_readiness TO pmis_reset_owner;
