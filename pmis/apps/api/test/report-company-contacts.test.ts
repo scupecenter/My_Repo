@@ -209,4 +209,26 @@ describe('report to company contacts', () => {
     expect(cleared.body.reports ?? null).toBeNull();
     expect((await sender.api.call('post', '/reports/procurement_status/send-contacts', { contact_ids: [c.id] })).status).toBe(201);
   });
+
+  it('the door reads addresses only from company_contacts by id: an unknown id, an inactive contact or company, and a typed address are all refused and nothing is queued', async () => {
+    await resetSetting({ enabled: true });
+    await policy({ report_company_contact: { enabled: true, mode: 'internal_external' } });
+    const sender = await actor(app, db, { grants: SENDER });
+    const good = await contact('door-good@example.test');
+    const off = await contact('door-inactive-contact@example.test');
+    await db.query(`UPDATE company_contacts SET is_active = false WHERE id = $1`, [off.id]);
+    const offCo = await contact('door-inactive-company@example.test');
+    await db.query(`UPDATE external_parties SET is_active = false WHERE id = $1`, [offCo.party]);
+    const send = (body: object) => sender.api.call('post', '/reports/issues_overview/send-contacts', body);
+    const queued = async () => (await db.query(`SELECT count(*)::int AS n FROM mail_outbox WHERE to_address LIKE 'door-%@example.test'`)).rows[0].n as number;
+    expect((await send({ contact_ids: ['00000000-0000-4000-8000-000000000000'] })).status).toBe(422);
+    expect((await send({ contact_ids: [good.id, '00000000-0000-4000-8000-000000000000'] })).status).toBe(422);
+    expect((await send({ contact_ids: [off.id] })).status).toBe(422);
+    expect((await send({ contact_ids: [offCo.id] })).status).toBe(422);
+    expect((await send({ contact_ids: [good.id], email: 'typed@attacker.example' })).status).toBe(422);
+    expect((await send({ contact_ids: [good.id], to: ['typed@attacker.example'] })).status).toBe(422);
+    expect(await queued()).toBe(0);
+    expect((await send({ contact_ids: [good.id] })).status).toBe(201);
+    expect((await db.query(`SELECT to_address FROM mail_outbox WHERE to_address LIKE 'door-%@example.test'`)).rows.map((x) => x.to_address)).toEqual(['door-good@example.test']);
+  });
 });
