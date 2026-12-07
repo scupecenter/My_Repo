@@ -2,8 +2,9 @@
 -- Mirror: db/sql/2640_portfolio_rollup.sql (kept byte-identical).
 --
 -- One portfolio layer above the project:
---   1. The reference table `projects` (same kind as `regions`: no row-level security, read by the app role, no app writes;
---      rows are managed by migration while the multi-project programme is set up).
+--   1. The table `projects`: the carrier of the project as an access scope. Row-level security is on and forced; for now every
+--      row is readable by every role (policy `projects_read`, same answers as before), writes are the migration role only
+--      (`rls_seed_write`). Membership and scope are not added here. Rows are managed by migration for now.
 --   2. A nullable `sites.project_id` (ON DELETE RESTRICT: a project with sites cannot be dropped by mistake).
 --   3. One seeded project `program` that takes every existing site, so the rollup shows real figures from day one.
 --   4. portfolio_json() / admin_save_portfolio(value, reason, version): the on/off switch `dashboard.portfolio`, read and
@@ -30,10 +31,35 @@ DO $$ BEGIN
 END $$;
 CREATE INDEX IF NOT EXISTS sites_project_id_idx ON sites (project_id);
 
-INSERT INTO projects (code, name_en, name_ar) VALUES ('program', 'Program', 'البرنامج') ON CONFLICT (code) DO NOTHING;
+INSERT INTO projects (code, name_en, name_ar) VALUES ('PMIS', 'PMIS', 'PMIS') ON CONFLICT (code) DO NOTHING;
 -- sites has forced row-level security; this runs as the migration role, which sees every region.
 SELECT set_config('app.region_ids', '*', true);
-UPDATE sites s SET project_id = p.id FROM projects p WHERE p.code = 'program' AND s.project_id IS NULL;
+UPDATE sites s SET project_id = p.id FROM projects p WHERE p.code = 'PMIS' AND s.project_id IS NULL;
+
+-- Row-level security (the project becomes an access scope): on and forced, read stays open to every role, writes only by the migration role.
+ALTER TABLE projects ENABLE ROW LEVEL SECURITY;
+ALTER TABLE projects FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS projects_read ON projects;
+CREATE POLICY projects_read ON projects FOR SELECT USING (true);
+DROP POLICY IF EXISTS rls_seed_write ON projects;
+CREATE POLICY rls_seed_write ON projects FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
+
+-- data reset (0152): the projects are configuration (KEEP). data_reset_plan() is patched in place and idempotently.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''projects''' IN def) = 0 THEN
+    IF position('''link_triggers''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the keep list anchor was not found'; END IF;
+    def := replace(def, '''link_triggers''', '''link_triggers'', ''projects''');
+  END IF;
+  EXECUTE def;
+END $$;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
+    GRANT SELECT, UPDATE ON public.projects TO pmis_reset_owner;
+  END IF;
+END $$;
 
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN

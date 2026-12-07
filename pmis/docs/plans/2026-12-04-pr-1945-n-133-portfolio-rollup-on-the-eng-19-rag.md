@@ -9,7 +9,7 @@ Extracted from the diff against `feat/rag-thresholds-engine`. It adds no scope. 
 4. Land through the final review only, in stacked order where the base is another branch (`feat/rag-thresholds-engine`).
 
 ## Rollback
-Revert the PR. The migration 2640_portfolio_rollup.sql, 4925_rag_engine.sql is forward-only; a follow-up migration is needed to undo it.
+Revert the PR. The migration 2640_portfolio_rollup.sql, 4918_rag_engine.sql is forward-only; a follow-up migration is needed to undo it.
 
 ## Status
 Draft PR. This note does not merge anything.

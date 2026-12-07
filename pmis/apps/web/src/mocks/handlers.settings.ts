@@ -1120,7 +1120,7 @@ export const settingsHandlers = [
     return HttpResponse.json({
       ref_date: '2026-12-02', weight_set_id: null,
       projects: [{
-        project: { id: '00000000-0000-0000-0000-0000000000aa', code: 'program', name_en: 'Program', name_ar: 'البرنامج' },
+        project: { id: '00000000-0000-0000-0000-0000000000aa', code: 'PMIS', name_en: 'PMIS', name_ar: 'PMIS' },
         sites: 12, progress_pct: 55.2, planned_pct: 60.1, spi: 0.918, rag: null,
         regions: [
           { region_id: 1, code: 'Tripoli', name_en: 'Tripoli', name_ar: 'طرابلس', sites: 7, progress_pct: 58.0, planned_pct: 60.0, spi: 0.967 },

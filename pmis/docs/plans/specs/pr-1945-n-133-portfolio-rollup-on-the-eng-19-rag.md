@@ -10,7 +10,7 @@ No separate spec document covers this slice; this note is its spec.
 - Base branch: `feat/rag-thresholds-engine`
 - Size: 33 files changed, 2048 insertions(+), 422 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
-- Migration: 2640_portfolio_rollup.sql, 4925_rag_engine.sql
+- Migration: 2640_portfolio_rollup.sql, 4918_rag_engine.sql
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 
@@ -52,7 +52,7 @@ No separate spec document covers this slice; this note is its spec.
 Code:
 - `HANDOVER.md`
 - `apps/api/prisma/migrations/2640_portfolio_rollup/migration.sql`
-- `apps/api/prisma/migrations/4925_rag_engine/migration.sql`
+- `apps/api/prisma/migrations/4918_rag_engine/migration.sql`
 - `apps/api/prisma/schema.prisma`
 - `apps/api/src/app.module.ts`
 - `apps/api/src/dashboard/portfolio.controller.ts`
@@ -72,7 +72,7 @@ Code:
 - `apps/web/src/pages/settings/PortfolioSettings.tsx`
 - `contracts/openapi.yaml`
 - `db/sql/2640_portfolio_rollup.sql`
-- `db/sql/4925_rag_engine.sql`
+- `db/sql/4918_rag_engine.sql`
 Tests:
 - `apps/api/test/global-setup.ts`
 - `apps/api/test/helpers.ts`
