@@ -18,7 +18,7 @@ Each register is a separate module with its own menu (owner-answers-2026-11-04.m
   **Then** a scope-conflict alert is raised (D68 check 7).
 
 ## RG-OPTICAL-FIBER Optical fiber (D21, D52; Master AD, BX)
-- **Given** a site with AD Optical fiber Fiber = Yes
+- **Given** a site with AD Optical fiber = Yes
   **When** an Optical fiber row is entered
   **Then** it holds Request Date, Installation Date, TX Link Tested Date, Fiber Status, and Fiber Uplink (Exchange / Post).
   **And** the TX Link Tested Date must not be after the In Service date, and the In Service date (owner decision 2026-11-02, migration 0042) closes task C4, which feeds Site RFI (MS4) with the latest date among its linked tasks (rules.md section 3). A TX Link Tested Date feeds Site RFI through that chain, not directly.

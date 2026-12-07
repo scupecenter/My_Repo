@@ -19,7 +19,7 @@ USERS.push({id:'1999',name:'Demo User 25',role:'—',regions:[],c:'#6b6b6b',perm
 USERS.push({id:'1210',name:'Demo User 12',role:'—',regions:[],c:'#7a6a55',perm:'view',status:'Pending',team:'—',modules:[],m365:true});
 USERS.push({id:'1211',name:'Demo User 13',role:'—',regions:[],c:'#557a6a',perm:'view',status:'Pending',team:'—',modules:[],m365:true});
 /* role assignments: many-to-many; each row has its own permission, regions, modules, validity */
-const ROLE_PARENT={'RF Engineer':ROLES6[1],'MW Engineer':ROLES6[1],'Acquisition Team':ROLES6[1],'Power Engineer':ROLES6[2],'Grid power Power Team':ROLES6[2],'Optical fiber Fiber Team':ROLES6[2],'Site Engineers (CW)':ROLES6[2],'Site Engineers (TE)':ROLES6[3],'HOTO Engineer':ROLES6[3],'Project Procurement Team':ROLES6[5]};
+const ROLE_PARENT={'RF Engineer':ROLES6[1],'MW Engineer':ROLES6[1],'Acquisition Team':ROLES6[1],'Power Engineer':ROLES6[2],'Grid power Power Team':ROLES6[2],'Optical fiber Team':ROLES6[2],'Site Engineers (CW)':ROLES6[2],'Site Engineers (TE)':ROLES6[3],'HOTO Engineer':ROLES6[3],'Project Procurement Team':ROLES6[5]};
 const ROLE_LIST=[...ROLES6,...Object.keys(ROLE_PARENT)];
 const ASSIGN=[];let AS_N=0;
 const newAs=(o)=>Object.assign({id:'A'+(++AS_N),perm:'entry',regions:'all',modules:'all',from:'2026-01-01',until:''},o);
@@ -43,12 +43,12 @@ const GROUPS=[{id:'G1',name:'System Admins',members:['1001','1508'],note:'Full c
 const ref=(k,id)=>({k,id});
 const MX=MATRIX.map((m,i)=>({levels:3,entry:{m:m.entry.map(x=>ref('u',x)),rule:'any'},review:{m:m.review.map(x=>ref('u',x)),rule:'any'},approve:{m:m.approve.map(x=>ref('u',x)),rule:'any'}}));
 MX[1].review={m:[ref('g','G2')],rule:'any'};MX[2].review={m:[ref('g','G2'),ref('r','CW Team Lead')],rule:'any'};
-MX[3].entry.m.push(ref("r","Optical fiber Fiber Team"));MX[4].review={m:[ref('g','G3')],rule:'any'};MX[9].approve={m:[ref('g','G4')],rule:'all'};
+MX[3].entry.m.push(ref("r","Optical fiber Team"));MX[4].review={m:[ref('g','G3')],rule:'any'};MX[9].approve={m:[ref('g','G4')],rule:'all'};
 
 /* matrix rows for registers and Dismantle (B11): index 10.. in MX, each with its own holders and levels */
 const REGS=[['procurement','Procurement (PR / PO / WO)'],['contractors','Contractors'],['grid_power','Grid power'],['optical_fiber','Optical fiber'],['permits','Permits & HSE'],['warehouse','Warehouse'],['quality','Quality'],['issues','Issue Log'],['risks','Risk Register'],['change','Change Control'],['readiness','Readiness & Handover'],['asbuilt','As-Built'],['meetings','Meetings']];
 const MXROWS=[...REGS,['dismantle','Dismantle']];const MXLIST=[...STAGES,...MXROWS.map(r=>r[1])];
-(()=>{const D={procurement:['Project Support','1203','1001'],contractors:['Project Support','CW Team Lead','Project Manager'],grid_power:['Grid power Power Team','CW Team Lead','Project Manager'],optical_fiber:['Optical fiber Fiber Team','CW Team Lead','Project Manager'],permits:['Project Support','CW Team Lead','Project Manager'],warehouse:['Project Support','CW Team Lead','Project Manager'],quality:['Site Engineers (CW)','CW Team Lead','Project Manager'],issues:['Project Support',0,'Project Manager'],risks:['Project Support','1203','1001'],change:['Project Support','TE Team Lead','Project Manager'],readiness:['Site Engineers (TE)','TE Team Lead','Project Manager'],asbuilt:['Site Engineers (CW)','CW Team Lead','Project Manager'],meetings:['Project Support',0,0],dismantle:['Site Engineers (TE)','TE Team Lead','Project Manager']};
+(()=>{const D={procurement:['Project Support','1203','1001'],contractors:['Project Support','CW Team Lead','Project Manager'],grid_power:['Grid power Power Team','CW Team Lead','Project Manager'],optical_fiber:['Optical fiber Team','CW Team Lead','Project Manager'],permits:['Project Support','CW Team Lead','Project Manager'],warehouse:['Project Support','CW Team Lead','Project Manager'],quality:['Site Engineers (CW)','CW Team Lead','Project Manager'],issues:['Project Support',0,'Project Manager'],risks:['Project Support','1203','1001'],change:['Project Support','TE Team Lead','Project Manager'],readiness:['Site Engineers (TE)','TE Team Lead','Project Manager'],asbuilt:['Site Engineers (CW)','CW Team Lead','Project Manager'],meetings:['Project Support',0,0],dismantle:['Site Engineers (TE)','TE Team Lead','Project Manager']};
  MXROWS.forEach(([k])=>{const d=D[k],c=r=>({m:r?[/^\d{4}$/.test(r)?ref('u',r):ref('r',r)]:[],rule:'any'});MX.push({levels:d[2]?(d[1]?3:2):1,entry:c(d[0]),review:c(d[1]),approve:c(d[2])})})})();
 const DELEG=[{id:'D1',to:'1102',scope:'Partial',rights:['Unlock task','Skip / mark N/A'],from:'2026-10-18',until:'2026-11-18',by:'1001',active:true}];
 /* Site RFI is an actionable date task (decision: date field with review and approval) */

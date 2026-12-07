@@ -93,7 +93,7 @@ Source: owner-answers-2026-11-04.md, "Role assignment is many-to-many".
   **When** the seed runs
   **Then** it creates the 6 main roles and 9 sub-roles with the agreed mapping:
   - RF Engineer, MW Engineer and Acquisition Team under RF & Design / Acquisition TL.
-  - Power Engineer, Grid power Power Team, Optical fiber Fiber Team and Site Engineers (CW) under CW TL.
+  - Power Engineer, Grid power Power Team, Optical fiber Team and Site Engineers (CW) under CW TL.
   - Site Engineers (TE) and HOTO Engineer under TE TL.
   - Project Procurement Team under Project Support.
 - **Given** that mapping

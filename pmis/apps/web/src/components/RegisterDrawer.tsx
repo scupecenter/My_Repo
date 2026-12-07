@@ -233,7 +233,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
   const editable = !record || act('edit');
   // Q115: unsaved input is a server-side draft of this user only (never a save, a submission or an input of a calculation)
   const dr = useDraft(`record.${rawDef.register_key}.${record?.id ?? (copyOf ? `copy.${copyOf.id}` : 'new')}`, { data, record_type: rtype }, dirty, editable);
-  // 0042: the form offers only the scopes the caller may enter (the Optical fiber Fiber Team: scope Optical fiber); a read-only view shows the record as it is
+  // 0042: the form offers only the scopes the caller may enter (the Optical fiber Team: scope Optical fiber); a read-only view shows the record as it is
   // 0.12.2 (Q222, D220b): the permit form offers only the permit types the caller may enter, and the streams they may choose for a purpose-based type
   // audit 2026-11-17 (C X2 / X3): a register with record types asks for the type on every new record (site-scoped or not, so a company, team,
   // contract, vehicle or booking is never created untyped), and the form shows only the fields of the chosen type

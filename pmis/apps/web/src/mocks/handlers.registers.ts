@@ -25,7 +25,7 @@ const ref = () => { const v = viewer()!; return { id: uid(v.employee_id ?? '9999
 const userHolds = (key: string, level: number, emp?: string | null, n?: number) => holdersOf(db().matrix, key, level, n ?? levelsOf(key)).some((a) => a.kind === 'user' && a.employee_id === emp);
 /** The admin account acts at every level (as in the task mock); anyone else only where the matrix row names them. */
 const canAt = (key: string, level: number, n?: number) => { const v = viewer(); return !!v && (v.key === 'pm' || userHolds(key, level, v.employee_id, n)); };
-/** Migration 0042: a Procurement record of scope Optical fiber is decided by the Matrix row of its scope (the Optical fiber Fiber Team's), every other record by its register's row. */
+/** Migration 0042: a Procurement record of scope Optical fiber is decided by the Matrix row of its scope (the Optical fiber Team's), every other record by its register's row. */
 const SCOPE_ROWS: Record<string, Record<string, string>> = { procurement: { OPTICAL_FIBER: 'procurement_optical_fiber' } };
 /** Migration 0054 (Q220, D220b): the stream of a permit type (fixed) or the streams a purpose-based type may be entered on (chosen per permit). */
 export const PERMIT_STREAM: Record<string, string | string[]> = {

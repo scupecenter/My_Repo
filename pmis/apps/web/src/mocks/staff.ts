@@ -95,7 +95,7 @@ export const STAFF: StaffRow[] = [
   "name_ar": "مستخدم تجريبي 09",
   "email": "demo.user.09@example.com",
   "phone": "+218 90 000 0009",
-  "position": "Optical fiber Fiber Engineer",
+  "position": "Optical fiber Engineer",
   "team": "cw",
   "region": "Tripoli",
   "status": "active"

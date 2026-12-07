@@ -451,7 +451,7 @@ Spaces to trim (no effect after normalising): Master J 118 cells and N 117 cells
 | Master Y Delivery Batch | 86 |
 | Master AB Site Adaption | 59 |
 | Master AC Grid power Power | 440 |
-| Master AD Optical fiber Fiber | 440 |
+| Master AD Optical fiber | 440 |
 | Master AG CW Delivery Model | **469** (DQ06 mandatory) |
 | Master U (Site Release baseline) and every milestone | 469 |
 | RF & Design Site Type / Site Scenario / RT-GF / Tower Type / Tower Height | 27 / 11 / 21 / 23 / 28 |

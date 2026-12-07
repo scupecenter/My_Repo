@@ -74,7 +74,7 @@ const USERS = [
   { id: "1204", name: "Demo User 06", role: "Site Engineers", sub: "CW Team Lead", regions: ["Tripoli Area", "Zawia Area"], c: "#d08b5b" },
   { id: "1205", name: "Demo User 07", role: "Site Engineers", sub: "CW Team Lead", regions: ["Middle Area", "WM Area"], c: "#b97a4f" },
   { id: "1206", name: "Demo User 08", role: "Grid power Power Team", sub: "CW Team Lead", regions: "all", c: "#a0522d" },
-  { id: "1207", name: "Demo User 09", role: "Optical fiber Fiber Team", sub: "CW Team Lead", regions: "all", c: "#8b6b3e" },
+  { id: "1207", name: "Demo User 09", role: "Optical fiber Team", sub: "CW Team Lead", regions: "all", c: "#8b6b3e" },
   { id: "1305", name: "Demo User 14", role: "TE Team Lead", regions: "all", c: "#2f6f8f" },
   { id: "1306", name: "Demo User 15", role: "Site Engineers", sub: "TE Team Lead", regions: ["Tripoli Area", "Zawia Area", "WM Area"], c: "#3f86a8" },
   { id: "1307", name: "Demo User 16", role: "HOTO Engineer", sub: "TE Team Lead", regions: "all", c: "#4a90a4" },

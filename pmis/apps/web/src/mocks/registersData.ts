@@ -21,7 +21,7 @@ const procurement: RegisterDefinition = {
     F('scope', 'Scope', 'النطاق', 'list', 'Site and scope', { required: true, in_list: true, options: ['CW', 'Tower Erection', 'Site Adaption', 'Grounding', 'CW Dismantle', 'TE Dismantle', 'TE Installation', 'STA', 'ST', 'GRID_POWER', 'OPTICAL_FIBER', 'Survey', 'Acquisition Visit', 'Inspection', 'Maintenance', 'Emergency'] }),
     F('delivery', 'Delivery', 'طريقة التنفيذ', 'list', 'Site and scope', { in_list: true, options: ['Outsourced', 'In-House', 'TE Vendor'] }),
     F('pr_no', 'PR No.', 'رقم طلب الشراء', 'text', 'Request', { in_list: true }), F('pr_date', 'PR Date', 'تاريخ طلب الشراء', 'date', 'Request', { in_list: true }),
-    // migration 0042: the Optical fiber approval date of a scope-OPTICAL-FIBER request (the Optical fiber purchase request lives here, entered by the Optical fiber Fiber Team)
+    // migration 0042: the Optical fiber approval date of a scope-OPTICAL-FIBER request (the Optical fiber purchase request lives here, entered by the Optical fiber Team)
     F('optical_fiber_approval_date', 'Optical fiber Approval Date', 'تاريخ موافقة الألياف الضوئية', 'date', 'Request', { in_list: true }),
     F('po_wo_no', 'PO / WO No.', 'رقم أمر الشراء / العمل', 'text', 'Order', { in_list: true }), F('po_wo_date', 'PO / WO Date', 'تاريخ أمر الشراء / العمل', 'date', 'Order', { in_list: true }),
     F('team_id', 'Team', 'الفريق', 'text', 'Assignment'),
@@ -475,7 +475,7 @@ export function initRegisters() {
     rec('permits_hse', null, 3, 'approved', { permit_type: 'Civil Aviation Authority Permit', applied_date: '2026-08-01', status: 'Approved', valid_from: '2026-08-15', has_expiry: false }),
     rec('dismantle', 'cw', 0, 'approved', { rfd_date: '2026-09-15', dismantle_reason: 'Swap', work_start_date: '2026-09-20', work_end_date: '2026-09-24', closing_rn_ref: 'RN-2026-0042', closed: true }),
     rec('dismantle', 'te', 1, 'entry', { rfd_date: '2026-10-05', dismantle_reason: 'Relocation' }),
-    // migration 0042: the Optical fiber purchase request of site 1, entered by the Optical fiber Fiber Team in Procurement; it closed C3 on the Optical fiber approval date
+    // migration 0042: the Optical fiber purchase request of site 1, entered by the Optical fiber Team in Procurement; it closed C3 on the Optical fiber approval date
     rec('procurement', 'pr', 1, 'approved', { scope: 'OPTICAL_FIBER', delivery: 'Outsourced', pr_no: 'HPR-2026-044', pr_date: '2026-09-10', optical_fiber_approval_date: '2026-09-14', order_status: 'Open' }, { task: { id: task(1, 14), task_code: 'C3' } }),
     // contract 0.12.5 (Q111): a meeting entered with the old free text, to convert after a review (recId(15))
     rec('meetings', null, 0, 'entry', { meeting_date: '2026-10-01', title: 'Weekly progress', attendees: 'Demo User 01, Demo User 02', linked_sites: 'TR101',

@@ -1,5 +1,5 @@
 -- The Optical fiber purchasing redesign (migration 0042, owner decision 2026-11-02) and Q91. The Optical fiber purchase request is a Procurement record of scope Optical fiber,
--- entered only by the L1 holders of the Matrix row `procurement_optical_fiber` (the Optical fiber Fiber Team); every other scope stays with the Procurement row. The database
+-- entered only by the L1 holders of the Matrix row `procurement_optical_fiber` (the Optical fiber Team); every other scope stays with the Procurement row. The database
 -- enforces it (trigger b_reg_scope_entry) whatever the API does. The task sources (C1, C3, C4), the scope rows, the Optical fiber link and the typed approved
 -- tables are closed to the application role; the closing helpers are not callable by it.
 
@@ -105,7 +105,7 @@ SELECT * FROM reg_optical_fiber_pr('{{SITE_BEN}}');
 -- @end
 
 -- @case OPTICAL-FIBER-12
--- @title An Optical fiber Fiber Team member (L1 of the Optical fiber scope row only) enters a CW order: refused by the database
+-- @title An Optical fiber Team member (L1 of the Optical fiber scope row only) enters a CW order: refused by the database
 -- @category optical_fiber_procurement
 -- @actor ADMIN
 -- @region *

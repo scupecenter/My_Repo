@@ -226,7 +226,7 @@ describe('GET /site-master/{menu}/rows: the calc columns of the procurement and 
     expect(miss.body.filtered).toBe(0);
   });
 
-  it('reads the CW Access Date (AL) from the earliest approved Access - CW permit, and the Optical fiber Fiber Status (BX) from the Optical fiber record (0111)', async () => {
+  it('reads the CW Access Date (AL) from the earliest approved Access - CW permit, and the Optical fiber Status (BX) from the Optical fiber record (0111)', async () => {
     const s = await site(1);
     await db.query(`UPDATE sites SET scope_optical_fiber = 'yes' WHERE id = $1`, [s.id]);
     await db.query(`INSERT INTO permit_records (site_id, region_id, permit_type, status, valid_from, valid_to, has_expiry) VALUES ($1, 1, 'Access - CW', 'Approved', DATE '2026-03-01', DATE '2027-12-31', true), ($1, 1, 'Access - CW', 'Approved', DATE '2026-02-01', DATE '2027-12-31', true), ($1, 1, 'Access - CW', 'Applied', DATE '2025-12-01', NULL, true)`, [s.id]);

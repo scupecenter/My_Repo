@@ -28,7 +28,7 @@ export function seedLists(): ListCatalogue[] {
       vals(['CW', 'Tower Erection', 'Site Adaption', 'Grounding', 'CW Dismantle', 'TE Dismantle', 'TE Installation', 'STA', 'ST', 'GRID_POWER', 'OPTICAL_FIBER', 'Survey', 'Acquisition Visit', 'Inspection', 'Maintenance', 'Emergency'])
         .map((v) => v.code === 'CW' ? { ...v, label_en: 'Full Civil Work', label_ar: 'الأعمال المدنية الكاملة' }
           : v.code === 'GRID_POWER' ? { ...v, label_en: 'Power (Grid power)', label_ar: 'الكهرباء (الشبكة الكهربائية)' }
-          : v.code === 'OPTICAL_FIBER' ? { ...v, label_en: 'Optical fiber Fiber', label_ar: 'الألياف الضوئية' } : v),
+          : v.code === 'OPTICAL_FIBER' ? { ...v, label_en: 'Optical fiber', label_ar: 'الألياف الضوئية' } : v),
       [{ register_key: 'procurement', field_code: 'scope' }]),
     cat('CompletionStatus', 'Execution status', 'حالة التنفيذ', { critical: true, status: 'confirmed' }, vals(['Done', 'Pending', 'N/A'])),
     // contract 0.13.2 (Q260): the list mirrors the snag severities (CRITICAL, MAJOR, MINOR); it is changed in Settings, QC snag severities, never directly

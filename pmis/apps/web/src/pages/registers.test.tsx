@@ -36,7 +36,7 @@ describe('Register list', () => {
     expect(screen.getByTestId(`reg-state-${recId(1)}`)).toHaveTextContent('Approved');
     expect(screen.getByTestId(`reg-state-${recId(2)}`)).toHaveTextContent('In review');
     expect(screen.getByTestId('register-tools')).toBeInTheDocument();
-    expect(screen.getByTestId('register-owner-note')).toHaveTextContent(/Optical fiber Fiber Team enters the Optical fiber purchase requests here/);
+    expect(screen.getByTestId('register-owner-note')).toHaveTextContent(/Optical fiber Team enters the Optical fiber purchase requests here/);
     expect(await screen.findByTestId('filter-add')).toBeInTheDocument(); // the unified filter replaced the separate selects
     expect(screen.queryByTestId('register-filter-state')).toBeNull();
   });

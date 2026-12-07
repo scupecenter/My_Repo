@@ -126,7 +126,7 @@ Answered one by one by the product owner. "Default" means the proposed default i
 | Item | Decision |
 |---|---|
 | Where the Optical fiber request lives | The Optical fiber purchase request (PR to the Optical fiber company) is a **Procurement register** record with scope **Optical fiber** (no longer refused as `wrong_register`). It holds the PR No., PR date and the **Optical fiber approval date** of the request. |
-| Who enters it | The **Optical fiber Fiber Team**, inside the Procurement register, for scope Optical fiber only (other scopes stay with the Procurement team). |
+| Who enters it | The **Optical fiber Team**, inside the Procurement register, for scope Optical fiber only (other scopes stay with the Procurement team). |
 | What the Optical fiber register holds | Execution only, linked to the approved Optical fiber PR: link received (handover from Optical fiber), installation, test (TX link tested), in service (operation). One Optical fiber record per site (Q55), each new request a new version. |
 | C3 (Optical fiber request) | Closed by the approved Procurement record of scope Optical fiber, on the **Optical fiber approval date**. The C-3 SLA measures PR issue → Optical fiber approval. |
 | C4 (fiber done) | Closed on the **in-service (operation) date** of the Optical fiber record (replaces "TX Link Tested" of Q54 for Optical fiber). The test date must not be before installation, and operation not before the test. |

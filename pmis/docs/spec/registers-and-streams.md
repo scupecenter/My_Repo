@@ -143,7 +143,7 @@ In the grid the columns are grouped as in Master row 1. "Task" names the task (c
 | X | Project Phase | list:ProjectPhases | mandatory (DQ06) |
 | Y | Delivery Batch | list:DeliveryBatches | mandatory |
 | Z | Delivery Scenario | list:DeliveryScenario | mandatory; drives scenario rules (`rules.md` §4) |
-| AA:AD | Tower Erection, Site Adaption, Grid power Power, Optical fiber Fiber | list:YesNA | mandatory; AW is blank while any of AA:AF is blank (Master AW) |
+| AA:AD | Tower Erection, Site Adaption, Grid power Power, Optical fiber | list:YesNA | mandatory; AW is blank while any of AA:AF is blank (Master AW) |
 | AE:AF | TE Full Scope, IP Router Only | list:YesNA | mandatory |
 | AG | CW Delivery Model | list:DeliveryModel (In-House / Outsourced) | mandatory; In-House makes PR Status N/A (Master AH) |
 
@@ -183,7 +183,7 @@ In the grid the columns are grouped as in Master row 1. "Task" names the task (c
 | BU | CW As-Built Submitted | list:YesNA | B13 (Q68) |
 | BV | CW PAC Actual | date | B13 |
 | BW | Grid power Status | calc | Grid power Status (Master BW) → C2 |
-| BX | Optical fiber Fiber Status | calc | Optical fiber Status (Master BX) → C4 |
+| BX | Optical fiber Status | calc | Optical fiber Status (Master BX) → C4 |
 | BY | Baseline Site RFI | calc | Baseline |
 | BZ | Milestone Site RFI | calc in the Master; task MS4 in Workspace (owner-answers-2026-11-04.md; WF-11) | Master BZ |
 | CA | Gate TE Installation Readiness | calc | Master CA. Shown in TE (SR-R1) |
@@ -280,7 +280,7 @@ Pattern for counts (D67): Scope = Done + Pending (its turn has come, including u
 | | A-1 and A-3 within Max % | SLA sheet D10, E10 |
 | | Leases expiring / expired | Dashboard rows 25–26 |
 | | Project Status activities 1 and 2 (Actual %, Planned %, SPI) | Project Status rows 18–19; D65 |
-| CW | PRE-CW Completion, CW Completion, CW PAC, Grid power Power, Optical fiber Fiber, Site RFI: Scope / Done / Pending / Not Due / % | Dashboard rows 71–81 (CW block). Site Release is shown as the entry count (Q38) |
+| CW | PRE-CW Completion, CW Completion, CW PAC, Grid power Power, Optical fiber, Site RFI: Scope / Done / Pending / Not Due / % | Dashboard rows 71–81 (CW block). Site Release is shown as the entry count (Q38) |
 | | CW checkpoint (17 steps, RF Survey → Site RFI) | Dashboard row 96 (D67) |
 | | SLA within Max % and over Max for B-, C-, RFI and E2E-B steps | SLA sheet rows 10–11; `dashboard-kpis.md` SC-06 |
 | | CW sites released without PO / WO; PR → PO over B-2 Max; Grid power open over C-2 Max; Fiber open over C-4 Max; Fiber status conflicts; CW PAC dated with open conditions | Dashboard rows 29–37, 49 |
@@ -425,7 +425,7 @@ Template IDs follow the existing `TPL-*` codes (`rules.md` §10). New codes are 
   - Scope TE Installation feeds D2 (Team → Master CE).
   - Scopes CW Dismantle and TE Dismantle feed E2 (Q52).
   - Scopes STA and ST (the analysis provider) belong to B5. They are excluded from AJ, AK and AW.
-  - Scope Optical fiber (owner decision 2026-11-02, migration 0042): the Optical fiber purchase request. It holds PR No., PR date and Optical fiber Approval Date (`optical_fiber_approval_date`, scope Optical fiber only) and feeds C3 (closed on the Optical fiber approval date; the C-3 SLA runs from the PR date, start event `PR:Optical fiber`). It is entered only by the Optical fiber Fiber Team: scope Optical fiber has its own Matrix row `procurement_optical_fiber` (default L1 Optical fiber Fiber Team, L2 CW Team Lead), and the database refuses any other writer; every other scope stays with the Procurement team's row.
+  - Scope Optical fiber (owner decision 2026-11-02, migration 0042): the Optical fiber purchase request. It holds PR No., PR date and Optical fiber Approval Date (`optical_fiber_approval_date`, scope Optical fiber only) and feeds C3 (closed on the Optical fiber approval date; the C-3 SLA runs from the PR date, start event `PR:Optical fiber`). It is entered only by the Optical fiber Team: scope Optical fiber has its own Matrix row `procurement_optical_fiber` (default L1 Optical fiber Team, L2 CW Team Lead), and the database refuses any other writer; every other scope stays with the Procurement team's row.
   - Several CW orders for one site: Q53. Who enters the Grid power PR: Q56 (the Grid power register; scope Grid power here is still refused as `wrong_register`).
   - It reads Contractors (J, K, the Check column) and Setting ScopeMatch.
 - **Fields:** B Site ID ref · C Site Name calc · D Scope list:ProcScope · E Delivery list:Delivery (Outsourced / In-House / TE Vendor) · F PR No. text · G PR Date date · H PO / WO No. text · I PO / WO Date date · J Contractor party · K Team ref:Team · L Order Status list:ProcStatus · M Remark text · N PR→PO (wd) calc · O Check calc.

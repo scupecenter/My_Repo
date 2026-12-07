@@ -103,7 +103,7 @@ describe('create and edit (entry ownership, validation, If-Match)', () => {
       return r.body.errors.map((e: { code: string }) => e.code);
     };
     expect(await codes({ ...PROC, scope: 'GRID_POWER' })).toEqual(['wrong_register']);      // Q56: the GRID_POWER team enters it in the GRID_POWER register
-    // 0042: scope Optical fiber is a Procurement scope now, but it belongs to the Optical fiber Fiber Team's row of the Matrix (optical-fiber-procurement.test.ts)
+    // 0042: scope Optical fiber is a Procurement scope now, but it belongs to the Optical fiber Team's row of the Matrix (optical-fiber-procurement.test.ts)
     const optical_fiber = await t.entry.api.call('post', recPath('procurement'), { site_id: t.site.id, data: { ...PROC, scope: 'OPTICAL_FIBER' } });
     expect(optical_fiber.status).toBe(403);
     expect(optical_fiber.body.code).toBe('not_eligible_holder');

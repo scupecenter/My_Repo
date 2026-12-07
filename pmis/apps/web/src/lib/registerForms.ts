@@ -53,7 +53,7 @@ export function sectionsFor(def: RegisterDefinition, data: Data): FormSection[] 
   return out;
 }
 
-/** Migration 0042: the scope whose purchase request is entered by the Optical fiber Fiber Team in Procurement. */
+/** Migration 0042: the scope whose purchase request is entered by the Optical fiber Team in Procurement. */
 export const OPTICAL_FIBER_SCOPE = 'OPTICAL_FIBER';
 const isOpticalFiberScope = (d: Data) => d.scope === OPTICAL_FIBER_SCOPE;
 
@@ -145,7 +145,7 @@ export const OWNER_NOTE: Record<string, string> = { procurement: 'registers.owne
 
 /**
  * Values a new form starts with. Q63c: the permit type gives the default of the expiry switch; the Setting is not in the contract, so Yes.
- * 0042: when the caller may enter one scope only (the Optical fiber Fiber Team in Procurement: `entry_scopes` = ["OPTICAL_FIBER"]), that scope is preset.
+ * 0042: when the caller may enter one scope only (the Optical fiber Team in Procurement: `entry_scopes` = ["OPTICAL_FIBER"]), that scope is preset.
  */
 export const defaultsFor = (key: string, def?: RegisterDefinition): Data => {
   // 0.15.103: the admin's per-column defaults (Settings > Register columns) sit under the built-in ones

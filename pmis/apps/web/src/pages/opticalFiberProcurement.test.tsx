@@ -12,7 +12,7 @@ import { renderApp, signIn } from '@/test/utils';
 import { RegisterPage } from './Register';
 
 /**
- * Migration 0042 / contract 0.9.0: the Optical fiber purchase request is a Procurement record of scope Optical fiber (entered by the Optical fiber Fiber Team), the Optical fiber register holds
+ * Migration 0042 / contract 0.9.0: the Optical fiber purchase request is a Procurement record of scope Optical fiber (entered by the Optical fiber Team), the Optical fiber register holds
  * the execution only and links its purchase request, and non-blocking ordering issues come as RegisterRecord.warnings (Q96).
  */
 const Routed = () => <Routes><Route path="/registers/:key" element={<RegisterPage />} /></Routes>;
@@ -55,14 +55,14 @@ describe('form rules of the Optical fiber redesign', () => {
   });
 });
 
-describe('the Procurement screen for the Optical fiber Fiber Team', () => {
+describe('the Procurement screen for the Optical fiber Team', () => {
   it('offers scope Optical fiber only (preset), with the Optical fiber approval date, and saves the request', async () => {
     await signIn('pm');
-    // the catalogue as the API serves it to an Optical fiber Fiber Team member (contract 0.9.0: entry_scopes)
+    // the catalogue as the API serves it to an Optical fiber Team member (contract 0.9.0: entry_scopes)
     server.use(http.get(`${API_BASE}/registers`, () => HttpResponse.json({ items: [{ ...def('procurement'), entry_scopes: ['OPTICAL_FIBER'], record_count: 0 }] })));
     renderApp(<Routed />, at('procurement'));
     const u = userEvent.setup();
-    expect(await screen.findByTestId('register-owner-note')).toHaveTextContent(/Optical fiber Fiber Team enters the Optical fiber purchase requests here/);
+    expect(await screen.findByTestId('register-owner-note')).toHaveTextContent(/Optical fiber Team enters the Optical fiber purchase requests here/);
     await u.click(screen.getByTestId('register-new'));
     await u.type(await screen.findByTestId('reg-site-search'), 'WM103');
     await u.click(await screen.findByTestId('reg-site-opt-WM103'));
@@ -93,7 +93,7 @@ describe('the Procurement screen for the Optical fiber Fiber Team', () => {
     expect(screen.getByTestId('reg-field-optical_fiber_approval_date')).toBeInTheDocument();
   });
 
-  it('shows the Matrix row of the Optical fiber scope (L1 Optical fiber Fiber Team, L2 CW Team Lead) in the mock matrix', async () => {
+  it('shows the Matrix row of the Optical fiber scope (L1 Optical fiber Team, L2 CW Team Lead) in the mock matrix', async () => {
     await signIn('pm');
     const m = await api.get<Matrix>('/matrix');
     const codes = m.stages.map((r) => r.code);

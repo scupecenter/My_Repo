@@ -9,7 +9,7 @@ import { partyWithContract } from './p4b-helpers';
 
 /**
  * Migration 0042: the Optical fiber purchasing redesign (owner decision 2026-11-02) and Q91.
- *   - the Optical fiber purchase request is a Procurement record of scope Optical fiber, entered only by the holders of the Matrix row `procurement_optical_fiber` (the Optical fiber Fiber Team);
+ *   - the Optical fiber purchase request is a Procurement record of scope Optical fiber, entered only by the holders of the Matrix row `procurement_optical_fiber` (the Optical fiber Team);
  *   - the Optical fiber register holds execution only and is linked to the approved scope-OPTICAL-FIBER order;
  *   - C3 closes on the Optical fiber approval date (its SLA runs from the PR issue), C4 on the in-service date, C1 on the Grid power request date (Q91).
  * Region 7 and the register-cell lock of the other register suites. Dates are fixed past dates and every working-day count is asked from the database,
@@ -37,7 +37,7 @@ const R = 7;
 
 interface OpticalFiberTeam {
   proc: Team;          // the Procurement team: entry, review and approve holders of the procurement row
-  optical_fiber: Team;           // the Optical fiber Fiber Team on the same site: L1 and L2 of the procurement_optical_fiber row (key = procurement)
+  optical_fiber: Team;           // the Optical fiber Team on the same site: L1 and L2 of the procurement_optical_fiber row (key = procurement)
   fiber: Team;         // the Optical fiber register row (execution) on the same site
 }
 
@@ -85,7 +85,7 @@ const codesOf = (body: { errors?: { code: string }[] }): string[] => (body.error
 const warnOf = (body: { warnings?: { code: string }[] }): string[] => (body.warnings ?? []).map((e) => e.code).filter((c) => c !== 'list_other' && c !== 'duplicate_number').sort();
 
 describe('entry rights per scope (the database decides)', () => {
-  it('lets only the Optical fiber Fiber Team enter scope Optical fiber, and keeps every other scope with the Procurement team', async () => {
+  it('lets only the Optical fiber Team enter scope Optical fiber, and keeps every other scope with the Procurement team', async () => {
     const { proc, optical_fiber } = await opticalFiberTeam();
     const mine = await optical_fiber.entry.api.call('post', recPath('procurement'), { site_id: optical_fiber.site.id, data: OPTICAL_FIBER_PR });
     expect(mine.status).toBe(201);
@@ -152,7 +152,7 @@ describe('entry rights per scope (the database decides)', () => {
     const v2 = await post(optical_fiber.entry.api, 'procurement', rec.id, 'versions', ok.body.version);
     expect(v2.status).toBe(201);
 
-    // the default holders of the Optical fiber row: L1 = Optical fiber Fiber Team, L2 = CW Team Lead (Q90)
+    // the default holders of the Optical fiber row: L1 = Optical fiber Team, L2 = CW Team Lead (Q90)
     const seeded = await q<{ s: string }>(db, `SELECT string_agg(c.level || ':' || r.code, ',' ORDER BY c.level) AS s FROM matrix_cells c
       JOIN matrix_cell_assignees a ON a.cell_id = c.id JOIN roles r ON r.id = a.ref_id WHERE c.register_key = 'procurement_optical_fiber' AND c.region_id IS NULL`);
     expect(seeded[0]!.s).toBe('1:OPTICAL_FIBER_TEAM,3:CW_TL');
