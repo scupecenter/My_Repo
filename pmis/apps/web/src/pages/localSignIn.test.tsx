@@ -437,7 +437,6 @@ describe('hybrid mode list', () => {
       'POST /exports/master', 'GET /exports/master', 'GET /exports/master/:id/download', 'GET /exports/schedules', 'PUT /exports/schedules',
       'DELETE /exports/schedules/:id', 'GET /exports/unattended', 'PUT /exports/unattended', 'GET /settings/dlp', 'POST /settings/dlp/versions',
       'GET /settings/table-display', 'PUT /settings/table-display', 'GET /settings/ui-features', 'PUT /settings/ui-features',
-'GET /boards/sites', 'GET /boards/tasks',
       'GET /settings/kanban-wip', 'PUT /settings/kanban-wip', 'GET /settings/dashboard', 'PUT /settings/dashboard', 'GET /settings/dashboard/snapshot-schedule',
       'PUT /settings/dashboard/snapshot-schedule', 'GET /settings/dashboard/tab-activities', 'PUT /settings/dashboard/tab-activities', 'GET /settings/dashboard/progress-rag',
       'PUT /settings/dashboard/progress-rag', 'GET /settings/dashboard/site-complexity-weighting', 'PUT /settings/dashboard/site-complexity-weighting', 'GET /settings/integrations/outbound', 'PUT /settings/integrations/outbound/enabled', 'POST /settings/integrations/outbound/destinations',
