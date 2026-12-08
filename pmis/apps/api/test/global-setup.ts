@@ -28,7 +28,7 @@ export const BOOTSTRAP_ADMIN = {
 export const TEST_CONTEXT_KEY = '5a1ec0de5e55105c0de7e57a11c0de5e55105c0de7e57a11c0de5e55105c0de7';
 
 const API_ROOT = resolve(__dirname, '..');
-const REPO_PMIS = resolve(API_ROOT, '..', '..');
+const REPO_SHAM = resolve(API_ROOT, '..', '..');
 
 async function buildDatabaseOnce(adminUrl: string, dbName: string, appPassword: string, withLibrary = false): Promise<{ appUrl: string; superUrl: string }> {
   if (!/^[a-z][a-z0-9_]{2,40}$/.test(dbName)) throw new Error('TEST_DB_NAME must be a simple lower-case identifier');
@@ -61,7 +61,7 @@ async function buildDatabaseOnce(adminUrl: string, dbName: string, appPassword: 
         throw new Error(`migration ${d} failed: ${(e as Error).message}`);
       }
     }
-    await db.query(readFileSync(join(REPO_PMIS, 'db', 'sql', 'app_grants.sql'), 'utf8'));
+    await db.query(readFileSync(join(REPO_SHAM, 'db', 'sql', 'app_grants.sql'), 'utf8'));
     // The 7 regions are seed data (owner-answers-2026-11-04.md). Migration 0013 seeds seven regions and 5060 trims a fresh install to one; the suites use regions 1 to 7, so this insert sets all seven (it renames region 1).
     await db.query(`INSERT INTO regions (id, code, name_en, name_ar) VALUES (1,'TRIPOLI','Tripoli','طرابلس'),(2,'MIDDLE','Middle','الوسطى'),(3,'WM','WM','الجبل الغربي'),(4,'ZAWIA','Zawia','الزاوية'),
       (5,'BENGHAZI','Benghazi','بنغازي'),(6,'GM','GM','الجبل الأخضر'),(7,'SEBHA','Sebha','سبها') ON CONFLICT (id) DO UPDATE SET code = EXCLUDED.code, name_en = EXCLUDED.name_en, name_ar = EXCLUDED.name_ar`);
@@ -345,6 +345,13 @@ export default async function setup(): Promise<() => Promise<void>> {
   const mcsDb = await buildDatabase(adminUrl, mcs, appPassword);
   process.env.TEST_DATABASE_URL_MCS = mcsDb.appUrl;
   process.env.TEST_SUPER_URL_MCS = mcsDb.superUrl;
+  // The rate-limiter database (migration 1380): the suite keeps its windows in rate_limit_events and resets the store around every test, and the
+  // reset door (rl_reset) is an unfiltered DELETE, so any suite sharing its database wipes its windows mid-assertion and it wipes theirs
+  // (the rate-limiter-db reds of 2026-12-08; nine suites call the reset on the shared database). It shares no database.
+  const rl = `${dbName}_rl`;
+  const rlDb = await buildDatabase(adminUrl, rl, appPassword);
+  process.env.TEST_DATABASE_URL_RL = rlDb.appUrl;
+  process.env.TEST_SUPER_URL_RL = rlDb.superUrl;
   process.env.TEST_DATABASE_URL = main.appUrl;
   process.env.TEST_SUPER_URL = main.superUrl;
   process.env.TEST_DATABASE_URL_SOLO = one.appUrl;
@@ -406,6 +413,7 @@ export default async function setup(): Promise<() => Promise<void>> {
     await a.query(`DROP DATABASE IF EXISTS ${f20k} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${drst} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${mcs} WITH (FORCE)`);
+    await a.query(`DROP DATABASE IF EXISTS ${rl} WITH (FORCE)`);
     await a.end();
   };
 }
