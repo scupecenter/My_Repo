@@ -4,7 +4,7 @@ Owner decision 2026-12-02: the communication program ("Connect") is decided as a
 
 ## What it is
 
-Migration `2100_msg_open`, contract 0.15.2100. The 0011 messages system is extended in place - same tables, same definer doors, same notification pipeline. While the switch `messaging.features` is off (the default), threads behave exactly as migration 0011 left them.
+Migration `8056_msg_open`, contract 0.15.8056. The 0011 messages system is extended in place - same tables, same definer doors, same notification pipeline. While the switch `messaging.features` is off (the default), threads behave exactly as migration 0011 left them.
 
 - **Open start (D1):** any active user can start a thread with any other active user. The picker is the shared PeoplePicker (`/users/picker`); Settings chooses what shows next to the name (employee number or email).
 - **Attachments:** files ride the encrypted store of 0048 with the same virus-scan quarantine (a file cannot be opened before `clean`; infected is gone). Upload first (pending, uploader-only), the send claims it; a claimed id cannot be claimed again.

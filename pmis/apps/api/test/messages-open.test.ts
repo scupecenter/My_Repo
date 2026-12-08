@@ -1,9 +1,9 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Api, loggedIn, makeAdmin, makeUser, startApp, superDb, TestUser } from './helpers';
+import { Api, beginAs, loggedIn, makeAdmin, makeUser, startApp, superDb, TestUser } from './helpers';
 
-// M1 (migration 2100, contract 0.15.2100) and GAP-7 (migration 3902, contract 0.15.3902: retention_days): open 1:1 messaging behind the messaging.features switch - attachments with the scan
+// M1 (migrations 2100 and 8056, contract 0.15.2100) and GAP-7 (migration 3902, contract 0.15.3902: retention_days): open 1:1 messaging behind the messaging.features switch - attachments with the scan
 // pipeline, record links, edit/delete with history, forwarding, per-message read state and comms search. OFF by default.
 
 let app: NestExpressApplication;
@@ -93,6 +93,20 @@ describe('the messaging.features switch (M1)', () => {
     const bad = await admin.call('put', '/settings/messaging-features',
       { reason: 'Wrong shape', value: { retention_days: 'forever' } }, { 'If-Match': cur2.headers['etag'] as string });
     expect(bad.status).toBe(422);
+  });
+});
+
+describe('the messaging switch readers need an actor (8056)', () => {
+  it('messaging_features() and messaging_open() refuse a call with no actor', async () => {
+    for (const q of ['SELECT messaging_features()', 'SELECT messaging_open()']) {
+      await db.query('BEGIN');
+      try {
+        await beginAs(db, null);
+        await expect(db.query(q)).rejects.toMatchObject({ code: '42501' });
+      } finally {
+        await db.query('ROLLBACK');
+      }
+    }
   });
 });
 
