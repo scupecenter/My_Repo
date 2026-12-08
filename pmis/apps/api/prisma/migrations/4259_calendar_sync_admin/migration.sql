@@ -37,6 +37,7 @@ CREATE OR REPLACE FUNCTION calendar_sync_state_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE s record; c jsonb := public.calendar_sync_cfg();
 BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);  -- door rule: the admin state (OAuth client ids, lock) is for a System Admin, proved in the body
   SELECT updated_at, updated_by INTO s FROM public.settings WHERE key = 'calendar.sync';
   RETURN jsonb_build_object(
     'enabled', (c ->> 'enabled') = 'true',
