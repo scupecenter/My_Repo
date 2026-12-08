@@ -19,7 +19,7 @@ REVOKE ALL ON local_credentials FROM sham_app, pmis_app;                    -- 0
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON user_sessions FROM sham_app, pmis_app;  -- 013: created only by auth_session_create, never deleted
 GRANT UPDATE (last_activity_at, stepup_at, current_screen, revoked_at, revoked_by, revoke_reason) ON user_sessions TO sham_app;
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON departments, message_threads, message_participants, messages, announcements,
-  announcement_targets, announcement_recipients, announcement_responses FROM pmis_app;  -- 010: only through idm_*, msg_*, ann_*
+  announcement_targets, announcement_recipients, announcement_responses FROM sham_app, pmis_app;  -- 010: only through idm_*, msg_*, ann_*
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON message_attachments, message_links, message_versions, message_reads FROM sham_app, pmis_app;  -- 2100: only through msg_* functions
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON message_thread_prefs FROM sham_app, pmis_app;  -- 2110: only through msg_set_thread_pref
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON task_instances, workflow_steps, comments, task_level_actors, task_level_voters, comment_mentions FROM sham_app, pmis_app;  -- 014: the approval engine writes only through wf_* functions
