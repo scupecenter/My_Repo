@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GSDN Workspace: nightly backup of the stored files (owner answer Q134), with restic.
+# Sham PMIS: nightly backup of the stored files (owner answer Q134), with restic.
 #
 # What it backs up: the local document directory (STORAGE_DIR), or the MinIO bucket (S3_*), copied first to a staging directory with `mc mirror`.
 # Every object is already encrypted by the API (FILE_ENC_KEY); restic encrypts the repository again, with its own password.
@@ -12,15 +12,17 @@
 #
 # Each run writes a job_runs row (name files_backup) through job_run_start and job_run_finish, as the API's own jobs do.
 #
-# Configuration (environment, normally /etc/gsdn-pmis/backup.env and /etc/gsdn-pmis/pmis.env; never in the repository):
+# Configuration (environment, normally /etc/sham/backup.env and /etc/sham/sham.env; never in the repository):
 #   RESTIC_REPOSITORY, RESTIC_PASSWORD_FILE           where and how the repository is encrypted
 #   STORAGE_DIR                                        local disk store (when S3_ENDPOINT is not set)
-#   LOG_ANCHOR_DIR                                     the integrity anchor files, copied in the same snapshot (optional; /etc/gsdn-pmis/pmis.env sets it)
+#   LOG_ANCHOR_DIR                                     the integrity anchor files, copied in the same snapshot (optional; /etc/sham/sham.env sets it)
 #   S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY, S3_SECRET_KEY   MinIO store (all four)
-#   DATABASE_URL                                       the pmis_app URL, only to write the job_runs row (optional)
-#   FILES_BACKUP_STAGING                               scratch directory for the MinIO copy (default /var/tmp/gsdn-pmis-files-staging)
+
+#   DATABASE_URL                                       the sham_app URL, only to write the job_runs row (optional)
+#   FILES_BACKUP_STAGING                               scratch directory for the MinIO copy (default /var/tmp/sham-files-staging)
+
 #
-# Usage: files-backup.sh            (run by gsdn-pmis-files-backup.timer)
+# Usage: files-backup.sh            (run by sham-files-backup.timer)
 set -euo pipefail
 
 : "${RESTIC_REPOSITORY:?RESTIC_REPOSITORY is not set}"
@@ -28,7 +30,7 @@ set -euo pipefail
 [[ -r $RESTIC_PASSWORD_FILE ]] || { echo "files-backup: cannot read $RESTIC_PASSWORD_FILE" >&2; exit 1; }
 export RESTIC_REPOSITORY RESTIC_PASSWORD_FILE
 
-STAGING=${FILES_BACKUP_STAGING:-/var/tmp/gsdn-pmis-files-staging}
+STAGING=${FILES_BACKUP_STAGING:-/var/tmp/sham-files-staging}
 RUN_ID=''
 SUMMARY_FILE=$(mktemp)
 trap 'rm -f "$SUMMARY_FILE"' EXIT
