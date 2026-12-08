@@ -4,6 +4,7 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.6021 (2026-12-04): item 29, recurrence of and the carry-over of open meeting actions (migration 6021, mirror `db/sql/6021_recurrence_carry_over.sql`; spec `docs/spec/recurrence-and-carry-over.md`). Additive. (1) `RegisterRecord.recurrence_of` (`id`, `state`; absent when empty): the previous occurrence of a recurring record, set by the schedule job (`pm_schedule_mark_generated`) when it opens the next one; read under the caller's own visibility. New column `register_records.recurrence_of_entity_id`. (2) The setting `meetings.carry_over` (`enabled`, default false) with `GET`/`PUT /settings/meeting-carry-over` (`admin.settings`, reason, If-Match, audit `meeting_carry_over_update`). (3) `GET /registers/meetings/records/{record_id}/carry-state` and `POST /registers/meetings/records/{record_id}/carry-actions`: the open rows of the child list `action_items_list` (status in the ActionStatus group `open`) of the previous meeting of the same title and region are copied into this meeting while it is in entry, through the register's own save (edit right, region, lock and field rules of a normal edit), once per source row, up to the list limit. New child column `carried_from` on `action_items_list` (text, `<entity id>#<row number>`). The POST needs the database EXECUTE of `meeting_carry_actions`, which is a separate step; until it is given the answer is 403 `action_forbidden`.
     - 0.15.8857 (2026-12-07): the UI design list and the delay-party list (migration 8857, mirror `db/sql/8857_sham_brand_delay_party.sql`). Non-additive. `UiBrand` is `current`, `sham`, `executive`, `field`, `obsidian`, `sahara` (users.ui_brand, `ui.identity` default_brand, `PATCH /me/profile`) and `DelayParty` is `gecol`, `hlc`, `client`, `contractor`, `external`, `sham` (`POST /tasks/{task_id}/delay-periods`). The design changes the sidebar, the accent, the page background, lines and type size only, never the status colours. A delay period is attributed to its party; the value is checked by `delay_period_propose`.
     - 0.15.9152 (2026-12-07): P-18, settings inheritance system > global > project > user (migration 9152, mirror `db/sql/9152_settings_inheritance.sql`). Additive. New table `settings_scoped` (one row per key and scope owner; scopes `system`, `project`, `user`, `device`; the `global` layer stays the `settings` table itself, so every existing reader and writer is unchanged). New `GET /settings/resolved` (`getResolvedSetting`, `admin.settings` view): the effective value of one key for the caller, with the scope it won at (user, then device, then project, then global, then system; a device override beats the project default but never the user's own choice). New `GET /settings/scoped` (`listScopedSettings`, `admin.settings` view): the rows of one list (admin, user, device or multi-project). New `PUT /settings/scoped` (`saveScopedSetting`) and `DELETE /settings/scoped` (`deleteScopedSetting`, both `admin.settings` edit, reason, audited `scoped_setting_update` / `scoped_setting_delete`); the global layer is not writable here — it stays owned by the existing per-setting doors. No permission, role or grant change; the new table, grants and functions are listed in the pull request for the owner.
     - 0.15.9120 (2026-12-06, GAP2-06..09): advanced operations (migration 9120, off by default): `GET`/`PUT /settings/advanced-ops`, approval quorum, vendor SLA, document review and incident investigation routes. Contract sync for PR #3425; no behaviour change.
@@ -70,6 +71,10 @@ info:
     - 0.15.1626 (2026-12-01): early conflict warning before save (L7; migration 1626, mirror `db/sql/1626_save_warnings.sql`). Additive, read only. New `GET /registers/{key}/save-warnings?site_id=&data=` (`getRegisterSaveWarnings`): the conflicts a draft record would meet later, as warnings, never a block: `team_scope` (the team specialization is not allowed for the scope, Settings team / scope match), `no_contract` (no active contract of the company covers the scope on the order date), `permit_expired` (the site has permits of a type that ended and none valid today). Needs the register view; the permit warning follows the permit register region view. Nothing is saved. No table, grant, role or permission change.
     - 0.15.2100 (2026-12-02): M1 of the communication program, open internal messaging "Connect" (migration 8080, mirror `db/sql/8080_msg_open.sql`; spec `docs/plans/2026-12-02-msg1-internal-messaging-widen.md`, plan `docs/plans/2026-12-02-m1-connect-chat.md`). Additive and OFF by default: the guarded setting `messaging.features` (Settings > Connect) turns it on. (1) Owner decision D1: with the switch on, any registered user can start a thread with any other registered user (`msg_can_start` widened; with the switch off the direct-manager rule of 0.4.0 is unchanged). `POST /messages/threads` and `POST /messages/threads/{thread_id}/replies` take optional `attachment_ids` and `links` (`MessageLink`: a site, a register or one record, validated and labelled at send). (2) New: `POST /messages/uploads` (one file for a later message; the encrypted store and the virus-scan quarantine of 0.12.4, so a download answers 409 `file_pending_scan` while the rescan runs), `GET /messages/attachments/{attachment_id}/download` (participant only, audited), `PATCH /messages/{message_id}` (the author edits inside `edit_window_minutes`; the replaced text is kept in `message_versions`), `DELETE /messages/{message_id}` (the author, inside `delete_window_minutes`; a tombstone stays), `POST /messages/{message_id}/forward` (copies to the direct thread with another user), `POST /messages/{message_id}/read` and per-message read state (`MessageItem.read_by`, only when `show_read_state`), `GET /messages/search` (comms search over the caller's threads; RLS), `GET /messages/features` (the switch and the windows for the composer) and `GET`/`PUT /settings/messaging-features` (`getMessagingFeatures`/`setMessagingFeatures`: a System Admin or an all-regions delegate of `admin.settings`, a reason, If-Match, step-up, audited `messaging_features_update`; the PUT merges the sent keys). `MessageItem` gains `edited_at`, `deleted`, `forwarded_from`, `attachments`, `links` and `read_by`; `MessageThreadSummary` gains `last_deleted`; `MessageContacts` gains `open`; `NotificationKind` gains `message_received` (in-app only; internal messaging sends no e-mail or SMS). The append-only wall of 0.4.0 becomes a guarded wall: message rows change only through the msg_* doors. No new permission key, role or grant; edit and delete are enforced by ownership and the windows in the database.
     - 0.15.8056 (2026-12-02): M1 of the communication program, open internal messaging "Connect" (migration 8056, mirror `db/sql/8056_msg_open.sql`; spec `docs/plans/2026-12-02-msg1-internal-messaging-widen.md`, plan `docs/plans/2026-12-02-m1-connect-chat.md`). Additive and OFF by default: the guarded setting `messaging.features` (Settings > Connect) turns it on. (1) Owner decision D1: with the switch on, any registered user can start a thread with any other registered user (`msg_can_start` widened; with the switch off the direct-manager rule of 0.4.0 is unchanged). `POST /messages/threads` and `POST /messages/threads/{thread_id}/replies` take optional `attachment_ids` and `links` (`MessageLink`: a site, a register or one record, validated and labelled at send). (2) New: `POST /messages/uploads` (one file for a later message; the encrypted store and the virus-scan quarantine of 0.12.4, so a download answers 409 `file_pending_scan` while the rescan runs), `GET /messages/attachments/{attachment_id}/download` (participant only, audited), `PATCH /messages/{message_id}` (the author edits inside `edit_window_minutes`; the replaced text is kept in `message_versions`), `DELETE /messages/{message_id}` (the author, inside `delete_window_minutes`; a tombstone stays), `POST /messages/{message_id}/forward` (copies to the direct thread with another user), `POST /messages/{message_id}/read` and per-message read state (`MessageItem.read_by`, only when `show_read_state`), `GET /messages/search` (comms search over the caller's threads; RLS), `GET /messages/features` (the switch and the windows for the composer) and `GET`/`PUT /settings/messaging-features` (`getMessagingFeatures`/`setMessagingFeatures`: a System Admin or an all-regions delegate of `admin.settings`, a reason, If-Match, step-up, audited `messaging_features_update`; the PUT merges the sent keys). `MessageItem` gains `edited_at`, `deleted`, `forwarded_from`, `attachments`, `links` and `read_by`; `MessageThreadSummary` gains `last_deleted`; `MessageContacts` gains `open`; `NotificationKind` gains `message_received` (in-app only; internal messaging sends no e-mail or SMS). The append-only wall of 0.4.0 becomes a guarded wall: message rows change only through the msg_* doors. No new permission key, role or grant; edit and delete are enforced by ownership and the windows in the database.
+    - 0.15.2120 (2026-12-02): M3 of the communication program, meetings in Connect (migration 2120, mirror `db/sql/2120_meetings.sql`; plan `docs/plans/2026-12-02-m3-connect-meetings.md`). Additive and OFF by default: the guarded setting `meetings.features` (Settings > Connect > Meetings) turns it on; while off, no meeting can be created or changed. A meeting has a title, a body, an optional site, a start and an end, a join link (`provider` none, zoom, google_meet, teams or other; `join_url` https only) and participants with roles (organizer, required, optional) and an RSVP (pending, yes, no, maybe; `maybe` while `allow_maybe`). New: `GET /meetings` (`listMeetings`: my meetings, upcoming or past, cursor), `POST /meetings` (`createMeeting`, x-db-path `meeting_create`: me plus at least one other active invitee; every invitee is notified `meeting_invite`), `GET /meetings/{meeting_id}` (`getMeeting`), `PATCH /meetings/{meeting_id}` (`updateMeeting`, `meeting_update`: the organizer, If-Match; invitees are re-notified), `POST /meetings/{meeting_id}/cancel` (`cancelMeeting`, `meeting_cancel`), `POST /meetings/{meeting_id}/respond` (`respondMeeting`, `meeting_respond`; the organizer is notified `meeting_rsvp`), `PUT /meetings/{meeting_id}/minutes` (`setMeetingMinutes`, `meeting_minutes_set`: the organizer, or every participant while `minutes_edit` = participants; If-Match), `POST /meetings/{meeting_id}/decisions` (`addMeetingDecision`, `meeting_decision_add`) and `POST /meetings/decisions/{decision_id}/task` (`linkMeetingDecisionTask`, `meeting_decision_link_task`: a decision is linked to an existing task the caller can see, on the same site when the meeting has one; the system has no ad-hoc task creation). Meetings join the personal calendar feed under the existing `meeting` feed switch, gated on the module; `meeting_invite` and `meeting_rsvp` join the mail kind catalogue (nothing is mailed until an admin lists them in `mail.notification_kinds`). The availability status (the M7 picker, shipped here): `user_presence`, `PUT /me/presence` (`setMyPresence`, `presence_set`: available, busy, away or dnd, an optional message and an optional until) and `GET /meetings/presence` (`getPresenceOf`, `presence_of`: any signed-in user reads any user's status for pickers; an expired until reads as available). `GET /meetings/features` (the switches) and `GET`/`PUT /settings/meetings-features` (same door shape as channels: reason, If-Match, step-up, audited `meetings_features_update`; the PUT merges the sent keys). `NotificationKind` gains `meeting_invite` and `meeting_rsvp`. No new permission key, role or grant: any signed-in user creates a meeting while the module is on and the organizer administers their own.
+    - 0.15.2121 (2026-12-03): site-level reading of meeting minutes (migration 2121, mirror `db/sql/2121_meeting_site_minutes.sql`; owner decision 2026-12-03). Additive and behind the same `meetings.features` switch. Any caller whose session regions cover a site's region (the same rule the Site page itself uses) reads the meetings of that site and their minutes: `GET /meetings/site/{site_id}/minutes` (`listSiteMinutes`, x-db-path `meeting_site_minutes_list`: the headers of every meeting of the site, `mine` flags the caller's own) and `GET /meetings/{meeting_id}/site-view` (`getSiteMeetingView`, x-db-path `meeting_site_minutes_read`: the header and the minutes of one meeting; no participants or decisions, those stay participant-only). Every site-level read writes one `audit_log` row (`meeting_minutes_site_list` / `meeting_minutes_site_read`) through the doors; the RLS of 0.15.2120 is unchanged (participants and the organizer only for the ordinary reads) and the caller-scoped `GET /meetings` keeps its shape. No new table, permission key or role; EXECUTE on the three new doors goes to the application role, same shape as 0.15.2120.
+    - 0.15.2110 (2026-12-02): M2 of the communication program, channels in Connect (migration 2110, mirror `db/sql/2110_msg_channels.sql`; plan `docs/plans/2026-12-02-m2-connect-channels.md`). Additive and OFF by default: the guarded setting `channels.features` (Settings > Connect > Channels) turns it on; while off, no channel can be created or changed and existing channels stay replyable until archived. A channel is a `message_thread` with `kind` = channel (3 to `max_members` members; the same messages, attachments, links, edit/delete, read state and search as a direct thread). New: `POST /messages/channels` (`startMessageChannel`: me plus at least 2 other active users; every member is notified), `POST`/`DELETE /messages/threads/{thread_id}/members[/{user_id}]` (`addChannelMember`/`removeChannelMember`: the creator or a holder of `channels.admin`; with `member_add` = any_member every member may add; a removed or left member loses access at once and the creator cannot be removed), `POST /messages/threads/{thread_id}/leave` (`leaveChannel`), `PATCH /messages/threads/{thread_id}` (`renameChannel`, while `allow_rename`), `POST /messages/threads/{thread_id}/archive` (`archiveChannel`, while `allow_archive`; an archived channel is read only), `PUT /messages/threads/{thread_id}/prefs` (`setThreadPrefs`: mute a thread for me, `message_thread_prefs`, skipped by reply notifications), `GET /messages/channels/features` (the switches) and `GET`/`PUT /settings/channels-features` (same door shape as messaging: reason, If-Match, step-up, audited `channels_features_update`; the PUT merges the sent keys). `MessageThread` gains `kind`, `archived` and `muted`; `MessageThreadSummary` gains `kind`, `archived` and `member_count`; the thread list shows channels once each with the creator as `other`. Membership changes are audited. One new permission key, seeded to System Admin only: `channels.admin` (owner decision 2026-12-02); no role and no other grant.
+    - 0.15.2100 (2026-12-02): M1 of the communication program, open internal messaging "Connect" (migration 2100, mirror `db/sql/2100_msg_open.sql`; spec `docs/plans/2026-12-02-msg1-internal-messaging-widen.md`, plan `docs/plans/2026-12-02-m1-connect-chat.md`). Additive and OFF by default: the guarded setting `messaging.features` (Settings > Connect) turns it on. (1) Owner decision D1: with the switch on, any registered user can start a thread with any other registered user (`msg_can_start` widened; with the switch off the direct-manager rule of 0.4.0 is unchanged). `POST /messages/threads` and `POST /messages/threads/{thread_id}/replies` take optional `attachment_ids` and `links` (`MessageLink`: a site, a register or one record, validated and labelled at send). (2) New: `POST /messages/uploads` (one file for a later message; the encrypted store and the virus-scan quarantine of 0.12.4, so a download answers 409 `file_pending_scan` while the rescan runs), `GET /messages/attachments/{attachment_id}/download` (participant only, audited), `PATCH /messages/{message_id}` (the author edits inside `edit_window_minutes`; the replaced text is kept in `message_versions`), `DELETE /messages/{message_id}` (the author, inside `delete_window_minutes`; a tombstone stays), `POST /messages/{message_id}/forward` (copies to the direct thread with another user), `POST /messages/{message_id}/read` and per-message read state (`MessageItem.read_by`, only when `show_read_state`), `GET /messages/search` (comms search over the caller's threads; RLS), `GET /messages/features` (the switch and the windows for the composer) and `GET`/`PUT /settings/messaging-features` (`getMessagingFeatures`/`setMessagingFeatures`: a System Admin or an all-regions delegate of `admin.settings`, a reason, If-Match, step-up, audited `messaging_features_update`; the PUT merges the sent keys). `MessageItem` gains `edited_at`, `deleted`, `forwarded_from`, `attachments`, `links` and `read_by`; `MessageThreadSummary` gains `last_deleted`; `MessageContacts` gains `open`; `NotificationKind` gains `message_received` (in-app only; internal messaging sends no e-mail or SMS). The append-only wall of 0.4.0 becomes a guarded wall: message rows change only through the msg_* doors. No new permission key, role or grant; edit and delete are enforced by ownership and the windows in the database.
     - 0.15.1065 (2026-11-29): GR-7, finance controls over the existing registers (migration 1065, mirror `db/sql/1065_finance_controls.sql`). Additive: `GET /finance-hub/controls` (3-way match per order beyond a tolerance, duplicate invoices by supplier and invoice number, custody per person) and in the finance_hub section of ui.features the widget `controls` and `match_tolerance_pct`. Derived and read only; no table, no permission change; approval limits by amount are not included. Payment block: `finance_hub.block_payment` (default false, Settings > Screens > Finance hub). When on, `POST`/`PATCH /registers/invoices/...` that leave `invoice_state` = Paid are refused (422, code `payment_blocked` on `/data/invoice_state`) while the 3-way match flags the order the invoice bills; the check runs in the API after the save and the request rolls back. No trigger, no stored flag, no permission change; bulk import is not covered.
     - 0.15.1478 (2026-12-01): the log of one alert rule and a dry run (migration 1478, mirror `db/sql/1478_rule_dry_run.sql`). Additive, read only for the data. New `GET /settings/alert-rules/{id}/dry-run` (`getAlertRuleDryRun`): System Admin; evaluates the rule as the daily run would today inside a sub-transaction that is always rolled back (also when the rule is switched off) and returns `would_fire`, `notifications` and up to 50 `targets`; nothing is sent and no journal row stays. New `GET /settings/alert-rules/{id}/log` (`getAlertRuleLog`): System Admin; the last 50 runs and firings of the rule. No table, no grant, role or permission change.
     - 0.15.1477 (2026-12-01): consistency alert for register links (migration 1477, mirror `db/sql/1477_link_conflict_alert.sql`). Additive, notifications only. New alert rule kind `link_conflict` {register_key?, field_code?, min_rows 1..100000}: once a week, for every declared register link with at least `min_rows` approved current rows whose linked record in the target register is still open (neither approved nor voided), a notification to the audience of the rule; `AlertRuleInput.kind` and `AlertRule.kind` gain `link_conflict`, `GET /settings/alert-rules` lists the kind and a template. No record is changed. No grant, role or permission change.
@@ -515,6 +520,7 @@ info:
     - 0.15.1089 (2026-11-29): the table link picker gets the task catalogue and gate rules as sources (LS-1 items 8, 9, migration 1089, mirror `db/sql/1089_table_link_sources_more.sql`). No new route and no schema change: `target_source` can also be task_definition or phase_gate. Additive.
     - 0.15.1082 (2026-11-29): Links for deliverables, tools and equipment, daily plan and risks (LS-1 item 1, migration 1082, mirror `db/sql/1082_contractor_links.sql`). No new route and no schema change: optional link fields and rows in `register_links` (enforce off). Additive.
     - 0.15.1097 (2026-11-30): the notification pipeline (FR-8, migration 1097, mirror `db/sql/1097_notify_pipeline.sql`). Additive. One writer `notify(event, entity, entity_id, recipients, title, body, link)` for in-app notifications; the policy and personal trigger layers (0530, 0583) still govern every insert. The scheduler registry `job_registry` lists the named ticks of the one scheduler loop, switched from Logs > Job runs with new GET/PUT /settings/job-registry (System Admin or an all-regions delegate of admin.settings, reason, If-Match, audited `job_registry_update`; a tick is toggled, never added or deleted) and new GET /settings/registry, the read-only catalogue of the settings keys. Additive only; no permission change.
+    - 0.15.912 (audit B1, migration 0912): the WL vendor of a region (`PUT /warehouse/region-vendors/{id}`) and of a need rule (`quantity_rule.wl_vendor`) is a value of the WLVendor list (Settings > Registers > Lists) instead of the fixed pair Cambium / Intracom. The schema field is a string (maxLength 60); the server checks it against the active list values and answers 422 `not_in_list` otherwise. Existing values keep their meaning. Additive.
     - 0.15.1081 (2026-11-29): Links for acquisition, RF design and readiness handover (LS-1 item 1, migration 1081, mirror `db/sql/1081_site_chain_links.sql`). No new route and no schema change: optional link fields and rows in `register_links` (enforce off). Additive.
 
     - 0.15.367 (2026-11-27): phase scope on the dashboard (migration 0524, mirror `db/sql/523_dash_ops_phase.sql`). Additive and read only. `GET /dashboard/ops` gains the section `phase_scope` (`DashboardOpsPhaseScope`): the registered, not cancelled sites per project phase (`sites.project_phase`) with the sites on air (approved On-Air task), the progress and the derived target, plus `monthly_on_air_auto`, the monthly On-Air target derived from the scope (sites not yet on air over the months left to the latest planned date of the On-Air task). Every figure is computed from the sites; nothing is typed. Needs the dashboard view; no amounts. `GET` and `PUT /settings/dashboard-target-policy` (`DashboardTargetPolicy`): the manual override of the typed dashboard targets, off by default, turned on only with a reason, a step-up and If-Match, audited `dashboard_target_policy_update`; while off the typed numbers are kept but not used and the targets are derived from the scope (`phase_scope.monthly_on_air_auto.source` says which). The `on_air_vs_target` figure uses the target in force.
@@ -538,6 +544,7 @@ info:
     - 0.15.1367 (2026-12-01): the warehouse item has an optional expiry date, and the expiry radar reads it (FINAL-T4, decision 4 item 4; migration 1367, mirror `db/sql/1367_warehouse_item_expiry.sql`; spec `docs/plans/specs/final-t4-expiry-and-auto-snag.md`). Additive. `WarehouseItemFields` and the item answer gain `expiry_date` (date or null; `POST` and `PATCH /warehouse/items`). The setting `expiry.radar` gains the entry `warehouse` (field `expiry_date`, 30, 14 and 7 days). No path, permission or table change.
     - 0.15.1414 (2026-12-01): FINAL-H4, the materials flow per item. Additive, no migration. `GET /warehouse/materials-flow` (BOQ, ordered, received, issued, returned, installed and the differences; derived, read only, null without the Warehouse register). Shown as the Flow tab of the Warehouse screen.
     - 0.15.1450 (2026-12-01): the expiry radar entries carry three optional per-source options, `enabled`, `recipients` (matrix, responsible or both) and `repeat_days` (0 = off), on `GET` and `PUT /settings/expiry-radar` (REN-1 step 1; migration 1450, mirror `db/sql/1450_expiry_radar_sources.sql`). A reminder goes only to people who already have access to the record, else the Matrix holders, else the System Admins. Five new sources are added off. A register may have more than one date field (the same register key in several rows, each field once) and `overdue_days` adds an optional notice after the date. Additive.
+    - 0.15.4089 (2026-12-03): the settings-guard trigger triplet restored for the M-series meetings door (G-18; migration 4089, mirror `db/sql/4089_settings_guard_meetings.sql`; spec `docs/plans/specs/settings-guard-m-series.md`). `meetings.features` (2120) now carries the `settings_guarded_keys` INSERT/UPDATE/DELETE triggers that `messaging.features` (2100) and `channels.features` (2110) already had, so the row changes only through its audited door `admin_set_meetings_features`. No API shape, key, value, function or grant change.
     - 0.15.1380 (2026-11-30): the rate limiter keeps its windows in PostgreSQL instead of the API process (S-4, migration 1380, mirror `db/sql/1380_rate_limit_store.sql`). No route, schema or response shape changes. The table `rate_limit_events` (key, kind, at_ms) holds the counted attempts and failed sign-ins; limit values stay in Settings > Security > Limits. If the database cannot be read, the limited routes answer a server error instead of running without a limit.
 
     - 0.15.4967 (2026-12-01): test-only diagnostic of the dashboard export time (no migration, no path, no schema change). Additive and informational; the label is a history entry only.
@@ -574,6 +581,8 @@ tags:
     description: "Weekly timesheets (ENG-12, 0.15.1452). Off until Settings > Screens > Time tracking is switched on."
   - name: messages
     description: "Threads between an employee and their direct manager; a System Admin may write to anyone (ADR 0013)."
+  - name: meetings
+    description: "0.15.2120 (M3): meetings in Connect, behind meetings.features (off by default)."
   - name: announcements
     description: "Announcements to everyone or to chosen users, groups, roles and departments, answered agree or disagree (ADR 0013)."
   - name: search
@@ -1907,6 +1916,32 @@ paths:
               schema: { $ref: '#/components/schemas/MessageThread' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [messages]
+      operationId: renameChannel
+      summary: Rename a channel
+      description: '0.15.2110. Channels only. The creator or a holder of `channels.admin`, while `allow_rename`. Audited.'
+      x-db-path: msg_channel_rename
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [subject]
+              properties:
+                subject: { type: string, minLength: 1, maxLength: 200 }
+      responses:
+        '200':
+          description: The renamed channel.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageThread' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /messages/threads/{thread_id}/replies:
     parameters:
       - { name: thread_id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -1994,7 +2029,172 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
 
-  # ------------------------------------------------------------------ open messaging "Connect" (0.15.8056, M1)
+  # ------------------------------------------------------------------ channels in Connect (0.15.2110, M2)
+  /messages/channels:
+    post:
+      tags: [messages]
+      operationId: startMessageChannel
+      summary: Start a channel with at least two other people
+      description: '0.15.2110. Me plus `member_ids` (active users, at least 2, at most `max_members` minus me); every member gets a `message_received` notification. 403 while channels are off; 422 for a duplicate, an inactive user or too few or too many members.'
+      x-db-path: msg_start_channel
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [member_ids, subject, body]
+              properties:
+                member_ids: { type: array, minItems: 2, maxItems: 500, items: { type: string, format: uuid } }
+                subject: { type: string, minLength: 1, maxLength: 200 }
+                body: { type: string, minLength: 1, maxLength: 5000 }
+                attachment_ids: { type: array, maxItems: 10, items: { type: string, format: uuid } }
+                links: { type: array, maxItems: 10, items: { $ref: '#/components/schemas/MessageLinkInput' } }
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageThread' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /messages/channels/features:
+    get:
+      tags: [messages]
+      operationId: getChannelsFeatures
+      summary: The channels switch and its options
+      description: '0.15.2110. Any signed-in user reads it.'
+      x-db-path: channels_features
+      responses:
+        '200':
+          description: The options in force.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChannelFeatures' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /messages/threads/{thread_id}/members:
+    parameters:
+      - { name: thread_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [messages]
+      operationId: addChannelMember
+      summary: Add a member to a channel
+      description: '0.15.2110. The creator or a holder of `channels.admin`; when `member_add` = any_member, every member. A member who left earlier rejoins (the history stays). Up to `max_members`.'
+      x-db-path: msg_channel_add
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [user_id]
+              properties:
+                user_id: { type: string, format: uuid }
+      responses:
+        '201':
+          description: The channel with the member added.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageThread' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /messages/threads/{thread_id}/members/{user_id}:
+    parameters:
+      - { name: thread_id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: user_id, in: path, required: true, schema: { type: string, format: uuid } }
+    delete:
+      tags: [messages]
+      operationId: removeChannelMember
+      summary: Remove a member from a channel
+      description: '0.15.2110. The creator or a holder of `channels.admin` only; the creator cannot be removed. The member loses access to the channel at once. Audited.'
+      x-db-path: msg_channel_remove
+      responses:
+        '200':
+          description: The channel with the member removed.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageThread' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /messages/threads/{thread_id}/leave:
+    parameters:
+      - { name: thread_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [messages]
+      operationId: leaveChannel
+      summary: Leave a channel myself
+      description: '0.15.2110. Access ends at once; a re-add restores the history.'
+      x-db-path: msg_leave_thread
+      responses:
+        '204': { description: 'Left.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /messages/threads/{thread_id}/archive:
+    parameters:
+      - { name: thread_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [messages]
+      operationId: archiveChannel
+      summary: Archive or restore a channel
+      description: '0.15.2110. The creator or a holder of `channels.admin`, while `allow_archive`. An archived channel is read only. Audited.'
+      x-db-path: msg_channel_archive
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [archived]
+              properties:
+                archived: { type: boolean }
+      responses:
+        '200':
+          description: The channel with the new archived state.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageThread' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /messages/threads/{thread_id}/prefs:
+    parameters:
+      - { name: thread_id, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      tags: [messages]
+      operationId: setThreadPrefs
+      summary: Mute a thread for me (optionally until a time)
+      description: '0.15.2110. My own row in `message_thread_prefs`; muted members are skipped by reply notifications.'
+      x-db-path: msg_set_thread_pref
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [muted]
+              properties:
+                muted: { type: boolean }
+                muted_until: { type: [string, 'null'], format: date-time }
+      responses:
+        '200':
+          description: The thread with my new preference.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageThread' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  # ------------------------------------------------------------------ open messaging "Connect" (0.15.2100, M1)
   /messages/features:
     get:
       tags: [messages]
@@ -2190,7 +2390,446 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
 
-  # ------------------------------------------------------------------ announcements (0.4.0)
+    # ------------------------------------------------------------------ meetings (0.15.2120, M3)
+  /meetings:
+    get:
+      tags: [meetings]
+      operationId: listMeetings
+      summary: My meetings, most recent start first
+      description: '0.15.2120. Meetings I organize or attend. `past=true` lists ended meetings; `site_id` narrows the list to one site; the read stays inside the meetings of the caller (the RLS scope is unchanged).'
+      parameters:
+        - { name: past, in: query, schema: { type: boolean } }
+        - { name: site_id, in: query, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Meetings.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageEnvelope'
+                  - type: object
+                    properties:
+                      items: { type: array, items: { $ref: '#/components/schemas/MeetingSummary' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [meetings]
+      operationId: createMeeting
+      summary: Create a meeting and invite the participants
+      description: '0.15.2120. Me plus at least one other active invitee; I am the organizer and answer yes. Every invitee is notified `meeting_invite`. 403 while meetings are off; 422 for an inactive invitee or a non-https join link.'
+      x-db-path: meeting_create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [title, starts_at, ends_at, participants]
+              properties:
+                title: { type: string, minLength: 1, maxLength: 200 }
+                body: { type: string, maxLength: 5000 }
+                site_id: { type: [string, 'null'], format: uuid, description: 'Meetings may be linked to a site; the minutes and the join stay with it.' }
+                starts_at: { type: string, format: date-time }
+                ends_at: { type: string, format: date-time }
+                provider: { type: string, enum: [none, zoom, google_meet, teams, other] }
+                join_url: { type: [string, 'null'], format: uri, maxLength: 500, description: 'https only; while `allow_join_links`.' }
+                location: { type: [string, 'null'], maxLength: 200 }
+                participants:
+                  type: array
+                  minItems: 1
+                  maxItems: 200
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [user_id]
+                    properties:
+                      user_id: { type: string, format: uuid }
+                      role: { type: string, enum: [required, optional], description: 'Default required.' }
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Meeting' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /meetings/features:
+    get:
+      tags: [meetings]
+      operationId: getMeetingsFeatures
+      summary: The meetings switch and its options
+      description: '0.15.2120. Any signed-in user reads it.'
+      x-db-path: meetings_features
+      responses:
+        '200':
+          description: The options in force.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MeetingFeatures' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /meetings/presence:
+    get:
+      tags: [meetings]
+      operationId: getPresenceOf
+      summary: The availability status of the given users
+      description: '0.15.2120 (the M7 picker). Any signed-in user reads it for pickers; an expired until reads as available. Declared before `/meetings/{meeting_id}` so it is not read as a meeting id.'
+      x-db-path: presence_of
+      parameters:
+        - { name: users, in: query, required: true, schema: { type: string }, description: 'Comma-separated user ids, at most 200.' }
+      responses:
+        '200':
+          description: Status by user id.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: { $ref: '#/components/schemas/PresenceEntry' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /meetings/site/{site_id}/minutes:
+    get:
+      tags: [meetings]
+      operationId: listSiteMinutes
+      summary: The meetings of a site for any site viewer
+      description: '0.15.2121 (owner decision 2026-12-03). Any caller whose session regions cover the site''s region reads the headers of every meeting of the site (`mine` flags the caller''s own); a caller without the site gets 404. Declared before `/meetings/{meeting_id}` so `site` is not read as a meeting id. One audit row (`meeting_minutes_site_list`) per read.'
+      x-db-path: meeting_site_minutes_list
+      parameters:
+        - { name: site_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The meetings of the site, most recent start first.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/SiteMeetingSummary' } }
+                required: [items]
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /meetings/{meeting_id}:
+    parameters:
+      - { name: meeting_id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [meetings]
+      operationId: getMeeting
+      summary: One meeting with participants, minutes and decisions
+      description: '0.15.2120. Participants and the organizer; 404 for anyone else (RLS).'
+      responses:
+        '200':
+          description: The meeting.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Meeting' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [meetings]
+      operationId: updateMeeting
+      summary: Change a meeting
+      description: '0.15.2120. The organizer, If-Match. Invitees are re-notified with the updated details. A cancelled meeting stays cancelled.'
+      x-db-path: meeting_update
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [title, starts_at, ends_at]
+              properties:
+                title: { type: string, minLength: 1, maxLength: 200 }
+                body: { type: string, maxLength: 5000 }
+                site_id: { type: [string, 'null'], format: uuid, description: 'Meetings may be linked to a site; the minutes and the join stay with it.' }
+                starts_at: { type: string, format: date-time }
+                ends_at: { type: string, format: date-time }
+                provider: { type: string, enum: [none, zoom, google_meet, teams, other] }
+                join_url: { type: [string, 'null'], format: uri, maxLength: 500, description: 'https only; while `allow_join_links`.' }
+                location: { type: [string, 'null'], maxLength: 200 }
+      responses:
+        '200':
+          description: The meeting after the change.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Meeting' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /meetings/{meeting_id}/site-view:
+    get:
+      tags: [meetings]
+      operationId: getSiteMeetingView
+      summary: One meeting of a site with its minutes, for any site viewer
+      description: '0.15.2121 (owner decision 2026-12-03). The site-level read of the minutes: the meeting header and the minutes, no participants or decisions (those stay participant-only). One audit row (`meeting_minutes_site_read`) per read.'
+      x-db-path: meeting_site_minutes_read
+      parameters:
+        - { name: meeting_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The meeting header and its minutes.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteMeetingView' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /meetings/{meeting_id}/cancel:
+    parameters:
+      - { name: meeting_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [meetings]
+      operationId: cancelMeeting
+      summary: Cancel a meeting
+      description: '0.15.2120. The organizer. Invitees are notified `meeting_invite` with the cancellation.'
+      x-db-path: meeting_cancel
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                reason: { type: string, maxLength: 500 }
+      responses:
+        '200':
+          description: The cancelled meeting.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Meeting' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /meetings/{meeting_id}/respond:
+    parameters:
+      - { name: meeting_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [meetings]
+      operationId: respondMeeting
+      summary: Answer an invitation (RSVP)
+      description: '0.15.2120. A participant answers yes, no or maybe (`maybe` while `allow_maybe`). The organizer is notified `meeting_rsvp`.'
+      x-db-path: meeting_respond
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [rsvp]
+              properties:
+                rsvp: { type: string, enum: [yes, no, maybe] }
+      responses:
+        '200':
+          description: The meeting with my answer.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Meeting' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /meetings/{meeting_id}/minutes:
+    parameters:
+      - { name: meeting_id, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      tags: [meetings]
+      operationId: setMeetingMinutes
+      summary: Write the minutes
+      description: '0.15.2120. The organizer, or every participant while `minutes_edit` = participants; If-Match. `minutes_by` and `minutes_at` record the last writer.'
+      x-db-path: meeting_minutes_set
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [minutes]
+              properties:
+                minutes: { type: string, maxLength: 20000 }
+      responses:
+        '200':
+          description: The meeting with the minutes.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Meeting' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+  /meetings/{meeting_id}/decisions:
+    parameters:
+      - { name: meeting_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [meetings]
+      operationId: addMeetingDecision
+      summary: Record a decision of the meeting
+      description: '0.15.2120. A participant records a decision; it can then be linked to an existing task.'
+      x-db-path: meeting_decision_add
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [body]
+              properties:
+                body: { type: string, minLength: 1, maxLength: 500 }
+      responses:
+        '201':
+          description: The meeting with the decision.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Meeting' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /meetings/decisions/{decision_id}/task:
+    parameters:
+      - { name: decision_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [meetings]
+      operationId: linkMeetingDecisionTask
+      summary: Link a decision to an existing task
+      description: '0.15.2120. A participant links the decision to a task they can see, on the same site when the meeting has one. The system has no ad-hoc task creation.'
+      x-db-path: meeting_decision_link_task
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [task_id]
+              properties:
+                task_id: { type: string, format: uuid }
+      responses:
+        '204': { description: Linked. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /me/presence:
+    put:
+      tags: [meetings]
+      operationId: setMyPresence
+      summary: Set my availability status
+      description: '0.15.2120 (the M7 picker). Available, busy, away or dnd, an optional message and an optional until; DND acts as quiet hours (wired in M7).'
+      x-db-path: presence_set
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [status]
+              properties:
+                status: { type: string, enum: [available, busy, away, dnd] }
+                message: { type: [string, 'null'], maxLength: 140 }
+                until: { type: [string, 'null'], format: date-time }
+      responses:
+        '204': { description: Set. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+# ------------------------------------------------------------------ announcements (0.4.0)
+  /settings/channels-features:
+    get:
+      tags: [settings]
+      operationId: getChannelsFeaturesSettings
+      summary: The channels switches (Settings > Connect > Channels)
+      description: '0.15.2110. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.'
+      x-db-path: channels_features_state
+      responses:
+        '200':
+          description: The channels switches in force, with version.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChannelFeaturesState' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      tags: [settings]
+      operationId: setChannelsFeaturesSettings
+      summary: Change the channels switches
+      description: '0.15.2110. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `channels_features_update`. The PUT merges the sent keys into the shape in force.'
+      x-db-path: admin_set_channels_features
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason, value]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 500 }
+                value: { $ref: '#/components/schemas/ChannelFeatures' }
+      responses:
+        '200':
+          description: The channels switches in force after the change.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChannelFeaturesState' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/meetings-features:
+    get:
+      tags: [settings]
+      operationId: getMeetingsFeaturesSettings
+      summary: The meetings switches (Settings > Connect > Meetings)
+      description: '0.15.2120. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.'
+      x-db-path: meetings_features_state
+      responses:
+        '200':
+          description: The meetings switches in force, with version.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MeetingFeaturesState' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      tags: [settings]
+      operationId: setMeetingsFeaturesSettings
+      summary: Change the meetings switches
+      description: '0.15.2120. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `meetings_features_update`. The PUT merges the sent keys into the shape in force.'
+      x-db-path: admin_set_meetings_features
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason, value]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 500 }
+                value: { $ref: '#/components/schemas/MeetingFeatures' }
+      responses:
+        '200':
+          description: The meetings switches in force after the change.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MeetingFeaturesState' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /announcements:
     get:
       tags: [announcements]
@@ -15591,6 +16230,96 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/meeting-carry-over:
+    get:
+      tags: [settings]
+      operationId: getMeetingCarryOver
+      summary: The switch for carrying open meeting actions (0.15.6021)
+      description: |
+        0.15.6021. The setting `meetings.carry_over`: `enabled` (default false). `version` is 0 until the first save and moves on every save (the ETag). Reads need `admin.settings` view.
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MeetingCarryOver'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setMeetingCarryOver
+      summary: Switch the carry-over of open meeting actions on or off (reason, If-Match, audited)
+      description: |
+        0.15.6021. System Admin, or a delegation of `admin.settings` edit for all regions. One audit row `meeting_carry_over_update` with before and after values and the reason.
+      x-db-path: admin_save_meeting_carry_over
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - type: object
+                required: [enabled]
+                additionalProperties: false
+                properties:
+                  enabled: {type: boolean}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MeetingCarryOver'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /registers/meetings/records/{record_id}/carry-state:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    get:
+      tags: [registers]
+      operationId: getMeetingCarryState
+      summary: What carrying open actions would do for this meeting (0.15.6021)
+      description: |
+        0.15.6021. The previous meeting of the same title and region, how many of its open actions are still to carry and how many are carried, and where the actions of this meeting were carried to. `can_carry` is true only when the switch is on, the meeting is in entry, the caller may edit it and there is something to carry.
+      responses:
+        '200':
+          description: The state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MeetingCarryState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /registers/meetings/records/{record_id}/carry-actions:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    post:
+      tags: [registers]
+      operationId: carryMeetingActions
+      summary: Copy the open actions of the previous meeting into this one (0.15.6021)
+      description: |
+        0.15.6021. Works only while the switch is on (409 `invalid_transition` otherwise) and the meeting is in entry. Saves through the register's own edit, so a normal edit's rights, region, lock and field rules apply (403, 409, 422 as for an edit). A row already carried is not copied again. 403 `action_forbidden` while the database EXECUTE of `meeting_carry_actions` is not given.
+      x-db-path: meeting_carry_actions
+      responses:
+        '200':
+          description: Carried.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MeetingCarryResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/file-limits:
     get:
       tags: [settings]
@@ -22331,7 +23060,7 @@ paths:
               - type: object
                 required: [wl_vendor]
                 properties:
-                  wl_vendor: {type: [string, 'null'], enum: [Cambium, Intracom, null]}
+                  wl_vendor: {type: [string, 'null'], maxLength: 60}
       responses:
         '200':
           description: Saved.
@@ -33276,6 +34005,150 @@ components:
             updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
             version: { type: integer }
             can_edit: { type: boolean }
+    ChannelFeatures:
+      type: object
+      description: '0.15.2110 (M2). The guarded setting `channels.features` (Settings > Connect > Channels). Off by default: while off, no channel can be created or changed and existing channels stay replyable until archived.'
+      properties:
+        enabled: { type: boolean }
+        max_members: { type: integer, minimum: 3, maximum: 500, description: 'Including the creator.' }
+        member_add: { type: string, enum: [creator_admin, any_member], description: 'Who may add members: only the creator and `channels.admin` holders, or every member.' }
+        allow_rename: { type: boolean }
+        allow_archive: { type: boolean }
+    ChannelFeaturesState:
+      allOf:
+        - $ref: '#/components/schemas/ChannelFeatures'
+        - type: object
+          properties:
+            updated_at: { type: [string, 'null'], format: date-time }
+            updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+            version: { type: integer }
+            can_edit: { type: boolean }
+    MeetingFeatures:
+      type: object
+      description: '0.15.2120 (M3). The guarded setting `meetings.features` (Settings > Connect > Meetings). Off by default: while off, no meeting can be created or changed.'
+      properties:
+        enabled: { type: boolean }
+        allow_join_links: { type: boolean, description: 'Join links (Zoom, Google Meet, Teams or other) on meetings.' }
+        allow_maybe: { type: boolean, description: 'The maybe RSVP answer.' }
+        minutes_edit: { type: string, enum: [organizer, participants], description: 'Who may edit the minutes.' }
+    MeetingFeaturesState:
+      allOf:
+        - $ref: '#/components/schemas/MeetingFeatures'
+        - type: object
+          properties:
+            updated_at: { type: [string, 'null'], format: date-time }
+            updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+            version: { type: integer }
+            can_edit: { type: boolean }
+    MeetingParticipant:
+      type: object
+      required: [user, role, rsvp, responded_at]
+      properties:
+        user: { $ref: '#/components/schemas/UserRef' }
+        role: { type: string, enum: [organizer, required, optional] }
+        rsvp: { type: string, enum: [pending, yes, no, maybe] }
+        responded_at: { type: [string, 'null'], format: date-time }
+    MeetingDecision:
+      type: object
+      required: [id, position, body, task_id, created_by, created_at, linked_by, linked_at]
+      properties:
+        id: { type: string, format: uuid }
+        position: { type: integer }
+        body: { type: string, maxLength: 500 }
+        task_id: { type: [string, 'null'], format: uuid, description: 'An existing task this decision was linked to (the system has no ad-hoc task creation).' }
+        created_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        created_at: { type: string, format: date-time }
+        linked_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        linked_at: { type: [string, 'null'], format: date-time }
+    MeetingSummary:
+      type: object
+      required: [id, title, site_code, starts_at, ends_at, status, provider, has_join, organizer, mine_role, mine_rsvp, counts, has_minutes, version]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string, maxLength: 200 }
+        site_code: { type: [string, 'null'] }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+        status: { type: string, enum: [scheduled, cancelled] }
+        provider: { type: string, enum: [none, zoom, google_meet, teams, other] }
+        has_join: { type: boolean }
+        organizer: { $ref: '#/components/schemas/UserRef' }
+        mine_role: { type: string, enum: [organizer, required, optional, none] }
+        mine_rsvp: { type: string, enum: [pending, yes, no, maybe, none] }
+        counts:
+          type: object
+          required: [yes, no, maybe, pending]
+          properties:
+            yes: { type: integer }
+            no: { type: integer }
+            maybe: { type: integer }
+            pending: { type: integer }
+        has_minutes: { type: boolean }
+        version: { type: integer }
+    SiteMeetingSummary:
+      type: object
+      description: '0.15.2121: one row of the site-level meetings list. `mine` = the caller organizes or attends it.'
+      required: [id, title, starts_at, ends_at, status, has_minutes, minutes_at, mine]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string, maxLength: 200 }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+        status: { type: string, enum: [scheduled, cancelled] }
+        has_minutes: { type: boolean }
+        minutes_at: { type: [string, 'null'], format: date-time }
+        mine: { type: boolean }
+    SiteMeetingView:
+      type: object
+      description: '0.15.2121: the site-level minutes read - the meeting header and the minutes, no participants or decisions.'
+      required: [id, title, body, site_id, starts_at, ends_at, status, minutes, minutes_at, minutes_by]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string, maxLength: 200 }
+        body: { type: string }
+        site_id: { type: [string, 'null'], format: uuid }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+        status: { type: string, enum: [scheduled, cancelled] }
+        minutes: { type: [string, 'null'] }
+        minutes_at: { type: [string, 'null'], format: date-time }
+        minutes_by:
+          type: [object, 'null']
+          properties:
+            id: { type: string, format: uuid }
+            name: { type: string }
+    Meeting:
+      type: object
+      required: [id, title, body, site_id, site_code, starts_at, ends_at, provider, join_url, location, status, version, organizer, mine_role, mine_rsvp, participants, minutes, minutes_at, minutes_by, decisions, cancelled_at]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string, maxLength: 200 }
+        body: { type: string, maxLength: 5000 }
+        site_id: { type: [string, 'null'], format: uuid }
+        site_code: { type: [string, 'null'] }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+        provider: { type: string, enum: [none, zoom, google_meet, teams, other] }
+        join_url: { type: [string, 'null'], format: uri, description: 'https only; while `allow_join_links`.' }
+        location: { type: [string, 'null'], maxLength: 200 }
+        status: { type: string, enum: [scheduled, cancelled] }
+        version: { type: integer }
+        organizer: { $ref: '#/components/schemas/UserRef' }
+        mine_role: { type: string, enum: [organizer, required, optional, none] }
+        mine_rsvp: { type: string, enum: [pending, yes, no, maybe, none] }
+        participants: { type: array, items: { $ref: '#/components/schemas/MeetingParticipant' } }
+        minutes: { type: [string, 'null'], maxLength: 20000 }
+        minutes_at: { type: [string, 'null'], format: date-time }
+        minutes_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        decisions: { type: array, items: { $ref: '#/components/schemas/MeetingDecision' } }
+        cancelled_at: { type: [string, 'null'], format: date-time }
+    PresenceEntry:
+      type: object
+      required: [status, message]
+      description: '0.15.2120 (M3; the M7 picker). One availability status. An expired `until` reads as available.'
+      properties:
+        status: { type: string, enum: [available, busy, away, dnd] }
+        message: { type: [string, 'null'], maxLength: 140 }
     MessageSearchHit:
       type: object
       required: [message_id, thread_id, subject, snippet, created_at, author]
@@ -36943,6 +37816,13 @@ components:
         supersedes_id: { type: [string, 'null'], format: uuid }
         is_current: { type: boolean, description: 'The approved version that is in force.' }
         historical_direct_approved: { type: boolean, description: '0.15.11: approved directly by the historical Master import (a register sheet of the file, `historical_load.approve_directly`), an admin override with no L2 step. Shown as the "Admin override" badge; cleared if the record leaves the approved state.' }
+        recurrence_of:
+          type: object
+          description: '0.15.6021. The previous occurrence of a recurring record (the record the schedule job opened this one after). Absent when empty or not visible to the caller.'
+          required: [id, state]
+          properties:
+            id: { type: string, format: uuid }
+            state: { type: string }
         task:
           type: object
           description: 'Q43: the task this record is the source of (set at the first submission). Review and approval then follow the task''s Matrix row, and the final approval fills the task''s date and approves it.'
@@ -38664,6 +39544,48 @@ components:
             type: array
             items: {type: string}
           enabled: {type: boolean}
+    MeetingCarryOver:
+      type: object
+      required: [enabled, version, updated_at, updated_by]
+      properties:
+        enabled: {type: boolean}
+        version: {type: integer, minimum: 0}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
+    MeetingCarryState:
+      type: object
+      required: [enabled, can_carry, previous, open_count, carried_count, carried_to]
+      properties:
+        enabled: {type: boolean}
+        can_carry: {type: boolean}
+        previous:
+          oneOf:
+          - type: object
+            required: [id, title, meeting_date]
+            properties:
+              id: {type: string, format: uuid}
+              title: {type: [string, 'null']}
+              meeting_date: {type: [string, 'null'], format: date}
+          - {type: 'null'}
+        open_count: {type: integer, minimum: 0}
+        carried_count: {type: integer, minimum: 0}
+        carried_to:
+          type: array
+          items:
+            type: object
+            required: [row, record_id, title, meeting_date]
+            properties:
+              row: {type: integer, minimum: 1}
+              record_id: {type: string, format: uuid}
+              title: {type: [string, 'null']}
+              meeting_date: {type: [string, 'null'], format: date}
+    MeetingCarryResult:
+      type: object
+      required: [carried, skipped, previous_entity_id]
+      properties:
+        carried: {type: integer, minimum: 0}
+        skipped: {type: integer, minimum: 0}
+        previous_entity_id: {type: [string, 'null'], format: uuid}
     FileLimitsInput:
       type: object
       required: [company_file_max_mb, media_export_max_items, presence_minutes, finance_scan_max_rows]
@@ -40737,7 +41659,7 @@ components:
       description: 'How the units of a site are counted (D58). Null = by the need unit name.'
       properties:
         per: { type: string, enum: [te_site, rf_sector, mw_half_link], description: 'te_site = 1 per TE site; rf_sector = the Sectors of the approved RF & Design record; mw_half_link = 1 when the MW Far-end of the site is set, plus the sites whose Far-end is this site.' }
-        wl_vendor: { type: string, enum: [Cambium, Intracom], description: 'rf_sector only: the WL vendor of the region must be this one (0 otherwise; unknown while the region has no vendor).' }
+        wl_vendor: { type: string, maxLength: 60, description: 'rf_sector only: the WL vendor of the region must be this one (0 otherwise; unknown while the region has no vendor).' }
         group: { type: string, pattern: '^[A-Z0-9][A-Z0-9_-]{0,39}$', description: 'Items of one group are alternatives (for example the three router models); default the item code.' }
     NeedAppliesWhen:
       type: [object, 'null']
@@ -40941,7 +41863,7 @@ components:
       properties:
         region_id: { $ref: '#/components/schemas/RegionId' }
         region_name: { type: string }
-        wl_vendor: { type: [string, 'null'], enum: [Cambium, Intracom, null] }
+        wl_vendor: { type: [string, 'null'], maxLength: 60 }
         version: { type: integer, description: '0 = never set.' }
     WarehouseConfigGaps:
       type: object
@@ -42070,7 +42992,7 @@ components:
     # ---------------------------------------------------------- notifications and logs
     NotificationKind:
       type: string
-      enum: [task_assigned, task_returned, task_approved, approval_due, reassigned, absence_alert, idle_task_alert, no_holder, holiday_tentative, delegation, mfa_exemption, template_updated, import_batch, system, mention, followed_change, task_rejected, no_eligible_holder, register_assigned, register_rejected, gate_closed_again, sla_negative_duration, email_change_requested, email_change_decided, security_alert, snag_raised, snag_review, snag_rejected, snag_closed, levels_converted, permit_transferred, phone_change_requested, phone_change_decided, security_notice, site_region_moved, assignment_request, data_reset_request, triage_decision, alert_rule, message_received]
+      enum: [task_assigned, task_returned, task_approved, approval_due, reassigned, absence_alert, idle_task_alert, no_holder, holiday_tentative, delegation, mfa_exemption, template_updated, import_batch, system, mention, followed_change, task_rejected, no_eligible_holder, register_assigned, register_rejected, gate_closed_again, sla_negative_duration, email_change_requested, email_change_decided, security_alert, snag_raised, snag_review, snag_rejected, snag_closed, levels_converted, permit_transferred, phone_change_requested, phone_change_decided, security_notice, site_region_moved, assignment_request, data_reset_request, triage_decision, alert_rule, message_received, meeting_invite, meeting_rsvp]
     Notification:
       type: object
       required: [id, kind, title, created_at, read_at]

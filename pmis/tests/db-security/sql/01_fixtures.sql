@@ -1,4 +1,4 @@
--- Synthetic baseline for the security suite (run as the superuser, a member of pmis_migrator, in the scratch database).
+-- Synthetic baseline for the security suite (run as the superuser, a member of sham_migrator, in the scratch database).
 -- Every name, e-mail (example.test), phone (+218910000001 ...) and employee ID here is fictional.
 -- Direct inserts use the seeding role (0003). Everything else goes through the real functions as the System Admin
 -- (bootstrap, idm_*, msg_*, ann_*), so the baseline is produced by the paths the application uses.
@@ -46,7 +46,7 @@ INSERT INTO local_credentials (user_id, password_hash, must_change, enabled)
 SELECT id, (SELECT value FROM secsuite_ids WHERE name = 'HASH'), false, true
 FROM users WHERE id <> '00000000-0000-4000-8000-00000000a001';
 
--- The installer path. Only a member of pmis_migrator may call it (the function checks session_user).
+-- The installer path. Only a member of sham_migrator may call it (the function checks session_user).
 SELECT idm_bootstrap_admin('admin.sec@example.test', 'Sec Admin (synthetic)', '0001', '+218910000001',
   (SELECT value FROM secsuite_ids WHERE name = 'HASH'));
 
@@ -100,6 +100,21 @@ INSERT INTO secsuite_ids SELECT 'T_ALICE_BOB',
   msg_start('00000000-0000-4000-8000-00000000a003', 'Synthetic thread', 'Synthetic opening message')::text;
 SET app.user_id = '00000000-0000-4000-8000-00000000a003';
 SELECT msg_reply((SELECT value::uuid FROM secsuite_ids WHERE name = 'T_ALICE_BOB'), 'Synthetic reply');
+
+-- Meetings (2120): the module is switched on for the fixture, Alice meets Bob, Carol is not part of it.
+UPDATE settings SET value = '{"enabled": true, "allow_join_links": true, "allow_maybe": true, "minutes_edit": "organizer"}'::jsonb, updated_at = now() WHERE key = 'meetings.features';
+SET app.user_id = '00000000-0000-4000-8000-00000000a002';
+INSERT INTO secsuite_ids SELECT 'MTG_ALICE',
+  meeting_create('Synthetic meeting', 'Synthetic agenda', NULL, now() + interval '1 day', now() + interval '1 day 1 hour',
+    'zoom', 'https://zoom.example.test/j/1', NULL, jsonb_build_array(jsonb_build_object('user_id', '00000000-0000-4000-8000-00000000a003')))::text;
+SELECT meeting_decision_add((SELECT value::uuid FROM secsuite_ids WHERE name = 'MTG_ALICE'), 'Synthetic decision');
+
+-- 2121: a second meeting of Alice and Bob, linked to the region-1 site and with minutes, for the site-level read cases.
+INSERT INTO secsuite_ids SELECT 'MTG_SITE',
+  meeting_create('Synthetic site meeting', 'Synthetic agenda', (SELECT value::uuid FROM secsuite_ids WHERE name = 'SITE_TRI'),
+    now() + interval '1 day', now() + interval '1 day 1 hour',
+    'none', NULL, NULL, jsonb_build_array(jsonb_build_object('user_id', '00000000-0000-4000-8000-00000000a003')))::text;
+SELECT meeting_minutes_set((SELECT value::uuid FROM secsuite_ids WHERE name = 'MTG_SITE'), 'Synthetic site minutes', NULL);
 
 -- Announcements: A goes to Alice and Carol, B to Carol only, C to Alice and Carol (nobody has answered C).
 SET app.user_id = '00000000-0000-4000-8000-00000000a001';
