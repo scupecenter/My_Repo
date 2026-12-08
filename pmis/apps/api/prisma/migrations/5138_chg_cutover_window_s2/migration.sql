@@ -48,6 +48,10 @@ BEGIN
     CREATE FUNCTION sla_task_close(p_task uuid) RETURNS void
     LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $f$
     BEGIN
+      -- grant-gate: a signed-in actor, or a signed job context (background closes); nothing else.
+      IF public.app_actor() IS NULL AND (public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS NULL) THEN
+        RAISE EXCEPTION 'sla_task_close: sign in or job context required' USING ERRCODE = 'insufficient_privilege';
+      END IF;
       PERFORM public.sla_task_close_pre_5138(p_task);
       PERFORM public.sla_s2_from_change(p_task);
     END $f$;
