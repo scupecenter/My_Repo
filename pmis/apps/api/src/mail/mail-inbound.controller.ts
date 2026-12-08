@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Query, Req } from '@nestjs/common';
+import type { Request } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth, Public } from '../auth/decorators';
 import { MailInboundService } from './mail-inbound.service';
@@ -55,7 +56,7 @@ export class MailInboundReceiveController {
   @Public()
   @Post(':localPart')
   @HttpCode(200)
-  receive(@Param('localPart') localPart: string, @Headers('x-inbound-token') token: string | undefined, @Body() body: unknown) {
-    return this.svc.receive(localPart, token, body);
+  receive(@Req() req: Request, @Param('localPart') localPart: string, @Headers('x-inbound-token') token: string | undefined, @Body() body: unknown) {
+    return this.svc.receive(localPart, token, body, req.ip ?? null);
   }
 }

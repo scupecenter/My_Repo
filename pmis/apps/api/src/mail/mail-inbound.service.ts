@@ -1,9 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
+import { RateLimiter } from '../auth/rate-limiter';
 import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
@@ -11,7 +12,7 @@ import { applyContext } from '../logs/context';
 import { sniff } from '../documents/sniff';
 import { StorageService, newObjectKey } from '../documents/storage.service';
 import { RegistersService } from '../registers/registers.service';
-import { parseSenderAddress } from './sender-address';
+import { dkimAligned, parseSenderAddress } from './sender-address';
 
 const MAX_FILES = 10;
 const MAX_EACH_BYTES = 10 * 1024 * 1024;
@@ -44,6 +45,10 @@ function stripTags(html: string): string {
 }
 
 /** Only the SHA-256 of the token is stored (the token is random, 192 bits, so a bare hash is enough); the token itself is shown once. */
+/** Public receive limits (per minute): one source address, and one inbound address. */
+const RECEIVE_WINDOW_MS = 60_000;
+const RECEIVE_LIMIT_PER_IP = 120;
+const RECEIVE_LIMIT_PER_ADDRESS = 600;
 function tokenHash(token: string): string { return createHash('sha256').update(token, 'utf8').digest('hex'); }
 /** A sender entry is a full address or a whole domain written @example.com. */
 const DOMAIN_ENTRY_RE = /^@[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/;
@@ -84,11 +89,13 @@ const receiveSchema = z.object({
   /** The sender-authentication results the relay saw (pass, fail, neutral, none ...). */
   spf: AUTH_RESULT.optional(),
   dkim: AUTH_RESULT.optional(),
+  /** The domain that signed the mail (the d= of the DKIM signature) as the relay saw it; needed for require_auth. */
+  dkim_domain: z.string().trim().toLowerCase().max(253).optional(),
 }).strict();
 
 interface AddressRow {
   id: string; register_key: string; local_part: string; title_column: string; body_column: string;
-  site_id: string | null; allowed_senders: string[]; token_hash: string; enabled: boolean; require_auth: boolean; review_drafts: boolean; owner_id: string;
+  site_id: string | null; allowed_senders: string[]; enabled: boolean; require_auth: boolean; review_drafts: boolean; owner_id: string;
 }
 
 /** The text of a mail: the plain part, or the html part with its tags removed. */
@@ -106,6 +113,7 @@ export class MailInboundService {
     private readonly access: AccessService,
     private readonly registers: RegistersService,
     private readonly storage: StorageService,
+    private readonly limiter: RateLimiter,
   ) {}
 
   /** GET /settings/integrations/mail-inbound (System Admin). The token is never returned. */
@@ -183,18 +191,28 @@ export class MailInboundService {
     const u = parse(uuidSchema, id);
     let recordId: string | null = b.record_id ?? null;
     if (b.action === 'converted' && !recordId) {
-      const g = await this.db.tx.$queryRaw<{ j: { status: string; body: string; subject: string; register_key: string; title_column: string; body_column: string; site_id: string | null; owner_id: string } }[]>(
+      const g = await this.db.tx.$queryRaw<{ j: { status: string; record_id: string | null; body: string; subject: string; register_key: string; title_column: string; body_column: string; site_id: string | null; owner_id: string } }[]>(
         Prisma.sql`SELECT mail_inbound_draft_get(${u}::uuid) AS j`);
       const d = g[0]!.j;
       if (d.status !== 'pending') throw new ProblemException(409, 'invalid_transition', { detail: 'The draft was already reviewed.' });
-      const owner = { user: { id: d.owner_id } } as unknown as AuthContext;
-      const made = await this.registers.create(owner, d.register_key, {
-        site_id: d.site_id ?? undefined,
-        data: { [d.title_column]: (d.subject || '(no subject)').slice(0, 500), [d.body_column]: d.body.slice(0, 20000) },
-      });
-      const rid = (made as { id?: unknown }).id;
-      if (typeof rid !== 'string') throw new Error('The register did not return the created record.');
+      if (d.record_id) {
+        recordId = d.record_id;  // a conversion already made its record: the review stores that one
+      } else {
+      // SEC-PL-3433: the record is made as the address owner in the owner's own database context (the same shape as the receive path),
+      // not under the reviewer's transaction with a made-up auth, and only while the owner is still an active user.
+      const rid = await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, { userId: d.owner_id, via: 'api', ip: null, userAgent: null, requestId: null });
+        return this.db.runIn(tx, async () => {
+          // The draft row is locked (and marked converting) until this transaction ends with its record, so two reviewers cannot both convert it.
+          await this.db.tx.$queryRaw(Prisma.sql`SELECT mail_inbound_draft_begin(${u}::uuid)`);
+          if (!(await this.ownerActive(d.owner_id))) throw new ProblemException(409, 'invalid_transition', { detail: 'The owner of this address is no longer an active user. Discard the draft, or name a record already made.' });
+          const made = await this.createRecord(d, { subject: d.subject || undefined, text: d.body });
+          await this.db.tx.$queryRaw(Prisma.sql`SELECT mail_inbound_draft_attach(${u}::uuid, ${made}::uuid)`);
+          return made;
+        });
+      }, { maxWait: 10_000, timeout: 30_000 });
       recordId = rid;
+      }
     }
     void auth;
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT mail_inbound_draft_review(${u}::uuid, ${b.action}::text, ${b.note}::text, ${recordId}::uuid) AS j`);
@@ -206,9 +224,14 @@ export class MailInboundService {
    * POST /mail/inbound/:localPart (public: the per-address token is the credential). Never throws a stack: a rejected mail is
    * recorded as rejected/failed and answered, so the relay does not retry a mail that will never be accepted.
    */
-  async receive(localPart: string, token: string | undefined, raw: unknown): Promise<{ status: string; message_id: string; record_id: string | null; attachments: number }> {
-    const addr = await this.lookup(localPart);
-    if (!addr || !addr.enabled || !this.tokenMatches(addr, token)) throw new ProblemException(401, 'unauthorized', { detail: 'Unknown address or token.' });
+  async receive(localPart: string, token: string | undefined, raw: unknown, ip: string | null = null): Promise<{ status: string; message_id: string; record_id: string | null; attachments: number }> {
+    // The path is public and reaches the database, so the limits come first: per source address, then per inbound address (before any lookup).
+    const ipWait = await this.limiter.hit(`mailin:ip:${ip ?? 'unknown'}`, RECEIVE_LIMIT_PER_IP, RECEIVE_WINDOW_MS);
+    if (ipWait) throw problems.rateLimited(ipWait);
+    const addrWait = await this.limiter.hit(`mailin:addr:${localPart.toLowerCase().slice(0, 64)}`, RECEIVE_LIMIT_PER_ADDRESS, RECEIVE_WINDOW_MS);
+    if (addrWait) throw problems.rateLimited(addrWait);
+    const addr = await this.lookup(localPart, token);
+    if (!addr || !addr.enabled) throw new ProblemException(401, 'unauthorized', { detail: 'Unknown address or token.' });
     const b = parse(receiveSchema, raw);
     if (!EMAIL_RE.test(b.from)) throw problems.validation([{ path: '/from', code: 'invalid', message: 'A valid sender address.' }]);
     const messageId = b.message_id ?? `generated-${randomBytes(12).toString('hex')}`;
@@ -225,9 +248,16 @@ export class MailInboundService {
       return await this.db.client.$transaction(async (tx) => {
         await applyContext(tx, { userId: addr.owner_id, via: 'api', ip: null, userAgent: null, requestId: null });
         return this.db.runIn(tx, async () => {
+          // The record is made as the address owner: the owner must still be an active person now, not only when the address was made.
+          if (!(await this.ownerActive(addr.owner_id))) {
+            await this.mark(mid, 'rejected', null, 'The owner of this address is not an active user.');
+            return { status: 'rejected', message_id: messageId, record_id: null, attachments: 0 };
+          }
           if (b.spf !== undefined || b.dkim !== undefined) await this.db.tx.$queryRaw(Prisma.sql`SELECT mail_inbound_set_auth(${mid}::uuid, ${b.spf ?? ''}::text, ${b.dkim ?? ''}::text)`);
-          if (addr.require_auth && !(b.spf === 'pass' && b.dkim === 'pass')) {
-            await this.mark(mid, 'rejected', null, 'Sender authentication (SPF and DKIM) did not pass.');
+          // SEC-PL-3443: a DKIM pass only counts when the domain that signed (d=) is the sender's own domain (or its parent / subdomain).
+          // Without a sender list the only rule is "the From is an active user", which any sender can claim: sender authentication is then always required.
+          if ((addr.require_auth || addr.allowed_senders.length === 0) && !(b.spf === 'pass' && b.dkim === 'pass' && dkimAligned(parseSenderAddress(b.from)?.domain, b.dkim_domain))) {
+            await this.mark(mid, 'rejected', null, 'Sender authentication (SPF and DKIM aligned with the sender domain) did not pass.');
             return { status: 'rejected', message_id: messageId, record_id: null, attachments: 0 };
           }
           if (!(await this.senderAllowed(addr, b.from))) {
@@ -253,20 +283,17 @@ export class MailInboundService {
     }
   }
 
-  private async lookup(localPart: string): Promise<AddressRow | null> {
-    const r = await this.db.tx.$queryRaw<{ j: AddressRow | null }[]>(Prisma.sql`SELECT mail_inbound_lookup(${localPart}::text) AS j`);
+  /** The database compares the token hash and answers only on a match: the hash never reaches the API process. */
+  private async lookup(localPart: string, token: string | undefined): Promise<AddressRow | null> {
+    if (!token) return null;
+    const r = await this.db.tx.$queryRaw<{ j: AddressRow | null }[]>(
+      Prisma.sql`SELECT mail_inbound_lookup(${localPart}::text, ${tokenHash(token)}::text) AS j`);
     return r[0]?.j ?? null;
   }
 
-  private tokenMatches(addr: AddressRow, token: string | undefined): boolean {
-    if (!token) return false;
-    try {
-      const expect = Buffer.from(addr.token_hash, 'hex');
-      const got = Buffer.from(tokenHash(token), 'hex');
-      return expect.length === got.length && timingSafeEqual(expect, got);
-    } catch {
-      return false;
-    }
+  private async ownerActive(ownerId: string): Promise<boolean> {
+    const r = await this.db.tx.$queryRaw<{ ok: boolean }[]>(Prisma.sql`SELECT EXISTS (SELECT 1 FROM public.users WHERE id = ${ownerId}::uuid AND status = 'active' AND deleted_at IS NULL) AS ok`);
+    return r[0]?.ok === true;
   }
 
   /** An allow-list, when set, is the whole rule; without one, only the address of an active user of the system may file records. */
@@ -305,7 +332,7 @@ export class MailInboundService {
    * a full auth for, and the mail flow only needs the created record id (the payment guard only fires for Paid invoices, which a mail
    * carrying only a title and a body can never create).
    */
-  private async createRecord(addr: AddressRow, b: z.infer<typeof receiveSchema>): Promise<string> {
+  private async createRecord(addr: Pick<AddressRow, 'owner_id' | 'register_key' | 'title_column' | 'body_column' | 'site_id'>, b: { subject?: string; text?: string; html?: string }): Promise<string> {
     const body = mailBody(b);
     const auth = { user: { id: addr.owner_id } } as unknown as AuthContext;
     const data = { [addr.title_column]: (b.subject ?? '(no subject)').slice(0, 500), [addr.body_column]: body.slice(0, 20000) };
