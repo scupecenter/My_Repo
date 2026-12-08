@@ -193,7 +193,7 @@ echo "==> Writing $CFG"
   [[ -n $DB_BACKUP_REPO2 ]] && repo_block 2 "$DB_BACKUP_REPO2" 14
   [[ -n $DB_BACKUP_WEEKLY_REPO ]] && repo_block 3 "$DB_BACKUP_WEEKLY_REPO" 8
   [[ -n $DB_BACKUP_MONTHLY_REPO ]] && repo_block 4 "$DB_BACKUP_MONTHLY_REPO" 12
-  render_template "$SHAM_DIR/infra/templates/pgbackrest-stanza.conf.tpl" - STANZA="$STANZA" PG_VER="$PG_VER" PG_CLUSTER="$PG_CLUSTER" PMIS_DB_PORT="$PMIS_DB_PORT"
+  render_template "$SHAM_DIR/infra/templates/pgbackrest-stanza.conf.tpl" - STANZA="$STANZA" PG_VER="$PG_VER" PG_CLUSTER="$PG_CLUSTER" SHAM_DB_PORT="$SHAM_DB_PORT"
 } >"$CFG.new"
 chown root:postgres "$CFG.new"
 chmod 640 "$CFG.new"
