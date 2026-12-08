@@ -7,15 +7,21 @@
 -- Rules live in the setting plan.rules (enabled, basis max|min, cascade), saved through admin_save_plan_rules (System Admin or admin.settings edit, reason, If-Match).
 
 CREATE OR REPLACE FUNCTION plan_rules_json() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT jsonb_build_object(
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  -- Door rule: a signed-in person, or a signed background job (no person, via job, with a job name). Anyone else is refused.
+  IF public.app_actor() IS NULL AND NOT (public.app_ctx_user() IS NULL AND coalesce(public.app_ctx_via(), '') = 'job' AND nullif(public.app_ctx_get('job_name'), '') IS NOT NULL) THEN
+    RAISE EXCEPTION 'plan rules: a signed-in user or a signed job is required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN (SELECT jsonb_build_object(
     'enabled', coalesce((v ->> 'enabled')::boolean, true),
     'basis', CASE WHEN v ->> 'basis' IN ('max', 'min') THEN v ->> 'basis' ELSE 'max' END,
     'cascade', coalesce((v ->> 'cascade')::boolean, true),
     'version', coalesce((v ->> 'version')::int, 0),
     'updated_at', (SELECT s.updated_at FROM public.settings s WHERE s.key = 'plan.rules'),
     'updated_by', (SELECT s.updated_by FROM public.settings s WHERE s.key = 'plan.rules'))
-  FROM (SELECT coalesce((SELECT s.value FROM public.settings s WHERE s.key = 'plan.rules'), '{}'::jsonb) AS v) x
+  FROM (SELECT coalesce((SELECT s.value FROM public.settings s WHERE s.key = 'plan.rules'), '{}'::jsonb) AS v) x);
+END
 $$;
 
 CREATE OR REPLACE FUNCTION admin_save_plan_rules(p_config jsonb, p_reason text, p_version integer) RETURNS jsonb
@@ -56,7 +62,12 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS
 DECLARE
   rules jsonb := public.plan_rules_json(); s public.sites%ROWTYPE; r record; p record; best_date date; best_code text; best_kind text; undated boolean; eff jsonb := '{}'::jsonb; ed date; dd date; wd integer; rule public.sla_rules%ROWTYPE;
 BEGIN
+  -- Door rule: a signed-in person who may view sites in the site's region (the same helper plan_apply uses, at view level). Read-only.
+  IF public.app_actor() IS NULL THEN
+    RAISE EXCEPTION 'plan proposals: a signed-in user is required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   SELECT * INTO s FROM public.sites WHERE id = p_site;
+  IF FOUND THEN PERFORM public.wf_require_grant(s.region_id, 'view'); END IF;
   IF NOT FOUND OR NOT (rules ->> 'enabled')::boolean THEN RETURN; END IF;
   FOR r IN
     WITH RECURSIVE depth AS (
