@@ -27,6 +27,9 @@
 --      to sham_app again.
 --   4. ALTER ROLE pmis_app NOLOGIN leaves pmis_app as the NOLOGIN role
 --      that 8853 creates on the normal path.
+--   4. ALTER ROLE pmis_app NOLOGIN PASSWORD NULL leaves pmis_app as the
+--      NOLOGIN role that 8853 creates on the normal path, and removes the
+--      stored password (a NOLOGIN role must not keep a usable credential).
 --   5. GRANT pmis_app TO sham_app keeps the app direction of 8853
 --      (pmis_app -> sham_app, so later grants to pmis_app flow to the
 --      login role sham_app; audit 1370). The OWNER roles keep the
@@ -47,8 +50,15 @@
 --      on their own sequences (the alert_rule_runs CI failure). Ownership
 --      follows the role, as in 8853 step 1.
 --
--- No RLS policy in this database names a role (policies are generated with
--- USING expressions only, no TO role), and no ALTER DEFAULT PRIVILEGES
+--   7. REASSIGN OWNED for the four OWNER-role pairs (definer, migrator,
+--      reset_owner, identity_owner): on the both-roles path the alias
+--      owns the tables, sequences and views its migrations created while
+--      8853 moved only the functions, so the definer doors tripped 42501
+--      on their own sequences (the alert_rule_runs CI failure). Ownership
+--      follows the role, as in 8853 step 1.
+--
+-- One RLS policy names pmis_app (1119 rls_token_read on dashboard_share_links): step 1g re-points every such policy to
+-- sham_app before DROP OWNED, which would otherwise drop it. No ALTER DEFAULT PRIVILEGES
 -- names pmis_app, so no policy or default-privilege reference needs
 -- moving. The assertions below fail the migration if pmis_app still owns
 -- anything, can still log in, or still appears in any ACL. On a fresh
@@ -153,12 +163,29 @@ BEGIN
                    CASE WHEN r.admin_option THEN ' WITH ADMIN OPTION' ELSE '' END);
   END LOOP;
 
+  -- 1g. RLS policies that name pmis_app (1119 rls_token_read is one): DROP OWNED BY below removes pmis_app from a
+  -- policy's role list and drops a policy left with no role, so the policy would vanish and the table would read as
+  -- empty. Re-point each one to sham_app (plus its other roles) first.
+  FOR r IN
+    SELECT p.polname, c.relname, n.nspname,
+           (SELECT string_agg(CASE WHEN x = 0 THEN 'PUBLIC' ELSE x::regrole::text END, ', ')
+              FROM (SELECT DISTINCT CASE WHEN o = 'pmis_app'::regrole::oid THEN 'sham_app'::regrole::oid ELSE o END AS x
+                      FROM unnest(p.polroles) AS o) q) AS roles
+    FROM pg_policy p
+    JOIN pg_class c ON c.oid = p.polrelid
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE 'pmis_app'::regrole::oid = ANY (p.polroles)
+  LOOP
+    EXECUTE format('ALTER POLICY %I ON %I.%I TO %s', r.polname, r.nspname, r.relname, r.roles);
+  END LOOP;
+
   -- 2. ownership follows the role.
   EXECUTE 'REASSIGN OWNED BY pmis_app TO sham_app';
   -- 3. revoke what pmis_app itself still holds (sham_app keeps its copies).
   EXECUTE 'DROP OWNED BY pmis_app';
   -- 4. pmis_app stays only as a NOLOGIN role.
   EXECUTE 'ALTER ROLE pmis_app NOLOGIN';
+  EXECUTE 'ALTER ROLE pmis_app NOLOGIN PASSWORD NULL';
   -- 5. membership direction matches 8853's app direction (pmis_app ->
   -- sham_app, so later grants to pmis_app flow to the login role).
   -- DROP OWNED BY pmis_app above revokes grants TO pmis_app only, so

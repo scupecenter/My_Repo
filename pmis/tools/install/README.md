@@ -135,6 +135,7 @@ The steps and the commands of the owner after an update are in `infra/RUNBOOK.md
   service user only) and **loaded into the database** (`sham_context_keys`, readable only by `sham_definer`) with `app_ctx_key_install`. The API signs the
   context of every transaction with it; the database verifies the signature, so SQL that runs as `sham_app` without the key cannot name another user,
 
+  service user only) and **loaded into the database** (`pmis_context_keys`, readable only by `sham_definer`) with `app_ctx_key_install`. The API signs the
   widen its regions or claim a step-up.
 - **An update keeps the key** and loads it again (the call is idempotent, so a database restored from a backup gets it back). The installer never prints
   it and never writes it to a log; it reaches `psql` on standard input only.

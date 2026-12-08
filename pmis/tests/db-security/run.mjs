@@ -19,6 +19,7 @@
 //   SHAM_SECSUITE_DB              scratch database name             (pmis_secsuite)
 //   SHAM_SECSUITE_CONTEXT_KEY     test session-context key, hex     (a fixed test key; loaded into sham_context_keys, used by sign-context.mjs)
 
+//   SHAM_SECSUITE_CONTEXT_KEY     test session-context key, hex     (a fixed test key; loaded into pmis_context_keys, used by sign-context.mjs)
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -299,6 +300,11 @@ function buildDatabase() {
   r = q(`DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_migrator') THEN CREATE ROLE sham_migrator NOLOGIN; END IF; END $$;`);
   if (r.status !== 0) setupFail('create sham_migrator', r);
 
+  // Migration 0048 grants to pmis_app, so the pmis_app NOLOGIN role
+  // must exist before any migration runs.
+  r = q(`DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN CREATE ROLE pmis_app NOLOGIN; END IF; END $$;`);
+  if (r.status !== 0) setupFail('create pmis_app', r);
+
   // The migrations run as a member of sham_migrator, the documented deployment role (0003). The superuser gets the
   // membership here, as a deployment would with GRANT sham_migrator TO <deploy_login>.
   r = q(`GRANT sham_migrator TO ${cfg.superUser};`);
@@ -382,7 +388,7 @@ if (listOnly) {
   process.exit(0);
 }
 
-console.log(`GSDN Workspace database security suite: database ${cfg.db} on ${cfg.host}:${cfg.port}`);
+console.log(`Sham PMIS database security suite: database ${cfg.db} on ${cfg.host}:${cfg.port}`);
 console.log('Building the scratch database');
 const ids = buildDatabase();
 
