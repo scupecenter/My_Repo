@@ -26,3 +26,7 @@ Registry code `checkpoints`, rendered by `pages/dashboardCheckpoints.tsx` from t
 ## Card `throughput` (weekly throughput, SC-09)
 
 Registry code `throughput`, rendered by `pages/dashboardThroughput.tsx` from `GET /dashboard/throughput` (migration 7207, function `dash_throughput`; `?weeks=` 2 to 26, default 12). One small bar chart per milestone except Site Release: sites that achieved the milestone in each Monday-start week, the current week drawn paler (partial), with the period total and the current-week count. Catalogue entry in migration 7208, OFF by default. No new setting, role or grant.
+
+## Card `waiting` (where sites wait, SC-21)
+
+Registry code `waiting`, rendered by `pages/dashboardWaiting.tsx` from `GET /dashboard/waiting` (migration 7209, function `dash_waiting`). One row per next milestone (the first open milestone of each site, counted once): Sites, Waiting (gate not open), In work (gate open, not blocked), Blocked, Older than 30 d (calendar days since the site's previous milestone was achieved; a site with none has no age), Behind baseline, Open issues (null and shown "n/a" without `issues.view`, inside the issues scope). The gate name is the hover hint on the milestone (GATE_HINT). Catalogue entry in migration 7210, OFF by default. No new setting, role or grant.
