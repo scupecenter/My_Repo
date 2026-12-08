@@ -4,7 +4,7 @@ import type { ReactElement } from 'react';
 import { usePicker } from '@/api/sites';
 import type { RegisterField } from '@/api/types';
 import { DATE_MAX, DATE_MIN } from '@/lib/registerForms';
-import { ChildListInput, FileFieldInput, MultiSiteInput, MultiUserInput, type FieldCtx } from './RegisterFieldTypes';
+import { ChildListInput, DurationInput, FileFieldInput, MultiSiteInput, MultiUserInput, RatingInput, type FieldCtx } from './RegisterFieldTypes';
 import { DateInput } from '@/components/DateInput';
 import { ScanButton } from './ScanButton';
 
@@ -43,6 +43,14 @@ const FIELD_INPUTS: Record<string, (p: InputProps) => ReactElement> = {
   number: (p: InputProps) => {
     const { value, onChange, common } = p;
     return <input type="number" className="input mono" value={(value as number | string) ?? ''} onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))} {...common} />;
+  },
+  rating: (p: InputProps) => {
+    const { value, onChange, id, ro } = p;
+    return <RatingInput id={id} value={value} onChange={onChange} disabled={ro} />;
+  },
+  duration: (p: InputProps) => {
+    const { value, onChange, id, ro } = p;
+    return <DurationInput id={id} value={value} onChange={onChange} disabled={ro} />;
   },
   yes_no: (p: InputProps) => {
     const { value, onChange, common, t } = p;
