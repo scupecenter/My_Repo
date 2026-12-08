@@ -1,7 +1,7 @@
 -- 9336_sso_callback_caller_checks (P-L2): the three SSO callback doors run only inside a signed job context and only after their flow proof.
 -- (A) app_ctx_get('job_name') must be the callback job (the signed context from app_begin; never a plain setting, which pmis_app can set).
--- (B) oidc_user_upsert needs an oidc_states row bound to that email within the last minute (written by oidc_state_finish, which now runs first);
---     saml_link_user needs an assertion accepted for that IdP within the last minute (saml_used_assertions, written by saml_assertion_seen).
+-- (B) oidc_user_upsert needs an oidc_states row bound to that email within the last 5 minutes (written by oidc_state_finish, which now runs first);
+--     saml_link_user needs an assertion accepted for that IdP within the last 5 minutes (saml_used_assertions, written by saml_assertion_seen).
 -- Bodies are the current ones (906_sso, 9128) plus the guards. Owner, REVOKE and GRANT are repeated; EXECUTE stays with pmis_app. Mirror: db/sql/9336_sso_callback_caller_checks.sql.
 
 CREATE OR REPLACE FUNCTION oidc_state_finish(p_state_hash text, p_email text, p_mfa boolean) RETURNS boolean
@@ -10,7 +10,7 @@ DECLARE n integer;
 BEGIN
   IF public.app_ctx_get('job_name') IS DISTINCT FROM 'oidc_callback' THEN RAISE EXCEPTION 'oidc callback context required' USING ERRCODE = 'insufficient_privilege'; END IF;
   UPDATE public.oidc_states SET registry_email = lower(btrim(p_email)), mfa_asserted = coalesce(p_mfa, false)
-   WHERE state_hash = lower(p_state_hash) AND used_at IS NOT NULL AND used_at > clock_timestamp() - interval '1 minute'
+   WHERE state_hash = lower(p_state_hash) AND used_at IS NOT NULL AND used_at > clock_timestamp() - interval '5 minutes'
      AND (registry_email IS NULL OR lower(registry_email) = lower(btrim(p_email))) AND NOT mfa_asserted;
   GET DIAGNOSTICS n = ROW_COUNT;
   RETURN n = 1;
@@ -24,7 +24,7 @@ BEGIN
   IF p_email IS NULL OR btrim(p_email) = '' OR char_length(p_email) > 254 THEN
     RAISE EXCEPTION 'invalid email' USING ERRCODE = 'invalid_parameter_value';
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM public.oidc_states s WHERE lower(s.registry_email) = lower(btrim(p_email)) AND s.used_at IS NOT NULL AND s.used_at > clock_timestamp() - interval '1 minute') THEN
+  IF NOT EXISTS (SELECT 1 FROM public.oidc_states s WHERE lower(s.registry_email) = lower(btrim(p_email)) AND s.used_at IS NOT NULL AND s.used_at > clock_timestamp() - interval '5 minutes') THEN
     RAISE EXCEPTION 'no fresh sign-in attempt for this email' USING ERRCODE = 'insufficient_privilege';
   END IF;
   SELECT id, m365_object_id INTO u, existing_sub FROM public.users WHERE lower(email) = lower(btrim(p_email)) AND deleted_at IS NULL;
@@ -49,7 +49,7 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE u public.users%ROWTYPE; mail text := lower(btrim(coalesce(p_email, ''))); name text; uid uuid; doms text[]; dom text;
 BEGIN
   IF public.app_ctx_get('job_name') IS DISTINCT FROM 'saml_callback' THEN RAISE EXCEPTION 'saml callback context required' USING ERRCODE = 'insufficient_privilege'; END IF;
-  IF NOT EXISTS (SELECT 1 FROM public.saml_used_assertions a WHERE a.idp_id = p_idp AND a.seen_at > clock_timestamp() - interval '1 minute') THEN
+  IF NOT EXISTS (SELECT 1 FROM public.saml_used_assertions a WHERE a.idp_id = p_idp AND a.seen_at > clock_timestamp() - interval '5 minutes') THEN
     RAISE EXCEPTION 'no fresh accepted assertion for this identity provider' USING ERRCODE = 'insufficient_privilege';
   END IF;
   IF mail !~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'The assertion carries no usable email address.')); END IF;
