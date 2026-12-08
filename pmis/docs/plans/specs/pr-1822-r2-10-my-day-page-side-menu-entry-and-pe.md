@@ -1,4 +1,4 @@
-# R2-10: My day page, side-menu entry and per-block switches (migration 1846)
+# R2-10: My day page, side-menu entry and per-block switches (migration 9477)
 
 Spec note for PR #1822, extracted from the diff against its base branch (`main`). It states what the PR contains and adds no scope.
 
@@ -6,11 +6,11 @@ Spec note for PR #1822, extracted from the diff against its base branch (`main`)
 No separate spec document covers this slice; this note is its spec.
 
 ## Summary
-- Title: R2-10: My day page, side-menu entry and per-block switches (migration 1846)
+- Title: R2-10: My day page, side-menu entry and per-block switches (migration 9477)
 - Base branch: `main`
 - Size: 21 files changed, 491 insertions(+), 76 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
-- Migration: 1846_my_day_menu_blocks.sql
+- Migration: 9477_my_day_menu_blocks.sql
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 
@@ -39,7 +39,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Files
 Code:
 - `HANDOVER.md`
-- `apps/api/prisma/migrations/1846_my_day_menu_blocks/migration.sql`
+- `apps/api/prisma/migrations/9477_my_day_menu_blocks/migration.sql`
 - `apps/api/src/me/me.service.ts`
 - `apps/web/src/App.tsx`
 - `apps/web/src/api/schema.d.ts`
@@ -53,7 +53,7 @@ Code:
 - `apps/web/src/pages/MyDay.tsx`
 - `apps/web/src/pages/settings/InterfaceSettings.tsx`
 - `contracts/openapi.yaml`
-- `db/sql/1846_my_day_menu_blocks.sql`
+- `db/sql/9477_my_day_menu_blocks.sql`
 Tests:
 - `apps/api/test/misc.test.ts`
 - `apps/api/test/x-insights.test.ts`
