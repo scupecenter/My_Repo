@@ -64,6 +64,10 @@ describe('stored roll-ups', () => {
     await db.query(`SELECT set_config('app.job_name', '', false)`);
   });
 
+  it('the values reader needs a signed-in person or a signed job (auditor)', async () => {
+    await expect(db.query(`SELECT rollup_values_for('{}'::uuid[])`)).rejects.toMatchObject({ code: '42501' });
+  });
+
   it('the app role cannot call rollup_refresh without the verified job context (1192 gate)', async () => {
     await db.query('SET ROLE pmis_app');
     try {

@@ -167,6 +167,7 @@ CREATE OR REPLACE FUNCTION rollup_values_for(p_ids uuid[]) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE res jsonb := '{}'::jsonb; rec record; ents uuid[]; v record; withheld boolean;
 BEGIN
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: a signed-in person or a signed job
   IF p_ids IS NULL OR coalesce(array_length(p_ids, 1), 0) = 0 THEN RETURN res; END IF;
   SELECT array_agg(r.entity_id) INTO ents FROM public.register_records r WHERE r.id = ANY (p_ids) AND public.app_region_read(r.is_global, r.region_id);
   IF ents IS NULL THEN RETURN res; END IF;
