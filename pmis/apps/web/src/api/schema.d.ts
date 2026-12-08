@@ -320,7 +320,7 @@ export interface paths {
          *     unauthenticated caller cannot learn anyone's email. Status, headers and timing are the same whether or not the identifier
          *     matches. The lookup is rate limited per IP and per identifier (429 `rate_limited`). On the callback, when the identifier
          *     resolved to a registry row, the token account must equal that row's email or sign-in is refused and logged (ADR 0002 §9b).
-         *     PMIS never stores passwords; local sign-in is deferred.
+         *     Sham never stores passwords; local sign-in is deferred.
          */
         get: operations["authLogin"];
         put?: never;
@@ -360,7 +360,7 @@ export interface paths {
         };
         /**
          * Current session state and CSRF token
-         * @description A timer-driven call sends `X-PMIS-Live: 1`; it does not extend the idle timeout.
+         * @description A timer-driven call sends `X-Sham-Live: 1`; it does not extend the idle timeout.
          */
         get: operations["getSession"];
         put?: never;
@@ -484,12 +484,12 @@ export interface paths {
          *     same 401 `invalid_credentials` with the same text and similar timing, whether the identifier is unknown, the password is
          *     wrong, the account is locked (5 failures lock it for 15 minutes) or local sign-in is off for it, so the response never
          *     tells who is registered. Rate limited per IP and per identifier (429 `rate_limited`). On success the session cookie
-         *     `pmis_session` is set (`HttpOnly`, `Secure`, `SameSite=Strict`, path `/api`). When the password was set by an admin,
+         *     `sham_session` is set (`HttpOnly`, `Secure`, `SameSite=Strict`, path `/api`). When the password was set by an admin,
          *     `must_change_password` is true and every call except `/auth/*` and `GET /me` answers 403 `password_change_required`
          *     until `POST /auth/local/password` succeeds. A suspended or disabled account gets 401 `invalid_credentials` too.
          *
          *     **Two-factor (0.5.0).** When the user's two-factor is on, a right password does not create a session: the answer is 200 `PendingSignIn`
-         *     and the cookie `pmis_2fa` (HttpOnly, SameSite=Strict, path `/api/v1/auth/local/2fa`, 5 minutes, single use). `next` = `two_factor`
+         *     and the cookie `sham_2fa` (HttpOnly, SameSite=Strict, path `/api/v1/auth/local/2fa`, 5 minutes, single use). `next` = `two_factor`
          *     (call `POST /auth/local/2fa`) or `enrol` (the user has no authenticator yet: call the enrolment endpoints). Nothing else is reachable
          *     with that cookie. The database refuses to create the session until a code success is recorded after the password check.
          */
@@ -577,9 +577,9 @@ export interface paths {
         put?: never;
         /**
          * Second step of sign-in - the code from the authenticator app (or one recovery code)
-         * @description Needs the pending sign-in cookie `pmis_2fa` from `POST /auth/local/login` (kind `two_factor`). Send `code` (6 digits, RFC 6238, SHA-1,
+         * @description Needs the pending sign-in cookie `sham_2fa` from `POST /auth/local/login` (kind `two_factor`). Send `code` (6 digits, RFC 6238, SHA-1,
          *     30 seconds, one step of tolerance either side) or `recovery_code` (one of the 10 codes, each works once), not both. On success the
-         *     pending sign-in is used up, the session cookie `pmis_session` is set and `Session.mfa` is true. A time step is accepted once: the
+         *     pending sign-in is used up, the session cookie `sham_session` is set and `Session.mfa` is true. A time step is accepted once: the
          *     code that signed in cannot be used again (401 `invalid_code`, the detail says it was already used). A wrong code is 401 `invalid_code`
          *     and counts toward the lock: 5 wrong codes in a row lock the account for 15 minutes, the same lock as passwords, and end every pending
          *     sign-in. The code counter is separate from the password counter. A missing, expired, used or wrong-kind pending cookie is 401
@@ -603,9 +603,9 @@ export interface paths {
         put?: never;
         /**
          * Second step of a sign-in from a new browser - the 6-digit code mailed to the account (0.15.192)
-         * @description Needs the pending sign-in cookie `pmis_2fa` from `POST /auth/local/login` when it answered `next` = `device_code`. Only exists while an admin has turned the
+         * @description Needs the pending sign-in cookie `sham_2fa` from `POST /auth/local/login` when it answered `next` = `device_code`. Only exists while an admin has turned the
          *     new-device code on (it is off by default). The code works once and ends after `code_minutes`. A wrong code is 422 `invalid_code`; the fifth wrong code ends the
-         *     challenge (401 `unauthenticated`: sign in again). On success the browser is remembered for this account (a hash of the `pmis_dev` cookie), the session cookie
+         *     challenge (401 `unauthenticated`: sign in again). On success the browser is remembered for this account (a hash of the `sham_dev` cookie), the session cookie
          *     is set. Rate limited (429). Failures are written to the security log.
          */
         post: operations["localDeviceCode"];
@@ -626,7 +626,7 @@ export interface paths {
         put?: never;
         /**
          * The passkey challenge for the pending two-step sign-in (0.15.194)
-         * @description Needs the pending sign-in cookie `pmis_2fa` (`next` = `two_factor`). Answers `available` false and `options` null when passkeys are off or the account has none: the page then shows only the code. Otherwise `options` is the WebAuthn request (challenge valid 5 minutes, single use, user verification required). Rate limited (429).
+         * @description Needs the pending sign-in cookie `sham_2fa` (`next` = `two_factor`). Answers `available` false and `options` null when passkeys are off or the account has none: the page then shows only the code. Otherwise `options` is the WebAuthn request (challenge valid 5 minutes, single use, user verification required). Rate limited (429).
          */
         post: operations["localPasskeyOptions"];
         delete?: never;
@@ -1057,7 +1057,7 @@ export interface paths {
         };
         /**
          * Announcements I have not answered yet, oldest first (the web app shows them as a blocking pop-up)
-         * @description Pending and must-change-password accounts may call it too. A timer-driven call sends `X-PMIS-Live: 1`.
+         * @description Pending and must-change-password accounts may call it too. A timer-driven call sends `X-Sham-Live: 1`.
          */
         get: operations["listMyPendingAnnouncements"];
         put?: never;
@@ -4737,7 +4737,7 @@ export interface paths {
         };
         /**
          * Online now, for the logs screens (device, sign-in method, MFA)
-         * @description Same rights and polling rule as `GET /sessions/active` (System Admin or `manage_users`; `X-PMIS-Live: 1` never extends the idle timeout). The raw `ip` is returned to System Admins only. At most 500 live sessions, most recent activity first.
+         * @description Same rights and polling rule as `GET /sessions/active` (System Admin or `manage_users`; `X-Sham-Live: 1` never extends the idle timeout). The raw `ip` is returned to System Admins only. At most 500 live sessions, most recent activity first.
          */
         get: operations["listAdminSessions"];
         put?: never;
@@ -4992,7 +4992,7 @@ export interface paths {
         };
         /**
          * Who is online now
-         * @description Needs a System Admin or the grant `manage_users`. The screen polls this with `X-PMIS-Live: 1`; polling never counts as user activity, so it cannot keep a session alive. `status` is `online` when the person had real activity inside the presence window (server setting, default 5 minutes), otherwise `idle`. The raw `ip` is returned to System Admins only; for everyone else it is null.
+         * @description Needs a System Admin or the grant `manage_users`. The screen polls this with `X-Sham-Live: 1`; polling never counts as user activity, so it cannot keep a session alive. `status` is `online` when the person had real activity inside the presence window (server setting, default 5 minutes), otherwise `idle`. The raw `ip` is returned to System Admins only; for everyone else it is null.
          */
         get: operations["listActiveSessions"];
         put?: never;
@@ -8866,6 +8866,76 @@ export interface paths {
          * @description Every signed-in user may read it (the logo is the organization identity, not user data). 404 when the key is unknown or the asset is hidden. Cache with the `version` of `UiIdentity.logo` as the query `v`.
          */
         get: operations["getUiAsset"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/field-forms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The field form kinds (0.15.1496)
+         * @description Every signed-in user may read it (Field mode lists the enabled kinds). `can_edit` is true for a System Admin or a delegate of `settings` edit for all regions.
+         */
+        get: operations["getFieldForms"];
+        /**
+         * Set the field form kinds (reason, step-up, If-Match, audited) (0.15.1496)
+         * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required. Unknown keys and invalid values are 422 (codes and field keys are unique, a choice field has 2 to 20 options); saving the values in force is 409 `invalid_transition`. Audited `field_forms_update`.
+         */
+        put: operations["setFieldForms"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sites/{site_id}/field-forms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The filled field forms of a site, newest first, at most 100 (0.15.1496)
+         * @description Needs the view right on `sites` in the region of the site (403 `action_forbidden`). The signature image is not included; `GET /field-forms/{id}/signature` reads it.
+         */
+        get: operations["listFieldForms"];
+        put?: never;
+        /**
+         * Fill a field form (0.15.1496)
+         * @description Needs the view right on `sites` in the region of the site. `client_id` is the id of the queued action on the device: a replay returns the first row with `replayed` true and writes nothing. The answers are checked against the form kind (unknown key, required, type, option) and a kind with a signature needs `signature` and `signer_name` (422). Answers are never changed afterwards.
+         */
+        post: operations["submitFieldForm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/field-forms/{id}/signature": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The signature image of a filled field form (0.15.1496)
+         * @description Needs the view right on `sites` in the region of the form (404 otherwise).
+         */
+        get: operations["getFieldFormSignature"];
         put?: never;
         post?: never;
         delete?: never;
@@ -15377,7 +15447,7 @@ export interface paths {
         };
         /**
          * My in-app notifications
-         * @description The bell polls this with `X-PMIS-Live: 1`; such a call does not extend the idle timeout. Only the caller's own notifications; one that points at a task or a register record is left out (with its count) once the caller can no longer read that module in that region (0.6.0).
+         * @description The bell polls this with `X-Sham-Live: 1`; such a call does not extend the idle timeout. Only the caller's own notifications; one that points at a task or a register record is left out (with its count) once the caller can no longer read that module in that region (0.6.0).
          */
         get: operations["listNotifications"];
         put?: never;
@@ -17170,6 +17240,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/wiki": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The wiki pages, by team (0.15.8066) */
+        get: operations["listWikiPages"];
+        put?: never;
+        /**
+         * Create a wiki page (0.15.8066)
+         * @description Writing needs `documents.edit` for all regions; 409 while the section is switched off (0.15.8066).
+         */
+        post: operations["createWikiPage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/wiki/stale": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Wiki pages whose re-verification falls due within 14 days (0.15.4250) */
+        get: operations["listStaleWikiPages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/wiki/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One wiki page (0.15.4250) */
+        get: operations["getWikiPage"];
+        /**
+         * Save a wiki page (0.15.8066)
+         * @description If-Match carries the version read; a stale version is 412. Writing needs `documents.edit` for all regions; 409 while the section is switched off; the site links the caller cannot see survive the save (0.15.8066).
+         */
+        put: operations["saveWikiPage"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/wiki/{id}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stamp a wiki page verified (0.15.4250) */
+        post: operations["verifyWikiPage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/wiki/{id}/hide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hide a wiki page, never delete it (0.15.8066)
+         * @description Needs `documents.edit` for all regions. A hidden page is 404 on every read and keeps its row, its history and its site links.
+         */
+        post: operations["hideWikiPage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/wiki-pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The wiki section switch (0.15.8066, migration 8066)
+         * @description Anyone signed in reads it. The ETag is the settings version. `can_edit` says the caller is a System Admin, `can_write` that they may write pages.
+         */
+        get: operations["getWikiPagesSettings"];
+        /**
+         * Switch the wiki section (reason, If-Match, audited, step-up)
+         * @description 0.15.8066. System Admin with a step-up. Audited as `wiki_pages_update` on `wiki.pages`. `enabled` false stops every write with 409; reading stays.
+         */
+        put: operations["setWikiPagesSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/labels": {
         parameters: {
             query?: never;
@@ -17887,6 +18077,99 @@ export interface components {
             data: {
                 [key: string]: components["schemas"]["RecordTemplateValue"];
             };
+        };
+        /** @description One block of the shared rich-doc editor (headings, paragraph, quote, list, checklist). */
+        WikiBlock: {
+            /** @enum {string} */
+            type: "h1" | "h2" | "p" | "quote" | "ul" | "ol" | "check";
+            text?: string;
+            items?: string[];
+            done?: boolean[];
+        };
+        WikiPage: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            parent_id: string | null;
+            team: string;
+            title: string;
+            slug: string;
+            body: components["schemas"]["WikiBlock"][];
+            body_text: string;
+            owner: null | {
+                /** Format: uuid */
+                id?: string;
+                display_name?: string;
+            };
+            /** Format: date-time */
+            last_verified_at: string | null;
+            /** Format: uuid */
+            verified_by: string | null;
+            reverify_days: number;
+            /** @enum {string} */
+            verification_state: "verified" | "due_soon" | "overdue" | "unverified";
+            /** Format: date-time */
+            due_at: string;
+            /** @description The ETag value. */
+            version: number;
+            /** Format: uuid */
+            created_by: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            /** @description The linked sites the caller may see (0.15.8066). */
+            sites: components["schemas"]["WikiSiteRef"][];
+            /** @description Earlier saved texts, newest first; only on GET /wiki/{id} (0.15.8066). */
+            history?: components["schemas"]["WikiHistoryRow"][];
+        };
+        WikiSiteRef: {
+            /** Format: uuid */
+            id: string;
+            site_code: string;
+            name: string;
+        };
+        WikiHistoryRow: {
+            version: number;
+            title: string;
+            /** Format: uuid */
+            changed_by: string | null;
+            /** Format: date-time */
+            changed_at: string;
+        };
+        /** @description The setting `wiki.pages` (0.15.8066). */
+        WikiPagesSettings: {
+            enabled: boolean;
+            max_body: number;
+            /** Format: date-time */
+            updated_at: string | null;
+            updated_by: null | {
+                /** Format: uuid */
+                id?: string;
+                display_name?: string;
+                employee_id?: string | null;
+            };
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+            can_write: boolean;
+        };
+        WikiPagesSettingsInput: {
+            enabled: boolean;
+            max_body: number;
+            reason: string;
+        };
+        WikiPageInput: {
+            /** Format: uuid */
+            parent_id?: string | null;
+            team: string;
+            title: string;
+            slug?: string | null;
+            body: components["schemas"]["WikiBlock"][];
+            /** Format: uuid */
+            owner_id?: string | null;
+            /** @description Sites to link (0.15.8066); the links the caller cannot see survive. */
+            site_ids?: string[];
         };
         /** @description The setting `registers.structure_change` (0.15.403). */
         StructurePolicy: {
@@ -19442,7 +19725,7 @@ export interface components {
             /** Format: date-time */
             expires_at?: string;
         };
-        /** @description 0.5.0. The password was right; no session exists yet. The cookie `pmis_2fa` (5 minutes, single use) says who is signing in. */
+        /** @description 0.5.0. The password was right; no session exists yet. The cookie `sham_2fa` (5 minutes, single use) says who is signing in. */
         PendingSignIn: {
             /** @constant */
             authenticated: false;
@@ -24192,6 +24475,10 @@ export interface components {
             width: "narrow" | "medium" | "wide";
             show_tabs: boolean;
         };
+        /** @description 0.15.1502: the registers open for offline entry in Field mode (Settings > Screens > Field mode). Empty by default. */
+        UiFieldRegisters: {
+            keys?: string[];
+        };
         /** @description 0.15.1068: 0.15.1068: hover quick actions on a list row and key C for a new row (Settings > Screens > Interface). */
         UiRowQuick: {
             hover_actions?: boolean;
@@ -24314,6 +24601,7 @@ export interface components {
             derived_dates?: components["schemas"]["UiDerivedDates"];
             acceptance?: components["schemas"]["UiAcceptance"];
             field_pwa: components["schemas"]["UiFieldPwa"];
+            field_registers: components["schemas"]["UiFieldRegisters"];
             map: components["schemas"]["UiMap"];
             finance_hub: components["schemas"]["UiFinanceHub"];
             panel: components["schemas"]["UiPanel"];
@@ -24341,6 +24629,7 @@ export interface components {
             derived_dates?: components["schemas"]["UiDerivedDates"];
             acceptance?: components["schemas"]["UiAcceptance"];
             field_pwa?: components["schemas"]["UiFieldPwa"];
+            field_registers?: components["schemas"]["UiFieldRegisters"];
             map?: components["schemas"]["UiMap"];
             finance_hub?: components["schemas"]["UiFinanceHub"];
             panel?: components["schemas"]["UiPanel"];
@@ -26758,7 +27047,70 @@ export interface components {
         MediaItemPage: {
             enabled: boolean;
             items: components["schemas"]["MediaItem"][];
-            page: {
+        };
+        FieldFormField: {
+            key: string;
+            label_en: string;
+            label_ar: string;
+            /** @enum {string} */
+            type: "text" | "longtext" | "number" | "yesno" | "choice";
+            required: boolean;
+            /** @description The choices of a `choice` field (2 to 20); empty for the other types. */
+            options: string[];
+        };
+        FieldFormKind: {
+            code: string;
+            name_en: string;
+            name_ar: string;
+            enabled: boolean;
+            /** @description The form is signed on the screen. */
+            signature: boolean;
+            fields: components["schemas"]["FieldFormField"][];
+        };
+        /** @description 0.15.1496. Setting `field.forms` (migration 1496). */
+        FieldForms: {
+            forms: components["schemas"]["FieldFormKind"][];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        };
+        FieldFormsInput: components["schemas"]["WithReason"] & {
+            forms: components["schemas"]["FieldFormKind"][];
+        };
+        FieldFormSubmit: {
+            /** Format: uuid */
+            client_id: string;
+            form_code: string;
+            answers: {
+                [key: string]: unknown;
+            };
+            /** @description A PNG data URL (data:image/png;base64,...). */
+            signature?: string | null;
+            signer_name?: string | null;
+            /**
+             * Format: date-time
+             * @description The moment the form was signed or filled on the device.
+             */
+            captured_at: string;
+        };
+        FieldFormSubmission: {
+            /** Format: uuid */
+            id: string;
+            form_code: string;
+            answers: {
+                [key: string]: unknown;
+            };
+            signed: boolean;
+            signer_name?: string | null;
+            /** Format: date-time */
+            captured_at: string;
+            /** Format: date-time */
+            submitted_at: string;
+            submitted_by?: components["schemas"]["UserRef"] | null;
+            page?: {
                 limit: number;
                 next_cursor: string | null;
             };
@@ -33705,7 +34057,7 @@ export interface operations {
             query?: never;
             header?: {
                 /** @description Sent as `1` by timer-driven polling (notification bell, online-now list). The server does not count the request as user activity: it neither extends the idle timeout nor updates `last_activity_at`. Only real user activity does. */
-                "X-PMIS-Live"?: components["parameters"]["LivePoll"];
+                "X-Sham-Live"?: components["parameters"]["LivePoll"];
             };
             path?: never;
             cookie?: never;
@@ -33869,7 +34221,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Signed in (`Session`), or the password was right and a code or an enrolment is still needed (`PendingSignIn`, cookie `pmis_2fa`). */
+            /** @description Signed in (`Session`), or the password was right and a code or an enrolment is still needed (`PendingSignIn`, cookie `sham_2fa`). */
             200: {
                 headers: {
                     "Set-Cookie"?: string;
@@ -34693,7 +35045,7 @@ export interface operations {
             query?: never;
             header?: {
                 /** @description Sent as `1` by timer-driven polling (notification bell, online-now list). The server does not count the request as user activity: it neither extends the idle timeout nor updates `last_activity_at`. Only real user activity does. */
-                "X-PMIS-Live"?: components["parameters"]["LivePoll"];
+                "X-Sham-Live"?: components["parameters"]["LivePoll"];
             };
             path?: never;
             cookie?: never;
@@ -41229,7 +41581,7 @@ export interface operations {
             };
             header?: {
                 /** @description Sent as `1` by timer-driven polling (notification bell, online-now list). The server does not count the request as user activity: it neither extends the idle timeout nor updates `last_activity_at`. Only real user activity does. */
-                "X-PMIS-Live"?: components["parameters"]["LivePoll"];
+                "X-Sham-Live"?: components["parameters"]["LivePoll"];
             };
             path?: never;
             cookie?: never;
@@ -41352,7 +41704,7 @@ export interface operations {
             };
             header?: {
                 /** @description Sent as `1` by timer-driven polling (notification bell, online-now list). The server does not count the request as user activity: it neither extends the idle timeout nor updates `last_activity_at`. Only real user activity does. */
-                "X-PMIS-Live"?: components["parameters"]["LivePoll"];
+                "X-Sham-Live"?: components["parameters"]["LivePoll"];
             };
             path?: never;
             cookie?: never;
@@ -41647,7 +41999,7 @@ export interface operations {
             };
             header?: {
                 /** @description Sent as `1` by timer-driven polling (notification bell, online-now list). The server does not count the request as user activity: it neither extends the idle timeout nor updates `last_activity_at`. Only real user activity does. */
-                "X-PMIS-Live"?: components["parameters"]["LivePoll"];
+                "X-Sham-Live"?: components["parameters"]["LivePoll"];
             };
             path?: never;
             cookie?: never;
@@ -48713,6 +49065,151 @@ export interface operations {
                     "image/jpeg": string;
                     "image/svg+xml": string;
                     "image/webp": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getFieldForms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The form kinds. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldForms"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setFieldForms: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldFormsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldForms"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listFieldForms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The forms. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["FieldFormSubmission"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    submitFieldForm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldFormSubmit"];
+            };
+        };
+        responses: {
+            /** @description Saved (or the first answer of a replay). */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        replayed: boolean;
+                        /** Format: date-time */
+                        submitted_at: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getFieldFormSignature: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The image as a PNG data URL. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        signature: string;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -60631,7 +61128,7 @@ export interface operations {
             };
             header?: {
                 /** @description Sent as `1` by timer-driven polling (notification bell, online-now list). The server does not count the request as user activity: it neither extends the idle timeout nor updates `last_activity_at`. Only real user activity does. */
-                "X-PMIS-Live"?: components["parameters"]["LivePoll"];
+                "X-Sham-Live"?: components["parameters"]["LivePoll"];
             };
             path?: never;
             cookie?: never;
@@ -63553,6 +64050,262 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    listWikiPages: {
+        parameters: {
+            query?: {
+                /** @description Search the title and the text (0.15.8066; 100 characters at most). */
+                q?: string;
+                /** @description Only the pages linked to this site (0.15.8066). */
+                site_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description All pages with their computed verification state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["WikiPage"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createWikiPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WikiPageInput"];
+            };
+        };
+        responses: {
+            /** @description The page. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WikiPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listStaleWikiPages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Due and overdue pages, soonest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["WikiPage"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getWikiPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WikiPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    saveWikiPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WikiPageInput"];
+            };
+        };
+        responses: {
+            /** @description The page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WikiPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    verifyWikiPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reverify_days?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WikiPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    hideWikiPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page is hidden. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {boolean} */
+                        hidden: true;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWikiPagesSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WikiPagesSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setWikiPagesSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WikiPagesSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WikiPagesSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     listLabels: {
