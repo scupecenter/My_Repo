@@ -502,6 +502,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | report_delivery_recipients | KEEP | One row per recipient of a delivery (1631), with the outcome of its mail; kept with the delivery. |
 | report_schedules | KEEP | The Report Center schedules (1632): removing one hides it (removed_at), the row stays. |
 | report_designs | KEEP | The Report Center saved designs (9426): the display, grouping and colour rules of one report, private or shared; removing one hides it (removed_at), the row stays. |
+| report_designs | KEEP | The Report Center saved designs (1670): removing one hides it (removed_at), the row stays. |
 
 ### MIXED
 
