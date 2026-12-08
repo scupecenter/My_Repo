@@ -1,3 +1,4 @@
+import { PlainInput } from '@/components/fieldTypeLibrary';
 import * as Dialog from '@radix-ui/react-dialog';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -61,27 +62,21 @@ export function SitesBulkEdit({ menu, rows, onClose, onRefresh }: { menu: SiteMa
               {!fields.length ? <p data-testid="bulk-edit-none" className="text-sm">{t('sites.wide_bulk_no_fields')}</p> : (
                 <>
                   <label className="block text-sm font-semibold" htmlFor="bulk-edit-field">{t('sites.wide_bulk_field')}</label>
-                  <select id="bulk-edit-field" data-testid="bulk-edit-field" className="input w-full" value={ord} onChange={(e) => { setOrd(Number(e.target.value)); setDraft(''); setClear(false); }}>
-                    <option value={0}>{t('sites.wide_bulk_choose')}</option>
-                    {fields.map((c) => <option key={c.ord} value={c.ord}>{c.header}</option>)}
-                  </select>
+                  <PlainInput type="list" code="field" value={String(ord)} onChange={(v) => { setOrd(Number(v)); setDraft(''); setClear(false); }} extra={{ id: 'bulk-edit-field', testid: 'bulk-edit-field', className: 'input w-full' }} options={[{ value: '0', label: t('sites.wide_bulk_choose') }, ...fields.map((c) => ({ value: String(c.ord), label: c.header }))]} />
                   {kind && (
                     <div>
                       <label className="flex items-center gap-2 text-sm" htmlFor="bulk-edit-clear">
-                        <input id="bulk-edit-clear" data-testid="bulk-edit-clear" type="checkbox" checked={clear} onChange={(e) => setClear(e.target.checked)} />
+                        <PlainInput type="yes_no" code="clear" value={clear ? 'true' : ''} onChange={(v) => setClear(v === 'true')} extra={{ id: 'bulk-edit-clear', testid: 'bulk-edit-clear' }} />
                         {t('sites.wide_bulk_clear')}
                       </label>
                       {clear ? <p className="mt-1 text-xs text-mute" data-testid="bulk-edit-clear-hint">{t('sites.wide_bulk_clear_note')}</p> : <>
                       <label className="block text-sm font-semibold" htmlFor="bulk-edit-value">{t('sites.wide_bulk_value')}</label>
                       {kind === 'list' || kind === 'boolean' ? (
-                        <select id="bulk-edit-value" data-testid="bulk-edit-value" data-input={kind} className="input w-full" value={draft} onChange={(e) => setDraft(e.target.value)}>
-                          <option value="">{t('sites.wide_bulk_choose')}</option>
-                          {kind === 'boolean' ? <><option value="true">{t('common.yes')}</option><option value="false">{t('common.no')}</option></> : options.map((o) => <option key={o.value} value={o.value}>{label(o)}</option>)}
-                        </select>
+                        <PlainInput type="list" code="value" value={draft} onChange={setDraft} extra={{ id: 'bulk-edit-value', testid: 'bulk-edit-value', 'data-input': kind ?? undefined, className: 'input w-full' }} options={[{ value: '', label: t('sites.wide_bulk_choose') }, ...(kind === 'boolean' ? [{ value: 'true', label: t('common.yes') }, { value: 'false', label: t('common.no') }] : options.map((o) => ({ value: o.value, label: label(o) })))]} />
                       ) : (
                         kind === 'date'
                           ? <DateInput id="bulk-edit-value" data-testid="bulk-edit-value" data-input={kind} className="input w-full" value={draft} onChange={(e) => setDraft(e.target.value)} />
-                          : <input id="bulk-edit-value" data-testid="bulk-edit-value" data-input={kind} type={kind} step={kind === 'number' ? 'any' : undefined} className="input w-full" value={draft} onChange={(e) => setDraft(e.target.value)} />
+                          : <PlainInput type={kind === 'number' ? 'number' : 'text'} code="value" value={draft} onChange={setDraft} extra={{ id: 'bulk-edit-value', testid: 'bulk-edit-value', 'data-input': kind ?? undefined, className: 'input w-full', step: kind === 'number' ? 'any' : undefined }} />
                       )}
                       {kind === 'list' && anyMissingParent(rows, ord) && <p className="mt-1 text-xs text-mute" data-testid="bulk-edit-parent-hint">{t('sites.wide_bulk_pick_parent')}</p>}
                       </>}

@@ -1,3 +1,4 @@
+import { PlainInput } from '@/components/fieldTypeLibrary';
 import { Building2, Pencil, Power } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -35,9 +36,9 @@ function DeptDialog({ act, onClose }: { act: Act; onClose: () => void }) {
       }}>
       {toggle ? <p className="rounded-md bg-card2 p-2 text-sm text-mute" data-testid="dept-toggle-note">{t(d!.is_active ? 'dept.deactivate_note' : 'dept.activate_note')}</p> : (
         <>
-          <label className="block text-sm font-semibold">{t('dept.code')}<input className="input mono mt-1 font-normal" dir="ltr" data-testid="dept-code" maxLength={20} value={code} onChange={(e) => setCode(e.target.value)} aria-invalid={!!code && !CODE.test(code)} /><span className="text-xs font-normal text-mute">{t('dept.code_hint')}</span></label>
-          <label className="block text-sm font-semibold">{t('dept.name_en')}<input className="input mt-1 font-normal" dir="ltr" data-testid="dept-name-en" maxLength={120} value={en} onChange={(e) => setEn(e.target.value)} /></label>
-          <label className="block text-sm font-semibold">{t('dept.name_ar')}<input className="input mt-1 font-normal" dir="rtl" data-testid="dept-name-ar" maxLength={120} value={ar} onChange={(e) => setAr(e.target.value)} /></label>
+          <label className="block text-sm font-semibold">{t('dept.code')}<PlainInput type="text" code="code" value={code} onChange={setCode} extra={{ testid: 'dept-code', className: 'input mono mt-1 font-normal', dir: 'ltr', maxLength: 20, 'aria-invalid': !!code && !CODE.test(code) }} /><span className="text-xs font-normal text-mute">{t('dept.code_hint')}</span></label>
+          <label className="block text-sm font-semibold">{t('dept.name_en')}<PlainInput type="text" code="name_en" value={en} onChange={setEn} extra={{ testid: 'dept-name-en', className: 'input mt-1 font-normal', dir: 'ltr', maxLength: 120 }} /></label>
+          <label className="block text-sm font-semibold">{t('dept.name_ar')}<PlainInput type="text" code="name_ar" value={ar} onChange={setAr} extra={{ testid: 'dept-name-ar', className: 'input mt-1 font-normal', dir: 'rtl', maxLength: 120 }} /></label>
         </>
       )}
     </FormDialog>
