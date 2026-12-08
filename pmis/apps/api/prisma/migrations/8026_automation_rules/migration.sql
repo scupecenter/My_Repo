@@ -342,6 +342,7 @@ CREATE OR REPLACE FUNCTION record_automations_json(p_record uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE rec public.register_records;
 BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   -- the record read check of the table policy (rls_select on register_records), done here because the reads below are the definer's
   SELECT * INTO rec FROM public.register_records x WHERE x.id = p_record AND public.app_region_read(x.is_global, x.region_id);
   IF NOT FOUND THEN RETURN NULL; END IF;

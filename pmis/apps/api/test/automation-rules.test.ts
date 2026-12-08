@@ -144,6 +144,15 @@ describe('automation rules (8024)', () => {
     await expect(db.query('SELECT automation_rules_json()')).rejects.toThrow(/insufficient_privilege|admin path/);
     await db.query('ROLLBACK');
   });
+
+  it('the record tab needs a signed-in actor', async () => {
+    await db.query('SET ROLE pmis_app');
+    try {
+      await expect(db.query(`SELECT record_automations_json('00000000-0000-4000-8000-00000000beef'::uuid)`)).rejects.toThrow(/no signed-in actor/);
+    } finally {
+      await db.query('RESET ROLE');
+    }
+  });
 });
 
 describe('automation rules: the pm_draft action (8028)', () => {
