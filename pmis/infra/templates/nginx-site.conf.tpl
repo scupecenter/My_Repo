@@ -27,13 +27,13 @@ server {
   add_header X-Content-Type-Options nosniff always;
   add_header X-Frame-Options DENY always;
   add_header Referrer-Policy same-origin always;
-  add_header Strict-Transport-Security "@@HSTS_VALUE@@" always;
+  add_header Strict-Transport-Security "max-age=31536000" always;
   @@CSP_DIRECTIVE@@
 
   # S-3: sign-in, token and intake routes get the strict per-address limit (10/minute, burst 20); the API's own progressive
   # sign-in limiter still applies inside. These locations set no add_header, so they inherit the server security headers.
   location /api/v1/auth/ {
-    limit_req zone=sham_auth burst=20 nodelay;
+    limit_req zone=gsdn_auth burst=20 nodelay;
     proxy_pass http://@@API_HOST@@:@@API_PORT@@;
     proxy_http_version 1.1;
     proxy_set_header Host $host;
@@ -43,7 +43,7 @@ server {
     client_max_body_size 1m;
   }
   location /api/v1/email-in {
-    limit_req zone=sham_auth burst=20 nodelay;
+    limit_req zone=gsdn_auth burst=20 nodelay;
     proxy_pass http://@@API_HOST@@:@@API_PORT@@;
     proxy_http_version 1.1;
     proxy_set_header Host $host;
@@ -53,7 +53,7 @@ server {
     client_max_body_size 25m;
   }
   location /api/v1/public/ {
-    limit_req zone=sham_auth burst=20 nodelay;
+    limit_req zone=gsdn_auth burst=20 nodelay;
     proxy_pass http://@@API_HOST@@:@@API_PORT@@;
     proxy_http_version 1.1;
     proxy_set_header Host $host;
@@ -63,8 +63,8 @@ server {
     client_max_body_size 25m;
   }
   location /api/ {
-    limit_req zone=sham_api burst=60 nodelay;
-    limit_conn sham_conn 50;
+    limit_req zone=gsdn_api burst=60 nodelay;
+    limit_conn gsdn_conn 50;
     proxy_pass http://@@API_HOST@@:@@API_PORT@@;
     proxy_http_version 1.1;
     proxy_set_header Host $host;
@@ -81,7 +81,7 @@ server {
     add_header X-Content-Type-Options nosniff always;
     add_header X-Frame-Options DENY always;
     add_header Referrer-Policy same-origin always;
-    add_header Strict-Transport-Security "@@HSTS_VALUE@@" always;
+    add_header Strict-Transport-Security "max-age=31536000" always;
     @@CSP_DIRECTIVE@@
     try_files $uri =404;
   }
@@ -90,7 +90,7 @@ server {
     add_header X-Content-Type-Options nosniff always;
     add_header X-Frame-Options DENY always;
     add_header Referrer-Policy same-origin always;
-    add_header Strict-Transport-Security "@@HSTS_VALUE@@" always;
+    add_header Strict-Transport-Security "max-age=31536000" always;
     @@CSP_DIRECTIVE@@
     try_files $uri =404;
   }
@@ -99,7 +99,7 @@ server {
     add_header X-Content-Type-Options nosniff always;
     add_header X-Frame-Options DENY always;
     add_header Referrer-Policy same-origin always;
-    add_header Strict-Transport-Security "@@HSTS_VALUE@@" always;
+    add_header Strict-Transport-Security "max-age=31536000" always;
     @@CSP_DIRECTIVE@@
     try_files $uri =404;
   }
@@ -108,7 +108,7 @@ server {
     add_header X-Content-Type-Options nosniff always;
     add_header X-Frame-Options DENY always;
     add_header Referrer-Policy same-origin always;
-    add_header Strict-Transport-Security "@@HSTS_VALUE@@" always;
+    add_header Strict-Transport-Security "max-age=31536000" always;
     @@CSP_DIRECTIVE@@
     try_files $uri =404;
   }
@@ -117,7 +117,7 @@ server {
     add_header X-Content-Type-Options nosniff always;
     add_header X-Frame-Options DENY always;
     add_header Referrer-Policy same-origin always;
-    add_header Strict-Transport-Security "@@HSTS_VALUE@@" always;
+    add_header Strict-Transport-Security "max-age=31536000" always;
     @@CSP_DIRECTIVE@@
   }
 @@TILES_LOCATION@@

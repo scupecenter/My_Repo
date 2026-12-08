@@ -1,5 +1,5 @@
 [Unit]
-Description=Sham PMIS: @@DESCRIPTION@@
+Description=GSDN Workspace: @@DESCRIPTION@@
 After=postgresql@@@PG_VER@@-@@PG_CLUSTER@@.service
 
 [Service]

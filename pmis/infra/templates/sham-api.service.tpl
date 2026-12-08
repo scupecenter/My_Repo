@@ -1,5 +1,5 @@
 [Unit]
-Description=Sham PMIS API
+Description=GSDN Workspace API
 After=network.target postgresql@16-main.service@@API_AFTER@@
 Requires=postgresql@16-main.service
 
