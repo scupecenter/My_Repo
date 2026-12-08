@@ -126,6 +126,12 @@ CREATE OR REPLACE FUNCTION public.log_purge_audit_log() RETURNS bigint
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE days int := greatest(coalesce((public.log_setting('logs.retention', '{}'::jsonb) ->> 'audit_log_days')::int, 365), 365); upto bigint; n bigint := 0; h bigint;
 BEGIN
+  -- Door rule: the purge runs only as the signed log_purge job (job-runs.service.ts purge()); there is no person on this path.
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'log_purge' THEN
+    RAISE EXCEPTION 'permission denied: this door runs only as the signed log_purge job'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+
   PERFORM pg_advisory_xact_lock(hashtext('pmis.log_chain.audit'));
   SELECT seq, purged_through INTO h, upto FROM public.log_chain_heads WHERE log = 'audit' FOR UPDATE;
   SELECT coalesce(min(c.seq) - 1, h) INTO upto FROM public.audit_log_chain c JOIN public.audit_log a ON a.id = c.audit_id
