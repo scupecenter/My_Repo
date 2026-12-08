@@ -13,7 +13,7 @@ let outsiderId: string;
 beforeAll(async () => {
   db = await superDb();
   adminId = (await makeAdmin(db)).id;
-  outsiderId = (await makeUser(db, { assigned: false })).id;
+  outsiderId = (await makeUser(db, { status: 'active' })).id;
 });
 afterAll(async () => { await db.end(); });
 
