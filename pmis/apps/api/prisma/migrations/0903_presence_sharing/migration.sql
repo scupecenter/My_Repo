@@ -39,6 +39,7 @@ CREATE OR REPLACE FUNCTION presence_cfg() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v jsonb; codes text[];
 BEGIN
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: a signed-in person or a signed job
   SELECT value INTO v FROM public.settings WHERE key = 'security.presence';
   IF v IS NULL OR jsonb_typeof(v) <> 'object' THEN v := '{}'::jsonb; END IF;
   SELECT coalesce(array_agg(DISTINCT c), ARRAY[]::text[]) INTO codes
