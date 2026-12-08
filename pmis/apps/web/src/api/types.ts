@@ -317,14 +317,10 @@ export type ApiToken = S['ApiToken'];
 
 export type SiteStageTimes = S['SiteStageTimes'];
 export type StageTimesReport = S['StageTimesReport'];
-<<<<<<< HEAD
 export type HandoverAutogen = S['HandoverAutogen'];
 export type HandoverAutogenRule = S['HandoverAutogenRule'];
 export type HandoverPackage = S['HandoverPackage'];
-||||||| 846fe35786
-=======
 export type WarehouseLots = S['WarehouseLots'];
 export type LotLevel = S['LotLevel'];
 export type StockMovementLot = S['StockMovementLot'];
->>>>>>> origin/main
 export type SiteCompare = S['SiteCompare'];

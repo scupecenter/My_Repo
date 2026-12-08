@@ -4955,13 +4955,7 @@ export interface paths {
         };
         /**
          * Health for an external monitor (no session; words only)
-<<<<<<< HEAD
-         * @description For a monitor outside GSDN Workspace (owner answer Q167). No counts, names or addresses. 200 with `ok` or `degraded` (mail failing, an integrity break, a failed job in the last 24 hours, the document store not writable, or the database behind the code's migration level); 503 `down` when the database does not answer. The API itself does not limit it; a reverse proxy in front may answer 429.
-||||||| 846fe35786
-         * @description For a monitor outside GSDN Workspace (owner answer Q167). No counts, names or addresses. 200 with `ok` or `degraded` (mail failing, an integrity break, a failed job in the last 24 hours); 503 `down` when the database does not answer. The API itself does not limit it; a reverse proxy in front may answer 429.
-=======
          * @description For a monitor outside Sham PMIS (owner answer Q167). No counts, names or addresses. 200 with `ok` or `degraded` (mail failing, an integrity break, a failed job in the last 24 hours, the document store not writable, or the database behind the code's migration level); 503 `down` when the database does not answer. The API itself does not limit it; a reverse proxy in front may answer 429.
->>>>>>> origin/main
          */
         get: operations["getHealth"];
         put?: never;
@@ -18678,7 +18672,6 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-<<<<<<< HEAD
         HandoverAutogenRule: {
             template_code: string;
             /** @enum {string} */
@@ -18734,8 +18727,6 @@ export interface components {
                 has_file: boolean;
             }[];
         };
-||||||| 846fe35786
-=======
         MailModule: {
             enabled: boolean;
             version: number;
@@ -18873,8 +18864,6 @@ export interface components {
             from: string;
             body_text: string;
         };
-        /** @description 0.15.731. The API token setting (`security.api_tokens`, migration 0890). */
->>>>>>> origin/main
         /** @description 0.15.731. The API token setting (`security.api_tokens`, migration 0890). */
         ApiTokenSetting: {
             enabled: boolean;

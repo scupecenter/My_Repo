@@ -12400,7 +12400,6 @@
     "due_today": "Due today",
     "awaiting": "Awaiting my approval",
     "followed": "Followed sites changed ({{count}}d)"
-<<<<<<< HEAD
 },
   "handover": {
     "title": "Handover package auto-generation",
@@ -12432,11 +12431,7 @@
     "edit": "Edit",
     "edit_title": "Edit {{number}}",
     "edit_note": "This replaces the stored copy. The reason and the change are audited."
-  }
-||||||| 846fe35786
-}
-=======
-},
+  },
   "tt": {
     "title": "Timesheet",
     "subtitle": "Your hours per task and day, for the week.",
@@ -12600,5 +12595,4 @@
     "smtpUsername": "SMTP username (optional: the mailbox user is used)",
     "smtpSecret": "SMTP password (optional: the mailbox password is used)"
   }
->>>>>>> origin/main
 }

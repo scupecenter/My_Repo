@@ -597,21 +597,17 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.41 (migration 0130; apps/api: settings): the organization default UI design (Settings, Identity & themes).
   ['get', '/settings/identity'],
   ['put', '/settings/identity'],
-<<<<<<< HEAD
   // Contract 0.15.3620 (migration 3620): handover package auto-generation.
   ['get', '/settings/handover-autogen'],
   ['put', '/settings/handover-autogen'],
   ['get', '/library/handover/:siteId'],
   ['put', '/library/generated/:id/edit'],
-||||||| 846fe35786
-=======
   // Contract 0.15.1496 (migration 1496; apps/api: field-forms): field forms (kinds, fill, list, signature).
   ['get', '/settings/field-forms'],
   ['put', '/settings/field-forms'],
   ['post', '/sites/:id/field-forms'],
   ['get', '/sites/:id/field-forms'],
   ['get', '/field-forms/:id/signature'],
->>>>>>> origin/main
   // Contract 0.15.97 (migration 0197; apps/api: settings): the sign-in page settings and its public read (Settings, Screens, Login page).
   ['get', '/settings/login-page'],
   ['put', '/settings/login-page'],
