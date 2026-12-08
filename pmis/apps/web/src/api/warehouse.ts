@@ -9,8 +9,19 @@ type Snap = { rollback: () => void };
 export const useWhItems = (f: { q: string; include_inactive: boolean }, enabled = true) =>
   useQuery({ queryKey: ['wh-items', f], enabled, queryFn: () => api.get<Page<WarehouseItem>>('/warehouse/items', { query: { ...f, limit: 200 } }) });
 export const useStock = (q: string) => useQuery({ queryKey: ['wh-stock', q], queryFn: () => api.get<Page<StockLevel> & { valuation?: { enabled: boolean; total_value: number | null } }>('/warehouse/stock', { query: { q, limit: 200 } }) });
-/** 0.15.1510: the stock per lot, oldest expiry first. `enabled` is false while the option is off (then nothing is listed and the screen shows nothing about lots). */
+/** 0.15.3822: the stock per lot, oldest expiry first. `enabled` is false while the option is off (then nothing is listed and the screen shows nothing about lots). */
 export const useStockLots = (itemId?: string) => useQuery({ queryKey: ['wh-lots', itemId ?? ''], queryFn: () => api.get<{ enabled: boolean; items: LotLevel[] }>('/warehouse/stock/lots', { query: { item_id: itemId } }) });
+/** 0.15.3822: a receipt (PL or OPEN) through the existing POST /warehouse/movements; it waits for the normal approval and posts on the final one. A line may carry lots while the lots option is on. */
+export type ReceiptLot = { lot_no: string; expiry_date?: string | null; qty: number };
+export type ReceiptLine = { item_id: string; qty: number; unit_cost?: number | null; serials?: string[]; lots?: ReceiptLot[] };
+export type ReceiptBody = { record_type: 'pl' | 'open'; doc_no?: string; doc_date?: string; remark?: string; procurement_order_id?: string; lines: ReceiptLine[] };
+export function useReceive() {
+  const qc = useQueryClient();
+  return useMutation<StockMovement, ApiError, ReceiptBody>({
+    mutationFn: (body) => api.post<StockMovement>('/warehouse/movements', { body }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['wh-stock'] }); void qc.invalidateQueries({ queryKey: ['wh-movements'] }); void qc.invalidateQueries({ queryKey: ['wh-lots'] }); },
+  });
+}
 export const useMovements = (status: string, filter?: string) =>
   useQuery({ queryKey: ['wh-movements', status, filter ?? ''], queryFn: () => api.get<Page<StockMovement>>('/warehouse/movements', { query: { status, filter: filter || undefined, limit: 200 } }) });
 /** GET /warehouse/materials-flow (contract 0.15.1067): BOQ, received, issued, returned, installed per item, read only. */
@@ -42,11 +53,11 @@ export function useReverseMovement() {
 }
 export const useConfigGaps = () => useQuery({ queryKey: ['wh-gaps'], queryFn: () => api.get<WarehouseConfigGaps>('/warehouse/config-gaps') });
 /** D58: the WL vendor of each region (the Setting tblRegionVendor) and its save; the gaps list refreshes with it. */
-export type RegionVendor = { region_id: number; region_name: string; wl_vendor: 'Cambium' | 'Intracom' | null; version: number };
+export type RegionVendor = { region_id: number; region_name: string; wl_vendor: string | null; version: number };
 export const useRegionVendors = (enabled = true) => useQuery({ queryKey: ['wh-region-vendors'], enabled, queryFn: () => api.get<List<RegionVendor>>('/warehouse/region-vendors') });
 export function useSaveRegionVendor() {
   const qc = useQueryClient();
-  return useMutation<unknown, ApiError, { region_id: number; version: number; wl_vendor: 'Cambium' | 'Intracom' | null; reason: string }>({
+  return useMutation<unknown, ApiError, { region_id: number; version: number; wl_vendor: string | null; reason: string }>({
     mutationFn: ({ region_id, version, wl_vendor, reason }) => api.put(`/warehouse/region-vendors/${region_id}`, { body: { wl_vendor, reason }, ...(version > 0 ? { version } : {}) }),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['wh-region-vendors'] }); void qc.invalidateQueries({ queryKey: ['wh-gaps'] }); },
   });
@@ -103,7 +114,7 @@ export function useSavePacSettings() {
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['wh-pac-settings'] }); },
   });
 }
-/** 1497: the warehouse valuation switch (off by default; a System Admin turns it on), the receipt with unit costs and the serial lookup. */
+/** 9488: the warehouse valuation switch (off by default; a System Admin turns it on), the receipt with unit costs and the serial lookup. */
 export const useValuation = () => useQuery({ queryKey: ['wh-valuation'], queryFn: () => api.get<WarehouseValuation>('/warehouse/valuation') });
 export function useSetValuation() {
   const qc = useQueryClient();
@@ -112,12 +123,16 @@ export function useSetValuation() {
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['wh-valuation'] }); void qc.invalidateQueries({ queryKey: ['wh-stock'] }); void qc.invalidateQueries({ queryKey: ['dashboard-warehouse-stock'] }); },
   });
 }
-/** A receipt (PL or OPEN) through the existing POST /warehouse/movements; it waits for the normal approval and posts on the final one. Each line may carry a unit cost while the valuation is on. */
-export type ReceiptLine = { item_id: string; qty: number; unit_cost?: number | null; serials?: string[]; lots?: { lot_no: string; expiry_date?: string | null; qty: number }[] };
-export type ReceiptBody = { record_type: 'pl' | 'open'; doc_no?: string; doc_date?: string; remark?: string; procurement_order_id?: string; lines: ReceiptLine[] };
-export function useReceive() {
+/** A new Warehouse document by hand (POST /warehouse/movements): the server checks the type, the site, the quantities and who may create; it waits for the normal approval. */
+export type MovementType = 'te_dn' | 'cw_dn' | 'te_rn' | 'cw_rn' | 'pl' | 'open' | 'adj';
+export type NewMovementBody = {
+  record_type: MovementType; site_id?: string; doc_no?: string; doc_date?: string; condition?: 'Good' | 'Faulty' | 'Damaged';
+  reason?: string; remark?: string; procurement_order_id?: string;
+  lines: { item_id: string; qty: number; qty_approved?: number; condition?: 'Good' | 'Faulty' | 'Damaged'; serials?: string[] }[];
+};
+export function useCreateMovement() {
   const qc = useQueryClient();
-  return useMutation<StockMovement, ApiError, ReceiptBody>({
+  return useMutation<StockMovement, ApiError, NewMovementBody>({
     mutationFn: (body) => api.post<StockMovement>('/warehouse/movements', { body }),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['wh-stock'] }); void qc.invalidateQueries({ queryKey: ['wh-movements'] }); },
   });
