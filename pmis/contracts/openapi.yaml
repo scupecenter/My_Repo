@@ -2169,8 +2169,6 @@ paths:
       operationId: setThreadPrefs
       summary: Mute a thread for me (optionally until a time) and set my notify level
       description: '0.15.2893. My own row in `message_thread_prefs`; muted members are skipped by reply notifications. `notify` = first_unread also skips reply notifications while an unread notification of the thread is already waiting; when `notify` is not sent the current level is kept.'
-      summary: Mute a thread for me (optionally until a time)
-      description: '0.15.8057. My own row in `message_thread_prefs`; muted members are skipped by reply notifications.'
       x-db-path: msg_set_thread_pref
       requestBody:
         required: true
