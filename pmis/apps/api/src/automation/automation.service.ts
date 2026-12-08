@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { DbService } from '../db/db.service';
 import type { AutomationClause, AutomationEvent, AutomationLogEntry, AutomationLogSink, AutomationRule } from './automation-action';
 import { buildAdapters } from './automation-adapters';
