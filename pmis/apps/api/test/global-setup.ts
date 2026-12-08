@@ -6,15 +6,15 @@ import * as argon2 from 'argon2';
 /**
  * Test database setup (runs once before the suites):
  *   1. builds one template database (<TEST_DB_NAME>_tpl) as the superuser: prisma/migrations/[0-9]*\/migration.sql in order, then
- *      db/sql/app_grants.sql (the deployment step that narrows pmis_app) and the region seed,
- *   2. copies it for every suite database (default pmis_api_test and the _solo, _calc, ... ones) with CREATE DATABASE ... TEMPLATE,
+ *      db/sql/app_grants.sql (the deployment step that narrows sham_app) and the region seed,
+ *   2. copies it for every suite database (default sham_api_test and the _solo, _calc, ... ones) with CREATE DATABASE ... TEMPLATE,
  *   3. in each copy bootstraps the first System Admin with idm_bootstrap_admin (as the installer does),
- *   4. hands the suites a DATABASE_URL that connects as pmis_app, never as the superuser.
+ *   4. hands the suites a DATABASE_URL that connects as sham_app, never as the superuser.
  *
  * Needs, in the environment:
  *   TEST_PG_ADMIN_URL      superuser URL of the server (container-only credentials), e.g. postgresql://postgres:...@127.0.0.1:5432/postgres
- *   TEST_PG_APP_PASSWORD   password of the existing database role pmis_app (created with it when it does not exist)
- *   TEST_DB_NAME           optional, default pmis_api_test
+ *   TEST_PG_APP_PASSWORD   password of the existing database role sham_app (created with it when it does not exist)
+ *   TEST_DB_NAME           optional, default sham_api_test
  */
 export const BOOTSTRAP_ADMIN = {
   email: 'bootstrap.admin@example.test',
@@ -57,9 +57,15 @@ async function buildTemplate(adminUrl: string, tplName: string, appPassword: str
   await admin.connect();
   await admin.query(`DROP DATABASE IF EXISTS ${tplName} WITH (FORCE)`);
   await admin.query(`CREATE DATABASE ${tplName}`);
-  const role = await admin.query("SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app'");
+  const role = await admin.query("SELECT 1 FROM pg_roles WHERE rolname = 'sham_app'");
   if (role.rowCount === 0) {
-    await admin.query(`CREATE ROLE pmis_app LOGIN PASSWORD '${appPassword.replace(/'/g, "''")}'`);
+    await admin.query(`CREATE ROLE sham_app LOGIN PASSWORD '${appPassword.replace(/'/g, "''")}'`);
+  }
+  // Migration 0048 grants to pmis_app, so the pmis_app NOLOGIN role
+  // must exist before any migration runs.
+  const alias = await admin.query("SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app'");
+  if (alias.rowCount === 0) {
+    await admin.query(`CREATE ROLE pmis_app NOLOGIN`);
   }
   await admin.end();
 
@@ -127,7 +133,7 @@ async function cloneDatabase(adminUrl: string, dbName: string, appPassword: stri
   } finally {
     await db.end();
   }
-  return { appUrl: urlFor(adminUrl, dbName, { name: 'pmis_app', password: appPassword }), superUrl };
+  return { appUrl: urlFor(adminUrl, dbName, { name: 'sham_app', password: appPassword }), superUrl };
 }
 
 /**
@@ -155,10 +161,10 @@ export default async function setup(): Promise<() => Promise<void>> {
   const appPassword = process.env.TEST_PG_APP_PASSWORD;
   if (!adminUrl || !appPassword) {
     throw new Error(
-      'Set TEST_PG_ADMIN_URL (superuser URL of a local PostgreSQL 16) and TEST_PG_APP_PASSWORD (password of the role pmis_app) to run the tests.',
+      'Set TEST_PG_ADMIN_URL (superuser URL of a local PostgreSQL 16) and TEST_PG_APP_PASSWORD (password of the role sham_app) to run the tests.',
     );
   }
-  const dbName = process.env.TEST_DB_NAME ?? 'pmis_api_test';
+  const dbName = process.env.TEST_DB_NAME ?? 'sham_api_test';
   templatePromise = undefined;
   bootstrapHash = undefined;
   cloneQueue = Promise.resolve();

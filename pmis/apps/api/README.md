@@ -19,7 +19,7 @@ TOTP_ENC_KEY=... node dist/cli.js enrol-code <user-uuid>      # one-time two-fac
 
 ## Environment (see `.env.example`)
 
-`DATABASE_URL` (role `pmis_app`), `PORT` (3000), `HOST` (127.0.0.1), `COOKIE_SECURE` (true; `false` only for plain-http development),
+`DATABASE_URL` (role `sham_app`), `PORT` (3000), `HOST` (127.0.0.1), `COOKIE_SECURE` (true; `false` only for plain-http development),
 `LOG_HMAC_KEY` (>= 16 characters), `TOTP_ENC_KEY` (required: 32 bytes as 64 hex characters, or base64; the AES-256-GCM key of the two-factor secrets and the base of the recovery-code and enrolment-code hash keys; `openssl rand -hex 32`; the installer generates it and keeps it on update; if it is lost every enrolled user must be reset by an admin and enrol again), `PMIS_CONTEXT_KEY` (required: 32 bytes as 64 hex characters, `openssl rand -hex 32`; signs the session context of every transaction, migration 0069; the database holds the same key in `pmis_context_keys`; the installer generates it, loads it and keeps it on update; rotation in `infra/RUNBOOK.md` section 9; never log it), `NODE_ENV`, `JOBS_ENABLED` (the daily job: SLA versions that take effect and the 14-day reminder of tentative
 holidays, once at start-up and at 02:00 in the business time zone (the database setting `calc.timezone`); absent = on, except when `NODE_ENV=test`). Optional limits of the template upload (contract 0.7.0): `PMIS_IMPORT_MAX_BYTES` (5242880), `PMIS_IMPORT_MAX_ROWS` (2000) and `PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES` (41943040, the unzipped workbook budget); a value that is not a positive number keeps the default. The installer keeps all three in `/etc/sham/sham.env` across updates. Nothing else is read.
 
@@ -27,15 +27,15 @@ Document files and zip exports (ADR 0008): `STORAGE_DIR` (local disk, the defaul
 
 ## Tests
 
-`test/global-setup.ts` builds one template database (`pmis_api_test_tpl`: every `prisma/migrations/0*/migration.sql` as the superuser, then
+`test/global-setup.ts` builds one template database (`sham_api_test_tpl`: every `prisma/migrations/0*/migration.sql` as the superuser, then
 `../../db/sql/app_grants.sql`, then the region seed) and copies it with `CREATE DATABASE ... TEMPLATE` for each suite database
-(`pmis_api_test`, `pmis_api_test_solo` and the other `_xxx` ones; the base name is overridable with `TEST_DB_NAME`). Each copy then gets its own
+(`sham_api_test`, `sham_api_test_solo` and the other `_xxx` ones; the base name is overridable with `TEST_DB_NAME`). Each copy then gets its own
 bootstrap admin (`idm_bootstrap_admin`). All of them, the template included, are dropped afterwards (`TEST_KEEP_DB=1` keeps them). The
-migrations run once per test run, not once per database. The API under test connects as `pmis_app`.
+migrations run once per test run, not once per database. The API under test connects as `sham_app`.
 
 ```
 TEST_PG_ADMIN_URL=postgresql://postgres:<superuser password>@127.0.0.1:5432/postgres \
-TEST_PG_APP_PASSWORD=<password of the role pmis_app> \
+TEST_PG_APP_PASSWORD=<password of the role sham_app> \
 npm test
 ```
 
