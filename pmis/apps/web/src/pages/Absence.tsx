@@ -1,4 +1,5 @@
 import { Trash2 } from 'lucide-react';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAbsences, useAlerts, useCreateAbsence, useDeleteAbsence, useReassign } from '@/api/admin';
@@ -11,7 +12,6 @@ import { PeoplePicker } from '@/components/PeoplePicker';
 import { PersonTag } from '@/components/PersonTag';
 import { useToast } from '@/components/Toast';
 import { canReassign } from '@/lib/x';
-import { DateInput } from '@/components/DateInput';
 
 // 0.15.849 (B-025): the kinds come from the fixed-code list AbsenceKind (Settings > Registers > Lists); this row is the fallback until it loads.
 const KINDS_FALLBACK = ['annual', 'sick', 'emergency', 'other'];
@@ -31,9 +31,8 @@ function ActDialog({ alert, onClose }: { alert: ReassignmentAlert; onClose: () =
       submitLabel={t('cover.do_act_on_behalf')}
       onSubmit={(reason) => m.mutate({ taskId: alert.task.id, version: alert.task.version, body: { action, level: alert.task.current_level ?? 1, reason, ...(action === 'reject' ? { note: note.trim() } : {}) } }, { onSuccess: () => { toast(t('cover.done', { count: 1 })); onClose(); } })}>
       <label className="block text-sm font-semibold">{t('cover.action')}
-        <select className="input mt-1 font-normal" data-testid="cover-action" value={action} onChange={(e) => setAction(e.target.value as typeof action)}>
-          {(['submit', 'review', 'approve', 'reject'] as const).map((a) => <option key={a} value={a}>{t(`cover.action_${a}`)}</option>)}</select></label>
-      {action === 'reject' && <label className="block text-sm font-semibold">{t('cover.note')}<input className="input mt-1 font-normal" data-testid="cover-note" value={note} onChange={(e) => setNote(e.target.value)} /></label>}
+        <PlainInput type="list" code="action" value={action} onChange={(v) => setAction(v as typeof action)} extra={{ testid: 'cover-action', className: 'input mt-1 font-normal' }} options={(['submit', 'review', 'approve', 'reject'] as const).map((a) => ({ value: a, label: t(`cover.action_${a}`) }))} /></label>
+      {action === 'reject' && <label className="block text-sm font-semibold">{t('cover.note')}<PlainInput type="text" code="note" value={note} onChange={setNote} extra={{ id: 'cover-note', testid: 'cover-note', className: 'input mt-1 font-normal' }} /></label>}
       <p className="rounded-md bg-card2 p-2 text-sm text-mute" data-testid="cover-sla-note">{t('cover.on_behalf_note')}</p>
     </FormDialog>
   );
@@ -58,7 +57,7 @@ export function CoverDialog({ alert, decision, onClose, personOnly = false }: { 
         ? <p className="text-sm" data-testid="cover-person-only">{t('cover.scope_person')}: <b>{alert.holder?.display_name}</b></p>
         : <fieldset data-testid="cover-scope"><legend className="text-sm font-semibold">{t('cover.scope')}</legend>
             <div className="mt-1 flex flex-col gap-1 text-sm">{(['task', 'site', 'person'] as const).map((s) => (
-              <label key={s} className="flex items-center gap-2"><input type="radio" name="cover-scope" data-testid={`cover-scope-${s}`} checked={scope === s} onChange={() => setScope(s)} />{t(`cover.scope_${s}`)}</label>))}</div></fieldset>}
+              <label key={s} className="flex items-center gap-2"><PlainInput type="radio" code={`scope_${s}`} value={scope === s ? 'true' : ''} onChange={() => setScope(s)} extra={{ testid: `cover-scope-${s}`, name: 'cover-scope' }} />{t(`cover.scope_${s}`)}</label>))}</div></fieldset>}
       {decision === 'reassign' && <div><b className="text-sm">{t('cover.to')}</b><PeoplePicker id="cover-to" single value={to} onChange={setTo} eligible={scope === 'task' && alert.task ? { task: alert.task.id } : { from, ...(scope === 'site' ? { site: alert.task?.site_id } : {}) }} /><p className="mt-1 text-xs text-mute">{t('cover.eligible_only')}</p></div>}
       <p className="rounded-md bg-card2 p-2 text-sm text-mute" data-testid="cover-sla-note">{t('cover.sla_note')}</p>
     </FormDialog>
@@ -110,14 +109,13 @@ export function Absence() {
         <section className="card space-y-3 p-4" data-testid="absence-form">
           <h2 className="font-bold">{t('absence.record')}</h2>
           <label className="block text-sm font-semibold">{t('absence.kind')}
-            <select className="input mt-1 font-normal" data-testid="absence-kind" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
-              {KINDS.filter((k) => lead || k === 'annual').map((k) => <option key={k} value={k}>{t(`absence.kind_${k}`)}</option>)}</select></label>
+            <PlainInput type="list" code="kind" value={kind} onChange={(v) => setKind(v as typeof kind)} extra={{ testid: 'absence-kind', className: 'input mt-1 font-normal' }} options={KINDS.filter((k) => lead || k === 'annual').map((k) => ({ value: k, label: t(`absence.kind_${k}`) }))} /></label>
           {lead && <div><b className="text-sm">{t('absence.person')}</b><PeoplePicker id="absence-who" single value={who} onChange={setWho} /><p className="text-xs text-mute">{t('absence.person_hint')}</p></div>}
           <div className="grid grid-cols-2 gap-3">
-            <label className="text-sm font-semibold">{t('absence.from')}<DateInput className="input mt-1 font-normal" data-testid="absence-from" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
-            <label className="text-sm font-semibold">{t('absence.to')}<DateInput className="input mt-1 font-normal" data-testid="absence-to" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+            <label className="text-sm font-semibold">{t('absence.from')}<PlainInput type="date" code="from" value={from} onChange={setFrom} extra={{ id: 'absence-from', testid: 'absence-from', className: 'input mt-1 font-normal' }} /></label>
+            <label className="text-sm font-semibold">{t('absence.to')}<PlainInput type="date" code="to" value={to} onChange={setTo} extra={{ id: 'absence-to', testid: 'absence-to', className: 'input mt-1 font-normal' }} /></label>
           </div>
-          <label className="block text-sm font-semibold">{t('absence.note')}<input className="input mt-1 font-normal" data-testid="absence-note" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} /></label>
+          <label className="block text-sm font-semibold">{t('absence.note')}<PlainInput type="text" code="note" value={note} onChange={setNote} extra={{ id: 'absence-note', testid: 'absence-note', className: 'input mt-1 font-normal', maxLength: 500 }} /></label>
           {create.isError && <p role="alert" className="text-lateInk" data-testid="absence-error">{errText(create.error, t)}</p>}
           <button className="btn btn-accent" data-testid="absence-submit" disabled={bad || create.isPending} onClick={submit}>{t('absence.save')}</button>
         </section>
