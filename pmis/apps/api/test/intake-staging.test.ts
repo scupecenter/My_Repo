@@ -95,7 +95,7 @@ describe('data intake review queue', () => {
 
   it('lets a holder of templates edit merge duplicate sites only while the setting is on; the System Admin always may', async () => {
     const admin = await plainAdmin(app, db);
-    const owner = await actor(app, db, { grants: G('templates', 'edit'), regions: null, modules: null });
+    const owner = await actor(app, db, { grants: G('templates', 'view', 'edit'), regions: null, modules: null });
     const viewer = await actor(app, db, { grants: G('templates', 'view'), regions: null, modules: null });
     const mk = async (tag: string) => ({ keep: await makeSite(db, 3, { prefix: `${tag}K` }), dup: await makeSite(db, 3, { prefix: `${tag}D` }) });
     const set = async (on: boolean) => {
