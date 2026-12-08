@@ -429,6 +429,7 @@ GuestAccessController,
       ProgressCurveController, // 0.15.1190 (own line)
       ForecastWindowController, // 0.15.431 (own line)
       WarrantyDefaultMonthsController, // 0.15.1366 (own line)
+SystemValuesController, // 0.15.2785 (own line)
       FieldFormsController, // 0.15.1496
       SystemValuesController, // 0.15.2785 (own line)
       ScopedSettingsController, // 0.15.9152 (own line)
@@ -519,10 +520,15 @@ GuestAccessService,
       ProgressCurveService, // 0.15.1190 (own line)
       ForecastWindowService, // 0.15.431 (own line)
       WarrantyDefaultMonthsService, // 0.15.1366 (own line)
+      WeatherService, // 0.15.2770 (own line)
+      SchedulesService, // 0.15.2772 (own line)
+      FileLimitsService, // 0.15.2771 (own line)
+      PasskeyService, // S4
+SystemValuesService, // 0.15.2785 (own line)
+            PasskeyService, // S4
       FieldFormsService, // 0.15.1496
       SystemValuesService, // 0.15.2785 (own line)
       ScopedSettingsService, // 0.15.9152 (own line)
-      WeatherService, // 0.15.2770 (own line)
       SchedulesService, // 0.15.2772 (own line)
       FileLimitsService, // 0.15.2771 (own line)
       MeetingCarryService, // 0.15.6021 (own line)
