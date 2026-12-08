@@ -367,6 +367,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | sla_rules | KEEP | SLA rules. |
 | sla_rule_sets | KEEP | SLA rule set versions. |
 | sla_rule_set_items | KEEP | SLA rule set items. |
+| approval_quorum_policies | KEEP | Approval quorum policies (N-of-M, parallel branches, value bands; migration 9120): configuration, like the SLA rules. |
+| vendor_sla_rules | KEEP | Contractor/vendor SLA rules (migration 9120): configuration; the parties they name are master data and stay. |
 | alert_rules | KEEP | If/then alert rules (configuration, 0342). |
 | automation_rules | KEEP | Automation rules of the rule builder (configuration, 1170). |
 | user_alert_rules | KEEP | Personal idle-record alert rules of Profile > Notifications (user configuration, 0838). |
@@ -591,6 +593,13 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | dash_snapshot_runs | KPI snapshot runs (TRUNCATE, see Guards). |
 | ps_manual_values | Manual Project Status values (TRUNCATE, see Guards). |
 | ps_manual_plans | Manual Project Status plans (TRUNCATE, see Guards). |
+| approval_quorum_votes | Append-only quorum votes (migration 9120), deleted with the sites part; the guard lets only the running reset delete them (`pmis_reset_owner` with the reset marker, like `doc_files_guard`). The policies stay. |
+| vendor_sla_deductions | Vendor SLA penalty/deduction rows (migration 9120), deleted with the kpi part; the rules and the parties stay. |
+| vendor_scorecards | Periodic vendor scorecards (migration 9120), deleted with the kpi part, like the frozen company scores. |
+| document_version_reviews | Document version comparisons/redlines (migration 9120), deleted with the documents part, before the files they point at. |
+| document_review_stamps | Multi-reviewer document stamps (migration 9120), deleted with the documents part, before the reviews and files they point at. |
+| incident_capa_actions | CAPA actions of an incident investigation (migration 9120), deleted with the incidents part, before their investigation. |
+| incident_investigations | Structured incident investigations (migration 9120), deleted with the incidents part. |
 
 Outside the `public` schema nothing is touched (`pmis_admin.migrations`, the installer's record of applied migrations, stays).
 
