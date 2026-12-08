@@ -137,7 +137,7 @@ BEGIN
      FROM public.wh_asn_lines a JOIN public.warehouse_items i ON i.id = a.item_id WHERE a.ship_norm = lower(btrim(coalesce(p_shipment, '')))), '[]'::jsonb);
 END $$;
 
--- Expected against received per item. Received = lines of the not cancelled receipts of that Shipment No. and of their parts (parent_receipt_id). Read only.
+-- Expected against received per item. The expected lines come through wh_asn_prefill (the closed table is not readable by the caller; the actor and region proof are there). Received = lines of the not cancelled receipts of that Shipment No. and of their parts (parent_receipt_id). Read only.
 CREATE OR REPLACE FUNCTION wh_asn_variance(p_shipment text) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path = pg_catalog, public AS $$
 DECLARE k text := lower(btrim(coalesce(p_shipment, ''))); tol numeric := (public.wh_asn_cfg() ->> 'tolerance_pct')::numeric; rows jsonb;
@@ -148,7 +148,7 @@ BEGIN
                     AND r.data ->> 'parent_receipt_id' IN (SELECT entity_id::text FROM roots)),
   got AS (SELECT l.item_id, sum(l.qty) AS qty FROM public.wh_movements m JOIN public.wh_movement_lines l ON l.movement_id = m.id
            WHERE m.kind = 'receipt' AND m.status <> 'cancelled' AND m.entity_id IN (SELECT entity_id FROM recs) GROUP BY l.item_id),
-  exp AS (SELECT a.item_id, sum(a.qty) AS qty FROM public.wh_asn_lines a WHERE a.ship_norm = k GROUP BY a.item_id),
+  exp AS (SELECT (e ->> 'item_id')::uuid AS item_id, sum((e ->> 'qty')::numeric) AS qty FROM jsonb_array_elements(public.wh_asn_prefill(p_shipment)) e GROUP BY 1),
   j AS (SELECT coalesce(e.item_id, g.item_id) AS item_id, coalesce(e.qty, 0) AS expected, coalesce(g.qty, 0) AS received FROM exp e FULL JOIN got g ON g.item_id = e.item_id),
   s AS (SELECT j.*, j.received - j.expected AS diff,
                CASE WHEN j.expected = 0 THEN 'unexpected' WHEN j.received = 0 THEN 'not_received'
@@ -159,9 +159,20 @@ BEGIN
     'variances', (SELECT count(*) FROM jsonb_array_elements(rows) e WHERE e ->> 'status' <> 'matched'));
 END $$;
 
+-- Door hardening: the five definer functions are owned by pmis_definer and closed to PUBLIC; only pmis_app may call them (wh_asn_cfg too, because the invoker function wh_asn_variance reads it).
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['wh_asn_cfg()', 'wh_asn_state()', 'admin_set_wh_asn(jsonb, text, integer)', 'admin_save_wh_asn(text, jsonb, text)', 'wh_asn_prefill(text)'] LOOP
+    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+  END LOOP;
+  EXECUTE 'REVOKE ALL ON FUNCTION wh_asn_variance(text) FROM PUBLIC';
+END $$;
+
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT EXECUTE ON FUNCTION wh_asn_state(), admin_set_wh_asn(jsonb, text, integer), admin_save_wh_asn(text, jsonb, text), wh_asn_prefill(text), wh_asn_variance(text) TO pmis_app;
+    GRANT EXECUTE ON FUNCTION wh_asn_cfg(), wh_asn_state(), admin_set_wh_asn(jsonb, text, integer), admin_save_wh_asn(text, jsonb, text), wh_asn_prefill(text), wh_asn_variance(text) TO pmis_app;
   END IF;
 END $$;
