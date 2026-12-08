@@ -3,7 +3,7 @@ import { login } from './helpers';
 
 for (const locale of ['en', 'ar'] as const) {
   test(`warehouse materials flow tab: columns, differences and flags (${locale})`, async ({ page }) => {
-    await page.addInitScript((l) => { localStorage.setItem('pmis.locale', l); }, locale);
+    await page.addInitScript((l) => { localStorage.setItem('sham.locale', l); }, locale);
     await login(page, 'pm');
     await page.goto('/warehouse?tab=flow');
     await expect(page.getByTestId('wh-flow')).toBeVisible();
