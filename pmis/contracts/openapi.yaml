@@ -24663,7 +24663,6 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/KnowledgeLessons'}
         '401': {$ref: '#/components/responses/Unauthorized'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
   /reports/library:
     get:
       tags: [reports]

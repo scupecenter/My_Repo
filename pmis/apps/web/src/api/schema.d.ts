@@ -16043,27 +16043,8 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/knowledge/lessons": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The knowledge base, the lessons of the project (0.15.8603)
-         * @description 0.15.8603 (FT2-16). The Lessons Learned register as a library, newest lesson first. Needs `view` on `lessons_learned`; a caller without it gets an empty answer. Only approved lessons unless Settings > Data > System values > Knowledge says otherwise. Nothing is written.
-         */
-        get: operations["listKnowledgeLessons"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/reports/library": {
+    "/knowledge/lessons": {
         parameters: {
             query?: never;
             header?: never;
@@ -16075,6 +16056,9 @@ export interface paths {
          * @description 0.15.598. Groups and the reports whose register the caller can view in at least one region.
          */
         get: operations["getReportLibrary"];
+         * The knowledge base, the lessons of the project (0.15.8603)
+         * @description 0.15.8603 (FT2-16). The Lessons Learned register as a library, newest lesson first. Needs `view` on `lessons_learned`; a caller without it gets an empty answer. Only approved lessons unless Settings > Data > System values > Knowledge says otherwise. Nothing is written.
+        get: operations["listKnowledgeLessons"];
         put?: never;
         post?: never;
         delete?: never;
@@ -19186,99 +19170,6 @@ export interface components {
                 [key: string]: components["schemas"]["RecordTemplateValue"];
             };
         };
-        /** @description One block of the shared rich-doc editor (headings, paragraph, quote, list, checklist). */
-        WikiBlock: {
-            /** @enum {string} */
-            type: "h1" | "h2" | "p" | "quote" | "ul" | "ol" | "check";
-            text?: string;
-            items?: string[];
-            done?: boolean[];
-        };
-        WikiPage: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            parent_id: string | null;
-            team: string;
-            title: string;
-            slug: string;
-            body: components["schemas"]["WikiBlock"][];
-            body_text: string;
-            owner: null | {
-                /** Format: uuid */
-                id?: string;
-                display_name?: string;
-            };
-            /** Format: date-time */
-            last_verified_at: string | null;
-            /** Format: uuid */
-            verified_by: string | null;
-            reverify_days: number;
-            /** @enum {string} */
-            verification_state: "verified" | "due_soon" | "overdue" | "unverified";
-            /** Format: date-time */
-            due_at: string;
-            /** @description The ETag value. */
-            version: number;
-            /** Format: uuid */
-            created_by: string | null;
-            /** Format: date-time */
-            created_at: string;
-            /** Format: date-time */
-            updated_at: string;
-            /** @description The linked sites the caller may see (0.15.8066). */
-            sites: components["schemas"]["WikiSiteRef"][];
-            /** @description Earlier saved texts, newest first; only on GET /wiki/{id} (0.15.8066). */
-            history?: components["schemas"]["WikiHistoryRow"][];
-        };
-        WikiSiteRef: {
-            /** Format: uuid */
-            id: string;
-            site_code: string;
-            name: string;
-        };
-        WikiHistoryRow: {
-            version: number;
-            title: string;
-            /** Format: uuid */
-            changed_by: string | null;
-            /** Format: date-time */
-            changed_at: string;
-        };
-        /** @description The setting `wiki.pages` (0.15.8066). */
-        WikiPagesSettings: {
-            enabled: boolean;
-            max_body: number;
-            /** Format: date-time */
-            updated_at: string | null;
-            updated_by: null | {
-                /** Format: uuid */
-                id?: string;
-                display_name?: string;
-                employee_id?: string | null;
-            };
-            /** @description The ETag value. */
-            version: number;
-            can_edit: boolean;
-            can_write: boolean;
-        };
-        WikiPagesSettingsInput: {
-            enabled: boolean;
-            max_body: number;
-            reason: string;
-        };
-        WikiPageInput: {
-            /** Format: uuid */
-            parent_id?: string | null;
-            team: string;
-            title: string;
-            slug?: string | null;
-            body: components["schemas"]["WikiBlock"][];
-            /** Format: uuid */
-            owner_id?: string | null;
-            /** @description Sites to link (0.15.8066); the links the caller cannot see survive. */
-            site_ids?: string[];
-        };
         ReportRunInput: {
             region_id?: number;
             /** Format: date */
@@ -19416,6 +19307,48 @@ export interface components {
             /** Format: date-time */
             updated_at?: string | null;
             updated_by?: {
+        /** @description One block of the shared rich-doc editor (headings, paragraph, quote, list, checklist). */
+        WikiBlock: {
+            type: "h1" | "h2" | "p" | "quote" | "ul" | "ol" | "check";
+            text?: string;
+            items?: string[];
+            done?: boolean[];
+        WikiPage: {
+            parent_id: string | null;
+            team: string;
+            title: string;
+            slug: string;
+            body: components["schemas"]["WikiBlock"][];
+            body_text: string;
+            owner: null | {
+                id?: string;
+                display_name?: string;
+            last_verified_at: string | null;
+            verified_by: string | null;
+            reverify_days: number;
+            verification_state: "verified" | "due_soon" | "overdue" | "unverified";
+            due_at: string;
+            /** @description The ETag value. */
+            version: number;
+            created_by: string | null;
+            created_at: string;
+            updated_at: string;
+            /** @description The linked sites the caller may see (0.15.8066). */
+            sites: components["schemas"]["WikiSiteRef"][];
+            /** @description Earlier saved texts, newest first; only on GET /wiki/{id} (0.15.8066). */
+            history?: components["schemas"]["WikiHistoryRow"][];
+        WikiSiteRef: {
+            site_code: string;
+        WikiHistoryRow: {
+            version: number;
+            title: string;
+            changed_by: string | null;
+            changed_at: string;
+        /** @description The setting `wiki.pages` (0.15.8066). */
+        WikiPagesSettings: {
+            max_body: number;
+            updated_at: string | null;
+            updated_by: null | {
                 /** Format: uuid */
                 id?: string;
                 display_name?: string;
@@ -19491,6 +19424,23 @@ export interface components {
                     value: number;
                 }[];
             };
+            /** @description The ETag value. */
+            can_write: boolean;
+        WikiPagesSettingsInput: {
+            enabled: boolean;
+            max_body: number;
+            reason: string;
+        WikiPageInput: {
+            /** Format: uuid */
+            parent_id?: string | null;
+            team: string;
+            title: string;
+            slug?: string | null;
+            body: components["schemas"]["WikiBlock"][];
+            /** Format: uuid */
+            owner_id?: string | null;
+            /** @description Sites to link (0.15.8066); the links the caller cannot see survive. */
+            site_ids?: string[];
         };
         /** @description The setting `registers.structure_change` (0.15.403). */
         StructurePolicy: {
@@ -64110,36 +64060,6 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
-    listKnowledgeLessons: {
-        parameters: {
-            query?: {
-                q?: string;
-                /** @description A code of the list LessonCategory. */
-                category?: string;
-                site_id?: string;
-                offset?: number;
-                /** @description Default: the page size of Settings. */
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description One page of lessons. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KnowledgeLessons"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
     getReportLibrary: {
         parameters: {
             query?: never;
@@ -64261,6 +64181,13 @@ export interface operations {
     listReportDeliveries: {
         parameters: {
             query?: {
+    listKnowledgeLessons: {
+                q?: string;
+                /** @description A code of the list LessonCategory. */
+                category?: string;
+                site_id?: string;
+                offset?: number;
+                /** @description Default: the page size of Settings. */
                 limit?: number;
             };
             header?: never;
@@ -64270,6 +64197,7 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description The log. */
+            /** @description One page of lessons. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -64423,6 +64351,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             412: components["responses"]["PreconditionFailed"];
+                    "application/json": components["schemas"]["KnowledgeLessons"];
             422: components["responses"]["Unprocessable"];
         };
     };
