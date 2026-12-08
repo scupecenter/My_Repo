@@ -10,6 +10,7 @@ CREATE TABLE github_repos (
   full_name          TEXT NOT NULL UNIQUE CHECK (full_name ~ '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$'),
   webhook_secret_enc TEXT NOT NULL,
   active             BOOLEAN NOT NULL DEFAULT true,
+  region_id          INTEGER REFERENCES regions (id),  -- the one region this repository may link tasks and records in; NULL links none (set by a System Admin)
   created_by         UUID NOT NULL,
   created_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -47,7 +48,7 @@ CREATE INDEX github_events_repo_idx ON github_events (repo_id, received_at DESC)
 
 CREATE OR REPLACE FUNCTION github_repo_json(p github_repos)
 RETURNS jsonb LANGUAGE sql STABLE SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT jsonb_build_object('id', p.id, 'full_name', p.full_name, 'active', p.active,
+  SELECT jsonb_build_object('id', p.id, 'full_name', p.full_name, 'active', p.active, 'region_id', p.region_id,
     'created_at', p.created_at, 'updated_at', p.updated_at, 'version', p.version,
     'links', (SELECT count(*) FROM github_links l WHERE l.repo_id = p.id))
 $$;
@@ -67,24 +68,30 @@ RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pu
 DECLARE
   v_name text := lower(trim(p_json->>'full_name'));
   v_row github_repos;
+  v_has_region boolean := p_json ? 'region_id';
+  v_region integer := NULLIF(p_json->>'region_id', '')::integer;
 BEGIN
   PERFORM calc_require_reason(p_reason);
   PERFORM calc_require_admin('admin.settings', true);
+  IF v_region IS NOT NULL AND NOT EXISTS (SELECT 1 FROM regions WHERE id = v_region) THEN
+    RAISE EXCEPTION 'wf:validation_failed:{"errors":[{"path":"/region_id","code":"invalid","message":"The region does not exist."}]}';
+  END IF;
   IF v_name !~ '^[a-z0-9_.-]+/[a-z0-9_.-]+$' THEN
     RAISE EXCEPTION 'wf:validation_failed:{"errors":[{"path":"/full_name","code":"invalid","message":"The repository must be owner/name."}]}';
   END IF;
   IF NULLIF(p_json->>'webhook_secret_enc', '') IS NULL THEN
     RAISE EXCEPTION 'wf:validation_failed:{"errors":[{"path":"/webhook_secret","code":"invalid","message":"A webhook secret is required."}]}';
   END IF;
-  INSERT INTO github_repos (full_name, webhook_secret_enc, active, created_by)
-  VALUES (v_name, p_json->>'webhook_secret_enc', COALESCE((p_json->>'active')::boolean, true), app_actor())
+  INSERT INTO github_repos (full_name, webhook_secret_enc, active, region_id, created_by)
+  VALUES (v_name, p_json->>'webhook_secret_enc', COALESCE((p_json->>'active')::boolean, true), v_region, app_actor())
   ON CONFLICT (full_name) DO UPDATE
     SET webhook_secret_enc = EXCLUDED.webhook_secret_enc, active = EXCLUDED.active,
+        region_id = CASE WHEN v_has_region THEN EXCLUDED.region_id ELSE github_repos.region_id END,
         updated_at = now(), version = github_repos.version + 1
   RETURNING * INTO v_row;
   INSERT INTO audit_log (action, entity_type, entity_id, after, reason, actor_id)
   VALUES ('github_repo_saved', 'github_repo', v_row.id::text,
-    jsonb_build_object('full_name', v_row.full_name, 'active', v_row.active), p_reason, app_actor());
+    jsonb_build_object('full_name', v_row.full_name, 'active', v_row.active, 'region_id', v_row.region_id), p_reason, app_actor());
   RETURN github_repo_json(v_row);
 END;
 $$;
@@ -130,7 +137,9 @@ RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog,
   FROM github_repos r WHERE r.full_name = lower(trim(p_full_name))
 $$;
 
--- The webhook path: records a delivery id. Returns true when this delivery was already seen (a redelivery is ignored).
+-- The webhook path: records a delivery id. Returns true only when this delivery was already PROCESSED (a redelivery is ignored).
+-- A delivery that was recorded but failed or is unfinished (processed = false) returns false, so GitHub's redelivery is handled
+-- again instead of being lost; the dispatch is idempotent, so a repeat only repeats the same writes.
 CREATE OR REPLACE FUNCTION github_event_seen(p_delivery_id text, p_repo_id uuid, p_event text, p_action text, p_pr_number integer)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
@@ -139,7 +148,8 @@ BEGIN
   INSERT INTO github_events (delivery_id, repo_id, event, action, pr_number)
   VALUES (p_delivery_id, p_repo_id, p_event, p_action, p_pr_number)
   ON CONFLICT (delivery_id) DO NOTHING RETURNING id INTO v_id;
-  RETURN v_id IS NULL;
+  IF v_id IS NOT NULL THEN RETURN false; END IF;
+  RETURN COALESCE((SELECT processed FROM github_events WHERE delivery_id = p_delivery_id), false);
 END;
 $$;
 
@@ -159,12 +169,16 @@ DECLARE
   v_record_id uuid := NULLIF(p_json->>'record_id', '')::uuid;
   v_task_id uuid := NULLIF(p_json->>'task_id', '')::uuid;
   v_known boolean := true;
+  v_repo_region integer;
 BEGIN
+  -- A reference links only inside the repository's own region (set by a System Admin); a repository with no region links no task
+  -- and no record, so a PR on a linked repository cannot attach to a task or record in another region.
+  SELECT region_id INTO v_repo_region FROM github_repos WHERE id = (p_json->>'repo_id')::uuid;
   -- A task reference names a task only when it exists; an unknown reference links the PR without the task
   -- (the caller reports it from the saved row). The check lives here, not in the service: the webhook has no
   -- session context, so the service cannot see tasks through row-level security.
   IF v_task_id IS NOT NULL THEN
-    SELECT EXISTS (SELECT 1 FROM task_instances WHERE id = v_task_id) INTO v_known;
+    SELECT EXISTS (SELECT 1 FROM task_instances WHERE id = v_task_id AND region_id = v_repo_region) INTO v_known;
     IF NOT v_known THEN
       v_task_id := NULL;
     END IF;
@@ -172,7 +186,7 @@ BEGIN
   -- A record reference names a register record only when it exists and is current; an unknown
   -- reference links the PR without the record (the caller reports it from the saved row).
   IF v_register IS NOT NULL AND v_record_id IS NOT NULL THEN
-    SELECT EXISTS (SELECT 1 FROM register_records WHERE register_key = v_register AND id = v_record_id AND is_current) INTO v_known;
+    SELECT EXISTS (SELECT 1 FROM register_records WHERE register_key = v_register AND id = v_record_id AND is_current AND region_id = v_repo_region) INTO v_known;
     IF NOT v_known THEN
       v_register := NULL;
       v_record_id := NULL;
