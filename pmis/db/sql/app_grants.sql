@@ -2,6 +2,12 @@
 -- after every `migrate deploy`. Blanket grants first, then the narrowing that 001, 008 and 009 require.
 -- Every narrowing names BOTH sham_app and pmis_app (P-M1): rights granted to the NOLOGIN alias pmis_app flow to
 -- sham_app through the 8853 membership, so a REVOKE of sham_app alone would leave an inherited grant in place.
+-- 9403: a migration numbered after 8856 that still names an alias (OWNER TO pmis_definer, GRANT ... TO pmis_reset_owner) is repaired here,
+-- before the grants, on every deployment (installer, test setup): the sweep copies the alias rights to the sham_* role, moves the ownership,
+-- rewrites quoted pmis_* role names in function bodies and re-points policies. Idempotent; a no-op without the sham_* roles.
+DO $$ BEGIN
+  IF to_regprocedure('public.ren_sham_sweep()') IS NOT NULL THEN PERFORM public.ren_sham_sweep(); END IF;
+END $$;
 GRANT USAGE ON SCHEMA public TO sham_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO sham_app;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO sham_app;
