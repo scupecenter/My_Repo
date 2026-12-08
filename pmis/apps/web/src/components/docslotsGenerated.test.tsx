@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import '@/i18n';
 import type { DocumentSlot } from '@/api/documents';
 import { SlotList } from './DocSlots';
+import { generatedHtml } from '@/api/library';
 
 vi.mock('@/api/documents', () => ({
   downloadDocument: vi.fn(), openDocument: vi.fn(), suggestSlots: vi.fn(async () => []), taskTarget: (t: unknown) => t,
@@ -38,5 +39,18 @@ describe('generated copy inside the task document', () => {
     expect(screen.getByTestId('slot-s1')).toHaveAttribute('data-status', 'missing');
     await userEvent.setup().click(screen.getByTestId('slot-generate-s1'));
     expect(dialog).toHaveBeenCalledWith(expect.objectContaining({ recordId: 'rec1' }));
+  });
+
+  it('opens the generated copy with the opener severed and a 24px-minimum target', async () => {
+    vi.mocked(generatedHtml).mockResolvedValue('<p>copy</p>');
+    const fake = { opener: {} as unknown, document: { title: '', createElement: () => ({ setAttribute: vi.fn(), style: {} as Record<string, string>, srcdoc: '' }), body: { style: {} as Record<string, string>, append: vi.fn() } } };
+    const open = vi.spyOn(window, 'open').mockReturnValue(fake as never);
+    render(<SlotList slots={[slot]} target={{ target: 'task', ref: 'T1' } as never} edit generate={{ siteId: 'site1', siteCode: 'S1', taskCode: 'T9' }} />);
+    const btn = screen.getByTestId('slot-generated-open-s1');
+    expect(btn.className).toContain('min-h-6');
+    await userEvent.setup().click(btn);
+    expect(open).toHaveBeenCalledWith('', '_blank');
+    expect(fake.opener).toBeNull();
+    open.mockRestore();
   });
 });

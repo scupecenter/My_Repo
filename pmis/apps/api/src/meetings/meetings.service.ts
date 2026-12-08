@@ -79,23 +79,23 @@ export class MeetingsService {
              m.status, m.version, m.minutes, m.minutes_at, mu.id::text AS mby, mu.display_name AS mbyn, trim(mu.employee_id) AS mbye,
              o.id::text AS oid, o.display_name AS oname, trim(o.employee_id) AS oemp,
              mp.role AS mrole, mp.rsvp AS mrsvp, m.cancelled_at
-      FROM meetings m
+      FROM connect_meetings m
       JOIN users o ON o.id = m.created_by
       LEFT JOIN sites s ON s.id = m.site_id
       LEFT JOIN users mu ON mu.id = m.minutes_by
-      LEFT JOIN meeting_participants mp ON mp.meeting_id = m.id AND mp.user_id = ${me}::uuid
+      LEFT JOIN connect_meeting_participants mp ON mp.meeting_id = m.id AND mp.user_id = ${me}::uuid
       WHERE m.id = ${id}::uuid`);
     const h = heads[0];
     if (!h) throw problems.notFound();
     const parts = await this.db.tx.$queryRaw<{ id: string; name: string; emp: string | null; role: string; rsvp: string; responded_at: Date | null }[]>(Prisma.sql`
       SELECT u.id::text AS id, u.display_name AS name, trim(u.employee_id) AS emp, mp.role, mp.rsvp, mp.responded_at
-      FROM meeting_participants mp JOIN users u ON u.id = mp.user_id WHERE mp.meeting_id = ${id}::uuid
+      FROM connect_meeting_participants mp JOIN users u ON u.id = mp.user_id WHERE mp.meeting_id = ${id}::uuid
       ORDER BY mp.role = 'organizer' DESC, u.display_name`);
     const decs = await this.db.tx.$queryRaw<{ id: string; position: number; body: string; task_id: string | null; cid: string | null; cname: string | null; cemp: string | null; created_at: Date; lid: string | null; lname: string | null; lemp: string | null; linked_at: Date | null }[]>(Prisma.sql`
       SELECT d.id::text AS id, d.position, d.body, d.task_id::text, d.created_at, d.linked_at,
              cu.id::text AS cid, cu.display_name AS cname, trim(cu.employee_id) AS cemp,
              lu.id::text AS lid, lu.display_name AS lname, trim(lu.employee_id) AS lemp
-      FROM meeting_decisions d LEFT JOIN users cu ON cu.id = d.created_by LEFT JOIN users lu ON lu.id = d.linked_by
+      FROM connect_meeting_decisions d LEFT JOIN users cu ON cu.id = d.created_by LEFT JOIN users lu ON lu.id = d.linked_by
       WHERE d.meeting_id = ${id}::uuid ORDER BY d.position`);
     return {
       id: h.id, title: h.title, body: h.body, site_id: h.site_id, site_code: h.site_code,
@@ -143,11 +143,11 @@ export class MeetingsService {
              o.id::text AS oid, o.display_name AS oname, trim(o.employee_id) AS oemp, mp.role AS mrole, mp.rsvp AS mrsvp,
              count(*) FILTER (WHERE p2.rsvp = 'yes') AS yes, count(*) FILTER (WHERE p2.rsvp = 'no') AS no,
              count(*) FILTER (WHERE p2.rsvp = 'maybe') AS maybe, count(*) FILTER (WHERE p2.rsvp = 'pending') AS pending
-      FROM meetings m
+      FROM connect_meetings m
       JOIN users o ON o.id = m.created_by
       LEFT JOIN sites s ON s.id = m.site_id
-      LEFT JOIN meeting_participants mp ON mp.meeting_id = m.id AND mp.user_id = ${me}::uuid
-      LEFT JOIN meeting_participants p2 ON p2.meeting_id = m.id
+      LEFT JOIN connect_meeting_participants mp ON mp.meeting_id = m.id AND mp.user_id = ${me}::uuid
+      LEFT JOIN connect_meeting_participants p2 ON p2.meeting_id = m.id
       WHERE ${past ? Prisma.sql`m.ends_at < now()` : Prisma.sql`m.ends_at >= now()`} ${siteId ? Prisma.sql`AND m.site_id = ${siteId}::uuid` : Prisma.empty} ${page}
       GROUP BY m.id, s.site_code, o.id, mp.role, mp.rsvp
       ORDER BY m.starts_at DESC, m.id DESC LIMIT ${limit + 1}`);
@@ -244,7 +244,7 @@ export class MeetingsService {
   /** RLS visibility probe for the 404-before-door pattern. */
   private async peek(auth: AuthContext, id: string): Promise<boolean> {
     if (!uuidSchema.safeParse(id).success) return false;
-    const r = await this.db.tx.$queryRaw<{ id: string }[]>`SELECT m.id::text AS id FROM meetings m WHERE m.id = ${id}::uuid`;
+    const r = await this.db.tx.$queryRaw<{ id: string }[]>`SELECT m.id::text AS id FROM connect_meetings m WHERE m.id = ${id}::uuid`;
     return r.length > 0;
   }
 

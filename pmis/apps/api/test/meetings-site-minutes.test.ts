@@ -82,7 +82,7 @@ describe('the site-level minutes read (2121)', () => {
     const viewer = await makeUser(db, { assigned: true });
     const vApi = await loggedIn(app, viewer);
     expect((await vApi.call('get', `/meetings/${mid}`)).status).toBe(404);
-    const list = await vApi.call('get', `/meetings?site_id=${(await db.query('SELECT site_id::text FROM meetings WHERE id = $1', [mid])).rows[0]!.site_id}`);
+    const list = await vApi.call('get', `/meetings?site_id=${(await db.query('SELECT site_id::text FROM connect_meetings WHERE id = $1', [mid])).rows[0]!.site_id}`);
     expect((list.body.items as { id: string }[]).some((x) => x.id === mid)).toBe(false);
   });
 

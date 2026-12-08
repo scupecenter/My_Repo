@@ -9,7 +9,7 @@
 -- @actor CAROL
 -- @region 1
 -- @expect output 0
-SELECT count(*) FROM meetings WHERE id = '{{MTG_SITE}}';
+SELECT count(*) FROM connect_meetings WHERE id = '{{MTG_SITE}}';
 -- @end
 
 -- @case MTS-02
@@ -74,5 +74,5 @@ SELECT meeting_site_minutes_list('{{SITE_TRI}}'::uuid);
 -- @actor CAROL
 -- @region 1
 -- @expect error 42501
-INSERT INTO meetings (title, starts_at, ends_at, created_by) VALUES ('Injected', now(), now() + interval '1 hour', '{{CAROL}}');
+INSERT INTO connect_meetings (title, starts_at, ends_at, created_by) VALUES ('Injected', now(), now() + interval '1 hour', '{{CAROL}}');
 -- @end
