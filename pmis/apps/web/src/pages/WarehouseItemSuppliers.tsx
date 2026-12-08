@@ -4,6 +4,7 @@ import { useRmaSuppliers } from '@/api/warehouseLogistics';
 import { useItemSuppliers, useSaveItemSupplier, type ItemSupplierState } from '@/api/warehouseSuppliers';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
+import { Select } from '@/components/Select';
 
 /** The suppliers of one item (WH-10, contract 0.15.1541): the list with the preferred one first, and one form to list, prefer or remove a supplier with a reason. */
 export function ItemSuppliersDialog({ item, onClose }: { item: { id: string; code: string }; onClose: () => void }) {
@@ -25,14 +26,14 @@ export function ItemSuppliersDialog({ item, onClose }: { item: { id: string; cod
         {cur.isSuccess && !cur.data.items.length && <li className="text-mute" data-testid="wh-sup-empty">{t('wh.sup_empty')}</li>}
       </ul>
       <label className="block text-sm font-semibold">{t('wh.sup_party')}
-        <select className="input mt-1 font-normal" data-testid="wh-sup-party" value={party} onChange={(e) => setParty(e.target.value)}>
+        <Select className="input mt-1 font-normal" data-testid="wh-sup-party" value={party} onChange={(e) => setParty(e.target.value)}>
           <option value="" />{(parties.data?.items ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           {(cur.data?.items ?? []).filter((s) => !(parties.data?.items ?? []).some((p) => p.id === s.supplier_party_id)).map((s) => <option key={s.supplier_party_id} value={s.supplier_party_id}>{s.supplier}</option>)}
-        </select></label>
+        </Select></label>
       <label className="block text-sm font-semibold" title={t('wh.sup_state_hint')}>{t('wh.sup_state')}
-        <select className="input mt-1 font-normal" data-testid="wh-sup-state" value={state} onChange={(e) => setState(e.target.value as ItemSupplierState)}>
+        <Select className="input mt-1 font-normal" data-testid="wh-sup-state" value={state} onChange={(e) => setState(e.target.value as ItemSupplierState)}>
           {(['listed', 'preferred', 'removed'] as const).map((x) => <option key={x} value={x}>{t(`wh.sup_s_${x}`)}</option>)}
-        </select></label>
+        </Select></label>
     </FormDialog>
   );
 }

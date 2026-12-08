@@ -8,6 +8,7 @@ import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { UnsavedGuard } from "@/lib/unsavedGuard";
+import { Select } from '@/components/Select';
 
 const SOURCES = ["snapshots", "tasks", "tasks_reports"] as const;
 type Src = (typeof SOURCES)[number];
@@ -44,7 +45,7 @@ export function CurveSource() {
       </p>
       <label className="block text-sm">
         {t("curveSource.source")}
-        <select
+        <Select
           className="input mt-1 w-48"
           data-testid="curve-source-source"
           value={cur}
@@ -55,7 +56,7 @@ export function CurveSource() {
               {t(`curveSource.${d}`)}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       <UnsavedGuard
         scope="settings"

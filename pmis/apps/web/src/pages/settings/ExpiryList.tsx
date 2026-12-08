@@ -8,6 +8,7 @@ import { useRegisterDefs } from '@/api/registers';
 import type { Page, RegisterRecord } from '@/api/types';
 import { SavedViews } from '@/components/SavedViews';
 import { StandardTable, type StdCol } from '@/components/StandardTable';
+import { Select } from '@/components/Select';
 
 const LIMIT = 200;
 type Row = { id: string; reg: string; regName: string; field: string; fieldName: string; label: string; date: string; days: number; lead: number };
@@ -79,13 +80,13 @@ export function ExpiryList() {
         onOpen={(r) => nav(`/registers/${r.reg}/records/${r.id.split(':')[0]}`)}
         views={<SavedViews<Record<string, unknown>> screen="expiry-list" value={{ ...fv }} empty={{ ...EMPTY }} onApply={(v) => setFv({ status: String(v.status ?? 'due'), register: String(v.register ?? '') })} />}
         extra={<>
-          <select className="input w-auto" data-testid="radar-list-status" aria-label={t('radar.list_status')} value={fv.status} onChange={(e) => setFv({ ...fv, status: e.target.value })}>
+          <Select className="input w-auto" data-testid="radar-list-status" aria-label={t('radar.list_status')} value={fv.status} onChange={(e) => setFv({ ...fv, status: e.target.value })}>
             <option value="due">{t('radar.list_s_due')}</option><option value="overdue">{t('radar.list_s_overdue')}</option><option value="all">{t('radar.list_s_all')}</option>
-          </select>
-          <select className="input w-auto" data-testid="radar-list-register" aria-label={t('radar.list_register')} value={fv.register} onChange={(e) => setFv({ ...fv, register: e.target.value })}>
+          </Select>
+          <Select className="input w-auto" data-testid="radar-list-register" aria-label={t('radar.list_register')} value={fv.register} onChange={(e) => setFv({ ...fv, register: e.target.value })}>
             <option value="">{t('radar.list_all_registers')}</option>
             {listed.map((r) => <option key={r.register_key} value={r.register_key}>{nameOf(r.register_key)}</option>)}
-          </select>
+          </Select>
         </>} />
       {truncated > 0 && <p className="text-xs text-mute" data-testid="radar-list-trunc">{t('radar.list_trunc', { n: LIMIT })}</p>}
       {skipped.length > 0 && <p className="text-xs text-mute" data-testid="radar-list-skipped">{t('radar.list_skipped', { names: skipped.map(nameOf).join(', ') })}</p>}

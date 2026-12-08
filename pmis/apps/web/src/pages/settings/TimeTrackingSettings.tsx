@@ -8,6 +8,7 @@ import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
+import { Select } from '@/components/Select';
 
 const FLAGS = ['allow_timer', 'billable_flag', 'require_note'] as const;
 
@@ -50,9 +51,9 @@ export function TimeTrackingSettings() {
         </label>
       ))}
       <label className="block text-sm font-semibold">{t('tts.week_start')}
-        <select disabled={!can || !v.enabled} className="input mt-1 w-40 font-normal" data-testid="tts-week-start" value={v.week_start} onChange={(e) => setF({ ...v, week_start: e.target.value as UiTimeTracking['week_start'] })}>
+        <Select disabled={!can || !v.enabled} className="input mt-1 w-40 font-normal" data-testid="tts-week-start" value={v.week_start} onChange={(e) => setF({ ...v, week_start: e.target.value as UiTimeTracking['week_start'] })}>
           {(['sat', 'sun', 'mon'] as const).map((d) => <option key={d} value={d}>{t(`tts.day_${d}`)}</option>)}
-        </select>
+        </Select>
       </label>
       {num('max_hours_per_day', 1, 24)}
       {num('lock_days', 0, 30)}
