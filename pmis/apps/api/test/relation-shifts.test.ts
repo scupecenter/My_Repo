@@ -35,7 +35,7 @@ describe('4209 relation shifts', () => {
     expect(run).toContain("IF public.app_ctx() ->> 'via' IS DISTINCT FROM 'job' THEN RAISE EXCEPTION");
     expect(run.indexOf("->> 'via'")).toBeLessThan(run.indexOf('relation_scheduling'));
     expect(sql).toContain("'relation_shifts_run()'");
-    expect(sql).toMatch(/GRANT EXECUTE ON FUNCTION %s TO pmis_app/);
+    expect(sql).toContain('GRANT EXECUTE ON FUNCTION %s TO pmis_app');
   });
   it('applies only a new entry version of the person who closes it', () => {
     expect(sql).toContain("n.state <> 'entry'");
