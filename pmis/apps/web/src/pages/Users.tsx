@@ -2,7 +2,7 @@ import { Check, Eraser, Mail, RotateCcw, ShieldOff, Trash2, UserPlus, UserRoundP
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
-import { useRoles, useUsers } from '@/api/admin';
+import { useRoles, useUsersPaged } from '@/api/admin';
 import { useMe } from '@/api/hooks';
 import { useDeactivateUser, useDeletedUsers, useDeleteUser, usePurgeUser, useRestoreUser } from '@/api/settings';
 import type { DeletedUser, User } from '@/api/types';
@@ -213,8 +213,9 @@ export function Users() {
   const [creating, setCreating] = useState(false);
   const [inviting, setInviting] = useState(false);
   const canCreate = isAdmin(me.data) || !!me.data?.effective.grants.some((g) => (g.action as string) === 'create' && ['users', 'admin.users'].includes(g.module_key as string));
-  const users = useUsers({ ...f, status: deleted ? '' : f.status, filter: adv || undefined }), roles = useRoles();
-  const items = users.data?.items ?? [];
+  const users = useUsersPaged({ ...f, status: deleted ? '' : f.status, filter: adv || undefined }), roles = useRoles();
+  const items = users.data?.pages.flatMap((p) => p.items) ?? [];
+  const usersTotal = users.data?.pages[0]?.page.total ?? items.length;
   const chosen = Object.values(sel);
   const toggle = (u: User) => setSel((s) => { const n = { ...s }; if (n[u.id]) delete n[u.id]; else n[u.id] = u; return n; });
   return (
@@ -233,7 +234,7 @@ export function Users() {
         </select>
         <UnifiedFilter screen="users" value={decodeFilter(adv)} onChange={(tree) => setAdv(encodeFilter(tree))} onClearAll={() => setAdv('')} />
         <span className="flex-1" />
-        {!deleted && <span className="text-sm text-mute" data-testid="users-count">{t('users.count', { count: items.length })}</span>}
+        {!deleted && <span className="text-sm text-mute" data-testid="users-count">{t(usersTotal > items.length ? 'users.count_of' : 'users.count', { count: items.length, total: usersTotal })}</span>}
         {canCreate && <button className="btn" data-testid="users-invite" onClick={() => setInviting(true)}><Mail size={16} />{t('invite.open')}</button>}
         {canCreate && <button className="btn" data-testid="users-new" onClick={() => setCreating(true)}><UserRoundPlus size={16} />{t('newUser.open')}</button>}
         <button className="btn btn-accent" data-testid="users-assign" onClick={() => setDlg(true)}><UserPlus size={16} />{chosen.length ? t('users.assign_selected', { count: chosen.length }) : t('users.assign')}</button>
@@ -264,6 +265,7 @@ export function Users() {
           </tbody>
         </table>
       </div>}
+      {!deleted && users.hasNextPage && <div className="text-center"><button className="btn" data-testid="users-more" disabled={users.isFetchingNextPage} onClick={() => void users.fetchNextPage()}>{t('users.load_more')}</button></div>}
       </>}
       {act && <ActDialog act={act} onClose={() => setAct(null)} />}
       {inviting && <InviteDialog onClose={() => setInviting(false)} />}
