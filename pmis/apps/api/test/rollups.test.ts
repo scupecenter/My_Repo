@@ -57,8 +57,10 @@ describe('stored roll-ups', () => {
     }
     const au = await db.query(`SELECT count(*)::int AS n FROM audit_log WHERE action = 'rollup_def_create' AND entity_id = 'test_ru_count'`);
     expect(au.rows[0].n).toBeGreaterThanOrEqual(1);
-    const q = await db.query(`SELECT rollup_refresh(NULL, 10) AS n`);
+    const q = await db.query(`SELECT rollup_refresh_worker(NULL, 10) AS n`);
     expect(typeof q.rows[0].n).toBe('number');
+    // door rule: the app-granted refresh is for the signed notification_policy job only; an unsigned caller is refused
+    await expect(db.query(`SELECT rollup_refresh(NULL, 10)`)).rejects.toThrow(/notification_policy/);
   });
 
   it('keeps the stored tables out of reach of the app role', async () => {
