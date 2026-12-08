@@ -132,11 +132,17 @@ export type UiAsset = S['UiAsset'];
 export type UiPublicIdentity = S['UiPublicIdentity'];
 export type DashboardFinanceReaders = S['DashboardFinanceReaders'];
 export type UiBrand = S['UiBrand'];
+export type FieldForms = S['FieldForms'];
+export type FieldFormKind = S['FieldFormKind'];
+export type FieldFormField = S['FieldFormField'];
+export type FieldFormSubmission = S['FieldFormSubmission'];
 export type CapacityPlanSettings = S['CapacityPlanSettings'];
 export type CapacityPlan = S['CapacityPlan'];
 export type CapacityCell = S['CapacityCell'];
 export type LoginPage = S['LoginPage'];
 export type LoginPagePublic = S['LoginPagePublic'];
+export type SigninBlock = S['SigninBlock'];
+export type SigninBlockPublic = S['SigninBlockPublic'];
 export type LoginPageInput = Omit<S['LoginPageInput'], never>;
 export type LoginBgSlot = S['LoginBgSlot'];
 export type SupportLink = S['SupportLink'];
@@ -176,6 +182,8 @@ export type ContractorPerformanceSettings = S['ContractorPerformanceSettings'];
 export type SlaTaskItem = S['SlaTaskItem'];
 export type SlaTaskList = S['SlaTaskList'];
 export type NotificationPolicy = S['NotificationPolicy'];
+/** ENG-24 (3030): the unified notifications switch, off by default. */
+export type NotificationsModule = S['NotificationsModule'];
 export type NotificationPolicyInput = S['NotificationPolicyInput'];
 export type NotificationPolicyRow = S['NotificationPolicyRow'];
 export type NotificationThresholds = S['NotificationThresholds'];
@@ -280,7 +288,7 @@ export type ImportBatchOutcome = S['ImportBatchOutcome'];
 /** A batch answered by a send or a decision carries what the call did. */
 export type ImportBatchResult = ImportBatch & { outcome?: ImportBatchOutcome };
 export type UploadWarning = S['UploadWarning'];
-/** The answer of an upload: a TPL-MASTER file answers the first batch plus every batch of the file (`parts`) and what GSDN Workspace ignored or skipped (`warnings`). */
+/** The answer of an upload: a TPL-MASTER file answers the first batch plus every batch of the file (`parts`) and what Sham PMIS ignored or skipped (`warnings`). */
 export type UploadedBatch = ImportBatch & { parts?: ImportBatch[]; warnings?: UploadWarning[] };
 /** The path of the review screen of a batch: a stream batch has no register. */
 /** The page of a batch. 0.15.3: an upload still being checked that has no register (a TPL-MASTER file) opens under Templates. */
@@ -309,4 +317,10 @@ export type ApiToken = S['ApiToken'];
 
 export type SiteStageTimes = S['SiteStageTimes'];
 export type StageTimesReport = S['StageTimesReport'];
+export type EmailInSettings = S['EmailInSettings'];
+export type EmailInDrafts = S['EmailInDrafts'];
+export type EmailInDraft = EmailInDrafts['items'][number];
+export type WarehouseLots = S['WarehouseLots'];
+export type LotLevel = S['LotLevel'];
+export type StockMovementLot = S['StockMovementLot'];
 export type SiteCompare = S['SiteCompare'];
