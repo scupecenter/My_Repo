@@ -162,7 +162,7 @@ describe('upload: split into one batch per part', () => {
   // a download and its upload must see the same TPL-MASTER version: the suites that issue new versions hold the same lock
   beforeEach(async () => { await db.query('SELECT pg_advisory_lock(770101)'); });
   afterEach(async () => { await db.query('SELECT pg_advisory_unlock(770101)'); });
-  it('stages the Master sheet as one batch per stream and each register sheet as its own, grouped; each follows its own flow; warnings for what GSDN Workspace does not own', async () => {
+  it('stages the Master sheet as one batch per stream and each register sheet as its own, grouped; each follows its own flow; warnings for what Sham PMIS does not own', async () => {
     const m = await masterTeam();
     const dl = await downloadTemplate(m.as.entry.api, 'TPL-MASTER');
     const withMaster = await fillTemplate(dl.buffer, [{
@@ -172,9 +172,9 @@ describe('upload: split into one batch per part', () => {
     const withAsBuilt = await fillTemplate(withMaster, [{ 'Site ID': m.siteCode, 'As-Built Date': day('2026-04-01') }], { sheet: 'As-Built' });
     const file = await fillTemplate(withAsBuilt, [], { sheet: 'Master', edit: (wb) => {
       const ws = wb.getWorksheet('Master')!;
-      ws.getRow(1).getCell(200).value = 'My own notes';            // a column GSDN Workspace does not own
+      ws.getRow(1).getCell(200).value = 'My own notes';            // a column Sham PMIS does not own
       ws.getRow(2).getCell(200).value = 'see me';
-      wb.addWorksheet('Scratch').addRow(['a sheet GSDN Workspace does not know']);
+      wb.addWorksheet('Scratch').addRow(['a sheet Sham PMIS does not know']);
     } });
     const res = await uploadFile(m.as.entry.api, file);
     expect(res.status).toBe(202);
@@ -260,7 +260,7 @@ describe('upload: split into one batch per part', () => {
     // a claimed checksum that is not the issued one
     const forged = await fillTemplate(f1, [], { sheet: 'Master', edit: (wb) => { wb.getWorksheet('_tpl')!.eachRow((r) => { if (String(r.getCell(1).value) === 'header_checksum') r.getCell(2).value = 'f'.repeat(64); }); } });
     expect((await uploadFile(m.as.entry.api, forged)).body).toMatchObject({ reason: 'checksum_mismatch' });
-    // only calculated columns filled: there is nothing GSDN Workspace can enter
+    // only calculated columns filled: there is nothing Sham PMIS can enter
     const calcOnly = await fillTemplate(dl.buffer, [{ [M.site]: m.siteCode, [M.calc]: day('2026-05-05') }], { sheet: 'Master' });
     const none = await uploadFile(m.as.entry.api, calcOnly);
     expect(none.status).toBe(422);
@@ -290,30 +290,45 @@ describe('template versions', () => {
 
   it('issues a new version of TPL-MASTER when a sheet changes and refuses the file of the old version', async () => {
     const m = await masterTeam();
-    const v0 = (await q<{ v: number }>(db, `SELECT current_version AS v FROM template_definitions WHERE template_id = 'TPL-MASTER'`))[0]!.v;
+    // Several suites that change template inputs do not hold the 770101 lock, and every active register is a Master sheet,
+    // so a parallel file can bump TPL-MASTER at any moment: assert on the durable version history (rows are retired, never
+    // deleted) instead of exact current-version arithmetic.
+    const masterTransition = (marker: string) =>
+      q<{ v: number }>(
+        db,
+        `SELECT tv.version AS v
+           FROM template_versions tv JOIN template_definitions td ON td.id = tv.template_def_id
+          WHERE td.template_id = 'TPL-MASTER' AND tv.columns::text LIKE $1
+            AND NOT EXISTS (SELECT 1 FROM template_versions p WHERE p.template_def_id = tv.template_def_id AND p.version = tv.version - 1 AND p.columns::text LIKE $1)
+          ORDER BY tv.version`,
+        [`%${marker}%`],
+      );
     const dl = await downloadTemplate(m.as.entry.api, 'TPL-MASTER');
+    const oldV = Number(kvOf(await load(dl.buffer)).get('version'));
     const oldFile = await fillTemplate(dl.buffer, [{ [M.site]: m.siteCode, [M.b4Act]: day('2026-02-02') }], { sheet: 'Master' });
     await db.query(`UPDATE template_parts SET sheet_name = 'As Built Register' WHERE template_id = 'TPL-MASTER' AND register_key = 'as_built'`);
     try {
-      expect((await q<{ v: number }>(db, `SELECT current_version AS v FROM template_definitions WHERE template_id = 'TPL-MASTER'`))[0]!.v).toBe(v0 + 1);
+      // the rename issued exactly one new Master version: the one whose columns first name the new sheet
+      const renamed = await masterTransition('As Built Register');
+      expect(renamed).toHaveLength(1);
       const res = await uploadFile(m.as.entry.api, oldFile);
       expect(res.status).toBe(422);
       expect(res.body).toMatchObject({ code: 'template_rejected', reason: 'outdated_version' });
-      expect(res.body.detail).toContain(`version ${v0} of TPL-MASTER`);
-      const au = await q(db, `SELECT 1 FROM audit_log WHERE action = 'template_version_issued' AND entity_id = 'TPL-MASTER' AND (after ->> 'version')::int = $1`, [v0 + 1]);
+      expect(res.body.detail).toContain(`version ${oldV} of TPL-MASTER`);
+      const au = await q(db, `SELECT 1 FROM audit_log WHERE action = 'template_version_issued' AND entity_id = 'TPL-MASTER' AND (after ->> 'version')::int = $1`, [renamed[0]!.v]);
       expect(au).toHaveLength(1);
       const fresh = await load((await downloadTemplate(m.as.entry.api, 'TPL-MASTER')).buffer);
       expect(fresh.worksheets.map((w) => w.name)).toContain('As Built Register');
-      expect(kvOf(fresh).get('version')).toBe(v0 + 1);
+      expect(Number(kvOf(fresh).get('version'))).toBeGreaterThanOrEqual(renamed[0]!.v);
     } finally {
       await db.query(`UPDATE template_parts SET sheet_name = 'As-Built' WHERE template_id = 'TPL-MASTER' AND register_key = 'as_built'`);
     }
     // a change of a register field issues a new Master version as well (a register sheet is part of the Master)
-    const v1 = (await q<{ v: number }>(db, `SELECT current_version AS v FROM template_definitions WHERE template_id = 'TPL-MASTER'`))[0]!.v;
-    expect(v1).toBe(v0 + 2);
     const f = await db.query(`INSERT INTO field_definitions (entity_type, code, label_en, data_type, in_templates, is_active) VALUES ('meeting', 'tpl_probe_m', 'Probe M', 'text', true, true) RETURNING id`);
     try {
-      expect((await q<{ v: number }>(db, `SELECT current_version AS v FROM template_definitions WHERE template_id = 'TPL-MASTER'`))[0]!.v).toBe(v1 + 1);
+      // the field change issued exactly one new Master version: the one whose columns first carry the probe field
+      const probe = await masterTransition('tpl_probe_m');
+      expect(probe).toHaveLength(1);
     } finally {
       await db.query(`UPDATE field_definitions SET is_active = false WHERE id = $1`, [f.rows[0].id]);
     }
