@@ -5,6 +5,7 @@ import { Calendar } from './Calendar';
 import { DocumentLibrary } from './DocumentLibrary';
 import { FormTemplates } from './FormTemplates';
 import { WebPushSettings } from './WebPushSettings';
+import { WikiPagesSettings } from './WikiPagesSettings';
 import { ArchiveSettings } from './ArchiveSettings';
 import { DocumentSearchIndex } from './DocumentSearchIndex';
 import { Notifications } from './Notifications';
@@ -66,6 +67,7 @@ import { GoalsSettings } from './GoalsSettings';
 import { Identity } from './Identity';
 import { SecurityLocks } from './SecurityLocks';
 import { SecurityPages } from './SecurityPages';
+import { WarehouseLots } from './WarehouseLots';
 import { FileLimitsSettings } from './FileLimitsSettings';
 import { SystemValues } from './SystemValues';
 import { OpsLimits } from './OpsLimits';
@@ -73,6 +75,7 @@ import { SchedulesSettings } from './SchedulesSettings';
 import { SupportAccess } from './SupportAccess';
 import { GuestAccess } from './GuestAccess';
 import { NewDeviceCode } from './NewDeviceCode';
+import { SigninBlockSettings } from './SigninBlock';
 import { ApiTokens } from './ApiTokens';
 import { Passkeys } from './Passkeys';
 import { DisplaySettings } from './DisplaySettings';
@@ -93,6 +96,7 @@ import { CapacitySettings } from './CapacitySettings';
 import { MediaSettingsScreen } from './MediaSettings';
 import { MediaGeoSettingsCard } from './MediaGeoSettings';
 import { PhotoProofSettingsCard } from './PhotoProofSettings';
+import { PhotoRulesSettingsCard } from './PhotoRulesSettings';
 import { DataQualityScreen } from './DataQuality';
 import { DataHubSettings } from './DataHubSettings';
 import { FieldPwaSettings } from './FieldPwaSettings';
@@ -110,10 +114,12 @@ import { DashDefaultFilterSettings } from './DashDefaultFilterSettings';
 import { DashCompareAllSettings } from './DashCompareAllSettings';
 import { DashKeyboardSettings } from './DashKeyboardSettings';
 import { DashPrintSettings } from './DashPrintSettings';
+import { AcceptanceSettings } from './AcceptanceSettings';
 import { DashboardScreenSettings } from './DashboardScreenSettings';
 import { RowQuickSettings } from './RowQuickSettings';
 import { OpenRecordSettings } from './OpenRecordSettings';
 import { ChangePreviewSwitch } from '@/components/ChangePreview';
+import { BiFeed } from './BiFeed';
 import { SettingsSearch, WhereUsed } from './SettingsSearch';
 
 export { SETTINGS_TABS } from '@/lib/settingsTabs';
@@ -349,11 +355,13 @@ export function SettingsRoutes() {
           <Route path="columns" element={<RegisterColumns />} />
           <Route path="custom" element={<CustomRegisters />} />
           <Route path="lists" element={<Lists />} />
+          <Route path="warehouse-lots" element={<WarehouseLots />} />
           <Route path="recycle" element={<RecycleBinScreen />} />
           <Route path="contractors" element={<><ContractorRules /><PartyTypeMap /><CompanyDocumentTypes /><CompanyOnboardingItems /><ContractorPerfThresholds /><CompanyScoreSettings /><WarrantyDefaultMonths /></>} />
           <Route path="gecol" element={<GecolOrderWarnings />} />
           <Route path="derive" element={<DeriveRulesScreen />} />
           <Route path="team-scope" element={<TeamScopeMatch />} />
+          <Route path="acceptance" element={<AcceptanceSettings />} />
           <Route path="issue-map" element={<IssueTaskMap />} />
         </Route>
         <Route path="documents" element={<TabFrame tab="documents" />}>
@@ -362,10 +370,11 @@ export function SettingsRoutes() {
           <Route path="library" element={<LegacyRedirect to="documents/types" />} />
           <Route path="forms" element={<FormTemplates />} />
           <Route path="archive" element={<ArchiveSettings />} />
-          <Route path="media" element={<><MediaSettingsScreen /><MediaGeoSettingsCard /><PhotoProofSettingsCard /></>} />
+          <Route path="media" element={<><MediaSettingsScreen /><MediaGeoSettingsCard /><PhotoProofSettingsCard /><PhotoRulesSettingsCard /></>} />
+          <Route path="pages" element={<WikiPagesSettings />} />
           <Route path="numbering" element={<NumberSequences />} />
           <Route path="search" element={<DocumentSearchIndex />} />
-        </Route>
+          </Route>
         <Route path="data" element={<TabFrame tab="data" />}>
           <Route index element={<Navigate to="imports" replace />} />
           <Route path="imports" element={<><Imports /><TemplateNoticeCard /><DuplicateRowsCard /><SiteMerge /><HeaderAliases /></>} />
@@ -373,6 +382,7 @@ export function SettingsRoutes() {
           <Route path="historical" element={<HistoricalWaiver />} />
           <Route path="counts" element={<GecolHlcCounts />} />
           <Route path="export" element={<ExportSchedulesScreen />} />
+          <Route path="bi" element={<BiFeed />} />
           <Route path="structure" element={<StructureByTemplate />} />
           <Route path="start" element={<StartChecklist />} />
           <Route path="quality" element={<DataQualityScreen />} />
@@ -406,6 +416,7 @@ export function SettingsRoutes() {
           <Route path="guests" element={<GuestAccess />} />
           <Route path="newdevice" element={<NewDeviceCode />} />
           <Route path="passkeys" element={<Passkeys />} />
+          <Route path="signinblock" element={<SigninBlockSettings />} />
           <Route path="explain" element={<AccessExplanationSettings />} />
           <Route path="review" element={<AccessReviewSettings />} />
           <Route path="viewlog" element={<ViewLogSettingsPage />} />
