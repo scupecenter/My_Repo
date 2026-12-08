@@ -158,6 +158,10 @@ END $$;
 CREATE OR REPLACE FUNCTION rollup_refresh(p_hosts uuid[], p_limit integer) RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
+  -- Door rule (writer): a signed-in person, or the signed job 'notification_policy' (no person, via job, this job name). Anyone else is refused.
+  IF public.app_actor() IS NULL AND NOT (public.app_ctx_user() IS NULL AND coalesce(public.app_ctx_via(), '') = 'job' AND nullif(public.app_ctx_get('job_name'), '') = 'notification_policy') THEN
+    RAISE EXCEPTION 'rollup_refresh: a signed-in user or the notification_policy job is required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.rollup_require_refresh();
   RETURN public.rollup_refresh_run(p_hosts, p_limit);
 END $$;
