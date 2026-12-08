@@ -1,5 +1,5 @@
 -- Site creation (migration 0070, G1 / Q460; contract 0.14.0). A site is created only by site_create_apply, when L2 approves, through the site_draft_* and
--- imp_*_site_batch functions (owner pmis_definer). The application role cannot insert sites or tasks, cannot write the drafts, and cannot call the
+-- imp_*_site_batch functions (owner sham_definer). The application role cannot insert sites or tasks, cannot write the drafts, and cannot call the
 -- internal writers; the functions it may call refuse without the grid right, the Matrix holder and the step-up, and none of them reads a plain session setting.
 -- The Matrix row `site_creation` is seeded to the System Admins group (the fixtures create the group with idm_bootstrap_admin, so the trigger of 0070 seeds it).
 -- Alice: CW Team Lead in Tripoli, no `sites` create right. The System Admin holds L1 and L2 of the row (the group), so his own submission is a self-approval (B5).
@@ -304,17 +304,17 @@ SELECT site_draft_create('{"site_code":"SECSC053","region_id":1,"latitude":32.5,
 -- The wrapper that P4a looks for, and the closed hook
 -- ---------------------------------------------------------------------------------------------------------------------
 -- @case SC-60
--- @title The hook of P4a finds wf_apply_applicability: it exists, owned by pmis_definer, and PUBLIC cannot execute it
+-- @title The hook of P4a finds wf_apply_applicability: it exists, owned by sham_definer, and PUBLIC cannot execute it
 -- @category site-creation
 -- @actor ALICE
 -- @region 1
--- @expect output pmis_definer|false
-SELECT pg_get_userbyid(p.proowner) || '|' || has_function_privilege('pmis_app', p.oid, 'EXECUTE')::text
+-- @expect output sham_definer|false
+SELECT pg_get_userbyid(p.proowner) || '|' || has_function_privilege('sham_app', p.oid, 'EXECUTE')::text
 FROM pg_proc p WHERE p.proname = 'wf_apply_applicability' AND p.pronargs = 1;
 -- @end
 
 -- @case SC-61
--- @title Every function of the site creation is SECURITY DEFINER with a fixed search path, owned by pmis_definer
+-- @title Every function of the site creation is SECURITY DEFINER with a fixed search path, owned by sham_definer
 -- @category site-creation
 -- @actor ALICE
 -- @region 1
@@ -323,7 +323,7 @@ SELECT count(*) FROM pg_proc p
 WHERE p.pronamespace = 'public'::regnamespace
   AND (p.proname LIKE 'site\_draft\_%' OR p.proname LIKE 'site\_new\_%' OR p.proname IN ('site_create_apply', 'wf_apply_applicability', 'imp_stage_site_batch', 'imp_submit_site_batch', 'imp_decide_site_batch',
        'tpl_sites_columns', 'site_creation_seed_cells'))
-  AND NOT (p.prosecdef AND pg_get_userbyid(p.proowner) = 'pmis_definer'
+  AND NOT (p.prosecdef AND pg_get_userbyid(p.proowner) = 'sham_definer'
            AND EXISTS (SELECT 1 FROM unnest(p.proconfig) c WHERE c = 'search_path=pg_catalog, public, pg_temp')
            AND NOT has_function_privilege('public', p.oid, 'EXECUTE'));
 -- @end
