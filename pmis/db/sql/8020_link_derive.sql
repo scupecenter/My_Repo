@@ -13,6 +13,10 @@ CREATE OR REPLACE FUNCTION link_derive_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE s record;
 BEGIN
+  -- grant-gate: a signed-in actor, or a signed job context (via = job with a job_name); nothing else.
+  IF public.app_actor() IS NULL AND (public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'link_derive_json: sign in or job context required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   SELECT value, updated_at, updated_by INTO s FROM public.settings WHERE key = 'registers.link_derive';
   RETURN jsonb_build_object(
     'rules', coalesce(s.value, '[]'::jsonb),
