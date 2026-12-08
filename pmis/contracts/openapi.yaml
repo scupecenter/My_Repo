@@ -4,6 +4,7 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.4732 (2026-12-03): settings deep review item 22, the organization number format (migration 4732, mirror `db/sql/4732_display_numbers.sql`). Additive. The setting `display.numbers` (`grouping`, `arabic_digits`, `na_label`; defaults are the former screen behavior) with `GET`/`PUT /settings/display-numbers`. Every signed-in user reads it; a change needs `admin.settings` edit for all regions, a reason, a step-up and If-Match (audit `display_numbers_update`). The dashboard keeps its own section of `ui.features` as the more specific choice and follows this setting when it has none. No table, permission key or role.
     - 0.15.8857 (2026-12-07): the UI design list and the delay-party list (migration 8857, mirror `db/sql/8857_sham_brand_delay_party.sql`). Non-additive. `UiBrand` is `current`, `sham`, `executive`, `field`, `obsidian`, `sahara` (users.ui_brand, `ui.identity` default_brand, `PATCH /me/profile`) and `DelayParty` is `gecol`, `hlc`, `client`, `contractor`, `external`, `sham` (`POST /tasks/{task_id}/delay-periods`). The design changes the sidebar, the accent, the page background, lines and type size only, never the status colours. A delay period is attributed to its party; the value is checked by `delay_period_propose`.
     - 0.15.9152 (2026-12-07): P-18, settings inheritance system > global > project > user (migration 9152, mirror `db/sql/9152_settings_inheritance.sql`). Additive. New table `settings_scoped` (one row per key and scope owner; scopes `system`, `project`, `user`, `device`; the `global` layer stays the `settings` table itself, so every existing reader and writer is unchanged). New `GET /settings/resolved` (`getResolvedSetting`, `admin.settings` view): the effective value of one key for the caller, with the scope it won at (user, then device, then project, then global, then system; a device override beats the project default but never the user's own choice). New `GET /settings/scoped` (`listScopedSettings`, `admin.settings` view): the rows of one list (admin, user, device or multi-project). New `PUT /settings/scoped` (`saveScopedSetting`) and `DELETE /settings/scoped` (`deleteScopedSetting`, both `admin.settings` edit, reason, audited `scoped_setting_update` / `scoped_setting_delete`); the global layer is not writable here — it stays owned by the existing per-setting doors. No permission, role or grant change; the new table, grants and functions are listed in the pull request for the owner.
     - 0.15.9120 (2026-12-06, GAP2-06..09): advanced operations (migration 9120, off by default): `GET`/`PUT /settings/advanced-ops`, approval quorum, vendor SLA, document review and incident investigation routes. Contract sync for PR #3425; no behaviour change.
@@ -15229,6 +15230,56 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/display-numbers:
+    get:
+      tags: [settings]
+      operationId: getDisplayNumbers
+      summary: The organization number format (0.15.4732)
+      description: |
+        0.15.4732. The setting `display.numbers`: `grouping` (default true), `arabic_digits` (default false = the digits each screen used) and `na_label`
+        (default empty = the dash). `defaults` repeats the built-in values. `version` is 0 until the first save and moves on every save (the ETag).
+        Every signed-in user reads it: the dashboard (when its own section of `ui.features` has no choice) and the tables format their figures with it.
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DisplayNumbers'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setDisplayNumbers
+      summary: Save the organization number format (reason, If-Match, audited)
+      description: |
+        0.15.4732. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). All three fields are sent.
+        Field errors (422 `validation_failed`, code `invalid` or `unknown_key`) name the path. One audit row `display_numbers_update` with before and
+        after values and the reason.
+      x-db-path: admin_save_display_numbers
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/DisplayNumbersInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DisplayNumbers'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
@@ -38044,6 +38095,33 @@ components:
           properties:
             user_id: { type: string, format: uuid }
             minutes: { type: integer, minimum: 1, maximum: 60 }
+    DisplayNumbersInput:
+      type: object
+      description: '0.15.4732 (4732): the organization number format. `grouping` the thousands separator, `arabic_digits` Arabic-Indic digits (false = the digits each screen used), `na_label` the word for a figure that is not available (empty = the dash, at most 20 characters).'
+      required: [grouping, arabic_digits, na_label]
+      additionalProperties: false
+      properties:
+        grouping: {type: boolean}
+        arabic_digits: {type: boolean}
+        na_label: {type: string, maxLength: 20}
+    DisplayNumbers:
+      allOf:
+      - {$ref: '#/components/schemas/DisplayNumbersInput'}
+      - type: object
+        required: [version, updated_at, updated_by, defaults, can_edit]
+        properties:
+          version: {type: integer, minimum: 0}
+          updated_at: {type: string, format: date-time, nullable: true}
+          updated_by: {allOf: [{$ref: '#/components/schemas/UserRef'}], nullable: true}
+          defaults:
+            type: object
+            description: The built-in values (the behavior the screens had before the first save).
+            required: [grouping, arabic_digits, na_label]
+            properties:
+              grouping: {type: boolean}
+              arabic_digits: {type: boolean}
+              na_label: {type: string}
+          can_edit: {type: boolean, description: 'The caller holds admin.settings edit for all regions.'}
     SchedulesInput:
       type: object
       required: [daily, storage_purge, malware_rescan, integrity]
