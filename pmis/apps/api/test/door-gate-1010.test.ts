@@ -41,6 +41,14 @@ describe("door gate: derive refresh writer (1765)", () => {
     expect(
       await codeOf(null, { via: "job", jobName: "notification_policy" }, sql),
     ).not.toBe("42501");
-    expect(await codeOf(adminId, {}, sql)).not.toBe("42501");
+    expect(await codeOf(adminId, {}, sql)).toBe("42501");
+  });
+  it("derive_refresh_worker is not callable by the app role", async () => {
+    const sql = "SELECT derive_refresh_worker(NULL::uuid[], 1)";
+    expect(await codeOf(null, {}, sql)).toBe("42501");
+    expect(await codeOf(adminId, {}, sql)).toBe("42501");
+    expect(
+      await codeOf(null, { via: "job", jobName: "notification_policy" }, sql),
+    ).toBe("42501");
   });
 });
