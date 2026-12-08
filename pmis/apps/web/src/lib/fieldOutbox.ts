@@ -259,7 +259,9 @@ function untrackDb(name: string, db: IDBDatabase): void {
 
 /** IndexedDB store of one user: the database name carries the user id, so two people on one device never see each other's queue. */
 export function indexedDbStore(userId: string): FieldStore {
-  const name = `gsdn-field-${userId}`;
+  const name = `sham-field-${userId}`;
+  // The database of the alternate name is moved once, below, so pending offline actions are kept.
+  const LEGACY_NAME = `gsdn-field-${userId}`;
   knownDbNames.add(name);
   const actionContext = (id: string) => `${name}:${STORE}:${id}:v1`;
   const snapshotContext = (key: string) => `${name}:${SNAP}:${key}:v1`;
@@ -279,7 +281,8 @@ export function indexedDbStore(userId: string): FieldStore {
         trackDb(name, db);
         // Another tab upgrading or wiping the database: close so it is not blocked, and let the next use reopen.
         db.onversionchange = () => { db.close(); untrackDb(name, db); if (opened === p) opened = null; };
-        resolve(db);
+        // Move the records of the legacy database first; best-effort, a failure leaves it untouched and the next open retries.
+        void migrateLegacy(db).catch(() => undefined).finally(() => resolve(db));
       };
       r.onerror = () => reject(r.error ?? new Error('indexeddb'));
       r.onblocked = () => reject(new Error('indexeddb_blocked'));
@@ -288,6 +291,44 @@ export function indexedDbStore(userId: string): FieldStore {
     // A failed open (for example blocked by an older tab) must not poison this store for the rest of the page.
     p.catch(() => { if (opened === p) opened = null; });
     return p;
+  };
+  /** Copies every record of the legacy database into the new one, then deletes the legacy database. Best-effort: on any
+   * failure the legacy database is left untouched and the next open retries, so nothing is ever dropped silently. */
+  const migrateLegacy = async (db: IDBDatabase): Promise<void> => {
+    const list = await (indexedDB as IDBFactory & { databases?: () => Promise<{ name?: string }[]> }).databases?.().catch(() => undefined);
+    if (!list || !list.some((d) => d.name === LEGACY_NAME)) return;
+    const legacy = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open(LEGACY_NAME);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error ?? new Error('indexeddb'));
+    });
+    try {
+      const readAll = <T>(store: string): Promise<T[]> => new Promise<T[]>((resolve, reject) => {
+        const tx = legacy.transaction(store, 'readonly');
+        const req = tx.objectStore(store).getAll();
+        req.onsuccess = () => resolve(req.result as T[]);
+        req.onerror = () => reject(tx.error ?? new Error('indexeddb'));
+      });
+      const has = (store: string) => legacy.objectStoreNames.contains(store);
+      const actions = has(STORE) ? await readAll<FieldAction>(STORE) : [];
+      const snaps = has(SNAP) ? await readAll<{ key: string } & FieldSnapshot>(SNAP) : [];
+      if (actions.length > 0 || snaps.length > 0) {
+        await new Promise<void>((resolve, reject) => {
+          const tx = db.transaction([STORE, SNAP], 'readwrite');
+          for (const a of actions) tx.objectStore(STORE).put(a);
+          for (const s of snaps) tx.objectStore(SNAP).put(s);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error ?? new Error('indexeddb'));
+          tx.onabort = () => reject(tx.error ?? new Error('indexeddb'));
+        });
+      }
+    } finally {
+      legacy.close();
+    }
+    await new Promise<void>((res) => {
+      const r = indexedDB.deleteDatabase(LEGACY_NAME);
+      r.onsuccess = r.onerror = r.onblocked = () => res();
+    });
   };
   const run = async <T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>, store: string = STORE): Promise<T> => {
     const db = await open();
@@ -464,7 +505,7 @@ export async function wipeFieldDatabases(): Promise<void> {
   if (typeof indexedDB === 'undefined') return;
   const listed = (await (indexedDB as IDBFactory & { databases?: () => Promise<{ name?: string }[]> }).databases?.().catch(() => [])) ?? [];
   const names = new Set<string>(knownDbNames);
-  for (const d of listed) if (d.name?.startsWith('gsdn-field-')) names.add(d.name);
+  for (const d of listed) if ((d.name?.startsWith('sham-field-') || d.name?.startsWith('gsdn-field-'))) names.add(d.name);
   for (const name of names) {
     for (const db of openDbs.get(name) ?? []) db.close();
     openDbs.delete(name);
