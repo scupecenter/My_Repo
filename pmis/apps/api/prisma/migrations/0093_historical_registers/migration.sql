@@ -5,7 +5,7 @@
 -- the Master sheet (0092 approves them directly, as an admin override). The same workbook also holds the register sheets: RF & Design, Acquisition, Permission
 -- Log, PR-PO, GECOL, HLC, As-Built and Risk Register. The owner wants them in their registers from the same file, in the same apply, and, with the direct
 -- approval, approved at once so the registers show the data. The offline helper tools/master-import/fill-templates.py already maps each of these sheets onto
--- the register template GSDN Workspace issues (TPL-RF ... TPL-RSK); its maps now ship with the API (apps/api/src/master-import/register-maps/, one source of
+-- the register template Sham PMIS issues (TPL-RF ... TPL-RSK); its maps now ship with the API (apps/api/src/master-import/register-maps/, one source of
 -- truth for both), which reads the sheets from the file stored with the run.
 --
 -- WHAT THIS ADDS.
@@ -15,7 +15,7 @@
 --      checks of hw_mark_authorize, 0073), keeps only the fields of a register row and drops every personal field again. A big file applied in the background
 --      (0086) keeps the rows on its mi_apply_jobs row (definer-only; cleared when the run ends) and mi_apply_step passes them on.
 --   2. hrg_stage_registers stages each sheet as the register's own template (imp_master_unit, the staging of a TPL-MASTER register sheet: site check against
---      GSDN Workspace sites, lists, keys, rights, the register's rules on a probe) in the same group as the stream batches, source master_import, and marks it
+--      Sham PMIS sites, lists, keys, rights, the register's rules on a probe) in the same group as the stream batches, source master_import, and marks it
 --      historical (hw_mark_batch, now also for a register sheet of the Master import). A row that cannot be read is an error row of its batch; a sheet that
 --      cannot be staged is "skipped" with its reason; neither stops the apply. The batches are then sent like the others (imp_submit_batch, or in chunks with
 --      imp_async_start, 0075), after the stream batches.
