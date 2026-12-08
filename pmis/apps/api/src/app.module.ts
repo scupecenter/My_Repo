@@ -378,10 +378,6 @@ import { MailboxController } from './mailbox/mailbox.controller';
 import { MailboxService } from './mailbox/mailbox.service';
 import { CustomWidgetsService } from './dashboard/custom-widgets.service';
 
-import { FileLimitsController } from './file-limits/file-limits.controller';
-import { FileLimitsService } from './file-limits/file-limits.service';
-import { SchedulesController } from './schedules/schedules.controller';
-import { SchedulesService } from './schedules/schedules.service';
 export function appModuleFor(config: AppConfig) {
   @Module({
     controllers: [
