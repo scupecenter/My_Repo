@@ -1,4 +1,4 @@
--- 9416_connect_data_reset: the data reset plan covers the nine tables of the Connect program (M1 messaging, M3 meetings, M7 status).
+-- 9427_connect_data_reset: the data reset plan covers the nine tables of the Connect program (M1 messaging, M3 meetings, M7 status).
 -- Additive, no permission or grant of an application role changes. All nine are KEEP, with the other communication between users and personal
 -- preferences (messages, message_threads, announcements, saved views): message_attachments, message_links, message_versions, message_reads,
 -- message_thread_prefs (2100, 2110), connect_meetings, connect_meeting_participants, connect_meeting_decisions (2120) and user_presence (2120).
