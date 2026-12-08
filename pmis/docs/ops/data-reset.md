@@ -395,6 +395,10 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | weight_items | KEEP | Weights per item. |
 | list_catalogues | KEEP | Dropdown lists. |
 | entity_kinds | KEEP | The entity kinds catalogue (Settings > Records). |
+| derive_stored | KEEP | The stored derived values; recomputed from the queue, never entered by hand. |
+| derive_events | KEEP | The derive recompute queue; drained by the notification policy tick. |
+| link_types | KEEP | The kinds of record link (Settings > Registers > Link types). |
+| record_links | KEEP | The derived mirror of record links; the trigger on a deleted record removes its links. |
 | list_values | KEEP | List values. |
 | field_definitions | KEEP | Custom field definitions. |
 | field_list_values | KEEP | Custom field list values. |
