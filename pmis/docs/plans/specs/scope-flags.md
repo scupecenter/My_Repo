@@ -1,6 +1,8 @@
 # Scope flags (LS-6, Settings fix B5, migration 1093)
 
-Ahmed, 2026-11-29 12:50: the workflow scope flags become a Settings-managed list, with care for the workflow engine.
+Status (checked against main 2026-12-04): appears built, 12 of 12 identifiers and paths it names exist in the code.
+
+the owner, 2026-11-29 12:50: the workflow scope flags become a Settings-managed list, with care for the workflow engine.
 
 - Before: a scope flag was a fixed value of the CHECK of `scenario_task_rules.flag_expr` and of the CASE of `site_flag` (0052,
   0124): a new flag needed a migration.

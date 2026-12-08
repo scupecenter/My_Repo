@@ -1,10 +1,11 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
 import { parseIfMatch } from '../common/etag';
 import { parse } from '../common/zod';
+import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
 import { applyLimits } from './ops-limits';
 
@@ -43,7 +44,7 @@ export class OpsLimitsService implements OnModuleInit, OnModuleDestroy {
   private readonly log = new Logger('OpsLimits');
   private timer: NodeJS.Timeout | undefined;
 
-  constructor(private readonly db: DbService, private readonly stepUp: StepUpService) {}
+  constructor(private readonly db: DbService, private readonly stepUp: StepUpService, private readonly access: AccessService) {}
 
   onModuleInit(): void {
     void this.refresh();
@@ -71,7 +72,9 @@ export class OpsLimitsService implements OnModuleInit, OnModuleDestroy {
     return rows[0]!.r;
   }
 
-  get(): Promise<OpsLimitsDto> {
+  /** GET /settings/ops-limits (a security settings page: admins and allowed roles only, N-050) */
+  async get(): Promise<OpsLimitsDto> {
+    await this.access.requireSecuritySettingsView();
     return this.one(Prisma.sql`SELECT ops_limits_state() AS r`);
   }
 
