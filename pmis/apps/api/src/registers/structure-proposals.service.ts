@@ -107,7 +107,7 @@ export class StructureProposalsService {
         wb = new ExcelJS.Workbook();
         await wb.xlsx.load(repacked as unknown as ExcelJS.Buffer);
       } catch {
-        return this.reject(auth, requestId, 'not_xlsx', 'The file could not be read as an Excel workbook.', ctx);
+        return this.reject(auth, requestId, 'not_xlsx', 'The file could not be read as a spreadsheet workbook.', ctx);
       }
     }
     const tpl = wb.worksheets.find((w) => w.name === TPL_SHEET);
