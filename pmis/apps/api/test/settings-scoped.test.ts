@@ -158,7 +158,8 @@ describe('L-7 (9314): settings read doors need an all-regions delegation', () =>
       await delegate(db2, allDel.user.id, [['admin.settings', 'view']]);
       expect((await limitedDel.api.call('get', '/settings/resolved?key=p18.l7.test')).status).toBe(403);
       expect((await limitedDel.api.call('get', '/settings/scoped?scope=system')).status).toBe(403);
-      expect((await allDel.api.call('get', '/settings/resolved?key=p18.l7.test')).status).toBe(200);
+      // the key is not set, so a delegate that passes the guard gets 404 (a 403 would be the guard refusing)
+      expect((await allDel.api.call('get', '/settings/resolved?key=p18.l7.test')).status).toBe(404);
       expect((await allDel.api.call('get', '/settings/scoped?scope=system')).status).toBe(200);
     } finally {
       await db2.end();
