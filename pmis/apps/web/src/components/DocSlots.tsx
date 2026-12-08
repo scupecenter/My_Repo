@@ -6,14 +6,17 @@ import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { downloadGenerated, generatedHtml, printHtml, useArchiveRows, useLibraryForms } from '@/api/library';
 import { GenerateDialog } from '@/pages/library/Forms';
-import { downloadDocument, openDocument, suggestSlots, taskTarget, useAddSlot, useSlotUpload, useWithdrawFile, type DocumentSlot, type SlotSuggestion, type SlotTarget } from '@/api/documents';
+import { downloadDocument, downloadStamped, openDocument, suggestSlots, taskTarget, useAddSlot, useSlotUpload, useWithdrawFile, type DocumentSlot, type SlotSuggestion, type SlotTarget } from '@/api/documents';
 import type { TaskDetail } from '@/api/types';
 import { taskErrorMessage } from '@/lib/taskErrors';
 import { AnnotatePhoto } from './AnnotatePhoto';
 import { RecordVideo } from './RecordVideo';
+import { PhotoCamera } from './PhotoCamera';
 import { LabelPicker } from './LabelPicker';
 import { useToast } from './Toast';
 import { PhotoReview } from './PhotoReview';
+import { useAdvancedOps } from '@/api/advancedOps';
+import { DocumentReview } from './DocumentReview';
 
 const SLOT_TONE: Record<string, string> = { approved: 'bg-doneBg text-doneInk', uploaded: 'bg-openBg text-openInk', in_review: 'bg-waitBg text-waitInk', rejected: 'bg-lateBg text-lateInk', missing: 'bg-lockBg text-lockInk', not_required: 'bg-lockBg text-lockInk' };
 const IMAGE_FORMATS = new Set(['jpg', 'jpeg', 'png', 'heic', 'webp']);
@@ -99,8 +102,11 @@ function SlotCard({ slot, canUpload, review, onFile, onReplace, onWithdraw, onDe
   const { t, i18n } = useTranslation();
   const [over, setOver] = useState(false);
   const [history, setHistory] = useState(false);
+  // GAP2-08: review stamps and version compare show only when the area is on in Settings > Advanced operations
+  const adv = useAdvancedOps();
+  const reviewOn = adv.data?.config.document_review.enabled === true;
+  const [reviewFile, setReviewFile] = useState<string | null>(null);
   const [label, setLabel] = useState('');
-  const camRef = useRef<HTMLInputElement>(null);
   const annRef = useRef<HTMLInputElement>(null);
   const [annotate, setAnnotate] = useState<File | null>(null);
   // 0555: a document type that needs a signed and / or stamped copy: the uploader says whether this file is that copy (ticked by default)
@@ -133,9 +139,13 @@ function SlotCard({ slot, canUpload, review, onFile, onReplace, onWithdraw, onDe
       <span className="text-xs">{size(f.size_bytes)}</span>
       {f.signed && <span className="chip bg-doneBg text-doneInk" data-testid={`file-signed-${f.id}`}>{t('docs.signed')}</span>}
       {f.stamped && <span className="chip bg-doneBg text-doneInk" data-testid={`file-stamped-${f.id}`}>{t('docs.stamped')}</span>}
+      {f.outside_radius && <span className="chip bg-waitBg text-waitInk" data-testid={`file-outside-${f.id}`}>{t('photoStamp.outside_flag')}</span>}
+      {f.photo_stamped && <button type="button" className="chip bg-card2" data-testid={`file-stamped-copy-${f.id}`} onClick={() => void downloadStamped(f.id)}>{t('photoStamp.stamped_copy')}</button>}
       {f.unknown_capture_date && <span className="chip bg-waitBg text-waitInk" data-testid={`file-unknown-date-${f.id}`}>{t('docs.unknown_capture')}</span>}
       {f.capture_date && <span className="text-xs" data-testid={`file-capture-${f.id}`}>{t('docs.captured', { date: f.capture_date.slice(0, 10) })}</span>}
       {canUpload && !old && <button type="button" className="btn ms-auto min-h-6 min-w-6 px-2 py-1 text-xs" aria-label={t('docs.withdraw')} data-testid={`file-withdraw-${f.id}`} disabled={busy} onClick={() => onWithdraw(f.id)}><Trash2 size={12} /></button>}
+      {reviewOn && <button type="button" className="btn min-h-6 min-w-6 px-2 py-1 text-xs" aria-expanded={reviewFile === f.id} data-testid={`file-review-${f.id}`} onClick={() => setReviewFile(reviewFile === f.id ? null : f.id)}>{t('docReview.review')}</button>}
+      {reviewOn && reviewFile === f.id && <DocumentReview file={f} others={slot.files.filter((x) => x.id !== f.id)} />}
     </li>
   );
   return (
@@ -200,13 +210,7 @@ function SlotCard({ slot, canUpload, review, onFile, onReplace, onWithdraw, onDe
             <FileUp size={14} />{t('drawer.drop')}
             <input type="file" className="sr-only" accept={acceptOf(slot) || undefined} data-testid={`slot-input-${slot.id}`} onChange={(e) => { const f = e.target.files?.[0]; if (f) give(f); e.target.value = ''; }} />
           </label>
-          {camera(slot) && (
-            <>
-              <button type="button" className="btn text-sm" data-testid={`slot-camera-btn-${slot.id}`} onClick={() => camRef.current?.click()}><Camera size={14} />{t('docs.camera')}</button>
-              <input ref={camRef} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} aria-hidden="true" data-testid={`slot-camera-${slot.id}`}
-                onChange={(e) => { const f = e.target.files?.[0]; if (f) give(f, true); e.target.value = ''; }} />
-            </>
-          )}
+          {camera(slot) && <PhotoCamera testid={`slot-camera-btn-${slot.id}`} onFile={(f) => give(f, true)} />}
           {annotateOk && (
             <>
               <button type="button" className="btn text-sm" data-testid={`slot-annotate-open-${slot.id}`} title={t('capture.annotate_title')} onClick={() => annRef.current?.click()}><Pencil size={14} />{t('capture.annotate')}</button>
