@@ -1,0 +1,57 @@
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Route, Routes } from 'react-router-dom';
+import { describe, expect, it } from 'vitest';
+import { aiConfig, save } from '@/mocks/db';
+import { siteMeta } from '@/mocks/sites';
+import { renderApp, signIn } from '@/test/utils';
+import { AiPage } from './AiPage';
+
+/** The AI screen (contract 0.15.1661, citations spec): off it runs nothing; on, the draft tab answers with its sources. */
+const renderAi = () => renderApp(<Routes><Route path="/ai" element={<AiPage />} /></Routes>, { route: '/ai' });
+
+describe('AI screen', () => {
+  it('AI off: the page says so and runs nothing', async () => {
+    await signIn('pm');
+    renderAi();
+    expect(await screen.findByTestId('ai-off')).toBeInTheDocument();
+    expect(screen.queryByTestId('ai-draft')).not.toBeInTheDocument();
+  });
+
+  it('the draft tab: pick a site, draft, and the answer cites the site', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    aiConfig().access = 'read';
+    aiConfig().features.draft_text = true;
+    save();
+    renderAi();
+    const m = siteMeta(0);
+    await u.type(await screen.findByTestId('ai-draft-search'), m.code);
+    const pick = await screen.findByTestId(`ai-draft-site-${m.id}`);
+    await u.click(pick);
+    expect(screen.getByTestId('ai-draft-picked')).toHaveTextContent(m.code);
+    await u.type(screen.getByTestId('ai-draft-instruction'), 'Weekly report tone');
+    await u.click(screen.getByTestId('ai-draft-run'));
+    const answer = await screen.findByTestId('ai-draft-answer');
+    expect(answer).toHaveTextContent(m.code);
+    expect(answer).toHaveTextContent('Weekly report tone');
+    const source = screen.getByTestId('ai-draft-source-0');
+    expect(source).toHaveTextContent(`${m.code} ${m.name}`);
+    expect(source).toHaveAttribute('href', `/sites/${m.id}`);
+    await waitFor(() => expect(screen.getByTestId('ai-draft-answer')).toBeInTheDocument());
+  });
+
+  it('feature switch off: the door refuses', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    aiConfig().access = 'read';
+    aiConfig().features.draft_text = false;
+    save();
+    renderAi();
+    const m = siteMeta(0);
+    await u.type(await screen.findByTestId('ai-draft-search'), m.code);
+    await u.click(await screen.findByTestId(`ai-draft-site-${m.id}`));
+    await u.click(screen.getByTestId('ai-draft-run'));
+    expect(screen.queryByTestId('ai-draft-answer')).not.toBeInTheDocument();
+  });
+});
