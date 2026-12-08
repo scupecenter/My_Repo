@@ -57,8 +57,6 @@ CREATE OR REPLACE FUNCTION admin_save_registers_open(p_idle_days integer, p_due_
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE cur jsonb; before jsonb; after jsonb; errs jsonb := '[]'::jsonb; v int; k text; c jsonb;
 BEGIN
-  -- Door rule (writer): a signed-in person only, no background job. The admin permission stays as the API route enforces it (admin.settings edit).
-  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'admin_save_registers_open: a signed-in user is required' USING ERRCODE = 'insufficient_privilege'; END IF;
   PERFORM public.calc_require_admin('admin.settings', true);
   PERFORM public.calc_require_reason(p_reason);
   INSERT INTO public.settings (key, value, description, updated_at)
