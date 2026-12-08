@@ -590,6 +590,7 @@ CREATE OR REPLACE FUNCTION wh_stock_summary(p_from date, p_to date, p_regions in
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE out_ jsonb; d_to date := coalesce(p_to, public.cal_today()); d_from date := coalesce(p_from, public.cal_today() - 29);
 BEGIN
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: a signed-in person or a signed job
   IF d_from > d_to THEN
     PERFORM public.sv_fail('validation_failed', 'The period starts after it ends.', '{"errors":[{"path":"/from","code":"invalid_range"}]}');
   END IF;
