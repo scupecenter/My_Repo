@@ -31,7 +31,7 @@ describe('item 13: one-page printable site sheet', () => {
     expect(within(sheet).getByTestId('site-sheet-status')).toBeInTheDocument();
     expect(within(sheet).getByTestId('site-sheet-dates')).toBeInTheDocument();
     expect(within(sheet).getByTestId('site-sheet-open')).toBeInTheDocument();
-    expect(within(sheet).getByTestId('site-sheet-footer')).toHaveTextContent('Telecom Site Delivery Workspace');
+    expect(within(sheet).getByTestId('site-sheet-footer')).toHaveTextContent('Sham PMIS');
     expect(within(sheet).getByTestId('site-sheet-footer')).toHaveTextContent('WM103');
     await userEvent.setup().click(btn);
     expect(spy).toHaveBeenCalledOnce();
