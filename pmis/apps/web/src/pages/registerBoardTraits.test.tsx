@@ -81,6 +81,6 @@ describe('Register board and list traits', () => {
     renderApp(<App />, { route: '/registers/procurement' });
     await u.click(await screen.findByTestId('whatsnew-register-board-preview-2026-11-dismiss'));
     expect(screen.queryByTestId('whatsnew-register-board-preview-2026-11')).toBeNull();
-    expect(localStorage.getItem('pmis.whatsnew.register-board-preview-2026-11')).toBe('true');
+    expect(localStorage.getItem('sham.whatsnew.register-board-preview-2026-11')).toBe('true');
   }, T);
 });

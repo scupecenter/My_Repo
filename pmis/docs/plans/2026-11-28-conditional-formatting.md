@@ -1,5 +1,7 @@
 # Conditional formatting rules (2026-11-28)
 
+Status (checked against main 2026-12-04): appears built, 3 of 3 identifiers and paths it names exist in the code.
+
 A person's own rules per table: "when this column meets this condition, colour the cell (or the whole row)". Example: due date more than 7 days past, red.
 
 - Conditions by column kind: number (gt, gte, lt, lte, eq, ne), date (more than N days past, due within N days), text (contains, eq, ne), list and yes/no (eq, ne); every kind has empty and not empty. First matching rule wins; the list can be reordered. At most 20 rules.
