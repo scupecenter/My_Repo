@@ -32,7 +32,7 @@ DB_CHECK_STATE=${DB_CHECK_STATE:-/var/lib/sham/db-backup/db-backup-check.state}
 PG_BIN=${PG_BIN:-/usr/lib/postgresql/16/bin}
 
 # psql as the current (postgres) user, to the workspace database, over the local socket.
-db_psql() { psql -X -q -At -v ON_ERROR_STOP=1 -p "$PMIS_DB_PORT" -d "$PMIS_DB_NAME" "$@"; }
+db_psql() { psql -X -q -At -v ON_ERROR_STOP=1 -p "$SHAM_DB_PORT" -d "$SHAM_DB_NAME" "$@"; }
 
 # pgBackRest for this stanza. Options go before the command.
 db_pgbackrest() { pgbackrest --config="$PGBACKREST_CONFIG" --config-include-path="$PGBACKREST_INCLUDE" --stanza="$DB_BACKUP_STANZA" --log-level-console=warn "$@"; }
