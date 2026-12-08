@@ -118,7 +118,7 @@ async function guardedHttps(url: string, init: { method?: string; headers?: Reco
 /** The prompt body: the question plus the semantic layer the model may use (built-in catalogue fields of the screen). */
 export function modelPayload(question: string, fields: { key: string; type: string; label_en: string }[]): Record<string, unknown> {
   return {
-    task: 'gsdn_ask_query',
+    task: 'sham_ask_query',
     instruction:
       'Answer with JSON only. Either {"none": true, "note": "why"} when the question has no reliable answer over these fields, ' +
       'or {"screen": "sites", "filter": {"op": "and", "items": [conditions]}, "note": "one short line"}: a filter tree of the listed ' +
