@@ -272,7 +272,8 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
   const sections = sectionsFor(def, data);
   const set = (code: string, v: unknown) => { setPrefilled((p) => { if (!p.has(code)) return p; const n = new Set(p); n.delete(code); return n; }); setData((d) => ({ ...d, [code]: v })); setDirty(true); setServer((s) => { const n = { ...s }; delete n[code]; return n; }); };
   // 9403 (C3-01): picking a linked record applies the active link fills at once (entry targets, empty fields only); silent when nothing fills.
-  // The door re-reads the stored source record (caller values are never trusted), so a record not yet saved fills nothing and is not asked.
+  // The door re-reads the stored source record (caller values are never trusted), so a record not yet saved fills nothing and is not asked;
+  // the first save applies the fills of its declared-link picks right after the record is stored (source = the new record).
   const applyPick = useApplyLinkFillPick();
   const pickLink = (code: string, v: unknown) => {
     set(code, v);
@@ -280,6 +281,15 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
     applyPick.mutate({ key, body: { link_field: code, target: v, source_id: record.entity_id } }, {
       onSuccess: (r) => { if (r.filled.length) toast(t('linkFills.applied', { count: r.filled.length })); },
     });
+  };
+  const applyPicksAfterCreate = (r: RegisterRecord) => {
+    for (const l of declaredLinks ?? []) {
+      const v = data[l.field];
+      if (typeof v !== 'string' || !v) continue;
+      applyPick.mutate({ key, body: { link_field: l.field, target: v, source_id: r.entity_id } }, {
+        onSuccess: (res) => { if (res.filled.length) toast(t('linkFills.applied', { count: res.filled.length })); },
+      });
+    }
   };
   // GR-4 (0.15.1366): a new Warranty / DLP record starts with the months of Settings (contractor and scope of the site); only while the person has not typed their own
   const wdmContractor = typeof data.contractor_record_id === 'string' && data.contractor_record_id ? data.contractor_record_id : null;
@@ -324,7 +334,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
     if (typeMissing) { setServer({ record_type: { code: 'required' } }); return; }
     const body = visibleData(def, typed(data));
     if (!record) create.mutate({ site_id: site?.id, site_code: site?.code, region_id: site?.region_id, ...(rtype ? { record_type: rtype } : {}), ...(party ? { external_party_id: party } : {}), data: body }, {
-      onSuccess: (r) => { dr.clear(); afterCopy(r); toast(t('registers.saved')); setDirty(false); onCreated(r.id); }, onError: fail,
+      onSuccess: (r) => { dr.clear(); afterCopy(r); toast(t('registers.saved')); setDirty(false); applyPicksAfterCreate(r); onCreated(r.id); }, onError: fail,
     });
     else update.mutate({ record, patch: { data: patchData(def, record.data, typed(data)), ...(party !== (record.external_party?.id ?? '') ? { external_party_id: party || null } : {}) } }, { onSuccess: () => { dr.clear(); toast(t('registers.saved')); setDirty(false); }, onError: fail });
   };
@@ -343,7 +353,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
     if (!record) {
       create.mutate({ site_id: site?.id, site_code: site?.code, region_id: site?.region_id, ...(rtype ? { record_type: rtype } : {}), ...(party ? { external_party_id: party } : {}), data: visibleData(def, typed(data)) }, {
         // the drawer switches to the saved record only after the submit answered, so the buttons below keep their callbacks
-        onSuccess: (r) => { afterCopy(r); op.mutate({ record: r, op: 'submit' }, { onSuccess: () => { toast(t('approvals.done')); settle(); onCreated(r.id); }, onError: (e) => { fail(e); settle(); onCreated(r.id); } }); },
+        onSuccess: (r) => { afterCopy(r); applyPicksAfterCreate(r); op.mutate({ record: r, op: 'submit' }, { onSuccess: () => { toast(t('approvals.done')); settle(); onCreated(r.id); }, onError: (e) => { fail(e); settle(); onCreated(r.id); } }); },
         onError: fail,
       });
     } else if (dirty) update.mutate({ record, patch: { data: patchData(def, record.data, typed(data)), ...(party !== (record.external_party?.id ?? '') ? { external_party_id: party || null } : {}) } }, { onSuccess: (r) => { setDirty(false); run('submit', r); }, onError: fail });

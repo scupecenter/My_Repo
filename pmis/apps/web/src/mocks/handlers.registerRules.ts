@@ -134,7 +134,9 @@ export const registerRulesHandlers = [
     const rec = db().reg.records.find((r) => (r.id === b.target || r.entity_id === b.target) && r.register_key === link.target_register);
     // like the door: the values come only from the stored source record, never from the caller
     const srcRec = db().reg.records.find((r) => (r.id === b.source_id || r.entity_id === b.source_id) && r.register_key === params.key);
-    if (rec && rec.state === 'entry' && srcRec) {
+    // like the door: the stored source record must really name the linked record in its link field
+    const linked = srcRec && (srcRec.data[b.link_field ?? ''] === rec?.id || srcRec.data[b.link_field ?? ''] === rec?.entity_id);
+    if (rec && rec.state === 'entry' && srcRec && linked) {
       const data = rec.data as Record<string, unknown>;
       for (const r of lf.filter((x) => x.register_key === params.key && x.link_field === b.link_field && x.is_active)) {
         const v = srcRec.data[r.source_field];

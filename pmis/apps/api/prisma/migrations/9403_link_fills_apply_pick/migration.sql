@@ -6,9 +6,11 @@
 -- The values come ONLY from the stored source record, re-read here (p_source); caller-supplied values are never trusted.
 -- A record not yet saved has no stored values, so a first entry fills nothing on pick; the approval trigger stays the
 -- backstop, and a later edit of the saved record fills on pick.
--- The caller must hold create on the source register for the region of the linked record (they are entering such a
--- record); the write itself stays definer-side like the trigger. Nothing fires for an inactive rule (all seeded rules
--- are OFF until the owner turns them on in Settings > Registers > Fill linked records on approval).
+-- The caller must hold create on the source register for the region of the linked record AND for the region of the
+-- source record (they are entering such a record), and the stored source record must really name the linked record in
+-- its link field, otherwise nothing is filled and nothing is echoed. The write itself stays definer-side like the
+-- trigger. Nothing fires for an inactive rule (all seeded rules are OFF until the owner turns them on in Settings >
+-- Registers > Fill linked records on approval).
 -- Mirror: db/sql/9403_link_fills_apply_pick.sql (byte-identical). Additive and idempotent: a second run changes nothing.
 
 CREATE OR REPLACE FUNCTION public.register_link_fills_apply_pick(p_register_key text, p_link_field text, p_target uuid, p_source uuid) RETURNS jsonb
@@ -30,6 +32,11 @@ BEGIN
    WHERE s.register_key = p_register_key AND (s.entity_id = p_source OR s.id = p_source) AND s.is_current;
   IF NOT FOUND THEN RETURN jsonb_build_object('filled', filled); END IF;
   PERFORM public.reg_require_grant(p_register_key, tgt.region_id, 'create');
+  PERFORM public.reg_require_grant(p_register_key, src.region_id, 'create');
+  -- the source must really link to this target; otherwise nothing is filled (and nothing is echoed)
+  IF coalesce(src.data ->> p_link_field, '') <> tgt.entity_id::text AND coalesce(src.data ->> p_link_field, '') <> tgt.id::text THEN
+    RETURN jsonb_build_object('filled', filled);
+  END IF;
   FOR k IN SELECT f.source_field, f.target_field FROM public.register_link_fills f
             WHERE f.register_key = p_register_key AND f.link_field = p_link_field AND f.is_active
             ORDER BY f.sort_order, f.target_field LOOP
