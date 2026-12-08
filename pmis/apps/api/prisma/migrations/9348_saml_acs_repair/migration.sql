@@ -7,7 +7,7 @@
 --                          log_audit_write needs a signed actor and the ACS has none: like the idm doors, the door writes audit_log itself,
 --                          actor = the account that proved itself through the IdP (saml_link, saml_provision).
 --   auth_session_create    learns the 'saml' method (4264 added the enum value but no session branch), with a fresh-assertion proof.
--- oidc_state_create/load/consume gain the signed job gate (oidc_start / oidc_callback); oidc_user_upsert is the 9336 body plus a System Admin refusal; oidc_state_finish stays as 9336 left it.
+-- The OIDC doors are not touched here (see 9349_oidc_identity_binding).
 -- No table, no permission key. Grant change: saml_link_user owner pmis_identity_owner; pmis_identity_owner reads saml_idps and saml_used_assertions.
 
 CREATE OR REPLACE FUNCTION public.saml_idps_public_json() RETURNS jsonb
@@ -123,69 +123,6 @@ BEGIN
   VALUES ('saml_provision', 'user', uid::text, NULL,
     jsonb_build_object('email', mail, 'saml_idp_id', p_idp), 'Just-in-time provisioning at first SAML sign-in.', uid);
   RETURN uid;
-END $$;
-
--- OIDC doors (review batch 4): the state doors open only inside a signed job context (start: oidc_start; callback: oidc_callback), like
--- the 9336 finish/upsert doors; oidc_user_upsert never signs a System Admin account in (no link by email, no subject match).
-CREATE OR REPLACE FUNCTION oidc_state_create(p_state_hash text, p_nonce text, p_return_to text, p_registry_email text, p_ip inet) RETURNS timestamptz
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE until timestamptz := clock_timestamp() + interval '10 minutes';
-BEGIN
-  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'oidc_start' THEN RAISE EXCEPTION 'oidc start context required' USING ERRCODE = 'insufficient_privilege'; END IF;
-  DELETE FROM public.oidc_states WHERE expires_at < clock_timestamp() OR used_at IS NOT NULL;
-  INSERT INTO public.oidc_states (state_hash, nonce, return_to, registry_email, expires_at, ip)
-  VALUES (lower(p_state_hash), p_nonce, coalesce(nullif(p_return_to, ''), '/my-work'), nullif(p_registry_email, ''), until, p_ip);
-  RETURN until;
-END $$;
-
-CREATE OR REPLACE FUNCTION oidc_state_load(p_state_hash text) RETURNS TABLE (nonce text, return_to text, registry_email text)
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-BEGIN
-  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'oidc_callback' THEN RAISE EXCEPTION 'oidc callback context required' USING ERRCODE = 'insufficient_privilege'; END IF;
-  RETURN QUERY SELECT s.nonce, s.return_to, s.registry_email FROM public.oidc_states s
-   WHERE s.state_hash = lower(p_state_hash) AND s.used_at IS NULL AND s.expires_at > clock_timestamp();
-END $$;
-
-CREATE OR REPLACE FUNCTION oidc_state_consume(p_state_hash text) RETURNS boolean
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE n integer;
-BEGIN
-  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'oidc_callback' THEN RAISE EXCEPTION 'oidc callback context required' USING ERRCODE = 'insufficient_privilege'; END IF;
-  UPDATE public.oidc_states SET used_at = clock_timestamp()
-   WHERE state_hash = lower(p_state_hash) AND used_at IS NULL AND expires_at > clock_timestamp();
-  GET DIAGNOSTICS n = ROW_COUNT;
-  RETURN n = 1;
-END $$;
-
-CREATE OR REPLACE FUNCTION oidc_user_upsert(p_email text, p_display_name text, p_sub text, p_allow_create boolean DEFAULT false) RETURNS TABLE (user_id uuid, created boolean)
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE u uuid; existing_sub text;
-BEGIN
-  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'oidc_callback' THEN RAISE EXCEPTION 'oidc callback context required' USING ERRCODE = 'insufficient_privilege'; END IF;
-  IF p_email IS NULL OR btrim(p_email) = '' OR char_length(p_email) > 254 THEN
-    RAISE EXCEPTION 'invalid email' USING ERRCODE = 'invalid_parameter_value';
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM public.oidc_states s WHERE lower(s.registry_email) = lower(btrim(p_email)) AND s.used_at IS NOT NULL AND s.used_at > clock_timestamp() - interval '5 minutes') THEN
-    RAISE EXCEPTION 'no fresh sign-in attempt for this email' USING ERRCODE = 'insufficient_privilege';
-  END IF;
-  SELECT id, m365_object_id INTO u, existing_sub FROM public.users WHERE lower(email) = lower(btrim(p_email)) AND deleted_at IS NULL;
-  IF u IS NOT NULL THEN
-    IF coalesce(public.app_user_is_system_admin(u), false) THEN
-      RAISE EXCEPTION 'a System Admin account does not sign in through an identity provider' USING ERRCODE = 'insufficient_privilege';
-    END IF;
-    IF existing_sub IS NOT NULL AND btrim(existing_sub) <> '' AND existing_sub <> left(coalesce(p_sub, ''), 200) THEN
-      RAISE EXCEPTION 'oidc subject mismatch for existing account' USING ERRCODE = 'insufficient_privilege';
-    END IF;
-    UPDATE public.users SET m365_object_id = coalesce(m365_object_id, left(coalesce(p_sub, ''), 200)), last_login_at = now(), updated_at = now() WHERE id = u;
-    RETURN QUERY SELECT u, false; RETURN;
-  END IF;
-  IF NOT coalesce(p_allow_create, false) THEN
-    RAISE EXCEPTION 'account not provisioned' USING ERRCODE = 'insufficient_privilege';
-  END IF;
-  INSERT INTO public.users (email, display_name, m365_object_id, status, updated_at)
-  VALUES (lower(btrim(p_email)), left(coalesce(nullif(btrim(coalesce(p_display_name, '')), ''), split_part(lower(btrim(p_email)), '@', 1)), 120), left(coalesce(p_sub, ''), 200), 'pending_assignment', now())
-  RETURNING id INTO u;
-  RETURN QUERY SELECT u, true;
 END $$;
 
 -- Ownership and grants restated (CREATE OR REPLACE keeps them; said out loud so a fresh apply matches 4264 and 0906 exactly).

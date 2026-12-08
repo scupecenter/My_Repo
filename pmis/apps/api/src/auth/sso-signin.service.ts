@@ -147,7 +147,7 @@ export class SsoSigninService {
           SELECT oidc_state_finish(${stateHash(state)}::text, ${who.email}::text, ${who.mfa}::boolean) AS ok`);
         if (bound[0]?.ok !== true) throw new Error('sso state could not be bound');
         return tx.$queryRaw<{ user_id: string; created: boolean }[]>(Prisma.sql`
-          SELECT user_id, created FROM oidc_user_upsert(${who.email}::text, ${who.name}::text, ${who.sub}::text, ${allowCreate}::boolean)`);
+          SELECT user_id, created FROM oidc_user_upsert(${who.email}::text, ${who.name}::text, ${who.sub}::text, ${allowCreate}::boolean, ${who.iss}::text)`);
       });
       const { user_id: userId, created } = up[0]!;
 
