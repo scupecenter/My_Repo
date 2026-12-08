@@ -11,9 +11,11 @@ VALUES ('levels.use_resolver', jsonb_build_object('enabled', false), 'FR-7 phase
 ON CONFLICT (key) DO NOTHING;
 
 CREATE OR REPLACE FUNCTION level_use_resolver() RETURNS boolean
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT coalesce((SELECT (value ->> 'enabled')::boolean FROM public.settings WHERE key = 'levels.use_resolver'), false)
-$$;
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: a signed-in person or a signed job
+  RETURN (SELECT coalesce((SELECT (value ->> 'enabled')::boolean FROM public.settings WHERE key = 'levels.use_resolver'), false));
+END $$;
 
 CREATE OR REPLACE FUNCTION level_resolver_setting_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
