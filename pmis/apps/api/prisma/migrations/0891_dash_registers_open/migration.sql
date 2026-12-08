@@ -1,4 +1,4 @@
--- 0891_dash_registers_open (contract 0.15.891): the dashboard card "Open work in every register" (L4), its settings and two functions. Mirror: db/sql/891_dash_registers_open.sql (kept identical).
+-- 0891_dash_registers_open (contract 0.15.891): the dashboard card "Open work in every register" (L4), its settings and two functions. Mirror: db/sql/0891_dash_registers_open.sql (kept identical).
 --
 -- Additive: one card code, ops_registers, is added to the dashboard settings catalogue (migration 0108), so the card can be shown, hidden and ordered per tab in Settings > Dashboard
 -- like every other ops card; the stored function text is patched, never replaced whole, so every other card stays. A card in the catalogue that no saved list names is shown at the
