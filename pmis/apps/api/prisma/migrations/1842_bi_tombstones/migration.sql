@@ -33,9 +33,9 @@ GRANT SELECT, INSERT, UPDATE ON bi_tombstones TO pmis_definer;
 CREATE OR REPLACE FUNCTION bi_tombstone_record(p_dataset text, p_row_key text, p_region_id integer DEFAULT NULL) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
-  -- in-DB proof: a signed-in person or a signed job context (every caller of the BI feed runs under one); an unsigned session is refused.
-  IF public.app_actor() IS NULL AND coalesce(public.app_ctx_get('job_name'), '') = '' THEN
-    RAISE EXCEPTION 'permission denied: a signed-in session or a signed job context is required' USING ERRCODE = 'insufficient_privilege';
+  -- in-DB proof: a signed-in person or the signed job 'bi_feed' (the feed's own writer); no session and any other job are refused.
+  IF public.app_actor() IS NULL AND coalesce(public.app_ctx_get('job_name'), '') <> 'bi_feed' THEN
+    RAISE EXCEPTION 'permission denied: a signed-in session or the signed bi_feed job is required' USING ERRCODE = 'insufficient_privilege';
   END IF;
   IF p_dataset IS NULL OR p_dataset !~ '^[a-z][a-z0-9_.:-]{0,79}$' THEN RAISE EXCEPTION 'bi feed: not a dataset key' USING ERRCODE = 'check_violation'; END IF;
   IF p_row_key IS NULL OR length(btrim(p_row_key)) NOT BETWEEN 1 AND 200 THEN RAISE EXCEPTION 'bi feed: not a row key' USING ERRCODE = 'check_violation'; END IF;

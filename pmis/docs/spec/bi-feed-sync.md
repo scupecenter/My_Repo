@@ -5,7 +5,7 @@ Companion to `docs/spec/bi-feed.md` (the feed stays read-only, off by default, g
 ## The watermark
 - Every dataset run carries `as_of`: the moment the run was taken. It is the watermark.
 - A caller passes the last watermark back as the `since` parameter of the next read: an ISO 8601 datetime with seconds and a zone, for example `2026-01-31T00:00:00Z`. Anything else is refused (JSON feed: 422; OData: 400 in the OData error shape).
-- The JSON feed answers `watermark` (same value as `as_of`); the OData entity set answers the annotation `@gsdn.watermark` and keeps `since` across `@odata.nextLink` like `region_id`, `from` and `to`.
+- The JSON feed answers `watermark` (same value as `as_of`); the OData entity set answers the annotation `@sham.watermark` and keeps `since` across `@odata.nextLink` like `region_id`, `from` and `to`.
 - The source decides what "changed" means over its own `updated_at` (the Report Center source, step 3). The feed only carries the parameter through; with no `since` the read is the full dataset as before.
 
 ## Deletions: the tombstone table (migration 1842)

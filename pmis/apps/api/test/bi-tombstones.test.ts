@@ -60,6 +60,8 @@ describe('BI feed doors prove their caller in the database (1841, 1842)', () => 
   it('bi_tombstone_record and bi_dataset_changed_emit refuse an unsigned session and accept a signed job context', async () => {
     await expect(asJob(null, () => db.query('SELECT bi_tombstone_record($1, $2, $3)', [DS, 'U-1', 5]))).rejects.toThrow(/permission denied/);
     await expect(asJob(null, () => db.query('SELECT bi_dataset_changed_emit($1)', [DS]))).rejects.toThrow(/permission denied/);
+    await expect(asJob('expiry_radar', () => db.query('SELECT bi_tombstone_record($1, $2, $3)', [DS, 'U-1', 5]))).rejects.toThrow(/permission denied/);
+    await expect(asJob('expiry_radar', () => db.query('SELECT bi_dataset_changed_emit($1)', [DS]))).rejects.toThrow(/permission denied/);
     await asJob('bi_feed', () => db.query('SELECT bi_dataset_changed_emit($1)', [DS]));
     expect((await q(db, 'SELECT 1 FROM bi_tombstones WHERE dataset = $1 AND row_key = $2', [DS, 'U-1'])).length).toBe(0);
   });
