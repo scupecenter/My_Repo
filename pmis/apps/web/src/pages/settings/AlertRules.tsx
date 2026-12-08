@@ -28,7 +28,6 @@ interface Form {
   field_code: string;
   type_code: string;
   min_rows: string;
-  type_code: string;
   fail_values: string;
   snag_field: string;
   auto_snag: boolean;
@@ -292,14 +291,6 @@ export function AlertRules() {
                 <input type="number" min={1} max={100000} className="input mt-1 w-28 font-normal" data-testid="ar-min-late-days" value={v.min_late_days} onChange={(e) => setF({ ...v, min_late_days: e.target.value })} /></label>
               <label className="text-sm font-semibold" title={t('alertRules.min_snags_hint')}>{t('alertRules.min_snags')}
                 <input type="number" min={1} max={100000} className="input mt-1 w-28 font-normal" data-testid="ar-min-snags" value={v.min_snags} onChange={(e) => setF({ ...v, min_snags: e.target.value })} /></label>
-            </div>
-          )}
-          {v.kind === 'company_doc_expiry' && (
-            <div className="flex flex-wrap gap-3">
-              <label className="text-sm font-semibold">{t('alertRules.doc_type')}
-                <input className="input mt-1 w-48 font-normal" dir="ltr" data-testid="ar-type-code" placeholder={t('alertRules.any_doc_type')} value={v.type_code} onChange={(e) => setF({ ...v, type_code: e.target.value })} /></label>
-              <label className="text-sm font-semibold">{t('alertRules.days')}
-                <input type="number" min={0} max={365} className="input mt-1 w-28 font-normal" data-testid="ar-days" placeholder={t('alertRules.days_type_lead')} value={v.days} onChange={(e) => setF({ ...v, days: e.target.value })} /></label>
             </div>
           )}
           {(v.kind === 'link_orphans' || v.kind === 'link_empty' || v.kind === 'link_conflict') && (
