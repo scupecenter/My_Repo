@@ -5,7 +5,7 @@ import { Auth } from "../auth/decorators";
 import { etagHeader } from "../common/etag";
 import { PortfolioService } from "./portfolio.service";
 
-/** The portfolio rollup and its on/off switch (N-133, contract 0.15.2003); the portfolio layer above the project (P-03, contract 0.15.9153). */
+/** The portfolio rollup and its on/off switch (N-133, contract 0.15.2003); the portfolio layer above the project (P-03, contract 0.15.9343). */
 @Controller()
 export class PortfolioController {
   constructor(private readonly svc: PortfolioService) {}
@@ -16,25 +16,25 @@ export class PortfolioController {
     return this.svc.rollup();
   }
 
-  /** GET /project-portfolios/rollup: the same figures rolled one layer up, per portfolio (P-03, contract 0.15.9153). */
+  /** GET /project-portfolios/rollup: the same figures rolled one layer up, per portfolio (P-03, contract 0.15.9343). */
   @Get("project-portfolios/rollup")
   async portfoliosRollup() {
     return this.svc.portfoliosRollup();
   }
 
-  /** GET /project-portfolios: every portfolio with the codes of its projects (P-03, contract 0.15.9153). */
+  /** GET /project-portfolios: every portfolio with the codes of its projects (P-03, contract 0.15.9343). */
   @Get("project-portfolios")
   async listPortfolios(@Auth() auth: AuthContext) {
     return this.svc.listPortfolios(auth);
   }
 
-  /** POST /project-portfolios: make a portfolio (P-03, contract 0.15.9153). */
+  /** POST /project-portfolios: make a portfolio (P-03, contract 0.15.9343). */
   @Post("project-portfolios")
   async createPortfolio(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.createPortfolio(auth, body);
   }
 
-  /** POST /project-portfolios/assign: put a project in a portfolio, or take it out (P-03, contract 0.15.9153). */
+  /** POST /project-portfolios/assign: put a project in a portfolio, or take it out (P-03, contract 0.15.9343). */
   @Post("project-portfolios/assign")
   async assignProject(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.assignProject(auth, body);

@@ -243,7 +243,7 @@ export default async function setup(): Promise<() => Promise<void>> {
   const pfDb = await buildDatabase(adminUrl, pf, appPassword);
   process.env.TEST_DATABASE_URL_PF = pfDb.appUrl;
   process.env.TEST_SUPER_URL_PF = pfDb.superUrl;
-  // The portfolios database (migration 9153, P-03): the suite rolls every site of its database one layer up into portfolios
+  // The portfolios database (migration 9343, P-03): the suite rolls every site of its database one layer up into portfolios
   // and moves projects between portfolios, so it shares no database.
   const pf2 = `${dbName}_pf2`;
   const pf2Db = await buildDatabase(adminUrl, pf2, appPassword);

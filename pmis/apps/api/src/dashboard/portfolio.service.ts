@@ -48,7 +48,7 @@ type RagThresholds = RagContext;
  * The RAG of a project is coloured by the unified RAG engine (ENG-19, context `progress_spi`) and stays null until an
  * admin turns that context on in Settings > RAG thresholds.
  *
- * P-03 (contract 0.15.9153): the portfolio layer above the project. A portfolio groups projects (migration 9153); the
+ * P-03 (contract 0.15.9343): the portfolio layer above the project. A portfolio groups projects (migration 9343); the
  * portfolio rollup reuses the project figures of portfolio_rollup verbatim and rolls them one layer up, so the dashboard,
  * the project rollup and the portfolio rollup can never disagree. The grid (#3096) reads GET /project-portfolios/rollup.
  */
@@ -99,7 +99,7 @@ export class PortfolioService {
     return { ...value, projects };
   }
 
-  /** GET /project-portfolios: every portfolio with the codes of its projects (P-03, contract 0.15.9153). */
+  /** GET /project-portfolios: every portfolio with the codes of its projects (P-03, contract 0.15.9343). */
   async listPortfolios(auth: AuthContext) {
     await this.access.requireModuleView(auth, "dashboard");
     await this.requireEnabled();
@@ -122,7 +122,7 @@ export class PortfolioService {
     }));
   }
 
-  /** GET /project-portfolios/rollup: the same figures rolled one layer up, per portfolio (P-03, contract 0.15.9153). */
+  /** GET /project-portfolios/rollup: the same figures rolled one layer up, per portfolio (P-03, contract 0.15.9343). */
   async portfoliosRollup() {
     const regions = await this.access.requireRegions("portfolio", "view");
     await this.requireEnabled();
@@ -144,7 +144,7 @@ export class PortfolioService {
     return { ...value, portfolios };
   }
 
-  /** POST /project-portfolios: make a portfolio (P-03, contract 0.15.9153). */
+  /** POST /project-portfolios: make a portfolio (P-03, contract 0.15.9343). */
   async createPortfolio(_auth: AuthContext, raw: unknown) {
     await this.access.requireAdmin("admin.settings", "edit");
     const b = parse(portfolioCreateSchema, raw);
@@ -153,7 +153,7 @@ export class PortfolioService {
     return r[0]!.j;
   }
 
-  /** POST /project-portfolios/assign: put a project in a portfolio, or take it out (P-03, contract 0.15.9153). */
+  /** POST /project-portfolios/assign: put a project in a portfolio, or take it out (P-03, contract 0.15.9343). */
   async assignProject(_auth: AuthContext, raw: unknown) {
     await this.access.requireAdmin("admin.settings", "edit");
     const b = parse(portfolioAssignSchema, raw);

@@ -1,5 +1,5 @@
 /**
- * Migration 9153 / P-03 (Portfolios unify projects). This file runs in its own database (TEST_DATABASE_URL_PF2): the
+ * Migration 9343 / P-03 (Portfolios unify projects). This file runs in its own database (TEST_DATABASE_URL_PF2): the
  * suite rolls every site of its database one layer up into portfolios and moves projects between portfolios, so it
  * shares no database with the portfolio suite (PF).
  *

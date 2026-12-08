@@ -11531,16 +11531,16 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Every portfolio with the codes of its projects (P-03, 0.15.9153)
-         * @description 0.15.9153. Every portfolio (`id`, `code`, `name_en`, `name_ar`, `is_active`) with the codes of its projects, ordered by
+         * Every portfolio with the codes of its projects (P-03, 0.15.9343)
+         * @description 0.15.9343. Every portfolio (`id`, `code`, `name_en`, `name_ar`, `is_active`) with the codes of its projects, ordered by
          *     `code`. Reads need `dashboard.view` (403 `module_forbidden` otherwise). 404 `not_found` while the setting
          *     `dashboard.portfolio` is off (default). Read only; nothing is stored.
          */
         get: operations["listProjectPortfolios"];
         put?: never;
         /**
-         * Make a portfolio (P-03, 0.15.9153)
-         * @description 0.15.9153. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field errors (422
+         * Make a portfolio (P-03, 0.15.9343)
+         * @description 0.15.9343. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field errors (422
          *     `validation_failed`): `required` (`code`, `name_en`), `invalid` (`code` is 2 to 32 characters, letters, digits, spaces, `-` and `_`),
          *     `conflict` (a portfolio with this code already exists). One audit row `portfolio_create` with the reason.
          */
@@ -11561,8 +11561,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Put a project in a portfolio, or take it out (P-03, 0.15.9153)
-         * @description 0.15.9153. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). `portfolio_code`
+         * Put a project in a portfolio, or take it out (P-03, 0.15.9343)
+         * @description 0.15.9343. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). `portfolio_code`
          *     null takes the project out of its portfolio. Field errors (422 `validation_failed`): `not_found` (no project with this id, no portfolio
          *     with this code). One audit row `portfolio_assign` with before and after values and the reason.
          */
@@ -11581,8 +11581,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Progress of every portfolio, its projects and standout projects (P-03, 0.15.9153)
-         * @description 0.15.9153. The portfolio rollup: one entry per portfolio, each with its site count, weighted `progress_pct`, `planned_pct`, `spi`, its
+         * Progress of every portfolio, its projects and standout projects (P-03, 0.15.9343)
+         * @description 0.15.9343. The portfolio rollup: one entry per portfolio, each with its site count, weighted `progress_pct`, `planned_pct`, `spi`, its
          *     projects (the rows of `GET /portfolio/rollup`, reused verbatim) and its `best_project` and `worst_project` by progress, plus `unassigned`
          *     for the projects in no portfolio (and the sites not yet assigned to a project). The figures are the weighted math of the dashboard's
          *     region rows over the same in-scope, not cancelled sites of the caller's `dashboard` view regions (403 `module_forbidden` without it).
@@ -29250,7 +29250,7 @@ export interface components {
                 site_count: number;
             }[];
         };
-        /** @description 0.15.9153 (P-03). A portfolio: a group of projects, with the codes of its projects. */
+        /** @description 0.15.9343 (P-03). A portfolio: a group of projects, with the codes of its projects. */
         Portfolio: {
             /** Format: uuid */
             id: string;
@@ -29284,7 +29284,7 @@ export interface components {
             project_id: string;
             portfolio_code: string | null;
         };
-        /** @description 0.15.9153 (P-03). The portfolio rollup: one entry per portfolio of the caller's dashboard regions. */
+        /** @description 0.15.9343 (P-03). The portfolio rollup: one entry per portfolio of the caller's dashboard regions. */
         PortfoliosRollup: {
             /** Format: date */
             ref_date: string;
