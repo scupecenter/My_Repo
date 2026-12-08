@@ -2,7 +2,7 @@
 --   1. incident_investigation_save refuses an investigation that is already closed (before 9344 its upsert rewrote method, root cause, factors, timeline, lead and due date of a closed one; only the status was kept).
 --   2. A BEFORE UPDATE trigger on incident_investigations refuses any change to a row that is already closed, whoever writes it (the closing door itself changes an open row to closed, so it is not affected).
 --   3. incident_investigation_save refuses status 'closed' from the request (a close goes only through incident_investigation_close, which checks the root cause and the CAPA).
---   4. incident_safety_indicators_json counts only the incidents, investigations and CAPA actions of the regions the caller may view (incidents view); before, every signed-in user saw the figures of every region.
+--   4. incident_safety_indicators_json counts only the incidents, investigations and CAPA actions of the regions the caller may view (incidents view, roles and delegations); before, every signed-in user saw the figures of every region.
 --   No table, no policy, no grant to pmis_app, no permission key. Nothing is widened; it refuses more.
 -- Mirror: db/sql/9344_incident_investigation_closed_freeze.sql (kept byte-identical).
 
@@ -61,7 +61,7 @@ DECLARE regs int[];
 BEGIN
   IF public.app_actor() IS NULL THEN
     RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
-  regs := public.app_actor_region_filter('incidents', 'view');  -- NULL = every region, else only these (empty = none)
+  regs := public.wf_actor_regions('incidents', 'view');  -- NULL = every region, else only these (empty = none); roles and delegations both count
   RETURN jsonb_build_object(
     'from', p_from, 'to', p_to,
     'incidents', (SELECT count(*) FROM public.register_records r
