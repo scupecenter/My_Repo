@@ -23,6 +23,8 @@ DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.projects FROM pmis_app;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.projects FROM sham_app; END IF;
     REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.project_members FROM pmis_app;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.project_members FROM sham_app; END IF;
   END IF;
 END $$;
