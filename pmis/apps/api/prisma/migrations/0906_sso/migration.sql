@@ -42,7 +42,7 @@ ALTER TABLE oidc_states ENABLE ROW LEVEL SECURITY;  -- no policy: reads and writ
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    REVOKE ALL ON oidc_states FROM pmis_app;
+    REVOKE ALL ON oidc_states FROM sham_app, pmis_app;
   END IF;
 END $$;
 
@@ -237,7 +237,7 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION sso_state(), sso_public(), admin_set_sso(boolean, text, text, text, text, text, text, text, integer),
       oidc_state_create(text, text, text, text, inet), oidc_state_load(text), oidc_state_consume(text), oidc_state_finish(text, text, boolean) TO pmis_app;
-    REVOKE ALL ON FUNCTION sso_value() FROM pmis_app;
+    REVOKE ALL ON FUNCTION sso_value() FROM sham_app, pmis_app;
   END IF;
 END $$;
 
