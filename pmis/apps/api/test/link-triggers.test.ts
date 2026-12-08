@@ -70,6 +70,15 @@ describe('link triggers', () => {
     await db.query('ROLLBACK');
   });
 
+  it('guards the run: pmis_app has EXECUTE but a direct call outside the change trigger is refused', async () => {
+    await db.query('SET ROLE pmis_app');
+    try {
+      await expect(db.query(`SELECT link_triggers_run_record('00000000-0000-0000-0000-000000000000'::uuid)`)).rejects.toThrow(/trigger context required/);
+    } finally {
+      await db.query('RESET ROLE');
+    }
+  });
+
   it('proposes at change time for a text field (5068: F1+F2), without the daily run', async () => {
     const pick = await db.query(`SELECT k.register_key, k.field_code, k.target_register, s.code AS source_field, t.code AS target_field
       FROM register_links k JOIN register_fields s ON s.register_key = k.register_key AND NOT s.derived AND s.field_type = 'text' AND s.code <> k.field_code

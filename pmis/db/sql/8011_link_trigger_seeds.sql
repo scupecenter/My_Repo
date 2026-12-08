@@ -156,6 +156,9 @@ DECLARE
   src public.register_records;
   t record; r record; n integer; total integer := 0; h record;
 BEGIN
+  -- grant-gate: the change trigger only. A direct call from an application session proposes work on any record, so it needs trigger depth or a superuser session.
+  IF pg_trigger_depth() = 0 AND coalesce(current_setting('is_superuser', true), 'off') <> 'on' THEN
+    RAISE EXCEPTION 'link_triggers_run_record: trigger context required' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT * INTO src FROM public.register_records x WHERE x.id = p_record;
   IF NOT FOUND OR NOT src.is_current OR src.state <> 'approved' THEN RETURN 0; END IF;
   FOR t IN SELECT x.id, x.register_key, x.field_code, x.target_field, k.target_register FROM public.link_triggers x
