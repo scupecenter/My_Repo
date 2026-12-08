@@ -256,3 +256,24 @@ WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND NOT c.relispartition
   AND NOT (has_table_privilege('sham_app', c.oid, 'INSERT') OR has_table_privilege('sham_app', c.oid, 'UPDATE'))
   AND c.relname NOT IN ('notifications', 'sites', 'user_sessions', 'users');
 -- @end
+
+-- @case RL-INV-08
+-- @title pmis_app (the NOLOGIN alias whose rights sham_app inherits, 8853) holds no direct table-level INSERT, UPDATE or DELETE beyond the reviewed allowlist: a write granted to pmis_app flows to sham_app and must be narrowed in app_grants.sql for BOTH roles
+-- @category grants-rls
+-- @expect output none
+SELECT coalesce(string_agg(c.relname, ', ' ORDER BY c.relname), 'none')
+FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND NOT c.relispartition
+  AND (has_table_privilege('pmis_app', c.oid, 'INSERT') OR has_table_privilege('pmis_app', c.oid, 'UPDATE') OR has_table_privilege('pmis_app', c.oid, 'DELETE'))
+  AND c.relname NOT IN ('assignment_readiness', 'baseline_entries', 'baseline_versions', 'clusters', 'field_definitions', 'field_list_values', 'field_set_versions', 'meeting_actions', 'meetings', 'quality_inspections', 'regions', 'register_column_locks', 'register_record_locks', 'settings', 'task_field_sources', 'vehicle_reservations', 'workflow_streams', 'workflow_view_members', 'workflow_views');
+-- @end
+
+-- @case RL-INV-09
+-- @title pmis_app holds no direct TRUNCATE, REFERENCES or TRIGGER privilege on any table (same inheritance-bypass guard as RL-INV-08)
+-- @category grants-rls
+-- @expect output none
+SELECT coalesce(string_agg(c.relname || ':' || p, ', ' ORDER BY c.relname, p), 'none')
+FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+CROSS JOIN (VALUES ('TRUNCATE'), ('REFERENCES'), ('TRIGGER')) AS pr(p)
+WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND has_table_privilege('pmis_app', c.oid, p);
+-- @end
