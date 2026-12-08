@@ -70,3 +70,14 @@ repeat root-cause categories. Routes: `POST /incident-investigations`,
 - Quorum policy and vendor SLA rule changes are for a System Admin, or an admin whose settings (or contractors) edit right covers every region.
 - Incident investigation save, CAPA save and close check the region of the incident record: a System Admin, or an admin whose incidents (or settings) edit right covers that region.
 - A CAPA action of a closed investigation cannot be added or changed. No new table, no new permission key, no new grant.
+
+## Closed investigation freeze (migration 9344)
+
+- `incident_investigation_save` refuses an investigation that is already closed, and a trigger on `incident_investigations` refuses any change to a closed row. No new table, no new permission key, no new grant.
+
+## Review hardening (migration 9420)
+
+- `incident_capa_save` reads the investigation row `FOR UPDATE`, so a close that commits during a CAPA save cannot leave a CAPA on a closed investigation.
+- `document_review_stamp` needs the `sites.documents` edit right on the file's slot region, in addition to the view right. A view-only user cannot stamp. System Admin and global editors are unchanged.
+- `vendor_sla_assess` accepts client measured values only for the metrics of the party's active rules (the declared set), each a number from 0 to 1000000. An unknown metric, a non-object, a non-number or an out-of-range value is refused. `late_tasks` is still counted on the server and a sent value is ignored.
+- Tighten only: no table, no grant, no permission key.
