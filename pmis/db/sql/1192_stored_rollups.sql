@@ -116,26 +116,10 @@ END $$;
 -- the application role (an injection, a bug) could drain and rewrite every stored roll-up value at will. The refresh is reached only from the
 -- notification_policy job tick (jobs.service.ts, which runs under the runner's signed 'notification_policy' job context); the application role
 -- cannot mint that context itself. REVOKE EXECUTE is not possible: the tick runs as the application role.
-CREATE OR REPLACE FUNCTION rollup_require_refresh() RETURNS void
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-BEGIN
-  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'notification_policy' THEN
-    RAISE EXCEPTION 'stored rollups: a verified notification_policy job context is required' USING ERRCODE = 'insufficient_privilege';
-  END IF;
-END;
-$$;
-
-DO $$
-BEGIN
-  ALTER FUNCTION rollup_require_refresh() OWNER TO pmis_definer;
-  REVOKE ALL ON FUNCTION rollup_require_refresh() FROM PUBLIC;
-  GRANT EXECUTE ON FUNCTION rollup_require_refresh() TO pmis_definer;
-END $$;
-
 -- Drain the queue (p_hosts NULL = every host). Returns how many values were written.
 -- The drain itself, called by the gated door and by rollup_values_for (the read path recomputes what is queued). No grant to pmis_app:
 -- the two callers reach it as the definer owner.
-CREATE OR REPLACE FUNCTION rollup_refresh_run(p_hosts uuid[], p_limit integer) RETURNS integer
+CREATE OR REPLACE FUNCTION rollup_refresh_worker(p_hosts uuid[], p_limit integer) RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE e record; r record; n integer := 0;
 BEGIN
@@ -158,12 +142,8 @@ END $$;
 CREATE OR REPLACE FUNCTION rollup_refresh(p_hosts uuid[], p_limit integer) RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
-  -- Door rule (writer): a signed-in person, or the signed job 'notification_policy' (no person, via job, this job name). Anyone else is refused.
-  IF public.app_actor() IS NULL AND NOT (public.app_ctx_user() IS NULL AND coalesce(public.app_ctx_via(), '') = 'job' AND nullif(public.app_ctx_get('job_name'), '') = 'notification_policy') THEN
-    RAISE EXCEPTION 'rollup_refresh: a signed-in user or the notification_policy job is required' USING ERRCODE = 'insufficient_privilege';
-  END IF;
-  PERFORM public.rollup_require_refresh();
-  RETURN public.rollup_refresh_run(p_hosts, p_limit);
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'notification_policy' THEN RAISE EXCEPTION 'not the notification_policy job' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: the named signed job
+  RETURN public.rollup_refresh_worker(p_hosts, p_limit);
 END $$;
 
 -- What a record shows: {record id: {code: {value, computed_at, source_count}}} for the hosts the caller may read.
@@ -175,7 +155,7 @@ BEGIN
   IF p_ids IS NULL OR coalesce(array_length(p_ids, 1), 0) = 0 THEN RETURN res; END IF;
   SELECT array_agg(r.entity_id) INTO ents FROM public.register_records r WHERE r.id = ANY (p_ids) AND public.app_region_read(r.is_global, r.region_id);
   IF ents IS NULL THEN RETURN res; END IF;
-  PERFORM public.rollup_refresh_run(ents, 500);
+  PERFORM public.rollup_refresh_worker(ents, 500);
   FOR rec IN SELECT r.id, r.entity_id, r.register_key FROM public.register_records r WHERE r.id = ANY (p_ids) AND public.app_region_read(r.is_global, r.region_id) LOOP
     FOR v IN SELECT d.code, d.name_en, d.name_ar, d.source_register, x.value, x.source_count, x.computed_at
                FROM public.rollup_defs d LEFT JOIN public.rollup_values x ON x.def_code = d.code AND x.host_entity = rec.entity_id
@@ -256,7 +236,7 @@ BEGIN
   DELETE FROM public.rollup_values WHERE def_code = p_code;
   INSERT INTO public.rollup_events (def_code, host_entity)
   SELECT DISTINCT p_code, h.entity_id FROM public.register_records h WHERE h.register_key = lk.target_register ON CONFLICT DO NOTHING;
-  PERFORM public.rollup_refresh(NULL, 2000);
+  PERFORM public.rollup_refresh_worker(NULL, 2000);
   SELECT to_jsonb(d) - 'updated_at' INTO after FROM public.rollup_defs d WHERE d.code = p_code;
   PERFORM public.log_audit_write(CASE WHEN fresh THEN 'rollup_def_create' ELSE 'rollup_def_update' END, 'rollup_def', p_code, before, after, btrim(p_reason));
   RETURN after || jsonb_build_object('value_count', (SELECT count(*) FROM public.rollup_values x WHERE x.def_code = p_code),
@@ -270,7 +250,7 @@ BEGIN
   ALTER TABLE rollup_defs OWNER TO pmis_definer;
   ALTER TABLE rollup_values OWNER TO pmis_definer;
   ALTER TABLE rollup_events OWNER TO pmis_definer;
-  FOREACH f IN ARRAY ARRAY['rollup_enqueue_trg()', 'rollup_compute(text,uuid)', 'rollup_refresh(uuid[],integer)', 'rollup_refresh_run(uuid[],integer)', 'rollup_values_for(uuid[])', 'rollup_defs_json()', 'admin_save_rollup_def(text,jsonb,text,integer)'] LOOP
+  FOREACH f IN ARRAY ARRAY['rollup_enqueue_trg()', 'rollup_compute(text,uuid)', 'rollup_refresh(uuid[],integer)', 'rollup_refresh_worker(uuid[],integer)', 'rollup_values_for(uuid[])', 'rollup_defs_json()', 'admin_save_rollup_def(text,jsonb,text,integer)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
   END LOOP;
