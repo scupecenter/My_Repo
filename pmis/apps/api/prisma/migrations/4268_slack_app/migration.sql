@@ -238,8 +238,15 @@ END $$;
 -- Records a record created from a Slack message; a second create for the same message returns the first one (dedupe).
 CREATE OR REPLACE FUNCTION slack_created_record_add(p_team_id text, p_channel_id text, p_message_ts text, p_register_key text, p_record_id uuid, p_created_by uuid) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE id uuid; existing public.slack_created_records%ROWTYPE;
+DECLARE id uuid; existing public.slack_created_records%ROWTYPE; me uuid := public.app_actor();
 BEGIN
+  -- In-DB proof, no caller trust: an enabled workspace, a user linked to it, a record of that register, and (when a signed actor exists) the same user.
+  IF p_created_by IS NULL OR (me IS NOT NULL AND me <> p_created_by)
+     OR NOT EXISTS (SELECT 1 FROM public.slack_workspaces w WHERE w.team_id = p_team_id AND w.enabled AND w.default_register_key = p_register_key)
+     OR NOT EXISTS (SELECT 1 FROM public.slack_user_links l WHERE l.team_id = p_team_id AND l.user_id = p_created_by)
+     OR NOT EXISTS (SELECT 1 FROM public.register_records r WHERE (r.id = p_record_id OR r.entity_id = p_record_id) AND r.register_key = p_register_key) THEN
+    RAISE EXCEPTION 'slack_created_record_add: not a record filed from a linked Slack user' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   SELECT * INTO existing FROM public.slack_created_records WHERE team_id = p_team_id AND channel_id = p_channel_id AND message_ts = p_message_ts;
   IF existing.id IS NOT NULL THEN RETURN jsonb_build_object('id', existing.id, 'duplicate', true, 'record_id', existing.record_id, 'register_key', existing.register_key); END IF;
   INSERT INTO public.slack_created_records (team_id, channel_id, message_ts, register_key, record_id, created_by)
