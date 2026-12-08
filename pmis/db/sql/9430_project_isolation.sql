@@ -1,0 +1,58 @@
+-- 9430_project_isolation (Multi Project, the isolation slice): a person sees and writes the rows of a project only as a member of it.
+-- Mirror: db/sql/9430_project_isolation.sql (kept identical to prisma/migrations/9430_project_isolation/migration.sql).
+--
+-- OFF BY DEFAULT. Nothing changes until a System Admin turns on Settings > Screens > Projects > "Isolate each project in the
+-- database" (setting multi_project.config, keys enabled and isolation, migration 9431). While it is off every policy added here is true.
+--
+-- WHAT THIS ADDS. Only RESTRICTIVE policies, so they can narrow what the existing region policies allow and can never widen it.
+--   * sites: a row is visible and writable when its project_id is null, or the caller is a member of that project (project_members),
+--     or the caller is a System Admin, or the session is the seed path.
+--   * every other ordinary table in public that has row-level security on and a site_id column: the same test through the row's site.
+-- Membership, not a chosen "current project": a person who belongs to two projects sees both, whichever one the switcher shows. The
+-- project the switcher shows stays a convenience (project_members.is_default), not a security boundary, so no signed-context change is needed.
+--
+-- WHAT THIS DOES NOT CHANGE. No role, grant, existing policy or function signature changes. SECURITY DEFINER doors (owner pmis_definer,
+-- BYPASSRLS) keep their own rules, as 9183 describes for projects; this slice isolates direct table access and every RLS-governed path.
+-- Additive and safe to repeat.
+
+CREATE OR REPLACE FUNCTION public.app_project_isolation_on() RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT coalesce((SELECT (value ->> 'enabled')::boolean AND (value ->> 'isolation')::boolean
+                   FROM public.settings WHERE key = 'multi_project.config'), false)
+$$;
+
+CREATE OR REPLACE FUNCTION public.app_project_visible(p_project uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT p_project IS NULL
+      OR public.app_is_seeding()
+      OR public.app_actor_is_system_admin()
+      OR EXISTS (SELECT 1 FROM public.project_members m WHERE m.project_id = p_project AND m.user_id = public.app_actor())
+$$;
+
+CREATE OR REPLACE FUNCTION public.app_site_project_visible(p_site uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT p_site IS NULL
+      OR public.app_project_visible((SELECT s.project_id FROM public.sites s WHERE s.id = p_site))
+$$;
+
+-- Execute stays with PUBLIC like app_actor() and the other policy helpers: every role the policies apply to must be able to evaluate them.
+
+DO $$
+DECLARE t record; expr text;
+BEGIN
+  FOR t IN
+    SELECT c.relname AS tbl, EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'project_id' AND NOT a.attisdropped) AS has_project
+    FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relrowsecurity
+      AND c.relname NOT IN ('projects', 'project_members')
+      AND (c.relname = 'sites' OR EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'site_id' AND a.atttypid = 'uuid'::regtype AND NOT a.attisdropped))
+  LOOP
+    IF t.tbl = 'sites' THEN
+      expr := 'NOT (SELECT public.app_project_isolation_on()) OR public.app_project_visible(project_id)';
+    ELSE
+      expr := 'NOT (SELECT public.app_project_isolation_on()) OR public.app_site_project_visible(site_id)';
+    END IF;
+    EXECUTE format('DROP POLICY IF EXISTS project_isolation ON public.%I', t.tbl);
+    EXECUTE format('CREATE POLICY project_isolation ON public.%I AS RESTRICTIVE FOR ALL USING (%s) WITH CHECK (%s)', t.tbl, expr, expr);
+  END LOOP;
+END $$;

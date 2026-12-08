@@ -29950,6 +29950,7 @@ export interface components {
             default_project_code: string;
             allow_cross_project_links: boolean;
             portfolio_readonly: boolean;
+            isolation: boolean;
             version: number;
             /** Format: date-time */
             updated_at: string | null;
@@ -29968,6 +29969,7 @@ export interface components {
             default_project_code: string;
             allow_cross_project_links: boolean;
             portfolio_readonly: boolean;
+            isolation?: boolean;
         };
         ProjectDirectory: {
             settings: {
@@ -29977,6 +29979,7 @@ export interface components {
                 default_project_code: string;
                 allow_cross_project_links: boolean;
                 portfolio_readonly: boolean;
+                isolation: boolean;
                 version: number;
                 /** Format: date-time */
                 updated_at: string | null;
