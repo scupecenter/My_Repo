@@ -65,6 +65,13 @@ export function visibleTiles(view: View, size: Size): TileRef[] {
   return out;
 }
 
+/** The point under a pixel of the map box (the inverse of toScreen): used by click-to-pin. */
+export function fromScreen(px: number, py: number, view: View, size: Size): { lat: number; lon: number } {
+  const c = project(view.lat, view.lon, view.zoom);
+  const p = unproject(c.x + (px - size.width / 2), c.y + (py - size.height / 2), view.zoom);
+  return { lat: p.lat, lon: ((p.lon + 540) % 360) - 180 };
+}
+
 /** The address of a tile from the admin's template. Only a path on this server is ever built (the setting is validated the same way by the database). */
 export function tileUrl(template: string, t: Pick<TileRef, 'z' | 'x' | 'y'>): string {
   return template.replace('{z}', String(t.z)).replace('{x}', String(t.x)).replace('{y}', String(t.y));
