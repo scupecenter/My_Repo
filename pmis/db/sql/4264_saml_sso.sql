@@ -383,7 +383,8 @@ END $$;
 CREATE OR REPLACE FUNCTION public.saml_local_blocked(p_user uuid) RETURNS boolean
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
-  -- grant-gate: pre-session local sign-in reader (no actor exists yet). It answers one boolean for one account id the API already resolved from the credentials: does that account's enabled IdP enforce SSO. A NULL id answers false; no row, name or key leaves it.
+  -- Gate (tighten-only): a signed-in actor or any signed job context; the local sign-in path has no session yet, so the API runs this call under the named signed context 'local_signin' (app_ctx_get reads the context signed by app_begin, never a plain setting). One boolean for one account id; a NULL id answers false.
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'saml local blocked: session or signed context required' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF p_user IS NULL THEN RETURN false; END IF;
   RETURN EXISTS (SELECT 1 FROM public.users u JOIN public.saml_idps i ON i.id = u.saml_idp_id
     WHERE u.id = p_user AND i.enabled AND i.enforce_sso);

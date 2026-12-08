@@ -191,7 +191,11 @@ export class AuthService {
     // FT-03 (4264): an account linked to an enforcing SAML IdP must sign in with SSO; the local password is refused
     // with the same 401 (and the same dummy verify) as a wrong password, so nothing leaks which accounts are SAML-only.
     if (row) {
-      const blocked = await this.db.client.$queryRaw<{ b: boolean }[]>(Prisma.sql`SELECT saml_local_blocked(${row.user_id}::uuid) AS b`);
+      // The reader needs a signed context (4264): this sign-in has no session yet, so it runs under the named pre-session context 'local_signin'.
+      const blocked = await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, { ...ctx, via: 'job', jobName: 'local_signin' });
+        return tx.$queryRaw<{ b: boolean }[]>(Prisma.sql`SELECT saml_local_blocked(${row.user_id}::uuid) AS b`);
+      });
       if (blocked[0]?.b) {
         await this.passwords.dummyVerify(password);
         await failed();
