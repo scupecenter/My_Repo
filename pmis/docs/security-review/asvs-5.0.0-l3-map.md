@@ -26,8 +26,8 @@ Scope: the whole application at Level 3 (all 345 requirements; L3 includes every
 
 ### V1.2 Injection Prevention
 
-- Applies: Yes. SQL access through Prisma (parameterized). Raw SQL exists only in reviewed migrations/functions.
-- Where: apps/api/src (Prisma client); db/sql; apps/api/prisma/migrations
+- Applies: Yes. SQL access through Prisma. Raw SQL in the API goes through Prisma tagged templates (`$queryRaw` / `$executeRaw`) with bound parameters; `$queryRawUnsafe` and `$executeRawUnsafe` are not used in `apps/api/src`. `Prisma.raw` only inserts fragments chosen in the code (column names, comparison operators, a timestamp helper), not request data; the review confirms each use. Other raw SQL lives in reviewed migrations and functions.
+- Where: apps/api/src (Prisma client, `$queryRaw` tagged templates); db/sql; apps/api/prisma/migrations
 
 | Requirement | Description | Level | Evidence |
 |---|---|---|---|
@@ -45,7 +45,7 @@ Scope: the whole application at Level 3 (all 345 requirements; L3 includes every
 ### V1.3 Sanitization
 
 - Applies: Yes. Output rendering is React (escaped by default). Rich text and DLP-checked content need review.
-- Where: apps/web/src; apps/api DLP alert kinds
+- Where: apps/web/src; apps/api DLP alert kinds. SSRF (V1.3.6): outbound webhook target check in apps/api/src/integrations/outbound.service.ts; mailbox host check (resolve once, refuse loopback, private and link-local) in apps/api/src/mailbox/providers.ts
 
 | Requirement | Description | Level | Evidence |
 |---|---|---|---|
@@ -123,8 +123,8 @@ Scope: the whole application at Level 3 (all 345 requirements; L3 includes every
 
 ### V2.4 Anti-automation
 
-- Applies: Yes. In-memory sliding-window rate limiter on sensitive endpoints.
-- Where: apps/api/src/auth/rate-limiter.ts
+- Applies: Yes. Sliding-window rate limiter on sensitive endpoints. Its state is kept in PostgreSQL (table `rate_limit_events`, migration 1380, reached only through the definer doors such as `rl_hit`), so a restart of the API does not reset it.
+- Where: apps/api/src/auth/rate-limiter.ts; db/sql (migration 1380, `rl_hit`)
 
 | Requirement | Description | Level | Evidence |
 |---|---|---|---|
@@ -145,7 +145,7 @@ Scope: the whole application at Level 3 (all 345 requirements; L3 includes every
 ### V3.2 Unintended Content Interpretation
 
 - Applies: Yes. nosniff and content-type handling set at nginx.
-- Where: docs/ops/https-headers.md; test-nginx-headers.sh (CI)
+- Where: docs/ops/https-headers.md; tools/install/test-nginx-headers.sh (CI)
 
 | Requirement | Description | Level | Evidence |
 |---|---|---|---|
@@ -168,8 +168,8 @@ Scope: the whole application at Level 3 (all 345 requirements; L3 includes every
 
 ### V3.4 Browser Security Mechanism Headers
 
-- Applies: Yes. HSTS max-age 31536000, X-Frame-Options DENY, Referrer-Policy same-origin; CSP report-only by default, enforce via CSP_MODE.
-- Where: docs/ops/https-headers.md; installer; test-nginx-headers.sh
+- Applies: Yes. HSTS max-age 31536000, X-Frame-Options DENY, Referrer-Policy same-origin. CSP is enforced by default on a fresh install (`CSP_MODE` defaults to `enforce` in the installer); an upgrade keeps the mode the server already had, and `report-only` or `off` are explicit choices.
+- Where: docs/ops/https-headers.md; tools/install/install-ubuntu.sh (`CSP_MODE`); tools/install/test-nginx-headers.sh
 
 | Requirement | Description | Level | Evidence |
 |---|---|---|---|
@@ -283,8 +283,8 @@ Scope: the whole application at Level 3 (all 345 requirements; L3 includes every
 
 ### V5.2 File Upload and Content
 
-- Applies: Yes. Uploads: multer memory storage with size limits, format sniffing, ClamAV scan, EXIF stripping.
-- Where: apps/api/src/documents (multer FileInterceptor, sniff.ts, clamav.ts, exif.ts)
+- Applies: Yes. Uploads: multer memory storage with size limits, format sniffing and ClamAV scan. EXIF is only read (the capture date); the stored original is not stripped. Only the generated thumbnails are re-encoded without metadata.
+- Where: apps/api/src/documents (multer FileInterceptor, sniff.ts, clamav.ts, exif.ts read-only); apps/api/src/media/thumbs.ts (thumbnails)
 
 | Requirement | Description | Level | Evidence |
 |---|---|---|---|
@@ -383,7 +383,7 @@ Scope: the whole application at Level 3 (all 345 requirements; L3 includes every
 ### V6.5 General Multi-factor authentication requirements
 
 - Applies: Yes. TOTP MFA with AES-256-GCM encrypted secrets; enforcement flag per user.
-- Where: apps/api/src/auth/two-factor/totp.ts (encryptSecret)
+- Where: apps/api/src/auth/totp.ts (encryptSecret)
 
 | Requirement | Description | Level | Evidence |
 |---|---|---|---|
@@ -398,8 +398,8 @@ Scope: the whole application at Level 3 (all 345 requirements; L3 includes every
 
 ### V6.6 Out-of-Band authentication mechanisms
 
-- Applies: Conditional. Mail-based codes exist (new-device alerts); out-of-band strength to review.
-- Where: apps/api/src/auth (mail codes); migration 1512 new-device mail alert
+- Applies: Conditional. Mail-based codes exist: the new-device email code is OFF by default and needs outbound mail (mail is off while `SMTP_HOST` is empty); out-of-band strength to review.
+- Where: apps/api/src/security/new-device.service.ts (setting `security.new_device_code`, migration 0292); migration 1512 new-device mail alert
 
 | Requirement | Description | Level | Evidence |
 |---|---|---|---|
@@ -420,7 +420,7 @@ Scope: the whole application at Level 3 (all 345 requirements; L3 includes every
 
 ### V6.8 Authentication with an Identity Provider
 
-- Applies: N/A. No external identity provider: no OAuth/OIDC/SAML (grep-verified absent).
+- Applies: N/A. No external identity provider: no OAuth/OIDC/SAML (grep-verified absent). The M365 sign-in is not registered yet: see open question Q625 in docs/spec/open-questions.md; if it is added this section stops being N/A.
 - Where: N/A
 
 | Requirement | Description | Level | Evidence |
@@ -480,8 +480,8 @@ Scope: the whole application at Level 3 (all 345 requirements; L3 includes every
 
 ### V7.5 Defenses Against Session Abuse
 
-- Applies: Yes. Step-up authentication for sensitive actions; new-device detection.
-- Where: apps/api/src/auth (step-up); apps/api/src/security/new-device
+- Applies: Yes. Step-up authentication (`StepUpService.require`) guards sensitive actions. Spots in the code: user changes (edit, password reset, two-factor changes and reset, org, delete and restore; users.service), passkeys (security/passkeys.service), API tokens, guest and support access (security/api-tokens, guest-access, support-access), roles, permissions, matrix and assignments, delegations and invitations, the workflow editor, data reset and its archive, structural freeze, sign-in page and identity settings, log retention and log settings (logs.service), and register structure changes. New-device detection adds a mailed code when it is switched on (off by default).
+- Where: apps/api/src/auth/step-up.service.ts; apps/api/src/security/new-device.service.ts; the services named above
 
 | Requirement | Description | Level | Evidence |
 |---|---|---|---|
@@ -491,7 +491,7 @@ Scope: the whole application at Level 3 (all 345 requirements; L3 includes every
 
 ### V7.6 Federated Re-authentication
 
-- Applies: N/A. No federated re-authentication (no external IdP).
+- Applies: N/A. No federated re-authentication (no external IdP). See open question Q625 in docs/spec/open-questions.md (M365 sign-in not registered yet).
 - Where: N/A
 
 | Requirement | Description | Level | Evidence |
@@ -551,7 +551,7 @@ Scope: the whole application at Level 3 (all 345 requirements; L3 includes every
 ### V9.1 Token source and integrity
 
 - Applies: N/A. No self-contained tokens: opaque server-side sessions and opaque personal API tokens only (grep-verified, no JWT).
-- Where: apps/api/src/auth/session.service.ts; security/api-tokens
+- Where: apps/api/src/auth/session.service.ts; apps/api/src/security/api-tokens.service.ts
 
 | Requirement | Description | Level | Evidence |
 |---|---|---|---|
@@ -572,6 +572,8 @@ Scope: the whole application at Level 3 (all 345 requirements; L3 includes every
 | V9.2.4 | Verify that, if a token issuer uses the same private key for issuing tokens to different audiences, the issued tokens contain an audience restriction that uniquely identifies the intended audiences. This will prevent a token from being reused with an unintended audience. If the audience identifier is dynamically provisioned, the token issuer must validate these audiences in order to make sure that they do not result in audience impersonation. | L2 | Open: to verify in review |
 
 ## V10 OAuth and OIDC
+
+Not applicable today. If the M365 sign-in is registered, this chapter needs a new assessment: see open question Q625 in docs/spec/open-questions.md.
 
 ### V10.1 Generic OAuth and OIDC Security
 
@@ -669,7 +671,7 @@ Scope: the whole application at Level 3 (all 345 requirements; L3 includes every
 
 ### V11.1 Cryptographic Inventory and Documentation
 
-- Applies: Yes. Crypto usage: argon2id, AES-256-GCM, SHA-256, HMAC; inventory to be confirmed in review.
+- Applies: Yes. Crypto usage: argon2id, AES-256-GCM, SHA-256, HMAC (log identifier masking); inventory to be confirmed in review.
 - Where: apps/api/src/auth; apps/api/src/documents/file-crypto.ts; logs integrity
 
 | Requirement | Description | Level | Evidence |
@@ -695,7 +697,7 @@ Scope: the whole application at Level 3 (all 345 requirements; L3 includes every
 ### V11.3 Encryption Algorithms
 
 - Applies: Yes. AES-256-GCM for TOTP secrets and file encryption.
-- Where: apps/api/src/auth/two-factor/totp.ts; documents/file-crypto.ts
+- Where: apps/api/src/auth/totp.ts; documents/file-crypto.ts
 
 | Requirement | Description | Level | Evidence |
 |---|---|---|---|
@@ -707,8 +709,8 @@ Scope: the whole application at Level 3 (all 345 requirements; L3 includes every
 
 ### V11.4 Hashing and Hash-based Functions
 
-- Applies: Yes. SHA-256 for stored session tokens; argon2id for passwords; HMAC for log integrity.
-- Where: apps/api/src/auth/session.service.ts; password.service.ts; logs (log-hmac, integrity.service.ts)
+- Applies: Yes. SHA-256 for stored session tokens; argon2id for passwords; SHA-256 for the security log hash chain (not HMAC). HMAC-SHA-256 is used only to mask identifiers shown in logs.
+- Where: apps/api/src/auth/session.service.ts; password.service.ts; db/sql/044_logs_core.sql (chain = sha256 of the previous hash and the canonical row); apps/api/src/logs/integrity.service.ts; apps/api/src/auth/log-hmac.service.ts (masking only)
 
 | Requirement | Description | Level | Evidence |
 |---|---|---|---|
@@ -801,8 +803,8 @@ Scope: the whole application at Level 3 (all 345 requirements; L3 includes every
 
 ### V13.2 Backend Communication Configuration
 
-- Applies: Yes. Backend communication configuration to review.
-- Where: apps/api/src/config/config.ts
+- Applies: Yes. Backend communication configuration to review. Outbound allowlist and SSRF guards (V13.2.4): webhook target address check in integrations/outbound.service.ts and the mailbox host check in mailbox/providers.ts; both refuse loopback, private and link-local addresses.
+- Where: apps/api/src/config/config.ts; apps/api/src/integrations/outbound.service.ts; apps/api/src/mailbox/providers.ts
 
 | Requirement | Description | Level | Evidence |
 |---|---|---|---|
@@ -884,7 +886,7 @@ Scope: the whole application at Level 3 (all 345 requirements; L3 includes every
 ### V15.1 Secure Coding and Architecture Documentation
 
 - Applies: Yes. Architecture decisions recorded.
-- Where: docs/adr/0001-0018; CLAUDE.md
+- Where: docs/adr/0001-0018; docs/spec/claude-md-decisions-preserved.md
 
 | Requirement | Description | Level | Evidence |
 |---|---|---|---|
@@ -972,8 +974,8 @@ Scope: the whole application at Level 3 (all 345 requirements; L3 includes every
 
 ### V16.4 Log Protection
 
-- Applies: Yes. Log integrity via HMAC chain; syslog shipping.
-- Where: apps/api/src/logs/integrity.service.ts; auth/log-hmac; syslog
+- Applies: Yes. Log integrity by a SHA-256 hash chain in PostgreSQL; the head of each integrity run is anchored in a file outside the database (`LOG_ANCHOR_DIR`, one JSON line per run). There is no syslog shipper: `SyslogService` writes the System Log table only, so V16.4.3 (logs sent to a separate system) has no implementation to point to.
+- Where: apps/api/src/logs/integrity.service.ts; db/sql/044_logs_core.sql; apps/api/src/auth/syslog.service.ts (System Log writer, not a shipper)
 
 | Requirement | Description | Level | Evidence |
 |---|---|---|---|
