@@ -8,6 +8,23 @@ import { HYBRID, isHybrid, isRealJob } from '@/lib/hybrid';
  * Keep this the single list; the real API grows by adding lines here, and by changing `VITE_REAL_API` later.
  */
 export const REAL_API_AUTH_USERS = [
+  // GAP2-06..09 (migration 9120): advanced operations.
+  ['get', '/settings/advanced-ops'],
+  ['put', '/settings/advanced-ops'],
+  ['post', '/approval-quorum/policies'],
+  ['post', '/approval-quorum/evaluate'],
+  ['post', '/approval-quorum/votes'],
+  ['post', '/vendor-sla/rules'],
+  ['post', '/vendor-sla/assess'],
+  ['post', '/vendor-sla/scorecards/generate'],
+  ['get', '/vendor-sla/scorecards'],
+  ['post', '/document-review/compare'],
+  ['post', '/document-review/stamps'],
+  ['get', '/document-review/files/:file_id/stamps'],
+  ['post', '/incident-investigations'],
+  ['post', '/incident-investigations/capa'],
+  ['post', '/incident-investigations/close'],
+  ['get', '/incident-investigations/indicators'],
   ['post', '/auth/local/login'],
   ['post', '/auth/local/password'],
   ['post', '/auth/local/password-reset/request'],
@@ -555,6 +572,10 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/imports/match'],
   ['put', '/settings/imports/match'],
   ['post', '/settings/imports/match/test'],
+  // Contract 0.15.935 (migration 0935): who may merge duplicate sites, and the merge log.
+  ['get', '/settings/imports/merge'],
+  ['put', '/settings/imports/merge'],
+  ['get', '/settings/site-merge/log'],
   ['get', '/settings/template-change-notice'],
   ['put', '/settings/template-change-notice'],
   // Contract 0.15.1 (migration 0081; apps/api: settings): the shared layout of the side menu.
@@ -563,6 +584,12 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.41 (migration 0130; apps/api: settings): the organization default UI design (Settings, Identity & themes).
   ['get', '/settings/identity'],
   ['put', '/settings/identity'],
+  // Contract 0.15.1496 (migration 1496; apps/api: field-forms): field forms (kinds, fill, list, signature).
+  ['get', '/settings/field-forms'],
+  ['put', '/settings/field-forms'],
+  ['post', '/sites/:id/field-forms'],
+  ['get', '/sites/:id/field-forms'],
+  ['get', '/field-forms/:id/signature'],
   // Contract 0.15.97 (migration 0197; apps/api: settings): the sign-in page settings and its public read (Settings, Screens, Login page).
   ['get', '/settings/login-page'],
   ['put', '/settings/login-page'],
