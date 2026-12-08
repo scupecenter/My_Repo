@@ -9,14 +9,17 @@
 -- the other counts read as zeros for a recipient.
 
 CREATE OR REPLACE FUNCTION public.ann_read_count(p_ann uuid) RETURNS bigint
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT CASE WHEN NOT public.ann_can_read_results(p_ann) THEN 0::bigint
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: a signed-in person or a signed job
+  RETURN (SELECT CASE WHEN NOT public.ann_can_read_results(p_ann) THEN 0::bigint
     ELSE (SELECT count(*) FROM public.announcement_recipients r
           JOIN public.announcements a ON a.id = r.announcement_id
           WHERE r.announcement_id = p_ann
             AND EXISTS (SELECT 1 FROM public.user_sessions s
                         WHERE s.user_id = r.user_id AND s.last_activity_at >= a.created_at))
-  END $$;
+  END);
+END $$;
 
 REVOKE ALL ON FUNCTION public.ann_read_count(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.ann_read_count(uuid) TO pmis_app;
