@@ -109,6 +109,10 @@ CREATE OR REPLACE FUNCTION public.record_time_summary(p_entity uuid) RETURNS jso
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE rec public.register_records%ROWTYPE; est int; logged int;
 BEGIN
+  -- grant-gate: a signed-in actor, or a signed job context (via = job with a job_name); nothing else.
+  IF public.app_actor() IS NULL AND (public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'record_time_summary: sign in or job context required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   SELECT * INTO rec FROM public.register_records WHERE entity_id = p_entity AND is_current;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'There is no such record.')); END IF;
   IF NOT public.app_region_read(rec.is_global, rec.region_id) THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'There is no such record.')); END IF;
@@ -128,6 +132,10 @@ CREATE OR REPLACE FUNCTION public.workload_summary(p_from date, p_to date, p_reg
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE cfg jsonb; dpw int; util int; weeks numeric; cap_week int;
 BEGIN
+  -- grant-gate: a signed-in actor, or a signed job context (via = job with a job_name); nothing else.
+  IF public.app_actor() IS NULL AND (public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'workload_summary: sign in or job context required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   IF p_from IS NULL OR p_to IS NULL OR p_to < p_from THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/to', 'invalid', 'A window with to on or after from.'))); END IF;
   IF p_region IS NULL AND NOT public.app_actor_is_admin('settings', 'edit') THEN
     PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'A region is required unless you are an admin.'));
