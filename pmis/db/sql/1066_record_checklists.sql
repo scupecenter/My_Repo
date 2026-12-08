@@ -69,15 +69,13 @@ END $$;
 CREATE OR REPLACE FUNCTION public.checklist_can_edit(p_kind text, p_id uuid) RETURNS boolean
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
-  -- Door rule (pure reader): a signed-in person, or a signed background job (no person, via job, with a job name). Anyone else is refused.
-  IF public.app_actor() IS NULL AND NOT (public.app_ctx_user() IS NULL AND coalesce(public.app_ctx_via(), '') = 'job' AND nullif(public.app_ctx_get('job_name'), '') IS NOT NULL) THEN
-    RAISE EXCEPTION 'checklist_can_edit: a signed-in user or a signed job is required' USING ERRCODE = 'insufficient_privilege';
-  END IF;
-  PERFORM public.checklist_parent(p_kind, p_id, true);
-  RETURN true;
-EXCEPTION WHEN insufficient_privilege THEN RAISE;
-WHEN OTHERS THEN
-  RETURN false;
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  BEGIN
+    PERFORM public.checklist_parent(p_kind, p_id, true);
+    RETURN true;
+  EXCEPTION WHEN OTHERS THEN
+    RETURN false;
+  END;
 END $$;
 
 CREATE OR REPLACE FUNCTION public.checklist_add(p_kind text, p_id uuid, p_label text, p_weight integer DEFAULT 1) RETURNS uuid
@@ -115,6 +113,7 @@ CREATE OR REPLACE FUNCTION public.checklist_remove(p_item uuid) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE i public.task_checklist_items%ROWTYPE;
 BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT * INTO i FROM public.task_checklist_items WHERE id = p_item;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
   PERFORM public.checklist_parent(i.entity_kind, i.entity_id, true);
