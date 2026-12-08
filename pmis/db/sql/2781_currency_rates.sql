@@ -105,3 +105,15 @@ BEGIN
     END IF;
   END LOOP;
 END $$;
+
+-- Data reset coverage: KEEP (an append-only history of manual rates, no site data), next to rate_limit_events. data_reset_plan() is patched in place, once, and raises when the anchor is gone.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''currency_rates''' IN def) = 0 THEN
+    IF position('''rate_limit_events'',' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the anchor rate_limit_events was not found'; END IF;
+    EXECUTE replace(def, '''rate_limit_events'',', '''rate_limit_events'', ''currency_rates'',');
+  END IF;
+END $$;
+GRANT SELECT, UPDATE ON public.currency_rates TO pmis_reset_owner;
