@@ -81,12 +81,20 @@ $$;
 -- 3. Retention: audit_log_days replaces the fixed ten years (default and floor 365)
 -- ---------------------------------------------------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.log_retention_json() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+#variable_conflict use_column
+BEGIN
+  -- grant-gate: a signed-in actor, or a signed job context (via = job with a job_name); nothing else.
+  IF public.app_actor() IS NULL AND (public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'log_retention_json: sign in or job context required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN (
   SELECT jsonb_build_object('system_log_days', coalesce((v ->> 'system_log_days')::int, 365), 'security_log_days', coalesce((v ->> 'security_log_days')::int, 730),
     'audit_log_days', coalesce((v ->> 'audit_log_days')::int, 365), 'version', coalesce((v ->> 'version')::int, 1), 'updated_at', s.updated_at, 'updated_by', s.updated_by)
   FROM (SELECT coalesce((SELECT value FROM public.settings WHERE key = 'logs.retention'), '{}'::jsonb) AS v) x
   LEFT JOIN public.settings s ON s.key = 'logs.retention'
-$$;
+  );
+END $$;
 
 DROP FUNCTION public.log_set_retention(integer, integer, text, integer);
 CREATE OR REPLACE FUNCTION public.log_set_retention(p_system integer, p_security integer, p_audit integer, p_reason text, p_version integer) RETURNS jsonb
@@ -134,6 +142,10 @@ CREATE OR REPLACE FUNCTION public.log_purge_audit_log() RETURNS bigint
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE days int := greatest(coalesce((public.log_setting('logs.retention', '{}'::jsonb) ->> 'audit_log_days')::int, 365), 365); upto bigint; n bigint := 0; h bigint;
 BEGIN
+  -- grant-gate: only the log_purge job (signed job context with job_name = log_purge) purges the audit log.
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'log_purge' THEN
+    RAISE EXCEPTION 'log_purge_audit_log: the log_purge job only' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM pg_advisory_xact_lock(hashtext('pmis.log_chain.audit'));
   SELECT seq, purged_through INTO h, upto FROM public.log_chain_heads WHERE log = 'audit' FOR UPDATE;
   SELECT coalesce(min(c.seq) - 1, h) INTO upto FROM public.audit_log_chain c JOIN public.audit_log a ON a.id = c.audit_id

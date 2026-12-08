@@ -39,9 +39,28 @@ async function ageExisting(): Promise<void> {
   await db.query('COMMIT');
 }
 
+/** Runs one statement in the signed log_purge job context, committed (the purge job's own shape). */
+async function asJob(c: Pg, sql: string): Promise<{ rows: Record<string, unknown>[] }> {
+  await c.query('BEGIN');
+  try {
+    await beginAs(c, null, { via: 'job', jobName: 'log_purge' });
+    const r = await c.query(sql);
+    await c.query('COMMIT');
+    return r;
+  } catch (e) {
+    await c.query('ROLLBACK');
+    throw e;
+  }
+}
+
 describe('migration 5085: audit_log retention', () => {
+  it('a bare session is refused by the retention reader and the purge', async () => {
+    await expect(db.query('SELECT log_retention_json()')).rejects.toThrow(/sign in or job context required/);
+    await expect(db.query('SELECT log_purge_audit_log()')).rejects.toThrow(/log_purge job only/);
+  });
+
   it('retention defaults to 365 days and set/get validates the floor', async () => {
-    const j = (await db.query('SELECT log_retention_json() AS j')).rows[0].j;
+    const j = (await asJob(db, 'SELECT log_retention_json() AS j')).rows[0]!.j as { audit_log_days: number };
     expect(j.audit_log_days).toBe(365);
 
     const adm = await plainAdmin(app, db);
@@ -67,7 +86,7 @@ describe('migration 5085: audit_log retention', () => {
     const oldId = await oldRow(400, 'retention_old');
     const newId = await oldRow(10, 'retention_new');
 
-    const n = Number((await db.query('SELECT log_purge_audit_log() AS n')).rows[0].n);
+    const n = Number((await asJob(db, 'SELECT log_purge_audit_log() AS n')).rows[0]!.n);
     expect(n).toBeGreaterThanOrEqual(1);
     expect((await db.query('SELECT 1 FROM audit_log WHERE id = $1', [oldId])).rowCount).toBe(0);
     expect((await db.query('SELECT 1 FROM audit_log_archive WHERE id = $1', [oldId])).rowCount).toBe(1);
@@ -99,7 +118,7 @@ describe('migration 5085: audit_log retention', () => {
     await ageExisting();
     await oldRow(390, 'retention_export_old');
     await oldRow(10, 'retention_export_new');
-    await db.query('SELECT log_purge_audit_log() AS n');
+    await asJob(db, 'SELECT log_purge_audit_log() AS n');
 
     const adm = await plainAdmin(app, db);
     const start = await adm.api.call('post', '/audit-log/archive/exports', {}, { 'Idempotency-Key': `k-${Date.now()}` });
