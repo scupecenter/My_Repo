@@ -283,20 +283,15 @@ describe('hybrid mode list', () => {
       'GET /sites/:siteId/stage-times', 'GET /knowledge/lessons', 'GET /reports/stage-times', 'GET /reports/team-calendar', 'GET /reports/site-compare', 'GET /reports/workload', 'GET /status-updates',
       // contract 0.15.402 (0561): dashboard share links
       'GET /status-updates/region-health', 'POST /status-updates', 'PATCH /status-updates/:id', 'GET /dashboard/share-links', 'POST /dashboard/share-links',
-      // contract 0.7.2: the main dashboard, Project Status, weight sets
-      'POST /dashboard/share-links/:id/revoke', 'GET /dashboard/shared/:token', 'GET /dashboard', 'GET /dashboard/export', 'GET /project-status',
-      'GET /project-status/snapshots', 'GET /settings/weight-sets', 'POST /settings/weight-sets', 'GET /settings/weight-sets/:id', 'PUT /settings/weight-sets/:id',
-      // contract 0.11.0: dashboard follow-up (manual Project Status values, delay periods)
-      'POST /settings/weight-sets/:id/preview', 'POST /settings/weight-sets/:id/publish', 'GET /project-status/manual-items', 'POST /project-status/manual-items/:code/values', 
-      // contract 0.8.0: documents (slots, files, the Documents list, the bulk zip, the Document Library)
-      'GET /tasks/:id/delay-periods', 'POST /tasks/:id/delay-periods', 'POST /tasks/:id/delay-periods/:periodId/void', 'GET /tasks/:id/slots', 'POST /tasks/:id/slots',
-      'POST /tasks/:id/slots/suggest', 'POST /tasks/:id/slots/:slotId/files', 'DELETE /tasks/:id/slots/:slotId/files/:fileId', 'GET /files/:id/download', 'GET /documents',
-      'POST /exports/zip', 'GET /exports/zip/:id/download', 'GET /jobs/:id', 'GET /document-library', 'POST /document-library',
-      'GET /document-library/:id', 'PATCH /document-library/:id', 'POST /document-library/:id/publish', 'GET /document-library/:id/versions', 'GET /document-library/:id/blank-form',
-      // contract 0.9.1: the team / scope match of Procurement (Q97)
-      // contract 0.12.9: P4b contractor rules and the two reports
-      'POST /document-library/:id/blank-form', 'GET /settings/team-scope-match', 'PUT /settings/team-scope-match', 'GET /settings/contractor-rules', 'PUT /settings/contractor-rules',
-      'GET /settings/company-score', 'PUT /settings/company-score', 'GET /settings/company-score/custom-factors', 'PUT /settings/company-score/custom-factors', 'POST /reports/company-score/freeze',
+      'POST /dashboard/share-links/:id/revoke', 'GET /dashboard/shared/:token', 'GET /dashboard', 'GET /dashboard/export', 'GET /project-status', 'GET /project-status/snapshots',
+      'GET /settings/weight-sets', 'POST /settings/weight-sets', 'GET /settings/weight-sets/:id', 'PUT /settings/weight-sets/:id', 'POST /settings/weight-sets/:id/preview',
+      'POST /settings/weight-sets/:id/publish', 'GET /project-status/manual-items', 'POST /project-status/manual-items/:code/values', 'GET /tasks/:id/delay-periods',
+      'POST /tasks/:id/delay-periods', 'POST /tasks/:id/delay-periods/:periodId/void', 'GET /tasks/:id/slots', 'POST /tasks/:id/slots', 'POST /tasks/:id/slots/suggest',
+      'POST /tasks/:id/slots/:slotId/files', 'DELETE /tasks/:id/slots/:slotId/files/:fileId', 'GET /files/:id/download', 'GET /documents', 'POST /exports/zip',
+      'GET /exports/zip/:id/download', 'GET /jobs/:id', 'GET /document-library', 'POST /document-library', 'GET /document-library/:id', 'PATCH /document-library/:id',
+      'POST /document-library/:id/publish', 'GET /document-library/:id/versions', 'GET /document-library/:id/blank-form', 'POST /document-library/:id/blank-form',
+      'GET /settings/team-scope-match', 'PUT /settings/team-scope-match', 'GET /settings/contractor-rules', 'PUT /settings/contractor-rules', 'GET /settings/resolved', 'GET /settings/scoped', 'PUT /settings/scoped', 'DELETE /settings/scoped', 'GET /settings/company-score',
+      'PUT /settings/company-score', 'GET /settings/company-score/custom-factors', 'PUT /settings/company-score/custom-factors', 'POST /reports/company-score/freeze',
       'GET /reports/company-score/history', 'GET /companies/:id/score/history', 'GET /reports/company-score', 'GET /companies/:id/score', 'POST /companies/:id/score/adjustment',
       'GET /reports/team-scope-mismatch', 'GET /reports/contractors-completeness', 'GET /reports/gecol-hlc-counts', 'GET /reports/contractor-performance', 'GET /settings/contractor-performance',
       // contract 0.15.242: the generic alert rules (apps/api: settings; migration 0342)
@@ -396,7 +391,7 @@ describe('hybrid mode list', () => {
       // contract 0.15.1: the shared layout of the side menu
       'GET /settings/nav-layout', 'PUT /settings/nav-layout',
       // contract 0.15.41: Settings, Identity & themes
-      'GET /settings/identity', 'PUT /settings/identity',
+      'GET /settings/identity', 'PUT /settings/identity', 'GET /settings/field-forms', 'PUT /settings/field-forms', 'POST /sites/:id/field-forms', 'GET /sites/:id/field-forms', 'GET /field-forms/:id/signature',
       // contract 0.15.97: Settings, Screens, Login page and its public read
       'GET /settings/login-page', 'PUT /settings/login-page', 'GET /settings/ops-limits', 'PUT /settings/ops-limits', 'GET /settings/file-limits', 'PUT /settings/file-limits', 'GET /settings/system-values/:group', 'PUT /settings/system-values/:group', 'GET /settings/schedules', 'PUT /settings/schedules', 'POST /settings/schedules/run-now', 'GET /settings/training-mode', 'PUT /settings/training-mode', 'GET /settings/login-page/public', 'GET /settings/login-page/background/:slot', 'PUT /settings/login-page/background/:slot', 'PATCH /settings/login-page/background/:slot',
       'GET /settings/signin-block', 'PUT /settings/signin-block', 'GET /settings/signin-block/public',
@@ -421,9 +416,10 @@ describe('hybrid mode list', () => {
 
       
 
-'GET /boards/sites', 'GET /boards/tasks', 'GET /settings/kanban-wip', 'PUT /settings/kanban-wip', 'GET /settings/dashboard',
-      'PUT /settings/dashboard', 'GET /settings/dashboard/snapshot-schedule', 'PUT /settings/dashboard/snapshot-schedule', 'GET /settings/dashboard/tab-activities', 'PUT /settings/dashboard/tab-activities',
-      'GET /settings/dashboard/progress-rag', 'PUT /settings/dashboard/progress-rag', 'GET /settings/integrations/outbound', 'PUT /settings/integrations/outbound/enabled', 'POST /settings/integrations/outbound/destinations',
+'GET /boards/sites', 'GET /boards/tasks',
+      'GET /settings/kanban-wip', 'PUT /settings/kanban-wip', 'GET /settings/dashboard', 'PUT /settings/dashboard', 'GET /settings/dashboard/snapshot-schedule',
+      'PUT /settings/dashboard/snapshot-schedule', 'GET /settings/dashboard/tab-activities', 'PUT /settings/dashboard/tab-activities', 'GET /settings/dashboard/progress-rag',
+      'PUT /settings/dashboard/progress-rag', 'GET /settings/dashboard/site-complexity-weighting', 'PUT /settings/dashboard/site-complexity-weighting', 'GET /settings/integrations/outbound', 'PUT /settings/integrations/outbound/enabled', 'POST /settings/integrations/outbound/destinations',
       'PUT /settings/integrations/outbound/destinations/:id', 'POST /settings/integrations/outbound/destinations/:id/archive', 'GET /settings/integrations/outbound/deliveries',
       'GET /settings/integrations/inbound', 'PUT /settings/integrations/inbound/sources/:id', 'POST /settings/integrations/inbound/sources',
       'POST /settings/integrations/inbound/sources/:id/archive', 'POST /settings/integrations/inbound/sources/:id/keys', 'POST /settings/integrations/inbound/sources/:id/preview',
@@ -437,24 +433,18 @@ describe('hybrid mode list', () => {
       'PUT /settings/dashboard/custom-widgets', 'GET /dashboard/custom-widgets/:code', 'PUT /dashboard/pipeline-variant', 'POST /project-status/manual-items/:item_code/plan', 'GET /documents/grid',
       'GET /documents/grid/view', 'PUT /documents/grid/view', 'POST /sites/:site_id/document-overrides', 'POST /document-overrides/:override_id/revert', 'POST /files/:file_id/move',
       'POST /document-library/:doc_type_id/delete', 'GET /registers/:key/records/:id/time-in-state', 'GET /reports/state-durations', 'GET /users/invitations', 'POST /users/invitations',
-      'POST /users/invitations/:id/resend', 'POST /users/invitations/:id/revoke', 'GET /invitations/:token', 'POST /invitations/:token/accept', 'POST /registers/car_dispatcher/records/:id/extend',
-      // contract 0.15.803 (0824): the field trip request
-      'POST /registers/financial_advances/records/:id/top-up', 'GET /fleet/availability', 'POST /field-trips', 'GET /field-trips/open', 'GET /field-trips/status',
-      'POST /field-trips/escalate', 'GET /registers/procurement/records/:id/readiness',
-      'POST /list-catalogues/:code/values/import', 'GET /entity-locks', 'POST /entity-locks/columns/:x/:x', 'DELETE /entity-locks/columns/:x/:x', 'POST /entity-locks/:x/:x',
-      'DELETE /entity-locks/:x/:x', 'GET /warehouse/item-columns', 'POST /warehouse/item-columns', 'PATCH /warehouse/item-columns/:code', 'GET /warehouse/items',
-      'POST /warehouse/items', 'GET /warehouse/items/:id', 'PATCH /warehouse/items/:id', 'DELETE /warehouse/items/:id', 'GET /warehouse/stock',
-      'GET /warehouse/gate-log', 'POST /warehouse/gate-log', 'GET /warehouse/demand', 'GET /warehouse/movements', 'POST /warehouse/movements',
-      'GET /warehouse/movements/:id', 'POST /warehouse/movements/:id/cancel', 'GET /as-built/items', 'POST /as-built/items', 'GET /as-built/items/:id',
-      'PATCH /as-built/items/:id', 'POST /tasks/:id/overrides', 'POST /overrides/:override_id/revert', 'GET /me/tasks', 'GET /me/menu-counts', 'GET /me/day',
-      'GET /me/tasks.ics', 'GET /settings/comment-threads', 'PUT /settings/comment-threads', 'GET /exports/parts', 'POST /exports/master',
-      'GET /exports/master', 'GET /exports/master/:id/download', 'GET /exports/schedules', 'PUT /exports/schedules', 'DELETE /exports/schedules/:id',
-      'GET /exports/unattended', 'PUT /exports/unattended', 'GET /settings/dlp', 'POST /settings/dlp/versions', 'GET /settings/table-display',
-      'PUT /settings/table-display', 'GET /settings/ui-features', 'PUT /settings/ui-features', 'GET /mailbox/module', 'PUT /mailbox/module',
-      'GET /mailbox/account', 'PUT /mailbox/account', 'DELETE /mailbox/account', 'POST /mailbox/sync', 'GET /mailbox/messages',
-      'GET /mailbox/messages/:id', 'POST /mailbox/messages/:id/read', 'POST /mailbox/send', 'GET /mailbox/sync-log', 'GET /mailbox/shared',
-      'PUT /mailbox/shared', 'GET /mailbox/shared/:id/items', 'POST /mailbox/shared/:id/items', 'POST /mailbox/shared/items/:id/claim', 'POST /mailbox/shared/items/:id/done',
-       
+      'POST /users/invitations/:id/resend', 'POST /users/invitations/:id/revoke', 'GET /invitations/:token', 'POST /invitations/:token/accept', 'GET /public/intake/:token', 'POST /public/intake/:token', 'GET /intake-forms', 'POST /intake-forms', 'GET /intake-forms/:id/submissions', 'PATCH /intake-forms/:id', 'POST /intake-forms/:id/replace-link', 'DELETE /intake-forms/:id',
+      'POST /registers/car_dispatcher/records/:id/extend', 'POST /registers/financial_advances/records/:id/top-up', 'GET /fleet/availability', 'POST /field-trips',
+      'GET /field-trips/open', 'GET /field-trips/status', 'POST /field-trips/escalate', 'GET /registers/procurement/records/:id/readiness', 'POST /list-catalogues/:code/values/import',
+      'GET /entity-locks', 'POST /entity-locks/columns/:x/:x', 'DELETE /entity-locks/columns/:x/:x', 'POST /entity-locks/:x/:x', 'DELETE /entity-locks/:x/:x',
+      'GET /warehouse/item-columns', 'POST /warehouse/item-columns', 'PATCH /warehouse/item-columns/:code', 'GET /warehouse/items', 'POST /warehouse/items', 'GET /warehouse/items/:id',
+      'PATCH /warehouse/items/:id', 'DELETE /warehouse/items/:id', 'GET /warehouse/stock', 'GET /warehouse/gate-log', 'POST /warehouse/gate-log', 'GET /warehouse/demand',
+      'GET /warehouse/movements', 'POST /warehouse/movements', 'GET /warehouse/movements/:id', 'POST /warehouse/movements/:id/cancel', 'GET /as-built/items', 'POST /as-built/items',
+      'GET /as-built/items/:id', 'PATCH /as-built/items/:id', 'POST /tasks/:id/overrides', 'POST /overrides/:override_id/revert', 'GET /me/tasks',  'GET /me/menu-counts','GET /me/day', 'GET /me/tasks.ics',
+      'GET /settings/comment-threads', 'PUT /settings/comment-threads', 'GET /exports/parts', 'POST /exports/master', 'GET /exports/master', 'GET /exports/master/:id/download',
+      'GET /exports/schedules', 'PUT /exports/schedules', 'DELETE /exports/schedules/:id', 'GET /exports/unattended', 'PUT /exports/unattended', 'GET /settings/dlp',
+      'POST /settings/dlp/versions', 'GET /settings/table-display', 'PUT /settings/table-display', 'GET /settings/ui-features', 'PUT /settings/ui-features',
+      'GET /mailbox/module', 'PUT /mailbox/module', 'GET /mailbox/account', 'PUT /mailbox/account', 'DELETE /mailbox/account', 'POST /mailbox/sync', 'GET /mailbox/messages', 'GET /mailbox/messages/:id', 'POST /mailbox/messages/:id/read', 'POST /mailbox/send', 'GET /mailbox/sync-log', 'GET /mailbox/shared', 'PUT /mailbox/shared', 'GET /mailbox/shared/:id/items', 'POST /mailbox/shared/:id/items', 'POST /mailbox/shared/items/:id/claim', 'POST /mailbox/shared/items/:id/done',
       'GET /settings/idle-task-alert', 'PUT /settings/idle-task-alert', 'GET /settings/expiry-radar', 'PUT /settings/expiry-radar', 'GET /settings/notification-policy/catalogue',
       'GET /settings/notification-policy', 'PUT /settings/notification-policy', 'GET /settings/notifications-module', 'PUT /settings/notifications-module', 'POST /settings/holidays/import', 'GET /daily-plans', 'GET /daily-plans/needs-action',
       'GET /daily-plans/export', 'POST /daily-plans/import', 'GET /daily-plans/:date/regions/:regionId/history', 'GET /daily-plans/:date/regions/:regionId/triage', 'POST /daily-plans/:date/regions/:regionId/claim',
