@@ -234,6 +234,9 @@ describe('reset password', () => {
 describe('hybrid mode list', () => {
   it('passes exactly the agreed method + path patterns through, and nothing without the switch', () => {
     expect(REAL_API_AUTH_USERS.map(([m, p]) => `${m.toUpperCase()} ${p}`)).toEqual([
+      // GAP2-06..09 (migration 9120): advanced operations
+      'GET /settings/advanced-ops', 'PUT /settings/advanced-ops', 'POST /approval-quorum/policies', 'POST /approval-quorum/evaluate', 'POST /approval-quorum/votes', 'POST /vendor-sla/rules', 'POST /vendor-sla/assess', 'POST /vendor-sla/scorecards/generate', 'GET /vendor-sla/scorecards', 'POST /document-review/compare', 'POST /document-review/stamps', 'GET /document-review/files/:file_id/stamps', 'POST /incident-investigations', 'POST /incident-investigations/capa', 'POST /incident-investigations/close', 'GET /incident-investigations/indicators',
+
       'POST /auth/local/login', 'POST /auth/local/password', 'POST /auth/local/password-reset/request', 'POST /auth/local/password-reset/confirm', 'POST /auth/local/step-up',
       'POST /auth/local/2fa', 'POST /auth/local/2fa/device-code', 'POST /auth/local/2fa/passkey/options', 'POST /auth/local/2fa/passkey', 'POST /auth/local/2fa/enrol/start',
       'POST /auth/local/2fa/enrol/confirm', 'POST /auth/local/2fa/recovery-codes', 'GET /auth/session', 'POST /auth/logout', 'GET /me', 'GET /users', 'GET /users/picker',
@@ -274,7 +277,7 @@ describe('hybrid mode list', () => {
       'POST /tasks/:id/slots/:slotId/files', 'DELETE /tasks/:id/slots/:slotId/files/:fileId', 'GET /files/:id/download', 'GET /documents', 'POST /exports/zip',
       'GET /exports/zip/:id/download', 'GET /jobs/:id', 'GET /document-library', 'POST /document-library', 'GET /document-library/:id', 'PATCH /document-library/:id',
       'POST /document-library/:id/publish', 'GET /document-library/:id/versions', 'GET /document-library/:id/blank-form', 'POST /document-library/:id/blank-form',
-      'GET /settings/team-scope-match', 'PUT /settings/team-scope-match', 'GET /settings/contractor-rules', 'PUT /settings/contractor-rules', 'GET /settings/company-score',
+      'GET /settings/team-scope-match', 'PUT /settings/team-scope-match', 'GET /settings/contractor-rules', 'PUT /settings/contractor-rules', 'GET /settings/resolved', 'GET /settings/scoped', 'PUT /settings/scoped', 'DELETE /settings/scoped', 'GET /settings/company-score',
       'PUT /settings/company-score', 'GET /settings/company-score/custom-factors', 'PUT /settings/company-score/custom-factors', 'POST /reports/company-score/freeze',
       'GET /reports/company-score/history', 'GET /companies/:id/score/history', 'GET /reports/company-score', 'GET /companies/:id/score', 'POST /companies/:id/score/adjustment',
       'GET /reports/team-scope-mismatch', 'GET /reports/contractors-completeness', 'GET /reports/gecol-hlc-counts', 'GET /reports/contractor-performance',
@@ -363,11 +366,11 @@ describe('hybrid mode list', () => {
       // contract 0.15.1070: the alerts strip of the dashboard (FINAL-D3)
       'GET /dashboard/alerts-strip',
       // contract 0.14.6: the background threshold of batches (Settings, Imports)
-      'GET /settings/imports', 'PUT /settings/imports', 'GET /settings/duplicate-rows', 'PUT /settings/duplicate-rows', 'GET /settings/imports/upload-policy', 'PUT /settings/imports/upload-policy', 'GET /settings/imports/match', 'PUT /settings/imports/match', 'POST /settings/imports/match/test', 'GET /settings/template-change-notice', 'PUT /settings/template-change-notice',
+      'GET /settings/imports', 'PUT /settings/imports', 'GET /settings/duplicate-rows', 'PUT /settings/duplicate-rows', 'GET /settings/imports/upload-policy', 'PUT /settings/imports/upload-policy', 'GET /settings/imports/match', 'PUT /settings/imports/match', 'POST /settings/imports/match/test', 'GET /settings/imports/merge', 'PUT /settings/imports/merge', 'GET /settings/site-merge/log', 'GET /settings/template-change-notice', 'PUT /settings/template-change-notice',
       // contract 0.15.1: the shared layout of the side menu
       'GET /settings/nav-layout', 'PUT /settings/nav-layout',
       // contract 0.15.41: Settings, Identity & themes
-      'GET /settings/identity', 'PUT /settings/identity',
+      'GET /settings/identity', 'PUT /settings/identity', 'GET /settings/field-forms', 'PUT /settings/field-forms', 'POST /sites/:id/field-forms', 'GET /sites/:id/field-forms', 'GET /field-forms/:id/signature',
       // contract 0.15.97: Settings, Screens, Login page and its public read
       'GET /settings/login-page', 'PUT /settings/login-page', 'GET /settings/ops-limits', 'PUT /settings/ops-limits', 'GET /settings/file-limits', 'PUT /settings/file-limits', 'GET /settings/system-values/:group', 'PUT /settings/system-values/:group', 'GET /settings/schedules', 'PUT /settings/schedules', 'POST /settings/schedules/run-now', 'GET /settings/schedules/late-after', 'PUT /settings/schedules/late-after', 'GET /settings/training-mode', 'PUT /settings/training-mode', 'GET /settings/login-page/public', 'GET /settings/login-page/background/:slot', 'PUT /settings/login-page/background/:slot', 'PATCH /settings/login-page/background/:slot',
       'GET /settings/signin-block', 'PUT /settings/signin-block', 'GET /settings/signin-block/public',
@@ -395,7 +398,7 @@ describe('hybrid mode list', () => {
 'GET /boards/sites', 'GET /boards/tasks',
       'GET /settings/kanban-wip', 'PUT /settings/kanban-wip', 'GET /settings/dashboard', 'PUT /settings/dashboard', 'GET /settings/dashboard/snapshot-schedule',
       'PUT /settings/dashboard/snapshot-schedule', 'GET /settings/dashboard/tab-activities', 'PUT /settings/dashboard/tab-activities', 'GET /settings/dashboard/progress-rag',
-      'PUT /settings/dashboard/progress-rag', 'GET /settings/integrations/outbound', 'PUT /settings/integrations/outbound/enabled', 'POST /settings/integrations/outbound/destinations',
+      'PUT /settings/dashboard/progress-rag', 'GET /settings/dashboard/site-complexity-weighting', 'PUT /settings/dashboard/site-complexity-weighting', 'GET /settings/integrations/outbound', 'PUT /settings/integrations/outbound/enabled', 'POST /settings/integrations/outbound/destinations',
       'PUT /settings/integrations/outbound/destinations/:id', 'POST /settings/integrations/outbound/destinations/:id/archive', 'GET /settings/integrations/outbound/deliveries',
       'GET /settings/integrations/inbound', 'PUT /settings/integrations/inbound/sources/:id', 'POST /settings/integrations/inbound/sources',
       'POST /settings/integrations/inbound/sources/:id/archive', 'POST /settings/integrations/inbound/sources/:id/keys', 'POST /settings/integrations/inbound/sources/:id/preview',
@@ -409,7 +412,7 @@ describe('hybrid mode list', () => {
       'GET /dashboard/custom-widgets/:code', 'PUT /dashboard/pipeline-variant', 'POST /project-status/manual-items/:item_code/plan', 'GET /documents/grid', 'GET /documents/grid/view',
       'PUT /documents/grid/view', 'POST /sites/:site_id/document-overrides', 'POST /document-overrides/:override_id/revert', 'POST /files/:file_id/move',
       'POST /document-library/:doc_type_id/delete', 'GET /registers/:key/records/:id/time-in-state', 'GET /reports/state-durations', 'GET /users/invitations', 'POST /users/invitations',
-      'POST /users/invitations/:id/resend', 'POST /users/invitations/:id/revoke', 'GET /invitations/:token', 'POST /invitations/:token/accept',
+      'POST /users/invitations/:id/resend', 'POST /users/invitations/:id/revoke', 'GET /invitations/:token', 'POST /invitations/:token/accept', 'GET /public/intake/:token', 'POST /public/intake/:token', 'GET /intake-forms', 'POST /intake-forms', 'GET /intake-forms/:id/submissions', 'PATCH /intake-forms/:id', 'POST /intake-forms/:id/replace-link', 'DELETE /intake-forms/:id',
       'POST /registers/car_dispatcher/records/:id/extend', 'POST /registers/financial_advances/records/:id/top-up', 'GET /fleet/availability', 'POST /field-trips',
       'GET /field-trips/open', 'GET /field-trips/status', 'POST /field-trips/escalate', 'GET /registers/procurement/records/:id/readiness', 'POST /list-catalogues/:code/values/import',
       'GET /entity-locks', 'POST /entity-locks/columns/:x/:x', 'DELETE /entity-locks/columns/:x/:x', 'POST /entity-locks/:x/:x', 'DELETE /entity-locks/:x/:x',
