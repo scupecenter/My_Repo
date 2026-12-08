@@ -1143,7 +1143,7 @@ export const settingsHandlers = [
     const g = guard(); if (g) return g;
     if (!portfolioState.enabled) return problem(404, 'not_found', 'The portfolio rollup is off.');
     return HttpResponse.json({
-      ref_date: '2026-12-02', weight_set_id: null,
+      ref_date: '2026-12-02', weight_set_id: null, partial: true, excluded: { sites: 3, regions: 1 },
       projects: [{
         project: { id: '00000000-0000-0000-0000-0000000000aa', code: 'program', name_en: 'Program', name_ar: 'البرنامج' },
         sites: 12, progress_pct: 55.2, planned_pct: 60.1, spi: 0.918, rag: null,

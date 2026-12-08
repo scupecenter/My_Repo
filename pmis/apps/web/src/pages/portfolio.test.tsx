@@ -34,6 +34,15 @@ describe('portfolio rollup (N-133)', () => {
     expect(screen.getByTestId('portfolio-project-program-0-region-5')).toHaveTextContent('Benghazi');
   });
 
+  it('says the rollup is partial, by count only, when sites of other regions are left out (P-03)', async () => {
+    await signIn('pm');
+    await turnOn();
+    open();
+    const note = await screen.findByTestId('portfolio-partial');
+    expect(note).toHaveTextContent('3 site(s) in 1 region(s)');
+    expect(note).not.toHaveTextContent('Benghazi');
+  });
+
   it('shows the Arabic project and region names in Arabic', async () => {
     await signIn('pm');
     await turnOn();

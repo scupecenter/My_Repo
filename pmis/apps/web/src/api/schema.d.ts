@@ -29421,6 +29421,13 @@ export interface components {
             ref_date: string;
             /** Format: uuid */
             weight_set_id?: string | null;
+            /** @description P-03 (9395). True when at least one active, not cancelled site is left out of the figures (a region the caller may not view, or a project the caller is not a member of). */
+            partial?: boolean;
+            /** @description P-03 (9395). Counts only of what is left out; no names, codes or figures. */
+            excluded?: {
+                sites?: number;
+                regions?: number;
+            };
             projects: components["schemas"]["PortfolioProject"][];
         };
         PortfolioProject: {
