@@ -7648,7 +7648,9 @@
     "contacts_allowed_types": "أنواع الملفات المسموح بإرفاقها",
     "contacts_max_kb": "أكبر ملف بالكيلوبايت (من 100 إلى 10240)",
     "contacts_kb_range": "يجب أن يكون الحجم عدداً صحيحاً من 100 إلى 10240.",
-    "contacts_save": "حفظ الخيارات"
+    "contacts_save": "حفظ الخيارات",
+    "contacts_reports": "التقارير التي يجوز إرسالها لجهات الاتصال",
+    "contacts_reports_all": "كل التقارير"
   },
   "contractorReports": {
     "title": "تقارير المقاولين",

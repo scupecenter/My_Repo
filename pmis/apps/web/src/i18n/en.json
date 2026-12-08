@@ -7596,7 +7596,9 @@
     "contacts_allowed_types": "File types that may be attached",
     "contacts_max_kb": "Largest file in KB (100 to 10240)",
     "contacts_kb_range": "The size must be a whole number from 100 to 10240.",
-    "contacts_save": "Save the options"
+    "contacts_save": "Save the options",
+    "contacts_reports": "Reports that may go to contacts",
+    "contacts_reports_all": "Every report"
   },
   "contractorReports": {
     "title": "Contractor reports",
