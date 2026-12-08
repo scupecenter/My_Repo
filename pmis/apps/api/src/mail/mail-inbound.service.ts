@@ -11,6 +11,7 @@ import { applyContext } from '../logs/context';
 import { sniff } from '../documents/sniff';
 import { StorageService, newObjectKey } from '../documents/storage.service';
 import { RegistersService } from '../registers/registers.service';
+import { parseSenderAddress } from './sender-address';
 
 const MAX_FILES = 10;
 const MAX_EACH_BYTES = 10 * 1024 * 1024;
@@ -266,9 +267,9 @@ export class MailInboundService {
   /** An allow-list, when set, is the whole rule; without one, only the address of an active user of the system may file records. */
   private async senderAllowed(addr: AddressRow, from: string): Promise<boolean> {
     if (addr.allowed_senders.length > 0) {
-      const f = from.toLowerCase();
-      const dom = f.slice(f.lastIndexOf('@'));
-      return addr.allowed_senders.some((s) => { const e = s.toLowerCase(); return e === f || (e.startsWith('@') && e === dom); });
+      const p = parseSenderAddress(from);
+      if (!p) return false;
+      return addr.allowed_senders.some((s) => { const e = s.toLowerCase().trim(); return e === p.address || (e.startsWith('@') && e === `@${p.domain}`); });
     }
     const r = await this.db.tx.$queryRaw<{ ok: boolean }[]>(Prisma.sql`SELECT EXISTS (SELECT 1 FROM public.users WHERE lower(email) = ${from.toLowerCase()}::text AND status = 'active' AND deleted_at IS NULL) AS ok`);
     return r[0]?.ok === true;
