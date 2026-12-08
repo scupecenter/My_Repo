@@ -79,3 +79,6 @@ alert_rule_runs # automation run log; owned by definer, REVOKE ALL from PUBLIC, 
 company_score_custom # one row of custom factors; REVOKE ALL from pmis_app, read and written only by definer functions (1180_company_score_custom)
 api_tokens # personal API token hashes; REVOKE ALL from PUBLIC, definer and reset owner only, writes blocked outside the admin path by the api_tokens_guarded trigger (0890_api_tokens)
 legal_holds # legal hold records; REVOKE ALL from pmis_app, written only by the definer doors legal_hold_place and legal_hold_release, RLS forced with a region read policy (1370_legal_hold)
+inbound_sources # inbound integrations config; REVOKE ALL from PUBLIC, definer functions only (4084_inbound_integrations)
+inbound_keys # inbound integration keys; definer functions only (4084_inbound_integrations)
+inbound_requests # inbound request log; definer functions only (4084_inbound_integrations)
