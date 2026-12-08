@@ -186,7 +186,7 @@ DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY[
     'audit_archive_block_mutation()', 'audit_log_block_mutation()', 'log_retention_json()',
-    'log_set_retention(integer,integer,text,integer)', 'log_purge_audit_log()', 'audit_archive_read(jsonb,integer)'
+    'log_set_retention(integer,integer,integer,text,integer)', 'log_purge_audit_log()', 'audit_archive_read(jsonb,integer)'
   ] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
@@ -196,7 +196,7 @@ BEGIN
   GRANT DELETE ON public.audit_log TO pmis_definer;
   GRANT INSERT ON public.audit_log_archive TO pmis_definer;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT EXECUTE ON FUNCTION log_retention_json(), log_set_retention(integer,integer,text,integer),
+    GRANT EXECUTE ON FUNCTION log_retention_json(), log_set_retention(integer,integer,integer,text,integer),
       log_purge_audit_log(), audit_archive_read(jsonb,integer) TO pmis_app;
   END IF;
 END $$;
