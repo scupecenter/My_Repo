@@ -5,7 +5,7 @@ claude_md_line,first_words,new_location,overlap
 5,"as the system of record, with a two-level approval workflow ",pmis/docs/spec/claude-md-decisions-preserved.md (verbatim),
 7,All paths below are relative to `pmis/` unless marked as rep,pmis/docs/spec/claude-md-decisions-preserved.md (verbatim),
 9,Read before any work:,pmis/docs/spec/claude-md-decisions-preserved.md (verbatim),
-10,1. `docs/reference/GSDN_Workspace_Blueprint_v1.1.html`: the ,pmis/docs/spec/claude-md-decisions-preserved.md (verbatim),
+10,1. `docs/reference/PMIS_Workspace_Blueprint_v1.1.html`: the ,pmis/docs/spec/claude-md-decisions-preserved.md (verbatim),
 11,2. `docs/reference/GSDN_Rebuild_Decisions.md`: decisions D1–,pmis/docs/spec/claude-md-decisions-preserved.md (verbatim),
 12,3. The system itself is the reference for the Master structu,pmis/docs/spec/claude-md-decisions-preserved.md (verbatim),
 13,4. `docs/spec/` (written by domain-analyst) and `contracts/o,pmis/docs/spec/claude-md-decisions-preserved.md (verbatim),
@@ -199,6 +199,8 @@ claude_md_line,first_words,new_location,overlap
 218,  - Partial exports keep the Master sheet and column layout ,pmis/docs/spec/claude-md-decisions-preserved.md (verbatim),
 220,## Still open,pmis/docs/spec/claude-md-decisions-preserved.md (verbatim),
 221,"- The documents for stages 4 to 10: seeded, to be reviewed i",pmis/docs/spec/claude-md-decisions-preserved.md (verbatim),
+222,- Real names per role: entered after go-live.,pmis/docs/spec/claude-md-decisions-preserved.md (verbatim),
+223,- The final Company brand.,pmis/docs/spec/claude-md-decisions-preserved.md (verbatim),
 225,## Default stack (change only through an ADR by tech-lead),pmis/docs/spec/claude-md-decisions-preserved.md (verbatim),
 226,"- Web: React 18, TypeScript, Vite, Tailwind with Radix/shadc",pmis/docs/adr/0001-stack-and-monorepo.md:17,0.62
 227,- API: NestJS (TypeScript) with a PostgreSQL 16 database thr,pmis/docs/spec/claude-md-decisions-preserved.md (verbatim),
