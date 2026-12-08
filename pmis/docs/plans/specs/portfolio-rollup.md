@@ -15,7 +15,7 @@ Settings > Dashboard > Portfolio with an on/off switch, default OFF, so nothing 
   every row stays readable by every role (`projects_read`), writes are the migration role only (`rls_seed_write`). No
   membership or scope yet. Rows are managed by migration. It is KEEP in the data reset.
 - `sites.project_id`: nullable, ON DELETE RESTRICT (a project with sites cannot be dropped by mistake), indexed.
-- One seeded project `PMIS` (name EN and AR "PMIS") takes every existing site, so the rollup shows real figures from day one.
+- One seeded project `program` (name EN "Program", AR "البرنامج") takes every existing site, so the rollup shows real figures from day one.
 - The setting `dashboard.portfolio` (enabled; default off) with a guarded reader and writer in the shape of
   progress_rag_json / admin_save_progress_rag (0573): admin.settings edit for all regions, reason, If-Match, audit
   `portfolio_update` with before and after.
@@ -58,9 +58,9 @@ their plain figures.
 ## Owner review items (listed in the pull request)
 
 New table `projects`, new column `sites.project_id`, GRANT SELECT on `projects`, three new functions (portfolio_json,
-admin_save_portfolio, portfolio_rollup) with EXECUTE granted to the application role, the seed and backfill of `PMIS`, the
+admin_save_portfolio, portfolio_rollup) with EXECUTE granted to the application role, the seed and backfill of `program`, the
 setting key `dashboard.portfolio`.
 
 ## Multi Project membership slice (7226)
 
-Membership (`project_members`, forced RLS), full settings (`multi_project.config`, off by default), the permission-filtered directory (`GET /projects`), the post-login picker, the switcher and the own-default door (`PUT /projects/default`) are prepared on this carrier. The default project is PMIS. Signed-context project isolation follows after the link-enforcement carriers merge.
+Membership (`project_members`, forced RLS), full settings (`multi_project.config`, off by default), the permission-filtered directory (`GET /projects`), the post-login picker, the switcher and the own-default door (`PUT /projects/default`) are prepared on this carrier. The default project is program. Signed-context project isolation follows after the link-enforcement carriers merge.
