@@ -20,7 +20,7 @@ import { copyData, clearDuplicateSource, duplicateSource, setDuplicateSource } f
 import { columnDefaults, defaultsFor, forEntry, forType, OWNER_NOTE, patchData, sectionsFor, typeData, typeRequired, validateRecord, visibleData, type FieldIssue } from '@/lib/registerForms';
 import { tripoliToday } from '@/lib/today';
 import { FieldHistory } from './logs/FieldHistory';
-import { DUPLICATE_WARNED_FIELDS, DuplicateNumberNote } from './DuplicateNumberNote';
+import { DuplicateNumberNote } from './DuplicateNumberNote';
 import { ChangeDiff } from './logs/ChangeDiff';
 import { FieldInput, fieldLabel, issueText, showValue, SiteCodeField, SitePicker } from './RegisterFields';
 import { CommentsPanel } from './Comments';
@@ -545,7 +545,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
                         <p className="mt-1 text-xs text-mute" data-testid={`reg-pickpreview-${f.code}`}>{t('registers.pick_preview')} {Object.entries(pickPreview[f.code]!).map(([k, v]) => `${k}: ${v !== null && typeof v === 'object' ? String((v as { name?: unknown }).name ?? '') : String(v)}`).join(' · ')}</p>
                       )}
                       {editable && pickFilled.has(f.code) && <span className="chip bg-card2 text-[10px] text-mute" data-testid={`reg-pickfilled-${f.code}`} title={t('registers.pick_filled_hint')}>{t('registers.pick_filled')}</span>}
-                      {editable && DUPLICATE_WARNED_FIELDS[key]?.includes(f.code) && <DuplicateNumberNote registerKey={key} field={f.code} value={data[f.code]} entityId={record?.entity_id} />}
+                      {editable && (f as { warn_duplicates?: boolean }).warn_duplicates && <DuplicateNumberNote registerKey={key} field={f.code} value={data[f.code]} entityId={record?.entity_id} />}
                       {editable && linkTarget && <LinkedDerivedPreview registerKey={key} linkField={f.code} targetRegister={linkTarget} value={data[f.code]} />}
                       {f.code === 'has_expiry' && data.has_expiry === false && <span className="chip mt-1 bg-doneBg text-doneInk" data-testid="reg-permanent">{t('registers.permanent')}</span>}
                       {show && <p id={`reg-field-${f.code}-error`} role="alert" data-testid={`reg-error-${f.code}`} className="text-sm text-lateInk">{issueText(t, fieldLabel(f, lang), iss, labelOf)}</p>}
@@ -579,7 +579,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
           </section>
         )}
         {record && rk === 'procurement' && record.state === 'approved' && <OrderReceipts entityId={record.entity_id as string} />}
-        {record && key === 'risks' && <RiskIssues entityId={record.entity_id as string} />}
+        {record && key === 'risks' && <RiskIssues entityId={record.entity_id as string} materialized={record.state === 'approved' && record.data.status === 'Materialized'} />}
         {record && (def.register_key as string) === 'acquisition' && record.site_id && <AcquisitionSiteLocation siteId={record.site_id} data={record.data} />}
         {record && <RelatedRecords registerKey={rk} entityId={record.entity_id as string} siteId={record.site_id} siteCode={record.site_code} />}
         {record && rk === 'financial_advances' && <Balance record={record} />}
