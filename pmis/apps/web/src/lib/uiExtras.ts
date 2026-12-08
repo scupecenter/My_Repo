@@ -5,13 +5,13 @@ import { loadPref, savePref } from './localPref';
  * Small display features. A System Admin sets the default for everyone and a person can still choose for their own device (Settings > Screens > Interface > "On this device"). The personal choice is stored on the device like the other view prefs,
  * so no data and no permission is involved. Each feature adds its key here and one line of text in `ui.extra_*`.
  */
-export const UI_EXTRAS = ['copy_link', 'skip_link', 'peek_keys', 'filter_folders', 'table_options', 'totals_row', 'remember_scroll'] as const;
+export const UI_EXTRAS = ['copy_link', 'skip_link', 'peek_keys', 'filter_folders', 'table_options', 'chart_png', 'totals_row', 'remember_scroll'] as const;
 export type UiExtra = (typeof UI_EXTRAS)[number];
 
 const subs = new Set<() => void>();
 const notify = () => subs.forEach((f) => f());
 const subscribe = (cb: () => void) => { subs.add(cb); window.addEventListener('storage', cb); return () => { subs.delete(cb); window.removeEventListener('storage', cb); }; };
-const key = (k: UiExtra) => `pmis.extra.${k}`;
+const key = (k: UiExtra) => `sham.extra.${k}`;
 
 /**
  * The admin default (setting ui.comfort_defaults, migration 4173): Settings > Screens > Interface. A System Admin sets it for everyone. It is read once the person is signed in
