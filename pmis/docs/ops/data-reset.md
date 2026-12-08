@@ -517,6 +517,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | document_files | files of kept slots | Same; the files of project data are quarantined. |
 | document_record_snapshots | of kept records | Snapshot of a record's documents. |
 | record_pages | pages of kept records | A record's page (migration 4245) is kept when its record is kept. |
+| record_estimates | estimates of kept records | A record's time estimate (migration 4242) is kept when its record is kept; the rest are deleted with the project data. |
+| record_time_entries | time entries of kept records | The logged time per person, record and day (migration 4242) is kept when its record is kept; the rest are deleted with the project data. |
 | comments | comments on kept records | Task comments and comments on project records go. |
 | comment_mentions | mentions of kept comments | Follow their comment. |
 | comment_reactions | MIXED | Reactions on a comment; they follow the comment’s parts (0346). |
