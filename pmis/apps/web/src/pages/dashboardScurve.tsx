@@ -4,7 +4,7 @@ import { na } from "@/lib/dashFormat";
 import { Link } from "react-router-dom";
 import type { ProjectStatusSnapshot } from "@/api/dashboard";
 import { EChart, type Palette } from "@/components/EChart";
-import { useForecastMethod, useForecastWindow, useProgressRag } from "@/api/dashboardSettings";
+import { useCurveSource, useForecastMethod, useForecastWindow, useProgressCurve, useProgressRag } from "@/api/dashboardSettings";
 import { RAG_CLASS, ragTone } from "@/lib/progressRag";
 import { forecastFull, scurveSeries, VELOCITY_WINDOW, weeklyVelocity, type ForecastMethod } from "@/lib/scurve";
 import { Card, pct, signed } from "./dashboardBits";
@@ -21,12 +21,18 @@ const FONT = "Cairo, system-ui, sans-serif";
  */
 export function OpsScurveCard({ snaps }: { snaps: { items?: ProjectStatusSnapshot[] } | undefined }) {
   const { t, i18n } = useTranslation();
+  // contract 0.15.1190: with the curve source at tasks (or tasks plus daily reports) the points are computed from task data; typed values are not part of them
+  const source = useCurveSource().data?.source;
+  const fromTasks = source === "tasks" || source === "tasks_reports";
+  const computed = useProgressCurve(fromTasks).data;
   const points = useMemo(
     () =>
-      (snaps?.items ?? [])
-        .filter((s) => s.scope !== "region")
-        .map((s) => ({ date: s.taken_on, actual: s.progress_pct ?? null, planned: s.planned_pct ?? null })),
-    [snaps],
+      fromTasks && computed && computed.points.length > 0
+        ? computed.points.map((p) => ({ date: p.date, actual: p.progress_pct, planned: p.planned_pct }))
+        : (snaps?.items ?? [])
+            .filter((s) => s.scope !== "region")
+            .map((s) => ({ date: s.taken_on, actual: s.progress_pct ?? null, planned: s.planned_pct ?? null })),
+    [snaps, fromTasks, computed],
   );
   const series = useMemo(() => scurveSeries(points), [points]);
   // contract 0.15.431: the number of weeks is the setting dashboard.forecast_window_weeks (default 4); until it is read the old fixed value is used
@@ -113,7 +119,7 @@ export function OpsScurveCard({ snaps }: { snaps: { items?: ProjectStatusSnapsho
       title={t("dash.scurve.title")}
       testid="dash-scurve"
       aside={
-        <Link to="/settings/weight-sets" className="text-sm text-accent hover:underline">
+        <Link to="/admin/settings/sla/weights" className="text-sm text-accent hover:underline">
           {t("dash.scurve.open_project_status")}
         </Link>
       }
