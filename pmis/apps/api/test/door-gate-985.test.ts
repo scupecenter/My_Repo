@@ -30,17 +30,26 @@ const codeOf = async (
   }
 };
 
-describe("door gate: derive refresh writer (1193)", () => {
-  it("derive_refresh needs a person or the allowed signed job", async () => {
+describe("door gate: derive refresh worker split (1193)", () => {
+  it("derive_refresh is the notification_policy job door only", async () => {
     const sql = "SELECT derive_refresh(NULL::uuid[], 1)";
     expect(await codeOf(null, {}, sql)).toBe("42501");
     expect(await codeOf(null, { via: "job" }, sql)).toBe("42501");
     expect(await codeOf(null, { via: "job", jobName: "wrong_job" }, sql)).toBe(
       "42501",
     );
+    expect(await codeOf(adminId, {}, sql)).toBe("42501");
     expect(
       await codeOf(null, { via: "job", jobName: "notification_policy" }, sql),
     ).not.toBe("42501");
-    expect(await codeOf(adminId, {}, sql)).not.toBe("42501");
+  });
+
+  it("derive_refresh_worker is not callable by the app role", async () => {
+    const sql = "SELECT derive_refresh_worker(NULL::uuid[], 1)";
+    expect(await codeOf(null, {}, sql)).toBe("42501");
+    expect(await codeOf(adminId, {}, sql)).toBe("42501");
+    expect(
+      await codeOf(null, { via: "job", jobName: "notification_policy" }, sql),
+    ).toBe("42501");
   });
 });

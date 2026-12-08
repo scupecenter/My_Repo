@@ -51,14 +51,12 @@ BEGIN
 END $$;
 
 -- 4. Drain the queue (p_entities NULL = any). Returns how many targets were recomputed.
-CREATE OR REPLACE FUNCTION derive_refresh(p_entities uuid[], p_limit integer) RETURNS integer
+-- The drain itself, called by the gated door and by derive_values (the read path recomputes what is queued). No grant to pmis_app:
+-- the two callers reach it as the definer owner.
+CREATE OR REPLACE FUNCTION derive_refresh_worker(p_entities uuid[], p_limit integer) RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE cfg jsonb; e record; rule jsonb; rec public.register_records; val jsonb; n integer := 0;
 BEGIN
-  -- Door rule (writer): a signed-in person, or the signed job 'notification_policy' (no person, via job, this job name). Anyone else is refused.
-  IF public.app_actor() IS NULL AND NOT (public.app_ctx_user() IS NULL AND coalesce(public.app_ctx_via(), '') = 'job' AND nullif(public.app_ctx_get('job_name'), '') = 'notification_policy') THEN
-    RAISE EXCEPTION 'derive_refresh: a signed-in user or the notification_policy job is required' USING ERRCODE = 'insufficient_privilege';
-  END IF;
   SELECT value INTO cfg FROM public.settings WHERE key = 'derive.rules';
   FOR e IN SELECT q.rule_key, q.target_entity FROM public.derive_events q WHERE p_entities IS NULL OR q.target_entity = ANY (p_entities)
             ORDER BY q.queued_at LIMIT greatest(coalesce(p_limit, 500), 1) FOR UPDATE SKIP LOCKED LOOP
@@ -81,6 +79,13 @@ BEGIN
   RETURN n;
 END $$;
 
+CREATE OR REPLACE FUNCTION derive_refresh(p_entities uuid[], p_limit integer) RETURNS integer
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'notification_policy' THEN RAISE EXCEPTION 'not the notification_policy job' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: the named signed job
+  RETURN public.derive_refresh_worker(p_entities, p_limit);
+END $$;
+
 -- 2. The reader (0363 text, with the stored branch and the shared match).
 CREATE OR REPLACE FUNCTION derive_values(p_ids uuid[]) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -92,7 +97,7 @@ BEGIN
   IF cfg IS NULL OR jsonb_typeof(cfg -> 'rules') <> 'array' THEN RETURN res; END IF;
   IF EXISTS (SELECT 1 FROM jsonb_array_elements(cfg -> 'rules') r WHERE r ->> 'mode' = 'store') THEN
     SELECT array_agg(x.entity_id) INTO ents FROM public.register_records x WHERE x.id = ANY (p_ids);
-    PERFORM public.derive_refresh(ents, 500);
+    PERFORM public.derive_refresh_worker(ents, 500);
   END IF;
   FOR rec IN
     SELECT r.* FROM public.register_records r
@@ -184,7 +189,7 @@ DECLARE f text;
 BEGIN
   ALTER TABLE derive_stored OWNER TO pmis_definer;
   ALTER TABLE derive_events OWNER TO pmis_definer;
-  FOREACH f IN ARRAY ARRAY['derive_compute(jsonb,public.register_records)', 'derive_refresh(uuid[],integer)', 'derive_enqueue_trg()', 'derive_rules_changed_trg()'] LOOP
+  FOREACH f IN ARRAY ARRAY['derive_compute(jsonb,public.register_records)', 'derive_refresh(uuid[],integer)', 'derive_refresh_worker(uuid[],integer)', 'derive_enqueue_trg()', 'derive_rules_changed_trg()'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
   END LOOP;
