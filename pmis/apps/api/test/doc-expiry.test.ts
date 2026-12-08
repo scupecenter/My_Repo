@@ -1,6 +1,6 @@
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { makeUser, superDb } from './helpers';
+import { beginAs, makeUser, superDb } from './helpers';
 import { makeSite, makeTask } from './wf-helpers';
 
 /**
@@ -37,9 +37,26 @@ async function slot(o: { validTo: string | null; status?: string; hasExpiry?: bo
   );
   return { id: s.rows[0].id as string, holder };
 }
-const run = async (n = 0): Promise<number> => Number((await db.query(`SELECT doc_expiry_notify(cal_today() + $1::int) AS n`, [n])).rows[0].n);
+const runAs = async (job: string | null, n = 0): Promise<number> => {
+  await db.query('BEGIN');
+  try {
+    if (job) await beginAs(db, null, { via: 'job', jobName: job });
+    const r = Number((await db.query(`SELECT doc_expiry_notify(cal_today() + $1::int) AS n`, [n])).rows[0].n);
+    await db.query('COMMIT');
+    return r;
+  } catch (e) {
+    await db.query('ROLLBACK');
+    throw e;
+  }
+};
+const run = (n = 0): Promise<number> => runAs('expiry_radar', n);
 
 describe('doc_expiry_notify', () => {
+  it('is a job door: no context and a wrong job are refused, the expiry_radar job passes', async () => {
+    await expect(runAs(null)).rejects.toThrow(/permission denied|job context required/);
+    await expect(runAs('bi_feed')).rejects.toThrow(/job context required/);
+    await expect(runAs('expiry_radar')).resolves.toBeTypeOf('number');
+  });
   it('is off by default and sends nothing while it is off', async () => {
     expect((await db.query(`SELECT value ->> 'enabled' AS e FROM settings WHERE key = 'expiry.documents'`)).rows[0].e).toBe('false');
     const s = await slot({ validTo: await day(5) });
