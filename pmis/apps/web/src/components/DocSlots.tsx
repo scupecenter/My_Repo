@@ -14,6 +14,8 @@ import { SignoffToggle } from './SignoffPanel';
 import { RecordVideo } from './RecordVideo';
 import { LabelPicker } from './LabelPicker';
 import { useToast } from './Toast';
+import { useAdvancedOps } from '@/api/advancedOps';
+import { DocumentReview } from './DocumentReview';
 
 const SLOT_TONE: Record<string, string> = { approved: 'bg-doneBg text-doneInk', uploaded: 'bg-openBg text-openInk', in_review: 'bg-waitBg text-waitInk', rejected: 'bg-lateBg text-lateInk', missing: 'bg-lockBg text-lockInk', not_required: 'bg-lockBg text-lockInk' };
 const IMAGE_FORMATS = new Set(['jpg', 'jpeg', 'png', 'heic', 'webp']);
@@ -101,6 +103,10 @@ function SlotCard({ slot, canUpload, onFile, onReplace, onWithdraw, onDeclare, o
   const { t, i18n } = useTranslation();
   const [over, setOver] = useState(false);
   const [history, setHistory] = useState(false);
+  // GAP2-08: review stamps and version compare show only when the area is on in Settings > Advanced operations
+  const adv = useAdvancedOps();
+  const reviewOn = adv.data?.config.document_review.enabled === true;
+  const [reviewFile, setReviewFile] = useState<string | null>(null);
   const [label, setLabel] = useState('');
   const camRef = useRef<HTMLInputElement>(null);
   const annRef = useRef<HTMLInputElement>(null);
@@ -140,6 +146,8 @@ function SlotCard({ slot, canUpload, onFile, onReplace, onWithdraw, onDeclare, o
       {!(f.mime_type ?? '').startsWith('image/') && <SignoffToggle kind="file" docRef={f.id} testid={`file-signoff-${f.id}`} panelClass="basis-full" />}
       {canUpload && !old && <button type="button" className="btn ms-auto px-1 py-0.5 text-xs" aria-label={t('docs.withdraw')} data-testid={`file-withdraw-${f.id}`} disabled={busy} onClick={() => onWithdraw(f.id)}><Trash2 size={12} /></button>}
       {canUpload && !old && <button type="button" className="btn ms-auto min-h-6 min-w-6 px-2 py-1 text-xs" aria-label={t('docs.withdraw')} data-testid={`file-withdraw-${f.id}`} disabled={busy} onClick={() => onWithdraw(f.id)}><Trash2 size={12} /></button>}
+      {reviewOn && <button type="button" className="btn min-h-6 min-w-6 px-2 py-1 text-xs" aria-expanded={reviewFile === f.id} data-testid={`file-review-${f.id}`} onClick={() => setReviewFile(reviewFile === f.id ? null : f.id)}>{t('docReview.review')}</button>}
+      {reviewOn && reviewFile === f.id && <DocumentReview file={f} others={slot.files.filter((x) => x.id !== f.id)} />}
     </li>
   );
   return (

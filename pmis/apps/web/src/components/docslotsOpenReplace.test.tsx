@@ -8,6 +8,7 @@ import { SlotList } from './DocSlots';
 
 const upload = vi.fn(async () => ({}));
 const open = vi.fn(async () => 'x.pdf');
+const qc = new QueryClient();
 vi.mock('@/api/documents', () => ({
   downloadDocument: vi.fn(),
   openDocument: (...a: unknown[]) => open(...(a as [])),
@@ -32,6 +33,7 @@ const slot = (canUpload: boolean): DocumentSlot => ({
 describe('open and replace on a stored document', () => {
   it('Open shows the file; Replace uploads the next version of that file', async () => {
     renderQc(<SlotList slots={[slot(true)]} target={{ target: 'task', ref: 'T1' } as never} edit />);
+    render(<QueryClientProvider client={qc}><SlotList slots={[slot(true)]} target={{ target: 'task', ref: 'T1' } as never} edit /></QueryClientProvider>);
     await userEvent.click(screen.getByTestId('file-open-f1'));
     expect(open).toHaveBeenCalledWith('f1', 'application/pdf');
     const f = new File(['x'], 'b.pdf', { type: 'application/pdf' });
@@ -40,6 +42,7 @@ describe('open and replace on a stored document', () => {
   });
   it('an approved slot still opens but offers no replace (the workflow keeps it)', () => {
     renderQc(<SlotList slots={[slot(false)]} target={{ target: 'task', ref: 'T1' } as never} edit />);
+    render(<QueryClientProvider client={qc}><SlotList slots={[slot(false)]} target={{ target: 'task', ref: 'T1' } as never} edit /></QueryClientProvider>);
     expect(screen.getByTestId('file-open-f1')).toBeInTheDocument();
     expect(screen.queryByTestId('file-replace-f1')).toBeNull();
   });
