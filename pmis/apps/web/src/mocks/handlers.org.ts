@@ -39,12 +39,16 @@ const msgBody = (x: MockMsg, t: MockThreadRow) => ({
   attachments: x.atts ?? [], links: x.links ?? [],
   read_by: memberIdsOf(t).filter((u) => u !== x.author && t.read[u] && t.read[u]! >= x.created_at).map((u) => ({ user: refOf(u), read_at: t.read[u]! })),
 });
-/** M2 (0.15.2110): channels are OFF until a System Admin turns them on; tests enable them with server.use. */
+/** M2 (0.15.8057): channels are OFF until a System Admin turns them on; tests enable them with server.use. */
 const channelsFeaturesDefault = { enabled: false, max_members: 50, member_add: 'creator_admin' as const, allow_rename: true, allow_archive: true };
 const channelsFeaturesState = () => ({ ...channelsFeaturesDefault, ...(O().channelsFeatures ?? {}), version: O().channelsFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().channelsFeaturesUpdated?.at ?? null, updated_by: O().channelsFeaturesUpdated ? refOf(O().channelsFeaturesUpdated.by) : null });
 /** M1 default: the module is OFF until a System Admin turns it on; tests enable it with server.use. */
 const msgFeaturesDefault = { enabled: false, allow_edit: true, edit_window_minutes: 15, allow_delete: true, delete_window_minutes: 60, allow_forward: true, max_body_length: 5000, max_attachments_per_message: 5, max_attachment_size_mb: 10, allowed_attachment_types: ['pdf', 'png', 'jpg', 'jpeg', 'xlsx', 'docx', 'txt'], allow_record_links: true, max_record_links: 5, show_read_state: true, recipient_id_display: 'employee_id' as const };
-const msgFeaturesState = () => ({ ...msgFeaturesDefault, ...(O().msgFeatures ?? {}), version: O().msgFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().msgFeaturesUpdated?.at ?? null, updated_by: O().msgFeaturesUpdated?.by ? refOf(O().msgFeaturesUpdated.by) : null });
+const msgFeaturesState = () => {
+  const o = O();
+  const u = o.msgFeaturesUpdated;
+  return { ...msgFeaturesDefault, ...(o.msgFeatures ?? {}), version: o.msgFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: u?.at ?? null, updated_by: u?.by ? refOf(u.by) : null };
+};
 const lastOf = (t: MockThreadRow) => [t.original, ...t.replies].reduce((a, b) => (b.created_at >= a.created_at ? b : a));
 function threadBody(t: MockThreadRow, me: string): MessageThread {
   // Original first, replies newest first.
@@ -216,7 +220,7 @@ export const orgHandlers = [
     return new HttpResponse(null, { status: 204 });
   }),
 
-  // ---- M1 (0.15.2100): features, search, attachments, edit/delete/forward, per-message read
+  // ---- M1 (0.15.8056): features, search, attachments, edit/delete/forward, per-message read
   http.get(`${B}/messages/features`, () => {
     const g = guard(); if (g) return g;
     return HttpResponse.json(msgFeaturesState());
@@ -302,7 +306,7 @@ export const orgHandlers = [
     return new HttpResponse(null, { status: 204 });
   }),
 
-  // ---- M2 (0.15.2110): channels
+  // ---- M2 (0.15.8057): channels
   http.get(`${B}/messages/channels/features`, () => {
     const g = guard(); if (g) return g;
     return HttpResponse.json(channelsFeaturesState());

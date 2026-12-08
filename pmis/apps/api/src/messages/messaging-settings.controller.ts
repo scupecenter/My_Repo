@@ -5,7 +5,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { etagHeader } from '../common/etag';
 import { MessagesService } from './messages.service';
 
-/** Settings > Messaging (M1, 2100): the open-messaging switch and every option of it. */
+/** Settings > Messaging (M1, 8056): the open-messaging switch and every option of it. */
 @Controller()
 export class MessagingSettingsController {
   constructor(private readonly messages: MessagesService) {}
