@@ -6,7 +6,7 @@ import { api } from '@/api/client';
 import { renderApp, signIn } from '@/test/utils';
 import { Warehouse } from './Warehouse';
 
-/** Warehouse lots (migration 3822): the receipt dialog carries lot and expiry per line while the option is on, and shows no lot fields while it is off. */
+/** Warehouse lots (migration 1510): the receipt dialog carries lot and expiry per line while the option is on, and shows no lot fields while it is off. */
 const show = () => renderApp(<Routes><Route path="/warehouse" element={<Warehouse />} /></Routes>, { route: '/warehouse' });
 const lotsOn = async () => {
   const cur = await api.get<{ version: number }>('/settings/warehouse-lots');

@@ -5,6 +5,7 @@ import { useRegionVendors, useStock, useWhItems } from '@/api/warehouse';
 import { useSites } from '@/api/sites';
 import { useCreateRma, useRmaSuppliers, fetchRmaPrefill, useReorderLimits, useRmaList, useSaveReorderLimit, useSaveReorderMax, useSetRmaStatus, type Rma } from '@/api/warehouseLogistics';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { StandardTable } from '@/components/StandardTable';
 import { useToast } from '@/components/Toast';
 import { hasGrant, isAdmin } from '@/lib/perm';
 
@@ -55,26 +56,16 @@ export function ReorderLimits() {
           </select>
         )}
       </div>
-      <div className="card overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead><tr className="border-b border-line bg-card2 text-mute">{['code', 'rl_level', 'rl_qty', 'rl_max', 'rl_available', 'rl_suggest'].map((c) => <th key={c} className="px-3 py-2 text-start font-semibold">{t(c === 'code' ? 'wh.code' : `wh.${c}`)}</th>)}<th /></tr></thead>
-          <tbody data-testid="wh-rl-list">
-            {rows.map((r) => (
-              <tr key={r.item_id} data-testid={`wh-rl-${r.item_code}`} className="border-b border-line">
-                <td className="px-3 py-2"><b className="mono">{r.item_code}</b> {r.item_name}</td>
-                <td className="px-3 py-2">{r.reorder_level.toLocaleString(i18n.language)}</td>
-                <td className="px-3 py-2">{r.reorder_qty?.toLocaleString(i18n.language) ?? '-'}</td>
-                <td className="px-3 py-2" data-testid={`wh-rl-max-${r.item_code}`}>{r.max_level != null ? r.max_level.toLocaleString(i18n.language) : '-'}</td>
-                <td className={`px-3 py-2 ${r.below_reorder ? 'text-lateInk' : ''}`}>{r.available.toLocaleString(i18n.language)}{r.below_reorder && <span className="chip ms-2 bg-waitBg font-normal text-waitInk" data-testid={`wh-rl-flag-${r.item_code}`}>{t('wh.rl_below')}</span>}</td>
-                <td className="px-3 py-2" data-testid={`wh-rl-suggest-${r.item_code}`}>{r.max_level != null && r.max_level > r.available ? (r.max_level - r.available).toLocaleString(i18n.language) : '-'}</td>
-                <td className="px-3 py-2 text-end">{admin && <button className="btn" data-testid={`wh-rl-edit-${r.item_code}`} onClick={() => open(r.item_id, r.item_code, r)}>{t('common.edit')}</button>}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {lim.isSuccess && !rows.length && <p className="p-6 text-center text-mute" data-testid="wh-rl-empty">{t('wh.rl_empty')}</p>}
-        {lim.isError && <p role="alert" className="p-6 text-center text-lateInk">{t('errors.generic')}</p>}
-      </div>
+      <StandardTable<(typeof rows)[number]> screen="warehouse-reorder" testid="wh-rl" rows={rows} rowId={(r) => r.item_id} rowTestId={(r) => `wh-rl-${r.item_code}`}
+        loading={lim.isLoading} error={lim.isError} onRetry={() => void lim.refetch()} empty={t('wh.rl_empty')} exportName="warehouse-reorder-limits" noun="items" cols={[
+        { id: 'code', label: t('wh.code'), w: 220, cell: (r) => <><b className="mono">{r.item_code}</b> {r.item_name}</>, text: (r) => `${r.item_code} ${r.item_name}` },
+        { id: 'level', label: t('wh.rl_level'), w: 110, cell: (r) => r.reorder_level.toLocaleString(i18n.language), text: (r) => r.reorder_level.toLocaleString(i18n.language) },
+        { id: 'qty', label: t('wh.rl_qty'), w: 110, cell: (r) => r.reorder_qty?.toLocaleString(i18n.language) ?? '-', text: (r) => r.reorder_qty?.toLocaleString(i18n.language) ?? '-' },
+        { id: 'max', label: t('wh.rl_max'), w: 110, cell: (r) => <span data-testid={`wh-rl-max-${r.item_code}`}>{r.max_level != null ? r.max_level.toLocaleString(i18n.language) : '-'}</span>, text: (r) => r.max_level != null ? r.max_level.toLocaleString(i18n.language) : '-' },
+        { id: 'available', label: t('wh.rl_available'), w: 140, multi: true, cell: (r) => <span className={r.below_reorder ? 'text-lateInk' : ''}>{r.available.toLocaleString(i18n.language)}{r.below_reorder && <span className="chip ms-2 bg-waitBg font-normal text-waitInk" data-testid={`wh-rl-flag-${r.item_code}`}>{t('wh.rl_below')}</span>}</span>, text: (r) => r.available.toLocaleString(i18n.language) },
+        { id: 'suggest', label: t('wh.rl_suggest'), w: 110, cell: (r) => <span data-testid={`wh-rl-suggest-${r.item_code}`}>{r.max_level != null && r.max_level > r.available ? (r.max_level - r.available).toLocaleString(i18n.language) : '-'}</span>, text: (r) => r.max_level != null && r.max_level > r.available ? String(r.max_level - r.available) : '-' },
+        { id: 'actions', label: '', w: 90, action: true, cell: (r) => <span className="block text-end">{admin && <button className="btn" data-testid={`wh-rl-edit-${r.item_code}`} onClick={() => open(r.item_id, r.item_code, r)}>{t('common.edit')}</button>}</span>, text: () => '' },
+      ]} />
       {dlg && (
         <FormDialog open onClose={() => setDlg(null)} testid="wh-rl-dialog" title={t('wh.rl_title', { item: dlg.label })} busy={save.isPending} error={err} disabled={bad} onSubmit={(r) => submit(r)}>
           <label className="block text-sm font-semibold">{t('wh.rl_level')}
@@ -149,22 +140,16 @@ export function SupplierReturns() {
         </select>
         {can && <button className="btn btn-primary ms-auto" data-testid="wh-rma-new" onClick={() => { setF({ item_id: '', qty: '', supplier: '', party: '', movement: '' }); setErr(null); setAdd(true); }}>{t('wh.rma_new')}</button>}
       </div>
-      <div className="card overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead><tr className="border-b border-line bg-card2 text-mute">{['rma_no', 'code', 'rma_qty', 'rma_supplier', 'status', 'rma_sent_on'].map((c) => <th key={c} className="px-3 py-2 text-start font-semibold">{t(c === 'code' ? 'wh.code' : c === 'status' ? 'wh.status' : `wh.${c}`)}</th>)}<th /></tr></thead>
-          <tbody data-testid="wh-rma-list">
-            {(list.data?.items ?? []).map((r) => (
-              <tr key={r.id} data-testid={`wh-rma-${r.rma_no}`} className="border-b border-line">
-                <td className="mono px-3 py-2 font-bold">{r.rma_no}</td><td className="px-3 py-2"><b className="mono">{r.item_code}</b> {r.item_name}</td>
-                <td className="px-3 py-2">{r.qty}</td><td className="px-3 py-2">{r.supplier}</td><td className="px-3 py-2">{t(`wh.rma_${r.status}`)}</td><td className="px-3 py-2">{r.sent_on}</td>
-                <td className="px-3 py-2 text-end">{can && (NEXT[r.status] ?? []).map((to) => <button key={to} className="btn ms-1" data-testid={`wh-rma-${r.rma_no}-${to}`} onClick={() => { setStep({ rma: r, to }); setErr(null); }}>{t(`wh.rma_to_${to}`)}</button>)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {list.isSuccess && !list.data?.items.length && <p className="p-6 text-center text-mute" data-testid="wh-rma-empty">{t('wh.rma_empty')}</p>}
-        {list.isError && <p role="alert" className="p-6 text-center text-lateInk">{t('errors.generic')}</p>}
-      </div>
+      <StandardTable<Rma> screen="warehouse-rma" testid="wh-rma" rows={list.data?.items ?? []} rowId={(r) => r.id} rowTestId={(r) => `wh-rma-${r.rma_no}`}
+        loading={list.isLoading} error={list.isError} onRetry={() => void list.refetch()} empty={t('wh.rma_empty')} exportName="warehouse-rma" noun="items" cols={[
+        { id: 'rma_no', label: t('wh.rma_no'), w: 120, cell: (r) => <span className="mono font-bold">{r.rma_no}</span>, text: (r) => r.rma_no },
+        { id: 'code', label: t('wh.code'), w: 220, cell: (r) => <><b className="mono">{r.item_code}</b> {r.item_name}</>, text: (r) => `${r.item_code} ${r.item_name}` },
+        { id: 'qty', label: t('wh.rma_qty'), w: 90, cell: (r) => r.qty, text: (r) => String(r.qty) },
+        { id: 'supplier', label: t('wh.rma_supplier'), w: 160, cell: (r) => r.supplier, text: (r) => r.supplier },
+        { id: 'status', label: t('wh.status'), w: 110, cell: (r) => t(`wh.rma_${r.status}`), text: (r) => t(`wh.rma_${r.status}`) },
+        { id: 'sent_on', label: t('wh.rma_sent_on'), w: 120, cell: (r) => r.sent_on, text: (r) => r.sent_on },
+        { id: 'actions', label: '', w: 200, action: true, cell: (r) => <span className="block text-end">{can && (NEXT[r.status] ?? []).map((to) => <button key={to} className="btn ms-1" data-testid={`wh-rma-${r.rma_no}-${to}`} onClick={() => { setStep({ rma: r, to }); setErr(null); }}>{t(`wh.rma_to_${to}`)}</button>)}</span>, text: () => '' },
+      ]} />
       {add && (
         <FormDialog open onClose={() => setAdd(false)} testid="wh-rma-dialog" title={t('wh.rma_new')} busy={create.isPending} error={err} disabled={!ok}
           onSubmit={(reason) => create.mutate({ item_id: f.item_id, qty: Number(f.qty), supplier: f.supplier.trim(), reason, ...(f.party ? { supplier_party_id: f.party } : {}), ...(f.movement ? { movement_id: f.movement } : {}) }, { onSuccess: () => { toast(t('wh.rma_saved'), 'ok'); setAdd(false); }, onError: (e) => setErr(errText(e, t)) })}>
