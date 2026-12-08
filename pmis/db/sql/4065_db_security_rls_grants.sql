@@ -21,9 +21,9 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON
   dash_user_templates, dashboard_share_links, data_reset_archives, entity_aliases, entity_column_locks, entity_locks, guest_accounts, home_view_pins, intake_staged, media_geo,
   outbound_deliveries, outbound_destinations, plan_freeze_rows, plan_freezes, record_edit_presence, register_header_aliases, register_links, register_table_links, site_weather,
   ui_assets, user_default_views, user_label_links, user_labels, user_record_templates, warehouse_item_suppliers, warehouse_reorder_limits, wh_rma, workflow_version_archive
-  FROM pmis_app;
+  FROM sham_app, pmis_app;
 
-REVOKE SELECT ON auth_passkey, auth_passkey_challenge, outbound_deliveries, outbound_destinations, ui_assets, workflow_version_archive, alert_rule_fires, alert_rule_runs FROM pmis_app;
+REVOKE SELECT ON auth_passkey, auth_passkey_challenge, outbound_deliveries, outbound_destinations, ui_assets, workflow_version_archive, alert_rule_fires, alert_rule_runs FROM sham_app, pmis_app;
 
 DO $$
 DECLARE t text;
