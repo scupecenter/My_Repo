@@ -73,7 +73,7 @@ export class PasswordResetService {
       return;
     }
     // L-3: the lookup and the mail queue run after the answer has gone, so the time of the answer is the same whether or not the account exists.
-    const job = this.deliver(identifier, token, ctx, masked, ip, requestId).catch(() => undefined).finally(() => this.pending.delete(job));
+    const job: Promise<void> = this.deliver(identifier, token, ctx, masked, ip, requestId).catch(() => undefined).finally(() => this.pending.delete(job));
     this.pending.add(job);
   }
 
