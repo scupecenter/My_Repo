@@ -33,6 +33,9 @@ WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND NOT c.relispartition 
     ('data_reset_request_files'),
     ('data_reset_requests'),
     ('deployments'),
+    ('inbound_keys'),
+    ('inbound_requests'),
+    ('inbound_sources'),
     ('job_runs'),
     ('log_chain_heads'),
     ('log_integrity_runs'),
@@ -178,6 +181,9 @@ FROM (VALUES
   ('external_team_specializations'),
   ('group_members'),
   ('groups'),
+  ('inbound_keys'),
+  ('inbound_requests'),
+  ('inbound_sources'),
   ('master_columns'),
   ('nav_item_catalogue'),
   ('system_log'),
@@ -258,6 +264,28 @@ WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND NOT c.relispartition
 -- @end
 
 -- @case RL-INV-08
+-- @title The inbound integration tables (no RLS: sources, keys and the request log) hold no grant at all for pmis_app, table or column level, every privilege: the absence of the grant is the protection, writes and reads only through the inbound_* / admin_inbound_* doors
+-- @category grants-rls
+-- @expect output none
+SELECT coalesce(string_agg(c.relname || ':' || p, ', ' ORDER BY c.relname, p), 'none')
+FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+CROSS JOIN (VALUES ('SELECT'), ('INSERT'), ('UPDATE'), ('DELETE'), ('TRUNCATE'), ('REFERENCES'), ('TRIGGER')) AS pr(p)
+WHERE n.nspname = 'public' AND c.relname IN ('inbound_sources', 'inbound_keys', 'inbound_requests')
+  AND (has_table_privilege('pmis_app', c.oid, p) OR (p IN ('SELECT', 'INSERT', 'UPDATE', 'REFERENCES') AND has_any_column_privilege('pmis_app', c.oid, p)));
+-- @end
+
+-- @case RL-INV-09
+-- @title The wiki tables hold no INSERT, UPDATE, DELETE or TRUNCATE for pmis_app (table or column level): writes only through the wiki_* doors; SELECT stays for the page list
+-- @category grants-rls
+-- @expect output none
+SELECT coalesce(string_agg(c.relname || ':' || p, ', ' ORDER BY c.relname, p), 'none')
+FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+CROSS JOIN (VALUES ('INSERT'), ('UPDATE'), ('DELETE'), ('TRUNCATE')) AS pr(p)
+WHERE n.nspname = 'public' AND c.relname IN ('wiki_pages', 'wiki_page_versions', 'wiki_page_sites')
+  AND (has_table_privilege('pmis_app', c.oid, p) OR (p IN ('INSERT', 'UPDATE') AND has_any_column_privilege('pmis_app', c.oid, p)));
+-- @end
+
+-- @case RL-INV-10
 -- @title pmis_app (the NOLOGIN alias whose rights sham_app inherits, 8853) holds no direct table-level INSERT, UPDATE or DELETE beyond the reviewed allowlist: a write granted to pmis_app flows to sham_app and must be narrowed in app_grants.sql for BOTH roles
 -- @category grants-rls
 -- @expect output none
@@ -268,8 +296,8 @@ WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND NOT c.relispartition
   AND c.relname NOT IN ('assignment_readiness', 'baseline_entries', 'baseline_versions', 'clusters', 'field_definitions', 'field_list_values', 'field_set_versions', 'meeting_actions', 'meetings', 'quality_inspections', 'regions', 'register_column_locks', 'register_record_locks', 'settings', 'task_field_sources', 'vehicle_reservations', 'workflow_streams', 'workflow_view_members', 'workflow_views');
 -- @end
 
--- @case RL-INV-09
--- @title pmis_app holds no direct TRUNCATE, REFERENCES or TRIGGER privilege on any table (same inheritance-bypass guard as RL-INV-08)
+-- @case RL-INV-11
+-- @title pmis_app holds no direct TRUNCATE, REFERENCES or TRIGGER privilege on any table (same inheritance-bypass guard as RL-INV-10)
 -- @category grants-rls
 -- @expect output none
 SELECT coalesce(string_agg(c.relname || ':' || p, ', ' ORDER BY c.relname, p), 'none')
