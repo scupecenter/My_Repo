@@ -46,4 +46,15 @@ describe('rf_design_calc (5134)', () => {
     expect((await calc(ab)).uplink_site).toBe('FAR-2');
     expect((await calc(ab)).los_result).toBeNull();
   });
+
+  it('the rf_design_calc door refuses a session with no signed-in actor', async () => {
+    const bare = await superDb();
+    try {
+      for (const call of ['rf_design_calc(ARRAY[gen_random_uuid()])']) {
+        await expect(bare.query(`SELECT ${call}`), call).rejects.toThrow(/no signed-in actor/);
+      }
+    } finally {
+      await bare.end();
+    }
+  });
 });
