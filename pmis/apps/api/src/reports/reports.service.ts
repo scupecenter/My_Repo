@@ -207,7 +207,7 @@ export class ReportsService {
     for (const uid of recipients) {
       await this.db.tx.$executeRaw`SAVEPOINT pmis_report_mail`;
       try {
-        const mailId = await this.mail.sendToUser(uid, { kind: 'report_ready', subject: `Workspace: report shared, ${nm}`, text: `${en}\n\n${ar}`, dedupKey: `report_ready:${id}:${uid}` });
+        const mailId = await this.mail.sendToUser(uid, { kind: 'report_ready', subject: `Sham PMIS: report shared, ${nm}`, text: `${en}\n\n${ar}`, dedupKey: `report_ready:${id}:${uid}` });
         await this.db.tx.$executeRaw`RELEASE SAVEPOINT pmis_report_mail`;
         await this.db.tx.$executeRaw(Prisma.sql`SELECT report_delivery_mark(${id}::uuid, ${uid}::uuid, ${mailId ? 'queued' : 'skipped'}::text, ${mailId}::text, ${mailId ? null : 'No valid address on file.'}::text)`);
       } catch (e) {
@@ -287,12 +287,12 @@ export class ReportsService {
     const when = run.as_of.slice(0, 16).replace('T', ' ');
     const co = flat(company).slice(0, 80);
     const en = file
-      ? `Workspace: a report for ${co}: "${nm}", as of ${when} UTC. The report is attached as a file.${note ? ` Note: ${flat(note)}` : ''}`
-      : `Workspace: a report for ${co} is ready: "${nm}", as of ${when} UTC.${note ? ` Note: ${flat(note)}` : ''} This mail is a notice only and holds no figures. Please ask your contact in the project team for the report.`;
+      ? `Sham PMIS: a report for ${co}: "${nm}", as of ${when} UTC. The report is attached as a file.${note ? ` Note: ${flat(note)}` : ''}`
+      : `Sham PMIS: a report for ${co} is ready: "${nm}", as of ${when} UTC.${note ? ` Note: ${flat(note)}` : ''} This mail is a notice only and holds no figures. Please ask your contact in the project team for the report.`;
     const ar = file
       ? `منصة إدارة تسليم مواقع الاتصالات: تقرير ${co}: "${nmAr}"، كما في ${when} بالتوقيت العالمي. التقرير مرفق كملف.${note ? ` ملاحظة: ${flat(note)}` : ''}`
       : `منصة إدارة تسليم مواقع الاتصالات: تقرير ${co} جاهز: "${nmAr}"، كما في ${when} بالتوقيت العالمي.${note ? ` ملاحظة: ${flat(note)}` : ''} هذه الرسالة إشعار فقط ولا تتضمن أي أرقام. يرجى طلب التقرير من جهة الاتصال في فريق المشروع.`;
-    return { subject: `Workspace: report notice, ${nm}`, text: `${en}\n\n${ar}` };
+    return { subject: `Sham PMIS: report notice, ${nm}`, text: `${en}\n\n${ar}` };
   }
 
   /** The common start of a preview and a send: the right, the switch and the contacts are checked before anything is run. */
