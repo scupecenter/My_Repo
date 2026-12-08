@@ -1,5 +1,7 @@
 {
   "aiset": {
+    "retention": "Keep the audit for (days)",
+    "retention_tip": "The daily sweep deletes audit rows older than this (7 to 3650 days).",
     "title": "AI",
     "note": "One connection to a model, off by default: no read and no write until the admin chooses a mode. The model answers with drafts a person reads first; it never changes or approves anything by itself.",
     "blocked": "The AI settings are for a System Admin or a delegate with the AI edit right for all regions.",
