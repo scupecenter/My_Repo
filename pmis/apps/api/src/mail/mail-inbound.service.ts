@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
-import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
@@ -15,6 +15,8 @@ import { RegistersService } from '../registers/registers.service';
 const MAX_FILES = 10;
 const MAX_EACH_BYTES = 10 * 1024 * 1024;
 const MAX_TOTAL_BYTES = 25 * 1024 * 1024;
+const EMAIL_RE = /^[^\s<>@]+@[^\s<>@]+$/;
+
 /**
  * Strips HTML tags in linear time. The /<[^>]*>/g form is quadratic on runs of '<' with no '>' (CodeQL ReDoS):
  * each '<' rescans the rest of the string. A '<' with no closing '>' stays in the text, exactly as the regex leaves it.
@@ -39,10 +41,6 @@ function stripTags(html: string): string {
   }
   return out;
 }
-
-/** Only the SHA-256 of the token is stored (the token is random, 192 bits, so a bare hash is enough); the token itself is shown once. */
-function tokenHash(token: string): string { return createHash('sha256').update(token, 'utf8').digest('hex'); }
-const EMAIL_RE = /^[^\s<>@]+@[^\s<>@]+$/;
 
 const saveSchema = z.object({
   id: z.string().uuid().optional(),
@@ -108,10 +106,13 @@ export class MailInboundService {
     if (b.allowed_senders) for (const s of b.allowed_senders) if (!EMAIL_RE.test(s)) throw problems.validation([{ path: '/allowed_senders', code: 'invalid', message: 'A valid email address.' }]);
     const creating = !id && !b.id;
     const token = creating || b.rotate ? randomBytes(24).toString('base64url') : null;
-    const aid = (id ?? b.id ?? randomUUID()) as string;
-    const hash = token ? tokenHash(token) : null;
+    const aid = id ?? b.id;
+    // D4 (the #838 inbound-email decision): only the SHA-256 of the token is stored, never the token itself.
+    const hash = token ? createHash('sha256').update(token, 'utf8').digest('hex') : null;
     const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT mail_inbound_address_save(${JSON.stringify({
-      id: aid, register_key: b.register_key, local_part: b.local_part, title_column: b.title_column, body_column: b.body_column,
+      // A create omits the id (the database generates it); sending a fresh id would read as an edit of a missing row.
+      ...(!creating ? { id: aid } : {}),
+      register_key: b.register_key, local_part: b.local_part, title_column: b.title_column, body_column: b.body_column,
       ...(b.site_id !== undefined ? { site_id: b.site_id } : {}),
       ...(b.allowed_senders !== undefined ? { allowed_senders: b.allowed_senders } : {}),
       ...(hash ? { token_hash: hash } : {}),
@@ -152,6 +153,7 @@ export class MailInboundService {
     const b = parse(receiveSchema, raw);
     if (!EMAIL_RE.test(b.from)) throw problems.validation([{ path: '/from', code: 'invalid', message: 'A valid sender address.' }]);
     const messageId = b.message_id ?? `generated-${randomBytes(12).toString('hex')}`;
+    // The claim commits immediately, so a retried Message-ID is a duplicate even when the first attempt failed.
     const claimed = await this.db.tx.$queryRaw<{ j: { id: string; duplicate: boolean; status: string } }[]>(
       Prisma.sql`SELECT mail_inbound_claim(${addr.id}::uuid, ${messageId}::text, ${b.from}::text, ${b.subject ?? ''}::text) AS j`);
     const claim = claimed[0]!.j;
@@ -192,7 +194,7 @@ export class MailInboundService {
     if (!token) return false;
     try {
       const expect = Buffer.from(addr.token_hash, 'hex');
-      const got = Buffer.from(tokenHash(token), 'hex');
+      const got = createHash('sha256').update(token, 'utf8').digest();
       return expect.length === got.length && timingSafeEqual(expect, got);
     } catch {
       return false;
@@ -219,7 +221,8 @@ export class MailInboundService {
       const sha256 = createHash('sha256').update(buf).digest('hex');
       const key = newObjectKey('docs');
       await this.storage.store.put(key, buf);
-      await this.db.tx.$queryRaw(Prisma.sql`SELECT mail_inbound_attachment_add(${messageId}::uuid, ${f.filename}::text, ${sn.mime}::text, ${buf.length}::bigint, ${sha256}::text, ${key}::text)`);
+      // $executeRaw: the function returns a value the caller discards, and a bare SELECT would make Prisma deserialize the result column.
+      await this.db.tx.$executeRaw(Prisma.sql`SELECT mail_inbound_attachment_add(${messageId}::uuid, ${f.filename}::text, ${sn.mime}::text, ${buf.length}::bigint, ${sha256}::text, ${key}::text)`);
     }
     return files.length;
   }
@@ -241,6 +244,7 @@ export class MailInboundService {
   }
 
   private async mark(id: string, status: 'created' | 'failed' | 'rejected' | 'duplicate', recordId: string | null, error: string | null): Promise<void> {
-    await this.db.tx.$queryRaw(Prisma.sql`SELECT mail_inbound_mark(${id}::uuid, ${status}::text, ${recordId}::uuid, ${error}::text)`);
+    // $executeRaw, not $queryRaw: mail_inbound_mark RETURNS void, and Prisma cannot deserialize a void column.
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT mail_inbound_mark(${id}::uuid, ${status}::text, ${recordId}::uuid, ${error}::text)`);
   }
 }
