@@ -268,7 +268,7 @@ describe('GET /matrix', () => {
     try {
       await scratch.connect();
       const dir = join(__dirname, '..', 'prisma', 'migrations');
-      const names = readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory() && /^0/.test(d.name)).map((d) => d.name).sort();
+      const names = readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory() && /^[0-9]/.test(d.name)).map((d) => d.name).sort();
       expect(names).toContain('4159_matrix_holders_r_g16');
       for (const n of names.filter((x) => x < '4159')) await scratch.query(readFileSync(join(dir, n, 'migration.sql'), 'utf8'));
 
