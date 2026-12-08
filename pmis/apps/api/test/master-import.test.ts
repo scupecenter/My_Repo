@@ -13,7 +13,7 @@ import { taskRow } from './tpl-stream-helpers';
 import { Site, actor, makeSite, makeTask, plainAdmin } from './wf-helpers';
 
 /**
- * Migration 0060 (work package P3): the admin-only legacy import of the real Master (Q1), the comparison report of the parallel run (Q211), the role and
+ * Migration 0060 (work package P3): the admin-only legacy import of the real Master (Q1), the comparison report (Q211), the role and
  * region aliases (Q8, Q10) and the Issue Log projection of GA:GE (Q11). The Master files are built in the test, with the three header rows of the real Master.
  * Region 3 (WM): no other suite sets matrix cells there, so a System Admin is the entry holder of last resort (no holder) and no other L1 exists.
  */
@@ -107,7 +107,7 @@ async function fixture(): Promise<Fixture> {
 }
 
 describe('legacy Master import: identification, preview and the comparison report (Q1, Q211)', () => {
-  it('identifies the file by its sheets and headers, compares every cell with GSDN Workspace, writes nothing, keeps the original and logs the use', async () => {
+  it('identifies the file by its sheets and headers, compares every cell with Sham PMIS, writes nothing, keeps the original and logs the use', async () => {
     const admin = await plainAdmin(app, db);
     const f = await fixture();
     const buf = await masterFile([
@@ -141,7 +141,7 @@ describe('legacy Master import: identification, preview and the comparison repor
     expect((await diffsOf(admin.api, run.id, '&kind=exception')).every((x) => x.kind === 'exception')).toBe(true);
     expect((await diffsOf(admin.api, run.id, `&site_code=${f.other.code}`)).every((x) => x.site_code === f.other.code)).toBe(true);
 
-    // nothing changed in GSDN Workspace
+    // nothing changed in Sham PMIS
     expect(await taskRow(db, f.b4)).toMatchObject({ state: 'open', actual_date: null });
     // the use is audited and in the System Log; the original is kept as uploaded
     const au = await q<{ after: Record<string, any> }>(db, `SELECT after FROM audit_log WHERE action = 'master_import.preview' AND entity_id = $1`, [run.id]);
@@ -204,7 +204,7 @@ describe('legacy Master import: identification, preview and the comparison repor
     expect(done).toMatchObject({ status: 'done' });
     const dl = await getBinary(admin.api, `/exports/master/${start.body.id}/download`);
     expect(dl.status).toBe(200);
-    expect(dl.headers['content-disposition']).toMatch(/GSDN_Site_Master_\d{8}\.xlsx/);
+    expect(dl.headers['content-disposition']).toMatch(/PMIS_Site_Master_\d{8}\.xlsx/);
     const res = await uploadMaster(admin.api, dl.buffer);
     expect(res.status).toBe(201);
     expect(res.body.structure).toMatchObject({ identified: true, columns_found: 187, missing: [], moved: [] });
@@ -273,7 +273,7 @@ describe('legacy Master import: refusals', () => {
     const deleg = await actor(app, db, { grants: [...G('templates', 'view', 'administer')], regions: null, modules: null });
     expect((await deleg.api.call('get', '/master-import/runs')).status).toBe(200);
 
-    const macro = await uploadMaster(admin.api, good, 'GSDN_Site_Master.xlsm');
+    const macro = await uploadMaster(admin.api, good, 'PMIS_Site_Master.xlsm');
     expect(macro.status).toBe(422);
     expect(macro.body).toMatchObject({ code: 'template_rejected', reason: 'macros_not_allowed' });
     const none = await uploadMaster(admin.api, await masterFile([], { noMaster: true }));
