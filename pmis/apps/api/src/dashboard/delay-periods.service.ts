@@ -10,7 +10,7 @@ import { DbService } from '../db/db.service';
 import { limit as opsLimit } from '../ops/ops-limits';
 
 type Json = Record<string, unknown>;
-export const DELAY_PARTIES = ['gecol', 'hlc', 'client', 'contractor', 'external', 'aljeel'] as const;
+export const DELAY_PARTIES = ['gecol', 'hlc', 'client', 'contractor', 'external', 'sham'] as const;
 const day = z.string().refine(isCalendarDate, 'Use YYYY-MM-DD.');
 const reason = z.string().trim().min(3).max(1000);
 const addSchema = z.object({
