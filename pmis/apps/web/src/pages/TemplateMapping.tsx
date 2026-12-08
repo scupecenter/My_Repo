@@ -141,11 +141,12 @@ function AliasesTab({ kind }: { kind: Exclude<Tab, 'fields' | 'review'> }) {
   const toast = useToast();
   const list = useImportAliases(kind);
   const save = useSaveAlias();
-  const [v, setV] = useState({ alias: '', label: '', target: '', status: 'unmapped', reason: '' });
+  const [v, setV] = useState({ alias: '', label: '', target: '', status: 'unmapped', reason: '', active: true });
   const [errs, setErrs] = useState<string[]>([]);
-  const pick = (a: ImportAlias) => setV({ alias: a.alias, label: a.label, target: a.target ?? '', status: a.status === 'mapped' ? 'unmapped' : a.status, reason: '' });
-  const send = () => save.mutate({ kind, alias: v.alias, label: v.label || v.alias, target: v.target || null, is_active: true, ...(kind === 'role' && !v.target ? { status: v.status as 'ambiguous' | 'unmapped' } : {}), reason: v.reason }, {
-    onSuccess: () => { toast(t('tmap.saved')); setErrs([]); setV({ alias: '', label: '', target: '', status: 'unmapped', reason: '' }); },
+  const pick = (a: ImportAlias) => setV({ alias: a.alias, label: a.label, target: a.target ?? '', status: a.status === 'mapped' ? 'unmapped' : a.status, reason: '', active: a.is_active });
+  const pickValue = (a: ImportAlias) => ({ alias: a.alias, label: a.label, target: a.target ?? '', status: a.status === 'mapped' ? 'unmapped' : a.status, reason: '', active: a.is_active });
+  const send = () => save.mutate({ kind, alias: v.alias, label: v.label || v.alias, target: v.target || null, is_active: v.active, ...(kind === 'role' && !v.target ? { status: v.status as 'ambiguous' | 'unmapped' } : {}), reason: v.reason }, {
+    onSuccess: () => { toast(t('tmap.saved')); setErrs([]); setV({ alias: '', label: '', target: '', status: 'unmapped', reason: '', active: true }); },
     onError: (e) => setErrs(fieldErrors(e).length ? fieldErrors(e) : [registerErrorMessage(t, e)]),
   });
   const acols: StdCol<ImportAlias>[] = [
@@ -153,7 +154,7 @@ function AliasesTab({ kind }: { kind: Exclude<Tab, 'fields' | 'review'> }) {
     { id: 'target', label: t('tmap.acol_target'), w: 220, cell: (a) => (a.target_name ?? '—'), text: (a) => (a.target_name ?? '') },
     { id: 'status', label: t('tmap.acol_status'), w: 130, cell: (a) => <span className={`chip ${a.status === 'mapped' ? 'bg-doneBg text-doneInk' : 'bg-lateBg text-lateInk'}`}>{t(`tmap.status_${a.status}`)}</span>, text: (a) => t(`tmap.status_${a.status}`) },
     { id: 'note', label: t('tmap.acol_note'), w: 240, cell: (a) => <span className="text-mute">{a.note ?? ''}</span>, text: (a) => (a.note ?? '') },
-    { id: 'actions', label: '', w: 90, action: true, text: () => '', cell: (a) => (list.data?.can_edit && <button className="btn px-2 py-1 text-xs" data-testid={`tmap-alias-edit-${a.alias}`} onClick={() => pick(a)}>{t('common.edit')}</button>) },
+    { id: 'actions', label: '', w: 90, action: true, text: () => '', cell: (a) => (list.data?.can_edit && <><button className="btn px-2 py-1 text-xs" data-testid={`tmap-alias-edit-${a.alias}`} onClick={() => pick(a)}>{t('common.edit')}</button><button className="btn ms-1 px-2 py-1 text-xs" data-testid={`tmap-alias-toggle-${a.alias}`} onClick={() => setV({ ...pickValue(a), active: !a.is_active })}>{a.is_active ? t('tmap.unlink') : t('tmap.relink')}</button></>) },
   ];
   if (list.isLoading) return <LoadingSkeleton />;
   if (!list.data) return <ErrorState onRetry={() => void list.refetch()} />;
@@ -161,7 +162,7 @@ function AliasesTab({ kind }: { kind: Exclude<Tab, 'fields' | 'review'> }) {
     <section className="space-y-3">
       <p className="text-sm text-mute">{t(`tmap.${kind}_hint`)}</p>
       <StandardTable<ImportAlias> screen={`tmap-aliases-${kind}`} testid={`tmap-aliases-${kind}`} cols={acols} rows={list.data.items}
-        rowId={(a) => a.alias} rowTestId={(a) => `tmap-alias-${a.alias}`} rowAttrs={(a) => ({ 'data-status': a.status })}
+        rowId={(a) => a.alias} rowTestId={(a) => `tmap-alias-${a.alias}`} rowAttrs={(a) => ({ 'data-status': a.status })} rowClass={(a) => (a.is_active ? undefined : 'text-mute line-through')}
         empty={t('tmap.no_aliases')} exportName={`tmap-aliases-${kind}`} noun="items" />
       {list.data.can_edit && (
         <form className="card grid gap-2 p-3 sm:grid-cols-2" data-testid={`tmap-alias-form-${kind}`} onSubmit={(e) => { e.preventDefault(); send(); }}>
@@ -176,6 +177,7 @@ function AliasesTab({ kind }: { kind: Exclude<Tab, 'fields' | 'review'> }) {
           )}
           <label className="text-sm sm:col-span-2">{t('mi.reason')}<input className="input mt-1 w-full" data-testid="alias-reason" value={v.reason} onChange={(e) => setV({ ...v, reason: e.target.value })} /></label>
           {errs.length > 0 && <ul role="alert" className="list-disc ps-5 text-sm text-lateInk sm:col-span-2" data-testid="alias-errors">{errs.map((x) => <li key={x}>{x}</li>)}</ul>}
+          {!v.active && <p className="text-sm text-lateInk sm:col-span-2" data-testid="alias-unlink-note">{t('tmap.unlink_note')}</p>}
           <div className="sm:col-span-2 flex justify-end"><button type="submit" className="btn btn-primary" data-testid="alias-save" disabled={!v.alias.trim() || v.reason.trim().length < 3 || save.isPending}>{t('common.save')}</button></div>
         </form>
       )}
