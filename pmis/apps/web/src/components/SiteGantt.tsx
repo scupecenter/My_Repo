@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { components } from '@/api/schema';
-import { buildGantt, pos, whatIf } from '@/lib/gantt';
+import { buildGantt, CPM_DEFAULTS, type CpmSettings, pos, stageFloats, whatIf } from '@/lib/gantt';
 import { SiteNetwork } from './SiteNetwork';
 
 type SiteDetail = components['schemas']['SiteDetail'];
@@ -16,6 +16,11 @@ export function SiteGantt({ site, today, showDeps = true, showGhost = true, show
   const [view, setView] = useState<'timeline' | 'network'>('timeline'); // C-092: the layout choice of the card
   const pipeline = planId && saved ? site.pipeline?.map((n) => ({ ...n, baseline_date: saved[n.code] ?? null })) : site.pipeline;
   const m = buildGantt(pipeline, today ?? new Date().toISOString().slice(0, 10));
+export function SiteGantt({ site, today, cpm }: { site: SiteDetail; today?: string; cpm?: Partial<CpmSettings> }) {
+  const { t, i18n } = useTranslation();
+  const [view, setView] = useState<'timeline' | 'network'>('timeline'); // C-092: the layout choice of the card
+  const cpmCfg = { ...CPM_DEFAULTS, ...cpm };
+  const m = buildGantt(site.pipeline, today ?? new Date().toISOString().slice(0, 10));
   const [wiCode, setWiCode] = useState('');
   const [wiDays, setWiDays] = useState(0);
   if (!m) return null;
@@ -31,6 +36,10 @@ export function SiteGantt({ site, today, showDeps = true, showGhost = true, show
   const depOf = (code: string) => (showDeps ? m.deps.find((d) => d.to === code) : undefined);
   const crit = m.critical;
   const isCrit = (code: string) => showCritical && crit.codes.includes(code);
+  const fl = stageFloats(m, cpmCfg);
+  const nearCount = fl ? Object.values(fl).filter((f) => f.state === 'near').length : 0;
+  const lateCount = fl ? Object.values(fl).filter((f) => f.totalFloat < 0).length : 0;
+  const isCrit = (code: string) => crit.codes.includes(code);
   const iso = (d: number) => new Date(d * 86_400_000).toISOString().slice(0, 10);
   const driverRow = crit.driver ? m.rows.find((r) => r.code === crit.driver) : null;
   return (
@@ -66,6 +75,14 @@ export function SiteGantt({ site, today, showDeps = true, showGhost = true, show
         </p>
       )}
 
+      {fl && cpmCfg.show_float && (
+        <p className="mb-2 rounded border border-line bg-card2 px-2 py-1 text-xs" data-testid="gantt-cpm-summary" title={t('gantt.cpm_tip')}>
+          <span className="font-semibold">{t('gantt.cpm')}</span>{' '}
+          {t('gantt.cpm_summary', { critical: Object.values(fl).filter((f) => f.state === 'critical').length, near: nearCount, days: cpmCfg.near_days })}
+          {lateCount > 0 && <span className="ms-1 text-late" data-testid="gantt-cpm-negative">{t('gantt.cpm_negative', { count: lateCount })}</span>}
+        </p>
+      )}
+
       <div className="mb-2 flex flex-wrap items-end gap-2 rounded border border-dashed border-line p-2 text-xs" data-testid="gantt-whatif" title={t('gantt.whatif_tip')}>
         <span className="font-semibold">{t('gantt.whatif')}</span>
         <label>{t('gantt.whatif_stage')}
@@ -97,6 +114,9 @@ export function SiteGantt({ site, today, showDeps = true, showGhost = true, show
             return (
               <li key={r.code} data-ctx data-ctx-value={nm(r.node)} className="flex items-center gap-2 text-sm" data-testid={`gantt-row-${r.code}`} data-critical={isCrit(r.code) ? 'true' : 'false'}>
                 <span className={`w-40 shrink-0 truncate ${isCrit(r.code) ? 'border-s-2 border-late ps-1 font-semibold' : ''}`} title={isCrit(r.code) ? t('gantt.critical_row') : undefined}>{nm(r.node)}</span>
+                {fl && cpmCfg.show_float && fl[r.code] && (
+                  <span className={`w-16 shrink-0 text-end text-xs ${fl[r.code]!.state === 'critical' ? 'font-semibold text-late' : fl[r.code]!.state === 'near' ? 'text-waitInk' : 'text-mute'}`} data-testid={`gantt-float-${r.code}`} data-float-state={fl[r.code]!.state} title={t('gantt.cpm_float_tip')}>{t('gantt.cpm_float', { days: fl[r.code]!.totalFloat })}</span>
+                )}
                 <span className="relative h-5 flex-1 rounded bg-card2" dir="ltr">
                   {dep && (
                     <span
