@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## What the PR changes
 - Title: feat(settings): warehouse list caps as the setting warehouse.limits (0.15.2774)
 - Base branch: `feat/wh-list-truncated`
-- Migration: 4912_warehouse_limits 
+- Migration: 9442_warehouse_limits 
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 
