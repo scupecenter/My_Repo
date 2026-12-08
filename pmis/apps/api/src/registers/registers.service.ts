@@ -553,9 +553,10 @@ export class RegistersService {
     const latest = Prisma.sql`NOT EXISTS (SELECT 1 FROM register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no)`;
     const open = Prisma.sql`r.state IN ('entry', 'in_review', 'in_approval')`;
     // a user field stores the user id (multi_user: an array of them) as the data value
-    const assigned = Prisma.sql`(r.ball_in_court_user_id = ${me}::uuid OR EXISTS (SELECT 1 FROM jsonb_each(r.data) kv WHERE kv.value = to_jsonb(${me}::text) OR (jsonb_typeof(kv.value) = 'array' AND kv.value ? ${me}::text)))`;
-    const awaiting = Prisma.sql`(r.state IN ('in_review', 'in_approval') AND (SELECT w.acted_by FROM register_steps w WHERE w.record_id = r.id AND w.action::text = 'submit' ORDER BY w.created_at DESC LIMIT 1) = ${me}::uuid)`;
-    const created = Prisma.sql`r.created_by = ${me}::uuid`;
+    // every predicate is never NULL: `NOT <NULL>` would drop the row from the other buckets (a record with no pin has a NULL pin comparison)
+    const assigned = Prisma.sql`(coalesce(r.ball_in_court_user_id = ${me}::uuid, false) OR EXISTS (SELECT 1 FROM jsonb_each(r.data) kv WHERE kv.value = to_jsonb(${me}::text) OR (jsonb_typeof(kv.value) = 'array' AND kv.value ? ${me}::text)))`;
+    const awaiting = Prisma.sql`(r.state IN ('in_review', 'in_approval') AND coalesce((SELECT w.acted_by FROM register_steps w WHERE w.record_id = r.id AND w.action::text = 'submit' ORDER BY w.created_at DESC LIMIT 1) = ${me}::uuid, false))`;
+    const created = Prisma.sql`coalesce(r.created_by = ${me}::uuid, false)`;
     const bucketOf = (b: string): Prisma.Sql => b === 'assigned' ? assigned : b === 'awaiting' ? Prisma.sql`${awaiting} AND NOT ${assigned}` : Prisma.sql`${created} AND NOT ${assigned} AND NOT ${awaiting}`;
     const base = [scope, latest, open];
     const wanted = bucket === undefined ? Prisma.sql`(${assigned} OR ${awaiting})` : bucketOf(bucket);
