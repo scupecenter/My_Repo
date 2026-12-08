@@ -149,6 +149,7 @@ END $$;
 CREATE OR REPLACE FUNCTION mail_inbound_set_auth(p_id uuid, p_spf text, p_dkim text) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
+  -- grant-gate: reached only after the token-checked mail_inbound_lookup flow of the public receive door (no signed-in caller exists there); the body below limits it to its own pending row, and ids are unguessable uuids.
   UPDATE public.mail_inbound_messages SET spf = left(lower(btrim(p_spf)), 20), dkim = left(lower(btrim(p_dkim)), 20) WHERE id = p_id AND status = 'received';
   IF NOT FOUND THEN RAISE EXCEPTION 'mail inbound message is not pending' USING ERRCODE = 'check_violation'; END IF;
 END $$;
@@ -158,7 +159,8 @@ CREATE OR REPLACE FUNCTION mail_inbound_draft_add(p_message_id uuid, p_body text
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE did uuid; aid uuid;
 BEGIN
-  SELECT address_id INTO aid FROM public.mail_inbound_messages WHERE id = p_message_id;
+  -- grant-gate: reached only after the token-checked mail_inbound_lookup flow of the public receive door (no signed-in caller exists there); the body below limits it to its own pending row, and ids are unguessable uuids.
+  SELECT address_id INTO aid FROM public.mail_inbound_messages WHERE id = p_message_id AND status = 'received';
   IF aid IS NULL THEN RAISE EXCEPTION 'unknown inbound mail' USING ERRCODE = 'check_violation'; END IF;
   INSERT INTO public.mail_inbound_drafts (message_row_id, address_id, body) VALUES (p_message_id, aid, left(coalesce(p_body, ''), 20000)) RETURNING id INTO did;
   UPDATE public.mail_inbound_messages SET status = 'draft', error = NULL WHERE id = p_message_id;
