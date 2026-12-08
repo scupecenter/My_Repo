@@ -222,7 +222,7 @@ The pending list (fixed):
 |---|---|---|
 | 1 | Mobile app | later phase. Design note: a site engineer sees only the tasks assigned to them; the in-app camera stamps every photo, visibly and in metadata, with site ID, name, address, registered coordinates, device GPS, date/time, engineer, and task; a geofence check flags a photo taken too far from the site (configurable, the same check the snag photos already use); capture works offline and syncs later with the original timestamp. |
 | 2 | Multi-project support | later phase |
-| 3 | Final security review (ASVS level 3) | end of the build |
+| 3 | Final security review (ASVS level 3) | end of the build. Done so far: static reviews of main and the open pull requests (2026-12-06 to 2026-12-08) and the database grant gate in CI (`tools/checks/check-db-grants.mjs`, known findings in `tools/checks/db-grants-baseline.txt`). Still to come after the merges: the dynamic scan and the penetration test (rows 4 and 8). |
 | 4 | Final test round (full suites and the dynamic security scan) | end of the build |
 | 5 | Repository cleanup and standardization | end of the build |
 | 6 | Repository documents refresh | end of the build |
