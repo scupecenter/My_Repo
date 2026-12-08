@@ -354,6 +354,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | Table | Decision | Reason |
 |---|---|---|
 | workflow_definitions | KEEP | Workflow versions. |
+| field_form_submissions | KEEP | Forms filled in Field mode (1496), one row per client_id; kept in the keep list of data_reset_plan() by migration 1496. |
 | workflow_streams | KEEP | Streams of a version. |
 | workflow_views | KEEP | Stream views. |
 | workflow_view_members | KEEP | Stream view members. |
@@ -368,6 +369,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | sla_rule_set_items | KEEP | SLA rule set items. |
 | alert_rules | KEEP | If/then alert rules (configuration, 0342). |
 | automation_rules | KEEP | Automation rules of the rule builder (configuration, 1170). |
+| user_alert_rules | KEEP | Personal idle-record alert rules of Profile > Notifications (user configuration, 0838). |
 | register_link_fills | KEEP | Link fill rules (0772): which field of an approved record fills the empty field of the record it links to. Configuration, seeded empty. |
 | job_registry | KEEP | The named ticks of the scheduler loop (1097): configuration, a tick is switched off and never deleted. |
 | link_triggers | KEEP | Cross-module link triggers (0629): configuration, one row per link field and rule. |
@@ -484,6 +486,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | user_alert_rules | KEEP | Personal alert rules (0838): a personal preference, kept on a reset like the personal notification choices. |
 | user_alert_rule_fires | KEEP | Fires of the personal alert rules (0838): a log, kept on a reset. |
 | automation_rule_log | KEEP | What an automation rule did, or would do in a dry run (journal, 1170). |
+| user_alert_rule_fires | KEEP | The one notice per record per day each personal rule wrote (fire log, 0838). |
 | deployments | KEEP | Deployment log. |
 | mail_outbox | KEEP | Outgoing mail log with its own retention purge; see Open. |
 | status_transitions | KEEP | Approved state transitions (append-only by design, derived from step ledgers); see Open. |
@@ -533,6 +536,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | admin_overrides | Admin overrides of sites and tasks. |
 | site_gate_state | Gate state per site. |
 | site_gate_events | Gate events per site. |
+| gate_passed_events | Stored gate_passed emit events, one per site, gate and gate date (migration 8108); rederived from the gates after a reset. |
 | site_scope_exceptions | Scope exceptions per site. |
 | site_snapshots | Weekly site snapshots (KPI). |
 | site_workflow_migrations | Site moves between workflow versions. |
