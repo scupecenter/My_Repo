@@ -96,6 +96,16 @@ describe('site merge', () => {
     expect((await db.query('SELECT count(*)::int AS n FROM task_instances WHERE id = ANY($1::uuid[])', [[kA, dA, kB, dB, dC, kD, dD]])).rows[0].n).toBe(7);
   });
 
+  it('the merge needs step-up (9342)', async () => {
+    const fresh = await plainAdmin(app, db, false); // signed in, no step-up
+    const keep = await makeSite(db, R, { prefix: 'SUK' });
+    const dup = await makeSite(db, R, { prefix: 'SUD' });
+    const res = await fresh.api.call('post', '/settings/site-merge', { keep: keep.id, duplicate: dup.id, reason: 'step-up first' });
+    expect(res.status).toBe(401);
+    expect(res.body.code).toBe('step_up_required');
+    await fresh.api.stepUp(fresh.user.password);
+    expect((await fresh.api.call('post', '/settings/site-merge', { keep: keep.id, duplicate: dup.id, reason: 'step-up first' })).status).toBe(200);
+  });
 
   it('moves warehouse movements and weather too, and lists history stays (9115, Report2 R1)', async () => {
     const keep = await makeSite(db, R, { prefix: 'SMK' });
