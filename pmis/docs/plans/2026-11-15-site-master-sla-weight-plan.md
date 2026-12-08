@@ -1,5 +1,7 @@
 # Site Master restructure, SLA and weight in the workflow editor, dropdown lists (F14 to F18)
 
+Status (checked against main 2026-12-04): mostly not in the code, 0 of 1 identifiers and paths it names exist in the code. Treat as superseded or not built until checked.
+
 Owner request of 2026-11-15, based on the Master workbook (sheet Master: 187 columns, 3 header rows, frozen at column Z, SUBTOTAL row 4, 26 list validations, 24 conditional-format rules).
 Missing data in the workbook does not block work; it will be filled later.
 
@@ -36,7 +38,7 @@ Column ranges are the default mapping; admins can move a column between menus (c
 
 The grid matches the Master sheet look: phase band row, group row, field row, Phase Gate columns highlighted, frozen identity columns (# to Site Name by default, user can change), a totals row of visible rows (count, sum for numbers), conditional colours.
 
-This replaces the Site Master navigation of 2026-11-05 in `CLAUDE.md`; F15 updates that rule and adds a decision entry to `CHANGELOG.md`.
+This replaces the Site Master navigation of 2026-11-05 in `owner-answers-2026-11-04.md`; F15 updates that rule and adds a decision entry to `CHANGELOG.md`.
 
 CHANGELOG 146, contract 0.15.21, migration 0101 (section metadata).
 
