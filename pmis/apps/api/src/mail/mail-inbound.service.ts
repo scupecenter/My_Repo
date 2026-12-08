@@ -164,6 +164,11 @@ export class MailInboundService {
       return await this.db.client.$transaction(async (tx) => {
         await applyContext(tx, { userId: addr.owner_id, via: 'api', ip: null, userAgent: null, requestId: null });
         return this.db.runIn(tx, async () => {
+          // The record is made as the address owner: the owner must still be an active person now, not only when the address was made.
+          if (!(await this.ownerActive(addr.owner_id))) {
+            await this.mark(mid, 'rejected', null, 'The owner of this address is not an active user.');
+            return { status: 'rejected', message_id: messageId, record_id: null, attachments: 0 };
+          }
           if (!(await this.senderAllowed(addr, b.from))) {
             await this.mark(mid, 'rejected', null, `Sender ${b.from} is not allowed for this address.`);
             return { status: 'rejected', message_id: messageId, record_id: null, attachments: 0 };
@@ -197,6 +202,11 @@ export class MailInboundService {
     } catch {
       return false;
     }
+  }
+
+  private async ownerActive(ownerId: string): Promise<boolean> {
+    const r = await this.db.tx.$queryRaw<{ ok: boolean }[]>(Prisma.sql`SELECT EXISTS (SELECT 1 FROM public.users WHERE id = ${ownerId}::uuid AND status = 'active' AND deleted_at IS NULL) AS ok`);
+    return r[0]?.ok === true;
   }
 
   /** An allow-list, when set, is the whole rule; without one, only the address of an active user of the system may file records. */
