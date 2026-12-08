@@ -120,11 +120,16 @@ BEGIN
 END $$;
 
 CREATE OR REPLACE FUNCTION public.saml_idps_public_json() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT jsonb_build_object('items', coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'label', i.label) ORDER BY i.label), '[]'::jsonb),
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  -- in-DB proof: a signed-in person or a signed job context (saml_login); any other session is refused.
+  IF public.app_actor() IS NULL AND coalesce(public.app_ctx_get('job_name'), '') NOT IN ('saml_login') THEN
+    RAISE EXCEPTION 'permission denied: signed saml_login context required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN (SELECT jsonb_build_object('items', coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'label', i.label) ORDER BY i.label), '[]'::jsonb),
     'enabled', coalesce((SELECT s.enabled FROM public.saml_sp_config s WHERE s.id = 1), false))
-  FROM public.saml_idps i WHERE i.enabled
-$$;
+  FROM public.saml_idps i WHERE i.enabled);
+END $$;
 
 CREATE OR REPLACE FUNCTION public.saml_link_user(p_idp uuid, p_subject text, p_email text, p_display_name text, p_jit boolean) RETURNS uuid
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$

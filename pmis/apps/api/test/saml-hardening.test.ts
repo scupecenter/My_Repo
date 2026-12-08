@@ -46,8 +46,50 @@ describe('SAML door checks', () => {
   });
 
   it('the public provider list carries no entity id', async () => {
-    const r = await db.query(`SELECT saml_idps_public_json() AS j`);
-    for (const it of (r.rows[0].j.items as Record<string, unknown>[])) expect(Object.keys(it).sort()).toEqual(['id', 'label']);
+    await db.query('BEGIN');
+    try {
+      await beginAs(db, null, { via: 'job', jobName: 'saml_login' });
+      const r = await db.query(`SELECT saml_idps_public_json() AS j`);
+      for (const it of (r.rows[0].j.items as Record<string, unknown>[])) expect(Object.keys(it).sort()).toEqual(['id', 'label']);
+    } finally {
+      await db.query('ROLLBACK');
+    }
+  });
+
+  it('the pre-auth readers prove their caller in the database: a signed job context of their path, a signed-in person where they serve one, nothing else', async () => {
+    const idp = '00000000-0000-0000-0000-000000000000';
+    const readers: [string, unknown[], string[]][] = [
+      ['SELECT saml_sp_json()', [], ['saml_login', 'saml_callback']],
+      ['SELECT saml_idps_public_json()', [], ['saml_login']],
+      ['SELECT saml_idp_login_json($1::uuid)', [idp], ['saml_login']],
+      ['SELECT saml_idp_for_issuer($1)', ['https://idp.example.invalid/none'], ['saml_callback']],
+      ['SELECT saml_local_blocked($1::uuid)', [idp], ['local_sign_in']],
+    ];
+    const run = async (sql: string, args: unknown[], job: string | null): Promise<string> => {
+      await db.query('BEGIN');
+      try {
+        await beginAs(db, null, job ? { via: 'job', jobName: job } : {});
+        await db.query(sql, args);
+        return 'ok';
+      } catch (e) {
+        return (e as Error).message;
+      } finally {
+        await db.query('ROLLBACK');
+      }
+    };
+    for (const [sql, args, jobs] of readers) {
+      expect(await run(sql, args, null), sql).toMatch(/permission denied/);
+      expect(await run(sql, args, 'oidc_callback'), sql).toMatch(/permission denied/);
+      for (const j of jobs) expect(await run(sql, args, j), `${sql} ${j}`).toBe('ok');
+    }
+    const sys = await makeAdmin(db);
+    await db.query('BEGIN');
+    try {
+      await beginAs(db, sys.id);
+      await db.query('SELECT saml_sp_json()');
+    } finally {
+      await db.query('ROLLBACK');
+    }
   });
 });
 

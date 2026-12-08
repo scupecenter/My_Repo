@@ -133,6 +133,10 @@ CREATE OR REPLACE FUNCTION public.saml_sp_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE r public.saml_sp_config%ROWTYPE;
 BEGIN
+  -- in-DB proof: a signed-in person or a signed job context (saml_login, saml_callback); any other session is refused.
+  IF public.app_actor() IS NULL AND coalesce(public.app_ctx_get('job_name'), '') NOT IN ('saml_login', 'saml_callback') THEN
+    RAISE EXCEPTION 'permission denied: signed saml_login/saml_callback context required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   SELECT * INTO r FROM public.saml_sp_config WHERE id = 1;
   IF NOT FOUND THEN RETURN jsonb_build_object('entity_id', '', 'acs_url', '', 'enabled', false, 'version', 0); END IF;
   RETURN jsonb_build_object('entity_id', r.entity_id, 'acs_url', r.acs_url, 'enabled', r.enabled, 'version', r.version,
@@ -193,11 +197,16 @@ BEGIN
 END $$;
 
 CREATE OR REPLACE FUNCTION public.saml_idps_public_json() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT jsonb_build_object('items', coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'label', i.label, 'entity_id', i.entity_id) ORDER BY i.label), '[]'::jsonb),
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  -- in-DB proof: a signed-in person or a signed job context (saml_login); any other session is refused.
+  IF public.app_actor() IS NULL AND coalesce(public.app_ctx_get('job_name'), '') NOT IN ('saml_login') THEN
+    RAISE EXCEPTION 'permission denied: signed saml_login context required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN (SELECT jsonb_build_object('items', coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'label', i.label, 'entity_id', i.entity_id) ORDER BY i.label), '[]'::jsonb),
     'enabled', coalesce((SELECT s.enabled FROM public.saml_sp_config s WHERE s.id = 1), false))
-  FROM public.saml_idps i WHERE i.enabled
-$$;
+  FROM public.saml_idps i WHERE i.enabled);
+END $$;
 
 CREATE OR REPLACE FUNCTION public.saml_idp_save(p_id uuid, p_entity_id text, p_label text, p_sso_url text, p_slo_url text,
   p_certificate text, p_nameid_format text, p_email_attribute text, p_first_name_attribute text, p_last_name_attribute text,
@@ -277,21 +286,31 @@ END $$;
 -- ---------------------------------------------------------------------------------------------------------------------
 
 CREATE OR REPLACE FUNCTION public.saml_idp_for_issuer(p_issuer text) RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT CASE WHEN i.id IS NULL THEN NULL ELSE jsonb_build_object('id', i.id, 'entity_id', i.entity_id, 'label', i.label,
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  -- in-DB proof: a signed job context (saml_callback); any other session is refused.
+  IF coalesce(public.app_ctx_get('job_name'), '') NOT IN ('saml_callback') THEN
+    RAISE EXCEPTION 'permission denied: signed saml_callback context required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN (SELECT CASE WHEN i.id IS NULL THEN NULL ELSE jsonb_build_object('id', i.id, 'entity_id', i.entity_id, 'label', i.label,
     'certificate', i.certificate, 'nameid_format', i.nameid_format, 'email_attribute', i.email_attribute,
     'first_name_attribute', i.first_name_attribute, 'last_name_attribute', i.last_name_attribute,
     'jit_provision', i.jit_provision, 'enforce_sso', i.enforce_sso, 'enabled', i.enabled) END
-  FROM public.saml_idps i WHERE i.entity_id = btrim(p_issuer)
-$$;
+  FROM public.saml_idps i WHERE i.entity_id = btrim(p_issuer));
+END $$;
 
 -- The login redirect needs only the SSO URL and NameID format of one IdP (public data; the certificate never leaves the ACS door).
 CREATE OR REPLACE FUNCTION public.saml_idp_login_json(p_id uuid) RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT CASE WHEN i.id IS NULL THEN NULL ELSE jsonb_build_object('id', i.id, 'sso_url', i.sso_url,
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  -- in-DB proof: a signed-in person or a signed job context (saml_login); any other session is refused.
+  IF public.app_actor() IS NULL AND coalesce(public.app_ctx_get('job_name'), '') NOT IN ('saml_login') THEN
+    RAISE EXCEPTION 'permission denied: signed saml_login context required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN (SELECT CASE WHEN i.id IS NULL THEN NULL ELSE jsonb_build_object('id', i.id, 'sso_url', i.sso_url,
     'nameid_format', i.nameid_format, 'enabled', i.enabled) END
-  FROM public.saml_idps i WHERE i.id = p_id
-$$;
+  FROM public.saml_idps i WHERE i.id = p_id);
+END $$;
 
 CREATE OR REPLACE FUNCTION public.saml_assertion_seen(p_idp uuid, p_assertion_id text, p_expires_at timestamptz, p_subject text) RETURNS boolean
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -362,10 +381,15 @@ BEGIN
 END $$;
 
 CREATE OR REPLACE FUNCTION public.saml_local_blocked(p_user uuid) RETURNS boolean
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT EXISTS (SELECT 1 FROM public.users u JOIN public.saml_idps i ON i.id = u.saml_idp_id
-    WHERE u.id = p_user AND i.enabled AND i.enforce_sso)
-$$;
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  -- in-DB proof: a signed-in person or a signed job context (local_sign_in); any other session is refused.
+  IF public.app_actor() IS NULL AND coalesce(public.app_ctx_get('job_name'), '') NOT IN ('local_sign_in') THEN
+    RAISE EXCEPTION 'permission denied: signed local_sign_in context required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN (SELECT EXISTS (SELECT 1 FROM public.users u JOIN public.saml_idps i ON i.id = u.saml_idp_id
+    WHERE u.id = p_user AND i.enabled AND i.enforce_sso));
+END $$;
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 5. Data reset: KEEP (identity configuration belongs to the organisation, like the API tokens)
