@@ -1,7 +1,7 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { api } from '@/api/client';
 import type { CapacityPlanSettings } from '@/api/types';
 import { renderApp, signIn } from '@/test/utils';
@@ -11,6 +11,8 @@ import { SettingsRoutes } from './settings/Settings';
 /** Resource capacity planning (migration 0666, contract 0.15.595): the Settings editor and the Capacity screen. */
 
 const settings = () => renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/screens/capacity' });
+
+beforeEach(() => localStorage.clear());
 
 describe('Capacity planning', () => {
   it('lists the section under the Screens tab', async () => {
@@ -62,5 +64,22 @@ describe('Capacity planning', () => {
     await signIn('pm');
     renderApp(<Routes><Route path="/capacity" element={<Capacity />} /></Routes>, { route: '/capacity' });
     expect(await screen.findByTestId('capacity-empty')).toBeInTheDocument();
+  });
+
+  it('has the Layout panel: the density of the grid, remembered in this browser, with a reset', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    renderApp(<Routes><Route path="/capacity" element={<Capacity />} /></Routes>, { route: '/capacity' });
+    const root = await screen.findByTestId('page-capacity');
+    expect(root).toHaveAttribute('data-cap-density', 'normal');
+    await u.click(screen.getByTestId('capacity-layout'));
+    expect(await screen.findByTestId('capacity-layout-display')).toBeInTheDocument();
+    await u.click(screen.getByTestId('display-density-compact'));
+    await waitFor(() => expect(screen.getByTestId('page-capacity')).toHaveAttribute('data-cap-density', 'compact'));
+    expect(JSON.parse(localStorage.getItem('capacity.prefs')!).density).toBe('compact');
+    await u.click(screen.getByTestId('display-density-comfortable'));
+    await waitFor(() => expect(screen.getByTestId('page-capacity')).toHaveAttribute('data-cap-density', 'comfortable'));
+    await u.click(screen.getByTestId('display-reset'));
+    await waitFor(() => expect(screen.getByTestId('page-capacity')).toHaveAttribute('data-cap-density', 'normal'));
   });
 });
