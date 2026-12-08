@@ -23,8 +23,8 @@ export function ShortcutsHelp() {
     };
     const onOpen = () => setOpen(true);
     window.addEventListener('keydown', onKey);
-    window.addEventListener('gsdn:shortcuts', onOpen);
-    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('gsdn:shortcuts', onOpen); window.clearTimeout(timer); };
+    window.addEventListener('sham:shortcuts', onOpen);
+    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('sham:shortcuts', onOpen); window.clearTimeout(timer); };
   }, [nav]);
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
