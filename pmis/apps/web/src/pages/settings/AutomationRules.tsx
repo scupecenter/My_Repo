@@ -5,6 +5,7 @@ import { useAutomationRules, useAutomationBuilder, useSaveAutomationBuilder, use
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { errText } from '@/components/FormDialog';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 type Clause = AutomationRuleInput['when'][number];
 type Action = AutomationRuleInput['actions'][number];
@@ -41,6 +42,8 @@ export function AutomationRules() {
   const action = (i: number, v: Action) => patch({ actions: draft.actions.map((a, n) => n === i ? v : a) });
   const fields = defs.data?.find((d) => d.register_key === draft.register_key)?.fields ?? [];
   const fieldOptions = <><option value="">{tr('choose')}</option><option value="state">{tr('state')}</option>{fields.map((f) => <option key={f.code} value={f.code}>{f.code}</option>)}</>;
+  const baseline = selected ? { code: selected.code, name: selected.name, enabled: selected.enabled, register_key: selected.register_key, on: selected.on, when: selected.when, actions: selected.actions } : blank();
+  const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
   const valid = !!draft.register_key && /^[a-z][a-z0-9_]{1,40}$/.test(draft.code) && draft.name.trim().length > 0 && draft.when.every((c) => !!c.field) && draft.actions.length > 0;
   const busy = save.isPending || remove.isPending;
   if (!q.data || !builder.data) return <QueryFallback queries={[q, builder]} testid="automation-loading" />;
@@ -57,6 +60,7 @@ export function AutomationRules() {
   </form>;
   if (!builder.data.enabled) return <section className="space-y-4" data-testid="automation-rules"><header><h2 className="text-lg font-semibold">{tr('title')}</h2><p className="text-sm text-mute">{tr('intro')}</p></header>{switchPanel}</section>;
   return <section className="space-y-4" data-testid="automation-rules">
+    <UnsavedGuard scope="settings" dirty={dirty} needsReason label={tr('save')} onSave={(r) => new Promise<boolean>((res) => { if (!valid) { res(false); return; } save.mutate({ id: selected?.id ?? null, version: selected?.version, rule: draft, reason: r }, { onSuccess: () => res(true), onError: () => res(false) }); })} />
     <header><h2 className="text-lg font-semibold">{tr('title')}</h2><p className="text-sm text-mute">{tr('intro')}</p><p className="text-xs text-mute">{tr('hourly')}</p></header>
     {switchPanel}
     <div className="grid gap-4 xl:grid-cols-[minmax(15rem,1fr)_minmax(0,2fr)]">
