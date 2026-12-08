@@ -58,6 +58,21 @@ describe('AI screen', () => {
     expect(screen.getByTestId('ai-summarize-answer-source-0')).toHaveTextContent(m.code);
   });
 
+  it('the search tab answers with the filter and a cited sample', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    aiConfig().access = 'read';
+    aiConfig().features.nl_search = true;
+    save();
+    renderAi();
+    await u.click(await screen.findByTestId('ai-tab-search'));
+    await u.type(await screen.findByTestId('ai-search-question'), 'sites on hold');
+    await u.click(screen.getByTestId('ai-search-run'));
+    const answer = await screen.findByTestId('ai-search-answer');
+    expect(answer).toHaveTextContent('status = on hold');
+    expect(screen.getByTestId('ai-search-answer-source-0')).toBeInTheDocument();
+  });
+
   it('feature switch off: the door refuses', async () => {
     const u = userEvent.setup();
     await signIn('pm');
