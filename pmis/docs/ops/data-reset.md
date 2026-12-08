@@ -196,7 +196,7 @@ open): `request_expiry_minutes` 5 to 240 (default 30), `backup_max_age_hours` 1 
 the screen says so: only the files in the quarantine can be put back): the database from the backup the run relied on, to the moment before the reset
 (`run_started_at`): `db-restore.sh --pgdata <scratch> --port <scratch port> --target-time '<run_started_at>' --keep-running` (infra/RUNBOOK.md, section
 8), then stop the API, replace the live database with a dump of the restored one (`pg_dump -Fc` from the scratch port, `dropdb`, `createdb`,
-`pg_restore --exit-on-error`), start the API; the files with `sudo -u gsdn-pmis cp -a -n <quarantine>/. <STORAGE_DIR>/`. A restore loses the reset's
+`pg_restore --exit-on-error`), start the API; the files with `sudo -u sham cp -a -n <quarantine>/. <STORAGE_DIR>/`. A restore loses the reset's
 audit row and anything written after the target time.
 
 ## How to run the operator script
@@ -214,15 +214,15 @@ requester or approver: the System Admins and the break-glass account are the acc
 `--execute` on a terminal asks for the phrase `RESET <database>` (for example `RESET pmis`). Without a terminal it refuses, unless both
 `--yes-i-have-a-backup <dump>` (an existing `pg_dump -Fc` file that `pg_restore --list` reads) and `--confirm "RESET <database>"` are given.
 The backup choice of migration 0154 is a Settings choice only: the operator script is unchanged and always takes its own `pg_dump` before it resets.
-The database name and port come from `DATABASE_URL` in `/etc/gsdn-pmis/pmis.env` (written by the installer; port 5433 when the URL has none),
-the documents directory from `STORAGE_DIR` (default `/var/lib/gsdn-pmis/files`). The superuser is reached with `sudo -u postgres psql`.
+The database name and port come from `DATABASE_URL` in `/etc/sham/sham.env` (written by the installer; port 5433 when the URL has none),
+the documents directory from `STORAGE_DIR` (default `/var/lib/sham/files`). The superuser is reached with `sudo -u postgres psql`.
 
 Steps of `--execute`, stopping at the first failure (nothing changes before step 4 succeeds):
 
 1. dry run (the plan is printed), reason check (at least 10 characters), confirmation;
-2. free space check in `/var/backups/gsdn-pmis`: database size + documents size + 10 % + 256 MiB;
-3. `systemctl stop gsdn-pmis-api`, then wait until no application connection is left (the service is started again on exit, whatever happens);
-4. full backup: `pg_dump -Fc` to `/var/backups/gsdn-pmis/pre-reset-<timestamp>.dump`, verified with `pg_restore --list` (the list must hold the
+2. free space check in `/var/backups/sham`: database size + documents size + 10 % + 256 MiB;
+3. `systemctl stop sham-api`, then wait until no application connection is left (the service is started again on exit, whatever happens);
+4. full backup: `pg_dump -Fc` to `/var/backups/sham/pre-reset-<timestamp>.dump`, verified with `pg_restore --list` (the list must hold the
    `audit_log` and `users` data), and `tar` of the documents directory to `pre-reset-<timestamp>-files.tar`, verified with `tar -t`;
 5. `reset-project-data.sql` in ONE transaction (`data_reset_core`, see below); its output is kept in `pre-reset-<timestamp>.log`;
 6. the stored files of the deleted rows are moved (`mv`, a rename on the same filesystem, never a delete) to
