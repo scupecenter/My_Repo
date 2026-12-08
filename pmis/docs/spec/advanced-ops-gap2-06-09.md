@@ -64,6 +64,13 @@ repeat root-cause categories. Routes: `POST /incident-investigations`,
 والتحقيق المنظم في الحوادث مع السبب الجذري وإغلاق الإجراءات التصحيحية
 ومؤشرات السلامة. الكل معطّل افتراضيًا والإشعار الخارجي معطّل.
 
+## Door checks (migration 9135)
+
+- Vendor scorecards need the Contractors view right (a caller with none is refused).
+- Quorum policy and vendor SLA rule changes are for a System Admin, or an admin whose settings (or contractors) edit right covers every region.
+- Incident investigation save, CAPA save and close check the region of the incident record: a System Admin, or an admin whose incidents (or settings) edit right covers that region.
+- A CAPA action of a closed investigation cannot be added or changed. No new table, no new permission key, no new grant.
+
 ## B6 hook into the live approval path (migration 9124)
 The quorum is read by the real approval engine, not only by the stand-alone
 doors. While `advanced_ops.approval_quorum.enabled` is true, `wf_quorum_policy`
