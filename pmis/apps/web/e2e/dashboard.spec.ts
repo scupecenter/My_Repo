@@ -9,10 +9,11 @@ const CASES = [
 
 for (const c of CASES) {
   test(`main dashboard: KPIs, charts, pipeline, filters, reference date, drill-down (${c.locale}/${c.theme})`, async ({ page }) => {
-    // The full tour (six charts, filters, a saved snapshot and the drill-down to the Site Register) can take close to the
-    // shared 30 s on a busy runner, so this one test gets the same headroom the a11y walk has. Each step keeps its own checks.
+    // Cold start plus the full tour (six charts, filters, a saved snapshot and the drill-down to the Site Register) can pass
+    // the 30 s default on a busy runner (the en/light cold-start reds of 2026-12-07/08), so this one test gets the same
+    // headroom the a11y walk has. Each step keeps its own checks.
     test.setTimeout(120_000);
-    await page.addInitScript(([l, t]) => { localStorage.setItem('pmis.locale', l); localStorage.setItem('pmis.theme', t); }, [c.locale, c.theme]);
+    await page.addInitScript(([l, t]) => { localStorage.setItem('sham.locale', l); localStorage.setItem('sham.theme', t); }, [c.locale, c.theme]);
     await login(page, 'pm');
     await page.getByTestId('nav-dashboard').click();
     await expect(page.getByTestId('page-dashboard')).toBeVisible();
@@ -84,7 +85,7 @@ for (const c of CASES) {
 
 test('main dashboard on a phone: no horizontal page scroll, filters and cards stack', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
-  await page.addInitScript(() => { localStorage.setItem('pmis.locale', 'en'); localStorage.setItem('pmis.theme', 'light'); });
+  await page.addInitScript(() => { localStorage.setItem('sham.locale', 'en'); localStorage.setItem('sham.theme', 'light'); });
   await login(page, 'pm');
   await page.goto('/dashboard');
   await expect(page.getByTestId('dash-progress-value')).toBeVisible();
