@@ -961,10 +961,6 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/warehouse/demand'],
   ['get', '/warehouse/movements'],
   ['post', '/warehouse/movements'],
-  // Contract 0.15.8405: a file on the notice to company contacts.
-  ['get', '/reports/company-contacts/options'],
-  ['post', '/reports/:key/send-contacts/preview'],
-  ['post', '/reports/:key/send-contacts/preview-file'],
   ['get', '/warehouse/movements/:id'],
   ['post', '/warehouse/movements/:id/cancel'],
   ['get', '/as-built/items'],
@@ -1068,6 +1064,10 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/groups'],
   ['post', '/me/notify-admins'],
   ['post', '/auth/employee-id'],
+  // Contract 0.15.8405: a file on the notice to company contacts.
+  ['get', '/reports/company-contacts/options'],
+  ['post', '/reports/:key/send-contacts/preview'],
+  ['post', '/reports/:key/send-contacts/preview-file'],
   // Contract 0.15.62 (migration 0146; apps/api: settings): the project data reset in Settings, with two System Admins.
   ['get', '/settings/data-reset'],
   ['put', '/settings/data-reset/settings'],
