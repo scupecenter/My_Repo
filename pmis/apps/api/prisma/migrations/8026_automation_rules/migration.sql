@@ -262,6 +262,10 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public 
 DECLARE
   r public.automation_rules; t record; n integer := 0; w integer; ra record; mod text; ti jsonb; bo jsonb; rf integer; rn integer;
 BEGIN
+  -- grant-gate: job runner only. The caller must carry the signed job context (via = job, job_name = automation_rules, set by JobRunsService) or be a superuser session.
+  IF public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS DISTINCT FROM 'automation_rules' THEN
+    IF coalesce(current_setting('is_superuser', true), 'off') <> 'on' THEN RAISE EXCEPTION 'automation_rules_run: job context required' USING ERRCODE = 'insufficient_privilege'; END IF;
+  END IF;
   FOR r IN SELECT * FROM public.automation_rules x WHERE x.enabled AND x.action_kind = 'notify' ORDER BY x.code LOOP
     rf := 0; rn := 0;
     FOR t IN SELECT * FROM public.automation_targets(r.id, p_day, 500) LOOP
