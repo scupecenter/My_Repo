@@ -7,8 +7,7 @@ import type { NotificationsModule, LoginPageInput, CapacityPlan, CapacityPlanSet
   EmailInSettings, EmailInDrafts,
 } from './types';
 
-import type { DuplicateRowsSettings, SecurityPagesAccess, SecurityRoleAccess, ViewAs } from './types';
-import type { DuplicateRowsSettings, SecurityPagesAccess, SecurityRoleAccess, SigninBlock, SigninBlockPublic } from './types';
+import type { DuplicateRowsSettings, SecurityPagesAccess, SecurityRoleAccess, SigninBlock, SigninBlockPublic, ViewAs } from './types';
 
 const refresh = (qc: QueryClient, ...ks: string[]) => ks.forEach((k) => void qc.invalidateQueries({ queryKey: [k] }));
 type Snap = { rollback: () => void };
@@ -128,6 +127,8 @@ export const useEndViewAs = () => {
   const qc = useQueryClient();
   return useMutation<ViewAs, ApiError, void>({
     mutationFn: () => api.post('/settings/view-as/end'), onSettled: () => refresh(qc, 'session'),
+  });
+};
 /** 0.15.1631 (migration 0904, N-108 block part): the sign-in block. System Admin only; the public read is what the sign-in page shows. */
 export const useSigninBlock = () => useQuery({ queryKey: ['signin-block'], queryFn: () => api.get<SigninBlock>('/settings/signin-block'), staleTime: 60_000 });
 export const useSigninBlockPublic = () => useQuery({ queryKey: ['signin-block-public'], queryFn: () => api.get<SigninBlockPublic>('/settings/signin-block/public'), staleTime: 30_000, retry: 1 });

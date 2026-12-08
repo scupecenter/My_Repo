@@ -1728,6 +1728,7 @@ export const settingsHandlers = [
     if (!viewAsBox.current) return problem(409, 'invalid_transition', 'No view-as is in force.');
     viewAsBox.current = null;
     return HttpResponse.json({ active: false, user: null, started_at: null });
+  }),
   http.get(`${B}/settings/signin-block/public`, () => HttpResponse.json({ enabled: sblock.enabled, text_en: sblock.text_en, text_ar: sblock.text_ar })),
   http.get(`${B}/settings/signin-block`, () => { const g = needAdmin(); if (g) return g; const j = sblockView(); return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/signin-block`, async ({ request }) => {
