@@ -240,7 +240,7 @@ describe('sign-in and security log', () => {
     const next = await api.call('get', `/security-log?limit=1&cursor=${page.body.page.next_cursor}`);
     expect(next.body.items[0].id).toBeLessThan(page.body.items[0].id);
     expect((await api.call('get', '/security-log?event=nonsense')).status).toBe(422);
-    // pmis_app cannot read the table directly
+    // sham_app cannot read the table directly
     const app2 = new PgClient({ connectionString: process.env.TEST_DATABASE_URL_LOGS });
     await app2.connect();
     await expect(app2.query('SELECT * FROM security_log LIMIT 1')).rejects.toThrow(/permission denied/);
@@ -500,7 +500,7 @@ describe('exports, System Log, deployments and the activity report', () => {
   });
 });
 
-describe('pmis_app writes no log', () => {
+describe('sham_app writes no log', () => {
   it('cannot insert, update or delete the Audit Log, the System Log or the security log, nor forge a chain entry', async () => {
     const c = new PgClient({ connectionString: process.env.TEST_DATABASE_URL_LOGS });
     await c.connect();
