@@ -21,12 +21,14 @@
 SELECT set_config('app.region_ids', '*', true);
 
 CREATE OR REPLACE FUNCTION site_creation_site(p_draft uuid) RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT CASE WHEN d.site_id IS NULL THEN NULL ELSE jsonb_strip_nulls(jsonb_build_object(
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN (SELECT CASE WHEN d.site_id IS NULL THEN NULL ELSE jsonb_strip_nulls(jsonb_build_object(
            'id', s.id, 'site_code', s.site_code, 'name', s.name, 'name_ar', s.name_ar, 'region_id', s.region_id, 'overall_status', s.overall_status)) END
     FROM public.site_drafts d JOIN public.sites s ON s.id = d.site_id
-   WHERE d.id = p_draft AND public.app_region_read(false, s.region_id)
-$$;
+   WHERE d.id = p_draft AND public.app_region_read(false, s.region_id));
+END $$;
 
 -- site_draft_json(): also return the created site, resolved (patched in place, idempotent; the union of the draft row and created_site).
 DO $$

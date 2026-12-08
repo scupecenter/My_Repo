@@ -20,7 +20,7 @@ beforeAll(async () => {
   admin = await plainAdmin(app, db);
 });
 beforeEach(async () => {
-  await db.query(`SELECT set_config('app.user_id', $1, true)`, [admin.user.id]);
+  await db.query(`SELECT set_config('app.user_id', $1, false)`, [admin.user.id]);
   await db.query('SELECT pg_advisory_lock(771013)');
   // The reader is region-scoped (app_region_read); a superuser test session has no signed context, so it names its regions (all) for the session.
   await db.query(`SELECT set_config('app.region_ids', '*', false)`);
@@ -74,5 +74,10 @@ describe('site creation link (4213)', () => {
     const d = await insertDraft('GB25WAIT', 'entry', null);
     const j = await db.query(`SELECT site_draft_json($1::uuid) AS j`, [d.rows[0].id]);
     expect(j.rows[0].j.created_site).toBeNull();
+  });
+
+  it('the site_creation_site door refuses a session with no signed-in actor', async () => {
+    await db.query(`SELECT set_config('app.user_id', '', false)`);
+    await expect(db.query(`SELECT site_creation_site(gen_random_uuid())`)).rejects.toThrow(/no signed-in actor/);
   });
 });
