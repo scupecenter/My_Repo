@@ -161,10 +161,8 @@ export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, views, l
   const kcols = ['code', ...cols.map((c) => c.id).filter((c): c is DateCol => c in DATE_FIELD)]; // keyboard columns: the row (opens the drawer), then the visible date columns
 
   useLayoutEffect(() => { // scroll position is restored when coming back to the site (plan F9)
-    const el = box.current, y = Number(sessionStorage.getItem(`pmis.scroll.grid.${siteId}`) ?? 0);
-    if (el && y && getExtra('remember_scroll')) el.scrollTop = y;
     const el = box.current, y = Number(sessionStorage.getItem(`sham.scroll.grid.${siteId}`) ?? 0);
-    if (el && y) el.scrollTop = y;
+    if (el && y && getExtra('remember_scroll')) el.scrollTop = y;
   }, [siteId]);
   useEffect(() => { // keep the active row inside the window when moving by keyboard
     const el = box.current;
