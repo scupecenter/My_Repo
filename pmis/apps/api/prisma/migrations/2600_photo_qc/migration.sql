@@ -34,12 +34,14 @@ END $$;
 
 -- Is the QC switch on for this slot? The published version the slot was built from wins; else the live placement.
 CREATE OR REPLACE FUNCTION doc_photo_review_required(p_slot uuid) RETURNS boolean
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT dt.kind::text = 'photo' AND coalesce(lower(coalesce(v.spec -> 'photo_rules', dt.photo_rules) ->> 'review_required') = 'true', false)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: a signed-in person or a signed job
+  RETURN (SELECT dt.kind::text = 'photo' AND coalesce(lower(coalesce(v.spec -> 'photo_rules', dt.photo_rules) ->> 'review_required') = 'true', false)
   FROM public.document_slots ds JOIN public.document_types dt ON dt.id = ds.doc_type_id
   LEFT JOIN public.document_type_versions v ON v.id = ds.doc_type_version_id
-  WHERE ds.id = p_slot
-$$;
+  WHERE ds.id = p_slot);
+END $$;
 
 -- Photo slots of a task that still hold current photos without an accepted decision (the approve gate counts them).
 CREATE OR REPLACE FUNCTION doc_photo_qc_open(p_task uuid) RETURNS int
