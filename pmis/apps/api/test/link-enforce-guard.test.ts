@@ -13,7 +13,19 @@ afterAll(async () => {
   await db.end();
 });
 
-const check = async (reg: string, field: string) => (await db.query('SELECT register_link_enforce_check($1, $2) AS j', [reg, field])).rows[0].j as Record<string, unknown> | null;
+/** Door rule: the reader proves a signed job inside the database, so this test signs one (beginAs) in a transaction that is rolled back. */
+const asJob = async <T>(run: () => Promise<T>): Promise<T> => {
+  await db.query('BEGIN');
+  try {
+    await beginAs(db, null, { jobName: 'door_test' });
+    return await run();
+  } finally {
+    await db.query('ROLLBACK');
+  }
+};
+
+
+const check = async (reg: string, field: string) => (await asJob(() => db.query('SELECT register_link_enforce_check($1, $2) AS j', [reg, field]))).rows[0].j as Record<string, unknown> | null;
 
 describe('link enforce guard (4081)', () => {
   it('the save door calls the guard (patched in place)', async () => {
