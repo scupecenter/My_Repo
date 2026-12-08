@@ -17,6 +17,10 @@ describe('organisation currency', () => {
     expect(sql).toContain("coalesce(s.value ->> 'code', 'LYD')");
     expect(sql).toContain("coalesce(s.value ->> 'symbol_position', 'locale')");
     expect(mirror).toBe(sql);
+    // guarded like 0294 and 1497: three triggers on org.currency, so a direct write is refused
+    expect(sql).toContain("CREATE TRIGGER b_settings_org_currency BEFORE INSERT ON settings");
+    expect(sql).toContain("WHEN (OLD.key = 'org.currency' OR NEW.key = 'org.currency') EXECUTE FUNCTION settings_guarded_keys()");
+    expect(sql).toContain("CREATE TRIGGER b_settings_org_currency_delete BEFORE DELETE ON settings");
   });
 
   it('takes a valid value, ignores an invalid one, and resets', () => {
