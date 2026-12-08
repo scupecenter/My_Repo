@@ -3,7 +3,7 @@ import { API_BASE } from '@/api/client';
 import type { Agent, CollabKey, CollabSetting, Channel, ChannelMessage, Proposal } from '@/api/collab';
 import { guard, problem } from './handlers';
 
-/** FT-35 and FT-41 (migration 8060): the collaboration switches, proposal-only agents, chat channels and call sessions. Calls and autonomous agents start OFF. */
+/** FT-35 and FT-41 (migration 9408): the collaboration switches, proposal-only agents, chat channels and call sessions. Calls and autonomous agents start OFF. */
 const B = `${API_BASE}/collaboration`;
 const KEYS: CollabKey[] = ['canvas', 'template_gallery', 'chat_channels', 'video_comments', 'calls', 'autonomous_agents'];
 let seq = 0;

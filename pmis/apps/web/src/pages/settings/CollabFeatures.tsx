@@ -9,7 +9,7 @@ const KEYS: CollabKey[] = ['canvas', 'template_gallery', 'chat_channels', 'video
 /** These two reach outside the app or act on their own: they ship OFF and only a System Admin turns them on, with a reason. */
 const GATED = new Set<CollabKey>(['calls', 'autonomous_agents']);
 
-/** Settings > Collaboration > Features (FT-35, FT-41; migration 8060). One switch per collaboration feature, each change with a reason. */
+/** Settings > Collaboration > Features (FT-35, FT-41; migration 9408). One switch per collaboration feature, each change with a reason. */
 export function CollabFeatures() {
   const { t } = useTranslation();
   const toast = useToast();

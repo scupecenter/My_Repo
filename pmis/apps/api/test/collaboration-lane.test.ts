@@ -3,7 +3,7 @@ import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { adminApi, startApp, superDb } from './helpers';
 
-/** FT-35/36/37/40/41/44 (migration 8060): collaboration lane; calls + agents off by default, agents proposal-only. */
+/** FT-35/36/37/40/41/44 (migration 9408): collaboration lane; calls + agents off by default, agents proposal-only. */
 let app: NestExpressApplication;
 let db: Pg;
 beforeAll(async () => {
@@ -17,7 +17,7 @@ afterAll(async () => {
 
 const reason = 'collaboration lane test';
 
-describe('collaboration lane (8060)', () => {
+describe('collaboration lane (9408)', () => {
   it('settings: internal features on, calls and autonomous agents off by default', async () => {
     const { api } = await adminApi(app, db);
     const res = await api.call('get', '/collaboration/settings');

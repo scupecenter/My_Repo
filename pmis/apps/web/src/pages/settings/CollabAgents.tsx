@@ -9,7 +9,7 @@ import { useErr } from './wf/useErr';
 const blank = { name: '', description: '', trigger_kind: 'manual' as Agent['trigger_kind'], schedule: '', instructions: '' };
 
 /**
- * Settings > Collaboration > Agents (FT-35, migration 8060). Autonomous agents are proposal-only: an agent can only file a proposal, a System Admin approves or
+ * Settings > Collaboration > Agents (FT-35, migration 9408). Autonomous agents are proposal-only: an agent can only file a proposal, a System Admin approves or
  * rejects it, and approving records the decision and runs nothing. The master switch (Features) is OFF by default; while it is off no agent can be enabled.
  */
 export function CollabAgents() {

@@ -3,7 +3,7 @@ import type { Request } from 'express';
 import { CollaborationService } from './collaboration.service';
 
 /**
- * FT-35/36/37/40/41/44 (migration 8060): collaboration lane — canvas (mind maps + whiteboards),
+ * FT-35/36/37/40/41/44 (migration 9408): collaboration lane — canvas (mind maps + whiteboards),
  * template gallery, chat channels + calls (off by default), video comments, proposal-only agents
  * (off by default, human approval, no execution door).
  */

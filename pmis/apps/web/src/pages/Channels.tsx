@@ -7,7 +7,7 @@ import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 /**
- * Chat channels and calls (FT-41, migration 8060). Public channels anyone can join, private ones by membership; threaded messages. A call is only a session
+ * Chat channels and calls (FT-41, migration 9408). Public channels anyone can join, private ones by membership; threaded messages. A call is only a session
  * record with a link the starter pastes (https): no call provider is contacted by the app, and the Calls switch in Settings is OFF until a System Admin turns it on.
  */
 export function Channels() {

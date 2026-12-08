@@ -415,7 +415,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/sites/:id/scope-exceptions'],
   ['post', '/sites/:id/scope-exceptions/:exceptionId/revoke'],
   ['get', '/sites/:id/gate-events'],
-  // FT-35 / FT-41 (apps/api: collaboration; migration 8060)
+  // FT-35 / FT-41 (apps/api: collaboration; migration 9408)
   ['get', '/collaboration/settings'],
   ['put', '/collaboration/settings/:key'],
   ['get', '/collaboration/agents'],

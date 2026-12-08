@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './client';
 
-/** FT-35 (proposal-only autonomous agents) and FT-41 (chat channels and calls), migration 8060: the collaboration switches, the agents and their proposals, the channels, their messages and the call sessions. */
+/** FT-35 (proposal-only autonomous agents) and FT-41 (chat channels and calls), migration 9408: the collaboration switches, the agents and their proposals, the channels, their messages and the call sessions. */
 export type CollabKey = 'canvas' | 'template_gallery' | 'chat_channels' | 'video_comments' | 'calls' | 'autonomous_agents';
 export type CollabSetting = { key: CollabKey; enabled: boolean; config: Record<string, unknown>; updated_at: string };
 export type Agent = { id: string; name: string; description: string; trigger_kind: 'manual' | 'schedule' | 'event'; schedule: string | null; instructions: string; enabled: boolean; version: number };

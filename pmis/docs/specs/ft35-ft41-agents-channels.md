@@ -1,6 +1,6 @@
 # FT-35 autonomous agents and FT-41 chat channels and calls: screens and defaults
 
-Source: master rows FT-35 "autonomous agents" and FT-41 "chat channels + calls" (both were Report 2 LATER proposals; the deferral was lifted on 2026-12-05 and the build is in full). No spec text exists on main, so this page states the reading used. The server side is migration 8060 (PR #3320); this change adds the screens and the mock/test surface on top of it. It adds no migration, no table, no permission key and no public endpoint.
+Source: master rows FT-35 "autonomous agents" and FT-41 "chat channels + calls" (both were Report 2 LATER proposals; the deferral was lifted on 2026-12-05 and the build is in full). No spec text exists on main, so this page states the reading used. The server side is migration 9408 (PR #3320); this change adds the screens and the mock/test surface on top of it. It adds no migration, no table, no permission key and no public endpoint.
 
 ## Reading
 - FT-35: agents are configurable and OFF by default. An agent is a named definition (trigger manual / schedule / event, text schedule, instructions). It can only file a proposal. A System Admin approves or rejects each proposal with a reason. Approving records the decision and runs nothing: there is no execution door, by design, until the owner asks for one.
@@ -13,7 +13,7 @@ Source: master rows FT-35 "autonomous agents" and FT-41 "chat channels + calls" 
 - /channels: channel list, create, join, messages with replies, and the call panel (provider, https link, start, join, end) which shows the server refusal while Calls are off.
 
 ## Held for the owner (built, merge held)
-- The tables, doors and switches of 8060 (new tables, RLS and grants).
+- The tables, doors and switches of 9408 (new tables, RLS and grants).
 - Any execution of an approved proposal, any call provider, any new permission key or public endpoint, and a sidebar entry for /channels (the nav keys are page permissions). The route works by address and from Settings only until the owner decides.
 
 ## Checks
