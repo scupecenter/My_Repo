@@ -96,6 +96,14 @@ describe('OIDC identity binding (issuer + subject) and consent', () => {
     }
   });
 
+  it('a subject written by the Microsoft sync (no issuer) is not matched by an OIDC sub with the same value', async () => {
+    const user = await makeUser(db);
+    await db.query(`UPDATE users SET m365_object_id = 'entra-oid-1', oidc_issuer = NULL WHERE id = $1`, [user.id]);
+    const msg = await run('oidc_callback', async () => { await bound(user, 'a'.repeat(64)); await upsert(user.email, 'entra-oid-1', ISS); });
+    expect(msg).toMatch(/bound to another identity/);
+    expect((await db.query('SELECT oidc_issuer FROM users WHERE id = $1', [user.id])).rows[0].oidc_issuer).toBeNull();
+  });
+
   it('the admin door needs a System Admin; it refuses a System Admin account as target', async () => {
     const admin = await makeAdmin(db);
     const user = await makeUser(db);
