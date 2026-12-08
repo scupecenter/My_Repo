@@ -433,6 +433,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | doc_number_issues | KEEP | Every number issued, also of deleted forms: kept so a number is never reused. |
 | warehouse_items | KEEP | Warehouse item master. |
 | warehouse_item_need_rules | KEEP | Design-based need rules. |
+| warehouse_item_bins | KEEP | Bin text of an item per store (1491): store configuration, kept with the item master. |
 | warehouse_locations | KEEP | Aisle, rack and bin locations below a store (3490, WH-LOC): store configuration, kept like the item bins. |
 | warehouse_region_vendors | KEEP | Setting tblRegionVendor. |
 | as_built_items | KEEP | As-Built item list. |
