@@ -228,11 +228,12 @@ END $$;
 
 -- Data reset coverage (0152): KEEP, like entity_locks. Patched in place (0345 pattern), never redefined.
 DO $$
-DECLARE def text;
+DECLARE def text; n int;
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
   IF position('''record_locks''' IN def) = 0 THEN
-    IF position('''user_sessions''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the keep list anchor was not found'; END IF;
+    n := (length(def) - length(replace(def, '''user_sessions''', ''))) / length('''user_sessions''');
+    IF n <> 1 THEN RAISE EXCEPTION 'data_reset_plan: the keep list anchor was found % times', n; END IF;
     def := replace(def, '''user_sessions''', '''user_sessions'', ''record_locks''');
   END IF;
   EXECUTE def;
