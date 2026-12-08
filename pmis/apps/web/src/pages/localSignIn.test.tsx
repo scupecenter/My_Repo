@@ -290,7 +290,7 @@ describe('hybrid mode list', () => {
       'GET /settings/weight-sets', 'POST /settings/weight-sets', 'GET /settings/weight-sets/:id', 'PUT /settings/weight-sets/:id', 'POST /settings/weight-sets/:id/preview',
       'POST /settings/weight-sets/:id/publish', 'GET /project-status/manual-items', 'POST /project-status/manual-items/:code/values', 'GET /tasks/:id/delay-periods',
       'POST /tasks/:id/delay-periods', 'POST /tasks/:id/delay-periods/:periodId/void', 'GET /tasks/:id/slots', 'POST /tasks/:id/slots', 'POST /tasks/:id/slots/suggest',
-      'POST /tasks/:id/slots/:slotId/files', 'DELETE /tasks/:id/slots/:slotId/files/:fileId', 'GET /files/:id/download', 'GET /documents', 'POST /exports/zip',
+      'POST /tasks/:id/slots/:slotId/files', 'DELETE /tasks/:id/slots/:slotId/files/:fileId', 'GET /files/:id/download', 'POST /files/:id/verify', 'GET /documents', 'POST /exports/zip',
       'GET /exports/zip/:id/download', 'GET /jobs/:id', 'GET /document-library', 'POST /document-library', 'GET /document-library/:id', 'PATCH /document-library/:id',
       'POST /document-library/:id/publish', 'GET /document-library/:id/versions', 'GET /document-library/:id/blank-form', 'POST /document-library/:id/blank-form',
       'GET /settings/team-scope-match', 'PUT /settings/team-scope-match', 'GET /settings/contractor-rules', 'PUT /settings/contractor-rules', 'GET /settings/resolved', 'GET /settings/scoped', 'PUT /settings/scoped', 'DELETE /settings/scoped', 'GET /settings/company-score',

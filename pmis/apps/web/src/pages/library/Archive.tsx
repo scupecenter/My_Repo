@@ -14,6 +14,7 @@ import { LayoutPanel } from '@/components/LayoutPanel';
 import { SavedViews } from '@/components/SavedViews';
 import { EmptyState, QueryFallback } from '@/components/States';
 import { ColumnMenu, Empty, HeaderRow, pin, rowPad, totalWidth, tracks, Trunc, useTablePrefs, type TableApi } from '@/components/TableKit';
+import { DOC_COLUMNS, docColumnLabelKey } from '@/components/document-columns';
 import { displayAttrs, PastedChip, ROWNO_COL, RowNo, SearchBox, ShownFooter, TableCount, TableToolbar, toCsv } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { Tip } from '@/components/Tip';
@@ -73,9 +74,10 @@ export function LibraryArchive() {
   );
 }
 
-const COLS: ColDef[] = [ROWNO_COL, { id: 'site', w: 120, min: 90, pinned: true }, { id: 'site_name', w: 200, min: 120 }, { id: 'region', w: 110, min: 80 }, { id: 'cluster', w: 110, min: 80 },
-  { id: 'doc_type', w: 220, min: 120 }, { id: 'doc_number', w: 170, min: 110 }, { id: 'version', w: 80, min: 60 }, { id: 'status', w: 160, min: 110 }, { id: 'task', w: 200, min: 120 },
-  { id: 'uploaded_by', w: 170, min: 110 }, { id: 'uploaded_at', w: 120, min: 100 }, { id: 'approved_by', w: 170, min: 110 }, { id: 'approved_at', w: 120, min: 100 }, { id: 'signed', w: 110, min: 90 }, { id: 'stamped', w: 110, min: 90 }, { id: 'actions', w: 150, min: 120 }];
+// WH-21 part 4: the shared document columns come from document-columns (id and label are fixed there); the archive keeps its own columns on top.
+const COLS: ColDef[] = [ROWNO_COL, { ...DOC_COLUMNS.site, pinned: true }, DOC_COLUMNS.site_name, { id: 'region', w: 110, min: 80 }, { id: 'cluster', w: 110, min: 80 },
+  DOC_COLUMNS.doc_type, { id: 'doc_number', w: 170, min: 110 }, DOC_COLUMNS.version, DOC_COLUMNS.status, DOC_COLUMNS.task,
+  DOC_COLUMNS.uploaded_by, DOC_COLUMNS.uploaded_at, DOC_COLUMNS.approved_by, DOC_COLUMNS.approved_at, { id: 'signed', w: 110, min: 90 }, { id: 'stamped', w: 110, min: 90 }, { id: 'actions', w: 150, min: 120 }];
 const EMPTY = { q: '', superseded: '' };
 
 /** The preview of an uploaded file (from the existing audited download): images and PDFs in a sandboxed frame, nothing else. */
@@ -201,7 +203,7 @@ export function ArchiveList() {
   const [preview, setPreview] = useState<LibraryArchiveRow | null>(null);
   const [history, setHistory] = useState<LibraryArchiveRow | null>(null);
   const [zipping, setZipping] = useState(false);
-  const label = (id: string) => t(`lib.col.${id}`);
+  const label = (id: string) => t(docColumnLabelKey(id) ?? `lib.col.${id}`);
   const setParams = (kv: Record<string, string>) => setSp((p) => { const n = new URLSearchParams(p); for (const [k, v] of Object.entries(kv)) { if (v) n.set(k, v); else n.delete(k); } return n; }, { replace: true });
   const items = rows.data?.pages.flatMap((p) => p.items) ?? [];
   const counts = rows.data?.pages[0]?.counts;

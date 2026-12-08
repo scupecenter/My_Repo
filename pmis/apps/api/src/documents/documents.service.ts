@@ -831,6 +831,25 @@ export class DocumentsService {
     };
   }
 
+  /** WH-21 part 2: recompute the SHA-256 of the stored bytes and compare with the value recorded at upload (stored_object_meta.plain_sha256,
+      verified on every read by ProtectedStorage). Same visibility and audit as a download. No new column: the baseline already exists. */
+  async verifyFile(auth: AuthContext, fileId: string): Promise<{ status: 'match' | 'mismatch' | 'unverifiable'; detail: string | null; recorded_sha256: string | null }> {
+    const regions = await this.downloadRegions();
+    if (!uuidSchema.safeParse(fileId).success) throw problems.notFound();
+    const rows = await this.db.tx.$queryRaw<{ id: string; storage_key: string | null; site_id: string | null; region_id: number | null; sha256: string | null }[]>(Prisma.sql`
+      SELECT f.id::text AS id, f.storage_key, s.site_id::text AS site_id, s.region_id, f.sha256
+      FROM document_files f JOIN document_slots s ON s.id = f.slot_id
+      WHERE f.id = ${fileId}::uuid AND ${await this.registerScopeSql()}`);
+    const f = rows[0];
+    if (!f || (regions !== null && f.region_id !== null && !regions.includes(f.region_id))) throw problems.notFound();
+    const reason = f.storage_key ? await this.storage.store.verify(f.storage_key) : 'no stored bytes';
+    const status = reason === null ? 'match' : reason === 'no envelope row' || reason === 'no stored bytes' ? 'unverifiable' : 'mismatch';
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT doc_audit('document_file_verify', 'document_file', ${f.id}::text, ${f.site_id}::uuid, ${f.region_id}::int,
+      ${JSON.stringify({ file_id: f.id, verdict: status, detail: reason, recorded_sha256: f.sha256 })}::jsonb)`);
+    void auth;
+    return { status, detail: reason, recorded_sha256: f.sha256 };
+  }
+
   /** A QC snag photo (Q132), served through the same download path and audit (SnagPhoto.file_id). Null when the id is not a visible snag photo. */
   private async downloadSnagPhoto(id: string, regions: number[] | null): Promise<{ file: StreamableFile; headers: Record<string, string> } | null> {
     const rows = await this.db.tx.$queryRaw<{ id: string; snag_id: string; site_id: string; region_id: number; site_code: string; scope: string; storage_key: string; mime_type: string; ext: string | null; size_bytes: bigint; sha256: string; uploaded_at: Date; shot_type: string | null }[]>(Prisma.sql`

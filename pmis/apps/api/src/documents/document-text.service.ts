@@ -9,7 +9,7 @@ import { SyslogService } from '../auth/syslog.service';
 import { DbService, Tx } from '../db/db.service';
 import { JobRunsService } from '../logs/job-runs.service';
 import { RegistersService } from '../registers/registers.service';
-import { extractText } from './text-extract';
+import { extractHtmlText, extractText } from './text-extract';
 import { OCR_MAX_BYTES, ocrWorkerFactory, pdfPageRenders } from './ocr-extract';
 import { StorageService } from './storage.service';
 
@@ -17,6 +17,8 @@ export const TEXT_INDEX_EVERY_MS = 5 * 60 * 1000;
 export const TEXT_INDEX_BATCH = 20;
 
 interface Pending { file_id: string; storage_key: string; original_name: string; mime_type: string; size_bytes: bigint | number }
+interface PendingGenerated { generated_id: string; html: string }
+interface PendingTemplate { template_id: string; html: string }
 
 /**
  * Indexing of document contents for global search (item 12, contract 0.15.104). It runs off the request path, so an upload is never slower:
@@ -41,7 +43,7 @@ export class DocumentTextService implements OnApplicationBootstrap, OnModuleDest
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    this.timer = setInterval(() => { void this.indexBatch().then(() => this.ocrBatch()).catch((e: unknown) => this.log.warn(`document_text failed: ${e instanceof Error ? e.message : 'error'}`)); }, TEXT_INDEX_EVERY_MS);
+    this.timer = setInterval(() => { void this.indexBatch().then(() => this.indexLibraryBatch()).then(() => this.ocrBatch()).catch((e: unknown) => this.log.warn(`document_text failed: ${e instanceof Error ? e.message : 'error'}`)); }, TEXT_INDEX_EVERY_MS);
     this.timer.unref();
   }
 
@@ -50,12 +52,11 @@ export class DocumentTextService implements OnApplicationBootstrap, OnModuleDest
     this.timer = null;
   }
 
-  /** One batch. Returns how many files were indexed and how many ended in a failure status. Skips quietly when nothing is pending. */
   async indexBatch(limit = TEXT_INDEX_BATCH): Promise<{ done: number; failed: number }> {
     if (this.busy) return { done: 0, failed: 0 };
     this.busy = true;
     try {
-      const rows = await this.db.client.$queryRaw<Pending[]>(Prisma.sql`SELECT * FROM document_text_pending(${limit}::int)`);
+      const rows = await this.asJob('document_text_index', (tx) => tx.$queryRaw<Pending[]>(Prisma.sql`SELECT * FROM document_text_pending(${limit}::int)`));
       if (rows.length === 0) return { done: 0, failed: 0 };
       const id = await this.runs.start('document_text_index');
       let done = 0, failed = 0;
@@ -67,10 +68,45 @@ export class DocumentTextService implements OnApplicationBootstrap, OnModuleDest
         } catch {
           res = { status: 'failed', text: '' };
         }
-        await this.db.client.$executeRaw(Prisma.sql`SELECT document_text_put(${r.file_id}::uuid, ${res.status}::text, ${res.text}::text)`);
+        await this.asJob('document_text_index', (tx) => tx.$executeRaw(Prisma.sql`SELECT document_text_put(${r.file_id}::uuid, ${res.status}::text, ${res.text}::text)`));
         if (res.status === 'failed') failed++; else done++;
       }
       await this.runs.finish(id, failed > 0 ? 'failed' : 'ok', done, failed > 0 ? `${failed} file(s) could not be read for indexing` : null, { indexed: done, failed });
+      return { done, failed };
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  /** One batch of generated forms and form templates (WH-21 part 1): their HTML is already in the database, so no storage read is needed. */
+  async indexLibraryBatch(limit = TEXT_INDEX_BATCH): Promise<{ done: number; failed: number }> {
+    if (this.busy) return { done: 0, failed: 0 };
+    this.busy = true;
+    try {
+      const [generated, templates] = await this.asJob('document_text_index_library', async (tx) => [
+        await tx.$queryRaw<PendingGenerated[]>(Prisma.sql`SELECT * FROM document_text_pending_generated(${limit}::int)`),
+        await tx.$queryRaw<PendingTemplate[]>(Prisma.sql`SELECT * FROM document_text_pending_templates(${limit}::int)`),
+      ] as const);
+      if (generated.length === 0 && templates.length === 0) return { done: 0, failed: 0 };
+      const id = await this.runs.start('document_text_index_library');
+      let done = 0, failed = 0;
+      for (const r of generated) {
+        const res = extractHtmlText(r.html);
+        await this.db.client.$transaction(async (tx) => {
+          await this.runs.context(tx, 'document_text_index_library');
+          await tx.$executeRaw(Prisma.sql`SELECT document_text_put_generated(${r.generated_id}::uuid, ${res.status}::text, ${res.text}::text)`);
+        });
+        if (res.status === 'failed') failed++; else done++;
+      }
+      for (const r of templates) {
+        const res = extractHtmlText(r.html);
+        await this.db.client.$transaction(async (tx) => {
+          await this.runs.context(tx, 'document_text_index_library');
+          await tx.$executeRaw(Prisma.sql`SELECT document_text_put_template(${r.template_id}::uuid, ${res.status}::text, ${res.text}::text)`);
+        });
+        if (res.status === 'failed') failed++; else done++;
+      }
+      await this.runs.finish(id, failed > 0 ? 'failed' : 'ok', done, failed > 0 ? `${failed} generated form(s) or template(s) could not be read for indexing` : null, { indexed: done, failed });
       return { done, failed };
     } finally {
       this.busy = false;

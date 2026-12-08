@@ -6,6 +6,7 @@ import { ApiError } from '@/api/client';
 import { downloadDocument, useDocuments, zipDownload, type DocFilters, type DocumentListItem } from '@/api/documents';
 import type { PipelineNode } from '@/api/types';
 import { DocumentsGrid } from './DocumentsGrid';
+import { DOC_COLUMNS } from './document-columns';
 import { StandardTable, type StdCol } from './StandardTable';
 import { useToast } from './Toast';
 import { SiteLifecycle } from '@/pages/library/Archive';
@@ -48,18 +49,20 @@ export function SiteDocuments({ siteId, stages, highlightId }: { siteId: string;
   const name = (r: DocumentListItem) => (i18n.language === 'ar' && r.doc_name_ar) || r.doc_name_en;
   const stageOptions = stages.filter((n) => n.kind === 'milestone');
   const toggle = (id: string) => setPicked((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  // WH-21 part 4: the shared document columns (id and label from document-columns; the widths here are this view's). Local columns: pick, stage, file, related.
   const cols: StdCol<DocumentListItem>[] = [
     { id: 'pick', label: t('docs.pick'), w: 44, pinned: true, action: true, text: () => '', cell: (r) => <input type="checkbox" aria-label={t('docs.pick_file', { name: r.file.original_name })} data-testid={`doc-pick-${r.file.id}`} checked={picked.has(r.file.id)} onChange={() => toggle(r.file.id)} /> },
-    ...(f.all ? [{ id: 'site', label: t('docs.c_site'), w: 110, text: (r: DocumentListItem) => r.site_code ?? '', cell: (r: DocumentListItem) => <span className="mono">{r.site_code}</span> }] : []),
+    ...(f.all ? [{ id: DOC_COLUMNS.site.id, label: t(DOC_COLUMNS.site.labelKey), w: 110, text: (r: DocumentListItem) => r.site_code ?? '', cell: (r: DocumentListItem) => <span className="mono">{r.site_code}</span> }] : []),
     { id: 'stage', label: t('docs.c_stage'), w: 90, text: (r) => r.stage_code ?? '', cell: (r) => r.stage_code ?? '' },
-    { id: 'task', label: t('docs.c_task'), w: 90, text: (r) => r.task_code ?? '', cell: (r) => <span className="mono">{r.task_code ?? ''}</span> },
-    { id: 'doc', label: t('docs.c_doc'), w: 240, text: (r) => `${name(r)}${r.candidate_label ? ` (${r.candidate_label})` : ''}`, cell: (r) => <>{name(r)}{r.candidate_label ? ` (${r.candidate_label})` : ''}</> },
+    { id: DOC_COLUMNS.task.id, label: t(DOC_COLUMNS.task.labelKey), w: 90, text: (r) => r.task_code ?? '', cell: (r) => <span className="mono">{r.task_code ?? ''}</span> },
+    { id: DOC_COLUMNS.doc_type.id, label: t(DOC_COLUMNS.doc_type.labelKey), w: 240, text: (r) => `${name(r)}${r.candidate_label ? ` (${r.candidate_label})` : ''}`, cell: (r) => <>{name(r)}{r.candidate_label ? ` (${r.candidate_label})` : ''}</> },
     { id: 'file', label: t('docs.c_file'), w: 260, text: (r) => r.file.download_name ?? r.file.original_name, cell: (r) => <button type="button" className="mono text-link hover:underline" title={r.file.download_name} data-testid={`doc-dl-${r.file.id}`} onClick={() => void downloadDocument(r.file.id).catch(() => toast(t('errors.generic'), 'err'))}><Download size={12} className="me-1 inline" />{r.file.download_name}</button> },
-    { id: 'version', label: t('docs.c_version'), w: 150, text: (r) => `v${r.file.version}`, cell: (r) => <><span className="chip bg-card2">v{r.file.version}</span>{!r.file.is_current && <span className="ms-1 text-xs text-mute" data-testid={`doc-superseded-${r.file.id}`}>{t('docs.superseded')}</span>}</> },
-    { id: 'status', label: t('docs.c_status'), w: 140, text: (r) => t(`slotStatus.${r.slot_status}`), cell: (r) => <span className={`chip ${TONE[r.slot_status]}`}>{t(`slotStatus.${r.slot_status}`)}</span> },
-    { id: 'uploaded', label: t('docs.c_uploaded'), w: 230, text: (r) => `${r.file.uploaded_by?.display_name ?? ''} ${r.file.uploaded_at.slice(0, 10)}`, cell: (r) => <>{r.file.uploaded_by?.display_name} · {r.file.uploaded_at.slice(0, 10)}</> },
+    { id: DOC_COLUMNS.version.id, label: t(DOC_COLUMNS.version.labelKey), w: 150, text: (r) => `v${r.file.version}`, cell: (r) => <><span className="chip bg-card2">v{r.file.version}</span>{!r.file.is_current && <span className="ms-1 text-xs text-mute" data-testid={`doc-superseded-${r.file.id}`}>{t('docs.superseded')}</span>}</> },
+    { id: DOC_COLUMNS.status.id, label: t(DOC_COLUMNS.status.labelKey), w: 140, text: (r) => t(`slotStatus.${r.slot_status}`), cell: (r) => <span className={`chip ${TONE[r.slot_status]}`}>{t(`slotStatus.${r.slot_status}`)}</span> },
+    { id: DOC_COLUMNS.uploaded_by.id, label: t(DOC_COLUMNS.uploaded_by.labelKey), w: 130, text: (r) => r.file.uploaded_by?.display_name ?? '', cell: (r) => <>{r.file.uploaded_by?.display_name}</> },
+    { id: DOC_COLUMNS.uploaded_at.id, label: t(DOC_COLUMNS.uploaded_at.labelKey), w: 100, text: (r) => r.file.uploaded_at.slice(0, 10), cell: (r) => <span className="mono">{r.file.uploaded_at.slice(0, 10)}</span> },
     { id: 'related', label: t('related.title'), w: 110, action: true, text: () => '', cell: (r) => <EntityRelatedButton kind="document" id={r.slot_id} testid={`doc-related-${r.slot_id}`} /> },
-    { id: 'approved', label: t('docs.c_approved'), w: 130, text: (r) => r.file.approved_date ?? '', cell: (r) => <span className="mono">{r.file.approved_date ?? ''}</span> },
+    { id: DOC_COLUMNS.approved_at.id, label: t(DOC_COLUMNS.approved_at.labelKey), w: 130, text: (r) => r.file.approved_date ?? '', cell: (r) => <span className="mono">{r.file.approved_date ?? ''}</span> },
   ];
   const viewToggle = (
     <div className="mb-2 flex gap-1" role="group" aria-label={t('docsGrid.title')}>

@@ -124,6 +124,12 @@ export class DocumentsController {
     return r.file;
   }
 
+  @Post('files/:id/verify')
+  @HttpCode(200)
+  async verify(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.docs.verifyFile(auth, id);
+  }
+
   @ExportAction()
   @Post('exports/zip')
   @HttpCode(202)
