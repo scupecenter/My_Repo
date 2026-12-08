@@ -1,7 +1,7 @@
 -- 9372_ml04_weather_alerts (ML-04): the cached forecast now fires. The server caches forecasts (2770) and the web computes risk verdicts
 -- (lib/weather.ts, WeatherBadge), but nothing read the cache on a schedule. Two legs, both reading the same cached rows:
 --   1. weather_poor_access_notify(): the daily job notifies the entry holders of a live site whose forecast blocks access today or tomorrow.
---   2. dp_needs_action() gains a top-level 'weather' array, so the Create-plan dialog shows the poor-access sites of the region beside the
+--   2. dp_needs_action() gains a top-level 'weather' array (patched in place, so the 1077 blockers stay), so the Create-plan dialog shows the poor-access sites of the region beside the
 --      sites that need action for open work or an open problem (a per-row weather badge already exists in the browser; this is the server flag).
 -- Mirror: db/sql/9372_ml04_weather_alerts.sql (kept identical to prisma/migrations/9372_ml04_weather_alerts/migration.sql).
 --
@@ -56,36 +56,23 @@ BEGIN
   RETURN n;
 END $$;
 
--- 3. dp_needs_action (0826 §3) redefined wholesale with the 'weather' key; the discipline and sites parts are unchanged
-CREATE OR REPLACE FUNCTION dp_needs_action(p_region integer) RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE actor uuid := public.app_actor(); cw boolean; te boolean; enabled boolean; def text;
+-- 3. dp_needs_action (0826 §3) is patched IN PLACE (the 1077 pattern) to add the 'weather' key: 1077 already patched it to add
+--    'blockers' per candidate, and a wholesale redefinition here would drop them. Idempotent: skipped when the key is there; one hit of the
+--    end anchor (the close of the 'sites' array) or the migration stops.
+DO $$
+DECLARE def text;
+  anchor text := '''[]''::jsonb));';
+  repl text := '''[]''::jsonb),
+    ''weather'', coalesce((SELECT jsonb_agg(jsonb_build_object(
+        ''site_id'', w.site_id, ''site_code'', w.site_code, ''day'', w.day, ''risks'', w.risks) ORDER BY w.site_code, w.day)
+      FROM public.weather_poor_access_days(p_region) w), ''[]''::jsonb));';
 BEGIN
-  IF actor IS NULL THEN RAISE EXCEPTION 'daily plan: sign in first' USING ERRCODE = 'insufficient_privilege'; END IF;
-  PERFORM public.dp_require_entry(p_region);
-  SELECT bool_or(r.code = 'SITE_ENG_CW'), bool_or(r.code = 'SITE_ENG_TE') INTO cw, te
-  FROM public.user_role_assignments ua JOIN public.roles r ON r.id = ua.role_id
-  WHERE ua.user_id = actor AND ua.valid_from <= now() AND (ua.valid_to IS NULL OR ua.valid_to > now()) AND r.code IN ('SITE_ENG_CW', 'SITE_ENG_TE');
-  enabled := coalesce((public.dp_cfg() -> 'discipline_view' ->> 'enabled')::boolean, true);
-  def := CASE WHEN NOT enabled OR public.app_user_is_system_admin(actor) OR coalesce(cw, false) = coalesce(te, false) THEN 'all'
-              WHEN cw THEN 'cw' ELSE 'te' END;
-  RETURN jsonb_build_object(
-    'discipline', jsonb_build_object('enabled', enabled, 'default', def),
-    'sites', coalesce((SELECT jsonb_agg(jsonb_build_object(
-        'site_id', s.id, 'site_code', s.site_code, 'site_name', s.name, 'overall_status', s.overall_status,
-        'why', ARRAY_REMOVE(ARRAY[CASE WHEN s.overall_status IS DISTINCT FROM 'completed' THEN 'open_work' END,
-                                  CASE WHEN prob.n > 0 THEN 'open_problem' END], NULL),
-        'open_problems', prob.n,
-        'cw', (s.scope_tower_erection::text = 'yes' OR s.scope_site_adaption::text = 'yes' OR s.scope_gecol_power::text = 'yes' OR s.scope_hlc_fiber::text = 'yes'),
-        'te', (s.scope_te_full::text = 'yes' OR s.scope_te_ip_router_only::text = 'yes')) ORDER BY s.site_code)
-      FROM public.sites s
-      CROSS JOIN LATERAL (SELECT count(*)::int AS n FROM public.snags g
-                          WHERE g.site_id = s.id AND g.status IN ('open', 'fix_uploaded', 'in_review') AND g.cancelled_at IS NULL) prob
-      WHERE s.is_active AND s.region_id = p_region AND s.overall_status <> 'cancelled'
-        AND (s.overall_status IS DISTINCT FROM 'completed' OR prob.n > 0)), '[]'::jsonb),
-    'weather', coalesce((SELECT jsonb_agg(jsonb_build_object(
-        'site_id', w.site_id, 'site_code', w.site_code, 'day', w.day, 'risks', w.risks) ORDER BY w.site_code, w.day)
-      FROM public.weather_poor_access_days(p_region) w), '[]'::jsonb));
+  def := pg_get_functiondef('public.dp_needs_action(integer)'::regprocedure);
+  IF position('weather_poor_access_days' IN def) = 0 THEN
+    IF (length(def) - length(replace(def, anchor, ''))) / length(anchor) <> 1 THEN
+      RAISE EXCEPTION 'dp_needs_action(): the end of the sites array is not where it was'; END IF;
+    EXECUTE replace(def, anchor, repl);
+  END IF;
 END $$;
 
 GRANT SELECT ON sites, site_weather TO pmis_definer;

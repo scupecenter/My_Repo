@@ -101,4 +101,12 @@ describe('weather poor-access alerts (9372)', () => {
       await db.query('ROLLBACK');
     }
   });
+
+  it('patches dp_needs_action in place: after replay it still carries the 1077 blockers and the 9372 weather key', async () => {
+    const def = (await db.query(`SELECT pg_get_functiondef('public.dp_needs_action(integer)'::regprocedure) AS d`)).rows[0].d as string;
+    expect(def).toContain("'blockers', public.trip_blockers(s.id)"); // 1077 (runs before 9372)
+    expect(def).toContain("'weather'");
+    expect(def).toContain('weather_poor_access_days(p_region)');
+    expect(def.split("'weather'").length - 1).toBe(1); // patched once, never twice
+  });
 });
