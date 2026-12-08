@@ -19,3 +19,7 @@ The record is created as the form owner, through the register's own `reg_save_re
 
 ## Data reset
 `intake_forms` and `intake_submissions` are KEEP (configuration and its log).
+
+## Table privileges
+
+pmis_app holds no privilege on `intake_forms` and `intake_submissions` (REVOKE ALL in `db/sql/app_grants.sql`). The API reaches them only through the 730 doors, owned by pmis_definer.
