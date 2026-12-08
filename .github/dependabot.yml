@@ -10,6 +10,9 @@ updates:
       default-days: 3
     open-pull-requests-limit: 5
     labels: [dependencies]
+    groups:
+      all-updates:
+        patterns: ['*']
   - package-ecosystem: npm
     directory: /pmis/apps/web
     schedule:
@@ -18,6 +21,9 @@ updates:
       default-days: 3
     open-pull-requests-limit: 5
     labels: [dependencies]
+    groups:
+      all-updates:
+        patterns: ['*']
   - package-ecosystem: github-actions
     directory: /
     schedule:
@@ -26,3 +32,6 @@ updates:
       default-days: 3
     open-pull-requests-limit: 5
     labels: [dependencies]
+    groups:
+      all-updates:
+        patterns: ['*']
