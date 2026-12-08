@@ -265,7 +265,7 @@ describe('password change from the profile', () => {
     expect(same.body.errors.map((e: { code: string }) => e.code)).toContain('same_as_current');
   });
 
-  it('five wrong current passwords lock the account like sign-in', async () => {
+  it('five wrong current passwords throttle the account like sign-in (9316)', async () => {
     const u = await makeUser(db, { assigned: true });
     const api = await loggedIn(app, u);
     for (let i = 0; i < 5; i++) expect((await api.call('post', '/me/password', { current_password: `wrong-${i}-password`, new_password: NEW_PASSWORD })).status).toBe(401);

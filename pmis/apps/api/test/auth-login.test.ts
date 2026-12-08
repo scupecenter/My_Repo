@@ -99,22 +99,23 @@ describe('POST /auth/local/login', () => {
     expect(strip(res.body)).toEqual(strip(ref.body));
   });
 
-  it('locks the account for 15 minutes after 5 wrong passwords in a row', async () => {
+  it('never locks the account: 5 wrong passwords throttle that (account, address) pair instead (9316)', async () => {
     const u = await makeUser(db, { assigned: true });
     const api = new Api(app);
     for (let i = 0; i < 5; i++) expect((await api.login(u.email, `Wrong-Password-${i}-xyz`)).status).toBe(401);
     const row = await db.query('SELECT locked_until, failed_count FROM local_credentials WHERE user_id = $1', [u.id]);
-    const waitMin = (new Date(row.rows[0].locked_until).getTime() - Date.now()) / 60000;
-    expect(waitMin).toBeGreaterThan(14);
-    expect(waitMin).toBeLessThanOrEqual(15);
-    const audit = await db.query("SELECT count(*)::int AS n FROM audit_log WHERE action = 'local_sign_in_locked' AND entity_id = $1", [u.id]);
-    expect(audit.rows[0].n).toBe(1);
-    // the sixth attempt, a minute later (the per-identifier limiter is 5 a minute), has the right password and is still refused
+    expect(row.rows[0].locked_until).toBeNull();
+    expect(row.rows[0].failed_count).toBe(5);
+    // two minutes later the per-identifier limiter (5 a minute) is quiet again. The same address is still throttled
+    // per (account, address) and answers the same 401 as a wrong password, while the owner signing in from another
+    // address gets through: a distributed attack locks nobody out.
     app.get(RateLimiter).setClock({ now: () => Date.now() + 120_000 });
     try {
       const res = await api.login(u.email, u.password);
       expect(res.status).toBe(401);
       expect(res.body.code).toBe('invalid_credentials');
+      const elsewhere = new Api(app);
+      expect((await elsewhere.login(u.email, u.password)).status).toBe(200);
     } finally {
       app.get(RateLimiter).setClock({ now: () => Date.now() });
     }
