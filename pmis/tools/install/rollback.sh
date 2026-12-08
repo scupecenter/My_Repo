@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# GSDN Workspace: go back to the previous release after an update (code only, or code and database).
+# Sham PMIS: go back to the previous release after an update (code only, or code and database).
 #   sudo bash pmis/tools/install/rollback.sh              swap the API and the web app back to the previous release
 #   sudo bash pmis/tools/install/rollback.sh --with-db    also restore the database from the newest pre-update dump
 # The installer keeps the previous API in <API_ROOT>.old and the previous web app in <WEB_ROOT>.old, and takes a database dump before it changes
 # anything (pre-update-backup.sh). Without --with-db the database keeps the migrations the update applied; only use that when the previous release
 # still runs on them. With --with-db everything entered after the dump is lost: the current database is renamed, not dropped, so it can be put back.
-# Rolling back twice returns to the newer release. Settings (pmis.env, certificates, document store) are not touched.
+# Rolling back twice returns to the newer release. Settings (sham.env, certificates, document store) are not touched.
 set -euo pipefail
-API_ROOT=${API_ROOT:-/opt/gsdn-pmis/api}
-WEB_ROOT=${WEB_ROOT:-/var/www/gsdn-pmis}
-CONF=${CONF:-/etc/gsdn-pmis/pmis.env}
-BACKUP_DIR=${BACKUP_DIR:-/var/backups/gsdn-pmis/pre-update}
+API_ROOT=${API_ROOT:-/opt/sham/api}
+WEB_ROOT=${WEB_ROOT:-/var/www/sham}
+CONF=${CONF:-/etc/sham/sham.env}
+BACKUP_DIR=${BACKUP_DIR:-/var/backups/sham/pre-update}
 SYSTEMCTL=${SYSTEMCTL:-systemctl}
 WITH_DB=0; [[ ${1-} == --with-db ]] && WITH_DB=1
 if [[ -n ${1-} && $WITH_DB -eq 0 ]]; then echo "usage: rollback.sh [--with-db]" >&2; exit 2; fi
@@ -21,7 +21,7 @@ swap() { local d=$1; [[ -d $d.old ]] || return 0; mv "$d" "$d.swap" && mv "$d.ol
 DB_NAME=''; DB_PORT=''; DUMP=''
 if (( WITH_DB )); then
   [[ -r $CONF ]] || { echo "No $CONF: cannot tell which database to restore." >&2; exit 1; }
-  # pmis.env holds DATABASE_URL=postgresql://user:pw@host:port/name; read only the port and the name, never source the file or print the URL
+  # sham.env holds DATABASE_URL=postgresql://user:pw@host:port/name; read only the port and the name, never source the file or print the URL
   read -r DB_PORT DB_NAME < <(python3 -c 'import sys, urllib.parse as u; p = u.urlsplit(sys.stdin.read().strip()); print(p.port or 5432, p.path.lstrip("/"))' <<<"$(sed -n 's/^DATABASE_URL=//p' "$CONF" | tail -1)") || true
   [[ $DB_NAME =~ ^[A-Za-z0-9_]+$ && $DB_PORT =~ ^[0-9]+$ ]] || { echo "DATABASE_URL in $CONF has no usable database name and port." >&2; exit 1; }
   # shellcheck disable=SC2012
@@ -31,7 +31,7 @@ if (( WITH_DB )); then
 fi
 
 echo "==> Stopping the API"
-$SYSTEMCTL stop gsdn-pmis-api
+$SYSTEMCTL stop sham-api
 if (( WITH_DB )); then
   KEEP_NAME="${DB_NAME}_before_rollback_$(date -u +%Y%m%d%H%M%S)"
   echo "==> Restoring $DB_NAME from $DUMP (the current database is kept as $KEEP_NAME)"
@@ -42,7 +42,7 @@ if (( WITH_DB )); then
     echo "The restore failed. Putting the current database back." >&2
     psql_pg -c "DROP DATABASE IF EXISTS \"$DB_NAME\"" || true
     psql_pg -c "ALTER DATABASE \"$KEEP_NAME\" RENAME TO \"$DB_NAME\""
-    $SYSTEMCTL start gsdn-pmis-api || true
+    $SYSTEMCTL start sham-api || true
     exit 1
   fi
 fi
@@ -50,7 +50,7 @@ echo "==> Swapping back to the previous release"
 swap "$API_ROOT"
 swap "$WEB_ROOT"
 echo "==> Starting the API"
-$SYSTEMCTL start gsdn-pmis-api
+$SYSTEMCTL start sham-api
 $SYSTEMCTL reload nginx 2>/dev/null || true
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 if [[ -x $HERE/health-gate.sh ]]; then bash "$HERE/health-gate.sh" || echo "WARNING: the health check failed after the rollback." >&2; fi
