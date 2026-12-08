@@ -38,10 +38,19 @@ const LINE_BREAK = (c: number): boolean => c === 10 || c === 13 || c === 0x2028 
  * starts one past `from`), or -1 when a line break (or the end of the string) comes first. A line break
  * between `from` and the needle ends the tag's text (the old regex used `.`, which never matches one). */
 function closeBeforeLineBreak(src: string, needle: string, from: number, min: number): number {
+  // The first line break at or after `from` ends the tag's text, so the close tag must sit before it.
+  // Bound the search by it: scanning for a far-away needle when the tag already failed at the line
+  // break was quadratic on input like ('{{\n' x N) + '}}' (#3588 note).
+  let bound = src.length;
+  for (let k = from; k < src.length; k++) {
+    if (LINE_BREAK(src.charCodeAt(k))) {
+      bound = k;
+      break;
+    }
+  }
+  if (min >= bound) return -1;
   const c = src.indexOf(needle, min);
-  if (c < 0) return -1;
-  for (let k = from; k < c; k++) if (LINE_BREAK(src.charCodeAt(k))) return -1;
-  return c;
+  return c >= 0 && c < bound ? c : -1;
 }
 
 /** One block tag at `at` (which holds `{{`): an opener `{{#each…` / `{{#if…` (a word boundary after the word)
@@ -80,6 +89,7 @@ export function renderForm(tpl: string, data: Ctx): RenderResult {
     let out = '';
     let i = 0; // the text up to here is copied
     let pos = 0; // the next start to try
+    let closeAhead = -1; // a `}}` known to sit at/after the scan position; re-searched only once the scan passes it
     for (;;) {
       const at = src.indexOf('{{', pos);
       if (at < 0) break;
@@ -150,7 +160,10 @@ export function renderForm(tpl: string, data: Ctx): RenderResult {
         }
       }
       // `{{path}}` (escaped): the first `}}` after at least one char of path.
-      if (src.indexOf('}}', at + 2) < 0) break; // no `}}` ahead anywhere: no tag can start anywhere later either
+      // The known-ahead position is reused while the scan has not passed it, so a far-away `}}`
+      // is not searched for from every `{{` (quadratic on ('{{\n' x N) + '}}', the #3588 note).
+      if (closeAhead < at + 2) closeAhead = src.indexOf('}}', at + 2);
+      if (closeAhead < 0) break; // no `}}` ahead anywhere: no tag can start anywhere later either
       const close = closeBeforeLineBreak(src, '}}', at + 2, at + 3);
       if (close > at + 2) {
         const p = src.slice(at + 2, close).trim();

@@ -47,4 +47,13 @@ describe('L-4: the linear template scanner', () => {
       expect(Date.now() - t0).toBeLessThan(2000);
     }
   });
+
+  it('renders open-line-break input with a far-away close in linear time (#3588 note)', () => {
+    // Every `{{` fails at the line break right after it; the only `}}` sits at the very end, and
+    // scanning for it from each `{{` was quadratic (80,000 repeats took ~238 ms).
+    const tpl = '{{\n'.repeat(320000) + '}}'; // at 80,000 the old scan took ~238 ms; this is ~16x that work
+    const t0 = Date.now();
+    expect(renderForm(tpl, {})).toEqual({ html: tpl, missing: [] });
+    expect(Date.now() - t0).toBeLessThan(2000);
+  });
 });
