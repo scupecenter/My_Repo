@@ -7,7 +7,7 @@ Type: Behavior change (API and/or web code).
 - fix(settings): restore data file-limits/schedules sections, routes and imports lost in a union merge; drop duplicate headerAliases locale blocks (exact copies of main)
 - mapping.service: drop the duplicate DI-15 header alias schema and methods (main has them)
 - fix: complete the truncated useSetImportsMerge hook
-- docs: point the re-cut history lines at the renumbered migrations (3994, 1629)
+- docs: point the re-cut history lines at the renumbered migrations (0935, 1629)
 - feat(import): names from pasted text or an e-mail body (DI-10)
 - feat(import): unlink and re-link a written name (DI-9)
 - feat(import): written column names for register imports (DI-15)
@@ -38,7 +38,7 @@ API code:
 
 Migrations:
 - `apps/api/prisma/migrations/3993_dedupe_suggestions/migration.sql`
-- `apps/api/prisma/migrations/3994_merge_gate/migration.sql`
+- `apps/api/prisma/migrations/0935_merge_gate/migration.sql`
 - `apps/api/prisma/migrations/3996_file_inbox/migration.sql`
 - `apps/api/prisma/migrations/3997_contractor_merge/migration.sql`
 - `apps/api/prisma/migrations/3998_quality_board/migration.sql`

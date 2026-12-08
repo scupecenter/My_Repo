@@ -233,7 +233,7 @@ export function TemplateNoticeCard() {
 }
 
 /**
- * Settings, Imports / Who may merge duplicate sites (DI-5, migration 3994, contract 0.15.3994): the System Admin always may; a holder of templates edit may while this is on.
+ * Settings, Imports / Who may merge duplicate sites (DI-5, migration 0935, contract 0.15.935): the System Admin always may; a holder of templates edit may while this is on.
  * No new permission: the setting only reads the existing rights. Changed by a System Admin (reason, If-Match, audited). Below it, the log of the merges.
  */
 function MergeSettings() {
@@ -279,7 +279,7 @@ function MergeSettings() {
 const INBOX_KINDS = ['site', 'contractor', 'user'] as const;
 
 /**
- * Settings, Imports / File inbox rules (DI-7, migration 3996, contract 0.15.3996): the header words that tell which kind of names a table of a spreadsheet holds, and the
+ * Settings, Imports / File inbox rules (DI-7, migration 9449, contract 0.15.9449): the header words that tell which kind of names a table of a spreadsheet holds, and the
  * minimum score. The inbox only puts names in the review queue; the reviewers are the same as for the queue. Changed by a System Admin (reason, If-Match, audited).
  */
 function InboxSettings() {

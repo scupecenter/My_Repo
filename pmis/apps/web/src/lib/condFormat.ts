@@ -89,3 +89,8 @@ export const TONE_STYLE: Record<RuleTone, { background: string; color: string }>
   red: { background: 'var(--lateBg)', color: 'var(--lateInk)' }, amber: { background: 'var(--waitBg)', color: 'var(--waitInk)' },
   green: { background: 'var(--doneBg)', color: 'var(--doneInk)' }, blue: { background: 'var(--openBg)', color: 'var(--openInk)' }, grey: { background: 'var(--card2)', color: 'var(--mute)' },
 };
+
+/** Built-in rule of the Risks register (RG-RSK): a next review date already past shows red, until the person saves rules of their own in the Layout panel. */
+export const DEFAULT_REVIEW_RULE: FormatRule = { id: 'default-next-review', col: 'f:next_review_date', op: 'days_past', value: 0, tone: 'red', scope: 'cell' };
+/** A closed risk needs no further review, so the built-in rule leaves it alone. */
+export const isClosedRisk = (status: unknown) => typeof status === 'string' && status.trim().toLowerCase() === 'closed';

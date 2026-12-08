@@ -6,7 +6,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 
 /**
- * Settings > Imports > Merge duplicate contractors (migration 3997, contract 0.15.3997). Name the contractor that stays and the duplicate; the preview shows the tables and rows
+ * Settings > Imports > Merge duplicate contractors (migration 9448, contract 0.15.9448). Name the contractor that stays and the duplicate; the preview shows the tables and rows
  * that would move, the aliases that follow and what makes the merge refuse. The merge repoints the references, hides the duplicate and audits the counts. Nothing is deleted.
  * Same door as the site merge: the System Admin, or a holder of templates edit while the setting allows it.
  */
