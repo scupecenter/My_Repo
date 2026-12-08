@@ -39,7 +39,7 @@ export interface DailyJobResult {
   /** 0362 (A9): approval digest notices written by this run */
   approvalDigests?: number;
   templateNotices?: number;
-  /** ML-04 (migration 5070): poor-access weather notices (in-app only) written by this run */
+  /** ML-04 (migration 9372): poor-access weather notices (in-app only) written by this run */
   weatherAlerts?: number;
   /** ML-05 (migration 9354): data-quality alert notices (in-app only) written by this run */
   dataQualityAlerts?: number;
@@ -395,7 +395,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     return n;
   }
 
-  /** ML-04 (migration 5070): the cached forecast fires — one in-app notice per entry holder, site and poor-access day. A failure is logged and leaves the other steps alone. */
+  /** ML-04 (migration 9372): the cached forecast fires — one in-app notice per entry holder, site and poor-access day. A failure is logged and leaves the other steps alone. */
   private async weatherAlerts(): Promise<number> {
     if (!(await this.jobEnabled('weather_poor_access'))) return 0;
     const n = await this.runs.run('weather_poor_access', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT weather_poor_access_notify() AS n`)[0]?.n ?? 0));

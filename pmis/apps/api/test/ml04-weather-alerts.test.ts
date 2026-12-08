@@ -4,7 +4,7 @@ import { beginAs, makeAdmin } from './helpers';
 import { regCell } from './reg-helpers';
 
 /**
- * Migration 5070 (ML-04): the cached forecast now fires. weather_poor_access_notify() notifies the entry holders of a live site whose
+ * Migration 9372 (ML-04): the cached forecast now fires. weather_poor_access_notify() notifies the entry holders of a live site whose
  * forecast blocks access today or tomorrow (rain or wind, the web's risksOf/accessOf rule — heat alone does not block), once per site and
  * day; dp_needs_action() gains the same sites as a top-level 'weather' array for the Create-plan dialog.
  *
@@ -51,7 +51,7 @@ const day = (date: string, over: Record<string, unknown> = {}): Record<string, u
   date, cond: 'clear', tmax: 24, tmin: 16, rain_mm: 0, rain_prob: 0, wind_kmh: 10, gust_kmh: 15, ...over,
 });
 
-describe('weather poor-access alerts (5070)', () => {
+describe('weather poor-access alerts (9372)', () => {
   it('notifies once per site and day for rain or wind, never for heat alone, and flags the sites in dp_needs_action', async () => {
     const admin = await makeAdmin(db);
     const today = tripoliDay(0);

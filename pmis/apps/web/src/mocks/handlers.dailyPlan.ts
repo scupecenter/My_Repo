@@ -133,7 +133,7 @@ export const dailyPlanHandlers = [
     const r = u.searchParams.getAll('region_id').map(Number);
     return HttpResponse.json(day(date, r.length ? r : undefined));
   }),
-  // ML-04 (migration 5070): the Create-plan source list, with the poor-access weather of the region (tomorrow of the test day)
+  // ML-04 (migration 9372): the Create-plan source list, with the poor-access weather of the region (tomorrow of the test day)
   http.get(`${B}/daily-plans/needs-action`, () => {
     const g = guard(); if (g) return g;
     return HttpResponse.json({

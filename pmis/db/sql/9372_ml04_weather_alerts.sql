@@ -1,9 +1,9 @@
--- 5070_ml04_weather_alerts (ML-04): the cached forecast now fires. The server caches forecasts (2770) and the web computes risk verdicts
+-- 9372_ml04_weather_alerts (ML-04): the cached forecast now fires. The server caches forecasts (2770) and the web computes risk verdicts
 -- (lib/weather.ts, WeatherBadge), but nothing read the cache on a schedule. Two legs, both reading the same cached rows:
 --   1. weather_poor_access_notify(): the daily job notifies the entry holders of a live site whose forecast blocks access today or tomorrow.
 --   2. dp_needs_action() gains a top-level 'weather' array, so the Create-plan dialog shows the poor-access sites of the region beside the
 --      sites that need action for open work or an open problem (a per-row weather badge already exists in the browser; this is the server flag).
--- Mirror: db/sql/5070_ml04_weather_alerts.sql (kept identical to prisma/migrations/5070_ml04_weather_alerts/migration.sql).
+-- Mirror: db/sql/9372_ml04_weather_alerts.sql (kept identical to prisma/migrations/9372_ml04_weather_alerts/migration.sql).
 --
 -- The risk rule is the web's risksOf/accessOf (lib/weather.ts), written once in weather_poor_access_days() and shared by both legs: rain when
 -- rain_mm >= the rain_mm threshold or cond = 'storm'; wind when max(wind_kmh, gust_kmh) >= the wind_kmh threshold; heat when tmax >= the heat_c
