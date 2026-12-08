@@ -335,6 +335,8 @@ import { CompanyScoreController } from './contractors/company-score.controller';
 import { CompanyScoreService } from './contractors/company-score.service';
 import { ReportContactsController } from './contractors/report-contacts.controller';
 import { ReportContactsService } from './contractors/report-contacts.service';
+import { AdvancedOpsController } from './advanced-ops/advanced-ops.controller';
+import { AdvancedOpsService } from './advanced-ops/advanced-ops.service';
 import { ContractorsService } from './contractors/contractors.service';
 import { CompanyOnboardingController } from './contractors/company-onboarding.controller';
 import { CompanyOnboardingService } from './contractors/company-onboarding.service';
@@ -435,6 +437,7 @@ GuestAccessController,
       ContractorsController,
       CompanyScoreController,
       ReportContactsController,
+      AdvancedOpsController, // 9120 GAP2-06..09
       CompanyRecordsController, CompanyOnboardingController,
       PresenceController,
       SavedViewsController,
@@ -518,6 +521,7 @@ GuestAccessService,
       ContractorPerformanceService,
       CompanyScoreService,
       ReportContactsService,
+      AdvancedOpsService, // 9120 GAP2-06..09
       SavedViewsService, FilterCatalogService,
       LabelsService, // 0.15.620
       RecordTemplatesService, // 0.15.621
