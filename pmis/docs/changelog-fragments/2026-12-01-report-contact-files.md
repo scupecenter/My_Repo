@@ -6,3 +6,9 @@
 
 ### أمان
 - فحص النوع والحجم واسم الملف وبداية المحتوى في قاعدة البيانات عند الإرسال وفي المعاينة. لا تغيير في الأدوار ولا في صلاحيات الصفوف. الجدول الجديد بلا صلاحية للتطبيق.
+
+**أمان**
+- دالتا قراءة مرفق البريد وإعدادات جهات اتصال التقارير ترفضان أي جلسة بلا مستخدم مسجّل أو سياق مهمة موقّع.
+
+**Security**
+- The mail attachment reader and the report contacts settings reader refuse any session without a signed-in actor or a signed job context.

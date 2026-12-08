@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { startApp, superDb } from './helpers';
+import { beginAs, startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
 import { actor, plainAdmin, type Actor } from './wf-helpers';
 
@@ -186,7 +186,16 @@ describe('reports to company contacts', () => {
     await expect(ins('x.pdf', pdf, pdf.length + 1)).rejects.toThrow();
     await expect(ins('../x.pdf', pdf)).rejects.toThrow();
     await ins('x.pdf', pdf);
-    const got = await db.query(`SELECT filename, mime_type, content FROM mail_attachment_of($1::uuid)`, [id]);
+    await expect(db.query(`SELECT filename FROM mail_attachment_of($1::uuid)`, [id])).rejects.toThrow(/sign in or job context required/);
+    await expect(db.query(`SELECT report_contacts_json()`)).rejects.toThrow(/sign in or job context required/);
+    await db.query('BEGIN');
+    let got;
+    try {
+      await beginAs(db, null, { via: 'job', jobName: 'mail_send' });
+      got = await db.query(`SELECT filename, mime_type, content FROM mail_attachment_of($1::uuid)`, [id]);
+    } finally {
+      await db.query('ROLLBACK');
+    }
     expect(got.rows[0]).toMatchObject({ filename: 'x.pdf', mime_type: 'application/pdf' });
     const priv = await db.query(`SELECT has_table_privilege('pmis_app', 'mail_attachments', 'SELECT') AS s, has_table_privilege('pmis_app', 'mail_attachments', 'INSERT') AS i`);
     expect(priv.rows[0]).toEqual({ s: false, i: false });

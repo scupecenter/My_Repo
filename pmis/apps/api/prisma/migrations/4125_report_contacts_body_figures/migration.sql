@@ -7,7 +7,14 @@ SELECT set_config('app.region_ids', '*', true);
 
 -- the full setting read for the contacts card: 4121's keys plus figures_in_body (off by default)
 CREATE OR REPLACE FUNCTION report_contacts_json() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+#variable_conflict use_column
+BEGIN
+  -- grant-gate: a signed-in actor, or a signed job context (via = job with a job_name); nothing else.
+  IF public.app_actor() IS NULL AND (public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'report_contacts_json: sign in or job context required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN (
   SELECT jsonb_build_object('enabled', coalesce((s.value ->> 'enabled')::boolean, false), 'reports', coalesce(s.value -> 'reports', '[]'::jsonb),
     'text_enabled', coalesce((s.value ->> 'text_enabled')::boolean, true), 'attachments_enabled', coalesce((s.value ->> 'attachments_enabled')::boolean, false),
     'allowed_types', coalesce(s.value -> 'allowed_types', '["pdf"]'::jsonb), 'allow_upload', coalesce((s.value ->> 'allow_upload')::boolean, false),
@@ -16,7 +23,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
     'catalogue', public.report_contact_catalogue(), 'file_types', (SELECT jsonb_object_agg(e.key, e.value ->> 'group') FROM jsonb_each(public.report_contact_file_types()) e),
     'version', public.settings_etag('reports.company_contacts'), 'updated_at', s.updated_at, 'updated_by', s.updated_by)
   FROM public.settings s WHERE s.key = 'reports.company_contacts'
-$$;
+  );
+END $$;
 
 -- the full editor of the card: System Admin, step-up, a reason, If-Match against the version of report_contacts_json(), audited
 CREATE OR REPLACE FUNCTION admin_save_report_contacts(p_config jsonb, p_reason text, p_version integer) RETURNS jsonb
