@@ -56,7 +56,7 @@ const STREAM_TONE: Record<string, string> = { done: 'bg-doneBg text-doneInk', in
 
 // ExportColumnCode values (stable codes of the `tasks` part).
 // per-viewer choice (W8 item 3): the list like the Site Master lists (default) or the Timeline (the task-as-column row of 2026-11-08), remembered
-const LAYOUT_KEY = 'pmis.site.layout';
+const LAYOUT_KEY = 'sham.site.layout';
 const NO_COLS: never[] = [];
 const TIMELINE_VIEW_EMPTY = { tq: '' };
 const TASK_COLUMNS: TasksExportColumnCode[] = ['site_code', 'task_code', 'task_name', 'task_state', 'due_date', 'sla_status'];
