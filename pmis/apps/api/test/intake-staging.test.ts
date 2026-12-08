@@ -123,4 +123,13 @@ describe('data intake review queue', () => {
     expect((await owner.api.call('put', '/settings/imports/merge', { templates_owner: true, reason: 'not an admin' }, { 'If-Match': '"1"' })).status).toBe(403);
     await set(false);
   });
+
+  it('the merge setting is not for a user without the Imports or Settings rights, and changing it needs step-up (9342)', async () => {
+    const nobody = await actor(app, db, { grants: G('documents', 'view'), regions: null, modules: null });
+    expect((await nobody.api.call('get', '/settings/imports/merge')).status).toBe(403);
+    const fresh = await plainAdmin(app, db, false); // signed in, no step-up
+    const res = await fresh.api.call('put', '/settings/imports/merge', { templates_owner: false, reason: 'step-up first' }, { 'If-Match': '"0"' });
+    expect(res.status).toBe(401);
+    expect(res.body.code).toBe('step_up_required');
+  });
 });

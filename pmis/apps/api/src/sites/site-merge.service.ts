@@ -62,9 +62,17 @@ export class SiteMergeService {
     return this.door(Prisma.sql`SELECT site_merge_preview(${b.keep}::uuid, ${b.duplicate}::uuid, ${JSON.stringify(queryResolutions(b.resolutions))}::jsonb) AS r`);
   }
 
-  async merge(raw: unknown): Promise<Json> {
+  /** 9342 (#3463): the merge needs step-up; the DB raises step_up_required, answered with the session's own method. */
+  async merge(auth: AuthContext, raw: unknown): Promise<Json> {
     await this.allow();
     const b = parse(body, raw);
-    return this.door(Prisma.sql`SELECT admin_merge_sites(${b.keep}::uuid, ${b.duplicate}::uuid, ${b.reason}::text, ${JSON.stringify(b.resolutions ?? [])}::jsonb) AS r`);
+    try {
+      return await this.door(Prisma.sql`SELECT admin_merge_sites(${b.keep}::uuid, ${b.duplicate}::uuid, ${b.reason}::text, ${JSON.stringify(b.resolutions ?? [])}::jsonb) AS r`);
+    } catch (e) {
+      if (e instanceof ProblemException && e.code === 'step_up_required') {
+        throw new ProblemException(401, 'step_up_required', { detail: 'Confirm your password to continue.', step_up_method: auth.session.authMethod === 'local' ? 'password' : 'm365' });
+      }
+      throw e;
+    }
   }
 }
