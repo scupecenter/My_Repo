@@ -340,8 +340,8 @@ if [[ $API_PORT != "${PREV_API_PORT:-}" ]] && port_busy "$API_PORT"; then die "P
 say "Document storage (uploaded documents and photos)"
 echo "Files are kept outside the database, under random names, never in a public place; every download goes through the API and is audited."
 echo "  1) A directory on this server's disk (simple; fine for small installations)"
-echo "  2) MinIO, an S3-compatible object store installed on this server (listens on 127.0.0.1 only; needs to download the MinIO program"
-echo "     from dl.min.io, or a copy you place at /usr/local/bin/minio and /usr/local/bin/mc first)"
+echo "  2) MinIO, an S3-compatible object store installed on this server (listens on 127.0.0.1 only; needs the MinIO programs placed at"
+echo "     /usr/local/bin/minio and /usr/local/bin/mc first, or a download address with its sha256 in the environment)"
 case ${PREV_STORAGE_MODE:-} in minio) DEF_STORAGE=2 ;; *) DEF_STORAGE=1 ;; esac
 ask STORAGE_CHOICE "Choose" "$DEF_STORAGE"
 case $STORAGE_CHOICE in
@@ -426,9 +426,28 @@ apt-get update -qq
 apt-get install -y -qq curl ca-certificates gnupg lsb-release git python3 nginx openssl
 
 if ! command -v node >/dev/null || (( $(node -p 'process.versions.node.split(".")[0]') < 22 )); then
-  say "Installing Node.js 22 LTS"
-  curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
-  apt-get install -y -qq nodejs
+  # L-5: a pinned release from nodejs.org, checked against its sha256 before anything is unpacked (no script piped into a shell). To move to a newer 22.x, change the version and both sums together.
+  NODE_VERSION=22.23.5
+  NODE_SHA256_X64=cdeb8670a0c81f51b4dc4ac61919f9b1ad917b304bf8221eb939570663d240f8
+  NODE_SHA256_ARM64=2babb9eb5264860d540849f4b064a6fbdebcdc323657d9d382ce23d313fd5e09
+  case $(uname -m) in
+    x86_64) NODE_ARCH=x64; NODE_SHA256=$NODE_SHA256_X64 ;;
+    aarch64) NODE_ARCH=arm64; NODE_SHA256=$NODE_SHA256_ARM64 ;;
+    *) die "Node.js is not set up for $(uname -m): install Node.js 22 yourself and run the installer again." ;;
+  esac
+  say "Installing Node.js $NODE_VERSION (pinned, sha256 checked)"
+  apt-get install -y -qq xz-utils
+  NODE_TMP=$(mktemp -d)
+  NODE_TAR="node-v$NODE_VERSION-linux-$NODE_ARCH.tar.xz"
+  curl -fsSL -o "$NODE_TMP/$NODE_TAR" "https://nodejs.org/dist/v$NODE_VERSION/$NODE_TAR" || { rm -rf "$NODE_TMP"; die "Could not download Node.js. Install Node.js 22 yourself and run the installer again."; }
+  ( cd "$NODE_TMP" && echo "$NODE_SHA256  $NODE_TAR" | sha256sum -c --status ) || { rm -rf "$NODE_TMP"; die "The Node.js download does not match its pinned sha256. Nothing was installed."; }
+  install -d /usr/local/lib/nodejs
+  rm -rf "/usr/local/lib/nodejs/node-v$NODE_VERSION"
+  tar -xJf "$NODE_TMP/$NODE_TAR" -C /usr/local/lib/nodejs
+  mv "/usr/local/lib/nodejs/node-v$NODE_VERSION-linux-$NODE_ARCH" "/usr/local/lib/nodejs/node-v$NODE_VERSION"
+  for b in node npm npx; do ln -sf "/usr/local/lib/nodejs/node-v$NODE_VERSION/bin/$b" "/usr/bin/$b"; done
+  rm -rf "$NODE_TMP"
+  hash -r
 fi
 echo "Node $(node -v), npm $(npm -v)"
 
@@ -573,11 +592,15 @@ if [[ $STORAGE_MODE == minio ]]; then
   say "Setting up MinIO"
   MINIO_ARCH=$(uname -m)
   case $MINIO_ARCH in x86_64) MINIO_ARCH=amd64 ;; aarch64) MINIO_ARCH=arm64 ;; *) die "MinIO is not set up for $MINIO_ARCH: use local disk storage." ;; esac
+  # L-5: the installer no longer downloads MinIO by itself (dl.min.io no longer serves the programs, and an unpinned download cannot be checked). Place minio and mc at /usr/local/bin (chmod 755) first, or give a
+  # download address AND its sha256 for each (MINIO_URL, MINIO_SHA256, MC_URL, MC_SHA256, in the environment): the file is kept only when sha256sum -c passes.
   for tool in minio mc; do
     if ! command -v "$tool" >/dev/null && [[ ! -x /usr/local/bin/$tool ]]; then
-      if [[ $tool == minio ]]; then url="https://dl.min.io/server/minio/release/linux-$MINIO_ARCH/minio"; else url="https://dl.min.io/client/mc/release/linux-$MINIO_ARCH/mc"; fi
-      echo "   Downloading $tool from dl.min.io"
-      curl -fsSL -o "/usr/local/bin/$tool.part" "$url" || { rm -f "/usr/local/bin/$tool.part"; die "Could not download $tool. Place the program at /usr/local/bin/$tool yourself (chmod 755) and run the installer again, or choose local disk storage."; }
+      if [[ $tool == minio ]]; then url=${MINIO_URL:-}; sum=${MINIO_SHA256:-}; else url=${MC_URL:-}; sum=${MC_SHA256:-}; fi
+      [[ -n $url && $sum =~ ^[0-9a-f]{64}$ ]] || die "$tool is not installed. Place the program at /usr/local/bin/$tool yourself (chmod 755) and run the installer again, or give the environment values for its download address and its sha256 (see docs/ops/installer-downloads.md), or choose local disk storage."
+      echo "   Downloading $tool (sha256 checked)"
+      curl -fsSL -o "/usr/local/bin/$tool.part" "$url" || { rm -f "/usr/local/bin/$tool.part"; die "Could not download $tool."; }
+      echo "$sum  /usr/local/bin/$tool.part" | sha256sum -c --status || { rm -f "/usr/local/bin/$tool.part"; die "The $tool download does not match the given sha256. Nothing was installed."; }
       chmod 755 "/usr/local/bin/$tool.part"; mv "/usr/local/bin/$tool.part" "/usr/local/bin/$tool"
     fi
   done
