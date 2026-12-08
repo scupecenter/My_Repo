@@ -4,7 +4,7 @@ import { login } from './helpers';
 // Item 10: the More menu as an icon grid with search, chosen in Profile > Appearance. EN and AR. The list stays the default.
 for (const c of [{ locale: 'en' }, { locale: 'ar' }] as const) {
   test(`more menu: grid with search after choosing it in Profile (${c.locale})`, async ({ page }) => {
-    await page.addInitScript((l) => { localStorage.setItem('pmis.locale', l); }, c.locale);
+    await page.addInitScript((l) => { localStorage.setItem('sham.locale', l); }, c.locale);
     await login(page, 'pm');
     await page.setViewportSize({ width: 560, height: 900 });
     await page.goto('/sites');
