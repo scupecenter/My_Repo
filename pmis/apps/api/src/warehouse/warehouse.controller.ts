@@ -264,7 +264,7 @@ export class WarehouseController {
     @Headers("idempotency-key") key: string | undefined,
     @Res({ passthrough: true }) res: Response,
   ) {
-    // 0.15.1448 (Field mode warehouse outbox): a queued document replayed after a lost answer returns the first answer.
+    // 0.15.9381 (Field mode warehouse outbox): a queued document replayed after a lost answer returns the first answer.
     const r = await this.idem.run(auth.user.id, "createMovement", key, body ?? null, () => this.wh.createMovement(auth, body));
     res.setHeader("ETag", etagHeader(r.version as number));
     return r;

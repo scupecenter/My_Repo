@@ -17,7 +17,7 @@ export function matchItem(items: StockItem[], text: string): StockItem | null {
 }
 
 /**
- * Field mode, Stock tab (ENG-6, contract 0.15.1448): a delivery or return note made on the device. The note is queued like a snag photo and sent when there is a
+ * Field mode, Stock tab (ENG-6, contract 0.15.9381): a delivery or return note made on the device. The note is queued like a snag photo and sent when there is a
  * connection with the same door and rights as a note made online (POST /warehouse/movements); the document then waits for the normal approval. Items and sites come
  * from the copy kept on the device. Nothing here is a permission.
  */
