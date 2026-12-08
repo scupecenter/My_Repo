@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useGap2Action, useGap2Ops, useGap2Retention, useGap2Sandbox, useGap2Subscriptions, type Gap2OpsConfig } from "@/api/gap2Ops";
 import { errText } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
+import { UnsavedGuard } from "@/lib/unsavedGuard";
 import { useToast } from "@/components/Toast";
 
 /**
@@ -29,14 +30,19 @@ export function Gap2OpsScreen() {
   const patch = (p: Partial<Gap2OpsConfig>) => setDraft({ ...cfg, ...p });
   const run = (path: string, body?: unknown) =>
     act.mutate({ path, body }, { onSuccess: () => toast(t("gap2ops.done")), onError: (e) => toast(errText(e, t), "err") });
-  const save = () => {
+  const build = (): Gap2OpsConfig | null => {
     let next = cfg;
     try {
       if (profiles !== null) next = { ...next, pm_profiles: JSON.parse(profiles) as Gap2OpsConfig["pm_profiles"] };
       if (perType !== null) next = { ...next, retention: { ...next.retention, per_type: JSON.parse(perType) as Gap2OpsConfig["retention"]["per_type"] } };
-    } catch { toast(t("gap2ops.bad_json"), "err"); return; }
-    act.mutate({ path: "/settings/gap2-ops", method: "put", version: q.data!.version, body: { reason: reason.trim(), config: next } },
-      { onSuccess: () => { toast(t("gap2ops.saved")); setDraft(null); setProfiles(null); setPerType(null); }, onError: (e) => toast(errText(e, t), "err") });
+    } catch { toast(t("gap2ops.bad_json"), "err"); return null; }
+    return next;
+  };
+  const save = (why?: string, done?: (ok: boolean) => void) => {
+    const next = build();
+    if (!next) { done?.(false); return; }
+    act.mutate({ path: "/settings/gap2-ops", method: "put", version: q.data!.version, body: { reason: (why ?? reason).trim(), config: next } },
+      { onSuccess: () => { toast(t("gap2ops.saved")); setDraft(null); setProfiles(null); setPerType(null); done?.(true); }, onError: (e) => { toast(errText(e, t), "err"); done?.(false); } });
   };
   const check = (label: string, value: boolean, onChange: (v: boolean) => void, testid: string) => (
     <label className="flex items-center gap-2 text-sm">
@@ -50,6 +56,8 @@ export function Gap2OpsScreen() {
   );
   return (
     <section className="card space-y-4 p-4" data-testid="page-gap2-ops">
+      <UnsavedGuard scope="settings" dirty={draft !== null || profiles !== null || perType !== null} needsReason label={t("ui.guard_settings")}
+        onSave={(why) => new Promise<boolean>((res) => save(why, res))} />
       <h2 className="font-bold">{t("gap2ops.title")}</h2>
       <p className="text-sm text-mute">{t("gap2ops.note")}</p>
 
@@ -127,7 +135,7 @@ export function Gap2OpsScreen() {
       <label className="flex items-center gap-2 text-sm">{t("gap2ops.reason")}
         <input className="input flex-1" value={reason} onChange={(e) => setReason(e.target.value)} data-testid="gap2-reason" />
       </label>
-      <button type="button" className="btn btn-accent" data-testid="gap2-save" disabled={reason.trim().length < 3 || act.isPending} onClick={save}>
+      <button type="button" className="btn btn-accent" data-testid="gap2-save" disabled={reason.trim().length < 3 || act.isPending} onClick={() => save()}>
         {t("common.save")}
       </button>
     </section>
