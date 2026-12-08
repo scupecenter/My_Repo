@@ -33,6 +33,7 @@ GRANT SELECT, INSERT, UPDATE ON bi_tombstones TO pmis_definer;
 CREATE OR REPLACE FUNCTION bi_tombstone_record(p_dataset text, p_row_key text, p_region_id integer DEFAULT NULL) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'bi_feed' THEN RAISE EXCEPTION 'not the bi_feed job' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: the named signed job
   IF p_dataset IS NULL OR p_dataset !~ '^[a-z][a-z0-9_.:-]{0,79}$' THEN RAISE EXCEPTION 'bi feed: not a dataset key' USING ERRCODE = 'check_violation'; END IF;
   IF p_row_key IS NULL OR length(btrim(p_row_key)) NOT BETWEEN 1 AND 200 THEN RAISE EXCEPTION 'bi feed: not a row key' USING ERRCODE = 'check_violation'; END IF;
   IF p_region_id IS NOT NULL AND p_region_id NOT BETWEEN 1 AND 99 THEN RAISE EXCEPTION 'bi feed: not a region' USING ERRCODE = 'check_violation'; END IF;
