@@ -294,8 +294,9 @@ export class SamlService {
         && timingSafeEqual(Buffer.from(requestCookie), Buffer.from(wantHash));
       if (!cookieOk) await fail('bad_request_cookie', issuer);
       // A captured assertion cannot be replayed inside its validity window: the key is the assertion id, per IdP (a new Response wrapper does not make it new).
-      const seen = await this.db.tx.$queryRaw<{ seen: boolean }[]>(Prisma.sql`
-        SELECT saml_assertion_seen(${idp.id}::uuid, ${assertion!.assertionId}::text, ${assertion!.notOnOrAfter.toISOString()}::timestamptz) AS seen`);
+      // The probe opens only inside the signed saml_callback job context (migration 9417).
+      const seen = await inSsoDoor(this.db, 'saml_callback', (tx) => tx.$queryRaw<{ seen: boolean }[]>(Prisma.sql`
+        SELECT saml_assertion_seen(${idp.id}::uuid, ${assertion!.assertionId}::text, ${assertion!.notOnOrAfter.toISOString()}::timestamptz) AS seen`));
       if (seen[0]?.seen) await fail('replay', issuer);
       // The email: the configured attribute first, then the standard claim URI, then the NameID when it is an email.
       const attrs = assertion!.attributes;
