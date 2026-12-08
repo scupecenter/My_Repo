@@ -47,4 +47,19 @@ describe('Register locks (F16, contract 0.15.22)', () => {
     await u.click(screen.getByTestId('reject-submit'));
     expect(await screen.findByText('Column locked.')).toBeInTheDocument();
   });
+
+  it('WH-22: a locked row shows the lock icon (Tip + aria-label) in the table', async () => {
+    await signIn('pm');
+    await api.post('/__mock/step-up');
+    renderApp(<Routed />, { route: '/registers/procurement' });
+    await screen.findByTestId(`reg-row-${recId(1)}`);
+    const u = userEvent.setup();
+    await u.click(screen.getByTestId('register-select-all'));
+    await u.click(screen.getByTestId('register-bulk-lock'));
+    await u.type(await screen.findByTestId('reject-note'), 'Agreed with the client');
+    await u.click(screen.getByTestId('reject-submit'));
+    const icon = await screen.findAllByTestId('reg-locked-badge');
+    expect(icon.length).toBeGreaterThan(0);
+    expect(icon[0]).toHaveAttribute('aria-label', 'Locked');
+  });
 });
