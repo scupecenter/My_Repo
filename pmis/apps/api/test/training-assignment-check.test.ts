@@ -1,22 +1,37 @@
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { superDb } from './helpers';
+import { beginAs, makeAdmin, superDb } from './helpers';
 
 /** Migration 1147 (G-8): the check before a task is handed to a person without valid training. */
 let db: PgClient;
 beforeAll(async () => { db = await superDb(); });
 afterAll(async () => { await db.end(); });
 
+/** Door rule: the reader proves a signed job inside the database, so this test signs one (beginAs) in a transaction that is rolled back. */
+const asJob = async <T>(run: () => Promise<T>): Promise<T> => {
+  await db.query('BEGIN');
+  try {
+    await beginAs(db, null, { jobName: 'door_test' });
+    return await run();
+  } finally {
+    await db.query('ROLLBACK');
+  }
+};
+
+
 describe('training assignment check', () => {
   it('the setting warns by default and does not block', async () => {
-    const c = (await db.query(`SELECT training_assignment_settings() AS c`)).rows[0].c as { warn: boolean; block: boolean; required_types: string[] };
+    const c = (await asJob(() => db.query(`SELECT training_assignment_settings() AS c`))).rows[0].c as { warn: boolean; block: boolean; required_types: string[] };
     expect(c.warn).toBe(true);
     expect(c.block).toBe(false);
     expect(c.required_types).toContain('Induction');
   });
 
   it('a person with no record has a gap for every required type', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, (await makeAdmin(db)).id);  // 9175: training_gaps answers for a signed-in person
     const r = (await db.query(`SELECT training_gaps(gen_random_uuid()) AS g`)).rows[0].g as string[];
+    await db.query('ROLLBACK');
     expect(r).toEqual(['Induction']);
   });
 
