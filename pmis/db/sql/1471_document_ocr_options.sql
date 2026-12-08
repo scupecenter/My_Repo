@@ -11,8 +11,12 @@
 
 -- 1. the settings door: switch and options in one answer
 CREATE OR REPLACE FUNCTION public.document_ocr_config() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT jsonb_build_object(
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  -- a signed-in session, or the OCR pass itself (a timer job, no session) with its signed job context
+  IF public.app_actor() IS NULL AND public.app_ctx() ->> 'job_name' IS DISTINCT FROM 'document_ocr' THEN
+    RAISE EXCEPTION 'unauthenticated' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN (SELECT jsonb_build_object(
     'enabled', coalesce((e.value ->> 'enabled')::boolean, false),
     'langs', coalesce(nullif(o.value ->> 'langs', ''), 'ara+eng'),
     'max_pages', coalesce((o.value ->> 'max_pages')::int, 20),
@@ -21,8 +25,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
     'options_version', coalesce((o.value ->> 'version')::int, 0))
   FROM (SELECT 1) x
   LEFT JOIN public.settings e ON e.key = 'documents.ocr_enabled'
-  LEFT JOIN public.settings o ON o.key = 'documents.ocr_options'
-$$;
+  LEFT JOIN public.settings o ON o.key = 'documents.ocr_options');
+END $$;
 
 -- 2. the guarded writer of the options (0543 shape): System Admin, a reason, If-Match, audited
 CREATE OR REPLACE FUNCTION public.admin_save_document_ocr_options(p_patch jsonb, p_reason text, p_version integer) RETURNS jsonb
