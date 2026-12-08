@@ -17,8 +17,3 @@ export function dkimAligned(fromDomain: string | undefined, signer: string | und
   if (!/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/.test(d)) return false;
   return d === fromDomain || fromDomain.endsWith(`.${d}`) || d.endsWith(`.${fromDomain}`);
 }
-
-/** SEC-PL-3443: sender authentication is required when the address asks for it, when there is no sender list (the From is then only "an active user"), and whenever the list holds a whole-domain entry (@example.com): anyone can write such a From. Fails closed. */
-export function senderAuthRequired(requireAuth: boolean, allowedSenders: readonly string[]): boolean {
-  return requireAuth || allowedSenders.length === 0 || allowedSenders.some((s) => s.trim().startsWith('@'));
-}
