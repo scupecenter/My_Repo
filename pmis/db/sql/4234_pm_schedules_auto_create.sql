@@ -77,6 +77,11 @@ DECLARE
   cur jsonb; today date := public.cal_today(); s jsonb; created int := 0; failed int := 0;
   prev_user text; prev_regions text; rid uuid; emsg text;
 BEGIN
+  -- grant-gate: job runner only. The caller must carry the signed job context (via = job, job_name = pm_schedules, set by JobRunsService) or be a superuser session.
+  IF public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS DISTINCT FROM 'pm_schedules' THEN
+    IF coalesce(current_setting('is_superuser', true), 'off') <> 'on' THEN RAISE EXCEPTION 'pm_schedules_auto_create: job context required' USING ERRCODE = 'insufficient_privilege'; END IF;
+  END IF;
+
   PERFORM 1 FROM public.settings WHERE key = 'pm.schedules' FOR UPDATE;
   cur := public.pm_schedules_json();
   prev_user := current_setting('app.user_id', true);
