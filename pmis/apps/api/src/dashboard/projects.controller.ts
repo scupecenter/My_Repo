@@ -23,7 +23,7 @@ export class ProjectsController {
   @Get("settings/multi-project")
   async getSettings(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
     const r = await this.svc.getSettings(auth);
-    res.setHeader("ETag", etagHeader(r.version as number));
+    res.setHeader("ETag", etagHeader((r as unknown as { version: number }).version));
     return r;
   }
 
@@ -35,7 +35,7 @@ export class ProjectsController {
     @Res({ passthrough: true }) res: Response,
   ) {
     const r = await this.svc.putSettings(auth, ifMatch, body);
-    res.setHeader("ETag", etagHeader(r.version as number));
+    res.setHeader("ETag", etagHeader((r as unknown as { version: number }).version));
     return r;
   }
 }

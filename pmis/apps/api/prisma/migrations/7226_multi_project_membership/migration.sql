@@ -15,11 +15,11 @@ CREATE TABLE IF NOT EXISTS project_members (
 CREATE INDEX IF NOT EXISTS project_members_user_idx ON project_members (user_id);
 CREATE UNIQUE INDEX IF NOT EXISTS project_members_one_default_idx ON project_members (user_id) WHERE is_default;
 
--- Every currently active user keeps access to the seeded PMIS project as their default, so enabling the picker
+-- Every currently active user keeps access to the seeded program project as their default, so enabling the picker
 -- later cannot strand an existing user. New users are added by the membership administration slice.
 INSERT INTO project_members (project_id, user_id, is_default)
 SELECT p.id, u.id, true FROM projects p CROSS JOIN users u
-WHERE p.code = 'PMIS' AND u.status = 'active' AND u.deleted_at IS NULL
+WHERE p.code = 'program' AND u.status = 'active' AND u.deleted_at IS NULL
 ON CONFLICT (project_id, user_id) DO NOTHING;
 
 ALTER TABLE project_members ENABLE ROW LEVEL SECURITY;
@@ -59,7 +59,7 @@ BEGIN
     'enabled', coalesce((v ->> 'enabled')::boolean, false),
     'picker_after_login', coalesce((v ->> 'picker_after_login')::boolean, false),
     'switcher_visible', coalesce((v ->> 'switcher_visible')::boolean, true),
-    'default_project_code', coalesce(v ->> 'default_project_code', 'PMIS'),
+    'default_project_code', coalesce(v ->> 'default_project_code', 'program'),
     'allow_cross_project_links', coalesce((v ->> 'allow_cross_project_links')::boolean, false),
     'portfolio_readonly', coalesce((v ->> 'portfolio_readonly')::boolean, true),
     'version', CASE WHEN s.updated_by IS NULL THEN 0 ELSE floor(extract(epoch FROM s.updated_at))::int END,
