@@ -6,6 +6,7 @@ import { actor, plainAdmin } from './wf-helpers';
 
 /** Contract 0.15.603 (migration 1848): Settings > Reports. */
 /** Contract 0.15.603 (migration 9424): Settings > Reports. */
+/** Contract 0.15.603 (migration 1848): Settings > Reports. */
 let app: NestExpressApplication;
 let db: PgClient;
 

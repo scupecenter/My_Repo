@@ -16044,6 +16044,7 @@ export interface paths {
         trace?: never;
     };
     "/reports/library": {
+    "/knowledge/lessons": {
         parameters: {
             query?: never;
             header?: never;
@@ -16055,6 +16056,9 @@ export interface paths {
          * @description 0.15.598. Groups and the reports whose register the caller can view in at least one region.
          */
         get: operations["getReportLibrary"];
+         * The knowledge base, the lessons of the project (0.15.8603)
+         * @description 0.15.8603 (FT2-16). The Lessons Learned register as a library, newest lesson first. Needs `view` on `lessons_learned`; a caller without it gets an empty answer. Only approved lessons unless Settings > Data > System values > Knowledge says otherwise. Nothing is written.
+        get: operations["listKnowledgeLessons"];
         put?: never;
         post?: never;
         delete?: never;
@@ -19478,6 +19482,9 @@ export interface components {
             last_error?: string | null;
             /** Format: uuid */
             last_delivery_id?: string | null;
+            alert?: components["schemas"]["ReportAlert"];
+            last_alert_hit?: boolean | null;
+            last_alert_value?: number | null;
             /** Format: date-time */
             next_due_at: string;
         };
@@ -19656,16 +19663,11 @@ export interface components {
         };
         /** @description One block of the shared rich-doc editor (headings, paragraph, quote, list, checklist). */
         WikiBlock: {
-            /** @enum {string} */
             type: "h1" | "h2" | "p" | "quote" | "ul" | "ol" | "check";
             text?: string;
             items?: string[];
             done?: boolean[];
-        };
         WikiPage: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
             parent_id: string | null;
             team: string;
             title: string;
@@ -19673,68 +19675,122 @@ export interface components {
             body: components["schemas"]["WikiBlock"][];
             body_text: string;
             owner: null | {
-                /** Format: uuid */
                 id?: string;
                 display_name?: string;
-            };
-            /** Format: date-time */
             last_verified_at: string | null;
-            /** Format: uuid */
             verified_by: string | null;
             reverify_days: number;
-            /** @enum {string} */
             verification_state: "verified" | "due_soon" | "overdue" | "unverified";
-            /** Format: date-time */
             due_at: string;
             /** @description The ETag value. */
             version: number;
-            /** Format: uuid */
             created_by: string | null;
-            /** Format: date-time */
             created_at: string;
-            /** Format: date-time */
             updated_at: string;
             /** @description The linked sites the caller may see (0.15.8066). */
             sites: components["schemas"]["WikiSiteRef"][];
             /** @description Earlier saved texts, newest first; only on GET /wiki/{id} (0.15.8066). */
             history?: components["schemas"]["WikiHistoryRow"][];
-        };
         WikiSiteRef: {
-            /** Format: uuid */
-            id: string;
             site_code: string;
-            name: string;
-        };
         WikiHistoryRow: {
             version: number;
             title: string;
-            /** Format: uuid */
             changed_by: string | null;
-            /** Format: date-time */
             changed_at: string;
-        };
         /** @description The setting `wiki.pages` (0.15.8066). */
         WikiPagesSettings: {
-            enabled: boolean;
             max_body: number;
-            /** Format: date-time */
             updated_at: string | null;
             updated_by: null | {
                 /** Format: uuid */
                 id?: string;
                 display_name?: string;
                 employee_id?: string | null;
-            };
-            /** @description The ETag value. */
+            } | null;
             version: number;
             can_edit: boolean;
-            can_write: boolean;
         };
+        ReportLibrary: {
+            groups: {
+                key: string;
+                label_en: string;
+                label_ar: string;
+            }[];
+            items: {
+                key: string;
+                group: string;
+                title_en: string;
+                title_ar: string;
+                /** @enum {string} */
+                group_by: "state" | "region" | "record_type" | "site_code";
+                /** @enum {string} */
+                default_view: "table" | "grouped" | "chart" | "cards";
+            }[];
+        };
+        ReportRun: {
+            key: string;
+            /** @description 0.15.605. The register the rows come from; a row with an id opens its record at /registers/{register}/records/{id}. Null or absent when the rows are not register records. */
+            register?: string | null;
+            title_en: string;
+            title_ar: string;
+            /** Format: date-time */
+            as_of: string;
+            /** @enum {string} */
+            freshness: "live";
+            params: {
+                region_id: number | null;
+                from: string | null;
+                to: string | null;
+                company_id: string | null;
+                group_by: string;
+            };
+            columns: {
+                code: string;
+                label_en: string;
+                label_ar: string;
+                /** @enum {string} */
+                kind: "text" | "number" | "date";
+            }[];
+            rows: {
+                [key: string]: unknown;
+            }[];
+            truncated: boolean;
+            /** @description 0.15.608. Cells painted by the colour rules of the run. */
+            cell_colours?: {
+                row: number;
+                column: string;
+                /** @enum {string} */
+                colour: "red" | "amber" | "green";
+            }[];
+            groups: {
+                key: string;
+                label: string;
+                count: number;
+                sums: {
+                    [key: string]: number;
+                };
+            }[];
+            totals: {
+                count: number;
+                sums: {
+                    [key: string]: number;
+                };
+            };
+            chart: {
+                /** @enum {string} */
+                type: "bar";
+                series: {
+                    label: string;
+                    value: number;
+                }[];
+            };
+            /** @description The ETag value. */
+            can_write: boolean;
         WikiPagesSettingsInput: {
             enabled: boolean;
             max_body: number;
             reason: string;
-        };
         WikiPageInput: {
             /** Format: uuid */
             parent_id?: string | null;
@@ -64236,6 +64292,13 @@ export interface operations {
     listReportDeliveries: {
         parameters: {
             query?: {
+    listKnowledgeLessons: {
+                q?: string;
+                /** @description A code of the list LessonCategory. */
+                category?: string;
+                site_id?: string;
+                offset?: number;
+                /** @description Default: the page size of Settings. */
                 limit?: number;
             };
             header?: never;
@@ -64245,6 +64308,7 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description The log. */
+            /** @description One page of lessons. */
             200: {
                 headers: {
                     [name: string]: unknown;
