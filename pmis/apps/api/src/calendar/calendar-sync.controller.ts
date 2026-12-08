@@ -1,8 +1,9 @@
-import { Controller, Delete, Get, HttpCode, Param, Post, Query, Req, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Put, Query, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth, Public } from '../auth/decorators';
 import { RateLimiter } from '../auth/rate-limiter';
+import { etagHeader } from '../common/etag';
 import { problems } from '../common/problem';
 import { CalendarSyncService } from './calendar-sync.service';
 
@@ -20,6 +21,12 @@ export class CalendarSyncController {
   @Get()
   list(@Auth() auth: AuthContext) {
     return this.svc.list(auth);
+  }
+
+  /** The caller's own upcoming events from the connected calendars (read only, never stored). */
+  @Get('events')
+  events(@Auth() auth: AuthContext) {
+    return this.svc.events(auth);
   }
 
   @Post('auth/:provider')
@@ -48,5 +55,30 @@ export class CalendarSyncController {
   @Delete(':id')
   remove(@Auth() auth: AuthContext, @Param('id') id: string) {
     return this.svc.remove(auth, id);
+  }
+}
+
+/** Admin, Settings > SLA and time > Calendar (contract 0.15.4259, migration 4259): the on/off switch, the polling and the OAuth client of each provider. */
+@Controller('settings/calendar-sync')
+export class CalendarSyncAdminController {
+  constructor(private readonly svc: CalendarSyncService) {}
+
+  @Get()
+  async get(@Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.adminState();
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  @Put()
+  async set(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.adminSet(ifMatch, body);
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  @Put('apps/:provider')
+  setApp(@Param('provider') provider: string, @Body() body: unknown) {
+    return this.svc.adminSetApp(provider, body);
   }
 }

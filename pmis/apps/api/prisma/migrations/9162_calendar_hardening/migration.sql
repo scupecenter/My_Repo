@@ -56,6 +56,10 @@ CREATE OR REPLACE FUNCTION calendar_oauth_state_take(p_state_hash text, p_bindin
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE r public.calendar_oauth_states%ROWTYPE;
 BEGIN
+  -- grant-gate: credential match. The state token is the proof: it is single-use, short-lived and bound to the
+  -- browser (binding_hash); every mismatch answers NULL, so a wrong guess neither confirms nor changes anything.
+  -- The OAuth callback is public by design (no actor, no job) - the door rule's credential-match form.
+
   IF p_state_hash IS NULL OR p_state_hash !~ '^[0-9a-f]{64}$' THEN RETURN NULL; END IF;
   UPDATE public.calendar_oauth_states SET used_at = clock_timestamp()
    WHERE state_hash = p_state_hash AND used_at IS NULL RETURNING * INTO r;

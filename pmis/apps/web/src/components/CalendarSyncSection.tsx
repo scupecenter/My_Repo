@@ -19,6 +19,7 @@ export function CalendarSyncSection() {
   const [err, setErr] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [unready, setUnready] = useState<CalProvider[]>([]);
+  const notSet = (p: CalProvider) => unready.includes(p) || q.data?.providers.find((x) => x.provider === p)?.configured === false;
   const fail = (e: unknown) => setErr(e instanceof ApiError && e.code === 'calendar_not_configured' ? t('calSync.not_ready') : t('calSync.failed'));
   const go = async (p: CalProvider) => {
     setErr(null); setNote(null);
@@ -45,7 +46,7 @@ export function CalendarSyncSection() {
             <li key={p} className="space-y-1 text-sm" data-testid={`calsync-me-${p}`}>
               <div className="flex flex-wrap items-center gap-3">
                 <span className="font-semibold">{t(`calSync.p_${p}`)}</span>
-                {mine.length === 0 && (unready.includes(p)
+                {mine.length === 0 && (!q.data.enabled || notSet(p)
                   ? <span className="text-xs text-mute" data-testid={`calsync-me-unready-${p}`}>{t('calSync.not_ready')}</span>
                   : <button type="button" className="btn btn-accent" data-testid={`calsync-me-connect-${p}`} onClick={() => void go(p)}>{t('calSync.connect')}</button>)}
               </div>

@@ -1,11 +1,11 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import type { Client as PgClient } from 'pg';
+import { Client, type Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { beginAs, API, Api, makeUser, setCookies, startApp, superDb } from './helpers';
-import { actor } from './wf-helpers';
+import { actor, plainAdmin } from './wf-helpers';
 import {
-  GRAPH_HOSTS, OAUTH_SECRET_RE, OutlookCalendarClient, assertProviderUrl, fromGoogleEvent, fromOutlookEvent, newOAuthSecrets, planPull, planPush, sha256Hex, toGoogleEvent, toOutlookEvent,
+  GRAPH_HOSTS, OAUTH_SECRET_RE, OutlookCalendarClient, assertProviderUrl, fromGoogleEvent, fromOutlookEvent, newOAuthSecrets, planPull, planPush, sha256Hex, toGoogleEvent, toOutlookEvent, upcomingFromGoogle, upcomingFromOutlook,
   type ExternalEvent, type SyncLink, type SyncTask,
 } from '../src/calendar/calendar-providers';
 
@@ -303,11 +303,86 @@ describe('calendar sync endpoints', () => {
   });
 });
 
+describe('own events for the My Work overlay (0.15.4259)', () => {
+  it('maps Google events: all-day end is exclusive, our own copies and cancelled events are left out', () => {
+    expect(upcomingFromGoogle({ id: 'g1', summary: 'Site visit', start: { date: '2026-12-10' }, end: { date: '2026-12-12' } })).toEqual({ id: 'g1', title: 'Site visit', starts_on: '2026-12-10', ends_on: '2026-12-11' });
+    expect(upcomingFromGoogle({ id: 'g2', start: { dateTime: '2026-12-10T09:00:00+02:00' }, end: { dateTime: '2026-12-10T10:00:00+02:00' } })).toEqual({ id: 'g2', title: '(no title)', starts_on: '2026-12-10', ends_on: '2026-12-10' });
+    expect(upcomingFromGoogle({ id: 'g3', start: { date: '2026-12-10' }, end: { date: '2026-12-11' }, extendedProperties: { private: { pmis_task_id: 'x' } } })).toBeNull();
+    expect(upcomingFromGoogle({ id: 'g4', status: 'cancelled', start: { date: '2026-12-10' } })).toBeNull();
+  });
+  it('maps Outlook events the same way', () => {
+    expect(upcomingFromOutlook({ id: 'o1', subject: 'Review', isAllDay: true, start: { dateTime: '2026-12-10T00:00:00.0000000' }, end: { dateTime: '2026-12-12T00:00:00.0000000' } })).toEqual({ id: 'o1', title: 'Review', starts_on: '2026-12-10', ends_on: '2026-12-11' });
+    expect(upcomingFromOutlook({ id: 'o2', isCancelled: true, start: { dateTime: '2026-12-10T08:00:00' } })).toBeNull();
+    expect(upcomingFromOutlook({ id: 'o3', start: { dateTime: '2026-12-10T08:00:00' }, end: { dateTime: '2026-12-10T09:00:00' }, singleValueExtendedProperties: [{ id: 'String {7b5e2c11-4252-4d17-8000-000000000001} Name pmis_task_id', value: 'x' }] })).toBeNull();
+  });
+});
+
+describe('calendar sync admin settings (0.15.4259)', () => {
+  it('is off by default, refuses a person without admin rights, and needs If-Match and a reason', async () => {
+    const a = await actor(app, db, { level: 'entry', regions: [5] });
+    expect((await a.api.call('get', '/settings/calendar-sync')).status).toBe(403);
+    const list = await a.api.call('get', '/me/calendar-sync');
+    expect(list.body.enabled).toBe(false);
+    expect((await a.api.call('get', '/me/calendar-sync/events')).body.items).toEqual([]);
+
+    const admin = await plainAdmin(app, db, true);
+    const got = await admin.api.call('get', '/settings/calendar-sync');
+    expect(got.status).toBe(200);
+    expect(got.body.enabled).toBe(false);
+    const body = { enabled: true, poll_minutes: 30, push: true, pull: true, pull_days: 30, reason: 'turn it on' };
+    expect((await admin.api.call('put', '/settings/calendar-sync', body)).status).toBe(428);
+    expect((await admin.api.call('put', '/settings/calendar-sync', { ...body, reason: 'x' }, { 'If-Match': String(got.headers.etag) })).status).toBe(422);
+    const ok = await admin.api.call('put', '/settings/calendar-sync', body, { 'If-Match': String(got.headers.etag) });
+    expect(ok.status).toBe(200);
+    expect(ok.body.enabled).toBe(true);
+    expect((await admin.api.call('put', '/settings/calendar-sync', body, { 'If-Match': String(got.headers.etag) })).status).toBe(412);
+  });
+
+  it('stores a client secret encrypted and never returns it', async () => {
+    const admin = await plainAdmin(app, db, true);
+    const r = await admin.api.call('put', '/settings/calendar-sync/apps/google', { client_id: 'client-1', client_secret: 'secret-value-1', reason: 'set the client' });
+    expect(r.status).toBe(200);
+    expect(JSON.stringify(r.body)).not.toContain('secret-value-1');
+    const rows = await db.query('SELECT client_id, client_secret_enc FROM calendar_sync_apps WHERE provider = $1', ['google']);
+    expect(rows.rows[0].client_id).toBe('client-1');
+    expect(rows.rows[0].client_secret_enc).not.toContain('secret-value-1');
+    // the encrypted secret is released to the internal context only: a signed-in session (a non-admin and an admin alike) is refused
+    const person = await actor(app, db, { level: 'entry', regions: [5] });
+    for (const uid of [person.user.id, admin.user.id]) {
+      await db.query('BEGIN');
+      await db.query("SELECT set_config('app.user_id', $1, true)", [uid]);
+      await expect(db.query("SELECT calendar_sync_app_get('google')")).rejects.toThrow(/job only/);
+      await db.query('ROLLBACK');
+    }
+    await db.query('BEGIN');
+    await db.query("SELECT set_config('app.job_name', 'calendar_sync', true)");
+    const internal = await db.query("SELECT calendar_sync_app_get('google') AS j");
+    await db.query('ROLLBACK');
+    expect(internal.rows[0].j.client_id).toBe('client-1');
+    // a user-less session without the signed calendar_sync job context is refused, also for the application role with a plain setting
+    const appRole = new Client({ connectionString: process.env.DATABASE_URL });
+    await appRole.connect();
+    try {
+      for (const sql of ["SELECT calendar_sync_app_get('google')", 'SELECT calendar_due_connections()']) {
+        await expect(appRole.query(sql)).rejects.toMatchObject({ code: '42501' });
+        await appRole.query("SELECT set_config('app.job_name', 'calendar_sync', false)");
+        await expect(appRole.query(sql)).rejects.toMatchObject({ code: '42501' });
+        await appRole.query("SELECT set_config('app.job_name', '', false)");
+      }
+    } finally {
+      await appRole.end();
+    }
+    expect((await admin.api.call('put', '/settings/calendar-sync/apps/other', { client_id: 'c1', client_secret: 'secret-2', reason: 'bad provider' })).status).toBe(422);
+  });
+});
+
 describe('calendar sync callback: the state travels with its browser', () => {
   let app2: NestExpressApplication;
   beforeAll(async () => {
     const c = { clientId: 'cid', clientSecret: 'csecret', redirectUri: 'https://app.example/api/v1/me/calendar-sync/callback' };
     app2 = await startApp({ calendar: { google: c, outlook: c } });
+    // the administrator's switch is on (an environment client is used when none is stored in Settings)
+    await db.query(`UPDATE settings SET value = jsonb_set(value, '{enabled}', 'true'::jsonb) WHERE key = 'calendar.sync'`);
   });
   afterAll(async () => {
     await app2.close();
