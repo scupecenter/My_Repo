@@ -40,6 +40,22 @@ export const useSaveCompanyDocument = (party: string) => {
 };
 export const downloadCompanyDocument = (party: string, id: string) => downloadFile(`/companies/${party}/documents/${id}/file`);
 
+/** R3-7 step 4: the entry fields of one company document changed inside the undo window, with the value before. */
+export type CompanyDocFieldChange = { field: string; old_value: unknown; new_value: unknown; at: string; expires_at: string };
+export const useCompanyDocFieldChanges = (party: string, docId: string, enabled = true) =>
+  useQuery({ queryKey: ['company-doc-field-changes', docId], retry: false, enabled, queryFn: () => api.get<{ window_minutes: number; items: CompanyDocFieldChange[] }>(`/companies/${party}/documents/${docId}/field-changes`) });
+/** R3-7 step 4: put the old value of ONE entry field back through the normal document save (If-Match = document version). */
+export function useUndoCompanyDocField(party: string, docId: string) {
+  const qc = useQueryClient();
+  return useMutation<CompanyDocument, ApiError, { version: number; code: string }>({
+    mutationFn: ({ version, code }) => api.post(`/companies/${party}/documents/${docId}/fields/${code}/undo`, { version }),
+    onSettled: () => {
+      inv(qc, party);
+      void qc.invalidateQueries({ queryKey: ['company-doc-field-changes', docId] });
+    },
+  });
+}
+
 export const useCompanyCompliance = (party: string) => useQuery({ queryKey: ['company-compliance', party], queryFn: () => api.get<CompanyCompliance>(`/companies/${party}/compliance`) });
 export const useAllCompanyCompliance = (enabled = true) => useQuery({ queryKey: ['company-compliance', 'all'], enabled, queryFn: () => api.get<{ items: CompanyCompliance[] }>('/companies/compliance').then((r) => r.items) });
 

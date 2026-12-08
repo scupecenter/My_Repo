@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useTranslation } from 'react-i18next';
-import { useProposeSiteChange, useUpdateSite, type SiteCustomField } from '@/api/qc';
+import { useProposeSiteChange, useSiteFieldChanges, useUndoSiteField, useUpdateSite, type SiteCustomField } from '@/api/qc';
 import type { SiteDetail } from '@/api/types';
 import { taskErrorMessage } from '@/lib/taskErrors';
 import { useToast } from './Toast';
@@ -17,12 +17,14 @@ export function SiteFields({ site }: { site: SiteDetail }) {
   const toast = useToast();
   const save = useUpdateSite(site.id);
   const propose = useProposeSiteChange(site.id);
+  const changes = useSiteFieldChanges(site.id), undo = useUndoSiteField(site.id);
   const [draft, setDraft] = useState<{ code: string; value: unknown; reason: string } | null>(null);
   const fields = (site.custom_fields ?? []) as SiteCustomField[];
   if (!fields.length) return null;
   const values = (site.custom ?? {}) as Record<string, unknown>;
   const label = (f: SiteCustomField) => (i18n.language === 'ar' && f.label_ar) || f.label_en;
   const show = (v: unknown) => (v === true ? t('common.yes') : v === false ? t('common.no') : v === undefined || v === null || v === '' ? '—' : String(v));
+  const undoable = (code: string, v: unknown) => (changes.data?.items ?? []).some((c) => c.field === code && JSON.stringify(c.new_value ?? null) === JSON.stringify(v ?? null));
   const send = () => {
     if (!draft) return;
     propose.mutate({ custom: { [draft.code]: draft.value }, reason: draft.reason.trim() }, {
@@ -57,6 +59,13 @@ export function SiteFields({ site }: { site: SiteDetail }) {
                     onError: (err) => toast(taskErrorMessage(t as never, err) || t('siteFields.failed'), 'err'),
                   })} />
                 {label(f)}
+                {undoable(f.code, v) && (
+                  <button type="button" className="btn px-2 py-1 text-xs" data-testid={`site-field-undo-${f.code}`} disabled={undo.isPending} title={t('fieldUndo.hint')}
+                    onClick={() => undo.mutate({ version: site.version, code: f.code }, {
+                      onSuccess: () => toast(t('fieldUndo.done')),
+                      onError: (err) => toast(taskErrorMessage(t as never, err) || t('siteFields.failed'), 'err'),
+                    })}>{t('fieldUndo.button')}</button>
+                )}
               </label>
             );
           }

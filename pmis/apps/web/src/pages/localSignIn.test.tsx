@@ -259,6 +259,7 @@ describe('hybrid mode list', () => {
       'GET /sites/:id/tasks', 'GET /sites/:id/weekly-status-draft', 'GET /tasks/:id', 'PATCH /tasks/:id', 'POST /tasks/:id/start',
       'POST /tasks/:id/submit', 'POST /tasks/:id/review', 'POST /tasks/:id/approve', 'POST /tasks/:id/reject', 'POST /tasks/:id/claim',
       'POST /tasks/:id/release', 'GET /tasks/:id/history', 'GET /tasks/:id/comments', 'POST /tasks/:id/comments', 'GET /approvals',
+      'GET /tasks/:id/field-changes', 'POST /tasks/:id/fields/:code/undo',
       // contract 0.4.6: the Responsibility Matrix
       'POST /approvals/bulk', 'GET /matrix', 'PATCH /matrix', 'GET /matrix/coverage', 'GET /matrix/simulate',
       // contract 0.4.5: registers
@@ -266,6 +267,7 @@ describe('hybrid mode list', () => {
       'GET /registers/:key/duplicate-check', 'GET /registers/:key/records', 'POST /registers/:key/records', 'GET /registers/:key/records/:id', 'PATCH /registers/:key/records/:id',
       'POST /registers/:key/records/:id/submit', 'POST /registers/:key/records/:id/review', 'POST /registers/:key/records/:id/approve', 'POST /registers/:key/records/:id/reject', 'POST /registers/:key/records/:id/claim',
       'POST /registers/:key/records/:id/release', 'POST /registers/:key/records/:id/void', 'GET /registers/:key/records/:id/history', 'GET /registers/:key/records/:id/versions', 'POST /registers/:key/records/:id/versions',
+      'GET /registers/:key/field-changes', 'GET /registers/:key/records/:id/field-changes', 'POST /registers/:key/records/:id/fields/:code/undo',
       // contract 0.7.0: approved-template entry (templates and import batches)
       'POST /registers/:key/records/:id/triage', 'GET /templates', 'GET /templates/:id/changes', 'GET /templates/:id/download', 'GET /import-batches',
       'GET /import-batches/limits', 'GET /data-hub/summary', 'GET /finance-hub/summary', 'GET /finance-hub/controls', 'GET /finance-hub/outstanding',
@@ -321,6 +323,7 @@ describe('hybrid mode list', () => {
       'GET /registers/:key/records/:id/slots', 'POST /registers/:key/records/:id/slots', 'POST /registers/:key/records/:id/slots/:slotId/files', 'DELETE /registers/:key/records/:id/slots/:slotId/files/:fileId', 'GET /snag-types',
       'POST /snag-types', 'PATCH /snag-types/:id', 'GET /sites/:id/snags', 'POST /sites/:id/snags', 'GET /snags/:id',
       'PATCH /snags/:id', 'POST /snags/:id/photos', 'DELETE /snags/:id/photos/:photoId', 'POST /snags/:id/submit', 'POST /snags/:id/review',
+      'GET /sites/:id/field-changes', 'POST /sites/:id/fields/:code/undo',
       // contract 0.12.0 (P1): scenario applicability, scope exceptions, gate history, scenario rules, SLA sheet columns
       'POST /snags/:id/approve', 'POST /snags/:id/reject', 'GET /sites/:id/applicability', 'POST /sites/:id/applicability/apply', 'POST /sites/:id/scope-exceptions',
       'POST /sites/:id/scope-exceptions/:exceptionId/revoke', 'GET /sites/:id/gate-events', 'GET /settings/scope-flags', 'PUT /settings/scope-flags', 'GET /settings/scenario-rules',
@@ -397,6 +400,7 @@ describe('hybrid mode list', () => {
       'GET /settings/imports', 'PUT /settings/imports', 'GET /settings/duplicate-rows', 'PUT /settings/duplicate-rows', 'GET /settings/imports/upload-policy',
       'PUT /settings/imports/upload-policy', 'GET /settings/imports/match', 'PUT /settings/imports/match', 'POST /settings/imports/match/test', 'GET /settings/imports/merge',
       'PUT /settings/imports/merge', 'GET /settings/site-merge/log', 'GET /settings/template-change-notice', 'PUT /settings/template-change-notice',
+      'GET /settings/field-undo', 'PUT /settings/field-undo',
       // contract 0.15.1: the shared layout of the side menu
       'GET /settings/nav-layout', 'PUT /settings/nav-layout',
       // contract 0.15.5073: the App Marketplace approval workflow and release records (FT-32 PART 2)
