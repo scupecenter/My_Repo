@@ -538,13 +538,6 @@ info:
     - 0.15.1414 (2026-12-01): FINAL-H4, the materials flow per item. Additive, no migration. `GET /warehouse/materials-flow` (BOQ, ordered, received, issued, returned, installed and the differences; derived, read only, null without the Warehouse register). Shown as the Flow tab of the Warehouse screen.
     - 0.15.1450 (2026-12-01): the expiry radar entries carry three optional per-source options, `enabled`, `recipients` (matrix, responsible or both) and `repeat_days` (0 = off), on `GET` and `PUT /settings/expiry-radar` (REN-1 step 1; migration 1450, mirror `db/sql/1450_expiry_radar_sources.sql`). A reminder goes only to people who already have access to the record, else the Matrix holders, else the System Admins. Five new sources are added off. A register may have more than one date field (the same register key in several rows, each field once) and `overdue_days` adds an optional notice after the date. Additive.
     - 0.15.1703 (2026-12-02): m208 step 4, the BI feed as OData v4. Additive and read-only; the same gate, token scope (`reports:bi_read`) and per-read audit as the JSON feed. New `GET /bi/odata` (service document), `GET /bi/odata/$metadata` (CSDL, namespace Sham.Bi, synthetic Int32 key row_id), `GET /bi/odata/{set}` (one page; `$top`, `$skip`, `$filter`, `$select`, `$orderby`, `$count=true`, `$format=json` only, any other option 400, page size at most the row cap, `@odata.nextLink` for the next page) and `GET /bi/odata/{set}/$count` (plain text). Unknown set 404; one audit row per call; nothing here writes.
-    - 0.15.1704 (2026-12-02): m208 changed-since watermark on the BI feed. Additive and read-only. The JSON feed and the OData entity sets and counts take an optional `since` (ISO 8601 datetime with a zone): the read returns rows changed since it, the entity set answers the annotation `@sham.watermark` and keeps `since` across `@odata.nextLink`. Same gate, scope and audit; docs `docs/spec/bi-feed-sync.md`.
-    - 0.15.1705 (2026-12-02): m208 daily call budget on the BI feed, off by default (migration 1821, mirror `db/sql/1821_bi_feed_daily_budget.sql`; stacked on 1701). Additive. The setting `integrations.bi_feed` gains `daily_calls` (0 to 100000, 0 = no budget, the default): with a budget set, the feed and OData reads count the caller's `bi_feed_read` audit rows of the current UTC day and refuse `rate_limited` once it is spent, and `GET /bi/datasets` answers `daily_budget` and `daily_used`. The count rides the audit rows the feed already writes; no new table, role or permission.
-    - 0.15.1706 (2026-12-02): m208 `bi_dataset_changed`, a new outbound event kind on the existing webhook engine (migration 1841, mirror `db/sql/1841_bi_dataset_changed_event.sql`). Additive and off by default. `event_kinds` accepts it; the payload is `{event, dataset, at, link}`. No new endpoint, role or permission.
-    - 0.15.1707 (2026-12-02): m208 metric dictionary of the BI feed. Additive and read-only. New `GET /bi/dictionary` (`getBiDictionary`): one entry per dataset the caller may read: its curated metrics (code, EN/AR description, unit), for building reports without guessing codes. Same gate, token scope (`reports:bi_read`) and per-read audit as the feed. No table, grant or permission change.
-    - 0.15.5067 (2026-12-02): m208 step 4, the BI feed as OData v4. Additive and read-only; the same gate, token scope (`reports:bi_read`) and per-read audit as the JSON feed. New `GET /bi/odata` (service document), `GET /bi/odata/$metadata` (CSDL, namespace Sham.Bi, synthetic Int32 key row_id), `GET /bi/odata/{set}` (one page; `$top`, `$skip`, `$filter`, `$select`, `$orderby`, `$count=true`, `$format=json` only, any other option 400, page size at most the row cap, `@odata.nextLink` for the next page) and `GET /bi/odata/{set}/$count` (plain text). Unknown set 404; one audit row per call; nothing here writes.
-    - 0.15.1704 (2026-12-02): m208 changed-since watermark on the BI feed. Additive and read-only. The JSON feed and the OData entity sets and counts take an optional `since` (ISO 8601 datetime with a zone): the read returns rows changed since it, the entity set answers the annotation `@sham.watermark` and keeps `since` across `@odata.nextLink`. Same gate, scope and audit; docs `docs/spec/bi-feed-sync.md`.
-    - 0.15.1703 (2026-12-02): m208 step 4, the BI feed as OData v4. Additive and read-only; the same gate, token scope (`reports:bi_read`) and per-read audit as the JSON feed. New `GET /bi/odata` (service document), `GET /bi/odata/$metadata` (CSDL, namespace Sham.Bi, synthetic Int32 key row_id), `GET /bi/odata/{set}` (one page; `$top`, `$skip`, `$filter`, `$select`, `$orderby`, `$count=true`, `$format=json` only, any other option 400, page size at most the row cap, `@odata.nextLink` for the next page) and `GET /bi/odata/{set}/$count` (plain text). Unknown set 404; one audit row per call; nothing here writes.
     - 0.15.1380 (2026-11-30): the rate limiter keeps its windows in PostgreSQL instead of the API process (S-4, migration 1380, mirror `db/sql/1380_rate_limit_store.sql`). No route, schema or response shape changes. The table `rate_limit_events` (key, kind, at_ms) holds the counted attempts and failed sign-ins; limit values stay in Settings > Security > Limits. If the database cannot be read, the limited routes answer a server error instead of running without a limit.
 
     - 0.15.4967 (2026-12-01): test-only diagnostic of the dashboard export time (no migration, no path, no schema change). Additive and informational; the label is a history entry only.
@@ -10979,12 +10972,116 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /bi/odata:
+    get:
+      tags: [reports]
+      operationId: getBiODataServiceDocument
+      summary: The OData v4 service document of the BI feed (0.15.5067)
+      description: 0.15.5067. The datasets as OData v4 entity sets (JSON, odata.metadata=minimal, header OData-Version 4.0). Same gate, token scope (reports:bi_read) and per-read audit as the JSON feed. Query errors answer 400 in the OData error shape. Read-only; nothing here writes.
+      responses:
+        '200':
+          description: The service document.
+          content:
+            application/json;odata.metadata=minimal:
+              schema:
+                type: object
+                required: ['@odata.context', value]
+                properties:
+                  '@odata.context': {type: string}
+                  value:
+                    type: array
+                    items:
+                      type: object
+                      required: [name, kind, url]
+                      properties:
+                        name: {type: string}
+                        kind: {type: string, enum: [EntitySet]}
+                        url: {type: string}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /bi/odata/$metadata:
+    get:
+      tags: [reports]
+      operationId: getBiODataMetadata
+      summary: The OData v4 CSDL metadata of the BI feed (0.15.1703)
+      description: 0.15.1703. One entity type per dataset (namespace Sham.Bi) with a synthetic Int32 key row_id (the 1-based position in one run, stable only inside it) and the dataset columns (number as Edm.Double, date as Edm.Date, text as Edm.String). Dataset keys and column codes are sanitised to OData identifiers (letters, digits, underscores; collisions get a suffix), and the same names come back in the service document, the queries and the rows.
+      responses:
+        '200':
+          description: The CSDL document.
+          content:
+            application/xml:
+              schema: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /bi/odata/{set}:
+    get:
+      tags: [reports]
+      operationId: getBiODataEntitySet
+      summary: One page of a BI OData entity set (0.15.5067)
+      description: 0.15.5067. Runs the dataset as the caller (rights and region RLS apply) and answers one page. Query options $top, $skip, $filter (eq ne gt ge lt le, and or not, parentheses, string/number/date yyyy-mm-dd/true/false/null literals, contains/startswith/endswith), $select, $orderby and $count=true; $format accepts only json; any other option or parameter is refused 400, never silently ignored. The page size is at most the row cap; a next page comes as @odata.nextLink with $skip advanced and a client $top reduced by what was already sent. Unknown set is 404. One audit row per call.
+      parameters:
+      - {name: set, in: path, required: true, schema: {type: string, maxLength: 60}}
+      - {name: $top, in: query, required: false, schema: {type: integer, minimum: 0}}
+      - {name: $skip, in: query, required: false, schema: {type: integer, minimum: 0}}
+      - {name: $filter, in: query, required: false, schema: {type: string}}
+      - {name: $select, in: query, required: false, schema: {type: string}}
+      - {name: $orderby, in: query, required: false, schema: {type: string}}
+      - {name: $count, in: query, required: false, schema: {type: string, enum: ['true', 'false']}}
+      - {name: $format, in: query, required: false, schema: {type: string, enum: [json]}}
+      - {name: region_id, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 99}}
+      - {name: from, in: query, required: false, schema: {type: string, format: date}}
+      - {name: to, in: query, required: false, schema: {type: string, format: date}}
+      - {name: since, in: query, required: false, schema: {type: string, format: date-time}, description: '0.15.1704. Custom parameter (not a $-system option): incremental watermark, ISO 8601 datetime with a zone; the entity set answers the annotation @sham.watermark and keeps since across @odata.nextLink. Docs: docs/spec/bi-feed-sync.md'}
+      responses:
+        '200':
+          description: The page.
+          content:
+            application/json;odata.metadata=minimal:
+              schema:
+                type: object
+                required: ['@odata.context', value]
+                properties:
+                  '@odata.context': {type: string}
+                  '@odata.count': {type: integer}
+                  '@odata.nextLink': {type: string}
+                  '@sham.watermark': {type: string, format: date-time, description: 'The incremental-read watermark of this run; pass it back as the since parameter.'}
+                  value:
+                    type: array
+                    items: {type: object, additionalProperties: true}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /bi/odata/{set}/$count:
+    get:
+      tags: [reports]
+      operationId: getBiODataCount
+      summary: The count of a BI OData entity set after $filter (0.15.5067)
+      description: 0.15.1704. Plain text. Only $filter and the feed's own parameters (region_id, from, to, since) apply; any other query option is refused 400. One audit row per call.
+      parameters:
+      - {name: set, in: path, required: true, schema: {type: string, maxLength: 60}}
+      - {name: $filter, in: query, required: false, schema: {type: string}}
+      - {name: region_id, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 99}}
+      - {name: from, in: query, required: false, schema: {type: string, format: date}}
+      - {name: to, in: query, required: false, schema: {type: string, format: date}}
+      - {name: since, in: query, required: false, schema: {type: string, format: date-time}, description: '0.15.1704. Custom parameter (not a $-system option): incremental watermark, ISO 8601 datetime with a zone; the entity set answers the annotation @sham.watermark and keeps since across @odata.nextLink. Docs: docs/spec/bi-feed-sync.md'}
+      responses:
+        '200':
+          description: The count.
+          content:
+            text/plain:
+              schema: {type: integer}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /settings/bi-feed:
     get:
       tags: [settings]
       operationId: getBiFeedSetting
-      summary: The BI feed setting (0.15.1702)
-      description: 0.15.1702. System Admin only. Off by default. Returns the switch, the row cap, the owner accounts and the version (ETag).
+      summary: The BI feed setting (0.15.5065)
+      description: 0.15.5065. System Admin only. Off by default. Returns the switch, the row cap, the owner accounts and the version (ETag).
       responses:
         '200':
           description: The setting.
@@ -10996,8 +11093,8 @@ paths:
     put:
       tags: [settings]
       operationId: putBiFeedSetting
-      summary: Change the BI feed setting (0.15.1702)
-      description: 0.15.1702. System Admin only; a reason, If-Match and a fresh step-up are required; one audit row. An owner is an active account that is not a System Admin. Switching on needs at least one owner.
+      summary: Change the BI feed setting (0.15.5065)
+      description: 0.15.5065. System Admin only; a reason, If-Match and a fresh step-up are required; one audit row. An owner is an active account that is not a System Admin. Switching on needs at least one owner.
       parameters:
       - {name: If-Match, in: header, required: true, schema: {type: string}}
       requestBody:
@@ -11007,10 +11104,11 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [enabled, row_cap, owner_ids, reason]
+              required: [enabled, row_cap, daily_calls, owner_ids, reason]
               properties:
                 enabled: {type: boolean}
                 row_cap: {type: integer, minimum: 100, maximum: 5000}
+                daily_calls: {type: integer, minimum: 0, maximum: 100000, description: '0.15.1705. Daily call budget per owner over the UTC day; 0 = no budget.'}
                 owner_ids: {type: array, maxItems: 20, items: {type: string, format: uuid}}
                 reason: {type: string, minLength: 3, maxLength: 900}
       responses:
@@ -34697,10 +34795,11 @@ components:
       enum: [ok, amber, red, insufficient]
     BiFeedSetting:
       type: object
-      required: [enabled, row_cap, owner_ids, owners, updated_at, updated_by, version, can_edit]
+      required: [enabled, row_cap, daily_calls, owner_ids, owners, updated_at, updated_by, version, can_edit]
       properties:
         enabled: {type: boolean}
         row_cap: {type: integer}
+        daily_calls: {type: integer, description: 'Daily call budget per owner over the UTC day; 0 = no budget (migration 1821).'}
         owner_ids: {type: array, items: {type: string, format: uuid}}
         owners:
           type: array
