@@ -51,6 +51,10 @@ END $$;
 CREATE OR REPLACE FUNCTION masked_fields_for(p_scope text) RETURNS text[]
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
+  -- in-DB proof (reader): a signed-in person or any signed job context; an unsigned session is refused.
+  IF public.app_actor() IS NULL AND coalesce(public.app_ctx_get('job_name'), '') = '' THEN
+    RAISE EXCEPTION 'permission denied: a signed-in session or a signed job context is required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   IF coalesce(p_scope, '') NOT IN ('ai', 'feed') THEN RAISE EXCEPTION 'masked fields: not a scope' USING ERRCODE = 'check_violation'; END IF;
   RETURN coalesce((SELECT array_agg(f ->> 'field' ORDER BY f ->> 'field')
                      FROM jsonb_array_elements(public.masked_fields_cfg() -> 'fields') f

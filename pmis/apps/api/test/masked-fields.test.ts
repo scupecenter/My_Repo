@@ -25,6 +25,19 @@ const entry = (field: string, scope: string) => ({ field, scope, note_en: '', no
 const SEED = ['address', 'email', 'iban', 'national_id', 'phone', 'salary'];
 
 describe('masked fields (1843)', () => {
+  it('is a reader door: no session is refused, a signed job or a signed-in person reads', async () => {
+    await db.query('BEGIN');
+    await db.query('SAVEPOINT a');
+    await expect(forScope('feed')).rejects.toThrow(/permission denied/);
+    await db.query('ROLLBACK TO a');
+    await beginAs(db, null, { via: 'job', jobName: 'bi_feed' });
+    expect(Array.isArray(await forScope('feed'))).toBe(true);
+    await db.query('ROLLBACK');
+    await db.query('BEGIN');
+    await beginAs(db, plainId);
+    expect(Array.isArray(await forScope('ai'))).toBe(true);
+    await db.query('ROLLBACK');
+  });
   it('seeds six sensitive fields masked for both consumers', async () => {
     await db.query('BEGIN');
     await beginAs(db, adminId);
