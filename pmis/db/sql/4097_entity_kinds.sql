@@ -70,7 +70,7 @@ DECLARE def text;
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
   IF position('''entity_kind_catalog''' IN def) = 0 THEN
-    IF position('''access_requests''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: access_requests anchor was not found'; END IF;
+    IF (length(def) - length(replace(def, '''access_requests''', ''))) / length('''access_requests''') <> 1 THEN RAISE EXCEPTION 'data_reset_plan: access_requests anchor was not found exactly once'; END IF;
     def := replace(def, '''access_requests''', '''access_requests'', ''entity_kind_catalog''');
     EXECUTE def;
   END IF;
