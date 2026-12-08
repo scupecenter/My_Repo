@@ -17,13 +17,15 @@ die() { echo "DIE: $*" >&2; exit 1; }
 psql_su() {
   local sql=${*: -1}
   case "$sql" in
-    "SELECT name FROM pmis_admin.migrations ORDER BY name") cat "$SHAM_FX/db_names" ;;
-    "SELECT sha256 FROM pmis_admin.sham_migration_checksums WHERE name = '"*) 
+    "SELECT to_regclass('sham_admin.migrations') IS NOT NULL") cat "$SHAM_FX/db_track" 2>/dev/null || true ;;
+    "SELECT name FROM "*".migrations ORDER BY name") cat "$SHAM_FX/db_names" ;;
+    "SELECT sha256 FROM "*".sham_migration_checksums WHERE name = '"*)
       local n=${sql##*name = \'}; n=${n%\'*}; grep "^$n " "$SHAM_FX/db_sums" | cut -d' ' -f2 || true ;;
-    "INSERT INTO pmis_admin.sham_migration_checksums"*)
+    "INSERT INTO "*".sham_migration_checksums"*)
       local n s; n=$(echo "$sql" | sed -E "s/.*VALUES \('([^']*)', '([0-9a-f]+)'.*/\1/"); s=$(echo "$sql" | sed -E "s/.*VALUES \('([^']*)', '([0-9a-f]+)'.*/\2/")
+      echo "$sql" | sed -E "s/^INSERT INTO ([a-z_]+)\..*/\1/" >> "$SHAM_FX/db_schemas"
       grep -q "^$n " "$SHAM_FX/db_sums" || echo "$n $s" >> "$SHAM_FX/db_sums" ;;
-    "CREATE TABLE IF NOT EXISTS pmis_admin.sham_migration_checksums"*) : ;;
+    "CREATE TABLE IF NOT EXISTS "*".sham_migration_checksums"*) : ;;
     *) echo "stub psql_su: unexpected SQL: $sql" >&2; exit 1 ;;
   esac
 }
@@ -59,5 +61,13 @@ SHAM_BACKFILL=1 sham_verify >/dev/null
 before=$(cat "$fx/db_sums")
 sham_record 0001_alpha "$fx/migrations/0003_gamma/migration.sql" test
 [[ $(cat "$fx/db_sums") == "$before" ]] || fail "sham_record overwrote an existing row"
+[[ $(sort -u "$fx/db_schemas") == pmis_admin ]] || fail "before the rename the checksums should resolve to pmis_admin: $(cat "$fx/db_schemas")"
 
-echo "ok: checksum backfill, match, mismatch stop, unshipped skip and verify-only all behave"
+# 6. after migration 8854 renames pmis_admin to sham_admin the same helpers resolve to sham_admin
+echo t > "$fx/db_track"
+: > "$fx/db_sums"; : > "$fx/db_schemas"
+out=$(SHAM_BACKFILL=1 sham_verify) || fail "sham-schema run died: $out"
+[[ $(wc -l < "$fx/db_sums") == 3 ]] || fail "sham-schema run did not record 3 checksums: $(cat "$fx/db_sums")"
+[[ $(sort -u "$fx/db_schemas") == sham_admin ]] || fail "after the rename the checksums should resolve to sham_admin: $(cat "$fx/db_schemas")"
+
+echo "ok: checksum backfill, match, mismatch stop, unshipped skip, verify-only and tracking-schema resolution all behave"
