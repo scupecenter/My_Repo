@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
@@ -180,7 +180,7 @@ export class ReportsService {
     for (const uid of recipients) {
       await this.db.tx.$executeRaw`SAVEPOINT pmis_report_mail`;
       try {
-        const mailId = await this.mail.sendToUser(uid, { kind: 'report_ready', subject: `GSDN Workspace: report shared, ${nm}`, text: `${en}\n\n${ar}`, dedupKey: `report_ready:${id}:${uid}` });
+        const mailId = await this.mail.sendToUser(uid, { kind: 'report_ready', subject: `Sham PMIS: report shared, ${nm}`, text: `${en}\n\n${ar}`, dedupKey: `report_ready:${id}:${uid}` });
         await this.db.tx.$executeRaw`RELEASE SAVEPOINT pmis_report_mail`;
         await this.db.tx.$executeRaw(Prisma.sql`SELECT report_delivery_mark(${id}::uuid, ${uid}::uuid, ${mailId ? 'queued' : 'skipped'}::text, ${mailId}::text, ${mailId ? null : 'No valid address on file.'}::text)`);
       } catch (e) {

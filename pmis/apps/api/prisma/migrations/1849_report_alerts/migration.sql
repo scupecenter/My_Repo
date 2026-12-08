@@ -1,5 +1,10 @@
+<<<<<<<< HEAD:pmis/apps/api/prisma/migrations/1849_report_alerts/migration.sql
 -- 1849: Report Center, alert me when a figure crosses a limit (R9, contract 0.15.607). Additive.
 -- Mirror: db/sql/1849_report_alerts.sql (kept byte-identical).
+========
+-- 9425: Report Center, alert me when a figure crosses a limit (R9, contract 0.15.607). Additive.
+-- Mirror: db/sql/9425_report_alerts.sql (kept byte-identical).
+>>>>>>>> f2a099c9d8627bacbdb01daad5127a6b81d4f453:pmis/apps/api/prisma/migrations/9425_report_alerts/migration.sql
 --
 -- A report schedule (1847) may carry an alert: {"metric": "count" or a number column code of the report, "op": "gt" | "gte" | "lt" | "lte", "value": number}.
 -- The hourly job still runs the schedule on its cadence as its owner, through the same path and the same switch (export.unattended) and lock (disable_export),

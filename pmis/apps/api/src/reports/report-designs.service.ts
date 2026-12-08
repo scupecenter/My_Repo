@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { mapDbError } from '../common/db-errors';
 import { problems } from '../common/problem';
@@ -28,6 +28,7 @@ const itemSchema = z.object({
 
 /**
  * Saved report designs (Report Center R3, migration 1870). A design is the options of one ready report (display, period, grouping, calculated columns, colour rules),
+ * Saved report designs (Report Center R3, migration 9426). A design is the options of one ready report (display, period, grouping, calculated columns, colour rules),
  * private or shared read-only. It holds no figures: opening it fills the options in and the run reads the register under the reader's own grants, regions and row
  * rules, so a shared design never widens what anyone sees. Only the owner changes or hides it.
  */

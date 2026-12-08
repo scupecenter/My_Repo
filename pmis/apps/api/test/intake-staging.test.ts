@@ -53,6 +53,12 @@ describe('data intake review queue', () => {
     const row = (await q<{ status: string; target_id: string; decided_by: string }>(db, `SELECT status, target_id, decided_by FROM intake_staged WHERE id = $1`, [byValue(writtenSame).id]))[0]!;
     expect(row).toMatchObject({ status: 'accepted', target_id: site.id });
     expect((await q<{ r: { status: string; target_id: string } }>(db, `SELECT entity_alias_resolve('site', $1) AS r`, [writtenSame]))[0]!.r).toMatchObject({ status: 'mapped', target_id: site.id });
+
+    // DI-4: the accepted name is kept as a learned alias; saved again by a person it is manual
+    const learned = await admin.api.call('get', '/import-aliases?kind=site');
+    expect(learned.body.items.find((x: { target: string }) => x.target === site.code)).toMatchObject({ source: 'learned' });
+    const again = await admin.api.call('post', '/import-intake/stage', { kind: 'site', values: [writtenSame] });
+    expect(again.body).toMatchObject({ staged: 0, already_known: 1 });
     expect(await q(db, `SELECT 1 FROM audit_log WHERE action = 'intake.accept' AND entity_id = $1`, [byValue(writtenSame).id])).toHaveLength(1);
     expect((await q<{ name: string }>(db, `SELECT name FROM sites WHERE id = $1`, [site.id]))[0]!.name).toBe(`Hilltop Relay ${tag}`);
 
@@ -85,5 +91,45 @@ describe('data intake review queue', () => {
     expect((await viewer.api.call('get', '/import-intake')).status).toBe(403);
     expect((await viewer.api.call('post', '/import-intake/stage', { kind: 'site', values: ['x'] })).status).toBe(403);
     expect((await viewer.api.call('post', '/import-intake/decide', { action: 'reject', ids: [id], reason: 'not mine' })).status).toBe(403);
+  });
+
+  it('lets a holder of templates edit merge duplicate sites only while the setting is on; the System Admin always may', async () => {
+    const admin = await plainAdmin(app, db);
+    const owner = await actor(app, db, { grants: G('templates', 'view', 'edit'), regions: null, modules: null });
+    const viewer = await actor(app, db, { grants: G('templates', 'view'), regions: null, modules: null });
+    const mk = async (tag: string) => ({ keep: await makeSite(db, 3, { prefix: `${tag}K` }), dup: await makeSite(db, 3, { prefix: `${tag}D` }) });
+    const set = async (on: boolean) => {
+      const cur = await admin.api.call('get', '/settings/imports/merge');
+      return admin.api.call('put', '/settings/imports/merge', { templates_owner: on, reason: 'test the merge door' }, { 'If-Match': `"${cur.body.version}"` });
+    };
+    expect((await owner.api.call('get', '/settings/imports/merge')).body).toMatchObject({ templates_owner: false, default: false, can_merge: false });
+    expect((await set(true)).status).toBe(200);
+    expect((await owner.api.call('get', '/settings/imports/merge')).body).toMatchObject({ templates_owner: true, can_merge: true, can_edit: false });
+    expect((await viewer.api.call('get', '/settings/imports/merge')).body.can_merge).toBe(false);
+    expect((await viewer.api.call('get', '/settings/site-merge/log')).status).toBe(403);
+
+    const one = await mk('DM1');
+    const ok = await owner.api.call('post', '/settings/site-merge', { keep: one.keep.id, duplicate: one.dup.id, reason: 'same site entered twice' });
+    expect(ok.status).toBe(200);
+    expect((await q<{ merged_into_site_id: string; is_active: boolean }>(db, `SELECT merged_into_site_id, is_active FROM sites WHERE id = $1`, [one.dup.id]))[0]).toMatchObject({ merged_into_site_id: one.keep.id, is_active: false });
+    expect((await owner.api.call('get', '/settings/site-merge/log')).body.items.some((x: { duplicate_id: string }) => x.duplicate_id === one.dup.id)).toBe(true);
+
+    expect((await set(false)).status).toBe(200);
+    const two = await mk('DM2');
+    expect((await owner.api.call('post', '/settings/site-merge', { keep: two.keep.id, duplicate: two.dup.id, reason: 'the setting is off' })).status).toBe(403);
+    expect((await owner.api.call('get', `/settings/site-merge/preview?keep=${two.keep.id}&duplicate=${two.dup.id}`)).status).toBe(403);
+    expect((await viewer.api.call('post', '/settings/site-merge', { keep: two.keep.id, duplicate: two.dup.id, reason: 'not allowed' })).status).toBe(403);
+    expect((await admin.api.call('post', '/settings/site-merge', { keep: two.keep.id, duplicate: two.dup.id, reason: 'the admin always may' })).status).toBe(200);
+    expect((await owner.api.call('put', '/settings/imports/merge', { templates_owner: true, reason: 'not an admin' }, { 'If-Match': '"1"' })).status).toBe(403);
+    await set(false);
+  });
+
+  it('the merge setting is not for a user without the Imports or Settings rights, and changing it needs step-up (9342)', async () => {
+    const nobody = await actor(app, db, { grants: G('documents', 'view'), regions: null, modules: null });
+    expect((await nobody.api.call('get', '/settings/imports/merge')).status).toBe(403);
+    const fresh = await plainAdmin(app, db, false); // signed in, no step-up
+    const res = await fresh.api.call('put', '/settings/imports/merge', { templates_owner: false, reason: 'step-up first' }, { 'If-Match': '"0"' });
+    expect(res.status).toBe(401);
+    expect(res.body.code).toBe('step_up_required');
   });
 });
