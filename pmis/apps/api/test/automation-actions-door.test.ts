@@ -1,0 +1,26 @@
+import type { Client as PgClient } from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { superDb } from './helpers';
+
+/** 9129 (P-H4): the record-action function is reachable only through alert_rule_notify (definer), never by the application role. */
+let db: PgClient;
+beforeAll(async () => {
+  db = await superDb();
+});
+afterAll(async () => {
+  await db.end();
+});
+
+const FN = 'public.automation_run_record_actions(uuid, text, jsonb, text, text)';
+
+describe('automation_run_record_actions door', () => {
+  it('pmis_app cannot execute it; the definer and the notifier can', async () => {
+    const r = await db.query(`SELECT has_function_privilege('pmis_app', '${FN}', 'EXECUTE') AS app, has_function_privilege('pmis_definer', '${FN}', 'EXECUTE') AS definer,
+      has_function_privilege('pmis_app', 'public.alert_rule_notify(uuid, text, text, integer, jsonb, jsonb, text, text)', 'EXECUTE') AS notify`);
+    expect(r.rows[0]).toEqual({ app: false, definer: true, notify: true });
+  });
+  it('a transition is limited to path states', async () => {
+    const r = await db.query(`SELECT prosrc FROM pg_proc WHERE oid = '${FN}'::regprocedure`);
+    expect(r.rows[0].prosrc).toContain("to_st IN ('entry','in_review')");
+  });
+});
