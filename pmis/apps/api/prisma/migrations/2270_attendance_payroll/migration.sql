@@ -20,6 +20,7 @@ CREATE OR REPLACE FUNCTION attendance_payroll(p_month text, p_site_code text) RE
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE a date; b date; regs integer[]; site uuid := NULL;
 BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule
   regs := public.attendance_read_scope();
   IF p_month IS NULL OR p_month !~ '^[0-9]{4}-(0[1-9]|1[0-2])$' OR substr(p_month, 1, 4)::integer NOT BETWEEN 2000 AND 2100 THEN RAISE EXCEPTION 'month is YYYY-MM, year 2000 to 2100' USING ERRCODE = 'check_violation'; END IF;
   IF p_site_code IS NOT NULL AND btrim(p_site_code) <> '' THEN
@@ -59,9 +60,11 @@ END $$;
 
 -- The M4 door keeps its signature and its grants; it is the new one without a site filter.
 CREATE OR REPLACE FUNCTION attendance_payroll(p_month text) RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT public.attendance_payroll(p_month, NULL::text)
-$$;
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule
+  RETURN (SELECT public.attendance_payroll(p_month, NULL::text));
+END $$;
 
 DO $$
 DECLARE f text;
