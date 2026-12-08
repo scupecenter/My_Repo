@@ -99,7 +99,7 @@ export const useDocumentsQcSettings = () => useQuery({ queryKey: ['documents-qc-
 
 export function useSaveDocumentsQcSettings() {
   const qc = useQueryClient();
-  return useMutation<DocumentsQcSettings, ApiError, { version: number; reason: string; new_version_inherit?: boolean; exif_tolerance_hours?: number; geofence_radius_m?: number }>({
+  return useMutation<DocumentsQcSettings, ApiError, { version: number; reason: string; new_version_inherit?: boolean; exif_tolerance_hours?: number; geofence_radius_m?: number; require_in_app_camera?: boolean }>({
     mutationFn: ({ version, ...body }) => api.put('/settings/documents-qc', { version, body }),
     onSettled: () => void qc.invalidateQueries({ queryKey: ['documents-qc-settings'] }),
   });
