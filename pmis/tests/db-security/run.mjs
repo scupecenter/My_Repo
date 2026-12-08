@@ -383,7 +383,7 @@ if (listOnly) {
   process.exit(0);
 }
 
-console.log(`GSDN Workspace database security suite: database ${cfg.db} on ${cfg.host}:${cfg.port}`);
+console.log(`Sham PMIS database security suite: database ${cfg.db} on ${cfg.host}:${cfg.port}`);
 console.log('Building the scratch database');
 const ids = buildDatabase();
 
