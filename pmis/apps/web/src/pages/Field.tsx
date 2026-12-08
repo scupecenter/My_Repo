@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Camera, Check, ClipboardList, CloudOff, Image as ImageIcon, Inbox, ListTodo, Navigation, RefreshCw, RotateCcw, Send, Trash2, TriangleAlert } from 'lucide-react';
+import { Camera, Check, ClipboardList, CloudOff, FileSignature, Image as ImageIcon, Inbox, ListTodo, Navigation, RefreshCw, RotateCcw, Send, Trash2, TriangleAlert } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -8,10 +8,13 @@ import { useMe } from '@/api/hooks';
 import { useMapSettings } from '@/api/mapSettings';
 import { api } from '@/api/client';
 import type { Snag } from '@/api/qc';
+import { useUiFeatures } from '@/api/uiFeatures';
 import type { RegisterDefinition, RegisterRecord, RegisterRecordInput, TaskSummary } from '@/api/types';
+import { FieldFormsPanel, type FormDraft } from '@/components/FieldFormsPanel';
+import { FieldRegistersPanel, type EntryDraft } from '@/components/FieldRegistersPanel';
 import { PageHeader } from '@/components/PageHeader';
 import { useToast } from '@/components/Toast';
-import { enqueue, indexedDbStore, labelOf, memoryStore, snapshotFresh, type FieldAction, type FieldStore } from '@/lib/fieldOutbox';
+import { enqueue, indexedDbStore, labelOf, memoryStore, newActionId, snapshotFresh, type FieldAction, type FieldStore } from '@/lib/fieldOutbox';
 import { registerFieldOfflineSenders } from '@/lib/fieldOffline';
 import { apiSender, requeue, syncOutbox } from '@/lib/fieldSync';
 import { useWeatherForecast } from '@/api/weather';
@@ -27,7 +30,7 @@ import { formatDistance, nearestFirst, type LatLon } from '@/lib/geoDistance';
  * record on the server is still the version read on the device; a task already submitted is done with a note. Lists are read online and kept on the device
  * (the last read, for the cache hours of the setting); offline the last read shows with its age.
  */
-type FieldTab = 'tasks' | 'snags' | 'records' | 'queue';
+type FieldTab = 'tasks' | 'snags' | 'forms' | 'records' | 'queue';
 
 /** FT-01: the register field types the offline form can type (the same set TaskRegisterFields.tsx edits inline). Anything else is left out of the form. */
 const EDITABLE_FIELD_TYPES = ['text', 'number', 'date', 'list', 'yes_no'];
@@ -71,11 +74,12 @@ export function Field() {
   const [queue, setQueue] = useState<FieldAction[]>([]);
   const [tab, setTab] = useState<FieldTab>('tasks');
   // auto-fill: the site last worked on (only its id, kept on this device)
-  const siteKey = `gsdn-field-site-${me?.user.id ?? ''}`;
+  const siteKey = `sham-field-site-${me?.user.id ?? ''}`;
+  const legacySiteKey = `gsdn-field-site-${me?.user.id ?? ''}`;
   const [siteChoice, setSiteChoice] = useState<string | null | undefined>(undefined);
-  const stored = useMemo(() => { try { return me ? localStorage.getItem(siteKey) : null; } catch { return null; } }, [me, siteKey]);
+  const stored = useMemo(() => { try { return me ? (localStorage.getItem(siteKey) ?? localStorage.getItem(legacySiteKey)) : null; } catch { return null; } }, [me, siteKey, legacySiteKey]);
   const siteId = siteChoice === undefined ? stored : siteChoice;
-  const setSiteId = (v: string | null) => { setSiteChoice(v); try { if (v) localStorage.setItem(siteKey, v); else localStorage.removeItem(siteKey); } catch { /* storage may be blocked */ } };
+  const setSiteId = (v: string | null) => { setSiteChoice(v); try { if (v) localStorage.setItem(siteKey, v); else localStorage.removeItem(siteKey); localStorage.removeItem(legacySiteKey); } catch { /* storage may be blocked */ } };
   const syncing = useRef(false);
   // FT-01: the senders of the offline record / task-completion kinds (lib/fieldOffline.ts).
   useEffect(() => { registerFieldOfflineSenders(); }, []);
@@ -86,7 +90,7 @@ export function Field() {
     syncing.current = true;
     try {
       const r = await syncOutbox(store, apiSender);
-      if (r.sent) { void qc.invalidateQueries({ queryKey: ['field'] }); toast(t('field.synced', { count: r.sent })); }
+      if (r.sent) { void qc.invalidateQueries({ queryKey: ['field'] }); void qc.invalidateQueries({ queryKey: ['field-forms-site'] }); toast(t('field.synced', { count: r.sent })); }
     } finally { syncing.current = false; await reload(); }
   }, [store, qc, toast, t, reload]);
 
@@ -115,6 +119,11 @@ export function Field() {
     (tasks.data?.data ?? []).forEach((x) => m.set(x.site_id, x.site_code));
     return [...m.entries()].map(([id, code]) => ({ id, code })).sort((a, b) => a.code.localeCompare(b.code));
   }, [tasks.data]);
+  const regKeys = useUiFeatures().field_registers?.keys ?? [];
+  const regDefs = useKept<RegisterDefinition[]>(store, 'register-defs', cfg.cache_hours, cfg.enabled && regKeys.length > 0, async () => (await api.get<{ items: RegisterDefinition[] }>('/registers')).items);
+  const [regOpen, setRegOpen] = useState('');
+  const regEntries = useKept<RegisterRecord[]>(store, `reg-entries:${regOpen}:${siteId ?? ''}`, cfg.cache_hours, cfg.enabled && !!regOpen && !!siteId,
+    async () => (await api.get<Page<RegisterRecord>>(`/registers/${regOpen}/records`, { query: { site_id: siteId ?? undefined, state: 'entry', limit: 50 } })).items);
   // N-099: the distance to each site, nearest first. The device position is read only when the button is pressed and is not kept.
   const showDistance = cfg.show_distance !== false && sites.length > 1;
   const [here, setHere] = useState<LatLon | null>(null);
@@ -168,6 +177,28 @@ export function Field() {
     toast(t('field.queued'));
     if (online) void sync();
   }
+  /** A filled form (0.15.1496): queued like a photo, with the site, the answers and the signature; each form is its own group so one refusal never blocks another. */
+  async function addForm(d: FormDraft): Promise<boolean> {
+    if (!store || !siteId) return false;
+    const code = sites.find((s) => s.id === siteId)?.code ?? '';
+    const r = await enqueue(store, { kind: 'form_submit', snagId: `form:${newActionId()}`, snagLabel: `${d.formLabel} ${code}`.trim(), siteId, formCode: d.formCode, answers: d.answers, signature: d.signature, signerName: d.signerName, capturedAt: new Date().toISOString() }, cfg);
+    if (!r.ok) { toast(t(r.reason === 'queue_full' ? 'field.queue_full' : 'field.too_large', { max: cfg.max_photo_mb })); return false; }
+    await reload();
+    toast(t('field.queued'));
+    if (online) void sync();
+    return true;
+  }
+  /** A register entry (0.15.1502): a new record or a change of one, queued with the data and (for a change) the version it was read at. Each record is its own group. */
+  async function addEntry(d: EntryDraft): Promise<boolean> {
+    if (!store || !siteId) return false;
+    const code = sites.find((s) => s.id === siteId)?.code ?? '';
+    const r = await enqueue(store, { kind: 'register_entry', snagId: `reg:${d.recordId ?? newActionId()}`, snagLabel: `${d.registerLabel} ${code}`.trim(), siteId, registerKey: d.registerKey, recordId: d.recordId, baseVersion: d.baseVersion, recordData: d.data, capturedAt: new Date().toISOString() }, cfg);
+    if (!r.ok) { toast(t(r.reason === 'queue_full' ? 'field.queue_full' : 'field.too_large', { max: cfg.max_photo_mb })); return false; }
+    await reload();
+    toast(t('field.queued'));
+    if (online) void sync();
+    return true;
+  }
   async function discard(a: FieldAction) { await store?.remove(a.id); await reload(); }
   /** The person takes an action that needed attention back into the queue and sends it right away when there is a connection. */
   async function retryAction(a: FieldAction) { if (!store) return; await requeue(store, a); await reload(); if (online) void sync(); }
@@ -218,6 +249,7 @@ export function Field() {
     { key: 'tasks', label: t('field.tab_tasks'), icon: ListTodo, badge: tasks.data?.data.length ?? 0 },
     { key: 'snags', label: t('field.tab_snags'), icon: TriangleAlert, badge: snags.data?.data.filter((s) => s.state === 'open' || s.state === 'fix_submitted').length ?? 0 },
     { key: 'records', label: t('field.tab_records'), icon: ClipboardList, badge: records.data?.data.length ?? 0 },
+    { key: 'forms', label: t('field.tab_forms'), icon: FileSignature, badge: 0 },
     { key: 'queue', label: t('field.tab_queue'), icon: Inbox, badge: waiting + attention },
   ];
   return (
@@ -323,6 +355,9 @@ export function Field() {
         })}
         {snags.data && snags.data.data.filter((s) => s.state === 'open' || s.state === 'fix_submitted').length === 0 && <p className="text-sm text-mute">{t('field.snags_none')}</p>}
       </section>}
+      {regKeys.length > 0 && <FieldRegistersPanel siteId={siteId ?? null} keys={regKeys} defs={regDefs.data?.data} entries={regEntries.data?.data} onQueue={addEntry} loadEntries={setRegOpen} />}
+
+      {tab === 'forms' && <FieldFormsPanel siteId={siteId ?? null} online={online} onQueue={addForm} />}
 
       {tab === 'records' && <section className="card space-y-3 p-4" data-testid="field-records">
         <h2 className="font-bold">{t('field.records_title')}</h2>
