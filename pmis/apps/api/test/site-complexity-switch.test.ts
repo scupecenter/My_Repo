@@ -67,8 +67,29 @@ describe("site-complexity weighting switch (contract 0.15.4682)", () => {
     expect(on.body.enabled).toBe(true);
     expect(on.body.updated_by?.display_name ?? "").not.toBe("");
 
+    // 9371: the bounds default to 0.25 and 4, are range-checked, saved with the same guards and read by the build
+    expect(on.body).toMatchObject({ min_coefficient: 0.25, max_coefficient: 4 });
+    const e2 = on.headers.etag as string;
+    expect((await admin.api.call("put", url, { enabled: true, min_coefficient: 2, reason: "Min above one" }, { "If-Match": e2 })).status).toBe(422);
+    expect((await admin.api.call("put", url, { enabled: true, max_coefficient: 0.5, reason: "Max below one" }, { "If-Match": e2 })).status).toBe(422);
+    expect((await admin.api.call("put", url, { enabled: true, max_coefficient: 25, reason: "Max above twenty" }, { "If-Match": e2 })).status).toBe(422);
+    expect((await g.entry.api.call("put", url, { enabled: true, max_coefficient: 3, reason: "No admin rights" }, { "If-Match": e2 })).status).toBe(403);
+    const cl = await admin.api.call("put", url, { enabled: true, min_coefficient: 0.5, max_coefficient: 3, reason: "Narrow the spread" }, { "If-Match": e2 });
+    expect(cl.status, JSON.stringify(cl.body)).toBe(200);
+    expect(cl.body).toMatchObject({ enabled: true, min_coefficient: 0.5, max_coefficient: 3 });
+    expect((await db.query(`SELECT dash_complexity_min() AS lo, dash_complexity_max() AS hi`)).rows[0]).toMatchObject({ lo: "0.5", hi: "3" });
+    const a2 = await db.query(`SELECT before, after FROM audit_log WHERE action = 'dash_site_complexity_weighting_update' ORDER BY id DESC LIMIT 1`);
+    expect(a2.rows[0].before).toMatchObject({ min_coefficient: 0.25, max_coefficient: 4 });
+    expect(a2.rows[0].after).toMatchObject({ min_coefficient: 0.5, max_coefficient: 3 });
+    // a save that leaves a bound out keeps it
+    const keep = await admin.api.call("put", url, { enabled: true, max_coefficient: 5, reason: "Raise the top only" }, { "If-Match": cl.headers.etag as string });
+    expect(keep.body).toMatchObject({ min_coefficient: 0.5, max_coefficient: 5 });
+    // the build functions read the bounds, not the literals
+    const fn = await db.query(`SELECT pg_get_functiondef('public.dash_build_items(date, uuid, boolean)'::regprocedure) AS a, pg_get_functiondef('public.dash_build_items_snap(date, uuid)'::regprocedure) AS b`);
+    for (const d of [fn.rows[0].a, fn.rows[0].b]) { expect(d).toContain("dash_complexity_min()"); expect(d).not.toContain("least(4::numeric"); }
+
     // leave no trace for the other suites
-    await db.query(`DELETE FROM settings WHERE key = 'dashboard.site_complexity_weighting'`);
+    await db.query(`DELETE FROM settings WHERE key IN ('dashboard.site_complexity_weighting', 'dashboard.site_complexity_clamp')`);
     const again = await admin.api.call("get", url);
     expect(again.body).toMatchObject({ enabled: true, version: 0 });
   });
