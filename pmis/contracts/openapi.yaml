@@ -1,14 +1,16 @@
 openapi: 3.1.0
 info:
   title: Sham PMIS API
-  version: 0.15.8903
+  version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.3240 (2026-12-02): warehouse inbound chain P1 (migration 3240, mirror `db/sql/3240_wh_inbound_shipment.sql`). Additive. A receipt (PL / OPEN) carries optional `shipment_no`, `invoice_no`, `bol_awb_no`, `ship_date` and `parent_receipt_id` (a part of a split shipment names its parent receipt; one level) and the derived `inbound_status` (`complete` / `incomplete`). New `GET/PUT /warehouse/inbound/settings` (`getWhInboundSettings`, `setWhInboundSettings`, setting `warehouse.inbound`, on by default) and `GET /warehouse/inbound/report` (`getWhInboundReport`, the receipts that miss a required field). No new table, permission key, role or wider grant.
     - 0.15.8857 (2026-12-07): the UI design list and the delay-party list (migration 8857, mirror `db/sql/8857_sham_brand_delay_party.sql`). Non-additive. `UiBrand` is `current`, `sham`, `executive`, `field`, `obsidian`, `sahara` (users.ui_brand, `ui.identity` default_brand, `PATCH /me/profile`) and `DelayParty` is `gecol`, `hlc`, `client`, `contractor`, `external`, `sham` (`POST /tasks/{task_id}/delay-periods`). The design changes the sidebar, the accent, the page background, lines and type size only, never the status colours. A delay period is attributed to its party; the value is checked by `delay_period_propose`.
     - 0.15.9152 (2026-12-07): P-18, settings inheritance system > global > project > user (migration 9152, mirror `db/sql/9152_settings_inheritance.sql`). Additive. New table `settings_scoped` (one row per key and scope owner; scopes `system`, `project`, `user`, `device`; the `global` layer stays the `settings` table itself, so every existing reader and writer is unchanged). New `GET /settings/resolved` (`getResolvedSetting`, `admin.settings` view): the effective value of one key for the caller, with the scope it won at (user, then device, then project, then global, then system; a device override beats the project default but never the user's own choice). New `GET /settings/scoped` (`listScopedSettings`, `admin.settings` view): the rows of one list (admin, user, device or multi-project). New `PUT /settings/scoped` (`saveScopedSetting`) and `DELETE /settings/scoped` (`deleteScopedSetting`, both `admin.settings` edit, reason, audited `scoped_setting_update` / `scoped_setting_delete`); the global layer is not writable here — it stays owned by the existing per-setting doors. No permission, role or grant change; the new table, grants and functions are listed in the pull request for the owner.
     - 0.15.9120 (2026-12-06, GAP2-06..09): advanced operations (migration 9120, off by default): `GET`/`PUT /settings/advanced-ops`, approval quorum, vendor SLA, document review and incident investigation routes. Contract sync for PR #3425; no behaviour change.
     - 0.15.8855 (2026-12-07, FT-46): weekly re-fire of the company document expiry rule (migration 8855, mirror `db/sql/8855_company_doc_expiry_weekly.sql`). Additive. The kind `company_doc_expiry` takes one more optional param `repeat_weekly` (boolean, default false) in `AlertRule.params`, `AlertRuleInput.params` and the catalogue of `GET /settings/alert-rules`. Off: one fire per document and expiry date, as before. On: while the document stays expired and not renewed it fires again once per full 7 days past the expiry date (period `exp:<date>:w<n>`). No new path, table or grant.
     - 0.15.8005 (2026-12-05, C3-19): which number columns warn about a duplicate is a setting of the column (migration 8005, mirror `db/sql/8005_register_warn_duplicates.sql`). Additive. `register_fields.warn_duplicates` (false = off) is served on the register definition and on `RegisterColumn`; `PUT /registers/{register_key}/fields/{code}/warn-duplicates` switches it (System Admin or a delegate of `fields.edit`; text columns only; audited `register_field_warn_duplicates`). `GET /registers/{register_key}/duplicate-check` and the `duplicate_number` warning on a record follow the flag instead of a list in code; the three columns of B2 stay on and the GECOL meter, the vehicle plate, the equipment and serial numbers and the invoice number are seeded on. Warn only, nothing is refused.
+    - 0.15.8905 (2026-12-07, GAP2-07): the contractor watchlist (migration 8905, mirror `db/sql/8905_contractor_watch_settings.sql`). Additive, no table, no endpoint. `ui.features` gains the section `contractor_watch` {enabled, include_expiring, include_missing, min_score, min_late_tasks, show_ok}: Contractors Reports lists the companies that need attention from the document compliance and the company score they already read.
     - 0.15.8903 (2026-12-07): GAP2-03 critical path method (migration 8903, mirror `db/sql/8903_cpm_settings.sql`). Additive. `ui.features` gains the section `cpm` {enabled, show_float, near_days, deadline, deadline_offset_days, min_duration_days}. The site timeline computes float per open stage in the web app from dates it already has; no endpoint, no table, no grant, no permission key.
     - 0.15.8603 (2026-12-06, FT2-16): the knowledge base (migration 8603, mirror `db/sql/8603_knowledge_values.sql`). Additive, read only, no table: the Lessons Learned register read as a library. `GET /knowledge/lessons?q=&category=&site_id=&offset=&limit=` answers the lessons (title, category, what happened, the lesson, recommendation, where applied, site, link to the record) with a count per category. Needs `view` on the module `lessons_learned` and shows only its regions (plus global records). New System values group `knowledge` (`page_size` 5 to 50, `only_approved`). No grant, role or permission change.
     - 0.15.8073 (2026-12-05): Media gallery thumbnail rate override (AH-1, migration 8073, mirror `db/sql/8073_media_thumb_rate_override.sql`). Additive. `GET`/`PUT /media/settings` thumbnails take `rate_per_min` (0 to 2000, default 0): 0 keeps the system limit `media.thumbnails_per_minute`, 1 to 2000 replaces it for this gallery. No new settings key.
@@ -21,6 +23,7 @@ info:
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
     - 0.15.3030 (2026-12-02): ENG-24, the unified notifications module (migration 3030, mirror `db/sql/3030_unified_notifications.sql`). Additive and off by default. `GET /settings/notifications-module` and `PUT /settings/notifications-module` read and change the `notifications.module` switch (System Admin only, a reason, a step-up and If-Match; audited, `notifications_module_update`). While OFF every notification path behaves exactly as before; while ON every in-app write goes through the shared engine (`notify_emit` / `notify_one`: kind check, loud log and delivery for an unknown kind, the unchanged per-user gate, quiet hours and digests). No endpoint is removed or narrowed.
+    - 0.15.2200 (2026-12-02): M5, the Mail section (migration 2200, mirror `db/sql/2200_mail_section.sql`). Additive. New tag `mailbox` with the per-employee company mailbox (`/mailbox/*`: module switch, own account, on-demand sync, messages, send, sync log, shared inboxes), gated by the `mail.module` setting (off by default) and the `mail.self` key; the send honours the mail policy of 0364. See the Versions list.
     - 0.15.2770 (2026-12-02): N-136, the weather overlay (migration 2770, mirror `db/sql/2770_weather_overlay.sql`). Additive. The setting `weather.config` (off by default) with `GET`/`PUT /settings/weather`, and `GET /weather/forecast` (cached days per site, only sites the caller can see). One new table `site_weather` (cache, no direct grant). Free sources only: Open-Meteo and MET Norway.
     - 0.15.2771 (2026-12-02): settings review item 5, the files and exports limits (migration 2771, mirror `db/sql/2771_file_limits.sql`). Additive. The setting `files.limits` (company file size, media export size, online presence minutes, finance control rows; defaults are the former code values) with `GET`/`PUT /settings/file-limits` (`admin.settings`, reason, If-Match, audit `file_limits_update`). The answer also lists the import limits read from the server environment, read-only. No table.
     - 0.15.2772 (2026-12-02): settings review item 3, the schedules (migration 2772, mirror `db/sql/2772_job_hours.sql`). Additive. The setting `jobs.hours` (the hour 0 to 23 of the daily job, the storage purge, the malware rescan and the log integrity check; defaults 2, 3, 4, 3) and a run-now door. Paths `GET` and `PUT /settings/schedules` and `POST /settings/schedules/run-now`. Functions `job_hours_json`, `admin_save_job_hours` and `admin_audit_job_run_now`. No table, permission key or role.
@@ -55,6 +58,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.2200 (2026-12-02): M5, the Mail section (migration 2200, mirror `db/sql/2200_mail_section.sql`). Additive. New paths: `GET`/`PUT /mailbox/module` (System Admin switch, off by default, reason + step-up + If-Match), `GET`/`PUT`/`DELETE /mailbox/account` (the caller's own mailbox; the secret is write-only and lands in the definer-only store), `POST /mailbox/sync`, `GET /mailbox/messages`, `GET /mailbox/messages/{id}`, `POST /mailbox/messages/{id}/read`, `POST /mailbox/send` (refused by `mail_send_guard` before the provider when the mail policy of 0364 blocks the address; audited as `mail_send`), `GET /mailbox/sync-log`, `GET`/`PUT /mailbox/shared` and the shared-inbox items (`claim`, `done`). New schemas MailModule, MailModuleInput, MailAccount, MailConnectInput, MailMessageRow, MailMessage, MailAttachmentRef, MailSendInput, MailSyncResult, MailSyncLogRow, MailSharedInbox, MailSharedInboxInput, MailSharedItem, MailSharedPostInput. Every door needs the `mail.module` setting on and the `mail.self` key; a mailbox section that is off answers 409 `mail_off`. New `ErrorCode` value `mail_off`. No grant is seeded; the admin assigns `mail.self` per role in Settings.
     - 0.15.1068 (2026-11-29): LI-7, row quick actions and key C (migration 1068, mirror `db/sql/1068_row_quick.sql`). Additive. The interface features setting gains the section `row_quick` {`hover_actions`, `add_key`}, both false by default. No other operation changes.
     - 0.15.1621 (2026-12-01): data intake DI-15, column names written in a file (migration 1621, mirror `db/sql/1621_header_aliases.sql`). Additive. `GET /import-header-aliases?register=` and `PUT /import-header-aliases`: a column name and the register column it means. The register import reads the file's own names first and then these; an alias never changes what a file already read. Same right as the other import aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); never a grant, switched off and never deleted. New table `register_header_aliases` (configuration, kept by the data reset).
     - 0.15.3150 (2026-12-02): ENG-28, one shared calendar engine (migration 3150, mirror `db/sql/3150_calendar_engine.sql`). Additive. New `GET /settings/calendar/engine` (`getCalendarEngine`, every signed-in user; `CalendarEngine`: `enabled`, `version` the ETag, `can_edit`) and `PUT /settings/calendar/engine` (`setCalendarEngine`, `CalendarEngineInput`: `enabled` and a `reason`; If-Match; a System Admin or a delegate of `calendars` edit for all regions, the door the calendar settings already use; audited as `calendar_engine_update`). The switch is off by default and with it off every behaviour is the one before. On, the escalation of the notification policy counts working days with the shared engine (the default calendar, holidays taken out) and the dashboard calendar flag is read from the same engine. No new permission, table or role. Spec `docs/specs/eng-28-calendar-engine.md`.
@@ -62,7 +66,6 @@ info:
     - 0.15.4990 (2026-12-04): the table text alignment option takes a third value, `end` (migration 4990, mirror `db/sql/4990_table_align_end.sql`; plan `docs/plans/2026-12-04-table-align-end.md`). Additive. `TableDisplay.align` (GET/PUT `/settings/table-display`) and the `display.align` of a saved view accept `start`, `center` or `end`; a stored value reads as before. The option moves the data rows and the column headers together. `admin_set_table_display` is changed in place; no table, no route, no permission change.
     - 0.15.1502 (2026-11-29): Offline register entry in Field mode (migration 1502, mirror `db/sql/1502_field_registers.sql`). Additive. `ui.features` gains the section `field_registers` {keys} (default none). No endpoint change, no permission change: a queued entry is sent through the normal register record endpoints.
     - 0.15.1625 (2026-12-01): suggested links on save (L2; migration 1625, mirror `db/sql/1625_link_suggest.sql`). Additive, read only. New `GET /registers/{key}/link-suggest/{field}?site_id=&hint=` (`getRegisterLinkSuggest`): up to 3 records to propose for an empty declared link field, from the same candidates and under the same rights as the picker (`link-options`); ranked exact text of `hint` (a number typed in the record), contains, same site, most recent, each with its `reason`. Nothing is saved; the web form fills the field on one click. No table, grant, role or permission change.
-    - 0.15.3240 (2026-12-02): warehouse inbound chain P1 (migration 3240, mirror `db/sql/3240_wh_inbound_shipment.sql`). Additive. A receipt (PL / OPEN) carries optional `shipment_no`, `invoice_no`, `bol_awb_no`, `ship_date` and `parent_receipt_id` (a part of a split shipment names its parent receipt; one level) and the derived `inbound_status` (`complete` / `incomplete`). New `GET/PUT /warehouse/inbound/settings` (`getWhInboundSettings`, `setWhInboundSettings`, setting `warehouse.inbound`, on by default) and `GET /warehouse/inbound/report` (`getWhInboundReport`, the receipts that miss a required field). No new table, permission key, role or wider grant.
     - 0.15.1626 (2026-12-01): early conflict warning before save (L7; migration 1626, mirror `db/sql/1626_save_warnings.sql`). Additive, read only. New `GET /registers/{key}/save-warnings?site_id=&data=` (`getRegisterSaveWarnings`): the conflicts a draft record would meet later, as warnings, never a block: `team_scope` (the team specialization is not allowed for the scope, Settings team / scope match), `no_contract` (no active contract of the company covers the scope on the order date), `permit_expired` (the site has permits of a type that ended and none valid today). Needs the register view; the permit warning follows the permit register region view. Nothing is saved. No table, grant, role or permission change.
     - 0.15.1065 (2026-11-29): GR-7, finance controls over the existing registers (migration 1065, mirror `db/sql/1065_finance_controls.sql`). Additive: `GET /finance-hub/controls` (3-way match per order beyond a tolerance, duplicate invoices by supplier and invoice number, custody per person) and in the finance_hub section of ui.features the widget `controls` and `match_tolerance_pct`. Derived and read only; no table, no permission change; approval limits by amount are not included. Payment block: `finance_hub.block_payment` (default false, Settings > Screens > Finance hub). When on, `POST`/`PATCH /registers/invoices/...` that leave `invoice_state` = Paid are refused (422, code `payment_blocked` on `/data/invoice_state`) while the 3-way match flags the order the invoice bills; the check runs in the API after the save and the request rolls back. No trigger, no stored flag, no permission change; bulk import is not covered.
     - 0.15.1478 (2026-12-01): the log of one alert rule and a dry run (migration 1478, mirror `db/sql/1478_rule_dry_run.sql`). Additive, read only for the data. New `GET /settings/alert-rules/{id}/dry-run` (`getAlertRuleDryRun`): System Admin; evaluates the rule as the daily run would today inside a sub-transaction that is always rolled back (also when the rule is switched off) and returns `would_fire`, `notifications` and up to 50 `targets`; nothing is sent and no journal row stays. New `GET /settings/alert-rules/{id}/log` (`getAlertRuleLog`): System Admin; the last 50 runs and firings of the rule. No table, no grant, role or permission change.
@@ -608,6 +611,8 @@ tags:
     description: Versioned workflow definition and site migration (ADR 0010).
   - name: audit
     description: Read-only Audit Log (ADR 0006). Append-only hash chain; `GET /audit-log/integrity` verifies it.
+  - name: mailbox
+    description: "M5 (migration 2200): the per-employee company mailbox and shared inboxes; the section sits behind the `mail.module` switch and the `mail.self` key."
   - name: settings
     description: |
       Read access to settings, SLA rules, weight sets, calendars and task definitions. Writes in 0.2, structural freeze, DLP months, idle-task alert, notification policy (0.2.5), log retention (0.2.5), SLA rule sets and weight sets (0.2.6, draft then publish).
@@ -6412,6 +6417,68 @@ paths:
         '428': { $ref: '#/components/responses/PreconditionRequired' }
 
   # ------------------------------------------------------------------ workflow (ADR 0010)
+  /warehouse/inbound/report:
+    get:
+      tags: [warehouse]
+      operationId: getWhInboundReport
+      summary: Receipts that miss a required shipment field (0.15.3240)
+      description: Needs the warehouse module view; row-level security limits the rows to the caller's regions. Current receipts (PL, OPEN) that are not voided, newest first. Read only.
+      x-db-path: wh_inbound_report
+      parameters:
+      - {name: site_id, in: query, schema: {type: string, format: uuid}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 500}}
+      responses:
+        '200':
+          description: The report.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhInboundReport'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/inbound/settings:
+    get:
+      tags: [warehouse]
+      operationId: getWhInboundSettings
+      summary: The inbound shipment setting (0.15.3240)
+      description: Every signed-in user may read it. `enabled` is true by default (all shipment fields are optional); `required` lists the fields that count for `complete`.
+      x-db-path: wh_inbound_state
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhInboundState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [warehouse]
+      operationId: setWhInboundSettings
+      summary: Set the inbound shipment setting (reason, step-up, If-Match, audited) (0.15.3240)
+      description: A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Unknown keys and unknown field codes are refused.
+      x-step-up: true
+      x-db-path: admin_set_wh_inbound
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WhInboundInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhInboundState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /workflow/versions:
     get:
       tags: [workflow]
@@ -22058,68 +22125,6 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-  /warehouse/inbound/settings:
-    get:
-      tags: [warehouse]
-      operationId: getWhInboundSettings
-      summary: The inbound shipment setting (0.15.3240)
-      description: Every signed-in user may read it. `enabled` is true by default (all shipment fields are optional); `required` lists the fields that count for `complete`.
-      x-db-path: wh_inbound_state
-      responses:
-        '200':
-          description: The setting.
-          headers:
-            ETag: {$ref: '#/components/headers/ETag'}
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/WhInboundState'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-    put:
-      tags: [warehouse]
-      operationId: setWhInboundSettings
-      summary: Set the inbound shipment setting (reason, step-up, If-Match, audited) (0.15.3240)
-      description: A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Unknown keys and unknown field codes are refused.
-      x-step-up: true
-      x-db-path: admin_set_wh_inbound
-      parameters:
-      - {$ref: '#/components/parameters/IfMatch'}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/WhInboundInput'}
-      responses:
-        '200':
-          description: Saved.
-          headers:
-            ETag: {$ref: '#/components/headers/ETag'}
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/WhInboundState'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '412': {$ref: '#/components/responses/PreconditionFailed'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-        '428': {$ref: '#/components/responses/PreconditionRequired'}
-  /warehouse/inbound/report:
-    get:
-      tags: [warehouse]
-      operationId: getWhInboundReport
-      summary: Receipts that miss a required shipment field (0.15.3240)
-      description: Needs the warehouse module view; row-level security limits the rows to the caller's regions. Current receipts (PL, OPEN) that are not voided, newest first. Read only.
-      x-db-path: wh_inbound_report
-      parameters:
-      - {name: site_id, in: query, schema: {type: string, format: uuid}}
-      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 500}}
-      responses:
-        '200':
-          description: The report.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/WhInboundReport'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
   /warehouse/config-gaps:
     get:
       tags: [warehouse]
@@ -27546,6 +27551,370 @@ paths:
               schema: {type: object, additionalProperties: true}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /mailbox/module:
+    get:
+      tags: [mailbox]
+      operationId: getMailModule
+      summary: The Mail section switch of the company
+      description: |
+        0.15.2200 (migration 2200). The `mail.module` setting: whether the Mail section is on, with `version` (the If-Match of changes), `updated_at` and `updated_by`. System Admin only (`admin.settings`); others get 403.
+      x-db-path: mail_module_json
+      responses:
+        '200':
+          description: The switch.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MailModule'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [mailbox]
+      operationId: setMailModule
+      summary: Switch the Mail section on or off (System Admin)
+      description: |
+        0.15.2200 (migration 2200). Flips the `mail.module` setting; a reason of at least 3 characters is required and the change is audited. Needs `If-Match` with the current version and a step-up. Off by default.
+      x-db-path: admin_set_mail_module
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MailModuleInput'}
+      responses:
+        '200':
+          description: The new switch state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MailModule'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /mailbox/account:
+    get:
+      tags: [mailbox]
+      operationId: getMailAccount
+      summary: The caller's own mailbox (null when none is connected)
+      description: |
+        0.15.2200 (migration 2200). The mailbox of the caller (the session user owns exactly one), without any secret. Answers 409 `mail_off` while the section is off; the caller needs the `mail.self` key.
+      x-db-path: mail_my_account
+      responses:
+        '200':
+          description: The mailbox, or null.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - {$ref: '#/components/schemas/MailAccount'}
+                - {type: 'null'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+    put:
+      tags: [mailbox]
+      operationId: connectMailAccount
+      summary: Connect or replace the caller's mailbox
+      description: |
+        0.15.2200 (migration 2200). Saves the account row and writes the secret into the definer-only store (API-side AES-256-GCM; the database never sees the plaintext). `secret` is the access token (graph), password (ews) or IMAP password; `smtp_secret` is an optional separate SMTP password for IMAP setups where it differs, carried in the same encrypted envelope. `config` is provider-shaped: graph `tenant_id`/`client_id`, ews `ews_url`/`username`, imap `host`/`port`/`tls`/`username` plus `smtp_host`/`smtp_port`/`smtp_tls`/`smtp_username`; `sync_window_days` (1-365, default 30) picks how far back a sync stores mail.
+      x-db-path: mail_account_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MailConnectInput'}
+      responses:
+        '200':
+          description: The saved mailbox.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MailAccount'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [mailbox]
+      operationId: disconnectMailAccount
+      summary: Disconnect the caller's mailbox
+      description: |
+        0.15.2200 (migration 2200). Turns the mailbox off: the account row stays with status `off` and the stored secret is deleted. Stored mail is kept (no auto-delete).
+      x-db-path: mail_account_off
+      responses:
+        '204':
+          description: Disconnected.
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /mailbox/sync:
+    post:
+      tags: [mailbox]
+      operationId: syncMailAccount
+      summary: Fetch new mail from the provider now (on demand)
+      description: |
+        0.15.2200 (migration 2200). Runs one sync of the caller's mailbox: the API fetches from the provider inside the `sync_window_days` window, sanitizes every HTML body with the Library allow-list and stores through `mail_sync_write`. The result is written to the sync log.
+      x-db-path: mail_sync_write
+      responses:
+        '200':
+          description: The sync outcome.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MailSyncResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /mailbox/messages:
+    get:
+      tags: [mailbox]
+      operationId: getMailMessages
+      summary: The caller's stored mail (list, newest first)
+      description: |
+        0.15.2200 (migration 2200). The stored messages of the caller's mailbox; `folder` (default `inbox`) picks the folder. Rows only, without bodies.
+      x-db-path: mail_messages_json
+      parameters:
+      - {name: folder, in: query, required: false, schema: {type: string, default: inbox}}
+      responses:
+        '200':
+          description: The messages.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/MailMessageRow'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /mailbox/messages/{id}:
+    get:
+      tags: [mailbox]
+      operationId: getMailMessage
+      summary: One stored message with its sanitized body
+      description: |
+        0.15.2200 (migration 2200). The full row of one message of the caller: text body and the sanitized HTML body (Library allow-list), plus the attachment descriptors (bytes in the document store, same scan pipeline). A message of someone else is a 404.
+      x-db-path: mail_message_one
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The message, or null.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - {$ref: '#/components/schemas/MailMessage'}
+                - {type: 'null'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /mailbox/messages/{id}/read:
+    post:
+      tags: [mailbox]
+      operationId: markMailMessageRead
+      summary: Mark one message read or unread
+      description: |
+        0.15.2200 (migration 2200). Sets `is_read` on one message of the caller.
+      x-db-path: mail_message_mark
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [read]
+              properties:
+                read: {type: boolean}
+      responses:
+        '204':
+          description: Marked.
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /mailbox/send:
+    post:
+      tags: [mailbox]
+      operationId: sendMailMessage
+      summary: Send a message from the caller's mailbox
+      description: |
+        0.15.2200 (migration 2200). Sends through the account's provider (graph sendMail, EWS SOAP, or SMTP for IMAP accounts). `mail_send_guard` applies the mail policy of 0364 first: a refused address never reaches the provider. Every send is audited as `mail_send` and written to the sync log.
+      x-db-path: mail_send_guard
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MailSendInput'}
+      responses:
+        '200':
+          description: Sent.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sent]
+                properties:
+                  sent: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /mailbox/sync-log:
+    get:
+      tags: [mailbox]
+      operationId: getMailSyncLog
+      summary: The caller's own sync and send log
+      description: |
+        0.15.2200 (migration 2200). The last connect, sync and send rows of the caller (own rows only), newest first.
+      x-db-path: mail_sync_log_json
+      responses:
+        '200':
+          description: The log rows.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/MailSyncLogRow'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /mailbox/shared:
+    get:
+      tags: [mailbox]
+      operationId: getMailSharedInboxes
+      summary: "The shared inboxes the caller belongs to (System Admin: all)"
+      description: |
+        0.15.2200 (migration 2200). The shared inboxes of the company with member lists and open item counts.
+      x-db-path: mail_shared_json
+      responses:
+        '200':
+          description: The inboxes.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/MailSharedInbox'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+    put:
+      tags: [mailbox]
+      operationId: saveMailSharedInbox
+      summary: Create or update a shared inbox (System Admin)
+      description: |
+        0.15.2200 (migration 2200). Saves one shared inbox with its members; a reason of at least 3 characters is required and the change is audited.
+      x-db-path: admin_mail_shared_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MailSharedInboxInput'}
+      responses:
+        '200':
+          description: The inboxes after the change.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/MailSharedInbox'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /mailbox/shared/{id}/items:
+    get:
+      tags: [mailbox]
+      operationId: getMailSharedItems
+      summary: The queue items of one shared inbox
+      description: |
+        0.15.2200 (migration 2200). The items of one shared inbox the caller belongs to; `state` (`open`, `claimed`, `done`) narrows the list.
+      x-db-path: mail_shared_items_json
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: state, in: query, required: false, schema: {type: string, enum: [open, claimed, done]}}
+      responses:
+        '200':
+          description: The items.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/MailSharedItem'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+    post:
+      tags: [mailbox]
+      operationId: postMailSharedItem
+      summary: Put one message into a shared inbox
+      description: |
+        0.15.2200 (migration 2200). Adds an item to the queue of a shared inbox the caller belongs to (a message handed to the team). Answers the new item id.
+      x-db-path: mail_shared_post
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MailSharedPostInput'}
+      responses:
+        '201':
+          description: Posted.
+          content:
+            application/json:
+              schema: {type: string, format: uuid}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /mailbox/shared/items/{id}/claim:
+    post:
+      tags: [mailbox]
+      operationId: claimMailSharedItem
+      summary: Claim one queue item
+      description: |
+        0.15.2200 (migration 2200). Claims an open item for the caller (one claimant; an item already claimed by someone else is a 422).
+      x-db-path: mail_shared_claim
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Claimed (no body).
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /mailbox/shared/items/{id}/done:
+    post:
+      tags: [mailbox]
+      operationId: doneMailSharedItem
+      summary: Close one queue item with a note
+      description: |
+        0.15.2200 (migration 2200). Marks the caller's claimed item done with a closing note.
+      x-db-path: mail_shared_done
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [note]
+              properties:
+                note: {type: string, minLength: 1, maxLength: 2000}
+      responses:
+        '200':
+          description: Done (no body).
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
 components:
   securitySchemes:
     cookieAuth:
@@ -27906,53 +28275,141 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
-    WhInboundInput:
+    MailModule:
       type: object
-      required: [enabled, required, reason]
-      additionalProperties: false
+      required: [enabled, version, updated_at, updated_by]
       properties:
-        enabled: { type: boolean }
-        required: { type: array, maxItems: 4, items: { type: string, enum: [shipment_no, invoice_no, bol_awb_no, ship_date] } }
-        reason: { type: string, minLength: 3, maxLength: 1000 }
-    WhInboundState:
+        enabled: {type: boolean}
+        version: {type: integer}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {type: [string, 'null'], format: uuid}
+    MailModuleInput:
       type: object
-      description: '0.15.3240. Setting `warehouse.inbound` (migration 3240). `enabled` is true by default.'
-      required: [enabled, required, fields, version, can_edit]
+      required: [enabled, reason]
       properties:
-        enabled: { type: boolean }
-        required: { type: array, items: { type: string } }
-        fields: { type: array, items: { type: string } }
-        updated_at: { type: [string, 'null'], format: date-time }
-        updated_by: { type: [object, 'null'] }
-        version: { type: integer }
-        can_edit: { type: boolean }
-    WhInboundReport:
+        enabled: {type: boolean}
+        reason: {type: string, minLength: 3, maxLength: 500}
+    MailAccount:
       type: object
-      description: '0.15.3240. Receipts that miss a required shipment field.'
-      required: [enabled, required, total, incomplete, items]
+      required: [id, provider, email_address, display_name, config, status, last_error, last_sync_at, created_at]
       properties:
-        enabled: { type: boolean }
-        required: { type: array, items: { type: string } }
-        total: { type: integer }
-        incomplete: { type: integer }
-        items:
-          type: array
-          items:
-            type: object
-            required: [entity_id, record_id, record_type, state, missing]
-            properties:
-              entity_id: { type: string, format: uuid }
-              record_id: { type: string, format: uuid }
-              record_type: { type: string }
-              state: { type: string }
-              site_id: { type: string, format: uuid }
-              doc_no: { type: string }
-              doc_date: { type: string }
-              shipment_no: { type: string }
-              invoice_no: { type: string }
-              bol_awb_no: { type: string }
-              parent_receipt_id: { type: string, format: uuid }
-              missing: { type: array, items: { type: string } }
+        id: {type: string, format: uuid}
+        provider: {type: string, enum: [graph, ews, imap]}
+        email_address: {type: string, format: email}
+        display_name: {type: string}
+        config:
+          type: object
+          additionalProperties: true
+        status: {type: string, enum: [pending, active, error, off]}
+        last_error: {type: [string, 'null']}
+        last_sync_at: {type: [string, 'null'], format: date-time}
+        created_at: {type: string, format: date-time}
+    MailConnectInput:
+      type: object
+      required: [provider, email_address, display_name, config, secret]
+      properties:
+        provider: {type: string, enum: [graph, ews, imap]}
+        email_address: {type: string, format: email}
+        display_name: {type: string, maxLength: 200}
+        config:
+          type: object
+          additionalProperties: true
+          description: Provider-shaped; see the operation. Unknown keys are refused (422 at `/config/<key>`).
+        secret: {type: string, minLength: 1, description: Write-only; stored in the definer-only encrypted store.}
+        smtp_secret: {type: string, description: 'Optional separate SMTP password (IMAP), same encrypted envelope.'}
+    MailMessageRow:
+      type: object
+      required: [id, folder, subject, from_address, to_addresses, cc_addresses, snippet, received_at, is_read, has_attachments]
+      properties:
+        id: {type: string, format: uuid}
+        folder: {type: string}
+        subject: {type: string}
+        from_address: {type: string}
+        to_addresses: {type: array, items: {type: string}}
+        cc_addresses: {type: array, items: {type: string}}
+        snippet: {type: string}
+        received_at: {type: string, format: date-time}
+        is_read: {type: boolean}
+        has_attachments: {type: boolean}
+    MailAttachmentRef:
+      type: object
+      required: [id, filename, mime_type, size_bytes]
+      properties:
+        id: {type: string, format: uuid}
+        filename: {type: string}
+        mime_type: {type: string}
+        size_bytes: {type: integer}
+    MailMessage:
+      allOf:
+      - {$ref: '#/components/schemas/MailMessageRow'}
+      - type: object
+        required: [body_text, body_html, attachments]
+        properties:
+          body_text: {type: string}
+          body_html: {type: [string, 'null'], description: Sanitized with the Library allow-list (W5).}
+          attachments:
+            type: array
+            items: {$ref: '#/components/schemas/MailAttachmentRef'}
+    MailSendInput:
+      type: object
+      required: [to, subject, body_text]
+      properties:
+        to: {type: string, format: email}
+        subject: {type: string, maxLength: 500}
+        body_text: {type: string, maxLength: 100000}
+    MailSyncResult:
+      type: object
+      required: [stored, status]
+      properties:
+        stored: {type: integer}
+        status: {type: string, enum: [ok, error]}
+    MailSyncLogRow:
+      type: object
+      required: [id, kind, status, detail, created_at]
+      properties:
+        id: {type: string, format: uuid}
+        kind: {type: string, enum: [connect, sync, send]}
+        status: {type: string, enum: [ok, error]}
+        detail: {type: string}
+        created_at: {type: string, format: date-time}
+    MailSharedInbox:
+      type: object
+      required: [id, name, address, members, open_count]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        address: {type: string, format: email}
+        members: {type: array, items: {type: string, format: uuid}}
+        open_count: {type: integer}
+    MailSharedInboxInput:
+      type: object
+      required: [id, name, address, members, reason]
+      properties:
+        id: {type: [string, 'null'], format: uuid, description: Null creates a new inbox.}
+        name: {type: string, minLength: 1, maxLength: 200}
+        address: {type: string, format: email}
+        members: {type: array, items: {type: string, format: uuid}}
+        reason: {type: string, minLength: 3, maxLength: 500}
+    MailSharedItem:
+      type: object
+      required: [id, subject, from_address, body_text, received_at, state, claimed_by, claimed_at, note]
+      properties:
+        id: {type: string, format: uuid}
+        subject: {type: string}
+        from_address: {type: string}
+        body_text: {type: string}
+        received_at: {type: string, format: date-time}
+        state: {type: string, enum: [open, claimed, done]}
+        claimed_by: {type: [string, 'null'], format: uuid}
+        claimed_at: {type: [string, 'null'], format: date-time}
+        note: {type: string}
+    MailSharedPostInput:
+      type: object
+      required: [subject, from, body_text]
+      properties:
+        subject: {type: string, maxLength: 500}
+        from: {type: string, maxLength: 320}
+        body_text: {type: string, maxLength: 100000}
     ApiTokenSetting:
       type: object
       description: '0.15.731. The API token setting (`security.api_tokens`, migration 0890).'
@@ -28180,6 +28637,53 @@ components:
         name: {type: string, minLength: 1, maxLength: 60}
         record_type: {type: [string, 'null']}
         data: {type: object, maxProperties: 200, additionalProperties: {$ref: '#/components/schemas/RecordTemplateValue'}}
+    WhInboundInput:
+      type: object
+      required: [enabled, required, reason]
+      additionalProperties: false
+      properties:
+        enabled: { type: boolean }
+        required: { type: array, maxItems: 4, items: { type: string, enum: [shipment_no, invoice_no, bol_awb_no, ship_date] } }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    WhInboundReport:
+      type: object
+      description: '0.15.3240. Receipts that miss a required shipment field.'
+      required: [enabled, required, total, incomplete, items]
+      properties:
+        enabled: { type: boolean }
+        required: { type: array, items: { type: string } }
+        total: { type: integer }
+        incomplete: { type: integer }
+        items:
+          type: array
+          items:
+            type: object
+            required: [entity_id, record_id, record_type, state, missing]
+            properties:
+              entity_id: { type: string, format: uuid }
+              record_id: { type: string, format: uuid }
+              record_type: { type: string }
+              state: { type: string }
+              site_id: { type: string, format: uuid }
+              doc_no: { type: string }
+              doc_date: { type: string }
+              shipment_no: { type: string }
+              invoice_no: { type: string }
+              bol_awb_no: { type: string }
+              parent_receipt_id: { type: string, format: uuid }
+              missing: { type: array, items: { type: string } }
+    WhInboundState:
+      type: object
+      description: '0.15.3240. Setting `warehouse.inbound` (migration 3240). `enabled` is true by default.'
+      required: [enabled, required, fields, version, can_edit]
+      properties:
+        enabled: { type: boolean }
+        required: { type: array, items: { type: string } }
+        fields: { type: array, items: { type: string } }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { type: [object, 'null'] }
+        version: { type: integer }
+        can_edit: { type: boolean }
     WikiBlock:
       type: object
       description: One block of the shared rich-doc editor (headings, paragraph, quote, list, checklist).
@@ -29487,6 +29991,7 @@ components:
         - scope_changed
         - thumbnail_unsupported
         - thumbnails_unavailable
+        - mail_off
     PageEnvelope:
       type: object
       required: [items, page]
@@ -29521,6 +30026,16 @@ components:
         later: { type: string, enum: [tomorrow, next_sunday, in_a_week], description: What Later snoozes to. }
         group: { type: string, enum: [none, record, kind], description: The default grouping of the Inbox. }
         bulk_confirm: { type: integer, minimum: 2, maximum: 500, description: 'A bulk action on more items than this asks for a confirmation first (default 20).' }
+    UiContractorWatch:
+      type: object
+      description: 'GAP2-07: the contractor watchlist on Contractors Reports (Settings > Screens > Interface).'
+      properties:
+        enabled: { type: boolean }
+        include_expiring: { type: boolean, description: Flag companies with documents that expire soon. }
+        include_missing: { type: boolean, description: Flag companies with missing documents. }
+        min_score: { type: integer, minimum: 0, maximum: 100, description: A company score below this is flagged (0 turns it off). }
+        min_late_tasks: { type: integer, minimum: 0, maximum: 1000, description: Late tasks at or above this are flagged (0 turns it off). }
+        show_ok: { type: boolean, description: Also list companies with no flag. }
     UiCpm:
       type: object
       description: '0.15.8903 (GAP2-03): the critical path method of the site timeline (Settings > Screens > Interface).'
@@ -34606,7 +35121,7 @@ components:
     UiFeatures:
       type: object
       description: '0.15.185. The sections of the interface features setting; every section is complete.'
-      required: [avatars, new_badge, inbox, panel, data_hub, row_quick, dash_number_format, field_pwa, field_registers, map, unsaved_guard, finance_hub, polling, records, charts, my_day, field_first, triage, cpm]
+      required: [avatars, new_badge, inbox, panel, data_hub, row_quick, dash_number_format, field_pwa, field_registers, map, unsaved_guard, finance_hub, polling, records, charts, my_day, field_first, triage, cpm, contractor_watch]
       properties:
         avatars: { $ref: '#/components/schemas/UiAvatars' }
         new_badge: { $ref: '#/components/schemas/UiNewBadge' }
@@ -34633,6 +35148,7 @@ components:
         charts: { $ref: '#/components/schemas/UiCharts' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
         triage: { $ref: '#/components/schemas/UiTriage' }
+        contractor_watch: { $ref: '#/components/schemas/UiContractorWatch' }
         cpm: { $ref: '#/components/schemas/UiCpm' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
     UiFeaturesPatch:
@@ -34664,6 +35180,7 @@ components:
         charts: { $ref: '#/components/schemas/UiCharts' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
         triage: { $ref: '#/components/schemas/UiTriage' }
+        contractor_watch: { $ref: '#/components/schemas/UiContractorWatch' }
         cpm: { $ref: '#/components/schemas/UiCpm' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
     UiFeaturesSetting:
