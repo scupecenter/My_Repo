@@ -8,6 +8,7 @@ import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 
 const KEY = z.string().regex(/^[a-z][a-z0-9_-]{0,80}$/);
+const defaultSchema = z.object({ default: z.boolean() }).strict();
 const saveSchema = z.object({
   register_key: KEY,
   name: z.string().trim().min(1).max(60),
@@ -15,7 +16,7 @@ const saveSchema = z.object({
   data: z.record(z.string().max(100), z.union([z.string().max(2000), z.number(), z.boolean(), z.array(z.string().max(200)).max(100), z.null()])).refine((d) => Object.keys(d).length <= 200, 'At most 200 values.'),
 }).strict();
 
-export interface RecordTemplateDto { id: string; register_key: string; name: string; record_type: string | null; data: Record<string, unknown>; created_at: string }
+export interface RecordTemplateDto { id: string; register_key: string; name: string; record_type: string | null; data: Record<string, unknown>; is_default: boolean; created_at: string }
 
 /**
  * Personal record templates (improvement list item 8, migration 0741). The database returns only the caller's own. A template only fills a form: the normal create
@@ -49,5 +50,12 @@ export class RecordTemplatesService {
   archive(id: string): Promise<RecordTemplateDto> {
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
     return this.run(Prisma.sql`SELECT record_tpl_archive(${id}::uuid) AS r`);
+  }
+
+  /** E11 (migration 0949): the caller's own default template of a register. Only fills a new form; every right and rule of the create still applies. */
+  setDefault(id: string, body: unknown): Promise<RecordTemplateDto> {
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
+    const b = parse(defaultSchema, body);
+    return this.run(Prisma.sql`SELECT record_tpl_set_default(${id}::uuid, ${b.default}::boolean) AS r`);
   }
 }
