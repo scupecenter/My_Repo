@@ -9,6 +9,8 @@
 //  3. Every SECURITY DEFINER function sets search_path (CWE-426).
 //  4. Every table named in a REVOKE of app_grants.sql exists after the migrations: the file runs after GRANT ... ON ALL
 //     TABLES, so a REVOKE on a renamed or dropped table stops it with the broad grant already applied (fail open).
+//     A rename done by a DO block through EXECUTE format('ALTER TABLE ... RENAME TO %I', pg_temp.map(name)) is followed too
+//     (dynamicTableRenames: the block's `pat` constant plus the plain rules of its map function), e.g. 7500_generic_register_names.
 // Findings already on main are listed in tools/checks/db-grants-baseline.txt; only new ones count. New rule 2 findings
 // are warnings until the open-PR backlog is triaged; pass --strict to fail on them too. Remove a line
 // from the baseline when you fix it (stale lines are reported, not failed). Run: node tools/checks/check-db-grants.mjs
@@ -37,6 +39,47 @@ for (const m of grantsSql.matchAll(/^([ \t]*)REVOKE\s+([A-Z, ]+?)\s+ON\s+(?:TABL
     if (!m[1]) topLevel.add(name);
   }
 }
+
+// Dynamic table renames (7500_generic_register_names style). Returns [oldName, newName] pairs for the tables the block would rename.
+// The map function (pg_temp.NAME(s text, ...) ... $tag$ body $tag$) holds ordered `v := regexp_replace(v, 'pattern', 'replacement', 'g');`
+// rules; its last `ELSE` branch is the plain-ASCII branch that table names take. The block's `pat CONSTANT text := '...'` selects the tables.
+function dynamicTableRenames(raw, known) {
+  if (!/ALTER\s+TABLE\s+public\.%I\s+RENAME\s+TO\s+%I/i.test(raw)) return [];
+  const mapName = /ALTER\s+TABLE\s+public\.%I\s+RENAME\s+TO\s+%I'\s*,[^;]*?pg_temp\.(\w+)\s*\(/i.exec(raw)?.[1];
+  const pat = /\bpat\s+CONSTANT\s+text\s*:=\s*'((?:[^']|'')*)'/i.exec(raw)?.[1]?.replace(/''/g, "'");
+  if (!mapName || !pat) return [];
+  const fn = new RegExp(`FUNCTION\\s+pg_temp\\.${mapName}\\s*\\([\\s\\S]*?AS\\s+(\\$\\w*\\$)([\\s\\S]*?)\\1`, 'i').exec(raw);
+  if (!fn) return [];
+  const lines = fn[2].split('\n');
+  let from = -1;
+  lines.forEach((l, i) => { if (/^\s*ELSE\s*$/i.test(l)) from = i; });
+  if (from < 0) return [];
+  const rules = [];
+  for (const l of lines.slice(from + 1)) {
+    if (/^\s*END\s+IF\b/i.test(l)) break;
+    const m = /regexp_replace\(\s*v\s*,\s*'((?:[^']|'')*)'\s*,\s*'((?:[^']|'')*)'\s*,\s*'g'\s*\)/i.exec(l);
+    if (m) rules.push([m[1].replace(/''/g, "'"), m[2].replace(/''/g, "'")]);
+  }
+  if (rules.length === 0) return [];
+  let selector;
+  try {
+    selector = new RegExp(pat, 'i');
+  } catch {
+    return [];
+  }
+  const out = [];
+  for (const t of known) {
+    if (!selector.test(t)) continue;
+    let v = t;
+    try {
+      for (const [a, b] of rules) v = v.replace(new RegExp(a, 'g'), b.replace(/\\(\d)/g, '$$$1'));
+    } catch {
+      continue;
+    }
+    if (v !== t) out.push([t, v.toLowerCase()]);
+  }
+  return out;
+}
 const findings = [];
 for (const t of allow) if (!narrowed.has(t)) findings.push(`table:${t}`);
 
@@ -63,6 +106,12 @@ for (const dir of dirs) {
   for (const t of sql.matchAll(/ALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?(?:public\.)?"?(\w+)"?\s+RENAME\s+TO\s+"?(\w+)"?/gi)) {
     tables.delete(t[1].toLowerCase());
     tables.add(t[2].toLowerCase());
+  }
+  // A rename done by a DO block (EXECUTE format('ALTER TABLE ... RENAME TO %I', pg_temp.map(name))) names no table in plain text.
+  // Read the block's own pattern constant and its map function, and apply the plain (non-code, non-Arabic) rules to the known tables.
+  for (const [from, to] of dynamicTableRenames(raw, [...tables])) {
+    tables.delete(from);
+    tables.add(to);
   }
   const head = /CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+(?:public\.)?"?([a-z_][a-z0-9_]*)"?\s*\(/gi;
   let m;
