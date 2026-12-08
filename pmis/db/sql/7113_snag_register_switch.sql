@@ -56,7 +56,7 @@ BEGIN
   REVOKE ALL ON FUNCTION snag_register_switch(boolean, text) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION snag_register_switch(boolean, text) TO pmis_definer;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT EXECUTE ON FUNCTION snag_register_ready() TO pmis_app;
+    REVOKE ALL ON FUNCTION snag_register_ready() FROM pmis_app;
     GRANT EXECUTE ON FUNCTION snag_register_switch(boolean, text) TO pmis_app;
   END IF;
 END $$;
