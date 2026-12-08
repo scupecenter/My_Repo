@@ -35,7 +35,7 @@ export function sanitiseClientError(body: unknown): { message: string; route: st
  * contract; the web sender is #3409). Any signed-in session may report its own
  * client error; the report is stored by the definer door client_error_report
  * (migration 9113), which fingerprints it, raises a deduplicated in-system
- * alert past the configured threshold, and caps accepted reports at 300 per
+ * alert past the configured threshold, and caps accepted reports at 60 per
  * user per day. Rate limited per user AND per address (two keys, the stricter
  * wait wins); the payload is validated first so junk never burns quota.
  * Personal API tokens are read-only and guest accounts are read-only, so both
