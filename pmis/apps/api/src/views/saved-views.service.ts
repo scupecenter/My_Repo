@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
@@ -29,7 +29,7 @@ export const columnsSchema = z.object({
   // W8 item 4 (0.15.68): the Display options of the view
   display: z.object({
     size: z.enum(['sm', 'md', 'lg']).optional(),
-    align: z.enum(['start', 'center']).optional(),
+    align: z.enum(['start', 'center', 'end']).optional(),
     wrap: z.boolean().optional(),
     zebra: z.boolean().optional(),
     groupbar: z.boolean().optional(),

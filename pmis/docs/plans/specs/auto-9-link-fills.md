@@ -1,4 +1,6 @@
-# Automation 9: final approval fills the linked record (Telecom Site Delivery Workspace)
+# Automation 9: final approval fills the linked record (Sham PMIS)
+
+Status (checked against main 2026-12-04): appears built, 7 of 7 identifiers and paths it names exist in the code.
 
 Reuses the register links of D60 (`register_links`, 0409/0410, Settings > Register links). Adds one settings table and one trigger (migration 0772, contract 0.15.648).
 

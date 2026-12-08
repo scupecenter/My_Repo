@@ -3,12 +3,13 @@ import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
+import { IdempotencyService } from '../common/idempotency.service';
 import { RegisterTransition, RegistersService } from './registers.service';
 
 /** The register framework: Procurement, GECOL, HLC and Permits & HSE through the generic contract paths (tag registers). */
 @Controller('registers')
 export class RegistersController {
-  constructor(private readonly registers: RegistersService) {}
+  constructor(private readonly registers: RegistersService, private readonly idem: IdempotencyService) {}
 
   private tag(res: Response, r: Record<string, unknown>): Record<string, unknown> {
     res.setHeader('ETag', etagHeader(r.version as number));
@@ -194,7 +195,8 @@ export class RegistersController {
 
   @Post(':key/records/:id/comments')
   @HttpCode(201)
-  addComment(@Auth() auth: AuthContext, @Param('key') key: string, @Param('id') id: string, @Body() body: unknown) {
-    return this.registers.addComment(auth, key, id, body);
+  addComment(@Auth() auth: AuthContext, @Param('key') key: string, @Param('id') id: string, @Body() body: unknown, @Headers('idempotency-key') idemKey: string | undefined) {
+    // 1406 (idempotency audit): a queued note replayed after a lost answer is stored once.
+    return this.idem.run(auth.user.id, `addRecordComment:${key}:${id}`, idemKey, body ?? null, () => this.registers.addComment(auth, key, id, body));
   }
 }

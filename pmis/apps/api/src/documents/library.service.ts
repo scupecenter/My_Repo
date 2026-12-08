@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import { StepUpService } from '../auth/step-up.service';
@@ -77,7 +77,7 @@ const SELECT = Prisma.sql`
   FROM document_types dt LEFT JOIN document_type_drafts d ON d.doc_type_id = dt.id`;
 
 /**
- * The Document Library (CLAUDE.md "Document Library (admin)"): every document is data. Edits save a draft; "publish" makes the draft live, writes an immutable
+ * The Document Library (owner-answers-2026-11-04.md "Document Library (admin)"): every document is data. Edits save a draft; "publish" makes the draft live, writes an immutable
  * version and chooses whether open tasks follow. Written by the System Admin or a delegate of documents.edit (the database checks it again), with a reason.
  */
 @Injectable()
@@ -248,7 +248,7 @@ export class LibraryService {
     const sn = sniff(file.buffer, file.originalname);
     if (!sn.ok) throw new ProblemException(422, 'file_rejected', { detail: sn.detail, extra: { reason: sn.reason }, errors: [{ path: '/file', code: sn.reason, message: sn.detail }] });
     if (!['pdf', 'jpg', 'png', 'docx', 'xlsx'].includes(sn.ext)) {
-      throw new ProblemException(422, 'file_rejected', { detail: 'A blank form is a PDF, an image, a Word or an Excel file.', extra: { reason: 'format_not_allowed' }, errors: [{ path: '/file', code: 'format_not_allowed', message: 'Not allowed.' }] });
+      throw new ProblemException(422, 'file_rejected', { detail: 'A blank form is a PDF, an image, a word-processor or a spreadsheet file.', extra: { reason: 'format_not_allowed' }, errors: [{ path: '/file', code: 'format_not_allowed', message: 'Not allowed.' }] });
     }
     const key = newObjectKey('forms');
     await this.storage.store.put(key, file.buffer);

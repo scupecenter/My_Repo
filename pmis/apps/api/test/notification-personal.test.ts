@@ -175,7 +175,7 @@ describe('data reset and grants', () => {
     const plan = (await db.query(`SELECT tbl, action FROM data_reset_plan() WHERE tbl IN ('notification_user_prefs', 'notification_decisions')`)).rows as { tbl: string; action: string }[];
     expect(plan.map((r) => r.tbl).sort()).toEqual(['notification_decisions', 'notification_user_prefs']);
     for (const t of ['notification_user_prefs', 'notification_decisions']) {
-      expect((await db.query(`SELECT has_table_privilege('pmis_app', $1, 'INSERT') AS w, has_table_privilege('pmis_reset_owner', $1, 'SELECT') AS r`, [t])).rows[0]).toEqual({ w: false, r: true });
+      expect((await db.query(`SELECT has_table_privilege('sham_app', $1, 'INSERT') AS w, has_table_privilege('sham_reset_owner', $1, 'SELECT') AS r`, [t])).rows[0]).toEqual({ w: false, r: true });
     }
     const u = await makeUser(db, { status: 'active' });
     await db.query(`INSERT INTO notification_decisions (user_id, kind, channel, reason, created_at) VALUES ($1, 'task_assigned', 'in_app', 'duplicate', now() - interval '40 days'), ($1, 'task_assigned', 'in_app', 'duplicate', now())`, [u.id]);
@@ -183,5 +183,32 @@ describe('data reset and grants', () => {
     await db.query('SELECT notif_policy_tick()');
     expect((await db.query(`SELECT count(*)::int AS n FROM notification_decisions WHERE user_id = $1`, [u.id])).rows[0].n).toBe(1);
     await setOrg({});
+  });
+});
+
+describe('personal digest choice (FINAL-T5 a)', () => {
+  it('is saved with the prefs, refused when unknown, and the daily and weekly digests skip a person who chose otherwise', async () => {
+    const day = '2031-06-01'; // a Sunday, so the weekly summary may also run
+    const mk = async (choice: string | null) => {
+      const u = await makeUser(db, { status: 'active' });
+      await notice(u.id, 'mention', 'hello');
+      if (choice) await db.query(`INSERT INTO notification_user_prefs (user_id, digest_frequency) VALUES ($1, $2)`, [u.id, choice]);
+      return u.id;
+    };
+    const ids = { none: await mk(null), daily: await mk('daily'), weekly: await mk('weekly'), off: await mk('off') };
+    await db.query('SELECT daily_digest_notify($1::date)', [day]);
+    await db.query('SELECT weekly_digest_notify($1::date)', [day]);
+    const got = async (id: string, kind: string) => await count(id, kind);
+    expect([await got(ids.none, 'daily_digest'), await got(ids.daily, 'daily_digest'), await got(ids.weekly, 'daily_digest'), await got(ids.off, 'daily_digest')]).toEqual([1, 1, 0, 0]);
+    expect([await got(ids.weekly, 'weekly_digest'), await got(ids.daily, 'weekly_digest'), await got(ids.off, 'weekly_digest')].every((n) => n <= 1)).toBe(true);
+    expect(await got(ids.daily, 'weekly_digest')).toBe(0);
+    expect(await got(ids.off, 'weekly_digest')).toBe(0);
+    // through the API: saved, read back, and an unknown value is refused
+    const g = await a.api.call('get', '/me/notification-prefs');
+    const put = await a.api.call('put', '/me/notification-prefs', { digest_frequency: 'weekly' }, { 'If-Match': `"${g.body.version}"` });
+    expect(put.status, JSON.stringify(put.body).slice(0, 400)).toBe(200);
+    expect(put.body.digest_frequency).toBe('weekly');
+    const bad = await a.api.call('put', '/me/notification-prefs', { digest_frequency: 'hourly' }, { 'If-Match': `"${put.body.version}"` });
+    expect(bad.status).toBe(422);
   });
 });
