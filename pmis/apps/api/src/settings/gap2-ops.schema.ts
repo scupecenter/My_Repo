@@ -64,11 +64,26 @@ export const subscriptionSchema = z.object({
   reason: z.string().trim().min(3).max(1000),
 }).strict();
 
+/** The proposed value of a sandbox draft: the stored envelope ({version, config} / {version, schedules}) or, for gap2.ops, the bare config. Checked again in gap2_sandbox_create (9125). */
 export const sandboxCreateSchema = z.object({
   setting_key: z.enum(["gap2.ops", "pm.schedules"]),
   proposed: z.record(z.string(), z.unknown()),
   reason: z.string().trim().min(3).max(1000),
-}).strict();
+}).strict().superRefine((b, ctx) => {
+  const bad = (message: string) => ctx.addIssue({ code: "custom", path: ["proposed"], message });
+  if (JSON.stringify(b.proposed).length > 200_000) return bad("At most 200 kB.");
+  if (b.setting_key === "gap2.ops") {
+    const hasConfig = "config" in b.proposed;
+    const extra = hasConfig ? Object.keys(b.proposed).filter((k) => k !== "version" && k !== "config") : [];
+    if (extra.length) return bad(`Unknown key: ${extra[0]}.`);
+    if (hasConfig && b.proposed.version !== undefined && !Number.isInteger(b.proposed.version)) return bad("version must be an integer.");
+    if (!gap2OpsConfigSchema.safeParse(hasConfig ? b.proposed.config : b.proposed).success) bad("The proposed config does not match the operations settings.");
+  } else {
+    const extra = Object.keys(b.proposed).filter((k) => k !== "version" && k !== "schedules");
+    if (extra.length) return bad(`Unknown key: ${extra[0]}.`);
+    if (!Array.isArray(b.proposed.schedules) || b.proposed.schedules.length > 100) bad("schedules must be a list of at most 100.");
+  }
+});
 
 export const holdSchema = z.object({
   type_key: z.string().trim().min(1).max(80),

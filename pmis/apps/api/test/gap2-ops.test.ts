@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Client as PgClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { startApp, superDb } from "./helpers";
+import { beginAs, makeAdmin, makeUser, startApp, superDb } from "./helpers";
 import { plainAdmin } from "./wf-helpers";
 
 /**
@@ -56,5 +56,46 @@ describe("gap2 ops (9121)", () => {
     expect(hold.status).toBe(200);
     const ret = await admin.api.call("get", "/settings/retention-legal");
     expect(ret.body.holds.length).toBeGreaterThan(0);
+  });
+});
+
+describe("gap2 ops door checks (9125)", () => {
+  const door = async (userId: string | null, sql: string): Promise<{ ok: boolean; code?: string }> => {
+    await db.query("BEGIN");
+    try {
+      await beginAs(db, userId);
+      await db.query(sql);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, code: (err as { code?: string }).code };
+    } finally {
+      await db.query("ROLLBACK");
+    }
+  };
+  const calls = [
+    "SELECT gap2_ops_json()",
+    "SELECT gap2_record_run('auto_po', 'door-test', '{}'::jsonb, '{}'::jsonb)",
+    "SELECT gap2_run_lookup('door-test')",
+  ];
+
+  it("a signed-in user without admin.settings, and a call with no actor, are refused by the three doors", async () => {
+    const plain = await makeUser(db, { status: "active" });
+    for (const sql of calls) {
+      expect(await door(plain.id, sql)).toEqual({ ok: false, code: "42501" });
+      expect(await door(null, sql)).toEqual({ ok: false, code: "42501" });
+    }
+  });
+
+  it("a System Admin passes the three doors", async () => {
+    const admin = await makeAdmin(db);
+    for (const sql of calls) expect(await door(admin.id, sql)).toEqual({ ok: true });
+  });
+
+  it("the sandbox refuses a proposed value with unknown keys or the wrong shape", async () => {
+    const admin = await plainAdmin(app, db);
+    const bad = await admin.api.call("post", "/settings/sandbox", { setting_key: "gap2.ops", proposed: { config: {}, rogue: 1 }, reason: "shape test" });
+    expect(bad.status).toBe(422);
+    const bad2 = await admin.api.call("post", "/settings/sandbox", { setting_key: "pm.schedules", proposed: { schedules: "x" }, reason: "shape test" });
+    expect(bad2.status).toBe(422);
   });
 });
