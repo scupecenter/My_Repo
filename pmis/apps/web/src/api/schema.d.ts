@@ -320,7 +320,7 @@ export interface paths {
          *     unauthenticated caller cannot learn anyone's email. Status, headers and timing are the same whether or not the identifier
          *     matches. The lookup is rate limited per IP and per identifier (429 `rate_limited`). On the callback, when the identifier
          *     resolved to a registry row, the token account must equal that row's email or sign-in is refused and logged (ADR 0002 §9b).
-         *     PMIS never stores passwords; local sign-in is deferred.
+         *     Sham never stores passwords; local sign-in is deferred.
          */
         get: operations["authLogin"];
         put?: never;
@@ -360,7 +360,7 @@ export interface paths {
         };
         /**
          * Current session state and CSRF token
-         * @description A timer-driven call sends `X-PMIS-Live: 1`; it does not extend the idle timeout.
+         * @description A timer-driven call sends `X-Sham-Live: 1`; it does not extend the idle timeout.
          */
         get: operations["getSession"];
         put?: never;
@@ -484,12 +484,12 @@ export interface paths {
          *     same 401 `invalid_credentials` with the same text and similar timing, whether the identifier is unknown, the password is
          *     wrong, the account is locked (5 failures lock it for 15 minutes) or local sign-in is off for it, so the response never
          *     tells who is registered. Rate limited per IP and per identifier (429 `rate_limited`). On success the session cookie
-         *     `pmis_session` is set (`HttpOnly`, `Secure`, `SameSite=Strict`, path `/api`). When the password was set by an admin,
+         *     `sham_session` is set (`HttpOnly`, `Secure`, `SameSite=Strict`, path `/api`). When the password was set by an admin,
          *     `must_change_password` is true and every call except `/auth/*` and `GET /me` answers 403 `password_change_required`
          *     until `POST /auth/local/password` succeeds. A suspended or disabled account gets 401 `invalid_credentials` too.
          *
          *     **Two-factor (0.5.0).** When the user's two-factor is on, a right password does not create a session: the answer is 200 `PendingSignIn`
-         *     and the cookie `pmis_2fa` (HttpOnly, SameSite=Strict, path `/api/v1/auth/local/2fa`, 5 minutes, single use). `next` = `two_factor`
+         *     and the cookie `sham_2fa` (HttpOnly, SameSite=Strict, path `/api/v1/auth/local/2fa`, 5 minutes, single use). `next` = `two_factor`
          *     (call `POST /auth/local/2fa`) or `enrol` (the user has no authenticator yet: call the enrolment endpoints). Nothing else is reachable
          *     with that cookie. The database refuses to create the session until a code success is recorded after the password check.
          */
@@ -577,9 +577,9 @@ export interface paths {
         put?: never;
         /**
          * Second step of sign-in - the code from the authenticator app (or one recovery code)
-         * @description Needs the pending sign-in cookie `pmis_2fa` from `POST /auth/local/login` (kind `two_factor`). Send `code` (6 digits, RFC 6238, SHA-1,
+         * @description Needs the pending sign-in cookie `sham_2fa` from `POST /auth/local/login` (kind `two_factor`). Send `code` (6 digits, RFC 6238, SHA-1,
          *     30 seconds, one step of tolerance either side) or `recovery_code` (one of the 10 codes, each works once), not both. On success the
-         *     pending sign-in is used up, the session cookie `pmis_session` is set and `Session.mfa` is true. A time step is accepted once: the
+         *     pending sign-in is used up, the session cookie `sham_session` is set and `Session.mfa` is true. A time step is accepted once: the
          *     code that signed in cannot be used again (401 `invalid_code`, the detail says it was already used). A wrong code is 401 `invalid_code`
          *     and counts toward the lock: 5 wrong codes in a row lock the account for 15 minutes, the same lock as passwords, and end every pending
          *     sign-in. The code counter is separate from the password counter. A missing, expired, used or wrong-kind pending cookie is 401
@@ -603,9 +603,9 @@ export interface paths {
         put?: never;
         /**
          * Second step of a sign-in from a new browser - the 6-digit code mailed to the account (0.15.192)
-         * @description Needs the pending sign-in cookie `pmis_2fa` from `POST /auth/local/login` when it answered `next` = `device_code`. Only exists while an admin has turned the
+         * @description Needs the pending sign-in cookie `sham_2fa` from `POST /auth/local/login` when it answered `next` = `device_code`. Only exists while an admin has turned the
          *     new-device code on (it is off by default). The code works once and ends after `code_minutes`. A wrong code is 422 `invalid_code`; the fifth wrong code ends the
-         *     challenge (401 `unauthenticated`: sign in again). On success the browser is remembered for this account (a hash of the `pmis_dev` cookie), the session cookie
+         *     challenge (401 `unauthenticated`: sign in again). On success the browser is remembered for this account (a hash of the `sham_dev` cookie), the session cookie
          *     is set. Rate limited (429). Failures are written to the security log.
          */
         post: operations["localDeviceCode"];
@@ -626,7 +626,7 @@ export interface paths {
         put?: never;
         /**
          * The passkey challenge for the pending two-step sign-in (0.15.194)
-         * @description Needs the pending sign-in cookie `pmis_2fa` (`next` = `two_factor`). Answers `available` false and `options` null when passkeys are off or the account has none: the page then shows only the code. Otherwise `options` is the WebAuthn request (challenge valid 5 minutes, single use, user verification required). Rate limited (429).
+         * @description Needs the pending sign-in cookie `sham_2fa` (`next` = `two_factor`). Answers `available` false and `options` null when passkeys are off or the account has none: the page then shows only the code. Otherwise `options` is the WebAuthn request (challenge valid 5 minutes, single use, user verification required). Rate limited (429).
          */
         post: operations["localPasskeyOptions"];
         delete?: never;
@@ -1057,7 +1057,7 @@ export interface paths {
         };
         /**
          * Announcements I have not answered yet, oldest first (the web app shows them as a blocking pop-up)
-         * @description Pending and must-change-password accounts may call it too. A timer-driven call sends `X-PMIS-Live: 1`.
+         * @description Pending and must-change-password accounts may call it too. A timer-driven call sends `X-Sham-Live: 1`.
          */
         get: operations["listMyPendingAnnouncements"];
         put?: never;
@@ -1652,6 +1652,120 @@ export interface paths {
          * @description Needs `create` on `users` (all regions). 409 `invalid_transition` unless the invitation is pending.
          */
         post: operations["revokeUserInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intake-forms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The public intake forms the caller manages (all of them for a System Admin)
+         * @description 0.15.600. A form's owner and creator and a System Admin see it. `sharing_locked` is true while the lock `block_public_sharing` is on (links then answer like unknown links). The token is never listed (only its last 4 characters, `token_hint`).
+         */
+        get: operations["listIntakeForms"];
+        put?: never;
+        /**
+         * Make a public intake form and its link
+         * @description 0.15.600. The caller becomes the owner: the records of the form are created as this person, so the caller must hold the create right of the register and be an entry holder of its Matrix row (403 `action_forbidden`, 403 `not_eligible_holder`). Only a register with a triage queue (422 `validation_failed`, code `no_triage`). `field_codes` are the asked fields (active, typed by a person: text, number, date, list, yes/no). `fixed` presets other fields (a date field accepts the word `@today`). Refused with 403 `action_forbidden` (`sharing_locked`) while the admin lock `block_public_sharing` is on. The answer carries `token` once: only its hash is stored, it cannot be shown again (replace the link instead).
+         */
+        post: operations["createIntakeForm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intake-forms/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a form that is switched off
+         * @description 0.15.600. 409 `invalid_transition` while the form is on. The records it created stay.
+         */
+        delete: operations["deleteIntakeForm"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a form, switch it off or on, set its expiry and limits
+         * @description 0.15.600. The register and the site never change (make a new form). Switching a form on is refused while the lock `block_public_sharing` is on. Switching it off ends the link at once.
+         */
+        patch: operations["updateIntakeForm"];
+        trace?: never;
+    };
+    "/intake-forms/{id}/replace-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a new link; the old one stops working at once
+         * @description 0.15.600. The new `token` is in this answer only. Refused while the lock `block_public_sharing` is on.
+         */
+        post: operations["replaceIntakeFormLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intake-forms/{id}/submissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The last 50 submissions of a form
+         * @description 0.15.600. Who sent it (name and contact as typed, both optional), when, the record created and its triage state.
+         */
+        get: operations["listIntakeSubmissions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/intake/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the shared page shows (public, no session)
+         * @description 0.15.600. Answers only the name, the texts and the asked fields; never the site, the register, the owner or any record. An unknown, switched-off, expired or malformed link, an owner who is no longer active, and any link while the lock `block_public_sharing` is on, all answer the same 404 `not_found`. Rate limited per client address (429 `rate_limited`). No cookie is read or set.
+         */
+        get: operations["getPublicIntakeForm"];
+        put?: never;
+        /**
+         * Send the form (public, no session)
+         * @description 0.15.600. Only the asked fields count, each checked by its type (422 `validation_failed` with `errors[]`; plain text only: `<`, `>` and HTML entities are refused). The hidden field `website` is the honeypot: when it is filled the answer is the same 201 and nothing is written. The record is created as the form owner by the register's own create function (so its rules, the owner's live rights, the audit and the triage queue apply); when that fails for any reason about the owner or the register the sender gets the same 404 as an unknown link. Limits: the form's `max_per_hour`, a share of it per sender, and 10 sends an hour per address (429 `rate_limited`, `Retry-After`).
+         */
+        post: operations["submitPublicIntakeForm"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3215,7 +3329,7 @@ export interface paths {
         put?: never;
         /**
          * Add a slot to the task (one more candidate, or a conditional document that applies)
-         * @description For a document type placed on the task: a document that is `conditional` and whose rule GSDN Workspace cannot evaluate yet (declare that it applies), or one more slot of the same type for another candidate
+         * @description For a document type placed on the task: a document that is `conditional` and whose rule Sham PMIS cannot evaluate yet (declare that it applies), or one more slot of the same type for another candidate
          *     (`candidate_label`, for example each SAR candidate of A1). Allowed to Data Entry (L1) while the task is pending or ongoing. 409 `duplicate` when a slot of that type and label exists already.
          */
         post: operations["addTaskSlot"];
@@ -4623,7 +4737,7 @@ export interface paths {
         };
         /**
          * Online now, for the logs screens (device, sign-in method, MFA)
-         * @description Same rights and polling rule as `GET /sessions/active` (System Admin or `manage_users`; `X-PMIS-Live: 1` never extends the idle timeout). The raw `ip` is returned to System Admins only. At most 500 live sessions, most recent activity first.
+         * @description Same rights and polling rule as `GET /sessions/active` (System Admin or `manage_users`; `X-Sham-Live: 1` never extends the idle timeout). The raw `ip` is returned to System Admins only. At most 500 live sessions, most recent activity first.
          */
         get: operations["listAdminSessions"];
         put?: never;
@@ -4841,7 +4955,7 @@ export interface paths {
         };
         /**
          * Health for an external monitor (no session; words only)
-         * @description For a monitor outside GSDN Workspace (owner answer Q167). No counts, names or addresses. 200 with `ok` or `degraded` (mail failing, an integrity break, a failed job in the last 24 hours, the document store not writable, or the database behind the code's migration level); 503 `down` when the database does not answer. The API itself does not limit it; a reverse proxy in front may answer 429.
+         * @description For a monitor outside Sham PMIS (owner answer Q167). No counts, names or addresses. 200 with `ok` or `degraded` (mail failing, an integrity break, a failed job in the last 24 hours, the document store not writable, or the database behind the code's migration level); 503 `down` when the database does not answer. The API itself does not limit it; a reverse proxy in front may answer 429.
          */
         get: operations["getHealth"];
         put?: never;
@@ -4878,7 +4992,7 @@ export interface paths {
         };
         /**
          * Who is online now
-         * @description Needs a System Admin or the grant `manage_users`. The screen polls this with `X-PMIS-Live: 1`; polling never counts as user activity, so it cannot keep a session alive. `status` is `online` when the person had real activity inside the presence window (server setting, default 5 minutes), otherwise `idle`. The raw `ip` is returned to System Admins only; for everyone else it is null.
+         * @description Needs a System Admin or the grant `manage_users`. The screen polls this with `X-Sham-Live: 1`; polling never counts as user activity, so it cannot keep a session alive. `status` is `online` when the person had real activity inside the presence window (server setting, default 5 minutes), otherwise `idle`. The raw `ip` is returned to System Admins only; for everyone else it is null.
          */
         get: operations["listActiveSessions"];
         put?: never;
@@ -5180,6 +5294,50 @@ export interface paths {
         };
         /** Settings visible to the caller (admin sees all keys) */
         get: operations["listSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/imports/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who may merge duplicate sites (imports.merge)
+         * @description 0.15.935. Every signed-in user may read it. `templates_owner` (default false): a holder of `templates` edit for all regions may merge besides the System Admin. `can_merge` tells whether the caller may merge now.
+         */
+        get: operations["getImportsMerge"];
+        /**
+         * Change who may merge duplicate sites (reason, If-Match, audited)
+         * @description 0.15.935. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise).
+         */
+        put: operations["setImportsMerge"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/site-merge/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The log of site merges
+         * @description 0.15.935. For the people who may merge (403 `action_forbidden` otherwise). The reason and the counts of each merge are in its audit row (`site_merge`).
+         */
+        get: operations["getSiteMergeLog"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6554,7 +6712,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The 45 SLA sheet columns D:AV and GSDN Workspace task of each (Q14)
+         * The 45 SLA sheet columns D:AV and Sham PMIS task of each (Q14)
          * @description 0.12.0. Needs `admin.settings` view. B-10a and B-10b are both measured by B10 (flag `rt_or_gf`); B-6 is tagged `inherited` (Q13).
          */
         get: operations["listSlaMasterColumns"];
@@ -7498,8 +7656,8 @@ export interface paths {
          */
         get: operations["getMfaExemption"];
         /**
-         * Exempt a user from GSDN Workspace MFA requirement
-         * @description Removes only GSDN Workspace `amr = mfa` check for sign-in and step-up of that user. MFA enforced by Entra Conditional Access is not affected. Needs a reason and the acting admin's own step-up. Nobody can exempt themselves (403 `self_beneficiary`). The user is emailed and sees an "MFA exempt" badge on Users & Roles.
+         * Exempt a user from Sham PMIS MFA requirement
+         * @description Removes only Sham PMIS `amr = mfa` check for sign-in and step-up of that user. MFA enforced by Entra Conditional Access is not affected. Needs a reason and the acting admin's own step-up. Nobody can exempt themselves (403 `self_beneficiary`). The user is emailed and sees an "MFA exempt" badge on Users & Roles.
          */
         put: operations["setMfaExemption"];
         post?: never;
@@ -8752,6 +8910,76 @@ export interface paths {
          * @description Every signed-in user may read it (the logo is the organization identity, not user data). 404 when the key is unknown or the asset is hidden. Cache with the `version` of `UiIdentity.logo` as the query `v`.
          */
         get: operations["getUiAsset"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/field-forms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The field form kinds (0.15.1496)
+         * @description Every signed-in user may read it (Field mode lists the enabled kinds). `can_edit` is true for a System Admin or a delegate of `settings` edit for all regions.
+         */
+        get: operations["getFieldForms"];
+        /**
+         * Set the field form kinds (reason, step-up, If-Match, audited) (0.15.1496)
+         * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required. Unknown keys and invalid values are 422 (codes and field keys are unique, a choice field has 2 to 20 options); saving the values in force is 409 `invalid_transition`. Audited `field_forms_update`.
+         */
+        put: operations["setFieldForms"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sites/{site_id}/field-forms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The filled field forms of a site, newest first, at most 100 (0.15.1496)
+         * @description Needs the view right on `sites` in the region of the site (403 `action_forbidden`). The signature image is not included; `GET /field-forms/{id}/signature` reads it.
+         */
+        get: operations["listFieldForms"];
+        put?: never;
+        /**
+         * Fill a field form (0.15.1496)
+         * @description Needs the view right on `sites` in the region of the site. `client_id` is the id of the queued action on the device: a replay returns the first row with `replayed` true and writes nothing. The answers are checked against the form kind (unknown key, required, type, option) and a kind with a signature needs `signature` and `signer_name` (422). Answers are never changed afterwards.
+         */
+        post: operations["submitFieldForm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/field-forms/{id}/signature": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The signature image of a filled field form (0.15.1496)
+         * @description Needs the view right on `sites` in the region of the form (404 otherwise).
+         */
+        get: operations["getFieldFormSignature"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10890,6 +11118,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/dashboard/site-complexity-weighting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The site-complexity weighting switch (0.15.4682)
+         * @description 0.15.4682. The setting `dashboard.site_complexity_weighting`: whether the cross-site progress figures weigh each site by its derived complexity coefficient (0.15.593). Default on.
+         *     `version` is 0 until the first save and moves on every save (the ETag). Reads need `dashboard.view` (403 `module_forbidden` otherwise).
+         */
+        get: operations["getSiteComplexityWeighting"];
+        /**
+         * Switch the site-complexity weighting on or off (reason, If-Match, audited)
+         * @description 0.15.4682. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field error (422 `validation_failed`): `required`
+         *     on `/enabled`. One audit row with before and after values and the reason. The figures follow from the next read of the dashboard; saved snapshots are not rewritten.
+         */
+        put: operations["setSiteComplexityWeighting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/dashboard/forecast-window": {
         parameters: {
             query?: never;
@@ -10937,6 +11191,61 @@ export interface paths {
         put: operations["setWarrantyDefaultMonths"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/resolved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The effective value of one setting key (P-18, 0.15.9152)
+         * @description 0.15.9152. The effective value of one key for the caller, with the scope it won at: user (the caller), then device, then project,
+         *     then global (the `settings` table), then system. `project` and `device` are query parameters; the user is always the caller. Needs
+         *     `admin.settings` view (403 `action_forbidden`). 404 `not_found` when no layer holds the key. Read only; nothing is stored.
+         */
+        get: operations["getResolvedSetting"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/scoped": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The rows of one settings list (P-18, 0.15.9152)
+         * @description 0.15.9152. The rows of one list: `system` (the platform defaults), `global` (the `settings` table), `project` (one project code),
+         *     `user` (one user id) or `device` (one device id). Needs `admin.settings` view (403 `action_forbidden`). Read only; nothing is stored.
+         */
+        get: operations["listScopedSettings"];
+        /**
+         * Save one scoped setting value (P-18, 0.15.9152)
+         * @description 0.15.9152. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). A scope takes only
+         *     its own owner: system none, project a project code, user a user id, device a device id. Field errors (422 `validation_failed`): `invalid`
+         *     (bad key, scope or owner), `required` (no value), `not_found` (no user with this id). The global layer is not writable here — it stays owned
+         *     by the existing per-setting doors. One audit row `scoped_setting_update` with before and after values and the reason.
+         */
+        put: operations["saveScopedSetting"];
+        post?: never;
+        /**
+         * Delete one scoped setting value (P-18, 0.15.9152)
+         * @description 0.15.9152. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). A missing row is a
+         *     no-op that reports `deleted` false and writes no audit row. One audit row `scoped_setting_delete` with the reason when a row is deleted.
+         */
+        delete: operations["deleteScopedSetting"];
         options?: never;
         head?: never;
         patch?: never;
@@ -12939,7 +13248,7 @@ export interface paths {
          *     The first failure answers 422 `template_rejected` with `reason` = TemplateRejectReason, writes a System Log row (`source = template-check`, the reason, the file name and hash) and creates no batch.
          *     A file that passes is read as values (a formula or a text starting with `=` is a cell error), staged by the database and answered 202 with the batch in status `validated`: each row is resolved inside the caller's regions, matched to a record by `Record ID` or by the register's natural key, validated with the same rules as manual entry, and classified. Rows with errors stay in the batch as `error` and never go on. Nothing reaches the register until the uploader sends the batch and the rows are approved.
          *     **Big files (0.15.3).** A file with more data rows (all its sheets) than 4 times the setting `imports.async_rows` (default 200) passes every check above in the request, then answers 202 with the upload in status `parsing` (`id` = `upload_id`, `progress` of `kind` `upload`, `warnings`); its parts are staged in the background, each in a transaction of its own under the uploader's context, with the same functions and the same result as the synchronous staging. Poll `GET /import-batches/{id}`: once staged it answers the batch the file produced (TPL-MASTER: the first part with `group_id`, `parts`, `warnings`). The same file of the same person while it is parsed answers 409 `upload_processing`.
-         *     **Stream templates and TPL-MASTER (0.11.5).** A stream file is staged as one batch of task rows (`stream` set, `register_key` null): see the 0.11.3 line of the versions list for the checks. A TPL-MASTER file answers the first batch of its parts with `group_id`, `parts` (every batch, in the order Master sheet streams then register sheets) and `warnings`; 422 `validation_failed` when no cell can be entered (the values are only in columns GSDN Workspace does not read), 422 `template_rejected` (`checksum_mismatch`) when a sheet lost an issued header, and `import_not_allowed` only when no part may be imported. A task upload (`task_id`) accepts a stream template of the task's stream only.
+         *     **Stream templates and TPL-MASTER (0.11.5).** A stream file is staged as one batch of task rows (`stream` set, `register_key` null): see the 0.11.3 line of the versions list for the checks. A TPL-MASTER file answers the first batch of its parts with `group_id`, `parts` (every batch, in the order Master sheet streams then register sheets) and `warnings`; 422 `validation_failed` when no cell can be entered (the values are only in columns Sham PMIS does not read), 422 `template_rejected` (`checksum_mismatch`) when a sheet lost an issued header, and `import_not_allowed` only when no part may be imported. A task upload (`task_id`) accepts a stream template of the task's stream only.
          */
         post: operations["uploadImportBatch"];
         delete?: never;
@@ -13160,7 +13469,7 @@ export interface paths {
          * Upload the real Site Master (no _tpl): identify, check, compare; nothing is applied
          * @description Admin-only path for the real Master (Q1): System Admin or a delegate of `administer` on `templates` (403 before the file is read). The package guard of the templates applies (size 5 MB, no macros, embedded objects, external links or zip bomb).
          *     The file is identified by its sheet names (`Master`) and the three Master header rows (group, sub-group, name), and its structure is checked against the 187 Master columns: a missing typed column refuses it (`structure_mismatch`); a moved or extra column is reported. A file with a `_tpl` sheet is a PMIS template (`is_pmis_template`: upload it on the Templates page).
-         *     The original is stored as uploaded with its SHA-256. Every Master row is compared with what GSDN Workspace holds for its site (`MasterImportDiff`); the role and region values go through the alias tables (Q8, Q10). Nothing else changes.
+         *     The original is stored as uploaded with its SHA-256. Every Master row is compared with what Sham PMIS holds for its site (`MasterImportDiff`); the role and region values go through the alias tables (Q8, Q10). Nothing else changes.
          *     Each refusal answers 422 `template_rejected` with `reason` and writes a System Log row (`source = master-import`); each accepted upload is audited and logged.
          *     **Big files (0.15.3).** A Master with more data rows than 4 times `imports.async_rows` (default 200) passes the identification and structure checks in the request, then answers 202 with the run in status `staging` and `staging` (its progress); the rows are compared 100 at a time in the background under the same person, then the run is `previewed` with the same summary and differences as a comparison in the request. The same file of the same person while it is compared answers 409 `upload_processing`.
          */
@@ -13292,7 +13601,7 @@ export interface paths {
          *     **0.15.11:** `historical_load.approve_directly` (owner decision 2026-11-12) approves every submitted task of the historical load at once as an admin override (no L2 step); the batches and their rows read approved; it applies the same way in the background and in a chunked send.
          *     **0.15.11:** `historical_load.registers` (owner decision 2026-11-12) also loads the register sheets of the run's stored file (RF & Design, Acquisition, Permission Log, PR-PO, GECOL, HLC, As-Built, Risk Register) as register batches of the same group, after the Master batches; with `approve_directly` their rows are approved at once too. Personal columns are never read. 409 `invalid_transition` when the original file is not stored or does not match the run.
          *     **0.15.36:** `historical_load.reapply` (owner decision 2026-11-17) applies again a file another run already applied, with `approve_directly` only: the open Master import batches of earlier historical loads and of the same file are discarded first (audited per batch, their unsent rows never applied), then the file is loaded and approved directly. Without it, the 409 of a file already applied carries `already_applied` and `applied_run_id`.
-         *     **0.15.73:** `create_sites` (owner request 2026-11-25) first creates the sites of the file that are not in GSDN Workspace, by the path of an approved New sites row (a System Admin, or the holder of both L1 and L2 of the Matrix row `site_creation`; 403 `action_forbidden` otherwise; see `MasterImportRun.create_sites_offer`), then enters their task columns and register sheets. Existing Site IDs are never touched. The result is in `outcome.create_sites`; in the background the creation is the first phase of `applying`.
+         *     **0.15.73:** `create_sites` (owner request 2026-11-25) first creates the sites of the file that are not in Sham PMIS, by the path of an approved New sites row (a System Admin, or the holder of both L1 and L2 of the Matrix row `site_creation`; 403 `action_forbidden` otherwise; see `MasterImportRun.create_sites_offer`), then enters their task columns and register sheets. Existing Site IDs are never touched. The result is in `outcome.create_sites`; in the background the creation is the first phase of `applying`.
          */
         post: operations["applyMasterImportRun"];
         delete?: never;
@@ -13339,7 +13648,7 @@ export interface paths {
         /**
          * Test (dry run) or save a change of the template mapping
          * @description System Admin or a delegate of `edit` on `templates` for all regions (403 otherwise). A reason is required. `dry_run: true` applies the change in a transaction that is rolled back and answers the impact per template (columns added, removed, changed; the version a save would issue; batches still in preview). A save issues the next versions of the templates whose columns change, with the reason, and is audited with before and after.
-         *     Field-level errors: `calculated_field` (a field the workflow sets, a calculated or register-owned field, or a task a template never writes, cannot become typed), `column_not_owned` (a Master column GSDN Workspace does not own), `unknown_task`.
+         *     Field-level errors: `calculated_field` (a field the workflow sets, a calculated or register-owned field, or a task a template never writes, cannot become typed), `column_not_owned` (a Master column Sham PMIS does not own), `unknown_task`.
          */
         post: operations["saveTemplateMapping"];
         delete?: never;
@@ -15182,7 +15491,7 @@ export interface paths {
         };
         /**
          * My in-app notifications
-         * @description The bell polls this with `X-PMIS-Live: 1`; such a call does not extend the idle timeout. Only the caller's own notifications; one that points at a task or a register record is left out (with its count) once the caller can no longer read that module in that region (0.6.0).
+         * @description The bell polls this with `X-Sham-Live: 1`; such a call does not extend the idle timeout. Only the caller's own notifications; one that points at a task or a register record is left out (with its count) once the caller can no longer read that module in that region (0.6.0).
          */
         get: operations["listNotifications"];
         put?: never;
@@ -16336,7 +16645,7 @@ export interface paths {
         };
         /**
          * The central Project Status items with their manual percentage and its history (0.11.0, Q118)
-         * @description The central items of the Project Status weight set in force (project-wide items GSDN Workspace holds no data for), the value in force today and every entry, newest first. Needs `dashboard.view`. `can_edit` says whether the caller may add a value: the Project Manager (a role of the setting `dashboard.manual_items.roles`, default PM, on an all-regions assignment), a System Admin, or anyone holding `dashboard.project_status` edit for all regions.
+         * @description The central items of the Project Status weight set in force (project-wide items Sham PMIS holds no data for), the value in force today and every entry, newest first. Needs `dashboard.view`. `can_edit` says whether the caller may add a value: the Project Manager (a role of the setting `dashboard.manual_items.roles`, default PM, on an all-regions assignment), a System Admin, or anyone holding `dashboard.project_status` edit for all regions.
          */
         get: operations["listManualProjectStatusItems"];
         put?: never;
@@ -17968,6 +18277,310 @@ export interface paths {
          * @description 0.15.8404, changed in 0.15.8405. System Admin only, with step-up. A reason of 3 or more characters, If-Match required. A key that is not sent keeps its value. Audited as reports_company_contacts_update.
          */
         put: operations["setReportsCompanyContacts"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/advanced-ops": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The advanced operations setting (GAP2-06..09, 9120)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
+        get: operations["getAdvancedOpsSettings"];
+        /**
+         * Save the advanced operations setting (reason, If-Match, audited)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
+        put: operations["setAdvancedOpsSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/approval-quorum/policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save an N-of-M approval quorum policy (GAP2-06)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
+        post: operations["saveApprovalQuorumPolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/approval-quorum/evaluate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Evaluate approval quorum state (GAP2-06)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
+        post: operations["evaluateApprovalQuorum"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/approval-quorum/votes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cast an append-only approval quorum vote (GAP2-06)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
+        post: operations["castApprovalQuorumVote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/vendor-sla/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save a contractor/vendor SLA rule (GAP2-07)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
+        post: operations["saveVendorSlaRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/vendor-sla/assess": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Assess vendor SLA penalties/deductions (GAP2-07)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
+        post: operations["assessVendorSla"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/vendor-sla/scorecards/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Generate a periodic vendor scorecard (GAP2-07)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
+        post: operations["generateVendorScorecard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/vendor-sla/scorecards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List vendor scorecards (GAP2-07)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
+        get: operations["listVendorScorecards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/document-review/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Compare document versions / redline (GAP2-08)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
+        post: operations["compareDocumentVersions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/document-review/stamps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a multi-reviewer document stamp (GAP2-08)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
+        post: operations["stampDocumentReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/document-review/files/{file_id}/stamps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List document review stamps for a file (GAP2-08)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
+        get: operations["listDocumentReviewStamps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/incident-investigations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save a structured incident investigation (GAP2-09)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
+        post: operations["saveIncidentInvestigation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/incident-investigations/capa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save an incident CAPA action (GAP2-09)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
+        post: operations["saveIncidentCapa"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/incident-investigations/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close an incident investigation (GAP2-09)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
+        post: operations["closeIncidentInvestigation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/incident-investigations/indicators": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Incident safety indicators (GAP2-09)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
+        get: operations["getIncidentSafetyIndicators"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -19625,7 +20238,7 @@ export interface components {
         Problem: {
             /**
              * Format: uri-reference
-             * @example https://pmis.aljeel.internal/problems/note_required
+             * @example https://pmis.sham.internal/problems/note_required
              */
             type: string;
             title: string;
@@ -19741,6 +20354,24 @@ export interface components {
             group?: "none" | "record" | "kind";
             /** @description A bulk action on more items than this asks for a confirmation first (default 20). */
             bulk_confirm?: number;
+        };
+        /** @description 0.15.8903 (GAP2-03): the critical path method of the site timeline (Settings > Screens > Interface). */
+        UiCpm: {
+            /** @description Compute float and mark near critical stages (default true). */
+            enabled?: boolean;
+            /** @description Show the float in days on each open stage (default true). */
+            show_float?: boolean;
+            /** @description A stage with this many days of float or less is near critical (default 5). */
+            near_days?: number;
+            /**
+             * @description Float is measured against the finish the baselines give (baseline) or against the site own finish (none, default baseline).
+             * @enum {string}
+             */
+            deadline?: "baseline" | "none";
+            /** @description Days added to the baseline finish (default 0). */
+            deadline_offset_days?: number;
+            /** @description No stage counts as shorter than this many days (default 0). */
+            min_duration_days?: number;
         };
         /** @description 0.15.946 (UX-5): the phone layout (Settings > Screens > Interface). */
         UiFieldFirst: {
@@ -20130,7 +20761,7 @@ export interface components {
             /** Format: date-time */
             expires_at?: string;
         };
-        /** @description 0.5.0. The password was right; no session exists yet. The cookie `pmis_2fa` (5 minutes, single use) says who is signing in. */
+        /** @description 0.5.0. The password was right; no session exists yet. The cookie `sham_2fa` (5 minutes, single use) says who is signing in. */
         PendingSignIn: {
             /** @constant */
             authenticated: false;
@@ -21270,7 +21901,7 @@ export interface components {
             blank_form_file_id?: string | null;
             /** Format: date */
             valid_to?: string | null;
-            /** @description 0.12.4 (Q226): the rule of this conditional document waits for data GSDN Workspace does not have yet (no approved Procurement order with a delivery). Shown as not required; the task cannot be approved until it is decided or Data Entry declares that the document applies. */
+            /** @description 0.12.4 (Q226): the rule of this conditional document waits for data Sham PMIS does not have yet (no approved Procurement order with a delivery). Shown as not required; the task cannot be approved until it is decided or Data Entry declares that the document applies. */
             determination_pending?: boolean;
             /** @description 0.12.4 (Q229): the slot kept the approval of the previous version of its record; a replacement sends it back to L2. */
             inherited_approval?: boolean;
@@ -21575,7 +22206,7 @@ export interface components {
             task_id?: string | null;
             /** Format: uuid */
             site_id?: string;
-            /** @description `edit_date` for a task, `site_edit` for a site. 0.15.38: `historical_no_source_na` for a task made N/A "historical load: no source" by the historical Master load (migration 0126); its revert restores the task. 0.15.39: `historical_gate_open` (entity `site`) for a phase gate opened because the site moved past it, and `historical_inferred_date` (entity `task`) for a milestone approved with the date of the earliest later task ("inferred date — historical load"), both by the historical Master load (migration 0127); their revert closes the gate again or reopens the milestone without a date. 0.15.40: `historical_manual_ms_approved` (entity `task`) for a manual milestone (Site RFI) the site moved past, approved directly with its pre-filled date (or the inferred one, `after.date_source`) by the historical Master load (migration 0129); its revert reopens it with its pre-filled date. 0.15.44: `gate_moved_past_open` (entity `site`) for a phase gate opened because the site moved past it, on any site, and `no_microwave_na` (entity `task`) for MW alignment (D8) made N/A because the approved TE installation (D6) has no MW antenna; both are made by a rule of GSDN Workspace (owner decisions 2026-11-22, migration 0134, no `acted_by`); their revert closes the gate again or restores D8. 0.15.52: `manual_ms_moved_past` (entity `task`) for a manual milestone (Site RFI) the site moved past, approved directly with its pre-filled date (or the inferred one, `after.date_source`) by a rule of GSDN Workspace on any site (owner decision 2026-11-22, migration 0136, no `acted_by`); its revert reopens it with its pre-filled date. 0.15.58: `master_na` (entity `task`) for a task made N/A because its actual date is N/A in the Master file (migration 0144, no `acted_by`); its revert restores the task and the rule never applies again. */
+            /** @description `edit_date` for a task, `site_edit` for a site. 0.15.38: `historical_no_source_na` for a task made N/A "historical load: no source" by the historical Master load (migration 0126); its revert restores the task. 0.15.39: `historical_gate_open` (entity `site`) for a phase gate opened because the site moved past it, and `historical_inferred_date` (entity `task`) for a milestone approved with the date of the earliest later task ("inferred date — historical load"), both by the historical Master load (migration 0127); their revert closes the gate again or reopens the milestone without a date. 0.15.40: `historical_manual_ms_approved` (entity `task`) for a manual milestone (Site RFI) the site moved past, approved directly with its pre-filled date (or the inferred one, `after.date_source`) by the historical Master load (migration 0129); its revert reopens it with its pre-filled date. 0.15.44: `gate_moved_past_open` (entity `site`) for a phase gate opened because the site moved past it, on any site, and `no_microwave_na` (entity `task`) for MW alignment (D8) made N/A because the approved TE installation (D6) has no MW antenna; both are made by a rule of Sham PMIS (owner decisions 2026-11-22, migration 0134, no `acted_by`); their revert closes the gate again or restores D8. 0.15.52: `manual_ms_moved_past` (entity `task`) for a manual milestone (Site RFI) the site moved past, approved directly with its pre-filled date (or the inferred one, `after.date_source`) by a rule of Sham PMIS on any site (owner decision 2026-11-22, migration 0136, no `acted_by`); its revert reopens it with its pre-filled date. 0.15.58: `master_na` (entity `task`) for a task made N/A because its actual date is N/A in the Master file (migration 0144, no `acted_by`); its revert restores the task and the rule never applies again. */
             kind: string;
             reason: string;
             before?: {
@@ -21584,7 +22215,7 @@ export interface components {
             after?: {
                 [key: string]: unknown;
             };
-            /** @description 0.15.44: absent for an override made by a rule of GSDN Workspace (`gate_moved_past_open`, `no_microwave_na`; 0.15.52: `manual_ms_moved_past`; 0.15.58: `master_na`). */
+            /** @description 0.15.44: absent for an override made by a rule of Sham PMIS (`gate_moved_past_open`, `no_microwave_na`; 0.15.52: `manual_ms_moved_past`; 0.15.58: `master_na`). */
             acted_by?: components["schemas"]["UserRef"];
             on_behalf_of?: components["schemas"]["UserRef"];
             /** Format: date-time */
@@ -22145,7 +22776,7 @@ export interface components {
          * @enum {string}
          */
         SlaEndEvent: "gecol.installation_finish" | "hlc.installation_date" | "hlc.in_service_date" | "task.layout_submitted_date";
-        /** @description 0.12.0 (Q14). One of the 45 step columns D:AV of the Master SLA sheet and GSDN Workspace task that measures it. */
+        /** @description 0.12.0 (Q14). One of the 45 step columns D:AV of the Master SLA sheet and Sham PMIS task that measures it. */
         SlaMasterColumn: {
             seq: number;
             /** @description Column letter of the SLA sheet (D to AV). */
@@ -22381,7 +23012,7 @@ export interface components {
             /** @description Percent inside the activity, at most 3 decimals. 0 means not weighted. */
             weight: number;
             unit?: string | null;
-            /** @description How the item is measured, as a JSON object in text (0.7.2): `{"method":"tasks","tasks":["A2"],"plan":"MS1"}` counts the approved and the applicable instances of those task codes (a milestone task has the code of its milestone, MS1 to MS10) and plans against the baseline of the milestone `plan`; `{"method":"none","central":true}` is a project-wide item with no data in GSDN Workspace yet: it is left out and its weight redistributed. Any other text is kept and measures nothing. */
+            /** @description How the item is measured, as a JSON object in text (0.7.2): `{"method":"tasks","tasks":["A2"],"plan":"MS1"}` counts the approved and the applicable instances of those task codes (a milestone task has the code of its milestone, MS1 to MS10) and plans against the baseline of the milestone `plan`; `{"method":"none","central":true}` is a project-wide item with no data in Sham PMIS yet: it is left out and its weight redistributed. Any other text is kept and measures nothing. */
             measure_rule?: string | null;
             source?: string | null;
         };
@@ -22879,6 +23510,130 @@ export interface components {
             revoked_at?: string | null;
             revoke_reason?: string | null;
         };
+        IntakeFormCreate: {
+            name: string;
+            /** @description A register with a triage queue (issues, change_control). */
+            register_key: string;
+            /** Format: uuid */
+            site_id: string;
+            record_type?: string | null;
+            /** @description The asked fields, in this order. */
+            field_codes: string[];
+            /** @description Preset values of other fields; `@today` in a date field. */
+            fixed?: {
+                [key: string]: string | number | boolean;
+            };
+            intro_en?: string | null;
+            intro_ar?: string | null;
+            thanks_en?: string | null;
+            thanks_ar?: string | null;
+            /** Format: date-time */
+            expires_at?: string | null;
+            /** @default 20 */
+            max_per_hour: number;
+            /**
+             * @description Ask the sender for a name and a way to reach them (both optional).
+             * @default true
+             */
+            ask_contact: boolean;
+        };
+        IntakeFormPatch: {
+            name?: string;
+            record_type?: string | null;
+            field_codes?: string[];
+            fixed?: {
+                [key: string]: string | number | boolean;
+            };
+            intro_en?: string | null;
+            intro_ar?: string | null;
+            thanks_en?: string | null;
+            thanks_ar?: string | null;
+            /** Format: date-time */
+            expires_at?: string | null;
+            max_per_hour?: number;
+            ask_contact?: boolean;
+            is_active?: boolean;
+        };
+        IntakeForm: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            register_key: string;
+            register_name_en?: string;
+            register_name_ar?: string | null;
+            /** Format: uuid */
+            site_id: string;
+            site_code: string;
+            record_type?: string | null;
+            field_codes: string[];
+            fixed: {
+                [key: string]: unknown;
+            };
+            intro_en?: string | null;
+            intro_ar?: string | null;
+            thanks_en?: string | null;
+            thanks_ar?: string | null;
+            /** Format: uuid */
+            owner_id: string;
+            owner_name: string;
+            /** @description The last 4 characters of the link token. */
+            token_hint: string;
+            is_active: boolean;
+            /** Format: date-time */
+            expires_at?: string | null;
+            max_per_hour: number;
+            ask_contact: boolean;
+            version: number;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            updated_at?: string;
+            submissions_total: number;
+            submissions_24h: number;
+            /** Format: date-time */
+            last_submission_at?: string | null;
+        };
+        IntakeFormWithToken: components["schemas"]["IntakeForm"] & {
+            /** @description The link token. Present only in the answer of create and replace-link; it is not stored and cannot be shown again. */
+            token?: string;
+        };
+        IntakeSubmission: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            created_at: string;
+            reporter_name?: string | null;
+            reporter_contact?: string | null;
+            /** Format: uuid */
+            record_id?: string | null;
+            /** @enum {string|null} */
+            triage_state?: "pending" | "accepted" | "rejected" | "duplicate" | "deferred" | null;
+            state?: string | null;
+        };
+        PublicIntakeForm: {
+            name: string;
+            intro_en?: string | null;
+            intro_ar?: string | null;
+            ask_contact: boolean;
+            fields: {
+                code: string;
+                label_en: string;
+                label_ar?: string | null;
+                /** @enum {string} */
+                type: "text" | "number" | "date" | "list" | "yes_no";
+                required: boolean;
+                options?: string[] | null;
+            }[];
+        };
+        PublicIntakeSubmit: {
+            values: {
+                [key: string]: string | number | boolean | null;
+            };
+            reporter_name?: string;
+            reporter_contact?: string;
+            /** @description The honeypot. Leave it empty. */
+            website?: string;
+        };
         InvitationPreview: {
             display_name: string;
             email: string;
@@ -22957,7 +23712,7 @@ export interface components {
             version: number;
         };
         StaffFieldVisibility: {
-            /** @description true = every signed-in Aljeel employee sees the field (default). */
+            /** @description true = every signed-in Sham employee sees the field (default). */
             default_visible: boolean;
             /** @description Roles, groups or persons who see it when `default_visible` is false. */
             allow: components["schemas"]["MatrixAssignee"][];
@@ -23044,7 +23799,7 @@ export interface components {
         /** @description A note about a whole TPL-MASTER upload. Never blocking. */
         UploadWarning: {
             /**
-             * @description `column_not_owned`: values were typed in a column GSDN Workspace calculates or another register owns (count given), `extra_column`: a column that is not in the issued template, `unknown_sheet`: a sheet that is not part of the template, `part_skipped`: a sheet or stream the caller may not import (the reason is in `message`).
+             * @description `column_not_owned`: values were typed in a column Sham PMIS calculates or another register owns (count given), `extra_column`: a column that is not in the issued template, `unknown_sheet`: a sheet that is not part of the template, `part_skipped`: a sheet or stream the caller may not import (the reason is in `message`).
              * @enum {string}
              */
             code: "column_not_owned" | "extra_column" | "unknown_sheet" | "part_skipped";
@@ -23410,7 +24165,7 @@ export interface components {
             create_sites_offer?: components["schemas"]["MasterImportCreateSitesOffer"] | null;
             version: number;
         };
-        /** @description 0.15.73: the offer of the option "Create the sites that are not in GSDN Workspace from the Master": a System Admin, or a person who holds both L1 and L2 of the Matrix row `site_creation` (then only in those regions). */
+        /** @description 0.15.73: the offer of the option "Create the sites that are not in Sham PMIS from the Master": a System Admin, or a person who holds both L1 and L2 of the Matrix row `site_creation` (then only in those regions). */
         MasterImportCreateSitesOffer: {
             allowed: boolean;
             /** @description The caller is a System Admin (every region; an admin override unless the admin also holds both levels). */
@@ -23458,7 +24213,7 @@ export interface components {
             job_id: string;
             /** @enum {string} */
             state: "running" | "done" | "failed";
-            /** @description The sites of the file that GSDN Workspace knows. */
+            /** @description The sites of the file that Sham PMIS knows. */
             sites_total: number;
             /** Format: date-time */
             started_at?: string;
@@ -23617,7 +24372,7 @@ export interface components {
             /** @description The Master column letter. */
             master_col?: string | null;
             header?: string | null;
-            /** @description Where GSDN Workspace holds the value (`B4:actual_date`, a site field, the issue projection). */
+            /** @description Where Sham PMIS holds the value (`B4:actual_date`, a site field, the issue projection). */
             field?: string | null;
             /** @description The value of the file (the cached value of a formula cell). */
             master_value?: string | null;
@@ -23659,7 +24414,7 @@ export interface components {
                 reapply: boolean;
             };
             /**
-             * @description 0.15.73 (owner request 2026-11-25): first create the sites of the file that are not in GSDN Workspace (the New sites validation, defaults, applicability, workflow version and audit), then enter their task columns and register sheets. A System Admin, or a person who holds both L1 and L2 of the Matrix row `site_creation` (403 `action_forbidden` otherwise); a step-up. Independent of `historical_load`. An existing Site ID is never touched (skipped with the reason).
+             * @description 0.15.73 (owner request 2026-11-25): first create the sites of the file that are not in Sham PMIS (the New sites validation, defaults, applicability, workflow version and audit), then enter their task columns and register sheets. A System Admin, or a person who holds both L1 and L2 of the Matrix row `site_creation` (403 `action_forbidden` otherwise); a step-up. Independent of `historical_load`. An existing Site ID is never touched (skipped with the reason).
              * @default false
              */
             create_sites: boolean;
@@ -23965,7 +24720,7 @@ export interface components {
             recipient_roles: string[];
             /** @description Q147: the order scopes of the CW Delivery Model (default CW, Tower Erection, Site Adaption, CW Dismantle). */
             cw_delivery_scopes: string[];
-            /** @description Q147: the Team Type values of an internal (Aljeel) team for an In-House order (default Internal, In-House). */
+            /** @description Q147: the Team Type values of an internal (Sham) team for an In-House order (default Internal, In-House). */
             internal_team_types: string[];
             /** @description Q145: the order statuses that end an order (default Closed, Cancelled, Completed). */
             closed_order_statuses: string[];
@@ -24756,6 +25511,10 @@ export interface components {
             width: "narrow" | "medium" | "wide";
             show_tabs: boolean;
         };
+        /** @description 0.15.1502: the registers open for offline entry in Field mode (Settings > Screens > Field mode). Empty by default. */
+        UiFieldRegisters: {
+            keys?: string[];
+        };
         /** @description 0.15.1068: 0.15.1068: hover quick actions on a list row and key C for a new row (Settings > Screens > Interface). */
         UiRowQuick: {
             hover_actions?: boolean;
@@ -24878,6 +25637,7 @@ export interface components {
             derived_dates?: components["schemas"]["UiDerivedDates"];
             acceptance?: components["schemas"]["UiAcceptance"];
             field_pwa: components["schemas"]["UiFieldPwa"];
+            field_registers: components["schemas"]["UiFieldRegisters"];
             map: components["schemas"]["UiMap"];
             finance_hub: components["schemas"]["UiFinanceHub"];
             panel: components["schemas"]["UiPanel"];
@@ -24887,6 +25647,7 @@ export interface components {
             charts: components["schemas"]["UiCharts"];
             my_day: components["schemas"]["UiMyDay"];
             triage: components["schemas"]["UiTriage"];
+            cpm: components["schemas"]["UiCpm"];
             field_first: components["schemas"]["UiFieldFirst"];
         };
         UiFeaturesPatch: {
@@ -24905,6 +25666,7 @@ export interface components {
             derived_dates?: components["schemas"]["UiDerivedDates"];
             acceptance?: components["schemas"]["UiAcceptance"];
             field_pwa?: components["schemas"]["UiFieldPwa"];
+            field_registers?: components["schemas"]["UiFieldRegisters"];
             map?: components["schemas"]["UiMap"];
             finance_hub?: components["schemas"]["UiFinanceHub"];
             panel?: components["schemas"]["UiPanel"];
@@ -24914,6 +25676,7 @@ export interface components {
             charts?: components["schemas"]["UiCharts"];
             my_day?: components["schemas"]["UiMyDay"];
             triage?: components["schemas"]["UiTriage"];
+            cpm?: components["schemas"]["UiCpm"];
             field_first?: components["schemas"]["UiFieldFirst"];
         };
         UiFeaturesSetting: {
@@ -24929,7 +25692,7 @@ export interface components {
             code: string;
             /** @enum {string} */
             kind: "weekly_status_missing" | "record_idle" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans" | "sla_breach" | "link_empty" | "dlp_ending" | "result_failed" | "date_approaching" | "stock_below_reorder" | "region_progress_drop" | "stuck_site" | "contractor_rejection_spike" | "link_conflict" | "company_doc_expiry";
-            /** @description Per kind: sla_breach {party_type?, min_late_days?, min_snags?}, link_empty {register_key?, field_code?, min_rows 1..100000}, dlp_ending {days_before 0..365}, result_failed {register_key, field_code, fail_values[1..20], snag_field?, auto_snag? {snag_type, severity, scope CW|TE} (1368, off when absent)}, weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}, stock_below_reorder {}. 0.15.801: region_progress_drop {points 0.1..100 default 2, days 1..90 default 7}, stuck_site {days 1..365 default 14}, contractor_rejection_spike {days 1..90 default 7, min_rejections 1..1000 default 3, factor 1..100 default 2}, link_conflict {register_key?, field_code?, min_rows 1..100000} (1477), company_doc_expiry {type_code?, days? 0..365} (8035). */
+            /** @description Per kind: sla_breach {party_type?, min_late_days?, min_snags?}, link_empty {register_key?, field_code?, min_rows 1..100000}, dlp_ending {days_before 0..365}, result_failed {register_key, field_code, fail_values[1..20], snag_field?, auto_snag? {snag_type, severity, scope CW|TE} (1368, off when absent)}, weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}, stock_below_reorder {}. 0.15.801: region_progress_drop {points 0.1..100 default 2, days 1..90 default 7}, stuck_site {days 1..365 default 14}, contractor_rejection_spike {days 1..90 default 7, min_rejections 1..1000 default 3, factor 1..100 default 2}, link_conflict {register_key?, field_code?, min_rows 1..100000} (1477), company_doc_expiry {type_code?, days? 0..365, repeat_weekly? boolean} (8035, 8855). */
             params: {
                 [key: string]: unknown;
             };
@@ -26862,6 +27625,37 @@ export interface components {
                 reason: "no_candidate" | "target_not_found" | "target_ambiguous";
             }[];
         };
+        /** @description 0.15.935. The setting `imports.merge`. */
+        ImportsMerge: {
+            templates_owner: boolean;
+            default: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+            can_merge: boolean;
+        };
+        ImportsMergeInput: {
+            templates_owner: boolean;
+            reason: string;
+        };
+        SiteMergeLog: {
+            items: {
+                /** Format: uuid */
+                duplicate_id: string;
+                duplicate_code: string;
+                duplicate_name: string;
+                /** Format: uuid */
+                keep_id: string;
+                keep_code: string;
+                keep_name: string;
+                /** Format: date-time */
+                merged_at?: string | null;
+                merged_by?: string | null;
+            }[];
+        };
         /** @description 0.15.931. The setting `imports.match`: score thresholds of the data intake match engine. */
         ImportsMatch: {
             auto: number;
@@ -26957,10 +27751,10 @@ export interface components {
             children: (string | components["schemas"]["NavSubHeading"])[];
         };
         /**
-         * @description 0.15.81 (0164): `obsidian` (near-black sidebar, gold accent) and `sahara` (sand page, emerald accent) added; visual only. 0.15.41. A UI design: `current` is the look of the system before 0.15.41 (the default); `aljeel` the company brand; `executive` a light sidebar; `field` high contrast with larger type for site teams. A design changes the sidebar, the accent, the page background, lines and type size only, never the status colours.
+         * @description 0.15.81 (0164): `obsidian` (near-black sidebar, gold accent) and `sahara` (sand page, emerald accent) added; visual only. 0.15.41. A UI design: `current` is the look of the system before 0.15.41 (the default); `sham` the company brand; `executive` a light sidebar; `field` high contrast with larger type for site teams. A design changes the sidebar, the accent, the page background, lines and type size only, never the status colours.
          * @enum {string}
          */
-        UiBrand: "current" | "aljeel" | "executive" | "field" | "obsidian" | "sahara";
+        UiBrand: "current" | "sham" | "executive" | "field" | "obsidian" | "sahara";
         /** @description 0.15.230 (0241): the appearance dimensions and their allowed values (the database list `ui_pref_options()` is the source). A subset may be sent; each key holds one of its values. `accent` `default` = the accent of the design. */
         UiPrefs: {
             /** @enum {string} */
@@ -27108,6 +27902,8 @@ export interface components {
             /** @enum {string} */
             format: "webp" | "jpeg";
             max_source_mb: number;
+            /** @description Optional (migration 8073). Thumbnails one person may make per minute in this gallery. 0 (default, also when absent): the system limit media.thumbnails_per_minute applies; 1 to 2000 replaces it. */
+            rate_per_min?: number;
         };
         /** @description 0.15.538. Setting `data_quality.report` (migration 0476). */
         DataQualitySettings: {
@@ -27320,7 +28116,70 @@ export interface components {
         MediaItemPage: {
             enabled: boolean;
             items: components["schemas"]["MediaItem"][];
-            page: {
+        };
+        FieldFormField: {
+            key: string;
+            label_en: string;
+            label_ar: string;
+            /** @enum {string} */
+            type: "text" | "longtext" | "number" | "yesno" | "choice";
+            required: boolean;
+            /** @description The choices of a `choice` field (2 to 20); empty for the other types. */
+            options: string[];
+        };
+        FieldFormKind: {
+            code: string;
+            name_en: string;
+            name_ar: string;
+            enabled: boolean;
+            /** @description The form is signed on the screen. */
+            signature: boolean;
+            fields: components["schemas"]["FieldFormField"][];
+        };
+        /** @description 0.15.1496. Setting `field.forms` (migration 1496). */
+        FieldForms: {
+            forms: components["schemas"]["FieldFormKind"][];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        };
+        FieldFormsInput: components["schemas"]["WithReason"] & {
+            forms: components["schemas"]["FieldFormKind"][];
+        };
+        FieldFormSubmit: {
+            /** Format: uuid */
+            client_id: string;
+            form_code: string;
+            answers: {
+                [key: string]: unknown;
+            };
+            /** @description A PNG data URL (data:image/png;base64,...). */
+            signature?: string | null;
+            signer_name?: string | null;
+            /**
+             * Format: date-time
+             * @description The moment the form was signed or filled on the device.
+             */
+            captured_at: string;
+        };
+        FieldFormSubmission: {
+            /** Format: uuid */
+            id: string;
+            form_code: string;
+            answers: {
+                [key: string]: unknown;
+            };
+            signed: boolean;
+            signer_name?: string | null;
+            /** Format: date-time */
+            captured_at: string;
+            /** Format: date-time */
+            submitted_at: string;
+            submitted_by?: components["schemas"]["UserRef"] | null;
+            page?: {
                 limit: number;
                 next_cursor: string | null;
             };
@@ -28837,6 +29696,17 @@ export interface components {
                 count: number;
             }[];
         };
+        SiteComplexityWeightingInput: {
+            /** @description True: the cross-site figures weigh each site by its derived complexity coefficient (0.15.593). False: every coefficient is 1, exactly the previous behaviour. */
+            enabled: boolean;
+        };
+        /** @description 0.15.4682. The setting dashboard.site_complexity_weighting (default on). */
+        SiteComplexityWeighting: components["schemas"]["SiteComplexityWeightingInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+        };
         TabActivitiesInput: {
             /** @description Activity codes the CW tab counts. */
             cw: string[];
@@ -28933,6 +29803,65 @@ export interface components {
                 fetched_at: string;
                 days: components["schemas"]["WeatherDay"][];
             }[];
+        };
+        /** @description 0.15.9152 (P-18). The effective value of one setting key, with the scope it won at. */
+        ResolvedSetting: {
+            key: string;
+            found: boolean;
+            value: unknown;
+            /** @enum {string|null} */
+            scope: "user" | "device" | "project" | "global" | "system" | null;
+        };
+        /** @description 0.15.9152 (P-18). The rows of one settings list. */
+        ScopedSettingsList: {
+            /** @enum {string} */
+            scope: "system" | "global" | "project" | "user" | "device";
+            items: components["schemas"]["ScopedSettingItem"][];
+        };
+        ScopedSettingItem: {
+            key: string;
+            value: unknown;
+            scope_project?: string | null;
+            /** Format: uuid */
+            scope_user?: string | null;
+            scope_device?: string | null;
+            /** Format: date-time */
+            updated_at?: string | null;
+            /** Format: uuid */
+            updated_by?: string | null;
+        };
+        ScopedSettingSaveInput: {
+            reason: string;
+            key: string;
+            /** @enum {string} */
+            scope: "system" | "project" | "user" | "device";
+            project?: string;
+            /** Format: uuid */
+            user?: string;
+            device?: string;
+            value: unknown;
+        };
+        ScopedSettingSaveResult: {
+            key: string;
+            /** @enum {string} */
+            scope: "system" | "project" | "user" | "device";
+            value: unknown;
+        };
+        ScopedSettingDeleteInput: {
+            reason: string;
+            key: string;
+            /** @enum {string} */
+            scope: "system" | "project" | "user" | "device";
+            project?: string;
+            /** Format: uuid */
+            user?: string;
+            device?: string;
+        };
+        ScopedSettingDeleteResult: {
+            key: string;
+            /** @enum {string} */
+            scope: "system" | "project" | "user" | "device";
+            deleted: boolean;
         };
         SystemValuesInput: {
             values: {
@@ -29683,7 +30612,7 @@ export interface components {
             quarantine_pending?: number;
         };
         /**
-         * @description D6: GSDN Workspace status against the approved need of the site. pending_configuration = a need the owner has not given, or a count that cannot be made yet (no WL vendor, no approved RF design): never complete.
+         * @description D6: Sham PMIS status against the approved need of the site. pending_configuration = a need the owner has not given, or a count that cannot be made yet (no WL vendor, no approved RF design): never complete.
          * @enum {string}
          */
         DispatchNeedStatus: "complete" | "short" | "pending_configuration" | "not_applicable";
@@ -32145,7 +33074,7 @@ export interface components {
             items: components["schemas"]["RegionKpi"][];
         };
         DelayAttributionRow: {
-            /** @description Responsible party (for example A&T Global, GECOL, HLC, Aljeel CW). */
+            /** @description Responsible party (for example A&T Global, GECOL, HLC, Sham CW). */
             party: string;
             external_party?: components["schemas"]["ExternalPartyRef"];
             late_tasks: number;
@@ -32473,10 +33402,10 @@ export interface components {
             items: components["schemas"]["ManualItem"][];
         };
         /**
-         * @description 0.11.0 (Q122): GECOL, HLC, the client, the contractor, another external party, or Aljeel. AAT SE is never a party.
+         * @description 0.11.0 (Q122): GECOL, HLC, the client, the contractor, another external party, or Sham. AAT SE is never a party.
          * @enum {string}
          */
-        DelayParty: "gecol" | "hlc" | "client" | "contractor" | "external" | "aljeel";
+        DelayParty: "gecol" | "hlc" | "client" | "contractor" | "external" | "sham";
         DelayPeriod: {
             /**
              * @description 0.12.7 (Q182). Periods recorded before migration 0059 are approved.
@@ -34204,7 +35133,7 @@ export interface operations {
             query?: never;
             header?: {
                 /** @description Sent as `1` by timer-driven polling (notification bell, online-now list). The server does not count the request as user activity: it neither extends the idle timeout nor updates `last_activity_at`. Only real user activity does. */
-                "X-PMIS-Live"?: components["parameters"]["LivePoll"];
+                "X-Sham-Live"?: components["parameters"]["LivePoll"];
             };
             path?: never;
             cookie?: never;
@@ -34368,7 +35297,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Signed in (`Session`), or the password was right and a code or an enrolment is still needed (`PendingSignIn`, cookie `pmis_2fa`). */
+            /** @description Signed in (`Session`), or the password was right and a code or an enrolment is still needed (`PendingSignIn`, cookie `sham_2fa`). */
             200: {
                 headers: {
                     "Set-Cookie"?: string;
@@ -35192,7 +36121,7 @@ export interface operations {
             query?: never;
             header?: {
                 /** @description Sent as `1` by timer-driven polling (notification bell, online-now list). The server does not count the request as user activity: it neither extends the idle timeout nor updates `last_activity_at`. Only real user activity does. */
-                "X-PMIS-Live"?: components["parameters"]["LivePoll"];
+                "X-Sham-Live"?: components["parameters"]["LivePoll"];
             };
             path?: never;
             cookie?: never;
@@ -36077,6 +37006,238 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    listIntakeForms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The forms. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        sharing_locked: boolean;
+                        items: components["schemas"]["IntakeForm"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createIntakeForm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntakeFormCreate"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntakeFormWithToken"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteIntakeForm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateIntakeForm: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntakeFormPatch"];
+            };
+        };
+        responses: {
+            /** @description Updated. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntakeFormWithToken"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    replaceIntakeFormLink: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The form with its new token. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntakeFormWithToken"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listIntakeSubmissions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The submissions, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["IntakeSubmission"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getPublicIntakeForm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The form. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicIntakeForm"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    submitPublicIntakeForm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicIntakeSubmit"];
+            };
+        };
+        responses: {
+            /** @description Received. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        ok: true;
+                        thanks_en?: string | null;
+                        thanks_ar?: string | null;
+                    };
+                };
+            };
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
     getInvitationByToken: {
@@ -39666,7 +40827,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The zip, `GSDN_Documents_<date>.zip`. Only the person who started it (or a System Admin) can download it. */
+            /** @description The zip, `PMIS_Documents_<date>.zip`. Only the person who started it (or a System Admin) can download it. */
             200: {
                 headers: {
                     "Content-Disposition"?: string;
@@ -41496,7 +42657,7 @@ export interface operations {
             };
             header?: {
                 /** @description Sent as `1` by timer-driven polling (notification bell, online-now list). The server does not count the request as user activity: it neither extends the idle timeout nor updates `last_activity_at`. Only real user activity does. */
-                "X-PMIS-Live"?: components["parameters"]["LivePoll"];
+                "X-Sham-Live"?: components["parameters"]["LivePoll"];
             };
             path?: never;
             cookie?: never;
@@ -41619,7 +42780,7 @@ export interface operations {
             };
             header?: {
                 /** @description Sent as `1` by timer-driven polling (notification bell, online-now list). The server does not count the request as user activity: it neither extends the idle timeout nor updates `last_activity_at`. Only real user activity does. */
-                "X-PMIS-Live"?: components["parameters"]["LivePoll"];
+                "X-Sham-Live"?: components["parameters"]["LivePoll"];
             };
             path?: never;
             cookie?: never;
@@ -41914,7 +43075,7 @@ export interface operations {
             };
             header?: {
                 /** @description Sent as `1` by timer-driven polling (notification bell, online-now list). The server does not count the request as user activity: it neither extends the idle timeout nor updates `last_activity_at`. Only real user activity does. */
-                "X-PMIS-Live"?: components["parameters"]["LivePoll"];
+                "X-Sham-Live"?: components["parameters"]["LivePoll"];
             };
             path?: never;
             cookie?: never;
@@ -42324,7 +43485,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The workbook, `GSDN_Site_Master_<date>.xlsx` for a full export, otherwise `GSDN_<part>_<date>.xlsx`. Streamed by the API, as `/files/{file_id}/download`. */
+            /** @description The workbook, `PMIS_Site_Master_<date>.xlsx` for a full export, otherwise `PMIS_<part>_<date>.xlsx`. Streamed by the API, as `/files/{file_id}/download`. */
             200: {
                 headers: {
                     /** @description attachment; filename="..." */
@@ -42364,6 +43525,84 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    getImportsMerge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportsMerge"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setImportsMerge: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportsMergeInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportsMerge"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getSiteMergeLog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The latest 50 merges. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteMergeLog"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     getLinkFills: {
@@ -43567,7 +44806,7 @@ export interface operations {
                     "application/json": components["schemas"]["ImportBatch"] & {
                         /** @description TPL-MASTER only: every batch of the file (a stream batch per stream with a task cell, a register batch per register sheet with rows). */
                         parts?: components["schemas"]["ImportBatch"][];
-                        /** @description TPL-MASTER only: what GSDN Workspace ignored or skipped. */
+                        /** @description TPL-MASTER only: what Sham PMIS ignored or skipped. */
                         warnings?: components["schemas"]["UploadWarning"][];
                     };
                 };
@@ -48986,6 +50225,151 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    getFieldForms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The form kinds. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldForms"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setFieldForms: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldFormsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldForms"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listFieldForms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The forms. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["FieldFormSubmission"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    submitFieldForm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldFormSubmit"];
+            };
+        };
+        responses: {
+            /** @description Saved (or the first answer of a replay). */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        replayed: boolean;
+                        /** Format: date-time */
+                        submitted_at: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getFieldFormSignature: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The image as a PNG data URL. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        signature: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     getCapacityPlan: {
         parameters: {
             query?: {
@@ -52605,6 +53989,62 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getSiteComplexityWeighting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The switch. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteComplexityWeighting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setSiteComplexityWeighting: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["SiteComplexityWeightingInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteComplexityWeighting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     getForecastWindow: {
         parameters: {
             query?: never;
@@ -52715,6 +54155,116 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getResolvedSetting: {
+        parameters: {
+            query: {
+                key: string;
+                project?: string;
+                device?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The resolved value. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResolvedSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listScopedSettings: {
+        parameters: {
+            query: {
+                scope: "system" | "global" | "project" | "user" | "device";
+                project?: string;
+                user?: string;
+                device?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScopedSettingsList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveScopedSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScopedSettingSaveInput"];
+            };
+        };
+        responses: {
+            /** @description The saved value. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScopedSettingSaveResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteScopedSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScopedSettingDeleteInput"];
+            };
+        };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScopedSettingDeleteResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getSystemValues: {
@@ -60732,7 +62282,7 @@ export interface operations {
             };
             header?: {
                 /** @description Sent as `1` by timer-driven polling (notification bell, online-now list). The server does not count the request as user activity: it neither extends the idle timeout nor updates `last_activity_at`. Only real user activity does. */
-                "X-PMIS-Live"?: components["parameters"]["LivePoll"];
+                "X-Sham-Live"?: components["parameters"]["LivePoll"];
             };
             path?: never;
             cookie?: never;
@@ -62339,7 +63889,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The file `GSDN_Dashboard_<ref_date>.xlsx` (or `.csv`). */
+            /** @description The file `PMIS_Dashboard_<ref_date>.xlsx` (or `.csv`). */
             200: {
                 headers: {
                     "Content-Disposition"?: string;
@@ -65415,6 +66965,509 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getAdvancedOpsSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        config?: {
+                            [key: string]: unknown;
+                        };
+                        version?: number;
+                        can_edit?: boolean;
+                        updated_at?: string | null;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setAdvancedOpsSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    config?: {
+                        [key: string]: unknown;
+                    };
+                    reason?: string;
+                } & {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        config?: {
+                            [key: string]: unknown;
+                        };
+                        version?: number;
+                        can_edit?: boolean;
+                        updated_at?: string | null;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    saveApprovalQuorumPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    evaluateApprovalQuorum: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    castApprovalQuorumVote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveVendorSlaRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    assessVendorSla: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    generateVendorScorecard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listVendorScorecards: {
+        parameters: {
+            query?: {
+                party_id?: string;
+                period?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    compareDocumentVersions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    stampDocumentReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listDocumentReviewStamps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    saveIncidentInvestigation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveIncidentCapa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    closeIncidentInvestigation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getIncidentSafetyIndicators: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
 }
