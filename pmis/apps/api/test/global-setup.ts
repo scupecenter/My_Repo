@@ -28,7 +28,7 @@ export const BOOTSTRAP_ADMIN = {
 export const TEST_CONTEXT_KEY = '5a1ec0de5e55105c0de7e57a11c0de5e55105c0de7e57a11c0de5e55105c0de7';
 
 const API_ROOT = resolve(__dirname, '..');
-const REPO_PMIS = resolve(API_ROOT, '..', '..');
+const REPO_SHAM = resolve(API_ROOT, '..', '..');
 
 async function buildDatabaseOnce(adminUrl: string, dbName: string, appPassword: string, withLibrary = false): Promise<{ appUrl: string; superUrl: string }> {
   if (!/^[a-z][a-z0-9_]{2,40}$/.test(dbName)) throw new Error('TEST_DB_NAME must be a simple lower-case identifier');
@@ -61,7 +61,7 @@ async function buildDatabaseOnce(adminUrl: string, dbName: string, appPassword: 
         throw new Error(`migration ${d} failed: ${(e as Error).message}`);
       }
     }
-    await db.query(readFileSync(join(REPO_PMIS, 'db', 'sql', 'app_grants.sql'), 'utf8'));
+    await db.query(readFileSync(join(REPO_SHAM, 'db', 'sql', 'app_grants.sql'), 'utf8'));
     // The 7 regions are seed data (owner-answers-2026-11-04.md). Migration 0013 seeds them; this insert keeps the suites working on a database built without it.
     await db.query(`INSERT INTO regions (id, code, name_en) VALUES (1,'TRIPOLI','Tripoli'),(2,'MIDDLE','Middle'),(3,'WM','WM'),(4,'ZAWIA','Zawia'),
       (5,'BENGHAZI','Benghazi'),(6,'GM','GM'),(7,'SEBHA','Sebha') ON CONFLICT (id) DO NOTHING`);
