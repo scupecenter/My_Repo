@@ -405,17 +405,17 @@ function ReceiveDialog({ items, lotsOn, onClose }: { items: StockLevel[]; lotsOn
       <p className="text-sm text-mute">{t('wh.rc_note')}</p>
       <div className="grid grid-cols-2 gap-2">
         <label className="block text-sm font-semibold">{t('wh.type')}
-          <select className="input mt-1 font-normal" data-testid="wh-rc-type" value={type} onChange={(e) => setType(e.target.value as 'pl' | 'open')}><option value="pl">PL</option><option value="open">OPEN</option></select></label>
+          <Select className="input mt-1 font-normal" data-testid="wh-rc-type" value={type} onChange={(e) => setType(e.target.value as 'pl' | 'open')}><option value="pl">PL</option><option value="open">OPEN</option></Select></label>
         <label className="block text-sm font-semibold">{t('wh.doc_no')}
           <input className="input mt-1 font-normal" data-testid="wh-rc-docno" value={docNo} onChange={(e) => setDocNo(e.target.value)} /></label>
       </div>
       {lines.map((l, i) => (
         <div key={i} className="space-y-2 rounded border border-line p-2" data-testid={`wh-rc-line-${i}`}>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <select className="input" aria-label={t('wh.code')} data-testid={`wh-rc-item-${i}`} value={l.item_id} onChange={(e) => setLine(i, { item_id: e.target.value })}>
+            <Select className="input" aria-label={t('wh.code')} data-testid={`wh-rc-item-${i}`} value={l.item_id} onChange={(e) => setLine(i, { item_id: e.target.value })}>
               <option value="">{t('wh.rc_pick_item')}</option>
               {items.map((x) => <option key={x.item_id} value={x.item_id}>{x.item_code} {x.item_name}</option>)}
-            </select>
+            </Select>
             <input className="input" type="number" min="0" step="any" aria-label={t('wh.qty')} placeholder={t('wh.qty')} data-testid={`wh-rc-qty-${i}`} value={l.qty} onChange={(e) => setLine(i, { qty: e.target.value })} />
           </div>
           {lotsOn && (
@@ -631,10 +631,10 @@ function GateLog() {
         <FormDialog open onClose={() => setOpen(false)} testid="wh-gate-dialog" title={t('wh.gate_add')} busy={add.isPending} disabled={!mv} error={add.isError ? errText(add.error, t) : null}
           onSubmit={() => add.mutate({ movement_id: mv, direction: dir, ...(vehicle.trim() ? { vehicle: vehicle.trim() } : {}), ...(driver.trim() ? { driver: driver.trim() } : {}) }, { onSuccess: () => { setOpen(false); setMv(''); setVehicle(''); setDriver(''); } })}>
           <label className="block text-sm font-semibold">{t('wh.gate_movement')}
-            <select className="input mt-1 w-full font-normal" data-testid="wh-gate-movement" value={mv} onChange={(e) => setMv(e.target.value)}>
+            <Select className="input mt-1 w-full font-normal" data-testid="wh-gate-movement" value={mv} onChange={(e) => setMv(e.target.value)}>
               <option value="">{t('wh.gate_pick')}</option>
               {siteDocs.map((m) => <option key={m.id} value={m.id}>{m.doc_no ?? m.id.slice(0, 8)} · {m.site_code ?? ''} · {(m.record_type ?? m.kind).toUpperCase()}</option>)}
-            </select>
+            </Select>
           </label>
           <div className="flex gap-1" role="radiogroup" aria-label={t('wh.gate_direction')}>
             {(['in', 'out'] as const).map((x) => <button key={x} type="button" role="radio" aria-checked={dir === x} data-testid={`wh-gate-dir-${x}`} onClick={() => setDir(x)} className={`btn px-2 py-1 text-xs ${dir === x ? 'btn-accent' : ''}`}>{t(`wh.gate_${x}`)}</button>)}
@@ -657,9 +657,9 @@ function Demand() {
       <div className="flex flex-wrap items-center gap-2">
         <p className="text-sm text-mute">{t('wh.demand_note')}</p>
         <label className="ms-auto flex items-center gap-2 text-sm">{t('wh.demand_days')}
-          <select className="input w-auto py-1" data-testid="wh-demand-days" value={days} onChange={(e) => setDays(Number(e.target.value))}>
+          <Select className="input w-auto py-1" data-testid="wh-demand-days" value={days} onChange={(e) => setDays(Number(e.target.value))}>
             {[30, 60, 90, 180, 365].map((d) => <option key={d} value={d}>{d}</option>)}
-          </select>
+          </Select>
         </label>
       </div>
       {q.isLoading ? <LoadingSkeleton rows={3} /> : q.isError ? <p role="alert" className="card p-4 text-lateInk">{errText(q.error, t)}</p> : (
