@@ -326,7 +326,7 @@ describe('visibility: regions and modules (B3, VI-04)', () => {
     expect((await nobody.api.call('get', '/project-status')).status).toBe(403);
     expect((await nobody.api.call('get', '/project-status/snapshots')).status).toBe(403);
     expect((await nobody.api.call('get', `${DASH}/export`)).status).toBe(403);
-    const anon = await exporter.api.raw('get', DASH).set('Cookie', 'pmis_session=bad');
+    const anon = await exporter.api.raw('get', DASH).set('Cookie', 'sham_session=bad');
     expect(anon.status).toBe(401);
   });
 });
