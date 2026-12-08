@@ -1,0 +1,5 @@
+## 2026-12-08 (REP1-L4): حدود لعرض نماذج المكتبة وفهرسة بحث الدخول (هجرة 8037)
+**إصلاح.** عرض نموذج المكتبة صار محدودًا ضد القوالب التربيعية الكلفة؛ القالب الأكبر من الحد يُرفض برمز الخطأ `template_too_large` (أضيف إلى `ErrorCode` في العقد). والدالة `auth_local_lookup()` تتفرع الآن حسب شكل المعرّف (رقم موظف أو بريد أو هاتف) فيصير كل نداء مسحًا واحدًا بفهرس، فتعود قائمة المستخدمين بسرعة مع آلاف المستخدمين. النتيجة لكل معرّف كما كانت. لا جدول جديد ولا تغيير في الأذونات.
+
+## 2026-12-08 (REP1-L4): bounds for library form rendering and an indexed sign-in lookup (migration 8037)
+**Fixed.** Library form rendering is bounded against templates with quadratic cost; a template over the limit is refused with the error code `template_too_large` (added to `ErrorCode` in the contract). The function `auth_local_lookup()` now branches on the identifier shape (employee id, email or phone), so each call is one index probe and the users list stays fast with thousands of users. Every identifier returns the same result as before. No new table, no permission change.
