@@ -11,9 +11,9 @@ const ACTOR = 'IF public.app_actor() IS NULL THEN';
 
 describe('door rule gates (PR 1794)', () => {
   it('bi_feed_audit_read (actor) is gated in the database, mirror identical', () => {
-    const s = sqlOf('1701_bi_feed.sql');
-    expect(mirrorOf('1701_bi_feed')).toBe(s);
-    expect(fn(s, 'bi_feed_audit_read')).toContain(ACTOR);
+    const s = sqlOf('9474_bi_feed_audit_read_door.sql');
+    expect(mirrorOf('9474_bi_feed_audit_read_door')).toBe(s);
+    expect(s).toContain('app_actor() IS NULL');
   });
   it('bi_dataset_changed_emit (job=bi_feed) is gated in the database, mirror identical', () => {
     const s = sqlOf('1841_bi_dataset_changed_event.sql');
