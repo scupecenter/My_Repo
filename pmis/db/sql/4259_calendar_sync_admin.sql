@@ -28,10 +28,15 @@ ALTER TABLE public.calendar_sync_apps OWNER TO pmis_definer;
 REVOKE ALL ON public.calendar_sync_apps FROM PUBLIC;
 
 CREATE OR REPLACE FUNCTION calendar_sync_cfg() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT '{"enabled": false, "poll_minutes": 60, "push": true, "pull": true, "pull_days": 60}'::jsonb
-         || coalesce((SELECT value FROM public.settings WHERE key = 'calendar.sync'), '{}'::jsonb)
-$$;
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  -- door rule: a signed-in actor, or the signed calendar_sync job (calendar_due_connections runs with no actor)
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS DISTINCT FROM 'calendar_sync' THEN
+    RAISE EXCEPTION 'calendar sync settings: sign in or run as the calendar sync job' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN '{"enabled": false, "poll_minutes": 60, "push": true, "pull": true, "pull_days": 60}'::jsonb
+         || coalesce((SELECT value FROM public.settings WHERE key = 'calendar.sync'), '{}'::jsonb);
+END $$;
 
 CREATE OR REPLACE FUNCTION calendar_sync_state_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
