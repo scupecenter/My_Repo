@@ -32,9 +32,12 @@ CREATE POLICY rls_select ON user_whiteboards FOR SELECT USING (app_is_seeding() 
 CREATE POLICY rls_seed_write ON user_whiteboards FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 
 CREATE OR REPLACE FUNCTION whiteboard_enabled() RETURNS boolean
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT coalesce((SELECT (s.value ->> 'enabled')::boolean FROM public.settings s WHERE s.key = 'whiteboard.enabled'), true)
-$$;
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  -- grant-gate: a signed-in actor only; the only caller outside the wb_* doors is the signed-in /me menu.
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN coalesce((SELECT (s.value ->> 'enabled')::boolean FROM public.settings s WHERE s.key = 'whiteboard.enabled'), true);
+END $$;
 
 CREATE OR REPLACE FUNCTION wb_json(t public.user_whiteboards) RETURNS jsonb
 LANGUAGE sql STABLE SET search_path = pg_catalog, public AS $$

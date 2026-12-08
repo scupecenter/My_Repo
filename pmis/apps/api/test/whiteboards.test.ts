@@ -19,6 +19,10 @@ const drawing = { elements: [
 ] };
 
 describe('whiteboard (FT-37, migration 8075, contract 0.15.8075)', () => {
+  it('the feature flag door refuses a session with no signed-in actor', async () => {
+    await expect(db.query('SELECT public.whiteboard_enabled()')).rejects.toMatchObject({ code: '42501' });
+  });
+
   it('personal boards: save, open, list, unique title, archive; another person sees nothing', async () => {
     const ann = await actor(app, db, { grants: [['sites', 'view']] });
     const ben = await actor(app, db, { grants: [['sites', 'view']] });
