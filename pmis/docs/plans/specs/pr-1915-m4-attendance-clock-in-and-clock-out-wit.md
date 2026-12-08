@@ -10,7 +10,7 @@ No separate spec document covers this slice; this note is its spec.
 - Base branch: `main`
 - Size: 36 files changed, 3744 insertions(+), 461 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
-- Migration: 4905_attendance.sql
+- Migration: 9416_attendance.sql
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 
@@ -102,7 +102,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Files
 Code:
 - `HANDOVER.md`
-- `apps/api/prisma/migrations/4905_attendance/migration.sql`
+- `apps/api/prisma/migrations/9416_attendance/migration.sql`
 - `apps/api/src/app.module.ts`
 - `apps/api/src/attendance/attendance.controller.ts`
 - `apps/api/src/attendance/attendance.csv.ts`
@@ -128,7 +128,7 @@ Code:
 - `apps/web/src/pages/settings/Settings.tsx`
 - `apps/web/src/pages/settings/settingsWhereUsed.ts`
 - `contracts/openapi.yaml`
-- `db/sql/4905_attendance.sql`
+- `db/sql/9416_attendance.sql`
 Tests:
 - `apps/api/test/attendance-csv.test.ts`
 - `apps/web/src/pages/attendance.test.tsx`
