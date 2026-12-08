@@ -96,7 +96,9 @@ export class StaffRegistryService {
 
   /** GET /staff-registry/directory (REP2-F2): card-shaped rows, visibility applied, for every signed-in employee. */
   async directory(q: Record<string, unknown>): Promise<Json> {
-    const b = parse(directoryQuery, q);
+    const { limit: _limit, cursor: _cursor, ...filters } = q; // limit and cursor are read below by the shared helpers; the strict filter schema must not see them
+    void _limit; void _cursor;
+    const b = parse(directoryQuery, filters);
     const limit = parseLimit(q.limit);
     const cursor = decodeCursor(typeof q.cursor === 'string' ? q.cursor : undefined, 1);
     const r = await this.one(

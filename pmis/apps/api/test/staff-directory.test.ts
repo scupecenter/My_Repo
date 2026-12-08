@@ -63,7 +63,7 @@ describe('REP2-F2 the employee directory (migration 9154)', () => {
   it('the Prisma copy is the same file as the db/sql mirror, and the migration adds no table, policy or grant', () => {
     expect(mirror).toBe(sql);
     expect(sql).not.toMatch(/CREATE TABLE|CREATE POLICY|DROP POLICY|GRANT .* ON staff_registry|REVOKE .* ON staff_registry/);
-    expect(sql).toMatch(/CREATE OR REPLACE FUNCTION people_staff_directory\(text, text, text, text, integer, text\)/);
+    expect(sql).toMatch(/CREATE OR REPLACE FUNCTION people_staff_directory\(p_q text, p_team text, p_region text, p_status text, p_limit integer, p_cursor text\)/);
     expect(sql).toMatch(/SET search_path = pg_catalog, public, pg_temp/);
     expect(sql).toMatch(/GRANT EXECUTE ON FUNCTION people_staff_directory\(text, text, text, text, integer, text\) TO pmis_app/);
   });
