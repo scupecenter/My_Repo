@@ -224,18 +224,34 @@ BEGIN
 END;
 $$;
 
--- GET /integrations/github/links?task_id=: the PRs linked to a task (the service checks the task is visible first).
+-- GET /integrations/github/links?task_id=: the PRs linked to a task. The caller must be signed in and see the task: the Site Register
+-- view grant covers the task's region (NULL regions = all). A task that does not exist or is out of scope answers not_found.
 CREATE OR REPLACE FUNCTION github_links_for_task(p_task_id uuid)
-RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT COALESCE(jsonb_agg(github_link_json(l) ORDER BY l.last_seen_at DESC), '[]'::jsonb)
-  FROM github_links l WHERE l.task_id = p_task_id
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v_region integer; regs integer[];
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  regs := public.wf_actor_regions('sites', 'view');
+  SELECT t.region_id INTO v_region FROM public.task_instances t WHERE t.id = p_task_id;
+  IF NOT FOUND OR (regs IS NOT NULL AND NOT COALESCE(v_region = ANY (regs), false)) THEN PERFORM public.wf_err('not_found'); END IF;
+  RETURN (SELECT COALESCE(jsonb_agg(github_link_json(l) ORDER BY l.last_seen_at DESC), '[]'::jsonb)
+          FROM github_links l WHERE l.task_id = p_task_id);
+END;
 $$;
 
--- GET /integrations/github/links?register=:&record_id=: the PRs linked to a register record.
+-- GET /integrations/github/links?register=:&record_id=: the PRs linked to a register record. Same proof: signed in, and the
+-- record's region is inside the Site Register view grant.
 CREATE OR REPLACE FUNCTION github_links_for_record(p_register text, p_record_id uuid)
-RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT COALESCE(jsonb_agg(github_link_json(l) ORDER BY l.last_seen_at DESC), '[]'::jsonb)
-  FROM github_links l WHERE l.record_register = p_register AND l.record_id = p_record_id
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v_region integer; regs integer[];
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  regs := public.wf_actor_regions('sites', 'view');
+  SELECT r.region_id INTO v_region FROM public.register_records r WHERE r.id = p_record_id AND r.register_key = p_register AND r.is_current;
+  IF NOT FOUND OR (regs IS NOT NULL AND NOT COALESCE(v_region = ANY (regs), false)) THEN PERFORM public.wf_err('not_found'); END IF;
+  RETURN (SELECT COALESCE(jsonb_agg(github_link_json(l) ORDER BY l.last_seen_at DESC), '[]'::jsonb)
+          FROM github_links l WHERE l.record_register = p_register AND l.record_id = p_record_id);
+END;
 $$;
 
 -- The link history survives a data reset: a PR link is the audit trail of what changed a task or a record.
