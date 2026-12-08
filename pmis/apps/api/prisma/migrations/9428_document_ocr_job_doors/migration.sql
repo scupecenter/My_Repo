@@ -4,14 +4,15 @@
 -- document_ocr_put (892) is SECURITY DEFINER, rewrites document_texts and is executable by pmis_app with no caller check, so any signed-in session could
 -- replace the search-index text of a scanned file. document_ocr_pending (892) is a SECURITY DEFINER reader with no caller check: it returns stored file
 -- names and keys past the caller's row-level security. Both now refuse a caller whose signed context (app_ctx(), set by app_begin) does not say
--- via = 'job'. The OCR pass (DocumentTextService.ocrBatch) runs them inside a job transaction. Same signatures, owners and grants (not touched).
+-- job_name document_text (the name family G's 9464_worker_doors_proof gates these two doors on, so either merge order agrees). The OCR pass
+-- (DocumentTextService.ocrBatch) runs them inside a job transaction of that name. Same signatures, owners and grants (not touched).
 -- The reader moves from LANGUAGE sql to plpgsql so it can raise; its result columns are unchanged. Tighten only.
 
 CREATE OR REPLACE FUNCTION public.document_ocr_pending(p_limit integer)
 RETURNS TABLE (file_id uuid, storage_key text, original_name text, mime_type text, size_bytes bigint)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
-  IF public.app_ctx() ->> 'via' IS DISTINCT FROM 'job' THEN RAISE EXCEPTION 'document_ocr_pending: runs only as a background job' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'document_text' THEN RAISE EXCEPTION 'document_ocr_pending: runs only as the document_text background job' USING ERRCODE = 'insufficient_privilege'; END IF;
   RETURN QUERY
   SELECT f.id, f.storage_key, f.original_name, f.mime_type, f.size_bytes
   FROM public.document_files f
@@ -27,8 +28,8 @@ CREATE OR REPLACE FUNCTION public.document_ocr_put(p_file uuid, p_status text, p
 RETURNS void LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v_norm text;
 BEGIN
-  -- grant-gate: signed job context. The OCR job is the only caller: app_ctx() (signed, set by app_begin) must say via = 'job'.
-  IF public.app_ctx() ->> 'via' IS DISTINCT FROM 'job' THEN RAISE EXCEPTION 'document_ocr_put: runs only as a background job' USING ERRCODE = 'insufficient_privilege'; END IF;
+  -- grant-gate: signed job context. The OCR job is the only caller: app_ctx() (signed, set by app_begin) must name job_name document_text.
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'document_text' THEN RAISE EXCEPTION 'document_ocr_put: runs only as the document_text background job' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF p_status NOT IN ('done', 'empty') THEN RAISE EXCEPTION 'document_ocr_put: bad status'; END IF;
   v_norm := CASE WHEN p_status = 'done' THEN left(public.search_norm(coalesce(p_text, '')), 200000) ELSE '' END;
   UPDATE public.document_texts

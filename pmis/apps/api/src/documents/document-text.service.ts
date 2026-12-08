@@ -95,7 +95,7 @@ export class DocumentTextService implements OnApplicationBootstrap, OnModuleDest
   async ocrBatch(limit = TEXT_INDEX_BATCH): Promise<{ done: number; failed: number }> {
     const on = await this.db.client.$queryRaw<{ v: boolean }[]>`SELECT coalesce((SELECT (s.value ->> 'enabled')::boolean FROM public.settings s WHERE s.key = 'documents.ocr_enabled'), false) AS v`;
     if (!on[0]?.v) return { done: 0, failed: 0 };
-    const rows = await this.asJob('document_ocr', (tx) => tx.$queryRaw<Pending[]>(Prisma.sql`SELECT * FROM document_ocr_pending(${limit}::int)`));
+    const rows = await this.asJob('document_text', (tx) => tx.$queryRaw<Pending[]>(Prisma.sql`SELECT * FROM document_ocr_pending(${limit}::int)`));
     if (rows.length === 0) return { done: 0, failed: 0 };
     const id = await this.runs.start('document_ocr');
     let worker: Awaited<ReturnType<typeof ocrWorkerFactory>>;
@@ -132,7 +132,7 @@ export class DocumentTextService implements OnApplicationBootstrap, OnModuleDest
           res = { status: 'empty', text: '' };
           failed++;
         }
-        await this.asJob('document_ocr', (tx) => tx.$executeRaw(Prisma.sql`SELECT document_ocr_put(${r.file_id}::uuid, ${res.status}::text, ${res.text}::text)`));
+        await this.asJob('document_text', (tx) => tx.$executeRaw(Prisma.sql`SELECT document_ocr_put(${r.file_id}::uuid, ${res.status}::text, ${res.text}::text)`));
         if (res.status === 'done') done++;
       }
     } finally {
