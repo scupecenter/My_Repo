@@ -902,6 +902,7 @@
     "reason": "Reason",
     "reason_required": "Enter a reason of at least 3 characters.",
     "remove": "Remove",
+    "delete": "Delete",
     "save": "Save",
     "clear": "Clear",
     "yes": "Yes",
