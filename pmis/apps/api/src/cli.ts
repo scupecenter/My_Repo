@@ -26,7 +26,7 @@ function enrolCode(userId: string | undefined): number {
   }
   const key = parseEncKey(process.env.TOTP_ENC_KEY ?? '');
   if (!key) {
-    console.error('TOTP_ENC_KEY must be set to 32 bytes (64 hex characters or base64), the same value as in pmis.env.');
+    console.error('TOTP_ENC_KEY must be set to 32 bytes (64 hex characters or base64), the same value as in sham.env.');
     return 1;
   }
   const code = generateEnrolCode();
