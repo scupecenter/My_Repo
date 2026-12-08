@@ -146,8 +146,6 @@ import { CalendarSyncAdminController, CalendarSyncController } from './calendar/
 import { CalendarSyncService } from './calendar/calendar-sync.service';
 import { InboundAdminController, InboundReceiveController } from './integrations/inbound.controller';
 import { InboundService } from './integrations/inbound.service';
-import { CalendarSyncController } from './calendar/calendar-sync.controller';
-import { CalendarSyncService } from './calendar/calendar-sync.service';
 import { CurveSourceController } from './dashboard/curve-source.controller';
 import { CurveSourceService } from './dashboard/curve-source.service';
 import { ProgressCurveController } from './dashboard/progress-curve.controller';
@@ -415,7 +413,6 @@ GuestAccessController,
       CalendarSyncController, // 0.15.4252 (own line: FT-17 two-way calendar sync)
       InboundAdminController, // 0.15.4084 (own line)
       InboundReceiveController, // 0.15.4084 (own line)
-      CalendarSyncController, // 0.15.4252 (own line: FT-17 two-way calendar sync)
       CalendarSyncAdminController, // 0.15.4259 (own line: FT-17 admin settings and events)
       ForecastMethodController, // 0.15.474 (own line)
       CurveSourceController, // 0.15.1190 (own line)
@@ -498,7 +495,6 @@ GuestAccessService,
       OutboundService, // 0.15.475 (own line)
       CalendarSyncService, // 0.15.4252 (own line: FT-17 two-way calendar sync)
       InboundService, // 0.15.4084 (own line)
-      CalendarSyncService, // 0.15.4252 (own line: FT-17 two-way calendar sync)
       ForecastMethodService, // 0.15.474 (own line)
       CurveSourceService, // 0.15.1190 (own line)
       DashboardFlowService,
