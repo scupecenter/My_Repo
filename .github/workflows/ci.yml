@@ -220,7 +220,9 @@ jobs:
       # REVOKE on a missing table; warns on a new writing DEFINER with no caller check (security review v3).
       - name: Database grants (no-RLS tables narrowed, DEFINER caller checks)
         working-directory: pmis
-        run: node tools/checks/check-db-grants.mjs
+        run: |
+          node tools/checks/check-db-grants.mjs
+          node --test tools/checks/check-db-grants.test.mjs
       - name: Migration mirrors (number and bytes, migrations 1291 and up)
         run: bash pmis/tools/checks/check-mirrors.sh
 
