@@ -57,7 +57,7 @@ CREATE OR REPLACE FUNCTION document_text_put_generated(p_generated uuid, p_statu
 RETURNS void LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v_norm text;
 BEGIN
-  -- The text index job is the only caller: the signed context (app_ctx(), set by app_begin) must say via = 'job'; a plain setting or a signed-in session cannot.
+  -- grant-gate: signed job context. The text index job is the only caller: the signed context (app_ctx(), set by app_begin) must say via = 'job'; a plain setting or a signed-in session cannot.
   IF public.app_ctx() ->> 'via' IS DISTINCT FROM 'job' THEN RAISE EXCEPTION 'document_text_put_generated: runs only as a background job' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF p_status NOT IN ('done', 'empty', 'unsupported', 'too_large', 'failed') THEN RAISE EXCEPTION 'document_text_put_generated: bad status'; END IF;
   IF NOT EXISTS (SELECT 1 FROM public.library_generated_docs WHERE id = p_generated) THEN RETURN; END IF;
@@ -71,7 +71,7 @@ CREATE OR REPLACE FUNCTION document_text_put_template(p_template uuid, p_status 
 RETURNS void LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v_norm text;
 BEGIN
-  -- The text index job is the only caller: the signed context (app_ctx(), set by app_begin) must say via = 'job'; a plain setting or a signed-in session cannot.
+  -- grant-gate: signed job context. The text index job is the only caller: the signed context (app_ctx(), set by app_begin) must say via = 'job'; a plain setting or a signed-in session cannot.
   IF public.app_ctx() ->> 'via' IS DISTINCT FROM 'job' THEN RAISE EXCEPTION 'document_text_put_template: runs only as a background job' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF p_status NOT IN ('done', 'empty', 'unsupported', 'too_large', 'failed') THEN RAISE EXCEPTION 'document_text_put_template: bad status'; END IF;
   IF NOT EXISTS (SELECT 1 FROM public.library_form_templates WHERE id = p_template) THEN RETURN; END IF;
