@@ -38,7 +38,7 @@ function nextDay(iso: string): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** UID suffixes, fixed on purpose (EXC-GSDN-PKG-ICS). A subscribed calendar matches events by UID, so changing a suffix shows every event twice. Emitting two spellings would also duplicate them, so there is one spelling and it does not change. */
+/** UID suffixes, fixed on purpose. A subscribed calendar matches events by UID, so changing a suffix shows every event twice. Emitting two spellings would also duplicate them, so there is one spelling and it does not change. */
 export const TASK_UID_SUFFIX = '@gsdn-workspace';
 export const FEED_UID_SUFFIX = '@gsdn-feed';
 
