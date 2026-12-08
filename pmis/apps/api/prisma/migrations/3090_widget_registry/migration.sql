@@ -57,13 +57,15 @@ CREATE OR REPLACE FUNCTION widget_registry_entries() RETURNS jsonb
 $$;
 
 CREATE OR REPLACE FUNCTION widget_registry_json() RETURNS jsonb
-  LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'pg_catalog', 'public', 'pg_temp' AS $$
-  SELECT jsonb_build_object('enabled', public.widget_registry_enabled(),
+  LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO 'pg_catalog', 'public', 'pg_temp' AS $$
+BEGIN
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: a signed-in person or a signed job
+  RETURN (SELECT jsonb_build_object('enabled', public.widget_registry_enabled(),
            'version', coalesce((SELECT (s.value ->> 'version')::int FROM public.settings s WHERE s.key = 'dashboard.widget_registry'), 0),
            'updated_at', (SELECT s.updated_at FROM public.settings s WHERE s.key = 'dashboard.widget_registry'),
            'updated_by', (SELECT s.updated_by FROM public.settings s WHERE s.key = 'dashboard.widget_registry'),
-           'entries', public.widget_registry_entries())
-$$;
+           'entries', public.widget_registry_entries()));
+END $$;
 
 CREATE OR REPLACE FUNCTION admin_save_widget_registry(p_enabled boolean, p_reason text, p_version integer) RETURNS jsonb
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path TO 'pg_catalog', 'public', 'pg_temp' AS $$
