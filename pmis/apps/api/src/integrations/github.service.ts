@@ -19,6 +19,7 @@ const saveRepoBody = z.object({
   full_name: z.string().trim().min(3).max(200),
   webhook_secret: z.string().min(16).max(200),
   active: z.boolean().optional(),
+  region_id: z.number().int().positive().nullable().optional(),
   reason,
 }).strict();
 const deleteRepoBody = z.object({ reason }).strict();
@@ -112,7 +113,8 @@ export class GithubService {
     const b = parse(saveRepoBody, raw);
     const fullName = b.full_name.trim().toLowerCase();
     const enc = encryptSecret(this.encKey(), fullName, Buffer.from(b.webhook_secret, 'utf8'));
-    const payload = { full_name: fullName, webhook_secret_enc: enc, active: b.active ?? true };
+    const payload: Json = { full_name: fullName, webhook_secret_enc: enc, active: b.active ?? true };
+    if (b.region_id !== undefined) payload.region_id = b.region_id;
     return this.door(Prisma.sql`SELECT github_repo_save(${JSON.stringify(payload)}::jsonb, ${b.reason}::text) AS r`);
   }
 
