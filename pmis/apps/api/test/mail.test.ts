@@ -13,7 +13,7 @@ import { API, TEST_FILE_ENC_KEY, TEST_TOTP_ENC_KEY, adminApi, loggedIn, makeUser
  * The outbound mail service (owner answer Q167, migration 0055, contract 0.12.3) against a fake SMTP server on the loopback interface. Runs on its own
  * database (TEST_DATABASE_URL_P9M). Nothing here depends on the weekday, the time zone or the collation.
  */
-const fake = new FakeSmtp({ user: 'pmis-relay', pass: 'relay-secret-Pass-1' });
+const fake = new FakeSmtp({ user: 'sham-relay', pass: 'relay-secret-Pass-1' });
 let app: NestExpressApplication;
 let db: PgClient;
 let mailCfg: MailConfig;
@@ -21,7 +21,7 @@ let mailCfg: MailConfig;
 beforeAll(async () => {
   await fake.listen();
   mailCfg = {
-    enabled: true, host: '127.0.0.1', port: fake.port, tls: 'none', user: 'pmis-relay', pass: 'relay-secret-Pass-1', fromAddress: 'pmis@sham.test',
+    enabled: true, host: '127.0.0.1', port: fake.port, tls: 'none', user: 'sham-relay', pass: 'relay-secret-Pass-1', fromAddress: 'pmis@sham.test',
     fromHeader: 'Sham PMIS <pmis@sham.test>', rejectUnauthorized: true, timeoutMs: 5000, heloName: 'pmis.test',
   };
   app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_P9M as string, mail: mailCfg, appBaseUrl: 'https://pmis.sham.test' });
@@ -53,7 +53,7 @@ async function deliveredTo(address: string) {
 }
 
 const BASE_ENV = {
-  NODE_ENV: 'test', DATABASE_URL: 'postgresql://x@127.0.0.1/x', LOG_HMAC_KEY: 'test-only-hmac-key-0123456789abcdef', TOTP_ENC_KEY: TEST_TOTP_ENC_KEY, FILE_ENC_KEY: TEST_FILE_ENC_KEY, PMIS_CONTEXT_KEY: TEST_CONTEXT_KEY,
+  NODE_ENV: 'test', DATABASE_URL: 'postgresql://x@127.0.0.1/x', LOG_HMAC_KEY: 'test-only-hmac-key-0123456789abcdef', TOTP_ENC_KEY: TEST_TOTP_ENC_KEY, FILE_ENC_KEY: TEST_FILE_ENC_KEY, SHAM_CONTEXT_KEY: TEST_CONTEXT_KEY,
 };
 
 describe('SMTP settings from the environment', () => {
@@ -73,10 +73,10 @@ describe('SMTP settings from the environment', () => {
 
   it('refuses a half or unsafe configuration with one readable error', () => {
     expect(() => loadConfig({ ...BASE_ENV, SMTP_HOST: 'r' })).toThrow(/SMTP_FROM/);
-    expect(() => loadConfig({ ...BASE_ENV, SMTP_HOST: 'r', SMTP_FROM: 'pmis@example.test', SMTP_USER: 'u' })).toThrow(/SMTP_USER and SMTP_PASS/);
-    expect(() => loadConfig({ ...BASE_ENV, SMTP_HOST: 'r', SMTP_FROM: 'pmis@example.test', SMTP_USER: 'u', SMTP_PASS: 'p', SMTP_TLS: 'none' })).toThrow(/in clear/);
-    expect(loadConfig({ ...BASE_ENV, SMTP_HOST: 'r', SMTP_FROM: 'pmis@example.test', SMTP_USER: 'u', SMTP_PASS: 'p', SMTP_TLS: 'none', SMTP_ALLOW_PLAIN_AUTH: 'true' }).mail?.enabled).toBe(true);
-    expect(() => loadConfig({ ...BASE_ENV, SMTP_HOST: 'r', SMTP_FROM: 'Bad\r\nBcc: x@y.z <pmis@example.test>' })).toThrow(/SMTP_FROM/);
+    expect(() => loadConfig({ ...BASE_ENV, SMTP_HOST: 'r', SMTP_FROM: 'sham@example.test', SMTP_USER: 'u' })).toThrow(/SMTP_USER and SMTP_PASS/);
+    expect(() => loadConfig({ ...BASE_ENV, SMTP_HOST: 'r', SMTP_FROM: 'sham@example.test', SMTP_USER: 'u', SMTP_PASS: 'p', SMTP_TLS: 'none' })).toThrow(/in clear/);
+    expect(loadConfig({ ...BASE_ENV, SMTP_HOST: 'r', SMTP_FROM: 'sham@example.test', SMTP_USER: 'u', SMTP_PASS: 'p', SMTP_TLS: 'none', SMTP_ALLOW_PLAIN_AUTH: 'true' }).mail?.enabled).toBe(true);
+    expect(() => loadConfig({ ...BASE_ENV, SMTP_HOST: 'r', SMTP_FROM: 'Bad\r\nBcc: x@y.z <sham@example.test>' })).toThrow(/SMTP_FROM/);
   });
 });
 
@@ -95,11 +95,11 @@ describe('the SMTP client', () => {
     const r = await smtpSend(mailCfg, { to: 'reader@example.test', subject: 'رسالة اختبار', text: 'سطر أول\n.dot line', kind: 'mail.test' });
     expect(r.messageId).toMatch(/@sham\.test$/);
     const got = fake.received.find((x) => x.to.includes('reader@example.test'))!;
-    expect(got.auth).toBe('PLAIN pmis-relay');
+    expect(got.auth).toBe('PLAIN sham-relay');
     expect(got.from).toBe('pmis@sham.test');
     expect(got.subject).toBe('رسالة اختبار');
     expect(got.text).toBe('سطر أول\r\n.dot line');
-    expect(got.headers['x-pmis-kind']).toBe('mail.test');
+    expect(got.headers['x-sham-kind']).toBe('mail.test');
     expect(got.headers['auto-submitted']).toBe('auto-generated');
   });
 
@@ -136,7 +136,7 @@ describe('the SMTP client', () => {
     expect((err as SmtpError).code).toBe(535);
     expect((err as Error).message).toMatch(/^AUTH refused: 535/);
     expect((err as Error).message).not.toContain('wrong-Secret-9');
-    expect((err as Error).message).not.toContain(Buffer.from('\0pmis-relay\0wrong-Secret-9').toString('base64'));
+    expect((err as Error).message).not.toContain(Buffer.from('\0sham-relay\0wrong-Secret-9').toString('base64'));
   });
 });
 

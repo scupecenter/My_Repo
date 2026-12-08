@@ -6,7 +6,7 @@
 set -euo pipefail
 DB=${1:?usage: pre-update-backup.sh <database> <port>}
 PORT=${2:?usage: pre-update-backup.sh <database> <port>}
-BACKUP_DIR=${BACKUP_DIR:-/var/backups/gsdn-pmis/pre-update}
+BACKUP_DIR=${BACKUP_DIR:-/var/backups/sham/pre-update}
 KEEP=${KEEP:-3}
 [[ $DB =~ ^[A-Za-z0-9_]+$ ]] || { echo "pre-update-backup: bad database name" >&2; exit 2; }
 [[ $KEEP =~ ^[1-9][0-9]*$ ]] || { echo "pre-update-backup: KEEP must be a positive number" >&2; exit 2; }
