@@ -20,7 +20,7 @@ Restrictive policies named `project_isolation` (FOR ALL, USING and WITH CHECK), 
 
 The three helpers (`app_project_isolation_on`, `app_project_visible`, `app_site_project_visible`) are owned by `pmis_definer` (BYPASSRLS, no recursion) and do not call
 `app_is_seeding()`: inside a definer function that test is always true. The seed path is tested in the policy expression, where `current_user` is the caller.
-EXECUTE stays with PUBLIC like `app_actor()`. The helper reads `multi_project.config` and fails closed on the `isolation` key: absent means off (the default), a boolean means what it says, and any other value that is present (a bad manual edit) means on, so a mistake can only tighten access; it never raises inside a query. `enabled` must be the boolean true.
+EXECUTE stays with PUBLIC like `app_actor()`. The helper reads `multi_project.config` and fails closed on the `isolation` key: absent means off (the default), a boolean means what it says, and any other value that is present (a bad manual edit) means on, so a mistake can only tighten access; it never raises inside a query. `enabled` must be the boolean true. By design a non-boolean master switch means off, and a non-boolean `isolation` key means on.
 Migrations 9432 and 9433 change no role, grant, existing policy or function signature.
 
 The stacked 9183 commit of the same pull request does revoke INSERT, UPDATE, DELETE and TRUNCATE on `projects` and `project_members` from `pmis_app` (migration and `app_grants.sql`).

@@ -20,7 +20,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   -- Fails closed on the isolation key: absent means off (the default), a boolean means what it says, and any other value present
   -- (a bad manual edit) means ON, so a mistake can only tighten access. It never raises inside a query. The master switch `enabled`
   -- must be the boolean true.
-  SELECT coalesce((SELECT jsonb_typeof(value -> 'enabled') = 'boolean' AND (value ->> 'enabled')::boolean
+  SELECT coalesce((SELECT CASE WHEN jsonb_typeof(value -> 'enabled') = 'boolean' THEN (value ->> 'enabled')::boolean ELSE false END
                           AND CASE WHEN NOT (value ? 'isolation') THEN false
                                    WHEN jsonb_typeof(value -> 'isolation') = 'boolean' THEN (value ->> 'isolation')::boolean
                                    ELSE true END
