@@ -1,13 +1,62 @@
+import { DashboardFlowPanel } from "./dashboardFlow";
+import { useFlowSettings } from "@/api/dashboardFlow";
 import { CardToolsHost } from "@/components/CardTools";
+import { NoAccess } from "@/components/NoAccess";
+import { OnAirBoardCard } from "@/components/OnAirBoardCard";
 import { ChangeChip, PeriodCompareSelect } from "./dashboardPeriod";
 import { changeOf, compareRefDate, parseCompare } from "@/lib/periodCompare";
 import { Sparkline } from "./dashboardSpark";
 import { ActivityCalendarCard } from "./dashboardActivity";
-import { PipelineFunnelCard, SitesTreemapCard } from "./dashboardCharts";
-import { Check, ChevronDown, Download, Link2, MonitorPlay, PencilLine, Printer, RotateCcw, Share2 } from "lucide-react";
+import { PipelineFunnelBody, SitesTreemapBody } from "./dashboardCharts";
+import {
+  PIPE_STYLES,
+  PipelineFlow,
+  PipelineList,
+  effectivePipeStyle,
+  isPhoneWidth,
+  type PipeStyle,
+} from "./dashboardPipelineStyles";
+import {
+  Check,
+  ChevronDown,
+  Download,
+  Link2,
+  MonitorPlay,
+  PencilLine,
+  Printer,
+  RotateCcw,
+  Share2,
+} from "lucide-react";
 import { loadPref, savePref } from "@/lib/localPref";
-import { useDownloadGate } from '@/lib/downloadGate';
-import { useEffect, useMemo, useState, type ReactNode, Fragment } from "react";
+import {
+  DASH_DENSITIES,
+  useDashPrefs,
+  type DashDensity,
+} from "@/lib/dashPrefs";
+import { LayoutPanel } from "@/components/LayoutPanel";
+import { useDownloadGate } from "@/lib/downloadGate";
+import { useDashPrintSettings } from "@/api/dashPrint";
+import { filterSummary } from "@/lib/dashPrint";
+import { useDashKeyboardSettings } from "@/api/dashKeyboard";
+import { useDashCardKeys, useDashStill } from "@/lib/dashKeys";
+import { useDashCompareAllSettings } from "@/api/dashCompareAll";
+import {
+  DefaultFilterBar,
+  useApplyDefaultFilter,
+} from "./dashboardDefaultFilter";
+import { useDashDefaultFilterSettings } from "@/api/dashDefaultFilter";
+import { useDashEmptyStateSettings } from "@/api/dashEmptyState";
+import { useDashNumberFormatSettings } from "@/api/dashNumberFormat";
+import { setDashFormat, na } from "@/lib/dashFormat";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+  Fragment,
+} from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { fmtDate } from "@/lib/time";
@@ -34,12 +83,20 @@ import { EChart, type Palette } from "@/components/EChart";
 import { errText } from "@/components/FormDialog";
 import { Pipeline } from "@/components/Pipeline";
 import { SiteMap } from "@/components/SiteMap";
+import { CustomWidgetCard } from "./dashboardCustomWidget";
 import { ScreenSettingsLink } from "@/components/ScreenSettingsLink";
+import { DashboardSkeleton } from "./DashboardSkeleton";
+import { DashboardAlertsStrip } from "./DashboardAlertsStrip";
 import { EmptyState } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { streamName } from "@/lib/streams";
 import { tripoliToday } from "@/lib/today";
-import { effectiveLayout, orderedVisible, type TabLayout } from "./dashboardLayout";
+import {
+  cellClass,
+  effectiveLayout,
+  orderedVisible,
+  type TabLayout,
+} from "./dashboardLayout";
 import { DashboardWidgets } from "./dashboardWidgets";
 import { useMyDashboardLayouts } from "@/api/dashboardWidgets";
 import {
@@ -54,18 +111,27 @@ import {
 } from "./dashboardBits";
 import { OpsProcurementCard } from "./dashboardOps";
 import { PsDetailTable } from "./dashboardPsTable";
+import { WarehouseStockCard } from "./dashboardStock";
 import { SiteHealthCard } from "./dashboardSiteHealth";
 import { OpsPhaseCard } from "./dashboardPhase";
-import { pareto, paretoOption, PARETO_MARKER, trendOption } from "./dashboardPareto";
+import {
+  pareto,
+  paretoOption,
+  PARETO_MARKER,
+  trendOption,
+} from "./dashboardPareto";
 import { PinnedViewsCard } from "./dashboardPins";
+import { CardPinToggle, PinnedCardsCard } from "./dashboardCardPins";
 import { OpsScurveCard } from "./dashboardScurve";
 import { OpsPermitsCard } from "./dashboardPermits";
 import { OpsReadinessCard } from "./dashboardReadiness";
+import { KpiDisciplinesCard } from "./dashboardKpis";
 import { OpsScorecardCard } from "./dashboardScorecard";
 import { OpsQualityCard } from "./dashboardQuality";
 import { OpsApprovalsCard } from "./dashboardApprovals";
 import { OpsChangesCard } from "./dashboardChanges";
 import { OpsInvoicesCard, OpsStaleCard, OpsWarehouseCard } from "./dashboardL4";
+import { HubCardsCard } from "./dashboardHubCards";
 import { OpsFinanceCard } from "./dashboardFinance";
 import { OpsCompareCard } from "./dashboardCompare";
 import { QuickSiteFilters } from "./dashboardQuickFilters";
@@ -86,7 +152,7 @@ import {
   writeRemembered,
   type DashTab,
 } from "./dashboardTabs";
-import { DateInput } from '@/components/DateInput';
+import { DateInput } from "@/components/DateInput";
 import { ShareDashboardButton } from "@/components/DashboardShare";
 
 type DashMilestone = Dash["pipeline"]["nodes"][number];
@@ -110,7 +176,6 @@ const BAND_TONE: Record<string, string> = {
   red: "bg-lateBg text-lateInk",
 };
 const FONT = "Cairo, system-ui, sans-serif";
-
 
 const BAND_CELL: Record<string, string> = {
   low: "bg-doneBg text-doneInk",
@@ -148,7 +213,7 @@ function CountersPanel({ ex }: { ex: DashboardExtras | undefined }) {
         testid="dash-counters"
         className="print:break-inside-avoid"
       >
-        <p className="text-mute">{t("dash.counters.unavailable")}</p>
+        <NoAccess />
       </Card>
     );
   }
@@ -277,13 +342,13 @@ function F13Panel({
   const dec = ex.decisions;
   return (
     <div
-      className="grid gap-3 print:gap-2 md:grid-cols-2 xl:grid-cols-4"
+      className="grid grid-cols-1 gap-3 print:gap-2 md:grid-cols-2 xl:grid-cols-4"
       data-testid="dash-f13"
     >
       <Card
         title={t("dash.f13.risk_title")}
         testid="dash-risk-matrix"
-        className="xl:col-span-2 print:break-inside-avoid"
+        className="min-w-0 xl:col-span-2 print:break-inside-avoid"
         aside={
           rm.available && (
             <Link
@@ -296,50 +361,55 @@ function F13Panel({
         }
       >
         {!rm.available ? (
-          <p className="text-mute">{t("dash.f13.risk_unavailable")}</p>
+          <NoAccess
+            testid="dash-f13-risk-no-access"
+            reason={t("dash.f13.risk_unavailable")}
+          />
         ) : (
           <>
             <p className="mb-2 text-xs text-mute">{t("dash.f13.risk_hint")}</p>
-            <table
-              className="w-full table-fixed text-center text-sm"
-              data-testid="dash-risk-grid"
-            >
-              <thead>
-                <tr>
-                  <th className="p-1 text-start text-xs text-mute">
-                    {t("dash.f13.probability")} / {t("dash.f13.impact")}
-                  </th>
-                  {[1, 2, 3, 4, 5].map((i) => (
-                    <th key={i} className="p-1 text-xs text-mute">
-                      {i}
+            <div className="overflow-x-auto">
+              <table
+                className="w-full min-w-[18rem] table-fixed text-center text-sm"
+                data-testid="dash-risk-grid"
+              >
+                <thead>
+                  <tr>
+                    <th className="p-1 text-start text-xs text-mute">
+                      {t("dash.f13.probability")} / {t("dash.f13.impact")}
                     </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {[5, 4, 3, 2, 1].map((p) => (
-                  <tr key={p}>
-                    <th className="p-1 text-start text-xs text-mute">{p}</th>
-                    {[1, 2, 3, 4, 5].map((i) => {
-                      const c = (rm.cells ?? []).find(
-                        (x) => x.probability === p && x.impact === i,
-                      );
-                      return (
-                        <td
-                          key={i}
-                          className={`h-9 rounded-sm tnum ${BAND_CELL[c?.band ?? "low"]}`}
-                          data-testid={`dash-risk-cell-${p}-${i}`}
-                          data-band={c?.band}
-                          title={`${p} x ${i} = ${p * i}`}
-                        >
-                          {c?.count ?? 0}
-                        </td>
-                      );
-                    })}
+                    {[1, 2, 3, 4, 5].map((i) => (
+                      <th key={i} className="p-1 text-xs text-mute">
+                        {i}
+                      </th>
+                    ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {[5, 4, 3, 2, 1].map((p) => (
+                    <tr key={p}>
+                      <th className="p-1 text-start text-xs text-mute">{p}</th>
+                      {[1, 2, 3, 4, 5].map((i) => {
+                        const c = (rm.cells ?? []).find(
+                          (x) => x.probability === p && x.impact === i,
+                        );
+                        return (
+                          <td
+                            key={i}
+                            className={`h-9 rounded-sm tnum ${BAND_CELL[c?.band ?? "low"]}`}
+                            data-testid={`dash-risk-cell-${p}-${i}`}
+                            data-band={c?.band}
+                            title={`${p} x ${i} = ${p * i}`}
+                          >
+                            {c?.count ?? 0}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
             <div className="mt-2 flex flex-wrap gap-2 text-xs">
               {(rm.bands ?? []).map((b) => (
                 <span key={b.band} className={`chip ${BAND_CELL[b.band]}`}>
@@ -390,7 +460,10 @@ function F13Panel({
         className="print:break-inside-avoid"
       >
         {!dq.available ? (
-          <p className="text-mute">{t("dash.f13.dq_unavailable")}</p>
+          <NoAccess
+            testid="dash-f13-dq-no-access"
+            reason={t("dash.f13.dq_unavailable")}
+          />
         ) : (
           <>
             <dl className="grid grid-cols-3 gap-2 text-center">
@@ -454,7 +527,10 @@ function F13Panel({
         className="print:break-inside-avoid"
       >
         {!dec.available ? (
-          <p className="text-mute">{t("dash.f13.decisions_unavailable")}</p>
+          <NoAccess
+            testid="dash-f13-decisions-no-access"
+            reason={t("dash.f13.decisions_unavailable")}
+          />
         ) : (
           <>
             {(dec.items ?? []).length === 0 ? (
@@ -491,62 +567,74 @@ function F13Panel({
       <Card
         title={t("dash.f13.sw_title")}
         testid="dash-swap"
-        className="xl:col-span-2 print:break-inside-avoid"
+        className="min-w-0 xl:col-span-2 print:break-inside-avoid"
       >
         {!sw.available ? (
-          <p className="text-mute">{t("dash.f13.sw_unavailable")}</p>
+          <NoAccess
+            testid="dash-f13-sw-no-access"
+            reason={t("dash.f13.sw_unavailable")}
+          />
         ) : (
           <>
-            <table className="w-full text-sm" data-testid="dash-swap-table">
-              <thead>
-                <tr className="text-start text-mute">
-                  <th className="text-start">{t("dash.f13.sw_scenario")}</th>
-                  <th className="text-end">{t("dash.f13.sw_total")}</th>
-                  <th className="text-end">
-                    {t("dash.f13.overall.in_progress")}
-                  </th>
-                  <th className="text-end">
-                    {t("dash.f13.overall.completed")}
-                  </th>
-                  <th className="text-end">{t("dash.f13.overall.on_hold")}</th>
-                  <th className="text-end">
-                    {t("dash.f13.overall.cancelled")}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {(sw.rows ?? []).map((r) => (
-                  <tr
-                    key={r.scenario}
-                    className="border-t border-line"
-                    data-testid="dash-swap-row"
-                    data-scenario={r.scenario}
-                  >
-                    <td>{t(`dash.f13.scen.${r.scenario}`)}</td>
-                    <td className="text-end tnum">
-                      <Link
-                        to={sitesLink({ scenario: r.scenario })}
-                        className="underline"
-                      >
-                        {r.sites_total}
-                      </Link>
-                    </td>
-                    <td className="text-end tnum">
-                      {r.by_overall_status.in_progress}
-                    </td>
-                    <td className="text-end tnum">
-                      {r.by_overall_status.completed}
-                    </td>
-                    <td className="text-end tnum">
-                      {r.by_overall_status.on_hold}
-                    </td>
-                    <td className="text-end tnum">
-                      {r.by_overall_status.cancelled}
-                    </td>
+            <div
+              className="overflow-x-auto"
+              tabIndex={0}
+              role="group"
+              aria-label={t("dash.f13.sw_title")}
+            >
+              <table className="w-full text-sm" data-testid="dash-swap-table">
+                <thead>
+                  <tr className="text-start text-mute">
+                    <th className="text-start">{t("dash.f13.sw_scenario")}</th>
+                    <th className="text-end">{t("dash.f13.sw_total")}</th>
+                    <th className="text-end">
+                      {t("dash.f13.overall.in_progress")}
+                    </th>
+                    <th className="text-end">
+                      {t("dash.f13.overall.completed")}
+                    </th>
+                    <th className="text-end">
+                      {t("dash.f13.overall.on_hold")}
+                    </th>
+                    <th className="text-end">
+                      {t("dash.f13.overall.cancelled")}
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {(sw.rows ?? []).map((r) => (
+                    <tr
+                      key={r.scenario}
+                      className="border-t border-line"
+                      data-testid="dash-swap-row"
+                      data-scenario={r.scenario}
+                    >
+                      <td>{t(`dash.f13.scen.${r.scenario}`)}</td>
+                      <td className="text-end tnum">
+                        <Link
+                          to={sitesLink({ scenario: r.scenario })}
+                          className="underline"
+                        >
+                          {r.sites_total}
+                        </Link>
+                      </td>
+                      <td className="text-end tnum">
+                        {r.by_overall_status.in_progress}
+                      </td>
+                      <td className="text-end tnum">
+                        {r.by_overall_status.completed}
+                      </td>
+                      <td className="text-end tnum">
+                        {r.by_overall_status.on_hold}
+                      </td>
+                      <td className="text-end tnum">
+                        {r.by_overall_status.cancelled}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
             {(sw.unscenarioed ?? 0) > 0 && (
               <p className="mt-2 text-xs text-waitInk">
                 {t("dash.f13.sw_unscenarioed", { n: sw.unscenarioed })}
@@ -560,17 +648,39 @@ function F13Panel({
 }
 
 /** What a saved view of the dashboard keeps (0.15.49): the quick parameters; the filter tree is the key `advanced`. */
-const DASH_VIEW_EMPTY = { region_id: "", cluster_code: "", scenario: "", project_phase: "", stream: "", view: "" };
+const DASH_VIEW_EMPTY = {
+  region_id: "",
+  cluster_code: "",
+  scenario: "",
+  project_phase: "",
+  stream: "",
+  view: "",
+};
 
 export function Dashboard() {
   const gate = useDownloadGate();
+  // DB-P12: one number format for every figure of the page (Settings > Screens > Dashboard)
+  const numFmt = useDashNumberFormatSettings();
   const { t, i18n } = useTranslation();
   const ar = i18n.language === "ar";
-  const [issuesBy, setIssuesBy] = useState<"owner" | "category" | "reason" | "trend">("owner");
+  const emptyCfg = useDashEmptyStateSettings();
+  setDashFormat({
+    grouping: numFmt.grouping,
+    arabicDigits: numFmt.arabic_digits,
+    na: emptyCfg.na_label ? t("dash.na_short") : "",
+  });
+  const [issuesBy, setIssuesBy] = useState<
+    "owner" | "category" | "reason" | "trend"
+  >("owner");
   const toast = useToast();
   const nav = useNavigate();
   const [sp, setSp] = useSearchParams();
   const me = useMe(true);
+  const {
+    prefs: dashPrefs,
+    set: setDashPrefs,
+    reset: resetDashPrefs,
+  } = useDashPrefs();
   const today = tripoliToday();
   const userId = me.data?.user?.id;
   // F6: the tab (PMO, CW, TE) is the view filter; an explicit ?tab= wins, then the team, then the last tab used
@@ -584,8 +694,32 @@ export function Dashboard() {
     ),
     tabsAllowed,
   );
+  const shownTabs = DASH_TABS.filter((k) => tabsAllowed.includes(k));
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  /* DB-T: the tablist keyboard pattern (WAI tabs): the arrows move between the tabs (in RTL the other way), Home and End jump to the ends;
+     the focused tab is chosen with Enter or Space (the buttons keep their click), so an arrow pass does not refetch the dashboard. */
+  const onTabsKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+    const i = shownTabs.findIndex((_, n) => tabRefs.current[n] === e.target);
+    if (i < 0) return;
+    e.preventDefault();
+    const forward =
+      i18n.dir() === "rtl" ? e.key === "ArrowLeft" : e.key === "ArrowRight";
+    const j =
+      e.key === "Home"
+        ? 0
+        : e.key === "End"
+          ? shownTabs.length - 1
+          : forward
+            ? (i + 1) % shownTabs.length
+            : (i - 1 + shownTabs.length) % shownTabs.length;
+    tabRefs.current[j]?.focus();
+  };
   const dashSettings = useDashboardSettings();
   const myLayouts = useMyDashboardLayouts();
+  // DB-N: the cards the caller (or the global layout) has listed in the tab's saved order; only those show a no-access line when withheld
+  const savedLayout = myLayouts.data?.[tab] ?? dashSettings.data?.tabs?.[tab];
+  const savedCodes = new Set<string>(savedLayout?.order ?? []);
   const rag = useProgressRag().data?.items;
   const q: DashboardQuery = {
     ref_date: sp.get("ref_date") ?? "",
@@ -600,14 +734,55 @@ export function Dashboard() {
   };
   const cmp = parseCompare(sp.get("cmp"));
   // N-066: the filter bar can stay in view while the cards scroll (a choice of this browser)
-  const [barSticky, setBarSticky] = useState<boolean>(() => loadPref<boolean>("dash.filtersSticky", false));
+  const [barSticky, setBarSticky] = useState<boolean>(() =>
+    loadPref<boolean>("dash.filtersSticky", false),
+  );
   const advTree = decodeFilter(sp.get("adv"));
   const refDate = q.ref_date || today;
   const dash = useDashboard(q);
+  const flowSettings = useFlowSettings();
+  const [pipelineTab, setPipelineTab] = useState<"pipeline" | "flow">(
+    "pipeline",
+  );
   const d = dash.data;
   // N-066: the same view for an earlier reference date, only read while a comparison is chosen
-  const prevDash = useDashboard({ ...q, ref_date: cmp ? compareRefDate(refDate, cmp) : "" }, !!cmp && !!d);
+  const prevDash = useDashboard(
+    { ...q, ref_date: cmp ? compareRefDate(refDate, cmp) : "" },
+    !!cmp && !!d,
+  );
   const pd = cmp ? prevDash.data : undefined;
+  // DB-P15: the filter written on printed pages and cards, and the one-card CSV
+  const dashPrint = useDashPrintSettings();
+  // DB-P14: J / K between the cards, and a still page (the existing reduced-motion rule, only while this page is open)
+  const dashKb = useDashKeyboardSettings();
+  useDashCardKeys(dashKb.card_keys);
+  useDashStill(dashKb.still);
+  // DB-P10: the one period of the filter bar also shows its change on the other cards (option all_cards), and can be remembered (option remember)
+  const cmpAll = useDashCompareAllSettings();
+  const cmpChip = (
+    testid: string,
+    cur: number | null | undefined,
+    prev: number | null | undefined,
+    unit = "",
+    goodUp?: boolean,
+  ) =>
+    cmpAll.all_cards && cmp ? (
+      <>
+        {" "}
+        <ChangeChip
+          testid={testid}
+          mode={cmp}
+          unit={unit}
+          goodUp={goodUp}
+          delta={changeOf(cur, prev)}
+        />
+      </>
+    ) : null;
+  // DB-P10b: the earlier figure of a row of a table is the row with the same key in the earlier response (no chip when the row or the figure is missing)
+  const prevRegion = (id: string | number) =>
+    pd?.regions.items.find((x) => String(x.region_id) === String(id));
+  const prevStream = (code: string) =>
+    pd?.streams.items.find((x) => x.code === code);
   const extras = useDashboardExtras(q, !!d);
   const ops = useDashboardOps(q, !!d);
   const issuesTrend = useIssuesTrend(12, !!d && issuesBy === "trend");
@@ -616,19 +791,72 @@ export function Dashboard() {
   const psByPhase = useProjectStatusByPhase(q, !!d);
   const [exporting, setExporting] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
-  const [format, setFormat] = useState<ExportFormat>(() => (loadPref<string>("dash.exportFormat", "xlsx") === "csv" ? "csv" : "xlsx"));
+  const [format, setFormat] = useState<ExportFormat>(() =>
+    loadPref<string>("dash.exportFormat", "xlsx") === "csv" ? "csv" : "xlsx",
+  );
   const [shareOpen, setShareOpen] = useState(false);
+  // the collapsed blocks of this user ("*" = all blocks, "!code" = one block opened again after "collapse all")
+  const ckey = collapsedKey(userId);
+  const [ownCollapsed, setOwnCollapsed] = useState<{
+    key: string;
+    list: string[];
+  } | null>(null);
+  const collapsed: string[] =
+    ownCollapsed && ownCollapsed.key === ckey
+      ? ownCollapsed.list
+      : loadPref<string[]>(ckey, []);
+  const setCollapsedSaved = (next: string[]) => {
+    setOwnCollapsed({ key: ckey, list: next });
+    savePref(ckey, next);
+  };
+  const isCollapsed = (code: string) =>
+    collapsed.includes(code) ||
+    (collapsed.includes("*") && !collapsed.includes(`!${code}`));
+  const toggleBlock = (code: string) => {
+    if (collapsed.includes("*"))
+      setCollapsedSaved(
+        collapsed.includes(`!${code}`)
+          ? collapsed.filter((c) => c !== `!${code}`)
+          : [...collapsed, `!${code}`],
+      );
+    else
+      setCollapsedSaved(
+        collapsed.includes(code)
+          ? collapsed.filter((c) => c !== code)
+          : [...collapsed, code],
+      );
+  };
+  const blockLabel = (code: string) => {
+    const c = dashSettings.data?.catalogue.cards.find((x) => x.code === code);
+    return c ? (ar && c.label_ar) || c.label_en : code;
+  };
   // the Share / Export menu closes on Escape and on a click outside it
   useEffect(() => {
     if (!shareOpen) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setShareOpen(false); };
-    const onDown = (e: MouseEvent) => { if (!(e.target as HTMLElement | null)?.closest?.('[data-testid="dash-share-wrap"]')) setShareOpen(false); };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setShareOpen(false);
+    };
+    const onDown = (e: MouseEvent) => {
+      if (
+        !(e.target as HTMLElement | null)?.closest?.(
+          '[data-testid="dash-share-wrap"]',
+        )
+      )
+        setShareOpen(false);
+    };
     document.addEventListener("keydown", onKey);
     document.addEventListener("mousedown", onDown);
-    return () => { document.removeEventListener("keydown", onKey); document.removeEventListener("mousedown", onDown); };
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("mousedown", onDown);
+    };
   }, [shareOpen]);
   // Q116: a local preview of the other pipeline style; the style in force is the setting (meta.pipeline_variant)
-  const [preview, setPreview] = useState<"A" | "B" | null>(null);
+  const [preview, setPreview] = useState<PipeStyle | null>(null);
+  // DB-M: the style shown is a preview if one is chosen, else List on a phone, else the setting in force (Rings by default)
+  const pipeSetting: "A" | "B" = d?.meta.pipeline_variant === "B" ? "B" : "A";
+  const pipeDefault = effectivePipeStyle(null, pipeSetting, isPhoneWidth());
+  const pipeStyle: PipeStyle = preview ?? pipeDefault;
   const canExport =
     !!me.data &&
     (!!me.data.is_system_admin ||
@@ -648,27 +876,62 @@ export function Dashboard() {
       },
       { replace: true },
     );
+  // DB-P9: the default filter of this user (this browser), applied when the page opens without a filter
+  const defFilter = useDashDefaultFilterSettings();
+  const [, bump] = useState(0);
+  useEffect(() => {
+    const f = () => bump((n) => n + 1);
+    window.addEventListener("storage", f);
+    return () => window.removeEventListener("storage", f);
+  }, []);
+  const cmpKey = `dash.compare.${userId ?? ""}`;
+  useEffect(() => {
+    if (!cmpAll.remember || !userId || sp.get("cmp")) return;
+    const v = parseCompare(loadPref<string>(cmpKey, ""));
+    if (v) setParam({ cmp: v });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cmpAll.remember, userId]);
+  useApplyDefaultFilter({
+    on: defFilter.enabled,
+    user: userId,
+    sp,
+    apply: (f) => setParam({ ...f }),
+  });
   const selectTab = (next: DashTab) => {
     writeRemembered(userId, next);
     setParam({ tab: next });
   };
   const activeFilters =
-    ["region_id", "cluster_code", "scenario", "project_phase", "stream", "view"].filter((k) =>
-      sp.get(k),
-    ).length + (q.ref_date ? 1 : 0) + (advTree ? 1 : 0);
+    [
+      "region_id",
+      "cluster_code",
+      "scenario",
+      "project_phase",
+      "stream",
+      "view",
+    ].filter((k) => sp.get(k)).length +
+    (q.ref_date ? 1 : 0) +
+    (advTree ? 1 : 0);
   const name = (x: { name_en: string; name_ar?: string | null }) =>
     ar && x.name_ar ? x.name_ar : x.name_en;
 
   /** Link to the Site Register with the filters of this view and the given ones (the register reads region_id, cluster_code, scenario, overall_status, stage_code, bucket and stream). */
   const sites = (extra: Record<string, string> = {}): string => {
     const p = new URLSearchParams();
-    for (const k of ["region_id", "cluster_code", "scenario", "stream", "view"] as const)
+    for (const k of [
+      "region_id",
+      "cluster_code",
+      "scenario",
+      "stream",
+      "view",
+    ] as const)
       if (q[k]) p.set(k, q[k] as string);
     // the dashboard tree is a sites tree: a card opens the Site Master with the same tree
     if (q.filter) p.set("adv", q.filter);
     for (const [k, v] of Object.entries(extra)) if (v) p.set(k, v);
     // 0.15.33 (audit E section 2): a card's own set (derived status, milestone reached) is counted as of the dashboard's reference date
-    if ((extra.dashboard_status || extra.milestone_reached) && q.ref_date) p.set("ref_date", q.ref_date);
+    if ((extra.dashboard_status || extra.milestone_reached) && q.ref_date)
+      p.set("ref_date", q.ref_date);
     const s = p.toString();
     return `/sites${s ? `?${s}` : ""}`;
   };
@@ -848,22 +1111,50 @@ export function Dashboard() {
   const catPareto = useMemo(() => pareto(d?.issues?.by_category ?? []), [d]);
   const reasonPareto = useMemo(() => pareto(d?.issues?.by_reason ?? []), [d]);
   const paretoTexts = useMemo(
-    () => ({ cum: t("dash.issues.pareto_cum"), count: t("dash.issues.pareto_count"), marker: t("dash.issues.pareto_marker", { n: PARETO_MARKER }) }),
+    () => ({
+      cum: t("dash.issues.pareto_cum"),
+      count: t("dash.issues.pareto_count"),
+      marker: t("dash.issues.pareto_marker", { n: PARETO_MARKER }),
+    }),
     [t],
   );
   const catBars = useMemo(
     () => (p: Palette, rtl: boolean) =>
-      paretoOption(p, rtl, FONT, catPareto, (r) => (ar && r.label_ar ? r.label_ar : r.label_en) ?? t("dash.issues.no_category"), paretoTexts, ar),
+      paretoOption(
+        p,
+        rtl,
+        FONT,
+        catPareto,
+        (r) =>
+          (ar && r.label_ar ? r.label_ar : r.label_en) ??
+          t("dash.issues.no_category"),
+        paretoTexts,
+        ar,
+      ),
     [catPareto, paretoTexts, t, ar],
   );
   const reasonBars = useMemo(
     () => (p: Palette, rtl: boolean) =>
-      paretoOption(p, rtl, FONT, reasonPareto, (r) => (ar && r.label_ar ? r.label_ar : r.label_en) ?? t("dash.issues.no_reason"), paretoTexts, ar),
+      paretoOption(
+        p,
+        rtl,
+        FONT,
+        reasonPareto,
+        (r) =>
+          (ar && r.label_ar ? r.label_ar : r.label_en) ??
+          t("dash.issues.no_reason"),
+        paretoTexts,
+        ar,
+      ),
     [reasonPareto, paretoTexts, t, ar],
   );
   const trendBars = useMemo(
     () => (p: Palette, rtl: boolean) =>
-      trendOption(p, rtl, FONT, issuesTrend.data?.items ?? [], { opened: t("dash.issues.trend_opened"), closed: t("dash.issues.trend_closed"), open: t("dash.issues.trend_open") }),
+      trendOption(p, rtl, FONT, issuesTrend.data?.items ?? [], {
+        opened: t("dash.issues.trend_opened"),
+        closed: t("dash.issues.trend_closed"),
+        open: t("dash.issues.trend_open"),
+      }),
     [issuesTrend.data, t],
   );
 
@@ -939,7 +1230,7 @@ export function Dashboard() {
               valueAnimation: false,
               formatter: (v: number) =>
                 h?.score === null || h?.score === undefined
-                  ? "–"
+                  ? na()
                   : `${Math.round(v)}`,
               fontSize: 26,
               fontWeight: 700,
@@ -956,10 +1247,17 @@ export function Dashboard() {
 
   const delayLabel = (r: DelayItem): string => delayName(t, r);
 
+  if (dash.isLoading && !d) return <DashboardSkeleton />;
+
   if (dash.isError && !d) {
     return (
       <div data-testid="page-dashboard">
-        <div className="mb-3 flex flex-wrap items-center gap-2"><h1 className="text-2xl font-bold">{t("dash.title")}</h1><span className="ms-auto"><ScreenSettingsLink screen="dashboard" /></span></div>
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <h1 className="text-2xl font-bold">{t("dash.title")}</h1>
+          <span className="ms-auto">
+            <ScreenSettingsLink screen="dashboard" />
+          </span>
+        </div>
         <EmptyState
           title={
             dash.error instanceof Error &&
@@ -1012,8 +1310,18 @@ export function Dashboard() {
   const ps = d?.headline.project_status;
   // contract 0.15.432: the colours of the SPI and of the progress against plan, only for the figures an admin turned on (`rag` is read at the top of the component)
   const spiValue = ps?.progress_vs_plan_index ?? ps?.spi ?? null;
-  const spiTone = ragTone(rag, "spi", spiValue === null ? null : Number(spiValue));
-  const gapTone = ragTone(rag, "progress_gap", ps?.progress_pct != null && ps?.planned_pct != null ? ps.progress_pct - ps.planned_pct : null);
+  const spiTone = ragTone(
+    rag,
+    "spi",
+    spiValue === null ? null : Number(spiValue),
+  );
+  const gapTone = ragTone(
+    rag,
+    "progress_gap",
+    ps?.progress_pct != null && ps?.planned_pct != null
+      ? ps.progress_pct - ps.planned_pct
+      : null,
+  );
   const fc = d?.headline.final_closure;
   const basis = d?.basis;
   /** The data basis of a card. The headline, pipeline and stream figures come from a snapshot when one exists; SLA, issues, delay and health are computed as of the date. */
@@ -1035,17 +1343,26 @@ export function Dashboard() {
         testid={`dash-kpi-${key}`}
         title={m ? name(m) : code}
         to={sites({ milestone_reached: code })}
-        value={m ? pct(m.done_pct) : "–"}
+        value={m ? pct(m.done_pct) : na()}
         sub={
           m ? (
             <>
               {t("dash.pipeline.done_of", { done: m.done, app: m.applicable })}
+              {cmpChip(
+                `dash-kpi-${key}-change`,
+                m.done_pct,
+                pd?.headline.milestones.find((x) => x.code === code)?.done_pct,
+                " pt",
+                true,
+              )}
               {(m.plan ?? 0) > 0 && (
                 <>
                   {" "}
                   ·{" "}
                   <span
-                    className={m.vs_plan < 0 ? "font-semibold text-lateInk" : ""}
+                    className={
+                      m.vs_plan < 0 ? "font-semibold text-lateInk" : ""
+                    }
                   >
                     {t("dash.kpi.vs_plan", { n: signed(m.vs_plan) })}
                   </span>
@@ -1058,9 +1375,55 @@ export function Dashboard() {
     );
   };
 
+  const regionRow = d?.regions.items.find(
+    (r) => String(r.region_id) === q.region_id,
+  );
+  const regionLabel = regionRow
+    ? ar && regionRow.region_name_ar
+      ? regionRow.region_name_ar
+      : regionRow.region_name
+    : "";
+  const printFilter = filterSummary([
+    { label: t("dash.title"), value: t(`dash.tabs.${tab}`) },
+    { label: t("dash.print_as_of"), value: refDate },
+    { label: t("dash.print_region"), value: regionLabel },
+    { label: t("dash.print_cluster"), value: q.cluster_code ?? "" },
+    { label: t("dash.print_scenario"), value: q.scenario ?? "" },
+    { label: t("dash.print_phase"), value: q.project_phase ?? "" },
+    { label: t("dash.print_stream"), value: q.stream ?? "" },
+    { label: t("dash.print_view"), value: q.view ?? "" },
+    {
+      label: t("dash.print_advanced"),
+      value: advTree ? t("dash.print_yes") : "",
+    },
+    {
+      label: t("dash.print_compare"),
+      value: cmp ? t(`dash.compare.${cmp}`) : "",
+    },
+  ]);
+
   return (
-    <div className="space-y-4" data-testid="page-dashboard">
-      {userId && <CardToolsHost userId={userId} />}
+    <div
+      className="space-y-4"
+      data-testid="page-dashboard"
+      data-dash-density={dashPrefs.density}
+    >
+      {dashPrint.filter_header && (
+        <p
+          className="hidden print:block"
+          data-print-filter="1"
+          data-testid="dash-print-filter"
+        >
+          {printFilter}
+        </p>
+      )}
+      {userId && (
+        <CardToolsHost
+          userId={userId}
+          filterText={dashPrint.filter_header ? printFilter : undefined}
+          csv={dashPrint.card_csv}
+        />
+      )}
       <header>
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-2xl font-bold">{t("dash.title")}</h1>
@@ -1078,10 +1441,13 @@ export function Dashboard() {
               {t("common.loading")}
             </span>
           )}
-          <span className="ms-auto print:hidden"><ScreenSettingsLink screen="dashboard" /></span>
+          <span className="ms-auto print:hidden">
+            <ScreenSettingsLink screen="dashboard" />
+          </span>
         </div>
         <p className="text-mute">{t("dash.subtitle")}</p>
       </header>
+      <DashboardAlertsStrip />
 
       {/* F6: the three sections, as tabs (the tab sets the view filter) */}
       <div
@@ -1089,8 +1455,10 @@ export function Dashboard() {
         aria-label={t("dash.tabs.label")}
         className="flex flex-wrap gap-2 print:hidden"
         data-testid="dash-tabs"
+        onKeyDown={onTabsKeyDown}
       >
-        {DASH_TABS.filter((k) => tabsAllowed.includes(k)).map((k) => {
+        {/* DB-T: an unavailable tab is aria-disabled, not disabled: a disabled button swallows its own title, so the reason was never shown; now it reads on hover and focus, and the click is guarded instead */}
+        {shownTabs.map((k, i) => {
           const on = tab === k;
           const available =
             k === "pmo" ||
@@ -1099,13 +1467,20 @@ export function Dashboard() {
           return (
             <button
               key={k}
+              type="button"
               role="tab"
+              ref={(el) => {
+                tabRefs.current[i] = el;
+              }}
               aria-selected={on}
-              disabled={!available}
+              aria-disabled={!available || undefined}
+              tabIndex={on ? 0 : -1}
               title={available ? undefined : t("dash.tabs.unavailable")}
-              className={`btn ${on ? "btn-primary" : ""}`}
+              className={`btn ${on ? "btn-primary" : ""} ${available ? "" : "cursor-not-allowed opacity-50"}`}
               data-testid={`dash-tab-${k}`}
-              onClick={() => selectTab(k)}
+              onClick={() => {
+                if (available) selectTab(k);
+              }}
             >
               {t(`dash.tabs.${k}`)}
             </button>
@@ -1124,7 +1499,15 @@ export function Dashboard() {
         {/* 0.15.49: saved views of the dashboard keep the filter tree and the quick parameters (region, cluster, scenario, stream, view); the reference date is not saved */}
         <SavedViews
           screen="dashboard"
-          value={{ region_id: q.region_id ?? "", cluster_code: q.cluster_code ?? "", scenario: q.scenario ?? "", project_phase: q.project_phase ?? "", stream: q.stream ?? "", view: tab === "pmo" ? (q.view ?? "") : "", ...(advTree ? { advanced: advTree } : {}) }}
+          value={{
+            region_id: q.region_id ?? "",
+            cluster_code: q.cluster_code ?? "",
+            scenario: q.scenario ?? "",
+            project_phase: q.project_phase ?? "",
+            stream: q.stream ?? "",
+            view: tab === "pmo" ? (q.view ?? "") : "",
+            ...(advTree ? { advanced: advTree } : {}),
+          }}
           empty={DASH_VIEW_EMPTY}
           onApply={(v) => {
             const r = v as Record<string, unknown>;
@@ -1145,17 +1528,60 @@ export function Dashboard() {
               screen="dashboard"
               value={advTree}
               onChange={(tree) => setParam({ adv: encodeFilter(tree) })}
-              onClearAll={() => setParam({ adv: "", region_id: "", cluster_code: "", scenario: "", project_phase: "" })}
+              onClearAll={() =>
+                setParam({
+                  adv: "",
+                  region_id: "",
+                  cluster_code: "",
+                  scenario: "",
+                  project_phase: "",
+                })
+              }
               extras={[
-                { key: "region_id", label: t("dash.filters.region"), kind: "text", hidden: true, value: q.region_id ?? "", set: (v) => setParam({ region_id: v }), chip: `${t("dash.filters.region")}: ${(d?.filters.regions ?? []).map((r) => (String(r.id) === q.region_id ? (ar && r.name_ar ? r.name_ar : r.name_en) : "")).join("") || q.region_id}` },
-                { key: "cluster_code", label: t("dash.filters.cluster"), kind: "text", hidden: true, value: q.cluster_code ?? "", set: (v) => setParam({ cluster_code: v }), chip: `${t("dash.filters.cluster")}: ${q.cluster_code}` },
-                { key: "scenario", label: t("dash.filters.scenario"), kind: "text", hidden: true, value: q.scenario ?? "", set: (v) => setParam({ scenario: v }), chip: `${t("dash.filters.scenario")}: ${q.scenario ? t(`scenario.${q.scenario}`) : ""}` },
-                { key: "project_phase", label: t("dash.filters.phase"), kind: "text", hidden: true, value: q.project_phase ?? "", set: (v) => setParam({ project_phase: v }), chip: `${t("dash.filters.phase")}: ${q.project_phase}` },
+                {
+                  key: "region_id",
+                  label: t("dash.filters.region"),
+                  kind: "text",
+                  hidden: true,
+                  value: q.region_id ?? "",
+                  set: (v) => setParam({ region_id: v }),
+                  chip: `${t("dash.filters.region")}: ${(d?.filters.regions ?? []).map((r) => (String(r.id) === q.region_id ? (ar && r.name_ar ? r.name_ar : r.name_en) : "")).join("") || q.region_id}`,
+                },
+                {
+                  key: "cluster_code",
+                  label: t("dash.filters.cluster"),
+                  kind: "text",
+                  hidden: true,
+                  value: q.cluster_code ?? "",
+                  set: (v) => setParam({ cluster_code: v }),
+                  chip: `${t("dash.filters.cluster")}: ${q.cluster_code}`,
+                },
+                {
+                  key: "scenario",
+                  label: t("dash.filters.scenario"),
+                  kind: "text",
+                  hidden: true,
+                  value: q.scenario ?? "",
+                  set: (v) => setParam({ scenario: v }),
+                  chip: `${t("dash.filters.scenario")}: ${q.scenario ? t(`scenario.${q.scenario}`) : ""}`,
+                },
+                {
+                  key: "project_phase",
+                  label: t("dash.filters.phase"),
+                  kind: "text",
+                  hidden: true,
+                  value: q.project_phase ?? "",
+                  set: (v) => setParam({ project_phase: v }),
+                  chip: `${t("dash.filters.phase")}: ${q.project_phase}`,
+                },
               ]}
             />
           </div>
         </div>
-        <label className="text-sm font-semibold" title={t("dash.filters.phase_hint")}>
+        <label
+          className="text-sm font-semibold"
+          title={t("dash.filters.phase_hint")}
+        >
           {t("dash.filters.phase")}
           <select
             className="input mt-1 w-auto font-normal"
@@ -1204,7 +1630,10 @@ export function Dashboard() {
             ))}
           </select>
         </label>
-        <QuickSiteFilters tree={advTree} onChange={(tree) => setParam({ adv: encodeFilter(tree) })} />
+        <QuickSiteFilters
+          tree={advTree}
+          onChange={(tree) => setParam({ adv: encodeFilter(tree) })}
+        />
         <label className="text-sm font-semibold">
           {t("dash.ref_date")}
           <DateInput
@@ -1222,14 +1651,45 @@ export function Dashboard() {
             }
           />
         </label>
-        <PeriodCompareSelect value={cmp} onChange={(v) => setParam({ cmp: v })} />
+        <PeriodCompareSelect
+          value={cmp}
+          onChange={(v) => {
+            if (cmpAll.remember && userId)
+              savePref(`dash.compare.${userId}`, v);
+            setParam({ cmp: v });
+          }}
+        />
+        {/* the one Layout panel (decision of 2026-11-27): the dashboard's own look (density) lives here like on every other screen; still saved in this browser via useDashPrefs */}
+        <LayoutPanel
+          testid="dash-view"
+          display={{
+            density: {
+              value: dashPrefs.density,
+              options: DASH_DENSITIES,
+              onChange: (v) => setDashPrefs({ density: v as DashDensity }),
+            },
+            extra: (
+              <>
+                <p className="text-xs text-mute">
+                  {t("dashView.density_hint")}
+                </p>
+                <p className="text-xs text-mute">{t("dashView.saved_here")}</p>
+              </>
+            ),
+            onReset: resetDashPrefs,
+          }}
+        />
         <button
           type="button"
           className="btn"
           data-testid="dash-bar-sticky"
           aria-pressed={barSticky}
           title={t("dash.compare.sticky_hint")}
-          onClick={() => { const n = !barSticky; setBarSticky(n); savePref("dash.filtersSticky", n); }}
+          onClick={() => {
+            const n = !barSticky;
+            setBarSticky(n);
+            savePref("dash.filtersSticky", n);
+          }}
         >
           {t(barSticky ? "dash.compare.sticky_on" : "dash.compare.sticky_off")}
         </button>
@@ -1242,6 +1702,24 @@ export function Dashboard() {
           {t("dash.today")}
         </button>
         <span className="ms-auto flex flex-wrap items-center gap-2">
+          {defFilter.enabled && userId && (
+            <DefaultFilterBar
+              user={userId}
+              sp={sp}
+              banner={defFilter.banner}
+              onClear={() =>
+                setParam({
+                  region_id: "",
+                  cluster_code: "",
+                  scenario: "",
+                  project_phase: "",
+                  adv: "",
+                  stream: "",
+                  view: "",
+                })
+              }
+            />
+          )}
           {activeFilters > 0 && (
             <button
               className="btn"
@@ -1285,7 +1763,11 @@ export function Dashboard() {
               className={`${shareOpen ? "flex" : "hidden"} absolute end-0 top-full z-30 mt-1 min-w-56 flex-col gap-1 rounded-lg border border-line bg-surface p-2 shadow-lg`}
             >
               <ShareDashboardButton sp={sp} inMenu />
-              <Link className="btn justify-start" data-testid="dash-tv" to={`/dashboard?${new URLSearchParams([...sp.entries(), ["tv", "1"]]).toString()}`}>
+              <Link
+                className="btn justify-start"
+                data-testid="dash-tv"
+                to={`/dashboard?${new URLSearchParams([...sp.entries(), ["tv", "1"]]).toString()}`}
+              >
                 <MonitorPlay size={16} />
                 {t("dash.tv")}
               </Link>
@@ -1295,10 +1777,12 @@ export function Dashboard() {
                 title={t("dash.copy_link_hint")}
                 onClick={() => {
                   // the address already carries the tab and every filter; it opens after the normal sign-in and the reader's own permissions apply
-                  void navigator.clipboard?.writeText(window.location.href).then(() => {
-                    setLinkCopied(true);
-                    window.setTimeout(() => setLinkCopied(false), 2000);
-                  });
+                  void navigator.clipboard
+                    ?.writeText(window.location.href)
+                    .then(() => {
+                      setLinkCopied(true);
+                      window.setTimeout(() => setLinkCopied(false), 2000);
+                    });
                 }}
               >
                 {linkCopied ? <Check size={16} /> : <Link2 size={16} />}
@@ -1418,13 +1902,46 @@ export function Dashboard() {
           }))}
           personal={myLayouts.data}
           versions={Object.fromEntries(
-            Object.entries(myLayouts.data ?? {}).map(([k, v]) => [k, v.version]),
+            Object.entries(myLayouts.data ?? {}).map(([k, v]) => [
+              k,
+              v.version,
+            ]),
           )}
           global={dashSettings.data.tabs}
         />
       )}
       {d && d.headline.sites_total === 0 && (
-        <EmptyState title={t("dash.empty_no_sites")} />
+        <EmptyState
+          title={
+            emptyCfg.empty_actions && activeFilters > 0
+              ? t("dash.empty_filtered")
+              : t("dash.empty_no_sites")
+          }
+          action={
+            emptyCfg.empty_actions && activeFilters > 0 ? (
+              <button
+                className="btn"
+                data-testid="dash-empty-clear"
+                onClick={() =>
+                  setParam({
+                    ref_date: "",
+                    region_id: "",
+                    cluster_code: "",
+                    scenario: "",
+                    project_phase: "",
+                    adv: "",
+                    stream: "",
+                    view: "",
+                    cmp: "",
+                  })
+                }
+              >
+                <RotateCcw size={16} />
+                {t("dash.reset")}
+              </button>
+            ) : undefined
+          }
+        />
       )}
 
       {!d ? (
@@ -1434,15 +1951,89 @@ export function Dashboard() {
       ) : (
         <>
           {/* F20 (owner default 2026-11-15): the counters card is on the PMO tab only, until the tab's layout is saved in the settings. */}
+          <div
+            className="flex justify-end gap-2 print:hidden"
+            data-testid="dash-collapse-bar"
+          >
+            <button
+              type="button"
+              className="btn px-2 py-1 text-xs"
+              data-testid="dash-collapse-all"
+              onClick={() => setCollapsedSaved(["*"])}
+            >
+              {t("dash.collapse_all")}
+            </button>
+            <button
+              type="button"
+              className="btn px-2 py-1 text-xs"
+              data-testid="dash-expand-all"
+              onClick={() => setCollapsedSaved([])}
+            >
+              {t("dash.expand_all")}
+            </button>
+          </div>
           {orderBlocks(
             effectiveLayout(tab, myLayouts.data, dashSettings.data?.tabs),
             {
+              // 0.15.594: custom metric widgets, one block per card of the catalogue whose code is custom_<n>
+              ...Object.fromEntries(
+                (dashSettings.data?.catalogue.cards ?? [])
+                  .filter((c) => c.code.startsWith("custom_"))
+                  .map((c) => [
+                    c.code,
+                    <CustomWidgetCard
+                      key={c.code}
+                      code={c.code}
+                      title={
+                        (i18n.language === "ar" && c.label_ar) || c.label_en
+                      }
+                    />,
+                  ]),
+              ),
               site_map: (
                 <>
                   {/* OV-12 (first card, owner request 2026-11-06): the sites on the map (contract 0.14.5); the dashboard filters above narrow it too */}
                   <SiteMap
                     testid="dash-site-map"
                     height={520}
+                    // DB-P10b: the change of the number of sites with this status since the earlier date (the headline of the earlier response), beside the legend count
+                    legendChange={(c) => {
+                      const key = (
+                        {
+                          on_air: "on_air",
+                          hold: "on_hold",
+                          idle: "not_started",
+                          cancelled: "cancelled",
+                        } as Record<string, string>
+                      )[c];
+                      if (!key || !d) return null;
+                      const val = (
+                        x: typeof d | undefined,
+                      ): number | undefined =>
+                        !x
+                          ? undefined
+                          : key === "on_air"
+                            ? x.headline.on_air?.done
+                            : key === "cancelled"
+                              ? x.headline.sites_cancelled
+                              : (
+                                  x.headline.by_overall_status as Record<
+                                    string,
+                                    number
+                                  >
+                                )[key];
+                      return cmpChip(
+                        `dash-map-${c}-change`,
+                        val(d),
+                        val(pd),
+                        "",
+                        key === "on_air"
+                          ? true
+                          : key === "on_hold"
+                            ? false
+                            : undefined,
+                      );
+                    }}
                     outer={{
                       region_id: q.region_id,
                       cluster_code: q.cluster_code,
@@ -1472,6 +2063,12 @@ export function Dashboard() {
                 <>
                   {/* 0.15.245 (owner request 2026-11-27, research item 16): the caller's pinned views with counters */}
                   <PinnedViewsCard />
+                </>
+              ),
+              pinned_cards: (
+                <>
+                  {/* pin proposal item 6: the caller's pinned dashboard cards, ordered and unpinned here */}
+                  <PinnedCardsCard />
                 </>
               ),
               ops_scurve: (
@@ -1519,7 +2116,10 @@ export function Dashboard() {
               ops_finance: (
                 <>
                   {/* 0.15.206 (owner approval 2026-11-26, item 9): restricted financial summary; renders nothing unless the caller is a configured reader */}
-                  <OpsFinanceCard ops={ops.data} />
+                  <OpsFinanceCard
+                    ops={ops.data}
+                    listed={savedCodes.has("ops_finance")}
+                  />
                 </>
               ),
 
@@ -1530,8 +2130,25 @@ export function Dashboard() {
                   <OpsCompareCard ops={ops.data} regions={d.regions.items} />
                 </>
               ),
-              sites_treemap: <SitesTreemapCard d={d} />,
-              pipeline_funnel: <PipelineFunnelCard d={d} />,
+              hub_cards: <HubCardsCard ops={ops.data} />,
+
+              kpi_disciplines: (
+                <>
+                  {/* DB-K, DB-X: one tile per discipline, counted in sites that reached the last stage of the stream */}
+                  <KpiDisciplinesCard
+                    streams={d.streams.items}
+                    ops={ops.data}
+                    siteLink={(stream) => sites({ stream })}
+                    basisNote={basisNote("headline")}
+                  />
+                </>
+              ),
+              warehouse_stock: (
+                <>
+                  {/* 0.15.593: received, issued, returned, on hand and available per item group */}
+                  <WarehouseStockCard />
+                </>
+              ),
 
               site_health: (
                 <>
@@ -1564,14 +2181,43 @@ export function Dashboard() {
                   {(() => {
                     const lateN = d.sla?.totals?.open_late ?? 0;
                     const issuesN = d.issues?.open_total ?? 0;
-                    const actNow = (extras.data?.decisions?.items ?? []).filter((x) => x.tag === "act_now").length;
+                    const actNow = (extras.data?.decisions?.items ?? []).filter(
+                      (x) => x.tag === "act_now",
+                    ).length;
                     if (!lateN && !issuesN && !actNow) return null;
                     return (
-                      <section className="mb-3 flex flex-wrap items-center gap-2 text-sm" data-testid="dash-attention" aria-label={t("dash.attention.title")}>
+                      <section
+                        className="mb-3 flex flex-wrap items-center gap-2 text-sm"
+                        data-testid="dash-attention"
+                        aria-label={t("dash.attention.title")}
+                      >
                         <b>{t("dash.attention.title")}</b>
-                        {lateN > 0 && <Link className="chip bg-lateBg text-lateInk" data-testid="dash-attn-late" to={sites({ bucket: "late" })}>{t("dash.attention.late", { n: lateN })}</Link>}
-                        {issuesN > 0 && <Link className="chip bg-waitBg text-waitInk" data-testid="dash-attn-issues" to="/registers/issues">{t("dash.attention.issues", { n: issuesN })}</Link>}
-                        {actNow > 0 && <span className="chip bg-lateBg text-lateInk" data-testid="dash-attn-decisions">{t("dash.attention.decisions", { n: actNow })}</span>}
+                        {lateN > 0 && (
+                          <Link
+                            className="chip bg-lateBg text-lateInk"
+                            data-testid="dash-attn-late"
+                            to={sites({ bucket: "late" })}
+                          >
+                            {t("dash.attention.late", { n: lateN })}
+                          </Link>
+                        )}
+                        {issuesN > 0 && (
+                          <Link
+                            className="chip bg-waitBg text-waitInk"
+                            data-testid="dash-attn-issues"
+                            to="/registers/issues"
+                          >
+                            {t("dash.attention.issues", { n: issuesN })}
+                          </Link>
+                        )}
+                        {actNow > 0 && (
+                          <span
+                            className="chip bg-lateBg text-lateInk"
+                            data-testid="dash-attn-decisions"
+                          >
+                            {t("dash.attention.decisions", { n: actNow })}
+                          </span>
+                        )}
                       </section>
                     );
                   })()}
@@ -1592,8 +2238,20 @@ export function Dashboard() {
                         >
                           {pct(ps?.progress_pct)}
                         </span>
-                        <ChangeChip testid="dash-progress-change" mode={cmp} unit=" pt" goodUp delta={changeOf(ps?.progress_pct, pd?.headline.project_status?.progress_pct)} />
-                        <Sparkline points={sparks.data?.project ?? undefined} testid="dash-spark-project" />
+                        <ChangeChip
+                          testid="dash-progress-change"
+                          mode={cmp}
+                          unit=" pt"
+                          goodUp
+                          delta={changeOf(
+                            ps?.progress_pct,
+                            pd?.headline.project_status?.progress_pct,
+                          )}
+                        />
+                        <Sparkline
+                          points={sparks.data?.project ?? undefined}
+                          testid="dash-spark-project"
+                        />
                         <span
                           className={`chip border border-line ${gapTone ? RAG_CLASS[gapTone] : ""}`}
                           data-testid="dash-planned"
@@ -1657,8 +2315,10 @@ export function Dashboard() {
                               {" "}
                               ·{" "}
                               {t("dash.ps.central_pct", {
-                                pct: Number(
-                                  ps.central_line.progress_pct.toFixed(1),
+                                pct: num(
+                                  Number(
+                                    ps.central_line.progress_pct.toFixed(1),
+                                  ),
                                 ),
                               })}
                             </>
@@ -1675,7 +2335,10 @@ export function Dashboard() {
                       aria-label={t("dash.kpi.sites")}
                     >
                       <div className="flex items-center gap-4">
-                        <div className="w-32 shrink-0" title={t("dash.card_tools.drill")}>
+                        <div
+                          className="w-32 shrink-0"
+                          title={t("dash.card_tools.drill")}
+                        >
                           <EChart
                             build={statusRing}
                             height={128}
@@ -1689,7 +2352,9 @@ export function Dashboard() {
                             })}
                             testid="dash-status-chart"
                             onClick={(p) => {
-                              const st = (p.data as { status?: string } | undefined)?.status;
+                              const st = (
+                                p.data as { status?: string } | undefined
+                              )?.status;
                               if (st) nav(sites({ dashboard_status: st }));
                             }}
                           />
@@ -1705,6 +2370,11 @@ export function Dashboard() {
                           >
                             {d.headline.sites_total}
                           </Link>
+                          {cmpChip(
+                            "dash-sites-total-change",
+                            d.headline.sites_total,
+                            pd?.headline.sites_total,
+                          )}
                           <div className="mt-2 flex flex-wrap gap-1">
                             {STATUSES.map((s) => (
                               <Link
@@ -1717,7 +2387,14 @@ export function Dashboard() {
                                 <b className="ms-1 tnum">
                                   {d.headline.by_overall_status[s]}
                                 </b>
-                                <ChangeChip testid={`dash-status-change-${s}`} mode={cmp} delta={changeOf(d.headline.by_overall_status[s], pd?.headline.by_overall_status[s])} />
+                                <ChangeChip
+                                  testid={`dash-status-change-${s}`}
+                                  mode={cmp}
+                                  delta={changeOf(
+                                    d.headline.by_overall_status[s],
+                                    pd?.headline.by_overall_status[s],
+                                  )}
+                                />
                               </Link>
                             ))}
                           </div>
@@ -1731,6 +2408,7 @@ export function Dashboard() {
                         </div>
                       </div>
                     </section>
+                    <OnAirBoardCard />
                     {mileKpi("MS4", "rfi")}
                     {d.headline.on_air ? (
                       <Kpi
@@ -1744,6 +2422,13 @@ export function Dashboard() {
                               done: d.headline.on_air.done,
                               app: d.headline.on_air.applicable,
                             })}
+                            {cmpChip(
+                              "dash-kpi-onair-change",
+                              d.headline.on_air.done_pct,
+                              pd?.headline.on_air?.done_pct,
+                              " pt",
+                              true,
+                            )}
                             {(d.headline.on_air.plan ?? 0) > 0 && (
                               <>
                                 {" "}
@@ -1779,6 +2464,13 @@ export function Dashboard() {
                             closed: fc?.sites_closed ?? 0,
                             base: fc?.sites_total ?? 0,
                           })}
+                          {cmpChip(
+                            "dash-kpi-closure-change",
+                            fc?.closed_pct,
+                            pd?.headline.final_closure?.closed_pct,
+                            " pt",
+                            true,
+                          )}
                           <div>
                             {t("dash.kpi.fac_cw")}:{" "}
                             <b data-testid="dash-fac-cw">
@@ -1828,7 +2520,8 @@ export function Dashboard() {
                 <>
                   {/* pipeline */}
                   <Card
-                    title={t("dash.pipeline.title")} basisNote={basisNote("headline")}
+                    title={t("dash.pipeline.title")}
+                    basisNote={basisNote("headline")}
                     testid="dash-pipeline"
                     aside={
                       <span className="flex flex-wrap items-center gap-2 text-sm text-mute">
@@ -1839,9 +2532,8 @@ export function Dashboard() {
                           className="inline-flex overflow-hidden rounded-md border border-line"
                           data-testid="dash-pipe-preview"
                         >
-                          {(["A", "B"] as const).map((v) => {
-                            const on =
-                              (preview ?? d.meta.pipeline_variant ?? "A") === v;
+                          {PIPE_STYLES.map((v) => {
+                            const on = pipeStyle === v;
                             return (
                               <button
                                 key={v}
@@ -1851,11 +2543,7 @@ export function Dashboard() {
                                 data-testid={`dash-pipe-variant-${v}`}
                                 className={`px-2 py-1 text-xs ${on ? "bg-accentSoft text-accentText font-semibold" : "bg-card text-ink"}`}
                                 onClick={() =>
-                                  setPreview(
-                                    v === (d.meta.pipeline_variant ?? "A")
-                                      ? null
-                                      : v,
-                                  )
+                                  setPreview(v === pipeDefault ? null : v)
                                 }
                               >
                                 {t(`dash.pipeline.variant_${v}`)}
@@ -1866,88 +2554,178 @@ export function Dashboard() {
                       </span>
                     }
                   >
-                    {preview &&
-                      preview !== (d.meta.pipeline_variant ?? "A") && (
-                        <p
-                          className="mb-2 text-xs text-waitInk"
-                          role="note"
-                          data-testid="dash-pipe-preview-note"
-                        >
-                          {t("dash.pipeline.preview_note", {
-                            v: d.meta.pipeline_variant ?? "A",
-                          })}
-                        </p>
-                      )}
-                    {nodes.length === 0 ? (
-                      <p className="text-mute">{t("dash.empty")}</p>
-                    ) : (
-                      <Pipeline
-                        nodes={nodes}
-                        variant={preview ?? d.meta.pipeline_variant ?? "A"}
-                        label={(m) => {
-                          const n = byCode.get(m.code);
-                          return `${ar && m.name_ar ? m.name_ar : m.name_en}: ${n ? t("dash.pipeline.done_of", { done: n.completed, app: n.sites_total }) : ""}`;
-                        }}
-                        onSelect={(code) => nav(sites({ stage_code: code }))}
-                        stats={(m) => {
-                          const n = byCode.get(m.code);
-                          if (!n) return null;
-                          return (
-                            <span data-testid={`dash-node-${m.code}`}>
-                              <span className="mono">
-                                {n.completed}/{n.sites_total}
-                              </span>
-                              {(n.vs_plan ?? 0) !== 0 && (
-                                <span
-                                  className={(n.vs_plan ?? 0) < 0 ? "late" : ""}
-                                >
-                                  {" "}
-                                  {signed(n.vs_plan ?? 0)}
-                                </span>
-                              )}
-                              <br />
-                              {n.in_progress > 0 && (
-                                <>
-                                  {t("dash.pipeline.in_work", {
-                                    n: n.in_progress,
-                                  })}{" "}
-                                </>
-                              )}
-                              {n.not_started > 0 && (
-                                <>
-                                  {t("dash.pipeline.waiting", {
-                                    n: n.not_started,
-                                  })}{" "}
-                                </>
-                              )}
-                              {n.blocked_available === false ? (
-                                <span
-                                  className="text-mute"
-                                  data-testid={`dash-node-blocked-unknown-${m.code}`}
-                                >
-                                  {t("dash.pipeline.blocked_unknown")}{" "}
-                                </span>
-                              ) : (
-                                (n.blocked ?? 0) > 0 && (
-                                  <b className="late">
-                                    {t("dash.pipeline.blocked", {
-                                      n: n.blocked,
-                                    })}{" "}
-                                  </b>
-                                )
-                              )}
-                              {(n.overdue_open ?? 0) > 0 && (
-                                <b className="late">
-                                  {t("dash.pipeline.overdue", {
-                                    n: n.overdue_open,
-                                  })}
-                                </b>
-                              )}
-                            </span>
+                    <div
+                      className="mb-3 flex gap-1"
+                      role="tablist"
+                      aria-label={t("dash.pipeline.title")}
+                      onKeyDown={(e) => {
+                        if (
+                          ["ArrowLeft", "ArrowRight", "Home", "End"].includes(
+                            e.key,
+                          )
+                        ) {
+                          e.preventDefault();
+                          const tabs = Array.from(
+                            e.currentTarget.querySelectorAll<HTMLButtonElement>(
+                              '[role="tab"]',
+                            ),
                           );
-                        }}
-                      />
-                    )}
+                          const next =
+                            e.key === "Home"
+                              ? tabs[0]
+                              : e.key === "End"
+                                ? tabs[tabs.length - 1]
+                                : tabs.find(
+                                    (x) => x !== document.activeElement,
+                                  );
+                          next?.focus();
+                          next?.click();
+                        }
+                      }}
+                    >
+                      <button
+                        type="button"
+                        className="btn"
+                        role="tab"
+                        id="pipeline-view-tab"
+                        aria-controls="pipeline-card-body"
+                        tabIndex={
+                          pipelineTab === "pipeline" ||
+                          !flowSettings.data?.enabled
+                            ? 0
+                            : -1
+                        }
+                        aria-selected={
+                          pipelineTab === "pipeline" ||
+                          !flowSettings.data?.enabled
+                        }
+                        onClick={() => setPipelineTab("pipeline")}
+                      >
+                        {t("dash.pipeline.title")}
+                      </button>
+                      {flowSettings.data?.enabled && (
+                        <button
+                          type="button"
+                          className="btn"
+                          data-testid="dash-flow-tab"
+                          role="tab"
+                          id="pipeline-flow-tab"
+                          aria-controls="pipeline-card-body"
+                          tabIndex={pipelineTab === "flow" ? 0 : -1}
+                          aria-selected={pipelineTab === "flow"}
+                          onClick={() => setPipelineTab("flow")}
+                        >
+                          {t("dash.flow.tab")}
+                        </button>
+                      )}
+                    </div>
+                    <div
+                      id="pipeline-card-body"
+                      role="tabpanel"
+                      aria-labelledby={
+                        pipelineTab === "flow" && flowSettings.data?.enabled
+                          ? "pipeline-flow-tab"
+                          : "pipeline-view-tab"
+                      }
+                    >
+                      {pipelineTab === "flow" && flowSettings.data?.enabled ? (
+                        <DashboardFlowPanel
+                          query={q}
+                          stages={d.pipeline.nodes}
+                        />
+                      ) : (
+                        <>
+                          {preview && preview !== pipeSetting && (
+                            <p
+                              className="mb-2 text-xs text-waitInk"
+                              role="note"
+                              data-testid="dash-pipe-preview-note"
+                            >
+                              {t("dash.pipeline.preview_note", {
+                                v: d.meta.pipeline_variant ?? "A",
+                              })}
+                            </p>
+                          )}
+                          {nodes.length === 0 ? (
+                            <p className="text-mute">{t("dash.empty")}</p>
+                          ) : (
+                            <PipelineByStyle
+                              style={pipeStyle}
+                              d={d}
+                              nodes={nodes}
+                              label={(m) => {
+                                const n = byCode.get(m.code);
+                                return `${ar && m.name_ar ? m.name_ar : m.name_en}: ${n ? t("dash.pipeline.done_of", { done: n.completed, app: n.sites_total }) : ""}`;
+                              }}
+                              onSelect={(code) =>
+                                nav(sites({ stage_code: code }))
+                              }
+                              stats={(m) => {
+                                const n = byCode.get(m.code);
+                                if (!n) return null;
+                                return (
+                                  <span data-testid={`dash-node-${m.code}`}>
+                                    <span className="mono">
+                                      {n.completed}/{n.sites_total}
+                                    </span>
+                                    {(n.vs_plan ?? 0) !== 0 && (
+                                      <span
+                                        className={
+                                          (n.vs_plan ?? 0) < 0 ? "late" : ""
+                                        }
+                                      >
+                                        {" "}
+                                        {signed(n.vs_plan ?? 0)}
+                                      </span>
+                                    )}
+                                    <br />
+                                    {n.in_progress > 0 && (
+                                      <>
+                                        {t("dash.pipeline.in_work", {
+                                          n: n.in_progress,
+                                        })}{" "}
+                                      </>
+                                    )}
+                                    {n.not_started > 0 && (
+                                      <>
+                                        {t("dash.pipeline.waiting", {
+                                          n: n.not_started,
+                                        })}{" "}
+                                      </>
+                                    )}
+                                    {n.blocked_available === false ? (
+                                      <span
+                                        className="text-mute"
+                                        data-testid={`dash-node-blocked-unknown-${m.code}`}
+                                      >
+                                        {t(
+                                          "dash.pipeline.blocked_unknown",
+                                        )}{" "}
+                                      </span>
+                                    ) : (
+                                      (n.blocked ?? 0) > 0 && (
+                                        <b className="late">
+                                          {t("dash.pipeline.blocked", {
+                                            n: n.blocked,
+                                          })}{" "}
+                                        </b>
+                                      )
+                                    )}
+                                    {(n.overdue_open ?? 0) > 0 && (
+                                      <b className="late">
+                                        {t("dash.pipeline.overdue", {
+                                          n: n.overdue_open,
+                                        })}
+                                      </b>
+                                    )}
+                                  </span>
+                                );
+                              }}
+                            />
+                          )}
+                        </>
+                      )}
+                    </div>
                   </Card>
                 </>
               ),
@@ -1956,14 +2734,18 @@ export function Dashboard() {
                 <>
                   {/* health + activities */}
                   <div className="grid gap-3 lg:grid-cols-2">
-                    <Card title={t("dash.health.title")} basisNote={basisNote("dated")} testid="dash-health">
+                    <Card
+                      title={t("dash.health.title")}
+                      basisNote={basisNote("dated")}
+                      testid="dash-health"
+                    >
                       <div className="grid items-center gap-3 sm:grid-cols-[180px_1fr]">
                         <div className="text-center">
                           <EChart
                             build={gauge}
                             height={150}
                             label={t("dash.health.chart", {
-                              score: d.health.score ?? "–",
+                              score: d.health.score ?? na(),
                             })}
                             testid="dash-health-gauge"
                           />
@@ -1999,7 +2781,7 @@ export function Dashboard() {
                               <span>
                                 {ar && c.name_ar ? c.name_ar : c.name_en}{" "}
                                 <span className="text-mute">
-                                  ({Number(c.weight.toFixed(1))}%)
+                                  ({num(Number(c.weight.toFixed(1)))}%)
                                 </span>
                                 {c.draft && (
                                   <span
@@ -2017,8 +2799,8 @@ export function Dashboard() {
                               ) : (
                                 <b className="tnum">
                                   {c.value === null
-                                    ? "–"
-                                    : Number(c.value.toFixed(1))}
+                                    ? na()
+                                    : num(Number(c.value.toFixed(1)))}
                                 </b>
                               )}
                             </li>
@@ -2037,7 +2819,11 @@ export function Dashboard() {
                         </p>
                       )}
                     </Card>
-                    <Card title={t("dash.ps.title")} basisNote={basisNote("headline")} testid="dash-ps">
+                    <Card
+                      title={t("dash.ps.title")}
+                      basisNote={basisNote("headline")}
+                      testid="dash-ps"
+                    >
                       <ul className="space-y-2">
                         {(ps?.activities ?? []).map((a) => (
                           <li key={a.code} data-testid={`dash-ps-${a.code}`}>
@@ -2063,7 +2849,10 @@ export function Dashboard() {
                       </ul>
                       {/* 0.15.368: the same Project Status once per project phase (group_by=phase); the quick filter and tree still narrow it */}
                       {(psByPhase.data?.rows ?? []).length > 0 && (
-                        <details className="mt-2" data-testid="dash-ps-by-phase">
+                        <details
+                          className="mt-2"
+                          data-testid="dash-ps-by-phase"
+                        >
                           <summary
                             className="cursor-pointer text-sm text-mute"
                             title={t("dash.ps.by_phase_hint")}
@@ -2072,7 +2861,10 @@ export function Dashboard() {
                           </summary>
                           <ul className="mt-2 space-y-2">
                             {(psByPhase.data?.rows ?? []).map((r) => (
-                              <li key={r.key} data-testid={`dash-ps-phase-${r.key}`}>
+                              <li
+                                key={r.key}
+                                data-testid={`dash-ps-phase-${r.key}`}
+                              >
                                 <div className="flex justify-between text-sm">
                                   <span>{r.label}</span>
                                   <b className="tnum">{pct(r.progress_pct)}</b>
@@ -2080,7 +2872,9 @@ export function Dashboard() {
                                 <Bar value={r.progress_pct} tone="bg-open" />
                                 {r.planned_pct != null && (
                                   <div className="text-xs text-mute tnum">
-                                    {t("dash.ps.phase_planned", { n: r.planned_pct.toFixed(1) })}
+                                    {t("dash.ps.phase_planned", {
+                                      n: num(Number(r.planned_pct.toFixed(1))),
+                                    })}
                                   </div>
                                 )}
                               </li>
@@ -2104,7 +2898,8 @@ export function Dashboard() {
                 <>
                   {/* streams */}
                   <Card
-                    title={t("dash.streams.title")} basisNote={basisNote("headline")}
+                    title={t("dash.streams.title")}
+                    basisNote={basisNote("headline")}
                     testid="dash-streams"
                     aside={
                       <span className="text-sm text-mute">
@@ -2180,6 +2975,19 @@ export function Dashboard() {
                                   data-testid={`dash-stream-${s.code}-${k}`}
                                 >
                                   {s.counts[k] ?? 0}
+                                  {cmpChip(
+                                    `dash-stream-${s.code}-${k}-change`,
+                                    s.counts[k] ?? 0,
+                                    prevStream(s.code)
+                                      ? (prevStream(s.code)?.counts[k] ?? 0)
+                                      : null,
+                                    "",
+                                    k === "done"
+                                      ? true
+                                      : k === "not_started" || k === "on_hold"
+                                        ? false
+                                        : undefined,
+                                  )}
                                 </td>
                               ))}
                             </tr>
@@ -2229,7 +3037,7 @@ export function Dashboard() {
                                       >
                                         {c
                                           ? `${c.done ?? 0}/${c.in_progress ?? 0}/${(c.not_due ?? 0) + (c.not_started ?? 0)}`
-                                          : "–"}
+                                          : na()}
                                       </td>
                                     );
                                   })}
@@ -2252,7 +3060,8 @@ export function Dashboard() {
                   {/* SLA */}
                   <div className="grid gap-3 lg:grid-cols-2">
                     <Card
-                      title={t("dash.sla.title")} basisNote={basisNote("dated")}
+                      title={t("dash.sla.title")}
+                      basisNote={basisNote("dated")}
                       testid="dash-sla"
                       aside={
                         <Link
@@ -2275,16 +3084,37 @@ export function Dashboard() {
                           <b className="ms-1 tnum">
                             {d.sla.totals.open_on_time}
                           </b>
+                          {cmpChip(
+                            "dash-sla-on-time-change",
+                            d.sla.totals.open_on_time,
+                            pd?.sla.totals.open_on_time,
+                            "",
+                            true,
+                          )}
                         </span>
                         <span className="chip bg-waitBg text-waitInk">
                           {t("dash.sla.at_risk")}{" "}
                           <b className="ms-1 tnum">
                             {d.sla.totals.open_at_risk}
                           </b>
+                          {cmpChip(
+                            "dash-sla-at-risk-change",
+                            d.sla.totals.open_at_risk,
+                            pd?.sla.totals.open_at_risk,
+                            "",
+                            false,
+                          )}
                         </span>
                         <span className="chip bg-lateBg text-lateInk">
                           {t("dash.sla.late")}{" "}
                           <b className="ms-1 tnum">{d.sla.totals.open_late}</b>
+                          {cmpChip(
+                            "dash-sla-late-change",
+                            d.sla.totals.open_late,
+                            pd?.sla.totals.open_late,
+                            "",
+                            false,
+                          )}
                         </span>
                         <span className="chip border border-line">
                           {t("dash.sla.completed")}{" "}
@@ -2360,7 +3190,14 @@ export function Dashboard() {
                           className="chip border border-line tnum"
                           data-testid="dash-gates-total"
                         >
-                          {d.gates.blocked_total ?? "–"}
+                          {d.gates.blocked_total ?? na()}
+                          {cmpChip(
+                            "dash-gates-total-change",
+                            d.gates.blocked_total,
+                            pd?.gates.blocked_total,
+                            "",
+                            false,
+                          )}
                         </span>
                       }
                     >
@@ -2427,7 +3264,8 @@ export function Dashboard() {
                       )}
                     </Card>
                     <Card
-                      title={t("dash.issues.title")} basisNote={basisNote("dated")}
+                      title={t("dash.issues.title")}
+                      basisNote={basisNote("dated")}
                       testid="dash-issues"
                       aside={
                         d.issues ? (
@@ -2456,7 +3294,16 @@ export function Dashboard() {
                               data-testid="dash-issues-open"
                             >
                               {t("dash.issues.open")}{" "}
-                              <b className="ms-1 tnum">{num(d.issues.open_total)}</b>
+                              <b className="ms-1 tnum">
+                                {num(d.issues.open_total)}
+                              </b>
+                              {cmpChip(
+                                "dash-issues-open-change",
+                                d.issues.open_total,
+                                pd?.issues?.open_total,
+                                "",
+                                false,
+                              )}
                             </span>
                             <span
                               className="chip border border-line"
@@ -2466,6 +3313,13 @@ export function Dashboard() {
                               <b className="ms-1 tnum">
                                 {num(d.issues.sites_with_open_issue)}
                               </b>
+                              {cmpChip(
+                                "dash-issues-sites-change",
+                                d.issues.sites_with_open_issue,
+                                pd?.issues?.sites_with_open_issue,
+                                "",
+                                false,
+                              )}
                             </span>
                             {d.issues.oldest_age_wd != null && (
                               <span className="chip border border-line">
@@ -2481,7 +3335,9 @@ export function Dashboard() {
                             aria-label={t("dash.issues.switch")}
                             data-testid="dash-issues-switch"
                           >
-                            {(["owner", "category", "reason", "trend"] as const).map((k) => (
+                            {(
+                              ["owner", "category", "reason", "trend"] as const
+                            ).map((k) => (
                               <button
                                 key={k}
                                 type="button"
@@ -2495,28 +3351,38 @@ export function Dashboard() {
                             ))}
                           </div>
                           {d.issues.by_owner.length > 0 && (
-                            <div className={issuesBy === "owner" ? "" : "hidden"}>
-                            <EChart
-                              build={ownerBars}
-                              height={Math.max(
-                                90,
-                                Math.min(8, d.issues.by_owner.length) * 28 + 16,
-                              )}
-                              label={t("dash.issues.chart", {
-                                list: d.issues.by_owner
-                                  .map(
-                                    (o) =>
-                                      `${o.owner_name ?? t("dash.issues.no_owner")} ${o.count}`,
-                                  )
-                                  .join("; "),
-                              })}
-                              testid="dash-issues-chart"
-                            />
-                            <MoreLine total={d.issues.by_owner.length} testid="dash-issues-more-owner" />
+                            <div
+                              className={issuesBy === "owner" ? "" : "hidden"}
+                            >
+                              <EChart
+                                build={ownerBars}
+                                height={Math.max(
+                                  90,
+                                  Math.min(8, d.issues.by_owner.length) * 28 +
+                                    16,
+                                )}
+                                label={t("dash.issues.chart", {
+                                  list: d.issues.by_owner
+                                    .map(
+                                      (o) =>
+                                        `${o.owner_name ?? t("dash.issues.no_owner")} ${o.count}`,
+                                    )
+                                    .join("; "),
+                                })}
+                                testid="dash-issues-chart"
+                              />
+                              <MoreLine
+                                total={d.issues.by_owner.length}
+                                testid="dash-issues-more-owner"
+                              />
                             </div>
                           )}
                           {d.issues.by_category.length > 0 && (
-                            <div className={issuesBy === "category" ? "" : "hidden"}>
+                            <div
+                              className={
+                                issuesBy === "category" ? "" : "hidden"
+                              }
+                            >
                               <h3 className="mb-1 text-sm font-semibold">
                                 {t("dash.issues.by_category")}
                               </h3>
@@ -2548,14 +3414,29 @@ export function Dashboard() {
                                 })}
                                 testid="dash-issues-cat-chart"
                               />
-                              <p className="mt-1 text-xs text-mute" title={t("dash.issues.pareto_hint", { n: PARETO_MARKER })} data-testid="dash-issues-pareto-category">
-                                {t("dash.issues.pareto_vital", { k: catPareto.vital, total: d.issues.by_category.length, n: PARETO_MARKER })}
+                              <p
+                                className="mt-1 text-xs text-mute"
+                                title={t("dash.issues.pareto_hint", {
+                                  n: PARETO_MARKER,
+                                })}
+                                data-testid="dash-issues-pareto-category"
+                              >
+                                {t("dash.issues.pareto_vital", {
+                                  k: catPareto.vital,
+                                  total: d.issues.by_category.length,
+                                  n: PARETO_MARKER,
+                                })}
                               </p>
-                              <MoreLine total={d.issues.by_category.length} testid="dash-issues-more-category" />
+                              <MoreLine
+                                total={d.issues.by_category.length}
+                                testid="dash-issues-more-category"
+                              />
                             </div>
                           )}
                           {d.issues.by_reason.length > 0 && (
-                            <div className={issuesBy === "reason" ? "" : "hidden"}>
+                            <div
+                              className={issuesBy === "reason" ? "" : "hidden"}
+                            >
                               <h3 className="mb-1 text-sm font-semibold">
                                 {t("dash.issues.by_reason")}
                               </h3>
@@ -2586,26 +3467,55 @@ export function Dashboard() {
                                 })}
                                 testid="dash-issues-reason-chart"
                               />
-                              <p className="mt-1 text-xs text-mute" title={t("dash.issues.pareto_hint", { n: PARETO_MARKER })} data-testid="dash-issues-pareto-reason">
-                                {t("dash.issues.pareto_vital", { k: reasonPareto.vital, total: d.issues.by_reason.length, n: PARETO_MARKER })}
+                              <p
+                                className="mt-1 text-xs text-mute"
+                                title={t("dash.issues.pareto_hint", {
+                                  n: PARETO_MARKER,
+                                })}
+                                data-testid="dash-issues-pareto-reason"
+                              >
+                                {t("dash.issues.pareto_vital", {
+                                  k: reasonPareto.vital,
+                                  total: d.issues.by_reason.length,
+                                  n: PARETO_MARKER,
+                                })}
                               </p>
-                              <MoreLine total={d.issues.by_reason.length} testid="dash-issues-more-reason" />
+                              <MoreLine
+                                total={d.issues.by_reason.length}
+                                testid="dash-issues-more-reason"
+                              />
                             </div>
                           )}
                           {issuesBy === "trend" && (
                             <div data-testid="dash-issues-trend">
-                              <h3 className="mb-1 text-sm font-semibold">{t("dash.issues.by_trend")}</h3>
-                              <p className="mb-1 text-xs text-mute">{t("dash.issues.trend_hint")}</p>
+                              <h3 className="mb-1 text-sm font-semibold">
+                                {t("dash.issues.by_trend")}
+                              </h3>
+                              <p className="mb-1 text-xs text-mute">
+                                {t("dash.issues.trend_hint")}
+                              </p>
                               {!issuesTrend.data ? (
-                                <p className="text-mute" role="status">{t("common.loading")}</p>
+                                <p className="text-mute" role="status">
+                                  {t("common.loading")}
+                                </p>
                               ) : issuesTrend.data.items.length === 0 ? (
-                                <p className="text-mute" data-testid="dash-issues-trend-empty">{t("dash.issues.trend_empty")}</p>
+                                <p
+                                  className="text-mute"
+                                  data-testid="dash-issues-trend-empty"
+                                >
+                                  {t("dash.issues.trend_empty")}
+                                </p>
                               ) : (
                                 <EChart
                                   build={trendBars}
                                   height={220}
                                   label={t("dash.issues.trend_chart", {
-                                    list: issuesTrend.data.items.map((w) => `${w.week_start}: ${w.opened} / ${w.closed}`).join("; "),
+                                    list: issuesTrend.data.items
+                                      .map(
+                                        (w) =>
+                                          `${w.week_start}: ${w.opened} / ${w.closed}`,
+                                      )
+                                      .join("; "),
                                   })}
                                   testid="dash-issues-trend-chart"
                                 />
@@ -2630,7 +3540,8 @@ export function Dashboard() {
                       )}
                     </Card>
                     <Card
-                      title={t("dash.delay.title")} basisNote={basisNote("dated")}
+                      title={t("dash.delay.title")}
+                      basisNote={basisNote("dated")}
                       testid="dash-delay"
                       aside={
                         <span
@@ -2661,7 +3572,10 @@ export function Dashboard() {
                             })}
                             testid="dash-delay-chart"
                           />
-                          <MoreLine total={d.delay.items.length} testid="dash-delay-more" />
+                          <MoreLine
+                            total={d.delay.items.length}
+                            testid="dash-delay-more"
+                          />
                           <div
                             className="mt-2 text-xs text-mute"
                             data-testid="dash-delay-note"
@@ -2673,6 +3587,13 @@ export function Dashboard() {
                                 u: d.delay.unattributed_pct,
                               })}
                             </span>{" "}
+                            {cmpChip(
+                              "dash-delay-total-change",
+                              d.delay.total_late_working_days,
+                              pd?.delay.total_late_working_days,
+                              "",
+                              false,
+                            )}{" "}
                             {(d.delay.suspended_working_days ?? 0) > 0 && (
                               <span data-testid="dash-delay-suspended">
                                 {t("dash.delay.suspended", {
@@ -2755,16 +3676,45 @@ export function Dashboard() {
                               </td>
                               <td className="px-2 text-end tnum">
                                 {num(r.sites_total)}
+                                {cmpChip(
+                                  `dash-region-${r.region_id}-sites-change`,
+                                  r.sites_total,
+                                  prevRegion(r.region_id)?.sites_total,
+                                )}
                               </td>
                               {STATUSES.slice(0, 4).map((s) => (
                                 <td key={s} className="px-2 text-end tnum">
                                   {num(r.by_overall_status?.[s] ?? 0)}
-                                  <MiniShare part={r.by_overall_status?.[s] ?? 0} total={r.sites_total} />
+                                  {cmpChip(
+                                    `dash-region-${r.region_id}-${s}-change`,
+                                    r.by_overall_status?.[s] ?? 0,
+                                    prevRegion(r.region_id)
+                                      ? (prevRegion(r.region_id)
+                                          ?.by_overall_status?.[s] ?? 0)
+                                      : null,
+                                  )}
+                                  <MiniShare
+                                    part={r.by_overall_status?.[s] ?? 0}
+                                    total={r.sites_total}
+                                  />
                                 </td>
                               ))}
                               <td className="px-2 text-end tnum">
                                 {num(r.late ?? 0)}
-                                <MiniShare part={r.late ?? 0} total={r.sites_total} tone="bg-late" />
+                                {cmpChip(
+                                  `dash-region-${r.region_id}-late-change`,
+                                  r.late ?? 0,
+                                  prevRegion(r.region_id)
+                                    ? (prevRegion(r.region_id)?.late ?? 0)
+                                    : null,
+                                  "",
+                                  false,
+                                )}
+                                <MiniShare
+                                  part={r.late ?? 0}
+                                  total={r.sites_total}
+                                  tone="bg-late"
+                                />
                               </td>
                               <td className="min-w-32 px-2">
                                 <div className="flex items-center gap-2">
@@ -2774,16 +3724,52 @@ export function Dashboard() {
                                   <span className="tnum">
                                     {pct(r.progress_pct)}
                                   </span>
-                                  <Sparkline points={sparks.data?.regions.find((x) => x.region_id === Number(r.region_id))?.points} testid={`dash-spark-region-${r.region_id}`} width={56} />
+                                  {cmpChip(
+                                    `dash-region-${r.region_id}-progress-change`,
+                                    r.progress_pct,
+                                    prevRegion(r.region_id)?.progress_pct,
+                                    " pt",
+                                    true,
+                                  )}
+                                  <Sparkline
+                                    points={
+                                      sparks.data?.regions.find(
+                                        (x) =>
+                                          x.region_id === Number(r.region_id),
+                                      )?.points
+                                    }
+                                    testid={`dash-spark-region-${r.region_id}`}
+                                    width={56}
+                                  />
                                 </div>
                               </td>
-                              <td className="px-2 text-end tnum" data-testid={`dash-region-forecast-${r.region_id}`}>
-                                {fmtDate(r.forecast_date, i18n.language) || "–"}
+                              <td
+                                className="px-2 text-end tnum"
+                                data-testid={`dash-region-forecast-${r.region_id}`}
+                              >
+                                {fmtDate(r.forecast_date, i18n.language) ||
+                                  na()}
                               </td>
                               <td className="px-2 text-end tnum">
                                 {r.health_score == null
-                                  ? "–"
-                                  : Number(r.health_score.toFixed(0))}
+                                  ? na()
+                                  : num(Number(r.health_score.toFixed(0)))}
+                                {cmpChip(
+                                  `dash-region-${r.region_id}-health-change`,
+                                  r.health_score == null
+                                    ? null
+                                    : Number(r.health_score.toFixed(0)),
+                                  prevRegion(r.region_id)?.health_score == null
+                                    ? null
+                                    : Number(
+                                        (
+                                          prevRegion(r.region_id)
+                                            ?.health_score ?? 0
+                                        ).toFixed(0),
+                                      ),
+                                  "",
+                                  true,
+                                )}
                               </td>
                             </tr>
                           ))}
@@ -2794,8 +3780,56 @@ export function Dashboard() {
                 </>
               ),
 
-              region_health: <RegionHealthCard />,
+              region_health: <RegionHealthCard d={d} />,
             },
+            (code, node) => {
+              const closed = isCollapsed(code);
+              return (
+                <section
+                  data-testid={`dash-block-${code}`}
+                  className="[&:has(>[data-blk]:empty)]:hidden"
+                >
+                  <h2 className="mb-1 print:hidden">
+                    <button
+                      type="button"
+                      className="flex w-full items-center gap-2 rounded-lg border border-line bg-surface px-3 py-1.5 text-start text-sm font-semibold"
+                      data-testid={`dash-block-toggle-${code}`}
+                      aria-expanded={!closed}
+                      onClick={() => toggleBlock(code)}
+                    >
+                      <ChevronDown
+                        size={16}
+                        aria-hidden
+                        className={closed ? "-rotate-90 rtl:rotate-90" : ""}
+                      />
+                      {blockLabel(code)}
+                    </button>
+                  </h2>
+                  <div
+                    data-blk
+                    className={`${closed ? "hidden print:block" : ""}`}
+                  >
+                    {node}
+                  </div>
+                </section>
+              );
+            },
+            (code) =>
+              code === "pinned_cards" ? null : (
+                <CardPinToggle
+                  code={code}
+                  label={
+                    ((i18n.language === "ar" &&
+                      dashSettings.data?.catalogue.cards.find(
+                        (c) => c.code === code,
+                      )?.label_ar) ||
+                      dashSettings.data?.catalogue.cards.find(
+                        (c) => c.code === code,
+                      )?.label_en) ??
+                    code
+                  }
+                />
+              ),
           )}
         </>
       )}
@@ -2803,18 +3837,60 @@ export function Dashboard() {
   );
 }
 
-const REGION_HEALTH_TONE: Record<string, string> = { on_track: "bg-openBg text-openInk", at_risk: "bg-waitBg text-waitInk", off_track: "bg-lateBg text-lateInk" };
+const REGION_HEALTH_TONE: Record<string, string> = {
+  on_track: "bg-openBg text-openInk",
+  at_risk: "bg-waitBg text-waitInk",
+  off_track: "bg-lateBg text-lateInk",
+};
 
 /** Item 12 (0.15.241): the region health card — the current-week Weekly-status health of every visible region, with the missing-update flag. */
-function RegionHealthCard() {
+function RegionHealthCard({ d }: { d: Dash }) {
   const { t, i18n } = useTranslation();
+  // DB-M: the treemap of sites by region and status is a style of this card
+  const [style, setStyle] = useState<"list" | "treemap">("list");
   const q = useRegionHealth();
   const regions = useRegions();
-  const name = (id: number) => { const r = regions.data?.find((x) => x.id === id); return (i18n.language === "ar" && r?.name_ar) || r?.name_en || String(id); };
+  const name = (id: number) => {
+    const r = regions.data?.find((x) => x.id === id);
+    return (i18n.language === "ar" && r?.name_ar) || r?.name_en || String(id);
+  };
   return (
-    <Card title={t("dash.region_health.title")} testid="dash-region-health">
-      {!q.data ? (
-        <p className="text-mute" role="status" data-testid="dash-region-health-loading">
+    <Card
+      title={t("dash.region_health.title")}
+      testid="dash-region-health"
+      aside={
+        <span
+          role="radiogroup"
+          aria-label={t("dash.region_health.style")}
+          className="inline-flex overflow-hidden rounded-md border border-line"
+          data-testid="dash-region-health-style"
+        >
+          {(["list", "treemap"] as const).map((v) => (
+            <button
+              key={v}
+              type="button"
+              role="radio"
+              aria-checked={style === v}
+              data-testid={`dash-region-health-style-${v}`}
+              className={`px-2 py-1 text-xs ${style === v ? "bg-accentSoft text-accentText font-semibold" : "bg-card text-ink"}`}
+              onClick={() => setStyle(v)}
+            >
+              {t(`dash.region_health.style_${v}`)}
+            </button>
+          ))}
+        </span>
+      }
+    >
+      {style === "treemap" ? (
+        <div data-testid="dash-treemap">
+          <SitesTreemapBody d={d} />
+        </div>
+      ) : !q.data ? (
+        <p
+          className="text-mute"
+          role="status"
+          data-testid="dash-region-health-loading"
+        >
           {t("common.loading")}
         </p>
       ) : (
@@ -2829,11 +3905,17 @@ function RegionHealthCard() {
               >
                 <span className="font-semibold">{name(r.region_id)}</span>
                 {r.health ? (
-                  <span className={`chip ${REGION_HEALTH_TONE[r.health]}`} data-testid={`dash-region-health-chip-${r.region_id}`}>
+                  <span
+                    className={`chip ${REGION_HEALTH_TONE[r.health]}`}
+                    data-testid={`dash-region-health-chip-${r.region_id}`}
+                  >
                     {t(`weekly.health_${r.health}`)}
                   </span>
                 ) : (
-                  <span className="chip bg-waitBg text-waitInk" data-testid={`dash-region-health-chip-${r.region_id}`}>
+                  <span
+                    className="chip bg-waitBg text-waitInk"
+                    data-testid={`dash-region-health-chip-${r.region_id}`}
+                  >
                     {t("weekly.missing_update")}
                   </span>
                 )}
@@ -2841,10 +3923,17 @@ function RegionHealthCard() {
             ))}
           </ul>
           <p className="mt-2 text-sm">
-            <Link className="hover:underline" to="/status-updates" data-testid="dash-region-health-link">
+            <Link
+              className="hover:underline"
+              to="/status-updates"
+              data-testid="dash-region-health-link"
+            >
               {t("dash.region_health.open")}
             </Link>
-            <span className="text-mute"> · {t("dash.region_health.week", { date: q.data.week_start })}</span>
+            <span className="text-mute">
+              {" "}
+              · {t("dash.region_health.week", { date: q.data.week_start })}
+            </span>
           </p>
         </>
       )}
@@ -2856,11 +3945,59 @@ function RegionHealthCard() {
 function orderBlocks(
   layout: TabLayout | undefined,
   blocks: Record<string, ReactNode>,
+  wrap?: (code: string, node: ReactNode) => ReactNode,
+  pinFor?: (code: string) => ReactNode,
 ): ReactNode[] {
-  return orderedVisible(layout, Object.keys(blocks)).map((code) => (
-    <Fragment key={code}>{blocks[code]}</Fragment>
-  ));
+  const codes = orderedVisible(layout, Object.keys(blocks));
+  const half = new Set(layout?.half ?? []);
+  const sections = layout?.sections ?? {};
+  const renderBlock = (code: string) =>
+    wrap ? wrap(code, blocks[code]) : blocks[code];
+  // DB-R: without half-width cards or section headings the blocks render exactly as before; with them, two columns, a full-width card or a heading spans both
+  if (!codes.some((c) => half.has(c) || sections[c]))
+    return codes.map((code) =>
+      pinFor ? (
+        <div key={code} className="relative">
+          {pinFor(code)}
+          {renderBlock(code)}
+        </div>
+      ) : (
+        <Fragment key={code}>{renderBlock(code)}</Fragment>
+      ),
+    );
+  return [
+    <div
+      key="half-grid"
+      className="grid gap-4 md:grid-cols-2"
+      data-testid="dash-half-grid"
+    >
+      {codes.map((code) => (
+        <Fragment key={code}>
+          {sections[code] && (
+            <h2
+              className="mt-2 text-lg font-semibold md:col-span-2"
+              data-testid={`dash-section-${code}`}
+            >
+              {sections[code]}
+            </h2>
+          )}
+          <div
+            className={`${cellClass(half.has(code))} relative`}
+            data-testid={`dash-cell-${code}`}
+            data-width={half.has(code) ? "half" : "full"}
+          >
+            {pinFor?.(code)}
+            {renderBlock(code)}
+          </div>
+        </Fragment>
+      ))}
+    </div>,
+  ];
 }
+
+/** Decision 36 item 5: the collapsed blocks of one user, remembered in this browser per user (view preference only). */
+const collapsedKey = (userId: string | undefined) =>
+  `dash.collapsed.${userId ?? "anon"}`;
 
 type DashStream = NonNullable<Dash["streams"]["items"][number]["counts"]>;
 type DelayItem = Dash["delay"]["items"][number];
@@ -2883,4 +4020,56 @@ function delayName(t: TFunction, r: DelayItem): string {
   if (r.kind === "period" && !r.external_party_id && r.period_party)
     return t(`dash.delay.period.${r.period_party}`, { defaultValue: r.party });
   return r.party;
+}
+
+/** DB-M: the body of the Pipeline card in the chosen style. Rings and Track are the Pipeline component; the others are in dashboardPipelineStyles. */
+function PipelineByStyle({
+  style,
+  d,
+  nodes,
+  label,
+  onSelect,
+  stats,
+}: {
+  style: PipeStyle;
+  d: Dash;
+  nodes: ComponentProps<typeof Pipeline>["nodes"];
+  label: (m: ComponentProps<typeof Pipeline>["nodes"][number]) => string;
+  onSelect: (code: string) => void;
+  stats: (m: ComponentProps<typeof Pipeline>["nodes"][number]) => ReactNode;
+}) {
+  if (style === "funnel") return <PipelineFunnelBody d={d} />;
+  if (style === "list")
+    return (
+      <PipelineList
+        nodes={nodes}
+        label={label}
+        onSelect={onSelect}
+        stats={stats}
+      />
+    );
+  if (style === "flow")
+    return (
+      <PipelineFlow
+        nodes={nodes}
+        label={label}
+        onSelect={onSelect}
+        stats={stats}
+        lateShare={(m) => {
+          const n = d.pipeline.nodes.find((x) => x.code === m.code);
+          return n && n.sites_total > 0 && n.overdue_open != null
+            ? n.overdue_open / n.sites_total
+            : null;
+        }}
+      />
+    );
+  return (
+    <Pipeline
+      nodes={nodes}
+      variant={style}
+      label={label}
+      onSelect={onSelect}
+      stats={stats}
+    />
+  );
 }

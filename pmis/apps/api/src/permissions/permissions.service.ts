@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
-import { checkIfMatch } from '../common/etag';
-import { FieldError, problems } from '../common/problem';
+import { mapDbError } from '../common/db-errors';
+import { checkIfMatch, parseIfMatch } from '../common/etag';
+import { FieldError, problems, ProblemException } from '../common/problem';
 import { boolParam, Query } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
@@ -53,6 +54,7 @@ export interface ProfileDto {
 /** Contract pattern of a new profile code. The seeded profiles (viewer, data_entry, ...) predate it, so only create checks it. */
 const CODE_PATTERN = /^[A-Z][A-Z0-9_]{1,40}$/;
 const PROFILE_VIEWERS = ['admin.roles', 'admin.users'];
+const WATCHED_MODULES = ['car_dispatcher', 'daily_plan', 'deliverables', 'financial_advances', 'incidents', 'invoices', 'lessons_learned', 'tools_equipment'];
 
 @Injectable()
 export class PermissionsService {
@@ -87,6 +89,78 @@ export class PermissionsService {
       actions,
       delegable_rights: DELEGABLE_RIGHTS,
     };
+  }
+
+  // ---- N-045 option B: access requests (migration 0873). The database decides; the grant itself is made through the profile editor path.
+  private async door<T>(sql: Prisma.Sql): Promise<T> {
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql);
+      return rows[0]?.r as T;
+    } catch (e) {
+      const p = mapDbError(e);
+      if (p) throw p;
+      throw e;
+    }
+  }
+
+  /** POST /access-requests: any signed-in active person asks for access to the page they are on. */
+  async requestAccess(_auth: AuthContext, raw: unknown): Promise<{ id: string }> {
+    const b = parse(z.object({ area: z.string().min(1).max(200), module_key: z.string().max(80).optional(), note: z.string().max(300).optional() }).strict(), raw);
+    const id = await this.door<string>(Prisma.sql`SELECT me_request_access(${b.area}::text, ${b.module_key ?? null}::text, ${b.note ?? null}::text)::text AS r`);
+    return { id };
+  }
+
+  /** GET /access-requests: for someone who may edit permission profiles (all regions); an empty list otherwise would hide a mistake, so 403. */
+  async listRequests(auth: AuthContext, q: Query) {
+    await this.access.requireAdmin('permission_profiles', 'edit');
+    const status = typeof q.status === 'string' && ['open', 'granted', 'declined'].includes(q.status) ? q.status : null;
+    const rows = await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`SELECT * FROM access_requests_list(${status}::text)`);
+    return { items: rows };
+  }
+
+  /** GET /access-requests/texts: the notice texts (System Admin only). Empty means the built-in default. */
+  async getTexts() {
+    if (!(await this.access.isSystemAdmin())) throw new ProblemException(403, 'action_forbidden', { detail: 'Only a System Admin edits these texts.' });
+    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT access_request_texts_json() AS j`);
+    return r[0]!.j;
+  }
+
+  /** PUT /access-requests/texts: audited save with a reason and If-Match (the setting version). */
+  async putTexts(ifMatch: string | undefined, raw: unknown) {
+    if (!(await this.access.isSystemAdmin())) throw new ProblemException(403, 'action_forbidden', { detail: 'Only a System Admin edits these texts.' });
+    const version = parseIfMatch(ifMatch);
+    const b = parse(z.object({ title: z.string().max(200), body: z.string().max(300), granted: z.string().max(200), declined: z.string().max(200), reason: z.string().trim().min(3).max(1000) }).strict(), raw);
+    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
+      SELECT admin_save_access_request_texts(${b.title}::text, ${b.body}::text, ${b.granted}::text, ${b.declined}::text, ${b.reason}::text, ${version}::int) AS j`);
+    return r[0]!.j;
+  }
+
+  /** POST /access-requests/{id}/decision: records granted or declined with a reason (step-up). It grants nothing: View is added in the profile editor. */
+  async decideRequest(auth: AuthContext, id: string, raw: unknown): Promise<void> {
+    await this.access.requireAdmin('permission_profiles', 'edit');
+    await this.stepUp.require(auth);
+    const b = parse(z.object({ status: z.enum(['granted', 'declined']), profile_id: z.string().uuid().optional(), reason: z.string().trim().min(3).max(1000) }).strict(), raw);
+    await this.door<unknown>(Prisma.sql`SELECT access_request_decide(${id}::uuid, ${b.status}::text, ${b.profile_id ?? null}::uuid, ${b.reason}::text)::text AS r`);
+  }
+
+  /**
+   * N-045: modules that no active profile gives View to, so nobody but a System Admin can open them. Read-only. The suggestion is an
+   * active profile that already carries another right on the module; granting View stays a manual step in the profile editor
+   * (step-up, reason, audit), never done here.
+   */
+  async unopenableModules(auth: AuthContext) {
+    await this.access.requireAnyModuleView(auth, PROFILE_VIEWERS);
+    const items = [];
+    for (const key of WATCHED_MODULES) {
+      const mod = MODULES.find((m) => m.key === key);
+      const grants = await this.db.tx.permissionGrant.findMany({ where: { module_key: key, profile: { is_active: true } }, select: { action: true, profile_id: true } });
+      const withView = new Set(grants.filter((g) => g.action === 'view').map((g) => g.profile_id));
+      if (withView.size > 0) continue;
+      const other = grants.find((g) => !withView.has(g.profile_id));
+      const prof = other ? await this.db.tx.permissionProfile.findUnique({ where: { id: other.profile_id }, select: { id: true, code: true, name_en: true } }) : null;
+      items.push({ module_key: key, name_en: mod?.name_en ?? key, suggested_profile: prof ? { id: prof.id, code: prof.code, name_en: prof.name_en } : null });
+    }
+    return { items };
   }
 
   async list(auth: AuthContext, q: Query): Promise<{ items: ProfileDto[] }> {

@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
 import { mapDbError } from '../common/db-errors';
@@ -50,14 +50,9 @@ export class DashboardSharesService {
 
   /** The caller's links; a System Admin sees every link (the door scopes by app_actor). */
   async list(): Promise<Json> {
-    const rows = await this.db.tx.$queryRaw<Json[]>(Prisma.sql`
-      SELECT s.id, s.label, s.params, s.created_at, s.expires_at, s.revoked_at, s.open_count, s.last_opened_at,
-             u.display_name AS created_by_name,
-             (s.created_by = app_actor()) AS mine
-        FROM dashboard_share_links s JOIN users u ON u.id = s.created_by
-       WHERE s.created_by = app_actor() OR app_actor_is_system_admin()
-       ORDER BY s.created_at DESC LIMIT 200`);
-    return { items: rows };
+    // 1120: the list is a definer door; the table itself is closed to the app role except by exact token
+    const rows = await this.db.tx.$queryRaw<{ r: Json[] }[]>(Prisma.sql`SELECT dashboard_share_list() AS r`);
+    return { items: rows[0]?.r ?? [] };
   }
 
   async create(auth: AuthContext, raw: unknown): Promise<Json> {

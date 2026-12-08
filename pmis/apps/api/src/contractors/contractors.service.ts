@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
@@ -87,6 +87,22 @@ export class ContractorsService {
       procurement: { total: p.reduce((a, r) => a + r.n, 0), by_scope_state: p.map((r) => ({ scope: r.scope, state: r.state, count: r.n })) },
       sites: { with_gecol_scope: s[0]!.g, with_hlc_scope: s[0]!.h },
     };
+  }
+
+  /** LS-5 (0.15.1092): the Company Type to party type conversion is a Settings-managed list (migration 1092). */
+  async partyTypeMap(auth: AuthContext) {
+    await this.access.requireModuleView(auth, 'admin.settings');
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT party_type_map_json() AS j`;
+    return r[0]!.j;
+  }
+
+  async setPartyTypeMap(ifMatch: string | undefined, raw: unknown) {
+    await this.access.requireAdmin('admin.settings', 'edit');
+    const version = parseIfMatch(ifMatch);
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000), map: z.array(z.object({ source: z.string().trim().min(1).max(80), party_type: z.string().trim().min(1).max(40) }).strict()).max(200) }).strict(), raw);
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
+      SELECT admin_save_party_type_map(${JSON.stringify(b.map)}::jsonb, ${b.reason}::text, ${version}::int) AS j`);
+    return r[0]!.j;
   }
 
   async rules(auth: AuthContext) {
