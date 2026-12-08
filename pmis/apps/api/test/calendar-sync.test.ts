@@ -351,3 +351,39 @@ describe('calendar sync callback: the state travels with its browser', () => {
   });
 });
 
+describe('calendar worker doors guard (4252)', () => {
+  it('lets the job (no actor) and the owner through, and refuses another user on tokens, mark, link upsert and link delete', async () => {
+    const owner = await actor(app, db, { level: 'entry', grants: [], regions: [5], modules: null });
+    const other = await actor(app, db, { level: 'entry', grants: [], regions: [5], modules: null });
+    const as = async <T,>(uid: string | null, fn: () => Promise<T>): Promise<T> => {
+      await db.query('BEGIN');
+      try {
+        if (uid) await beginAs(db, uid);
+        const r = await fn();
+        await db.query('COMMIT');
+        return r;
+      } catch (e) {
+        await db.query('ROLLBACK');
+        throw e;
+      }
+    };
+    const id = (await as(owner.user.id, async () => (await db.query('SELECT public.calendar_connection_save($1::jsonb) AS r', [JSON.stringify({
+      provider: 'google', calendar_id: 'guard-test', display_name: 'G', access_token_enc: 'enc-a', refresh_token_enc: 'enc-r', enabled: true })])).rows[0].r.id as string));
+    const taskId = '22222222-2222-2222-2222-222222222222';
+    const calls = (): [string, unknown[]][] => [
+      ['SELECT public.calendar_connection_tokens($1::uuid)', [id]],
+      ['SELECT public.calendar_connection_mark($1::uuid, $2::text, $3::text)', [id, 'tok', null]],
+      ['SELECT public.calendar_link_delete($1::uuid, $2::uuid)', [id, taskId]],
+      ['SELECT public.calendar_links_json($1::uuid)', [id]],
+      ['SELECT public.calendar_sync_tasks($1::uuid)', [owner.user.id]],
+    ];
+    for (const who of [null, owner.user.id]) {
+      for (const [q, a] of calls()) await as(who, () => db.query(q, a));
+    }
+    for (const [q, a] of calls()) await expect(as(other.user.id, () => db.query(q, a))).rejects.toThrow(/job only/);
+    await expect(as(other.user.id, () => db.query('SELECT public.calendar_enabled_connections()'))).rejects.toThrow(/job only/);
+    await expect(as(other.user.id, () => db.query('SELECT public.calendar_link_upsert($1::uuid, $2::uuid, $3::text, now(), now(), $4::text)', [id, taskId, 'ev', 'e']))).rejects.toThrow(/job only/);
+    const tok = await as(null, () => db.query('SELECT public.calendar_connection_tokens($1::uuid) AS r', [id]));
+    expect(tok.rows[0].r.access_token_enc).toBe('enc-a');
+  });
+});

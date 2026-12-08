@@ -125,33 +125,41 @@ END $$;
 -- The tokens of one connection, for the sync worker only (the API calls this, as outbound_claim does; never exposed by an endpoint).
 CREATE OR REPLACE FUNCTION calendar_connection_tokens(p_id uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE c public.calendar_connections%ROWTYPE;
+DECLARE v_c public.calendar_connections%ROWTYPE;
 BEGIN
-  SELECT * INTO c FROM public.calendar_connections c WHERE c.id = p_id;
-  IF c.id IS NULL THEN RETURN NULL; END IF;
-  RETURN jsonb_build_object('id', c.id, 'user_id', c.user_id, 'provider', c.provider, 'calendar_id', c.calendar_id,
-    'access_token_enc', c.access_token_enc, 'refresh_token_enc', c.refresh_token_enc, 'token_expires_at', c.token_expires_at,
-    'sync_token', c.sync_token, 'enabled', c.enabled);
+  SELECT * INTO v_c FROM public.calendar_connections k WHERE k.id = p_id;
+  IF v_c.id IS NULL THEN RETURN NULL; END IF;
+  -- guard: the sync worker (no actor) or the connection's own owner only (the worker and sync-now both open the owner's context)
+  IF public.app_actor() IS NOT NULL AND public.app_actor() IS DISTINCT FROM v_c.user_id THEN RAISE EXCEPTION 'job only' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN jsonb_build_object('id', v_c.id, 'user_id', v_c.user_id, 'provider', v_c.provider, 'calendar_id', v_c.calendar_id,
+    'access_token_enc', v_c.access_token_enc, 'refresh_token_enc', v_c.refresh_token_enc, 'token_expires_at', v_c.token_expires_at,
+    'sync_token', v_c.sync_token, 'enabled', v_c.enabled);
 END $$;
 
 -- The open tasks of one person that the sync pushes: ball in their court, planned date or none, with the stamps the conflict rule reads.
 CREATE OR REPLACE FUNCTION calendar_sync_tasks(p_user_id uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
+  -- guard: the sync worker (no actor) or the owner only (the worker and sync-now both open the owner's context)
+  IF public.app_actor() IS NOT NULL AND public.app_actor() IS DISTINCT FROM p_user_id THEN RAISE EXCEPTION 'job only' USING ERRCODE = 'insufficient_privilege'; END IF;
   RETURN coalesce((SELECT jsonb_agg(jsonb_build_object(
       'id', t.id, 'site_code', s.site_code, 'task_code', td.code, 'name_en', td.name_en, 'stage_code', st.code,
       'state', t.state, 'planned_date', t.planned_date, 'updated_at', t.updated_at)
       ORDER BY t.planned_date NULLS LAST, t.updated_at)
     FROM public.task_instances t
     JOIN public.sites s ON s.id = t.site_id
-    JOIN public.task_definitions td ON td.id = t.task_definition_id
-    JOIN public.workflow_stages st ON st.id = td.stage_id
+    JOIN public.task_definitions td ON td.id = t.task_def_id
+    JOIN public.stage_definitions st ON st.id = td.stage_id
     WHERE t.ball_in_court_user_id = p_user_id AND t.state IN ('open', 'entry', 'in_review', 'in_approval')), '[]'::jsonb);
 END $$;
 
 CREATE OR REPLACE FUNCTION calendar_links_json(p_connection_id uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
+  -- guard: the sync worker (no actor) or the owner only (the worker and sync-now both open the owner's context)
+  IF public.app_actor() IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.calendar_connections k WHERE k.id = p_connection_id AND k.user_id = public.app_actor()) THEN
+    RAISE EXCEPTION 'job only' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   RETURN coalesce((SELECT jsonb_agg(jsonb_build_object(
       'id', l.id, 'task_id', l.task_id, 'external_event_id', l.external_event_id,
       'external_updated_at', l.external_updated_at, 'local_updated_at', l.local_updated_at, 'etag', l.etag)
@@ -163,6 +171,10 @@ CREATE OR REPLACE FUNCTION calendar_link_upsert(p_connection_id uuid, p_task_id 
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE id uuid;
 BEGIN
+  -- guard: the sync worker (no actor) or the connection's own owner only (the worker and sync-now both open the owner's context)
+  IF public.app_actor() IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.calendar_connections k WHERE k.id = p_connection_id AND k.user_id = public.app_actor()) THEN
+    RAISE EXCEPTION 'job only' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   INSERT INTO public.calendar_task_links (connection_id, task_id, external_event_id, external_updated_at, local_updated_at, etag)
   VALUES (p_connection_id, p_task_id, p_external_event_id, p_external_updated_at, p_local_updated_at, p_etag)
   ON CONFLICT (connection_id, task_id) DO UPDATE SET external_event_id = EXCLUDED.external_event_id,
@@ -174,12 +186,20 @@ END $$;
 CREATE OR REPLACE FUNCTION calendar_link_delete(p_connection_id uuid, p_task_id uuid) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
+  -- guard: the sync worker (no actor) or the connection's own owner only (the worker and sync-now both open the owner's context)
+  IF public.app_actor() IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.calendar_connections k WHERE k.id = p_connection_id AND k.user_id = public.app_actor()) THEN
+    RAISE EXCEPTION 'job only' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   DELETE FROM public.calendar_task_links WHERE connection_id = p_connection_id AND task_id = p_task_id;
 END $$;
 
 CREATE OR REPLACE FUNCTION calendar_connection_mark(p_id uuid, p_sync_token text, p_error text) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
+  -- guard: the sync worker (no actor) or the connection's own owner only (the worker and sync-now both open the owner's context)
+  IF public.app_actor() IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.calendar_connections k WHERE k.id = p_id AND k.user_id = public.app_actor()) THEN
+    RAISE EXCEPTION 'job only' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   UPDATE public.calendar_connections SET sync_token = CASE WHEN p_sync_token IS NULL THEN sync_token ELSE p_sync_token END,
     last_sync_at = clock_timestamp(), last_error = left(p_error, 500), updated_at = clock_timestamp() WHERE id = p_id;
 END $$;
