@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# GSDN Workspace: monthly automated restore test. Restores the latest pgBackRest backup into a scratch cluster with
+# Sham: monthly automated restore test. Restores the latest pgBackRest backup into a scratch cluster with
 # db-restore.sh, then verifies on the scratch database: the row count of every user table, and the audit and security
 # hash chains (log_chain_verify_slice, the same checks as log_verify_chain). Prints a block for infra/restore-drill.md.
 # Never touches the live cluster: db-restore.sh refuses the live data directory and the live ports.
 #
 # Settings (in db-backup.env, written by install-db-backup.sh):
 #   RESTORE_TEST_PGDATA   scratch data directory; must be empty or new, outside the live data directory
-#   RESTORE_TEST_PORT     scratch port; neither 5432 nor the live PMIS port
+#   RESTORE_TEST_PORT     scratch port; neither 5432 nor the live database port
 # The test is skipped (exit 0 with a note) when either is empty.
 #
-# Run by the gsdn-pmis-db-restore-test.timer (monthly) or by hand:
-#   sudo -u postgres RESTORE_TEST_PGDATA=/var/restore/pmis-test RESTORE_TEST_PORT=55433 /usr/local/lib/gsdn-pmis/restore-test.sh
+# Run by the sham-db-restore-test.timer (monthly) or by hand:
+#   sudo -u postgres RESTORE_TEST_PGDATA=/var/restore/sham-test RESTORE_TEST_PORT=55433 /usr/local/lib/sham/restore-test.sh
 set -euo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
@@ -57,7 +57,7 @@ t1=$(date +%s)
 
 cat <<EOF
 
-- Automated restore test $(date -I) (gsdn-pmis-db-restore-test)
+- Automated restore test $(date -I) (sham-db-restore-test)
 - Restore: $((t1 - t0)) s into $RESTORE_TEST_PGDATA (port $RESTORE_TEST_PORT)
 - Row counts and chain verification: see the output above (any break or a count of 0 tables fails the run)
 - Result: pass
