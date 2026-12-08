@@ -1,5 +1,7 @@
 # Free text to Settings lists (FINAL-S3)
 
+Status (checked against main 2026-12-04): built, code found: `db/sql/1503_free_text_to_lists.sql`, `apps/api/test/free-text-lists.test.ts`.
+
 Migration 1503 (mirror `db/sql/1503_free_text_to_lists.sql`). Additive: three list catalogues with seeded values, three fields switched from text to the existing list picker (0056, Settings > Lists). No table, route, grant or permission change.
 
 | Field | List | Rule |

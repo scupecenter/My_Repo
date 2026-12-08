@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { photoGapsFromRows, type PhotoGapRow, type PhotoGap } from './photo-missing.rules';
 
 export { photoGapLabels } from './photo-missing.rules';
