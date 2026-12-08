@@ -1,11 +1,14 @@
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { beginAs, makeAdmin, makeUser, superDb } from './helpers';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { beginAs, makeAdmin, makeUser, startApp, superDb } from './helpers';
+import { actor } from './wf-helpers';
 
 /** Migration 1147 (G-8): the check before a task is handed to a person without valid training. */
 let db: PgClient;
-beforeAll(async () => { db = await superDb(); });
-afterAll(async () => { await db.end(); });
+let app: NestExpressApplication;
+beforeAll(async () => { db = await superDb(); app = await startApp(); }, 300000);
+afterAll(async () => { await db.end(); await app.close(); });
 
 describe('training assignment check', () => {
   it('the setting warns by default and does not block', async () => {
@@ -38,6 +41,27 @@ describe('training assignment check', () => {
       await db.query('ROLLBACK');
     }
   });
+
+  it('a lead (the reassign grant in a region) may ask for the gaps of a person; the same grant in no region and a plain approver may not (9341)', async () => {
+    const grants: [string, string][] = [['sites', 'view'], ['sites', 'edit'], ['sites', 'approve'], ['approvals', 'view'], ['approvals', 'approve'], ['overrides.reassign', 'administer']];
+    const lead = await actor(app, db, { level: 'approve', regions: [3], grants });
+    const noLead = await actor(app, db, { level: 'approve', regions: [3], grants: [['sites', 'view'], ['approvals', 'view'], ['approvals', 'approve']] });
+    await db.query('BEGIN');
+    try {
+      await beginAs(db, lead.user.id);
+      const r = (await db.query(`SELECT training_gaps(gen_random_uuid()) AS g`)).rows[0].g as string[];
+      expect(r).toEqual(['Induction']);
+    } finally {
+      await db.query('ROLLBACK');
+    }
+    await db.query('BEGIN');
+    try {
+      await beginAs(db, noLead.user.id);
+      await expect(db.query(`SELECT training_gaps(gen_random_uuid()) AS g`)).rejects.toThrow();
+    } finally {
+      await db.query('ROLLBACK');
+    }
+  }, 60000);
 
   it('the Settings writer (2001) validates the types, needs a reason and an administrator, keeps block off by default and audits the change', async () => {
     await db.query('BEGIN');
