@@ -78,6 +78,7 @@ import { SecurityLocks } from './SecurityLocks';
 import { SecurityPages } from './SecurityPages';
 import { WarehouseLots } from './WarehouseLots';
 import { FileLimitsSettings } from './FileLimitsSettings';
+import { MeetingCarrySettings } from './MeetingCarrySettings';
 import { SystemValues } from './SystemValues';
 import { OpsLimits } from './OpsLimits';
 import { SchedulesSettings } from './SchedulesSettings';
@@ -413,6 +414,7 @@ export function SettingsRoutes() {
           <Route path="file-sources" element={<FileSourcesSettings />} />
           <Route path="entity-features" element={<EntityFeaturesSettings />} />
           <Route path="record-locks" element={<RecordLocksSettings />} />
+          <Route path="meeting-carry" element={<MeetingCarrySettings />} />
         </Route>
         <Route path="documents" element={<TabFrame tab="documents" />}>
           <Route index element={<Navigate to="types" replace />} />
