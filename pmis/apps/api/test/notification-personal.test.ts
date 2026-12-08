@@ -175,7 +175,7 @@ describe('data reset and grants', () => {
     const plan = (await db.query(`SELECT tbl, action FROM data_reset_plan() WHERE tbl IN ('notification_user_prefs', 'notification_decisions')`)).rows as { tbl: string; action: string }[];
     expect(plan.map((r) => r.tbl).sort()).toEqual(['notification_decisions', 'notification_user_prefs']);
     for (const t of ['notification_user_prefs', 'notification_decisions']) {
-      expect((await db.query(`SELECT has_table_privilege('pmis_app', $1, 'INSERT') AS w, has_table_privilege('pmis_reset_owner', $1, 'SELECT') AS r`, [t])).rows[0]).toEqual({ w: false, r: true });
+      expect((await db.query(`SELECT has_table_privilege('sham_app', $1, 'INSERT') AS w, has_table_privilege('sham_reset_owner', $1, 'SELECT') AS r`, [t])).rows[0]).toEqual({ w: false, r: true });
     }
     const u = await makeUser(db, { status: 'active' });
     await db.query(`INSERT INTO notification_decisions (user_id, kind, channel, reason, created_at) VALUES ($1, 'task_assigned', 'in_app', 'duplicate', now() - interval '40 days'), ($1, 'task_assigned', 'in_app', 'duplicate', now())`, [u.id]);
