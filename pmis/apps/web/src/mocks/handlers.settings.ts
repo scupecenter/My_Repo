@@ -77,7 +77,7 @@ const scoreOf = () => {
 /** The files and exports limits (contract 0.15.2771): the setting files.limits; the defaults are the former code values. */
 const FL_RANGES = { company_file_max_mb: { default: 25, min: 1, max: 200 }, media_export_max_items: { default: 1000, min: 10, max: 5000 }, presence_minutes: { default: 5, min: 1, max: 60 }, finance_scan_max_rows: { default: 200, min: 50, max: 5000 } };
 let flState = { company_file_max_mb: 25, media_export_max_items: 1000, presence_minutes: 5, finance_scan_max_rows: 200, version: 0, updated_at: null as string | null, updated_by: null };
-const flEnv = [{ key: 'PMIS_IMPORT_MAX_BYTES', value: 5242880, source: 'default' }, { key: 'PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES', value: 52428800, source: 'default' }, { key: 'PMIS_IMPORT_MAX_ROWS', value: 2000, source: 'default' }];
+const flEnv = [{ key: 'SHAM_IMPORT_MAX_BYTES', value: 5242880, source: 'default' }, { key: 'SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES', value: 52428800, source: 'default' }, { key: 'SHAM_IMPORT_MAX_ROWS', value: 2000, source: 'default' }];
 
 /** The schedules (contract 0.15.2772): the setting jobs.hours; the defaults are the former code hours. */
 const SC_DEFAULTS = { daily: 2, storage_purge: 3, malware_rescan: 4, integrity: 3 };
@@ -416,6 +416,10 @@ const FIN_ROLES = [
 const finReaders: { enabled: boolean; role_codes: string[]; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
   { enabled: false, role_codes: ['FIN_OFFICER', 'PM'], version: 1, updated_at: null, updated_by: null };
 const financeReadersView = () => ({ ...finReaders, roles: FIN_ROLES, can_edit: isAdmin() });
+// 0920: the product name (setting ui.product_name): the default until an admin edits it
+const DEFAULT_PRODUCT_NAME = 'Sham PMIS';
+const productName = { name: DEFAULT_PRODUCT_NAME, version: 1 };
+const productNameView = () => ({ name: productName.name, is_default: productName.name === DEFAULT_PRODUCT_NAME, version: productName.version });
 const identityView = () => ({ ...identity(), brands: [...BRANDS], can_edit: isAdmin() });
 /** 0.15.97: the login page settings with the system version (shown to signed-in users only). */
 const CARD_FIELDS = CARD_KEYS;
@@ -595,6 +599,9 @@ let snapState = { version: 0, weekday: 4, updated_at: null as string | null, upd
 const snapView = () => ({ ...snapState });
 let tabState = { version: 0, cw: ['A2', 'A4'], te: ['A5', 'A6', 'A7'], updated_at: null as string | null, updated_by: null as null };
 const tabView = () => ({ ...tabState });
+/** The site-complexity weighting switch (contract 0.15.4682): on until saved off. */
+let cxState = { version: 0, enabled: true, updated_at: null as string | null, updated_by: null as null };
+const cxView = () => ({ ...cxState });
 /** The colours of the progress figures (contract 0.15.432): nothing enabled until saved, the suggested numbers shown. */
 const RAG_CAT = [
   { code: 'spi', label_en: 'Progress vs plan index (SPI)', label_ar: 'مؤشر التقدم مقابل الخطة (SPI)', unit: 'index', min: 0, max: 5, default_green: 0.95, default_amber: 0.85 },
@@ -956,6 +963,20 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     tabState = { ...tabState, version: tabState.version + 1, cw: b.cw!, te: b.te!, updated_at: new Date().toISOString() };
     return HttpResponse.json(tabView(), tag(tabState.version));
+  }),
+  // ------------------------------------------------------------------ site-complexity weighting switch (contract 0.15.4682)
+  http.get(`${B}/settings/dashboard/site-complexity-weighting`, () => { const g = guard(); if (g) return g; return HttpResponse.json(cxView(), tag(cxState.version)); }),
+  http.put(`${B}/settings/dashboard/site-complexity-weighting`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, cxState.version); if (p) return p;
+    const b = (await request.json()) as { enabled?: boolean; reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    cxState = { ...cxState, version: cxState.version + 1, enabled: b.enabled!, updated_at: new Date().toISOString() };
+    return HttpResponse.json(cxView(), tag(cxState.version));
   }),
   // ------------------------------------------------------------------ progress figure colours (contract 0.15.432, settings review gap 5)
   // ------------------------------------------------------------------ outbound notifications (contract 0.15.475, D8): off by default
@@ -1984,6 +2005,25 @@ export const settingsHandlers = [
     save();
     return HttpResponse.json(l, tag(l.version));
   }),
+  http.put(`${B}/settings/identity/product-name`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ name?: unknown; reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['name', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    const n = typeof b.name === 'string' ? b.name.trim() : '';
+    if (typeof b.name !== 'string') errs.push({ path: '/name', code: 'required' });
+    else if (n.length < 2 || n.length > 60 || [...n].some((c) => c.charCodeAt(0) < 32)) errs.push({ path: '/name', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, productName.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    if (productName.name === n) return problem(409, 'invalid_transition', 'This is already the product name.');
+    productName.name = n; productName.version += 1;
+    return HttpResponse.json(productNameView(), tag(productName.version));
+  }),
+  http.get(`${B}/ui/public/product-name`, () => HttpResponse.json(productNameView(), { headers: { 'Cache-Control': 'public, max-age=30', ETag: `"${productName.version}"` } })),
+  http.get(`${B}/ui/public/manifest`, () => HttpResponse.json({ name: productName.name, short_name: productName.name.length <= 12 ? productName.name : productName.name.split(/\s+/).filter(Boolean).map((w) => w[0]!.toUpperCase()).join(''), start_url: '/field', scope: '/', display: 'standalone' },
+    { headers: { 'Content-Type': 'application/manifest+json' } })),
   // Public reads (no session): only for an enabled logo whose purpose an admin switched on (both off by default).
   http.get(`${B}/ui/public/identity`, () => {
     const l = identity().logo;
@@ -2891,7 +2931,7 @@ export const settingsHandlers = [
     return HttpResponse.json({
       rules: ALERT_RULES,
       catalogue: {
-        kinds: [{ kind: 'weekly_status_missing', params: [] }, { kind: 'record_idle', params: ['register_key', 'state', 'days'] }, { kind: 'kpi_threshold', params: ['kpi', 'op', 'value'] }, { kind: 'advance_unsettled', params: ['days'] }, { kind: 'invoice_due_soon', params: ['days'] }, { kind: 'link_orphans', params: ['register_key', 'field_code', 'min_rows'] }, { kind: 'sla_breach', params: ['party_type', 'min_late_days', 'min_snags'] }, { kind: 'link_empty', params: ['register_key', 'field_code', 'min_rows'] }, { kind: 'dlp_ending', params: ['days_before'] }, { kind: 'result_failed', params: ['register_key', 'field_code', 'fail_values', 'snag_field', 'auto_snag'] }, { kind: 'date_approaching', params: ['register_key', 'date_field', 'days_before'] }, { kind: 'stock_below_reorder', params: ['draft_pr'] }, { kind: 'region_progress_drop', params: ['points', 'days'] }, { kind: 'stuck_site', params: ['days'] }, { kind: 'contractor_rejection_spike', params: ['days', 'min_rejections', 'factor'] }, { kind: 'link_conflict', params: ['register_key', 'field_code', 'min_rows'] }, { kind: 'company_doc_expiry', params: ['type_code', 'days'] }],
+        kinds: [{ kind: 'weekly_status_missing', params: [] }, { kind: 'record_idle', params: ['register_key', 'state', 'days'] }, { kind: 'kpi_threshold', params: ['kpi', 'op', 'value'] }, { kind: 'advance_unsettled', params: ['days'] }, { kind: 'invoice_due_soon', params: ['days'] }, { kind: 'link_orphans', params: ['register_key', 'field_code', 'min_rows'] }, { kind: 'sla_breach', params: ['party_type', 'min_late_days', 'min_snags'] }, { kind: 'link_empty', params: ['register_key', 'field_code', 'min_rows'] }, { kind: 'dlp_ending', params: ['days_before'] }, { kind: 'result_failed', params: ['register_key', 'field_code', 'fail_values', 'snag_field', 'auto_snag'] }, { kind: 'date_approaching', params: ['register_key', 'date_field', 'days_before'] }, { kind: 'stock_below_reorder', params: ['draft_pr'] }, { kind: 'region_progress_drop', params: ['points', 'days'] }, { kind: 'stuck_site', params: ['days'] }, { kind: 'contractor_rejection_spike', params: ['days', 'min_rejections', 'factor'] }, { kind: 'link_conflict', params: ['register_key', 'field_code', 'min_rows'] }, { kind: 'company_doc_expiry', params: ['type_code', 'days', 'repeat_weekly'] }],
         kpis: [{ code: 'sla_breach', label_en: 'SLA breaches (open tasks past the maximum)', label_ar: 'تجاوزات SLA', unit: 'pct', direction: 'lower' }, { code: 'stale_tasks', label_en: 'Stale tasks (idle for N working days)', label_ar: 'مهام راكدة', unit: 'pct', direction: 'lower' }],
         audiences: ['system_admin', 'module'],
         templates: [
@@ -2957,6 +2997,21 @@ export const settingsHandlers = [
     }
     C().policy = { ...cur, ...b, matrix: b.matrix, columns: b.columns ?? cur.columns, work_days: b.work_days_follow_calendar ? [0, 1, 2, 3, 4] : b.work_days ?? cur.work_days, version: cur.version + 1, updated_by: me() } as never; delete (C().policy as never as Record<string, unknown>).reason; save();
     return HttpResponse.json(C().policy, tag(C().policy.version));
+  }),
+
+  // ENG-24 (0.15.3030): the unified notifications switch, off by default (in memory, reset with the module).
+  http.get(`${B}/settings/notifications-module`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(C().notificationsModule, tag(C().notificationsModule.version)); }),
+  http.put(`${B}/settings/notifications-module`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const cur = C().notificationsModule, p = ver(request, cur.version); if (p) return p;
+    const b = await body<Record<string, unknown>>(request);
+    for (const k of Object.keys(b)) if (!['reason', 'enabled'].includes(k)) return fields({ path: `/${k}`, code: 'unknown_key' });
+    if (typeof b.enabled !== 'boolean') return fields({ path: '/enabled', code: 'invalid' });
+    const r = reasonErr(typeof b.reason === 'string' ? b.reason : undefined); if (r) return r;
+    if (C().actingDelegate) return problem(403, 'delegate_forbidden', 'Only a System Admin acting without delegation may change this');
+    if (!stepUpValid()) return stepUp();
+    C().notificationsModule = { enabled: b.enabled, version: cur.version + 1, updated_at: new Date().toISOString(), updated_by: me().id }; save();
+    return HttpResponse.json(C().notificationsModule, tag(C().notificationsModule.version));
   }),
 
   // ------------------------------------------------------------------ log retention
