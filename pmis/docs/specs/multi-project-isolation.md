@@ -15,7 +15,7 @@ while `enabled` is on too. Saving without the key keeps the current value; a non
 
 Restrictive policies named `project_isolation` (FOR ALL, USING and WITH CHECK), so they only narrow the existing region policies:
 
-- `sites`: visible and writable when the switch is off, or the session is the seed path, or `project_id` is null, or the caller is a System Admin, or a member of the project.
+- `sites`: visible and writable when the switch is off, or the session is the seed path, or a background job context, or `project_id` is null, or the caller is a System Admin, or a member of the project.
 - Every other ordinary table in `public` with row-level security and a uuid `site_id` column (found when the migration runs): the same test through the row's site.
 
 The three helpers (`app_project_isolation_on`, `app_project_visible`, `app_site_project_visible`) are owned by `pmis_definer` (BYPASSRLS, no recursion) and do not call
@@ -36,7 +36,7 @@ so the signed session context (`app_begin`) is untouched.
 - Sites with no project are visible to everyone while isolation is on.
 - A member can un-assign a site of theirs (set `project_id` to null); moving it to a project they do not belong to is refused.
 - `projects` and `project_members` are excluded (9183 already limits them).
-- Jobs with no person (via `job`) are not exempt: while isolation is on they see unassigned sites only. Exempting them would widen visibility and is the owner's call.
+- Background jobs are exempt (owner decision EXC-M205-JOB-EXEMPT, job context only): a verified session context with no person, via `job` and a job name sees every site while isolation is on (`app_project_job_context()`). A session that names a person is never a job here, and a job context without a name does not count.
 - Tables without a `site_id` column are not covered.
 
 ## New site-bound tables

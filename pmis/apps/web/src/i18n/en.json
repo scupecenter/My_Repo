@@ -12569,7 +12569,7 @@
     "settings_portfolio_readonly": "Portfolio is read-only",
     "settings_default_project_code": "Default project",
     "settings_isolation": "Isolate each project in the database (row-level security)",
-    "settings_isolation_note": "Off by default. When on, a person reads and writes only the sites (and their records) of the projects they belong to. Sites with no project stay visible to everyone, background jobs see only those, a member can un-assign a site, and read doors that run with elevated rights are not isolated.",
+    "settings_isolation_note": "Off by default. When on, a person reads and writes only the sites (and their records) of the projects they belong to. Sites with no project stay visible to everyone, background jobs are not limited, a member can un-assign a site, and read doors that run with elevated rights are not isolated.",
     "switcher": "Project",
     "empty": "No projects",
     "empty_hint": "Ask an administrator to add you to a project.",

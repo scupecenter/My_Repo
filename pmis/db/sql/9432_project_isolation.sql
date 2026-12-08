@@ -6,7 +6,7 @@
 --
 -- WHAT THIS ADDS. Only RESTRICTIVE policies, so they can narrow what the existing region policies allow and can never widen it.
 --   * sites: a row is visible and writable when its project_id is null, or the caller is a member of that project (project_members),
---     or the caller is a System Admin, or the session is the seed path.
+--     or the caller is a System Admin, or the session is a background job context, or the session is the seed path.
 --   * every other ordinary table in public that has row-level security on and a site_id column: the same test through the row's site.
 -- Membership, not a chosen "current project": a person who belongs to two projects sees both, whichever one the switcher shows. The
 -- project the switcher shows stays a convenience (project_members.is_default), not a security boundary, so no signed-context change is needed.
@@ -27,9 +27,18 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
                    FROM public.settings WHERE key = 'multi_project.config'), false)
 $$;
 
+-- Background jobs (a verified session context with no person, via 'job' and a job name) are exempt from isolation: they run for the whole
+-- system, not for a member (owner decision EXC-M205-JOB-EXEMPT, job context only). A session that names a person is never a job here, so
+-- no signed-in person can use this path, and a job context without a name does not count.
+CREATE OR REPLACE FUNCTION public.app_project_job_context() RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT public.app_ctx_user() IS NULL AND public.app_ctx_via() = 'job' AND nullif(public.app_ctx_get('job_name'), '') IS NOT NULL
+$$;
+
 CREATE OR REPLACE FUNCTION public.app_project_visible(p_project uuid) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   SELECT p_project IS NULL
+      OR public.app_project_job_context()
       OR public.app_actor_is_system_admin()
       OR EXISTS (SELECT 1 FROM public.project_members m WHERE m.project_id = p_project AND m.user_id = public.app_actor())
 $$;
@@ -47,6 +56,7 @@ $$;
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
     ALTER FUNCTION public.app_project_isolation_on() OWNER TO pmis_definer;
+    ALTER FUNCTION public.app_project_job_context() OWNER TO pmis_definer;
     ALTER FUNCTION public.app_project_visible(uuid) OWNER TO pmis_definer;
     ALTER FUNCTION public.app_site_project_visible(uuid) OWNER TO pmis_definer;
   END IF;

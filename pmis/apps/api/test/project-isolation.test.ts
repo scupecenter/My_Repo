@@ -220,10 +220,14 @@ describe("project isolation", () => {
     });
   });
 
-  it("a job with no person sees only unassigned sites while isolation is on (no exemption, stated in the spec)", async () => {
+  it("a background job context (no person, via job, with a job name) sees every site with isolation on; a person never gets that path", async () => {
     await withConfig(ON, async () => {
       expect(
         await seen(null, { via: "job", jobName: "isolation_test" }),
+      ).toEqual(["A", "B", "N"]);
+      expect(await seen(null, { via: "job" })).toEqual(["N"]);
+      expect(
+        await seen(outsider, { via: "job", jobName: "isolation_test" }),
       ).toEqual(["N"]);
     });
   });
@@ -305,9 +309,9 @@ describe("project isolation", () => {
 
   it("the helpers are owned by pmis_definer and the policy, not the helper, tests the seed path", async () => {
     const o = await db.query(
-      `SELECT proname, pg_get_userbyid(proowner) AS owner, prosrc FROM pg_proc WHERE proname IN ('app_project_isolation_on', 'app_project_visible', 'app_site_project_visible')`,
+      `SELECT proname, pg_get_userbyid(proowner) AS owner, prosrc FROM pg_proc WHERE proname IN ('app_project_isolation_on', 'app_project_visible', 'app_site_project_visible', 'app_project_job_context')`,
     );
-    expect(o.rowCount).toBe(3);
+    expect(o.rowCount).toBe(4);
     for (const r of o.rows) {
       expect(r.owner).toBe("pmis_definer");
       expect(r.prosrc).not.toMatch(/app_is_seeding/);
