@@ -4,7 +4,7 @@ import { login } from './helpers';
 // Item 8: the bell opens a side panel from the inline-end edge (right in English, left in Arabic) once the admin chooses it in Settings > Screens > Interface.
 for (const c of [{ locale: 'en' }, { locale: 'ar' }] as const) {
   test(`bell side panel: chosen in Settings, opens at the inline-end edge, closes with Escape (${c.locale})`, async ({ page }) => {
-    await page.addInitScript((l) => { localStorage.setItem('pmis.locale', l); }, c.locale);
+    await page.addInitScript((l) => { localStorage.setItem('sham.locale', l); }, c.locale);
     await login(page, 'pm');
     await page.goto('/admin/settings/screens/interface');
     await page.getByTestId('ui-panel-mode').selectOption('side_panel');
