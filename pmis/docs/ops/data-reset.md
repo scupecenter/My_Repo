@@ -417,8 +417,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | master_columns | KEEP | Master columns. |
 | master_header_aliases | KEEP | Accepted Master header aliases. |
 | regions | KEEP | Regions (seed). |
-| projects | KEEP | Projects (2640 seed `PMIS`): configuration, row-level security on and forced; the carrier of the project access scope. |
-| project_members | KEEP | Which user belongs to which project (7226), with each user's default project. Configuration, row-level security on and forced; reset keeps it like projects. |
+| projects | KEEP | Projects (2640 seed `program`): configuration, row-level security on and forced; the carrier of the project access scope. |
+| project_members | KEEP | Who belongs to which project and each user's default project (7226): configuration, row-level security on and forced. The reset role holds SELECT and UPDATE on it for the `LOCK ... IN SHARE MODE` of the plan. |
 | project_portfolios | KEEP | Portfolios (9343): named groups of projects. Configuration, seeded empty; the rollup one layer up reads them. |
 | project_portfolio_projects | KEEP | Which project is in which portfolio (9343). Configuration with its portfolio. |
 | region_aliases | KEEP | Region aliases (reference). |
