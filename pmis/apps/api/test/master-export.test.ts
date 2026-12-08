@@ -95,6 +95,16 @@ describe('GET /exports/parts', () => {
     expect(own).toEqual(['invoices:Invoices']);
   });
 
+  it('covers every enabled register (audit guard: a new register never drops out of the full download silently)', async () => {
+    const admin = await plainAdmin(app, db, false);
+    const res = await admin.api.call('get', '/exports/parts');
+    expect(res.status).toBe(200);
+    const keys = res.body.items.map((p: { key: string }) => p.key);
+    const regs = await db.query(`SELECT register_key FROM register_definitions WHERE is_active AND enabled ORDER BY register_key`);
+    const missing = (regs.rows as { register_key: string }[]).map((r) => r.register_key).filter((k) => !keys.includes(k));
+    expect(missing).toEqual([]);
+  });
+
   it('serves the stable column codes with include_columns=true', async () => {
     const a = await actor(app, db, { regions: [7], grants: [...EXPORTER, ['gecol', 'export']] });
     const res = await a.api.call('get', '/exports/parts?include_columns=true');
