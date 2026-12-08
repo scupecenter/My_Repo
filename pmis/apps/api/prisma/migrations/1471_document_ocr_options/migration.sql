@@ -11,7 +11,14 @@
 
 -- 1. the settings door: switch and options in one answer
 CREATE OR REPLACE FUNCTION public.document_ocr_config() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+#variable_conflict use_column
+BEGIN
+  -- grant-gate: a signed-in actor, or a signed job context (via = job with a job_name); nothing else.
+  IF public.app_actor() IS NULL AND (public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'document_ocr_config: sign in or job context required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN (
   SELECT jsonb_build_object(
     'enabled', coalesce((e.value ->> 'enabled')::boolean, false),
     'langs', coalesce(nullif(o.value ->> 'langs', ''), 'ara+eng'),
@@ -22,7 +29,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
   FROM (SELECT 1) x
   LEFT JOIN public.settings e ON e.key = 'documents.ocr_enabled'
   LEFT JOIN public.settings o ON o.key = 'documents.ocr_options'
-$$;
+  );
+END $$;
 
 -- 2. the guarded writer of the options (0543 shape): System Admin, a reason, If-Match, audited
 CREATE OR REPLACE FUNCTION public.admin_save_document_ocr_options(p_patch jsonb, p_reason text, p_version integer) RETURNS jsonb

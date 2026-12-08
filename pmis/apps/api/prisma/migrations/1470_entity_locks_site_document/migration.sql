@@ -29,7 +29,14 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
 $$;
 
 CREATE OR REPLACE FUNCTION ent_lock_settings_json() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+#variable_conflict use_column
+BEGIN
+  -- grant-gate: a signed-in actor, or a signed job context (via = job with a job_name); nothing else.
+  IF public.app_actor() IS NULL AND (public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'ent_lock_settings_json: sign in or job context required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN (
   SELECT jsonb_build_object(
     'site', jsonb_build_object('enabled', public.ent_lock_enabled('site'),
       'version', coalesce((SELECT (s.value ->> 'version')::int FROM public.settings s WHERE s.key = 'locks.site.enabled'), 0),
@@ -39,7 +46,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
       'version', coalesce((SELECT (s.value ->> 'version')::int FROM public.settings s WHERE s.key = 'locks.document.enabled'), 0),
       'updated_at', (SELECT s.updated_at FROM public.settings s WHERE s.key = 'locks.document.enabled'),
       'updated_by', (SELECT s.updated_by FROM public.settings s WHERE s.key = 'locks.document.enabled')))
-$$;
+  );
+END $$;
 
 CREATE OR REPLACE FUNCTION admin_save_entity_lock_setting(p_kind text, p_enabled boolean, p_reason text, p_version integer) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
