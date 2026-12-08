@@ -26,6 +26,12 @@ CREATE TABLE link_types (
   updated_by  uuid
 );
 COMMENT ON TABLE link_types IS '0922 (FR-2): the kinds of link kept in record_links. Seeded by migration; labels, active flag and order are edited in Settings > Registers > Link types through admin_save_link_type.';
+-- Review audit batch 6: row-level security on, like every other table (tools/check-rls.mjs). link_types is a global catalogue with no site data:
+-- the app role reads it (record_links_of runs as the caller), nothing else changes. The owner pmis_definer is not subject to the policies and does the writes
+-- (admin_save_link_type); the data reset (app_is_seeding()) may write it. No grant is added.
+ALTER TABLE link_types ENABLE ROW LEVEL SECURITY;
+CREATE POLICY rls_select ON link_types FOR SELECT USING (true);
+CREATE POLICY rls_seed_write ON link_types FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 INSERT INTO link_types (code, name_en, name_ar, from_kind, to_kind, source, sort_order) VALUES
   ('register_field', 'Register link field', 'حقل ربط سجل', 'register_record', 'register_record', 'register_field', 10);
 
@@ -52,7 +58,7 @@ CREATE POLICY rls_select ON record_links FOR SELECT USING (
 CREATE POLICY rls_seed_write ON record_links FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 
 -- 3. The sync: rebuild the register_field links of one entity, of one register, or of all (NULL, NULL).
-CREATE OR REPLACE FUNCTION record_links_sync(p_register text, p_entity uuid) RETURNS void
+CREATE OR REPLACE FUNCTION record_links_sync_worker(p_register text, p_entity uuid) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
   DELETE FROM public.record_links l
@@ -69,13 +75,22 @@ BEGIN
   ON CONFLICT DO NOTHING;
 END $$;
 
+-- grant-gate: internal worker, called only from the two definer triggers and the door
+
+CREATE OR REPLACE FUNCTION record_links_sync(p_register text, p_entity uuid) RETURNS void
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'record_links_sync' THEN RAISE EXCEPTION 'insufficient_privilege' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: only the record_links_sync job
+  PERFORM public.record_links_sync_worker(p_register, p_entity);
+END $$;
+
 CREATE OR REPLACE FUNCTION record_links_sync_trg() RETURNS trigger
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
   IF TG_TABLE_NAME = 'register_links' THEN
-    PERFORM public.record_links_sync(coalesce(NEW.register_key, OLD.register_key), NULL);
+    PERFORM public.record_links_sync_worker(coalesce(NEW.register_key, OLD.register_key), NULL);
   ELSE
-    PERFORM public.record_links_sync(NULL, NEW.entity_id);
+    PERFORM public.record_links_sync_worker(NULL, NEW.entity_id);
   END IF;
   RETURN NULL;
 END $$;
@@ -85,7 +100,7 @@ CREATE TRIGGER z_record_links_sync AFTER INSERT OR UPDATE OF data, state, is_cur
 CREATE OR REPLACE FUNCTION record_links_gone_trg() RETURNS trigger
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
-  PERFORM public.record_links_sync(NULL, OLD.entity_id);
+  PERFORM public.record_links_sync_worker(NULL, OLD.entity_id);
   RETURN NULL;
 END $$;
 DROP TRIGGER IF EXISTS z_record_links_gone ON register_records;
@@ -121,12 +136,14 @@ $$;
 
 -- Settings read and write (name, Arabic name, active flag, order only).
 CREATE OR REPLACE FUNCTION link_types_json() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT coalesce(jsonb_agg(jsonb_build_object('code', t.code, 'name_en', t.name_en, 'name_ar', t.name_ar, 'from_kind', t.from_kind, 'to_kind', t.to_kind,
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule
+  RETURN (SELECT coalesce(jsonb_agg(jsonb_build_object('code', t.code, 'name_en', t.name_en, 'name_ar', t.name_ar, 'from_kind', t.from_kind, 'to_kind', t.to_kind,
     'source', t.source, 'is_active', t.is_active, 'sort_order', t.sort_order, 'version', t.version,
     'link_count', (SELECT count(*) FROM public.record_links l WHERE l.link_type = t.code)) ORDER BY t.sort_order, t.code), '[]'::jsonb)
-  FROM public.link_types t
-$$;
+  FROM public.link_types t);
+END $$;
 
 CREATE OR REPLACE FUNCTION admin_save_link_type(p_code text, p_patch jsonb, p_reason text, p_version integer) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
@@ -168,6 +185,7 @@ BEGIN
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
   END LOOP;
   REVOKE ALL ON FUNCTION record_links_of(text, uuid) FROM PUBLIC;
+  REVOKE ALL ON FUNCTION record_links_sync_worker(text, uuid) FROM PUBLIC;
   REVOKE ALL ON link_types, record_links FROM PUBLIC;
   GRANT SELECT ON link_types, record_links TO pmis_definer;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
@@ -175,6 +193,7 @@ BEGIN
     GRANT EXECUTE ON FUNCTION public.link_types_json() TO pmis_app;
     GRANT EXECUTE ON FUNCTION public.admin_save_link_type(text, jsonb, text, integer) TO pmis_app;
     GRANT EXECUTE ON FUNCTION public.record_links_of(text, uuid) TO pmis_app;
+    GRANT EXECUTE ON FUNCTION public.record_links_sync(text, uuid) TO pmis_app;
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN GRANT SELECT, UPDATE ON public.link_types, public.record_links TO pmis_reset_owner; END IF;
 END $$;

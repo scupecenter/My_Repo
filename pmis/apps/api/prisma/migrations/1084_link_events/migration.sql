@@ -18,7 +18,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
    WHERE (r.data ->> k.field_code) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
 $$;
 
-CREATE OR REPLACE FUNCTION record_links_sync(p_register text, p_entity uuid) RETURNS void
+-- grant-gate: internal worker, called only from the two definer triggers and the door
+CREATE OR REPLACE FUNCTION record_links_sync_worker(p_register text, p_entity uuid) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
   DELETE FROM public.record_links l
@@ -31,6 +32,13 @@ BEGIN
   SELECT 'register_field', 'register_record', w.from_id, 'register_record', w.to_id, w.source_ref
     FROM public.record_links_wanted(p_register, p_entity) w
   ON CONFLICT DO NOTHING;
+END $$;
+
+CREATE OR REPLACE FUNCTION record_links_sync(p_register text, p_entity uuid) RETURNS void
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'record_links_sync' THEN RAISE EXCEPTION 'insufficient_privilege' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: only the record_links_sync job
+  PERFORM public.record_links_sync_worker(p_register, p_entity);
 END $$;
 
 CREATE OR REPLACE FUNCTION record_link_audit() RETURNS trigger
@@ -75,7 +83,7 @@ CREATE TRIGGER z_record_link_audit AFTER INSERT OR DELETE ON record_links
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['record_links_wanted(text,uuid)', 'record_link_audit()'] LOOP
+  FOREACH f IN ARRAY ARRAY['record_links_wanted(text,uuid)', 'record_links_sync_worker(text,uuid)', 'record_link_audit()'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
   END LOOP;
