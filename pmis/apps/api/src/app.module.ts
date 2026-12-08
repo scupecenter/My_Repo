@@ -376,6 +376,8 @@ import { EntityLocksController } from './entity-locks/entity-locks.controller';
 import { EntityLocksService } from './entity-locks/entity-locks.service';
 
 import { CustomWidgetsController } from './dashboard/custom-widgets.controller';
+import { MailboxController } from './mailbox/mailbox.controller';
+import { MailboxService } from './mailbox/mailbox.service';
 import { CustomWidgetsService } from './dashboard/custom-widgets.service';
 
 export function appModuleFor(config: AppConfig) {
@@ -383,6 +385,7 @@ export function appModuleFor(config: AppConfig) {
     controllers: [
       ...BI_CONTROLLERS,
       CustomWidgetsController, // 0.15.594 (own line)
+      MailboxController, // 2200 (0.15.75, M5): the Mail section (own line)
       CustomRegistersController,
       IntakeFormsController,
       PublicIntakeController,
@@ -470,6 +473,7 @@ GuestAccessController,
     providers: [
       ...BI_PROVIDERS,
       CustomWidgetsService, // 0.15.594 (own line)
+      MailboxService, // 2200 (0.15.75, M5): the Mail section (own line)
       WarehouseLotsService, // 3822 (own line)
       CustomRegistersService,
       IntakeFormsService,
