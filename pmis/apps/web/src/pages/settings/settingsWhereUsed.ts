@@ -19,6 +19,7 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'workflow/freeze': { en: 'Blocks changes to the stages and tasks of sites that are already running.', ar: 'يمنع تغيير مراحل ومهام المواقع الجارية.' },
   'workflow/idle': { en: 'The idle-task alert sent to owners and shown on My Work.', ar: 'تنبيه المهمة الخاملة المرسل للمسؤولين والظاهر في عملي.' },
   'workflow/board': { en: 'The work-in-progress limits of the task board columns.', ar: 'حدود العمل الجاري لأعمدة لوحة المهام.' },
+  'workflow/time': { en: 'Time tracking: the hourly rate per role, the work-day hours and the rules for timesheets on tasks and budget lines.', ar: 'تتبع الوقت: أجر الساعة لكل دور وساعات يوم العمل وقواعد سجلات الوقت على المهام وبنود الميزانية.' },
   'workflow/coverage': { en: 'A check that every step has an approver in the responsibility matrix. Read only.', ar: 'فحص أن لكل خطوة معتمِدًا في مصفوفة المسؤوليات. للقراءة فقط.' },
   'workflow/levels': { en: 'How each kind of record is approved: the two fixed levels and the matrix rules in use. Read only, it changes nothing.', ar: 'كيف يُعتمد كل نوع من السجلات: المستويان الثابتان وقواعد المصفوفة المستخدمة. للقراءة فقط ولا يغير شيئاً.' },
   'workflow/advanced-ops': { en: 'Approval quorum, vendor SLA penalties and scorecards, document version review, and incident investigation. Off by default.', ar: 'نصاب الاعتماد وغرامات وبطاقات أداء المقاولين ومراجعة إصدارات المستندات والتحقيق في الحوادث. معطّل افتراضيًا.' },
