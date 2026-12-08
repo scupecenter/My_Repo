@@ -17848,6 +17848,9 @@ paths:
                 subject: {type: string, maxLength: 500}
                 text: {type: string, maxLength: 20000}
                 html: {type: string, maxLength: 100000}
+                spf: {type: string, maxLength: 20, description: 'The SPF result the relay saw (pass, fail, neutral, none ...). The mail is accepted only when it is pass.'}
+                dkim: {type: string, maxLength: 20, description: 'The DKIM result the relay saw. The mail is accepted only when it is pass.'}
+                dkim_domain: {type: string, maxLength: 253, description: 'The domain that signed the mail (the d= of the DKIM signature). The DKIM pass counts only when this domain is the sender domain, a parent or a subdomain of it.'}
                 attachments:
                   type: array
                   items:

@@ -55265,6 +55265,12 @@ export interface operations {
                     subject?: string;
                     text?: string;
                     html?: string;
+                    /** @description The SPF result the relay saw (pass, fail, neutral, none ...). The mail is accepted only when it is pass. */
+                    spf?: string;
+                    /** @description The DKIM result the relay saw. The mail is accepted only when it is pass. */
+                    dkim?: string;
+                    /** @description The domain that signed the mail (the d= of the DKIM signature). The DKIM pass counts only when this domain is the sender domain, a parent or a subdomain of it. */
+                    dkim_domain?: string;
                     attachments?: {
                         filename: string;
                         content_type?: string;
