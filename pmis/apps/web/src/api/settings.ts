@@ -267,6 +267,16 @@ export const useSetUiLogoDisplay = () => {
     onSettled: () => refresh(qc, 'ui-identity', 'me', 'my-profile', 'ui-public-identity'),
   });
 };
+/** 0.15.920 (migration 0920): the product name (setting ui.product_name) of the browser tab title and the app manifest. Public read; a System Admin changes it. */
+export interface UiProductName { name: string; is_default: boolean; version: number }
+export const useUiProductName = () => useQuery({ queryKey: ['ui-product-name'], queryFn: () => api.get<UiProductName>('/ui/public/product-name'), staleTime: 30_000, retry: 1 });
+export const useSetUiProductName = () => {
+  const qc = useQueryClient();
+  return useMutation<UiProductName, ApiError, { version: number; name: string; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/identity/product-name', { version, body }),
+    onSettled: () => refresh(qc, 'ui-product-name'),
+  });
+};
 /** The public read (no session): which public pages show the logo. Both null until an admin switches one on. */
 export const useUiPublicIdentity = () => useQuery({ queryKey: ['ui-public-identity'], queryFn: () => api.get<UiPublicIdentity>('/ui/public/identity'), staleTime: 30_000, retry: 1 });
 /** 0.15.312 (migration 0402): the operational limits (setting ops.limits). Read by everyone, changed by a System Admin only, with a reason and a step-up. */
@@ -529,12 +539,12 @@ export async function exportSecurityLog(f: SecFilter, onStart?: () => void) {
   throw new Error('export timeout');
 }
 
-/** Polls every 15 s with X-PMIS-Live so the poll never counts as activity (cannot extend the session). */
+/** Polls every 15 s with X-Sham-Live so the poll never counts as activity (cannot extend the session). */
 export const LIVE_POLL_MS = 15_000;
 export const useActiveSessions = (f: { q: string; status: string }) =>
   useQuery({
     queryKey: ['sessions', f], refetchInterval: LIVE_POLL_MS, refetchIntervalInBackground: false,
-    queryFn: () => api.get<Page<ActiveSession>>('/sessions/active', { query: f, headers: { 'X-PMIS-Live': '1' } }).then((r) => r.items),
+    queryFn: () => api.get<Page<ActiveSession>>('/sessions/active', { query: f, headers: { 'X-Sham-Live': '1' } }).then((r) => r.items),
   });
 export function useRevokeSessions() {
   const qc = useQueryClient();
@@ -820,6 +830,17 @@ export const useBiDatasets = (on: boolean) => useQuery({ queryKey: ['bi-datasets
 export interface StartChecklist { done: number; total: number; items: { key: string; done: boolean; count: number; link: string }[] }
 export const useStartChecklist = () => useQuery({ queryKey: ['startChecklist'], retry: false, queryFn: () => api.get<StartChecklist>('/settings/start-checklist') });
 
+/** 0.15.935 (DI-5): who may merge duplicate sites (imports.merge), and the log of the merges. */
+export type ImportsMerge = import('./schema').components['schemas']['ImportsMerge'];
+export type SiteMergeLog = import('./schema').components['schemas']['SiteMergeLog'];
+export const useImportsMerge = () => useQuery({ queryKey: ['imports-merge'], queryFn: () => api.get<ImportsMerge>('/settings/imports/merge') });
+export const useSetImportsMerge = () => {
+  const qc = useQueryClient();
+  return useMutation<ImportsMerge, ApiError, { version: number; templates_owner: boolean; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/imports/merge', { version, body }), onSettled: () => refresh(qc, 'imports-merge'),
+  });
+};
+export const useSiteMergeLog = (enabled: boolean) => useQuery({ queryKey: ['site-merge-log'], retry: false, enabled, queryFn: () => api.get<SiteMergeLog>('/settings/site-merge/log') });
 /** 0.15.849 (B-025): the days before a tentative holiday that the daily job reminds the System Admins. */
 export const useCalendarReminderDays = () => useQuery({ queryKey: ['calendar-reminder-days'], queryFn: () => api.get<{ reminder_days: number }>('/settings/calendar/reminder-days') });
 export const useSetReminderDays = () => {

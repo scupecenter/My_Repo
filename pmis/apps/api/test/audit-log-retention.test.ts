@@ -31,6 +31,14 @@ async function oldRow(days: number, action: string): Promise<number> {
 }
 
 describe('migration 1844: audit_log retention', () => {
+  it('grants on audit_log_archive: SELECT, UPDATE to the one reset-owner role only, nothing to the app role', async () => {
+    const g = (await db.query(
+      `SELECT grantee, privilege_type FROM information_schema.role_table_grants WHERE table_schema = 'public' AND table_name = 'audit_log_archive' ORDER BY grantee, privilege_type`)).rows as { grantee: string; privilege_type: string }[];
+    const of = (role: string) => g.filter((r) => r.grantee === role).map((r) => r.privilege_type);
+    expect(of('pmis_reset_owner')).toEqual(['SELECT', 'UPDATE']);
+    expect(of('pmis_app')).toEqual([]);
+  });
+
   it('retention defaults to 365 days and set/get validates the floor', async () => {
     const j = (await db.query('SELECT log_retention_json() AS j')).rows[0].j;
     expect(j.audit_log_days).toBe(365);

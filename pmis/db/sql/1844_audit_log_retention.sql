@@ -2,7 +2,8 @@
 -- Settings exactly like the other two logs). The nightly purge follows the security-log precedent: chain-aware prefix purge under
 -- the advisory lock, purged_through bumped, log_verify_chain resumes after it. Export before purge: the expired prefix lands in
 -- audit_log_archive first, in the same transaction. The archive is append-only, RLS on with no app policy, written only by the
--- purge (definer), and read by a System Admin through audit_archive_read; no new permission key. The 001 stance ("never purged,
+-- purge (definer), and read by a System Admin through audit_archive_read; no new permission key. The one reset-owner role holds SELECT, UPDATE
+-- on the archive, as every KEEP table of the reset plan (0146); the app role keeps nothing. The 001 stance ("never purged,
 -- 10 years") is superseded; a file export from the archive rides on top separately.
 
 -- ---------------------------------------------------------------------------------------------------------------------
@@ -62,6 +63,10 @@ DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     REVOKE ALL ON public.audit_log_archive FROM pmis_app;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
+    -- the one reset-owner role, as every KEEP/log table of the reset plan (0146): SELECT, UPDATE, nothing else; the app role keeps nothing
+    GRANT SELECT, UPDATE ON public.audit_log_archive TO pmis_reset_owner;
   END IF;
 END $$;
 
