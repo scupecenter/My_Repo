@@ -149,7 +149,7 @@ describe('SiteGantt', () => {
     expect(screen.queryByTestId('gantt-float-C')).toBeNull();
   });
 
-  it('shows the CPM total and free float of each dated stage (migration 9476)', () => {
+  it('shows the CPM total and free float of each dated stage (migration 9484)', () => {
     const site = { pipeline: [node('A', undefined, '2026-02-10'), node('B', '2026-03-01'), node('C', '2026-03-20')] } as never;
     render(<SiteGantt site={site} today="2026-02-25" />);
     // main's engine chains the dated stages one after the other, so each stage sits on the critical path: both floats are 0 and are exposed for the link types to build on

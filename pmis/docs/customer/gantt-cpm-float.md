@@ -20,5 +20,5 @@ and holidays.
 ## Settings
 
 The analysis settings live in `ui.features` (the `cpm` section, already on main). Stage links store their dependency type and lag
-(`site_stage_links.dep_type`, `lag_days`, migration 9476); links drawn before this change
+(`site_stage_links.dep_type`, `lag_days`, migration 9484); links drawn before this change
 keep the previous behaviour (FS, lag 0).
