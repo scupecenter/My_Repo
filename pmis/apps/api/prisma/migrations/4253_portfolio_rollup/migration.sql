@@ -227,3 +227,21 @@ BEGIN
   GRANT INSERT ON public.audit_log TO pmis_definer;
   GRANT USAGE ON SEQUENCE audit_log_id_seq TO pmis_definer;
 END $$;
+
+-- Data reset coverage (0152): portfolios, their site lists and their weekly status updates are leadership reporting data tied to users, so a reset keeps them (KEEP, next to
+-- me_admin_requests; a portfolio_sites row still goes with its site by the cascade). data_reset_plan() is patched in place (0361 pattern), never redefined, once.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''portfolios''' IN def) = 0 THEN
+    IF position('''me_admin_requests''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: me_admin_requests was not found'; END IF;
+    def := replace(def, '''me_admin_requests''', '''me_admin_requests'', ''portfolios'', ''portfolio_sites'', ''portfolio_status_updates''');
+    EXECUTE def;
+  END IF;
+END $$;
+
+-- The tables are written only through the portfolio_* doors (owner pmis_definer): the app role keeps row-scoped reads and loses direct writes.
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.portfolios, public.portfolio_sites, public.portfolio_status_updates FROM pmis_app;
+
+GRANT SELECT, UPDATE ON public.portfolios, public.portfolio_sites, public.portfolio_status_updates TO pmis_reset_owner;
