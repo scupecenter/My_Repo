@@ -66,16 +66,49 @@ describe('Email-in settings', () => {
     await waitFor(() => expect(screen.getByTestId(`emailin-addr-${made.id}`)).toHaveTextContent(/Off|متوقف/));
   }, 30_000);
 
-  it('the server refuses a bad name, equal columns, a domain-only sender and a missing reason; the door refuses a wrong token', async () => {
+  it('the server refuses a bad name, equal columns, a bare @ sender and a missing reason; the door refuses a wrong token', async () => {
     await signIn('pm');
     const reg = await pickRegister();
     const ok = { register_key: reg.key, local_part: 'valid-name', title_column: reg.title, body_column: reg.body, reason: 'Test address' };
     const post = (b: object) => api.post('/settings/integrations/mail-inbound', { body: b });
     expect(await errCode(post({ ...ok, local_part: 'Bad Name' }))).toBe('422:validation_failed');
     expect(await errCode(post({ ...ok, body_column: reg.title }))).toBe('422:validation_failed');
-    expect(await errCode(post({ ...ok, allowed_senders: ['@example.com'] }))).toBe('422:validation_failed');
+    expect(await errCode(post({ ...ok, allowed_senders: ['@'] }))).toBe('422:validation_failed');
     expect(await errCode(post({ ...ok, reason: 'x' }))).toBe('422:validation_failed');
     await post(ok);
     expect(await errCode(api.post('/mail/inbound/valid-name', { body: { from: 'a@example.com' }, headers: { 'X-Inbound-Token': 'wrong' } }))).toBe('401:unauthorized');
   }, 30_000);
+
+  it('holds mail for review, accepts a whole-domain sender, and a reviewer converts or discards a draft with a note', async () => {
+    await signIn('pm');
+    const reg = await pickRegister();
+    const made = await api.post<{ id: string; token: string }>('/settings/integrations/mail-inbound', {
+      body: { register_key: reg.key, local_part: 'review-test', title_column: reg.title, body_column: reg.body, allowed_senders: ['@site.example.com'], review_drafts: true, require_auth: true, reason: 'Test address' },
+    });
+    const send = (m: object) => api.post('/mail/inbound/review-test', { body: m, headers: { 'X-Inbound-Token': made.token } });
+    expect(((await send({ from: 'a@site.example.com', subject: 'No auth' })) as { status: string }).status).toBe('rejected');
+    expect(((await send({ from: 'a@site.example.com', subject: 'First snag', text: 'Body one', spf: 'pass', dkim: 'pass' })) as { status: string }).status).toBe('draft');
+    expect(((await send({ from: 'b@site.example.com', subject: 'Second snag', text: 'Body two', spf: 'pass', dkim: 'pass' })) as { status: string }).status).toBe('draft');
+    expect(((await send({ from: 'c@other.example.com', subject: 'Other', spf: 'pass', dkim: 'pass' })) as { status: string }).status).toBe('rejected');
+    const u = userEvent.setup();
+    page();
+    const li = await screen.findByTestId(`emailin-addr-${made.id}`);
+    expect(li).toHaveTextContent(/SPF and DKIM required|يلزم SPF/);
+    const rows = await screen.findAllByTestId(/^emailin-open-/);
+    expect(rows).toHaveLength(2);
+    await u.click(screen.getAllByTestId(/^emailin-open-/)[0]!);
+    expect(await screen.findByTestId('emailin-review-body')).toHaveTextContent(/Body (one|two)/);
+    await u.click(screen.getByTestId('emailin-action-converted'));
+    await u.type(screen.getByTestId('emailin-review-reason'), 'Real site issue');
+    await u.click(screen.getByTestId('emailin-review-submit'));
+    await waitFor(() => expect(screen.getAllByTestId(/^emailin-open-/)).toHaveLength(1));
+    await u.click(screen.getAllByTestId(/^emailin-open-/)[0]!);
+    await u.type(await screen.findByTestId('emailin-review-reason'), 'Not for this log');
+    await u.click(screen.getByTestId('emailin-review-submit'));
+    await waitFor(() => expect(screen.queryAllByTestId(/^emailin-open-/)).toHaveLength(0));
+    await u.click(screen.getByTestId('emailin-filter-all'));
+    await waitFor(() => expect(screen.getByTestId('emailin-drafts-table')).toHaveTextContent(/Converted|حُوّلت/));
+    expect(screen.getByTestId('emailin-drafts-table')).toHaveTextContent(/Discarded|استُبعدت/);
+    expect(await errCode(api.post('/settings/integrations/mail-inbound/drafts/d1000000-0000-4000-8000-000000000001/review', { body: { action: 'discarded', note: 'Again' } }))).toBe('409:invalid_transition');
+  }, 40_000);
 });

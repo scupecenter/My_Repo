@@ -1,7 +1,7 @@
 import { Mail } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useMailInbound, useMailInboundMessages, useDeleteMailInbound, useSaveMailInbound, type MailInboundAddress } from '@/api/mailInbound';
+import { useMailInbound, useMailInboundDrafts, useMailInboundMessages, useDeleteMailInbound, useReviewMailInboundDraft, useSaveMailInbound, type MailInboundAddress, type MailInboundDraft } from '@/api/mailInbound';
 import { useRegisterDefs } from '@/api/registers';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
@@ -15,7 +15,8 @@ type Dlg =
   | { t: 'toggle'; addr: MailInboundAddress };
 
 const LOCAL_RE = /^[a-z0-9][a-z0-9._-]{1,62}$/;
-const MAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MAIL_RE = /^([^\s@]+@[^\s@]+\.[^\s@]+|@[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+)$/;
+const DRAFT_FILTERS = ['pending', 'converted', 'discarded'] as const;
 
 /**
  * Settings > Security > Email-in (N-064, contract 0.15.3054). Each address belongs to one register: a mail posted to it by the
@@ -40,6 +41,14 @@ export function MailInboundPage() {
   const [bodyCol, setBodyCol] = useState('');
   const [senders, setSenders] = useState('');
   const [enabled, setEnabled] = useState(true);
+  const [requireAuth, setRequireAuth] = useState(false);
+  const [reviewOn, setReviewOn] = useState(false);
+  const [dStatus, setDStatus] = useState<string | null>('pending');
+  const drafts = useMailInboundDrafts(dStatus);
+  const review = useReviewMailInboundDraft();
+  const [sel, setSel] = useState<MailInboundDraft | null>(null);
+  const [action, setAction] = useState<'converted' | 'discarded'>('discarded');
+  const [recordId, setRecordId] = useState('');
   if (!q.data) return <QueryFallback queries={[q]} testid="emailin-loading" />;
   const lang = i18n.language === 'ar' ? 'ar' : 'en';
   const close = () => setDlg(null);
@@ -54,9 +63,11 @@ export function MailInboundPage() {
     setBodyCol(a?.body_column ?? '');
     setSenders((a?.allowed_senders ?? []).join('\n'));
     setEnabled(a?.enabled ?? true);
+    setRequireAuth(a?.require_auth ?? false);
+    setReviewOn(a?.review_drafts ?? false);
     setDlg({ t: 'edit', addr: a });
   };
-  const bodyOf = (a: MailInboundAddress) => ({ register_key: a.register_key, local_part: a.local_part, title_column: a.title_column, body_column: a.body_column, site_id: a.site_id, allowed_senders: a.allowed_senders });
+  const bodyOf = (a: MailInboundAddress) => ({ register_key: a.register_key, local_part: a.local_part, title_column: a.title_column, body_column: a.body_column, site_id: a.site_id, allowed_senders: a.allowed_senders, require_auth: a.require_auth, review_drafts: a.review_drafts });
   const onSaved = (local_part: string) => (r: { token?: string }) => { if (r.token) setShown({ local: local_part, token: r.token }); else toast(t('settings.audited')); close(); };
   const invalid = !reg || !LOCAL_RE.test(local) || !titleCol || !bodyCol || titleCol === bodyCol || senderList.some((s) => !MAIL_RE.test(s));
   return (
@@ -75,7 +86,7 @@ export function MailInboundPage() {
                 <div className="font-semibold"><span className="mono" dir="ltr">{a.local_part}</span> <span className="text-xs text-mute">({a.register_key})</span></div>
                 <div className="text-xs text-mute">{t('emailin.columns', { title: a.title_column, body: a.body_column })}</div>
                 <div className="text-xs" dir="ltr">{a.allowed_senders.length === 0 ? t('emailin.any_sender') : a.allowed_senders.join(', ')}</div>
-                <div className="text-xs">{a.enabled ? t('emailin.on') : t('emailin.off')}</div>
+                <div className="text-xs">{a.enabled ? t('emailin.on') : t('emailin.off')}{a.require_auth ? ` · ${t('emailin.flag_auth')}` : ''}{a.review_drafts ? ` · ${t('emailin.flag_review')}` : ''}</div>
                 <div className="mt-1 flex flex-wrap gap-2">
                   <button className="btn" data-testid={`emailin-edit-${a.id}`} onClick={() => open(a)}>{t('emailin.edit')}</button>
                   <button className="btn" data-testid={`emailin-toggle-${a.id}`} onClick={() => setDlg({ t: 'toggle', addr: a })}>{a.enabled ? t('emailin.turn_off') : t('emailin.turn_on')}</button>
@@ -100,6 +111,7 @@ export function MailInboundPage() {
                     <th className="px-2 py-1 text-start font-semibold">{t('emailin.col_when')}</th>
                     <th className="px-2 py-1 text-start font-semibold">{t('emailin.col_from')}</th>
                     <th className="px-2 py-1 text-start font-semibold">{t('emailin.col_subject')}</th>
+                    <th className="px-2 py-1 text-start font-semibold">{t('emailin.col_auth')}</th>
                     <th className="px-2 py-1 text-start font-semibold">{t('emailin.col_status')}</th>
                   </tr></thead>
                   <tbody>
@@ -108,6 +120,7 @@ export function MailInboundPage() {
                         <td className="px-2 py-1" dir="ltr">{fmtDateTime(m.created_at, lang)}</td>
                         <td className="px-2 py-1" dir="ltr">{m.from_address}</td>
                         <td className="px-2 py-1">{m.subject || t('emailin.no_subject')}</td>
+                        <td className="px-2 py-1 text-mute" dir="ltr">SPF {m.spf ?? '-'} · DKIM {m.dkim ?? '-'}</td>
                         <td className="px-2 py-1">{t(`emailin.status_${m.status}`)}{m.error ? ` (${m.error})` : ''}</td>
                       </tr>
                     ))}
@@ -116,6 +129,70 @@ export function MailInboundPage() {
               </div>
             ))}
         </div>
+      )}
+      <div className="space-y-2 border-t border-line pt-4" data-testid="emailin-drafts">
+        <div className="flex flex-wrap items-center gap-2">
+          <h3 className="font-semibold">{t('emailin.drafts')}</h3>
+          {DRAFT_FILTERS.map((k) => (
+            <button key={k} className={`btn ${dStatus === k ? 'btn-accent' : ''}`} data-testid={`emailin-filter-${k}`} onClick={() => setDStatus(k)}>{t(`emailin.draft_${k}`)}</button>
+          ))}
+          <button className={`btn ${dStatus === null ? 'btn-accent' : ''}`} data-testid="emailin-filter-all" onClick={() => setDStatus(null)}>{t('emailin.all')}</button>
+        </div>
+        {!drafts.data && <QueryFallback queries={[drafts]} testid="emailin-drafts-loading" />}
+        {drafts.data && (drafts.data.length === 0
+          ? <p className="text-sm text-mute" data-testid="emailin-drafts-empty">{t('emailin.drafts_empty')}</p>
+          : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm" data-testid="emailin-drafts-table">
+                <thead><tr className="border-b border-line text-xs text-mute">
+                  <th className="px-2 py-1 text-start font-semibold">{t('emailin.col_when')}</th>
+                  <th className="px-2 py-1 text-start font-semibold">{t('emailin.col_address')}</th>
+                  <th className="px-2 py-1 text-start font-semibold">{t('emailin.col_from')}</th>
+                  <th className="px-2 py-1 text-start font-semibold">{t('emailin.col_subject')}</th>
+                  <th className="px-2 py-1 text-start font-semibold">{t('emailin.col_auth')}</th>
+                  <th className="px-2 py-1 text-start font-semibold">{t('emailin.col_status')}</th>
+                </tr></thead>
+                <tbody>
+                  {drafts.data.map((d) => (
+                    <tr key={d.id} className="border-b border-line" data-testid={`emailin-draft-${d.id}`}>
+                      <td className="px-2 py-1" dir="ltr">{fmtDateTime(d.created_at, lang)}</td>
+                      <td className="px-2 py-1" dir="ltr">{d.local_part}</td>
+                      <td className="px-2 py-1" dir="ltr">{d.from_address}</td>
+                      <td className="px-2 py-1">
+                        {d.status === 'pending'
+                          ? <button className="hover:underline" data-testid={`emailin-open-${d.id}`} onClick={() => { setSel(d); setAction('discarded'); setRecordId(''); }}>{d.subject || t('emailin.no_subject')}</button>
+                          : <span>{d.subject || t('emailin.no_subject')}</span>}
+                      </td>
+                      <td className="px-2 py-1 text-mute" dir="ltr">SPF {d.spf ?? '-'} · DKIM {d.dkim ?? '-'}</td>
+                      <td className="px-2 py-1">{t(`emailin.draft_${d.status}`)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ))}
+        <p className="text-xs text-mute" data-testid="emailin-review-note">{t('emailin.review_note')}</p>
+      </div>
+      {sel && (
+        <FormDialog open onClose={() => setSel(null)} testid="emailin-review" title={t('emailin.review_title')} busy={review.isPending} error={review.isError ? errText(review.error, t) : null}
+          submitLabel={t('emailin.review_submit')}
+          onSubmit={(note) => review.mutate({ id: sel.id, action, note, record_id: action === 'converted' && recordId.trim() !== '' ? recordId.trim() : null }, { onSuccess: () => { toast(t('settings.audited')); setSel(null); setRecordId(''); } })}>
+          <div className="space-y-2 text-sm">
+            <p data-testid="emailin-review-from"><span className="font-semibold">{t('emailin.col_from')}: </span><span dir="ltr">{sel.from_address}</span></p>
+            <p data-testid="emailin-review-subject"><span className="font-semibold">{t('emailin.col_subject')}: </span>{sel.subject || t('emailin.no_subject')}</p>
+            <pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded border border-line p-2 text-xs" data-testid="emailin-review-body">{sel.body}</pre>
+            <div className="flex gap-3">
+              <label className="flex items-center gap-1"><input type="radio" name="emailin-action" data-testid="emailin-action-discarded" checked={action === 'discarded'} onChange={() => setAction('discarded')} />{t('emailin.action_discard')}</label>
+              <label className="flex items-center gap-1"><input type="radio" name="emailin-action" data-testid="emailin-action-converted" checked={action === 'converted'} onChange={() => setAction('converted')} />{t('emailin.action_convert')}</label>
+            </div>
+            {action === 'converted' && (
+              <label className="block">{t('emailin.record_id')}
+                <input className="input mt-1 w-full" data-testid="emailin-record-id" dir="ltr" value={recordId} onChange={(e) => setRecordId(e.target.value)} />
+                <span className="block text-xs text-mute">{t('emailin.record_id_hint')}</span>
+              </label>
+            )}
+          </div>
+        </FormDialog>
       )}
       {shown && (
         <FormDialog open onClose={() => setShown(null)} testid="emailin-token-dialog" title={t('emailin.token_title')} withReason={false} submitLabel={t('emailin.token_done')} onSubmit={() => setShown(null)}>
@@ -128,7 +205,7 @@ export function MailInboundPage() {
       {dlg?.t === 'edit' && (
         <FormDialog open onClose={close} testid="emailin-dialog" title={dlg.addr ? t('emailin.edit') : t('emailin.add')} busy={save.isPending} disabled={invalid}
           error={save.isError ? errText(save.error, t) : null}
-          onSubmit={(reason) => save.mutate({ id: dlg.addr?.id, body: { register_key: reg, local_part: local, title_column: titleCol, body_column: bodyCol, allowed_senders: senderList, enabled, reason } }, { onSuccess: onSaved(local) })}>
+          onSubmit={(reason) => save.mutate({ id: dlg.addr?.id, body: { register_key: reg, local_part: local, title_column: titleCol, body_column: bodyCol, allowed_senders: senderList, enabled, require_auth: requireAuth, review_drafts: reviewOn, reason } }, { onSuccess: onSaved(local) })}>
           <div className="space-y-2">
             <label className="block text-sm">{t('emailin.register')}
               <select className="input mt-1 w-full" data-testid="emailin-register" value={reg} onChange={(e) => { setReg(e.target.value); setTitleCol(''); setBodyCol(''); }}>
@@ -158,6 +235,14 @@ export function MailInboundPage() {
             </label>
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" data-testid="emailin-enabled" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />{t('emailin.enabled')}
+            </label>
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" className="mt-1" data-testid="emailin-authresults" checked={requireAuth} onChange={(e) => setRequireAuth(e.target.checked)} />
+              <span><span className="font-semibold">{t('emailin.authresults')}</span><span className="block text-xs text-mute">{t('emailin.authresults_note')}</span></span>
+            </label>
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" className="mt-1" data-testid="emailin-review-on" checked={reviewOn} onChange={(e) => setReviewOn(e.target.checked)} />
+              <span><span className="font-semibold">{t('emailin.review_on')}</span><span className="block text-xs text-mute">{t('emailin.review_on_note')}</span></span>
             </label>
           </div>
         </FormDialog>
