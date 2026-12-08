@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } f
 import { SyslogService } from '../auth/syslog.service';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
+import { applyContext, jobContext } from '../logs/context';
 import { JobRunsService } from '../logs/job-runs.service';
 import { DashboardExtrasService } from '../dashboard/dashboard-extras.service';
 import { jobHour, onJobHoursChange } from '../schedules/job-hours';
@@ -370,7 +371,29 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
   /** 4234 (G-C10): the due PM schedules that opted into automatic creation: one entry draft each, as the named user, through the register's own create path. A failure is logged and leaves the other steps alone. */
   private async pmSchedules(): Promise<number> {
     if (!(await this.jobEnabled('pm_schedules'))) return 0;
-    const n = await this.runs.run('pm_schedules', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT pm_schedules_auto_create() AS n`)[0]?.n ?? 0));
+    // 4234: the job lists the due schedules; each one then runs in its own transaction whose signed job context names the schedule's creator.
+    const n = await this.runs.run('pm_schedules', async (tx) => {
+      const due = (await tx.$queryRaw<{ r: { id: string; by: string }[] | null }[]>`SELECT pm_schedules_auto_due() AS r`)[0]?.r ?? [];
+      let created = 0;
+      for (const s of due) {
+        const ctx = { ...jobContext('pm_schedules'), userId: s.by };
+        try {
+          await this.db.client.$transaction(async (t) => {
+            await applyContext(t, ctx);
+            created += Number((await t.$queryRaw<{ n: number }[]>`SELECT pm_schedule_auto_create_one(${s.id}::text) AS n`)[0]?.n ?? 0);
+          });
+        } catch (e) {
+          const msg = e instanceof Error ? (e.message.split('\n')[0] ?? 'failed') : 'failed';
+          await this.db.client
+            .$transaction(async (t) => {
+              await applyContext(t, ctx);
+              await t.$queryRaw`SELECT pm_schedule_auto_failed(${s.id}::text, ${msg}::text)`;
+            })
+            .catch(() => undefined);
+        }
+      }
+      return created;
+    });
     if (n === null) {
       this.log.warn('pm schedules failed');
       await this.syslog.write('error', 'pm schedules failed', {});

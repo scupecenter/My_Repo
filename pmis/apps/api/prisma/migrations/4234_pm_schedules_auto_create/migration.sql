@@ -9,8 +9,8 @@
 --   Design (opt-in per schedule, never on by default):
 --   - A schedule gains auto_create (boolean, default false) and auto_create_by (the user the timer creates the draft as, required when
 --     auto_create is true, an active user). Both are validated by the writer, like every other schedule field.
---   - The daily job calls pm_schedules_auto_create() (one job step, like link_triggers_run()). For each due schedule with auto_create on,
---     the function sets the session actor to auto_create_by (app.user_id + app.region_ids, exactly as the API does once per transaction)
+--   - The daily job calls pm_schedules_auto_due() and, per schedule, pm_schedule_auto_create_one() (one job step, like link_triggers_run()). For each due schedule with auto_create on,
+--     the API runs one transaction per schedule whose signed job context (via = job, job_name = pm_schedules) names auto_create_by as the actor
 --     and creates the draft through reg_save_record, the register's own create path. The register's rights, region rules, entry-holder rule
 --     (Q56) and field rules apply unchanged; the draft starts in entry and goes through the normal review and approval. The timer never
 --     approves anything, and pm_schedule_mark_generated moves the next due date on (one draft per due date, never a backlog), exactly as
@@ -71,64 +71,73 @@ $b$;
 END $$;
 
 -- 2. The timer step: one entry draft per due automatic schedule, as the named user, through the register's own create path.
-CREATE OR REPLACE FUNCTION pm_schedules_auto_create() RETURNS integer
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE
-  cur jsonb; today date := public.cal_today(); s jsonb; created int := 0; failed int := 0;
-  prev_user text; prev_regions text; rid uuid; emsg text;
+-- The job (named pm_schedules) lists the due automatic schedules; the API then opens one transaction per schedule whose signed job context names the
+-- schedule's creator as the actor, and calls pm_schedule_auto_create_one in it. The database never switches the actor itself.
+CREATE OR REPLACE FUNCTION pm_schedules_auto_due() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
-  PERFORM 1 FROM public.settings WHERE key = 'pm.schedules' FOR UPDATE;
-  cur := public.pm_schedules_json();
-  prev_user := current_setting('app.user_id', true);
-  prev_regions := current_setting('app.region_ids', true);
-  FOR s IN SELECT x FROM jsonb_array_elements(cur -> 'schedules') x
-    WHERE coalesce(x ->> 'active', 'true') <> 'false'
-      AND (x ->> 'auto_create') = 'true'
-      AND (x ->> 'next_due')::date <= today LOOP
-    BEGIN
-      -- the creator must still be a live person: a deactivated, deleted or break-glass user creates nothing (the failure is audited below)
-      IF NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id::text = s ->> 'auto_create_by' AND u.status = 'active' AND u.deleted_at IS NULL AND NOT u.is_break_glass) THEN
-        RAISE EXCEPTION 'the creator of the schedule is not an active user';
-      END IF;
-      -- the actor of the run is the schedule's named creator (the API sets the same two GUCs once per transaction, 003:24)
-      PERFORM set_config('app.user_id', s ->> 'auto_create_by', true);
-      PERFORM set_config('app.region_ids', public.app_resolve_region_ids((s ->> 'auto_create_by')::uuid), true);
-      rid := public.reg_save_record(s ->> 'register_key', NULL::uuid, NULL::int,
-        CASE WHEN coalesce(s ->> 'site_id', '') <> '' THEN (s ->> 'site_id')::uuid ELSE NULL::uuid END,
-        CASE WHEN coalesce(s ->> 'record_type', '') <> '' THEN s ->> 'record_type' ELSE NULL::text END,
-        coalesce(s -> 'data', '{}'::jsonb), NULL::jsonb, NULL::uuid, false);
-      PERFORM public.pm_schedule_mark_generated(s ->> 'id', rid);
-      PERFORM public.log_audit_write('pm_schedule_auto_created', 'register_record', rid::text, '{}'::jsonb,
-        jsonb_build_object('schedule', s ->> 'id', 'register', s ->> 'register_key', 'record', rid, 'created_by', s ->> 'auto_create_by'), 'automatic draft created');
-      created := created + 1;
-    EXCEPTION WHEN others THEN
-      -- one schedule's failure (lost right, duplicate one-per-site record, invalid data) never stops the run
-      failed := failed + 1;
-      GET STACKED DIAGNOSTICS emsg = MESSAGE_TEXT;
-      PERFORM public.log_audit_write('pm_schedule_auto_failed', 'setting', 'pm.schedules', '{}'::jsonb,
-        jsonb_build_object('schedule', s ->> 'id', 'register', s ->> 'register_key', 'error', left(emsg, 500)),
-        'automatic draft failed');
-    END;
-  END LOOP;
-  PERFORM set_config('app.user_id', coalesce(prev_user, ''), true);
-  PERFORM set_config('app.region_ids', coalesce(prev_regions, ''), true);
-  IF created + failed > 0 THEN
-    PERFORM public.log_audit_write('pm_schedules_auto_create', 'setting', 'pm.schedules', '{}'::jsonb,
-      jsonb_build_object('created', created, 'failed', failed, 'today', today), 'daily job');
+  -- grant-gate: only the signed pm_schedules job context (app_begin; pmis_app cannot forge it).
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'pm_schedules' THEN
+    RAISE EXCEPTION 'pm_schedules_auto_due: the pm_schedules job only' USING ERRCODE = 'insufficient_privilege';
   END IF;
-  RETURN created;
+  RETURN coalesce((SELECT jsonb_agg(jsonb_build_object('id', x ->> 'id', 'by', x ->> 'auto_create_by') ORDER BY x ->> 'id')
+    FROM jsonb_array_elements(public.pm_schedules_json() -> 'schedules') x
+    WHERE (coalesce(x ->> 'active', 'true') <> 'false' AND (x ->> 'auto_create') = 'true' AND (x ->> 'next_due')::date <= public.cal_today()) AND coalesce(x ->> 'auto_create_by', '') <> ''), '[]'::jsonb);
+END $$;
+
+-- One entry draft for one due schedule, as the named user (the context user), through the register's own create path.
+CREATE OR REPLACE FUNCTION pm_schedule_auto_create_one(p_id text) RETURNS integer
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE s jsonb; rid uuid; me uuid := public.app_actor();
+BEGIN
+  -- grant-gate: the signed pm_schedules job context with the schedule's creator as the signed user; nothing else.
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'pm_schedules' OR me IS NULL THEN
+    RAISE EXCEPTION 'pm_schedule_auto_create_one: the pm_schedules job with a signed user only' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  PERFORM 1 FROM public.settings WHERE key = 'pm.schedules' FOR UPDATE;
+  SELECT x INTO s FROM jsonb_array_elements(public.pm_schedules_json() -> 'schedules') x WHERE x ->> 'id' = p_id AND (coalesce(x ->> 'active', 'true') <> 'false' AND (x ->> 'auto_create') = 'true' AND (x ->> 'next_due')::date <= public.cal_today()) LIMIT 1;
+  IF s IS NULL THEN RETURN 0; END IF;
+  IF (s ->> 'auto_create_by') IS DISTINCT FROM me::text THEN
+    RAISE EXCEPTION 'pm_schedule_auto_create_one: the context user is not the creator of the schedule' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  -- the creator must still be a live person: a deleted or break-glass user creates nothing (the API audits the failure)
+  IF NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = me AND u.status = 'active' AND u.deleted_at IS NULL AND NOT u.is_break_glass) THEN
+    RAISE EXCEPTION 'the creator of the schedule is not an active user';
+  END IF;
+  rid := public.reg_save_record(s ->> 'register_key', NULL::uuid, NULL::int,
+    CASE WHEN coalesce(s ->> 'site_id', '') <> '' THEN (s ->> 'site_id')::uuid ELSE NULL::uuid END,
+    CASE WHEN coalesce(s ->> 'record_type', '') <> '' THEN s ->> 'record_type' ELSE NULL::text END,
+    coalesce(s -> 'data', '{}'::jsonb), NULL::jsonb, NULL::uuid, false);
+  PERFORM public.pm_schedule_mark_generated(s ->> 'id', rid);
+  PERFORM public.log_audit_write('pm_schedule_auto_created', 'register_record', rid::text, '{}'::jsonb,
+    jsonb_build_object('schedule', s ->> 'id', 'register', s ->> 'register_key', 'record', rid, 'created_by', s ->> 'auto_create_by'), 'automatic draft created');
+  RETURN 1;
+END $$;
+
+-- One schedule's failure (lost right, duplicate one-per-site record, invalid data) never stops the run: the API records it here, in its own transaction.
+CREATE OR REPLACE FUNCTION pm_schedule_auto_failed(p_id text, p_error text) RETURNS void
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  -- grant-gate: the signed pm_schedules job context with a signed user; nothing else.
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'pm_schedules' OR public.app_actor() IS NULL THEN
+    RAISE EXCEPTION 'pm_schedule_auto_failed: the pm_schedules job with a signed user only' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  PERFORM public.log_audit_write('pm_schedule_auto_failed', 'setting', 'pm.schedules', '{}'::jsonb,
+    jsonb_build_object('schedule', left(coalesce(p_id, ''), 80), 'error', left(coalesce(p_error, ''), 500)), 'automatic draft failed');
 END $$;
 
 -- 3. Owners and rights (the job runs as pmis_app; nothing else changes).
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['pm_schedules_auto_create()', 'admin_save_pm_schedules(jsonb,text,integer)'] LOOP
+  FOREACH f IN ARRAY ARRAY['pm_schedules_auto_due()', 'pm_schedule_auto_create_one(text)', 'pm_schedule_auto_failed(text,text)', 'admin_save_pm_schedules(jsonb,text,integer)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    EXECUTE 'GRANT EXECUTE ON FUNCTION pm_schedules_auto_create() TO pmis_app';
+    EXECUTE 'GRANT EXECUTE ON FUNCTION pm_schedules_auto_due() TO pmis_app';
+    EXECUTE 'GRANT EXECUTE ON FUNCTION pm_schedule_auto_create_one(text) TO pmis_app';
+    EXECUTE 'GRANT EXECUTE ON FUNCTION pm_schedule_auto_failed(text, text) TO pmis_app';
     EXECUTE 'GRANT EXECUTE ON FUNCTION admin_save_pm_schedules(jsonb,text,integer) TO pmis_app';
   END IF;
 END $$;

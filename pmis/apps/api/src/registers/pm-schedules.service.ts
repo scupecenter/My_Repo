@@ -32,7 +32,7 @@ interface PmJson {
  * draft is saved through the register's own create path as that person (RegistersService.create: the register's rights, region rules and field rules
  * apply unchanged; the record starts in entry and goes through the normal review and approval). Since 4234 (G-C10) a schedule may also opt into
  * automatic creation (auto_create): the daily job then creates the due draft as the schedule's named user (auto_create_by), through the same
- * create path (pm_schedules_auto_create); the manual press is unchanged. The list shows a caller only the schedules of registers the caller may
+ * create path (pm_schedule_auto_create_one); the manual press is unchanged. The list shows a caller only the schedules of registers the caller may
  * view. The write of the schedules needs admin.settings edit for all regions (admin_save_pm_schedules).
  */
 @Injectable()

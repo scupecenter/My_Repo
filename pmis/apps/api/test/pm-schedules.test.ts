@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Client as PgClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { makeUser, startApp, superDb } from "./helpers";
+import { beginAs, makeUser, startApp, superDb } from "./helpers";
 import { GECOL, team, type Team } from "./reg-helpers";
 import { plainAdmin } from "./wf-helpers";
 
@@ -13,6 +13,26 @@ import { plainAdmin } from "./wf-helpers";
  */
 let app: NestExpressApplication;
 let db: PgClient;
+
+/** The job step as the API runs it (4234): the due list in the job context, then one committed transaction per schedule with the creator as the signed user. */
+async function runAuto(): Promise<number> {
+  const asJob = async <T>(userId: string | null, sql: string, args: unknown[] = []): Promise<T> => {
+    await db.query("BEGIN");
+    try {
+      await beginAs(db, userId, { via: "job", jobName: "pm_schedules" });
+      const r = await db.query(sql, args);
+      await db.query("COMMIT");
+      return r.rows[0]?.r as T;
+    } catch (e) {
+      await db.query("ROLLBACK");
+      throw e;
+    }
+  };
+  const due = (await asJob<{ id: string; by: string }[] | null>(null, "SELECT pm_schedules_auto_due() AS r")) ?? [];
+  let created = 0;
+  for (const d of due) created += Number(await asJob<number>(d.by, "SELECT pm_schedule_auto_create_one($1::text) AS r", [d.id]));
+  return created;
+}
 
 beforeAll(async () => {
   app = await startApp();
@@ -137,8 +157,10 @@ describe("pm schedules (contract 0.15.161)", () => {
     const etag2 = ok.headers.etag as string;
 
     // the timer creates one entry draft as the named user and moves the next due date on; a second run creates nothing
-    const run1 = await db.query("SELECT pm_schedules_auto_create() AS n");
-    expect(run1.rows[0]?.n).toBe(1);
+    const run1 = await runAuto();
+    expect(run1).toBe(1);
+    await expect(db.query("SELECT pm_schedules_auto_due()")).rejects.toThrow(/pm_schedules job only/);
+    await expect(db.query("SELECT pm_schedule_auto_create_one('x')")).rejects.toThrow(/pm_schedules job with a signed user only/);
     const rec = await db.query(
       "SELECT id::text AS id, state::text AS state, created_by FROM register_records WHERE register_key = 'gecol' AND created_by = $1 ORDER BY created_at DESC LIMIT 1",
       [g.entry.user.id],
@@ -150,14 +172,14 @@ describe("pm schedules (contract 0.15.161)", () => {
     const s = (after.body.schedules as { id: string; next_due: string; last_record_id?: string }[]).find((x) => x.id === "gecol-auto");
     expect(s?.last_record_id).toBe(rec.rows[0]?.id);
     expect((s?.next_due as string) > today).toBe(true);
-    expect((await db.query("SELECT pm_schedules_auto_create() AS n")).rows[0]?.n).toBe(0);
-    const runAudit = await db.query("SELECT count(*)::int AS n FROM audit_log WHERE action = 'pm_schedules_auto_create'");
+    expect(await runAuto()).toBe(0);
+    const runAudit = await db.query("SELECT count(*)::int AS n FROM audit_log WHERE action = 'pm_schedule_auto_created'");
     expect(runAudit.rows[0]?.n).toBeGreaterThan(0);
 
     // a manual-only schedule due today is left alone by the timer (and keeps its manual press)
     const manual = await put([auto(), { ...auto(), id: "gecol-manual", name_en: "GECOL manual check", auto_create: false, auto_create_by: null }], etag2);
     expect(manual.status).toBe(200);
-    expect((await db.query("SELECT pm_schedules_auto_create() AS n")).rows[0]?.n).toBe(0);
+    expect(await runAuto()).toBe(0);
     const gen = await g.entry.api.call("post", "/pm-schedules/gecol-manual/generate");
     expect(gen.status).toBe(201);
   });
