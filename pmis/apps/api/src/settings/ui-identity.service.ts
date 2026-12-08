@@ -11,9 +11,10 @@ import { problems } from '../common/problem';
 import { DbService } from '../db/db.service';
 import { fileLimit, FILE_LIMIT_RANGES } from '../file-limits/file-limits';
 import { uiPrefsSchema, UiPrefs } from './ui-prefs';
+import { sniff } from '../documents/sniff';
 
 /** The UI designs (owner decision 2026-11-19, migration 0130). `current` is today's look and the default. */
-export const UI_BRANDS = ['current', 'aljeel', 'executive', 'field', 'obsidian', 'sahara'] as const;
+export const UI_BRANDS = ['current', 'sham', 'executive', 'field', 'obsidian', 'sahara'] as const;
 export type UiBrand = (typeof UI_BRANDS)[number];
 
 const putBody = z.object({
@@ -60,6 +61,38 @@ const PUBLIC_WINDOW_MS = 60_000;
 
 /** The hard multipart ceiling of the logo upload route: the top of the branding_image_max_kb range plus the form overhead. The effective cap is the setting. */
 export const UI_LOGO_MAX_BYTES = FILE_LIMIT_RANGES.branding_image_max_kb[1] * 1024;
+
+/** 0920: the product name of the browser tab and the app manifest (setting ui.product_name). Public read: an organization label only. */
+export interface UiProductNameDto { name: string; is_default: boolean; version: number }
+const productNameBody = z.object({
+  name: z.string().trim().min(2).max(60),
+  reason: z.string().trim().min(3).max(1000),
+}).strict();
+
+/** The short name of the installed app: the name itself when it fits 12 characters, else the initials of its words (at most 6), else its first 12 characters. */
+export function manifestShortName(name: string): string {
+  if (name.length <= 12) return name;
+  const initials = name.split(/\s+/).filter(Boolean).map((w) => Array.from(w)[0]!.toUpperCase()).join('');
+  return initials.length >= 2 && initials.length <= 6 ? initials : name.slice(0, 12).trim();
+}
+
+/** 0920: the web app manifest with the product name from Settings > Identity; the rest is the fixed field-mode manifest of the web app. */
+export function manifestOf(name: string): Record<string, unknown> {
+  return {
+    name,
+    short_name: manifestShortName(name),
+    description: 'Field mode: read your tasks, take snag photos and submit the fix, even without a connection.',
+    start_url: '/field',
+    scope: '/',
+    display: 'standalone',
+    background_color: '#ffffff',
+    theme_color: '#12545c',
+    icons: [
+      { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+    ],
+  };
+}
 
 export interface UiIdentityDto {
   default_brand: UiBrand;
@@ -117,6 +150,11 @@ export class UiIdentityService {
     if (!file || !file.buffer?.length) throw problems.validation([{ path: '/file', code: 'required', message: 'Choose an image file.' }]);
     const maxKb = fileLimit('branding_image_max_kb');
     if (file.buffer.length > maxKb * 1024) throw problems.validation([{ path: '/file', code: 'invalid', message: `The image must be ${maxKb} KiB at most.` }]);
+    if (file.buffer.length > UI_LOGO_MAX_BYTES) throw problems.validation([{ path: '/file', code: 'file_too_large', message: 'The logo image is too large.' }]);
+    // The client-sent MIME type is never trusted: the stored type is decided from the bytes (an SVG with
+    // scripts, including entity-encoded ones, is refused by the same check documents use).
+    const sniffed = sniff(file.buffer);
+    if (!sniffed.ok || !['png', 'jpg', 'svg', 'webp'].includes(sniffed.ext)) throw problems.validation([{ path: '/file', code: 'format_not_allowed', message: 'Choose a PNG, JPEG, SVG or WebP image.' }]);
     const r = z.string().trim().min(3).max(1000).safeParse(reason);
     if (!r.success) throw problems.validation([{ path: '/reason', code: 'invalid', message: 'A reason of 3+ characters is required.' }]);
     await this.access.requireAdmin('settings', 'edit');
@@ -124,7 +162,7 @@ export class UiIdentityService {
     const first = (ifMatch === undefined || ifMatch.trim() === '') && !(await this.get()).logo;
     const etag = first ? null : parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
-    return this.asset(Prisma.sql`SELECT admin_put_ui_asset('logo', ${file.mimetype}::text, ${file.buffer}::bytea, ${r.data}::text, ${etag}::int) AS r`);
+    return this.asset(Prisma.sql`SELECT admin_put_ui_asset('logo', ${sniffed.mime}::text, ${file.buffer}::bytea, ${r.data}::text, ${etag}::int) AS r`);
   }
 
   /** PATCH /settings/identity/logo (0243): show or hide the logo (hide never delete). */
@@ -143,6 +181,23 @@ export class UiIdentityService {
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
     return this.asset(Prisma.sql`SELECT admin_set_ui_asset_display('logo', ${b.show_on_login}::boolean, ${b.use_as_favicon}::boolean, ${b.reason}::text, ${etag}::int) AS r`);
+  }
+
+  /** GET /ui/public/product-name (no session, 0920): the product name for the sign-in tab title and the manifest. */
+  async publicProductName(ip: string | null): Promise<UiProductNameDto> {
+    await this.hitPublic(ip);
+    const rows = await this.db.tx.$queryRaw<{ r: UiProductNameDto }[]>(Prisma.sql`SELECT ui_product_name_public() AS r`);
+    return rows[0]!.r;
+  }
+
+  /** PUT /settings/identity/product-name (0920): change the product name; System Admin or an all-regions delegate of settings edit, a reason, a step-up and If-Match. */
+  async setProductName(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<UiProductNameDto> {
+    const b = parse(productNameBody, raw);
+    await this.access.requireAdmin('settings', 'edit');
+    const etag = parseIfMatch(ifMatch);
+    await this.stepUp.require(auth);
+    const rows = await this.db.tx.$queryRaw<{ r: UiProductNameDto }[]>(Prisma.sql`SELECT admin_set_ui_product_name(${b.name}::text, ${b.reason}::text, ${etag}::int) AS r`);
+    return rows[0]!.r;
   }
 
   private async hitPublic(ip: string | null): Promise<void> {

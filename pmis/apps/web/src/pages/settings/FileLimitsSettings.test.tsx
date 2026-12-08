@@ -23,6 +23,7 @@ describe('Files and exports limits (Settings > Data)', () => {
     expect(screen.getByTestId('file-limits-finance_scan_max_rows')).toHaveValue(200);
     expect(screen.getByTestId('file-limits-branding_image_max_kb')).toHaveValue(256);
     expect(screen.getByTestId('file-limits-env-PMIS_IMPORT_MAX_BYTES')).toHaveTextContent('5,242,880');
+    expect(screen.getByTestId('file-limits-env-SHAM_IMPORT_MAX_BYTES')).toHaveTextContent('5,242,880');
     expect(screen.getByTestId('file-limits-save')).toBeDisabled();
     await u.clear(f);
     await u.type(f, '300');
