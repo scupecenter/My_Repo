@@ -4,7 +4,7 @@ import { login } from './helpers';
 // 0.15.245 (item 16): the pinned views card on the dashboard, EN/light and AR/dark (RTL).
 for (const c of [{ locale: 'en', theme: 'light', suffix: 'en' }, { locale: 'ar', theme: 'dark', suffix: 'ar' }] as const) {
   test(`pinned views card (${c.suffix})`, async ({ page }) => {
-    await page.addInitScript(([l, t]) => { localStorage.setItem('pmis.locale', l); localStorage.setItem('pmis.theme', t); }, [c.locale, c.theme]);
+    await page.addInitScript(([l, t]) => { localStorage.setItem('sham.locale', l); localStorage.setItem('sham.theme', t); }, [c.locale, c.theme]);
     await login(page, 'pm');
     await expect(page.getByTestId('nav-dashboard')).toBeVisible();
     // Create the view through the mock API (in-browser fetch is intercepted by MSW); a full page load would reset the mock state,
