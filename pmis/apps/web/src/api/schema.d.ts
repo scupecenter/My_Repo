@@ -5197,7 +5197,7 @@ export interface paths {
         };
         /**
          * Who may merge duplicate sites (imports.merge)
-         * @description 0.15.935. Every signed-in user may read it. `templates_owner` (default true): a holder of `templates` edit may merge besides the System Admin. `can_merge` tells whether the caller may merge now.
+         * @description 0.15.935. Every signed-in user may read it. `templates_owner` (default false): a holder of `templates` edit for all regions may merge besides the System Admin. `can_merge` tells whether the caller may merge now.
          */
         get: operations["getImportsMerge"];
         /**

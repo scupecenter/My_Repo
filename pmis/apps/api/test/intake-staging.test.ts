@@ -121,6 +121,7 @@ describe('data intake review queue', () => {
       const cur = await admin.api.call('get', '/settings/imports/merge');
       return admin.api.call('put', '/settings/imports/merge', { templates_owner: on, reason: 'test the merge door' }, { 'If-Match': `"${cur.body.version}"` });
     };
+    expect((await owner.api.call('get', '/settings/imports/merge')).body).toMatchObject({ templates_owner: false, default: false, can_merge: false });
     expect((await set(true)).status).toBe(200);
     expect((await owner.api.call('get', '/settings/imports/merge')).body).toMatchObject({ templates_owner: true, can_merge: true, can_edit: false });
     expect((await viewer.api.call('get', '/settings/imports/merge')).body.can_merge).toBe(false);
@@ -139,6 +140,6 @@ describe('data intake review queue', () => {
     expect((await viewer.api.call('post', '/settings/site-merge', { keep: two.keep.id, duplicate: two.dup.id, reason: 'not allowed' })).status).toBe(403);
     expect((await admin.api.call('post', '/settings/site-merge', { keep: two.keep.id, duplicate: two.dup.id, reason: 'the admin always may' })).status).toBe(200);
     expect((await owner.api.call('put', '/settings/imports/merge', { templates_owner: true, reason: 'not an admin' }, { 'If-Match': '"1"' })).status).toBe(403);
-    await set(true);
+    await set(false);
   });
 });

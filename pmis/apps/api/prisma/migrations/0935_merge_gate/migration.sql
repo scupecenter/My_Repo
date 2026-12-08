@@ -3,7 +3,7 @@
 -- The merge itself is the one of 0823 and stays as it is: nothing is deleted, the duplicate is hidden and points at the site that stays, a reason is required and the audit
 -- row holds the counts. What this adds is the door. Before, only a System Admin (or a delegate of admin.settings for all regions) could call it. Now merge_allowed() is true
 -- for that same person (always, not configurable) or for a holder of templates edit (app_can('templates', 'edit'), the right of the aliases and the review queue) while the setting
--- imports.merge.templates_owner is on (default on). The setting is changed in Settings > Imports by System Admin (settings edit for all regions, a reason, If-Match, audited).
+-- imports.merge.templates_owner is on (default off; the right must not be limited to regions). The setting is changed in Settings > Imports by System Admin (settings edit for all regions, a reason, If-Match, audited).
 -- No new permission key; the rights are only read. There is no automatic merge: every merge is one call with two chosen sites and a reason.
 -- admin_merge_sites is patched in place, once, and raises when its gate line is gone. The preview (site_merge_preview) stays read only.
 -- Only sites have a merge step. Contractors and people have none: a person is an account, and a contractor is referenced by many registers, so a merge there needs its own decision.
@@ -11,7 +11,7 @@
 GRANT SELECT, INSERT, UPDATE ON settings TO pmis_definer;
 
 INSERT INTO settings (key, value, description, updated_at)
-VALUES ('imports.merge', '{"templates_owner": true}'::jsonb, 'DI-5 (0935): whether a holder of templates edit may merge duplicate sites, besides the System Admin. Changed only through admin_set_imports_merge.', now())
+VALUES ('imports.merge', '{"templates_owner": false}'::jsonb, 'DI-5 (0935): whether a holder of templates edit may merge duplicate sites, besides the System Admin. Changed only through admin_set_imports_merge.', now())
 ON CONFLICT (key) DO NOTHING;
 
 DROP TRIGGER IF EXISTS b_settings_imports_merge ON settings;
@@ -30,7 +30,7 @@ DECLARE v jsonb;
 BEGIN
   SELECT s.value INTO v FROM public.settings s WHERE s.key = 'imports.merge';
   IF v IS NOT NULL AND jsonb_typeof(v) = 'object' AND jsonb_typeof(v -> 'templates_owner') = 'boolean' THEN RETURN (v ->> 'templates_owner')::boolean; END IF;
-  RETURN true;
+  RETURN false;
 END $$;
 
 -- True for the System Admin path of 0823, or for a holder of templates edit while the setting is on.
@@ -39,7 +39,7 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, p
 BEGIN
   IF public.app_actor() IS NULL THEN RETURN false; END IF;
   IF public.app_actor_is_admin('admin.settings', 'edit') AND public.app_actor_region_filter('admin.settings', 'edit') IS NULL THEN RETURN true; END IF;
-  RETURN public.imports_merge_cfg() AND public.app_can('templates', 'edit');
+  RETURN public.imports_merge_cfg() AND public.app_can('templates', 'edit') AND public.app_actor_region_filter('templates', 'edit') IS NULL;
 END $$;
 
 CREATE OR REPLACE FUNCTION imports_merge_json() RETURNS jsonb
@@ -48,7 +48,7 @@ DECLARE s public.settings%ROWTYPE;
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT * INTO s FROM public.settings WHERE key = 'imports.merge';
-  RETURN jsonb_build_object('templates_owner', public.imports_merge_cfg(), 'default', true, 'updated_at', s.updated_at, 'updated_by', s.updated_by,
+  RETURN jsonb_build_object('templates_owner', public.imports_merge_cfg(), 'default', false, 'updated_at', s.updated_at, 'updated_by', s.updated_by,
     'version', public.settings_etag('imports.merge'),
     'can_edit', (public.app_actor_is_admin('settings', 'edit') AND public.app_actor_region_filter('settings', 'edit') IS NULL),
     'can_merge', public.merge_allowed());
@@ -65,7 +65,7 @@ BEGIN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/templates_owner', 'required', 'true or false.'))));
   END IF;
   INSERT INTO public.settings (key, value, description, updated_at)
-  VALUES ('imports.merge', '{"templates_owner": true}'::jsonb, 'DI-5 (0935): whether a holder of templates edit may merge duplicate sites.', now())
+  VALUES ('imports.merge', '{"templates_owner": false}'::jsonb, 'DI-5 (0935): whether a holder of templates edit may merge duplicate sites.', now())
   ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'imports.merge' FOR UPDATE;
   cur := public.imports_merge_json();
