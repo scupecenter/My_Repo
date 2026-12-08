@@ -81,6 +81,10 @@ CREATE OR REPLACE FUNCTION ps_deliverables_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE s record; items jsonb;
 BEGIN
+  -- Door rule (pure reader): a signed-in person, or a signed background job (no person, via job, with a job name). Anyone else is refused.
+  IF public.app_actor() IS NULL AND NOT (public.app_ctx_user() IS NULL AND coalesce(public.app_ctx_via(), '') = 'job' AND nullif(public.app_ctx_get('job_name'), '') IS NOT NULL) THEN
+    RAISE EXCEPTION 'project status deliverables: a signed-in user or a signed job is required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   SELECT value, updated_at, updated_by INTO s FROM public.settings WHERE key = 'dashboard.ps_deliverables';
   SELECT coalesce(jsonb_agg(jsonb_build_object('item_code', c.item_code, 'name_en', c.name_en, 'name_ar', c.name_ar, 'weight', c.weight,
            'kind', mp.kind, 'mode', coalesce(mp.mode, 'manual'), 'accepted', k.accepted, 'total', k.total,
@@ -157,8 +161,13 @@ BEGIN
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    FOREACH f IN ARRAY fns LOOP
+    -- ps_deliv_map and ps_deliv_counts are internal readers (register counts across every region, with the row security of the caller
+    -- bypassed): they are NOT callable by the app role, only through ps_deliverables_json, which checks its caller.
+    FOREACH f IN ARRAY ARRAY['ps_deliverables_json()', 'admin_save_ps_deliverables(jsonb,text,integer)'] LOOP
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
+    END LOOP;
+    FOREACH f IN ARRAY ARRAY['ps_deliv_map()', 'ps_deliv_counts(text,date,timestamptz)'] LOOP
+      EXECUTE format('REVOKE ALL ON FUNCTION %s FROM pmis_app', f);
     END LOOP;
   END IF;
 END $$;
