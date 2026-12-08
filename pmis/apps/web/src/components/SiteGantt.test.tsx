@@ -1,8 +1,11 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render as plainRender, screen } from '@testing-library/react';
+import type { ReactElement } from 'react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { SiteGantt } from './SiteGantt';
 
+const render = (ui: ReactElement) => plainRender(<QueryClientProvider client={new QueryClient({ defaultOptions: { mutations: { retry: false } } })}>{ui}</QueryClientProvider>);
 const node = (code: string, planned?: string, actual?: string) => ({ code, kind: 'milestone', name_en: code, state: 'planned', planned_date: planned, actual_date: actual });
 
 describe('SiteGantt', () => {
@@ -40,6 +43,34 @@ describe('SiteGantt', () => {
     expect(screen.queryByTestId('gantt-ghost-A')).toBeNull();
     fireEvent.click(screen.getByTestId('gantt-whatif-reset'));
     expect(screen.queryByTestId('gantt-ghost-B')).toBeNull();
+  });
+  it('what-if ghosts render alongside the milestone move handle', () => {
+    const site = { id: 's1', pipeline: [node('A', undefined, '2026-02-10'), node('B', '2026-03-01'), node('C', '2026-03-20')] } as never;
+    render(<SiteGantt site={site} today="2026-02-25" />);
+    fireEvent.change(screen.getByTestId('gantt-whatif-stage'), { target: { value: 'B' } });
+    fireEvent.change(screen.getByTestId('gantt-whatif-days'), { target: { value: '10' } });
+    expect(screen.getByTestId('gantt-ghost-B')).toBeTruthy();
+    expect(screen.getByTestId('gantt-drag-B')).toBeTruthy();
+    expect(screen.getByTestId('gantt-move')).toBeTruthy();
+  });
+  it('a milestone date is proposed through the change flow, not written (needs a reason)', async () => {
+    const calls: unknown[] = [];
+    const orig = globalThis.fetch;
+    globalThis.fetch = (async (_u: unknown, init?: RequestInit) => { calls.push(JSON.parse(String(init?.body))); return new Response(JSON.stringify({ record_id: 'r', change_id: 'GDC-1', stage_code: 'B', new_date: '2026-03-10' }), { status: 201, headers: { 'content-type': 'application/json' } }); }) as typeof fetch;
+    try {
+      const site = { id: 's1', pipeline: [node('A', undefined, '2026-02-10'), node('B', '2026-03-01')] } as never;
+      render(<SiteGantt site={site} today="2026-02-25" />);
+      expect(screen.getByTestId('gantt-drag-B')).toBeTruthy();
+      expect(screen.queryByTestId('gantt-drag-A')).toBeNull();
+      fireEvent.change(screen.getByTestId('gantt-move-stage'), { target: { value: 'B' } });
+      expect((screen.getByTestId('gantt-move-date') as HTMLInputElement).value).toBe('2026-03-01');
+      fireEvent.change(screen.getByTestId('gantt-move-date'), { target: { value: '2026-03-10' } });
+      expect((screen.getByTestId('gantt-move-send') as HTMLButtonElement).disabled).toBe(true);
+      fireEvent.change(screen.getByTestId('gantt-move-reason'), { target: { value: 'permit delay' } });
+      fireEvent.click(screen.getByTestId('gantt-move-send'));
+      expect(await screen.findByTestId('gantt-move-sent')).toBeTruthy();
+      expect(calls).toEqual([{ stage_code: 'B', new_date: '2026-03-10', reason: 'permit delay' }]);
+    } finally { globalThis.fetch = orig; }
   });
 
   it('switches to the network layout: the same stages as boxes, a red arrow where the order is broken (C-092)', async () => {

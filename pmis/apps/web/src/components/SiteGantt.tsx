@@ -2,12 +2,13 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { components } from '@/api/schema';
 import { buildGantt, pos, whatIf } from '@/lib/gantt';
+import { useProposeMilestoneDate } from '@/api/sites';
 import { downloadGantt, ganttSvg, ZOOMS, zoomWidth, type GanttZoom } from '@/lib/ganttExport';
 import { SiteNetwork } from './SiteNetwork';
 
 type SiteDetail = components['schemas']['SiteDetail'];
 
-/** Read-only timeline of the stages: baseline (hollow), planned (outline) and actual (filled) dates, the dependency between each stage and the one it waits for, and a line for today. No editing: a date changes only through the existing change and approval flow. */
+/** Read-only timeline of the stages: baseline (hollow), planned (outline) and actual (filled) dates, the dependency between each stage and the one it waits for, and a line for today. A date moves only through a Change Control proposal that is approved. */
 export function SiteGantt({ site, today }: { site: SiteDetail; today?: string }) {
   const { t, i18n } = useTranslation();
   const [view, setView] = useState<'timeline' | 'network'>('timeline'); // C-092: the layout choice of the card
@@ -15,6 +16,11 @@ export function SiteGantt({ site, today }: { site: SiteDetail; today?: string })
   const [wiCode, setWiCode] = useState('');
   const [wiDays, setWiDays] = useState(0);
   const [zoom, setZoom] = useState<GanttZoom>('fit');
+  const [mvCode, setMvCode] = useState('');
+  const [mvDate, setMvDate] = useState('');
+  const [mvReason, setMvReason] = useState('');
+  const [sent, setSent] = useState('');
+  const propose = useProposeMilestoneDate(site.id);
   if (!m) return null;
   const wi = wiCode && wiDays !== 0 ? whatIf(m, wiCode, wiDays) : null;
   // the scale widens to hold the moved dates, so the real dates and the ghosts share one ruler
@@ -24,6 +30,18 @@ export function SiteGantt({ site, today }: { site: SiteDetail; today?: string })
   const dot = (d: number | null, cls: string, label: string, milestone = false) => d === null ? null : (
     <span key={label} title={label} data-shape={milestone ? 'diamond' : 'dot'} className={`absolute top-1/2 z-10 h-3 w-3 -translate-x-1/2 -translate-y-1/2 ${milestone ? 'rotate-45' : 'rounded-full'} ${cls}`} style={{ left: `${pos(sm, d)}%` }} />
   );
+  const milestones = m.rows.filter((r) => r.node.kind === 'milestone' && r.actual === null && r.planned !== null);
+  const dayIso = (d: number) => new Date(d * 86_400_000).toISOString().slice(0, 10);
+  const drag = (e: React.PointerEvent<HTMLSpanElement>, code: string) => {
+    const track = (e.currentTarget.parentElement as HTMLElement).getBoundingClientRect();
+    const move = (ev: PointerEvent) => {
+      const f = Math.max(0, Math.min(1, (ev.clientX - track.left) / Math.max(track.width, 1)));
+      setMvCode(code); setSent(''); setMvDate(dayIso(Math.round(sm.min + f * Math.max(sm.max - sm.min, 1))));
+    };
+    const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
+  };
+  const send = () => propose.mutate({ stage_code: mvCode, new_date: mvDate, reason: mvReason.trim() }, { onSuccess: (r) => { setSent(r.change_id); setMvReason(''); } });
   const conflicts = m.deps.filter((d) => d.conflict).length;
   const depOf = (code: string) => m.deps.find((d) => d.to === code);
   const crit = m.critical;
@@ -75,6 +93,26 @@ export function SiteGantt({ site, today }: { site: SiteDetail; today?: string })
           </span>
         )}
       </div>
+      {milestones.length > 0 && (
+        <div className="mb-2 flex flex-wrap items-end gap-2 rounded border border-dashed border-line p-2 text-xs" data-testid="gantt-move" title={t('gantt.move_tip')}>
+          <span className="font-semibold">{t('gantt.move')}</span>
+          <label>{t('gantt.move_stage')}
+            <select className="input ms-1" data-testid="gantt-move-stage" value={mvCode} onChange={(e) => { setMvCode(e.target.value); setSent(''); setMvDate(dayIso(m.rows.find((r) => r.code === e.target.value)?.planned ?? 0)); }}>
+              <option value="" />
+              {milestones.map((r) => <option key={r.code} value={r.code}>{nm(r.node)}</option>)}
+            </select>
+          </label>
+          <label>{t('gantt.move_date')}
+            <input type="date" className="input ms-1" data-testid="gantt-move-date" value={mvDate} onChange={(e) => { setMvDate(e.target.value); setSent(''); }} />
+          </label>
+          <label>{t('gantt.move_reason')}
+            <input className="input ms-1 w-56" data-testid="gantt-move-reason" maxLength={2000} value={mvReason} onChange={(e) => setMvReason(e.target.value)} />
+          </label>
+          <button type="button" className="btn btn-primary" data-testid="gantt-move-send" disabled={!mvCode || !mvDate || !mvReason.trim() || propose.isPending} onClick={send}>{t('gantt.move_send')}</button>
+          {sent && <span className="basis-full" role="status" data-testid="gantt-move-sent">{t('gantt.move_sent', { id: sent })}</span>}
+          {propose.isError && <span className="basis-full text-late" role="alert" data-testid="gantt-move-error">{t('gantt.move_error')} {propose.error.message}</span>}
+        </div>
+      )}
       <div className="mb-2 flex flex-wrap items-center gap-2 text-xs" data-testid="gantt-tools">
         <label>{t('gantt.zoom')}
           <select className="input ms-1" data-testid="gantt-zoom" value={zoom} onChange={(e) => setZoom(e.target.value as GanttZoom)}>
@@ -105,7 +143,9 @@ export function SiteGantt({ site, today }: { site: SiteDetail; today?: string })
                     />
                   )}
                   {dot(r.baseline, 'border-2 border-mute bg-card', t('gantt.baseline'), r.node.kind === 'milestone')}
-                  {dot(r.planned, 'border-2 border-accent bg-card', t('gantt.planned'), r.node.kind === 'milestone')}
+                  {r.node.kind === 'milestone' && r.actual === null && r.planned !== null
+                    ? <span key="drag" role="button" tabIndex={-1} data-testid={`gantt-drag-${r.code}`} title={t('gantt.move_drag')} onPointerDown={(e) => drag(e, r.code)} className="absolute top-1/2 z-20 h-3 w-3 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize rotate-45 border-2 border-accent bg-card" style={{ left: `${pos(sm, r.planned)}%`, touchAction: 'none' }} />
+                    : dot(r.planned, 'border-2 border-accent bg-card', t('gantt.planned'), r.node.kind === 'milestone')}
                   {dot(r.actual, 'bg-accent', t('gantt.actual'), r.node.kind === 'milestone')}
                   {wi?.moved[r.code] !== undefined && (
                     <span data-testid={`gantt-ghost-${r.code}`} title={t('gantt.whatif_ghost')} className="absolute top-1/2 z-10 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-dashed border-late bg-card" style={{ left: `${pos(sm, wi.moved[r.code]!)}%` }} />

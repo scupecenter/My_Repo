@@ -40,6 +40,13 @@ const proposalSchema = z.object({
   reason: z.string().trim().min(1).max(2000),
 }).strict().refine((b) => b.custom !== undefined || b.identity !== undefined, { message: 'send custom or identity', path: ['custom'] });
 
+/** Contract 0.15.839 (migration 0839): a milestone date moved from the Gantt is a Change Control proposal. */
+const dateProposalSchema = z.object({
+  stage_code: z.string().trim().min(1).max(40),
+  new_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  reason: z.string().trim().min(1).max(2000),
+}).strict();
+
 /** Migration 0088 (owner decision 2026-11-12 (2)): the direct edit of a System Admin. The values are checked by the database, which answers the field errors; here only the shape is. */
 const adminEditSchema = z.object({
   reason: z.string().trim().min(3).max(2000),
@@ -715,6 +722,29 @@ export class SitesService {
       const p = mapDbError(e);
       if (!p) throw e;
       await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT site_propose`;
+      throw p;
+    }
+  }
+
+  /**
+   * Contract 0.15.839 (migration 0839): move the planned date of the milestone of a stage. One Change Control draft (Baseline Re-plan), entered by the caller as L1;
+   * the date of the milestone task changes only when the final approval comes.
+   */
+  async proposeDate(id: string, raw: unknown): Promise<Record<string, unknown>> {
+    const regions = await this.access.requireRegions('sites', 'view');
+    const body = parse(dateProposalSchema, raw);
+    const site = await this.siteRow(regions, id);
+    if (!site) throw problems.notFound('The site does not exist or is not visible to you.');
+    await this.db.tx.$executeRaw`SAVEPOINT site_propose_date`;
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(Prisma.sql`
+        SELECT site_propose_date(${id}::uuid, ${body.stage_code}::text, ${body.new_date}::date, ${body.reason}::text) AS r`);
+      await this.db.tx.$executeRaw`RELEASE SAVEPOINT site_propose_date`;
+      return rows[0]?.r ?? {};
+    } catch (e) {
+      const p = mapDbError(e);
+      if (!p) throw e;
+      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT site_propose_date`;
       throw p;
     }
   }

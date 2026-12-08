@@ -189,6 +189,20 @@ export const qcHandlers = [
   }),
   // ---- Q225 (contract 0.12.10): one Change Control draft per field; the site keeps its value until L2 approves.
   // ---- Q473 (contract 0.14.1): the identity of the site (names, coordinates, region, cluster) is proposed the same way; region and cluster are for a System Admin.
+  // ---- Contract 0.15.839: a milestone date moved from the Gantt is one Change Control draft; the site keeps its date until approval.
+  http.post(`${B}/sites/:id/date-proposals`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const id = params.id as string;
+    if (siteIndex(id) < 0) return problem(404, 'not_found', 'Site not found');
+    if (viewer()!.key === 'viewer') return problem(403, 'action_forbidden', 'You need the Change Control create right in this region');
+    const b = (await request.json().catch(() => ({}))) as { stage_code?: string; new_date?: string; reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if (!b.reason?.trim()) errs.push({ path: '/reason', code: 'required' });
+    if (!b.stage_code || !detail(siteIndex(id)).pipeline.some((p) => p.code === b.stage_code)) errs.push({ path: '/stage_code', code: 'unknown_milestone' });
+    if (!b.new_date || !/^\d{4}-\d{2}-\d{2}$/.test(b.new_date)) errs.push({ path: '/new_date', code: 'invalid_date' });
+    if (errs.length) return problem(422, 'validation_failed', 'The proposal has errors', { errors: errs });
+    return HttpResponse.json({ record_id: '00000000-0000-4000-8000-0000000000d1', change_id: `GDC-${b.stage_code}`, stage_code: b.stage_code, old_date: null, new_date: b.new_date }, { status: 201 });
+  }),
   http.post(`${B}/sites/:id/change-proposals`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     const id = params.id as string;
