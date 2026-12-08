@@ -27,7 +27,7 @@ server {
   add_header X-Content-Type-Options nosniff always;
   add_header X-Frame-Options DENY always;
   add_header Referrer-Policy same-origin always;
-  add_header Strict-Transport-Security "max-age=31536000" always;
+  add_header Strict-Transport-Security "@@HSTS_VALUE@@" always;
   @@CSP_DIRECTIVE@@
 
   # S-3: sign-in, token and intake routes get the strict per-address limit (10/minute, burst 20); the API's own progressive
@@ -81,7 +81,7 @@ server {
     add_header X-Content-Type-Options nosniff always;
     add_header X-Frame-Options DENY always;
     add_header Referrer-Policy same-origin always;
-    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header Strict-Transport-Security "@@HSTS_VALUE@@" always;
     @@CSP_DIRECTIVE@@
     try_files $uri =404;
   }
@@ -90,7 +90,7 @@ server {
     add_header X-Content-Type-Options nosniff always;
     add_header X-Frame-Options DENY always;
     add_header Referrer-Policy same-origin always;
-    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header Strict-Transport-Security "@@HSTS_VALUE@@" always;
     @@CSP_DIRECTIVE@@
     try_files $uri =404;
   }
@@ -99,7 +99,7 @@ server {
     add_header X-Content-Type-Options nosniff always;
     add_header X-Frame-Options DENY always;
     add_header Referrer-Policy same-origin always;
-    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header Strict-Transport-Security "@@HSTS_VALUE@@" always;
     @@CSP_DIRECTIVE@@
     try_files $uri =404;
   }
@@ -108,7 +108,7 @@ server {
     add_header X-Content-Type-Options nosniff always;
     add_header X-Frame-Options DENY always;
     add_header Referrer-Policy same-origin always;
-    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header Strict-Transport-Security "@@HSTS_VALUE@@" always;
     @@CSP_DIRECTIVE@@
     try_files $uri =404;
   }
@@ -117,7 +117,7 @@ server {
     add_header X-Content-Type-Options nosniff always;
     add_header X-Frame-Options DENY always;
     add_header Referrer-Policy same-origin always;
-    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header Strict-Transport-Security "@@HSTS_VALUE@@" always;
     @@CSP_DIRECTIVE@@
   }
 @@TILES_LOCATION@@
