@@ -354,9 +354,8 @@ Menu numbers (N-002): the Approvals and My Work totals are read on demand throug
 
 
 **Acceptance tests follow-ups (Settings > Registers > Acceptance tests, migration 1421).** No table, column, endpoint, grant or trigger. `ui.features.acceptance` holds three switches, off by default. A failed `acceptance_tests` record opens a snag through `qc_raise_snag` (rights of the saving person) and stores its id in `snag_record_id` (link to the Quality snag). `gate_eval` reads `register_records` of `acceptance_tests` (site, approved, current, result Pass) for the gates in `gate_codes`. The contractor performance report reads the same records through `contractor_record_id` (the contractors register entity, which is `external_parties.id`) and adds `acceptance` to each item.
+**Builder gate 1778 (T3).** settings `automation.builder` (enabled, max_rules_per_register, max_clauses, log_keep_days) gates `automation_rules` saves and the run of rules; `automation_rule_log` is purged past `log_keep_days`. Tables unchanged.
 **Dashboard screen settings (Settings > Screens > Dashboard).** No table, column or endpoint. It reads `GET /settings/ui-features` and resets six sections with `PUT /settings/ui-features` (the existing audited save). The browser reset touches only `dash.*` local keys.
-
-
 **Save warnings (1626, L7).** While an order (Procurement or Dismantle) is typed, the form shows the conflicts it would meet later (`GET /registers/{key}/save-warnings`, `register_save_warnings()`): team not allowed for the scope, no active contract for the scope on the order date, an expired permit on the site. They reuse the rules of the save and the gates, are read only and never block. Spec: `docs/specs/l7-save-warnings.md`.
 
 **Delegation modules (gap 34).** `module_codes` becomes `delegation_grants` rows (every action per module); `deleg_covers` already matches a module and its screens. Read back by `modulesFromGrants`.

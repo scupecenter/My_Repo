@@ -1,11 +1,12 @@
 import { http, HttpResponse } from 'msw';
 import { API_BASE as B } from '@/api/client';
-import type { AutomationRule, AutomationRuleInput, AutomationLog } from '@/api/settings';
+import type { AutomationRule, AutomationRuleInput, AutomationLog, AutomationBuilder } from '@/api/settings';
 import { db, save, viewer } from './db';
 import { guard, problem } from './handlers';
 import { REGISTER_DEFS } from './registersData';
 
-interface Store { rules: AutomationRule[]; logs: Record<string, AutomationLog['items']> }
+interface Store { rules: AutomationRule[]; logs: Record<string, AutomationLog['items']>; builder?: AutomationBuilder }
+const OFF: AutomationBuilder = { enabled: false, max_rules_per_register: 50, max_clauses: 10, log_keep_days: 90 };
 const state = (): Store => {
   const cfg = db().cfg as unknown as { automationRules?: Store };
   return cfg.automationRules ??= { rules: [], logs: {} };
@@ -14,21 +15,30 @@ const admin = () => guard() ?? (viewer()?.key === 'pm' || viewer()?.key === 'adm
 const invalid = () => problem(422, 'validation_failed', 'Invalid rule or reason');
 const valid = (rule: AutomationRuleInput, reason: unknown) => rule && /^[a-z][a-z0-9_]{1,40}$/.test(rule.code) && rule.name?.trim() && rule.register_key && Array.isArray(rule.when) && rule.when.length <= 10 && Array.isArray(rule.actions) && rule.actions.length > 0 && rule.actions.length <= 5 && typeof reason === 'string' && reason.trim().length >= 3;
 
+const off = () => state().builder?.enabled ? null : problem(409, 'conflict', 'The automation rule builder is switched off.');
+
 export const automationRuleHandlers = [
+  http.get(`${B}/settings/automation-builder`, () => { const g = admin(); if (g) return g; return HttpResponse.json(state().builder ?? OFF); }),
+  http.put(`${B}/settings/automation-builder`, async ({ request }) => {
+    const g = admin(); if (g) return g;
+    const { reason, ...cfg } = await request.json() as AutomationBuilder & { reason?: string };
+    if (typeof reason !== 'string' || reason.trim().length < 3) return invalid();
+    state().builder = cfg; save(); return HttpResponse.json(cfg);
+  }),
   http.get(`${B}/settings/automation-rules`, () => {
     const g = admin(); if (g) return g;
     const s = state();
     return HttpResponse.json({ rules: s.rules.map((r) => { const live = (s.logs[r.id] ?? []).filter((l) => !l.dry_run); return { ...r, runs: live.length, last_run: live[0]?.at ?? null }; }), registers: REGISTER_DEFS.map((r) => ({ register_key: r.register_key, name_en: r.name_en, name_ar: r.name_ar ?? r.name_en })), max_rules: 200 });
   }),
   http.post(`${B}/settings/automation-rules`, async ({ request }) => {
-    const g = admin(); if (g) return g;
+    const g = admin() ?? off(); if (g) return g;
     const b = await request.json() as { rule: AutomationRuleInput; reason: string };
     if (!valid(b.rule, b.reason) || state().rules.some((r) => r.code === b.rule.code) || state().rules.length >= 200) return invalid();
     const r: AutomationRule = { ...b.rule, enabled: b.rule.enabled ?? false, id: crypto.randomUUID(), version: 1, updated_at: new Date().toISOString() };
     state().rules.push(r); save(); return HttpResponse.json(r);
   }),
   http.put(`${B}/settings/automation-rules/:id`, async ({ request, params }) => {
-    const g = admin(); if (g) return g;
+    const g = admin() ?? off(); if (g) return g;
     const b = await request.json() as { rule: AutomationRuleInput; reason: string; version?: number };
     const r = state().rules.find((x) => x.id === params.id); if (!r) return problem(404, 'not_found', 'Rule not found');
     if (b.version !== r.version) return problem(409, 'version_conflict', 'Rule changed');
@@ -47,7 +57,7 @@ export const automationRuleHandlers = [
     return HttpResponse.json({ rule_id: params.id, items: state().logs[String(params.id)] ?? [] });
   }),
   http.post(`${B}/settings/automation-rules/preview`, async ({ request }) => {
-    const g = admin(); if (g) return g;
+    const g = admin() ?? off(); if (g) return g;
     const b = await request.json() as AutomationRuleInput & { id?: string | null };
     if (!Array.isArray(b.when) || !Array.isArray(b.actions)) return invalid();
     const records = db().reg.records.filter((r) => r.register_key === b.register_key).slice(0, 200);
