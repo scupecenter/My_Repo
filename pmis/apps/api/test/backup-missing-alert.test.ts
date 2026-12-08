@@ -33,7 +33,7 @@ describe('backup_missing_check()', () => {
       expect(['high', 'critical', 'medium', 'low', 'info']).toContain(row.severity);
     }
     await db.query(`INSERT INTO system_log (at, level, source, message, context) VALUES (now(), 'info', 'backup', 'Database backup completed',
-      '{"script":"db-backup","event":"backup_ok","mode":"full","type":"full","repos":"1","stanza":"gsdn-pmis"}'::jsonb)`);
+      '{"script":"db-backup","event":"backup_ok","mode":"full","type":"full","repos":"1","stanza":"sham"}'::jsonb)`);
     expect((await db.query(`SELECT backup_missing_check() AS n`)).rows[0].n).toBe(0);
   });
 });
