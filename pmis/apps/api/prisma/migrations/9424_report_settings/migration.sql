@@ -1,10 +1,5 @@
-<<<<<<<< HEAD:pmis/apps/api/prisma/migrations/1848_report_settings/migration.sql
--- 1848: Report Center settings (step 5, contract 0.15.603). Additive: one settings key and two functions. No new table.
--- Mirror: db/sql/1848_report_settings.sql (kept byte-identical).
-========
 -- 9424: Report Center settings (step 5, contract 0.15.603). Additive: one settings key and two functions. No new table.
 -- Mirror: apps/api/prisma/migrations/9424_report_settings/migration.sql (kept byte-identical).
->>>>>>>> f2a099c9d8627bacbdb01daad5127a6b81d4f453:pmis/apps/api/prisma/migrations/9424_report_settings/migration.sql
 --
 -- The short Settings > Reports screen. One setting `reports.config` (default = today's behaviour, so nothing changes until a System Admin edits it):
 --   * logo (bool): show the workspace logo (Settings > Identity, 0243) in the report header and the PDF. OFF by default. No new upload.
@@ -20,11 +15,7 @@
 
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('reports.config', '{"logo": false, "header_en": "", "header_ar": "", "formats": {}, "row_limit": 5000, "hidden": [], "retention_days": 365}'::jsonb,
-<<<<<<<< HEAD:pmis/apps/api/prisma/migrations/1848_report_settings/migration.sql
-        'Report Center (1848): logo and header, formats per role, row limit, hidden reports, delivery log retention. Changed in Settings > Reports.', now())
-========
         'Report Center (9424): logo and header, formats per role, row limit, hidden reports, delivery log retention. Changed in Settings > Reports.', now())
->>>>>>>> f2a099c9d8627bacbdb01daad5127a6b81d4f453:pmis/apps/api/prisma/migrations/9424_report_settings/migration.sql
 ON CONFLICT (key) DO NOTHING;
 
 CREATE OR REPLACE FUNCTION reports_config_json() RETURNS jsonb
@@ -81,11 +72,7 @@ BEGIN
     'formats', p_config -> 'formats', 'row_limit', (p_config ->> 'row_limit')::integer, 'hidden', (SELECT coalesce(jsonb_agg(DISTINCT h), '[]'::jsonb) FROM jsonb_array_elements(p_config -> 'hidden') h),
     'retention_days', (p_config ->> 'retention_days')::integer);
   INSERT INTO public.settings (key, value, description, updated_at)
-<<<<<<<< HEAD:pmis/apps/api/prisma/migrations/1848_report_settings/migration.sql
-  VALUES ('reports.config', '{}'::jsonb, 'Report Center (1848).', now()) ON CONFLICT (key) DO NOTHING;
-========
   VALUES ('reports.config', '{}'::jsonb, 'Report Center (9424).', now()) ON CONFLICT (key) DO NOTHING;
->>>>>>>> f2a099c9d8627bacbdb01daad5127a6b81d4f453:pmis/apps/api/prisma/migrations/9424_report_settings/migration.sql
   PERFORM 1 FROM public.settings WHERE key = 'reports.config' FOR UPDATE;
   cur := public.reports_config_json();
   IF p_version IS NOT NULL AND p_version <> (cur ->> 'version')::integer THEN PERFORM public.wf_err('precondition_failed'); END IF;
