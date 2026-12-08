@@ -27,12 +27,14 @@ CREATE TRIGGER b_settings_wh_stock_count_delete BEFORE DELETE ON settings FOR EA
   WHEN (OLD.key = 'warehouse.stock_count') EXECUTE FUNCTION settings_guarded_keys();
 
 CREATE OR REPLACE FUNCTION wh_stock_count_json() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT jsonb_build_object(
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: a signed-in person or a signed job
+  RETURN (SELECT jsonb_build_object(
     'enabled', coalesce((s.value ->> 'enabled')::boolean, false),
     'version', coalesce((s.value ->> 'version')::int, 0), 'updated_at', s.updated_at, 'updated_by', s.updated_by)
-  FROM public.settings s WHERE s.key = 'warehouse.stock_count'
-$$;
+  FROM public.settings s WHERE s.key = 'warehouse.stock_count');
+END $$;
 
 CREATE OR REPLACE FUNCTION admin_save_wh_stock_count(p_config jsonb, p_reason text, p_version integer) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$

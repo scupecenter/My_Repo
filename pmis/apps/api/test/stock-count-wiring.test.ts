@@ -32,3 +32,13 @@ describe("WH-1 stock count", () => {
     for (const c of ["StockCountController", "StockCountService"]) expect(appModule, `${c} is not in app.module.ts`).toContain(c);
   });
 });
+
+describe('stock count door', () => {
+  it('wh_stock_count_json requires a signed actor or a signed job, mirror identical', () => {
+    const sql = readFileSync(join(__dirname, '../../db/sql/1461_warehouse_stock_count.sql'), 'utf8');
+    const dir = readdirSync(join(__dirname, '../prisma/migrations')).find((d) => d.endsWith('_warehouse_stock_count'));
+    expect(readFileSync(join(__dirname, '../prisma/migrations', dir as string, 'migration.sql'), 'utf8')).toBe(sql);
+    const fn = sql.slice(sql.indexOf('FUNCTION wh_stock_count_json'), sql.indexOf('END $$;', sql.indexOf('FUNCTION wh_stock_count_json')));
+    expect(fn).toContain("IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL");
+  });
+});
