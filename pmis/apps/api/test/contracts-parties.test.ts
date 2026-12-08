@@ -261,7 +261,7 @@ describe('Q292: team_specializations is the single source; the list TeamSpeciali
     // the database itself refuses any other writer (the superuser included) except the sync
     await expect(db.query(`UPDATE list_values SET label_en = 'Hijack' WHERE catalogue_code = 'TeamSpecialization' AND code = 'Fiber'`)).rejects.toMatchObject({ code: '23514' });
     await expect(db.query(`INSERT INTO list_values (catalogue_code, code, label_en) VALUES ('TeamSpecialization', 'Hijack', 'Hijack')`)).rejects.toMatchObject({ code: '23514' });
-    await db.query('SET ROLE pmis_app');
+    await db.query('SET ROLE sham_app');
     await expect(db.query('UPDATE team_specializations SET is_active = false')).rejects.toMatchObject({ code: '42501' });
     await db.query('RESET ROLE');
   });

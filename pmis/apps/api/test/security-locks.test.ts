@@ -105,7 +105,7 @@ describe('GET and PUT /settings/security-locks', () => {
   it('the setting cannot be written around the door: a direct write by the application role changes nothing', async () => {
     await db.query('BEGIN');
     try {
-      await db.query('SET LOCAL ROLE pmis_app');
+      await db.query('SET LOCAL ROLE sham_app');
       await db.query(`UPDATE settings SET value = '{"disable_export": true, "block_public_sharing": true}'::jsonb WHERE key = 'security.locks'`).catch(() => undefined);
     } finally {
       await db.query('ROLLBACK');
