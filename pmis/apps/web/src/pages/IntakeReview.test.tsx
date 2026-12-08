@@ -48,4 +48,13 @@ describe('data intake review queue (mock API)', () => {
     await u.click(screen.getByTestId('intake-stage'));
     await waitFor(() => expect(screen.getByTestId('intake-table')).toHaveTextContent('Brand New Site'));
   });
+
+  it('lists look-alike records without any merge action', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    renderApp(<IntakeReview />);
+    await u.click(await screen.findByTestId('dup-show'));
+    expect(await screen.findByTestId('dup-table')).toHaveTextContent('TR-0009');
+    expect(screen.queryByText(/merge now/i)).toBeNull();
+  });
 });

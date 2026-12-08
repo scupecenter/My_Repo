@@ -125,10 +125,23 @@ export class TemplateMappingController {
     return this.mapping.intakeQueue(auth, q);
   }
 
+  @Get('import-intake/duplicates')
+  intakeDuplicates(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.mapping.intakeDuplicates(auth, q);
+  }
+
   @Post('import-intake/stage')
   @HttpCode(200)
   intakeStage(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.mapping.intakeStage(auth, body);
+  }
+
+  /** DI-7: a spreadsheet as the form field "file" (?dry=1 shows the plan only), classified by the rules of Settings, Imports and put in the review queue. */
+  @Post('import-intake/inbox')
+  @HttpCode(200)
+  @UseInterceptors(UploadInterceptor)
+  intakeInbox(@Auth() auth: AuthContext, @Upload() file: UploadedFile | undefined, @Query() q: Record<string, unknown>) {
+    return this.mapping.intakeInbox(auth, file, q.dry === '1' || q.dry === 'true', typeof q.batch === 'string' ? q.batch.trim() || undefined : undefined);
   }
 
   @Post('import-intake/decide')

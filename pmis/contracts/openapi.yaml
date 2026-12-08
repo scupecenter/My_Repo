@@ -4,6 +4,10 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9449 (2026-11-29): data intake DI-7, the file inbox (migration 9449, mirror `db/sql/3996_file_inbox.sql`; builds on 1629 and the DI-6 reader). Additive, no new permission key. `POST /import-intake/inbox` takes one spreadsheet, reads each table, classifies it by the rules of the setting `imports.inbox` (header words per kind, a minimum score) and puts its names in the review queue (`dry=1` shows the plan only). Nothing is linked or accepted by itself; the reviewers are the same as for the queue. `GET` and `PUT /settings/imports/inbox` read and change the rules (System Admin, reason, If-Match, audited).
+    - 0.15.9447 (2026-11-29): data intake DI-5, dedupe suggestions (migration 9447, mirror `db/sql/3993_dedupe_suggestions.sql`; builds on 0931). Additive. `GET /import-intake/duplicates` lists pairs of sites, contractors or people that look like one record (same name, same Site ID without separators, or similar from the `imports.match` review score). Read only: nothing is merged and no merge permission exists yet. `templates` edit for all regions.
+    - 0.15.9448 (2026-11-29): data intake, contractor merge (migration 9448, mirror `db/sql/3997_contractor_merge.sql`; builds on 0935 and 0930). Additive, no new permission key. `GET /settings/contractor-merge/preview`, `POST /settings/contractor-merge` and `GET /settings/contractor-merge/log` merge a duplicate contractor into the one that stays, the way 0823 does for sites: every column that references the contractor (found from the catalog) is repointed in one transaction, the entity aliases of the duplicate follow, the duplicate is hidden with `merged_into_party_id` (never deleted), a reason is required and the counts are audited. Same door as the site merge (`merge_allowed()`, setting `imports.merge`). A unique clash refuses the whole merge. The match engine no longer offers a hidden contractor.
+    - 0.15.9450 (2026-11-29): data intake DI-8, the data quality board covers every register (migration 9450, mirror `db/sql/3998_quality_board.sql`). Additive, no table, no permission key. Two checks join the closed list of `data_quality.report` (switched on in Settings > Data > Quality): `register_required_empty` (a submitted or approved record of any register whose required field has no value, with the field codes, never the values) and `intake_waiting` (names waiting in the review queue, counts per kind only). `GET /reports/data-quality?check=` accepts both.
     - 0.15.6021 (2026-12-04): item 29, recurrence of and the carry-over of open meeting actions (migration 6021, mirror `db/sql/6021_recurrence_carry_over.sql`; spec `docs/spec/recurrence-and-carry-over.md`). Additive. (1) `RegisterRecord.recurrence_of` (`id`, `state`; absent when empty): the previous occurrence of a recurring record, set by the schedule job (`pm_schedule_mark_generated`) when it opens the next one; read under the caller's own visibility. New column `register_records.recurrence_of_entity_id`. (2) The setting `meetings.carry_over` (`enabled`, default false) with `GET`/`PUT /settings/meeting-carry-over` (`admin.settings`, reason, If-Match, audit `meeting_carry_over_update`). (3) `GET /registers/meetings/records/{record_id}/carry-state` and `POST /registers/meetings/records/{record_id}/carry-actions`: the open rows of the child list `action_items_list` (status in the ActionStatus group `open`) of the previous meeting of the same title and region are copied into this meeting while it is in entry, through the register's own save (edit right, region, lock and field rules of a normal edit), once per source row, up to the list limit. New child column `carried_from` on `action_items_list` (text, `<entity id>#<row number>`). The POST needs the database EXECUTE of `meeting_carry_actions`, which is a separate step; until it is given the answer is 403 `action_forbidden`.
     - 0.15.8857 (2026-12-07): the UI design list and the delay-party list (migration 8857, mirror `db/sql/8857_sham_brand_delay_party.sql`). Non-additive. `UiBrand` is `current`, `sham`, `executive`, `field`, `obsidian`, `sahara` (users.ui_brand, `ui.identity` default_brand, `PATCH /me/profile`) and `DelayParty` is `gecol`, `hlc`, `client`, `contractor`, `external`, `sham` (`POST /tasks/{task_id}/delay-periods`). The design changes the sidebar, the accent, the page background, lines and type size only, never the status colours. A delay period is attributed to its party; the value is checked by `delay_period_propose`.
     - 0.15.9152 (2026-12-07): P-18, settings inheritance system > global > project > user (migration 9152, mirror `db/sql/9152_settings_inheritance.sql`). Additive. New table `settings_scoped` (one row per key and scope owner; scopes `system`, `project`, `user`, `device`; the `global` layer stays the `settings` table itself, so every existing reader and writer is unchanged). New `GET /settings/resolved` (`getResolvedSetting`, `admin.settings` view): the effective value of one key for the caller, with the scope it won at (user, then device, then project, then global, then system; a device override beats the project default but never the user's own choice). New `GET /settings/scoped` (`listScopedSettings`, `admin.settings` view): the rows of one list (admin, user, device or multi-project). New `PUT /settings/scoped` (`saveScopedSetting`) and `DELETE /settings/scoped` (`deleteScopedSetting`, both `admin.settings` edit, reason, audited `scoped_setting_update` / `scoped_setting_delete`); the global layer is not writable here — it stays owned by the existing per-setting doors. No permission, role or grant change; the new table, grants and functions are listed in the pull request for the owner.
@@ -687,6 +691,53 @@ tags:
     description: "Saved views of the list screens, shared with roles, groups, users or everyone (Q117), and the caller's server-side drafts (Q115)."
 
 paths:
+  /import-intake/duplicates:
+    get:
+      tags: [templates]
+      operationId: getImportDuplicates
+      summary: Pairs of records that look like one (DI-5, read only)
+      description: '0.15.9447. `templates` edit for all regions (403 `action_forbidden` otherwise). Each pair is listed once with a score (same 100, same_code 95, similar up to 90) and the reason. Nothing is merged or changed.'
+      x-db-path: data_dedupe_suggestions
+      parameters:
+      - {name: kind, in: query, schema: {type: string, enum: [site, contractor, user], default: site}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 500, default: 100}}
+      responses:
+        '200':
+          description: The pairs, best first.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IntakeDuplicates'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /import-intake/inbox:
+    post:
+      tags: [templates]
+      operationId: inboxImportIntake
+      summary: Read a spreadsheet, classify its tables and put the names in the review queue
+      description: '0.15.9449. One .xlsx as the form field `file`. Each table is classified by the rules of `imports.inbox`; a table that matches no rule, or only below the minimum score, is left out with the reason. `dry=1` returns the plan and stages nothing. Links nothing and accepts nothing: the names wait in the queue for a reviewer. Needs templates edit for all regions (the same as the queue).'
+      x-db-path: intake_stage
+      parameters:
+      - {name: dry, in: query, required: false, schema: {type: string, enum: ['0', '1', 'true', 'false']}}
+      - {name: batch, in: query, required: false, schema: {type: string, maxLength: 80}}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, contentMediaType: application/octet-stream }
+      responses:
+        '200':
+          description: The plan of each table and, unless `dry`, the counts staged per kind.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IntakeInboxResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /me/notification-prefs:
     get:
       tags: [notifications]
@@ -1765,6 +1816,103 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/contractor-merge/log:
+    get:
+      tags: [settings]
+      operationId: getContractorMergeLog
+      summary: The log of contractor merges
+      description: '0.15.9448. For the people who may merge (403 otherwise).'
+      x-db-path: contractor_merge_log
+      responses:
+        '200':
+          description: The latest 50 merges.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContractorMergeLog'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/contractor-merge/preview:
+    get:
+      tags: [settings]
+      operationId: getContractorMergePreview
+      summary: Preview the merge of a duplicate contractor (read only)
+      description: '0.15.9448. `keep` and `duplicate` are an exact contractor name or id. Lists the tables and rows that would move, the aliases that would follow, and the conflicts that make the merge refuse. 403 `action_forbidden` unless the caller may merge (`merge_allowed`).'
+      x-db-path: contractor_merge_preview
+      parameters:
+      - {name: keep, in: query, required: true, schema: {type: string, maxLength: 200}}
+      - {name: duplicate, in: query, required: true, schema: {type: string, maxLength: 200}}
+      responses:
+        '200':
+          description: The preview.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContractorMergePreview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/contractor-merge:
+    post:
+      tags: [settings]
+      operationId: mergeContractors
+      summary: Merge a duplicate contractor into the one that stays (reason, audited)
+      description: '0.15.9448. Nothing is deleted: the duplicate is hidden and points at the contractor that stays. 422 `merge_refused` names the conflict, including a unique key both contractors hold a row for.'
+      x-db-path: admin_merge_contractors
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ContractorMergeInput'}
+      responses:
+        '200':
+          description: Merged.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContractorMergeResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/imports/inbox:
+    get:
+      tags: [settings]
+      operationId: getImportsInbox
+      summary: The rules of the file inbox (imports.inbox)
+      description: '0.15.9449. Every signed-in user may read it.'
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ImportsInbox'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setImportsInbox
+      summary: Change the rules of the file inbox (reason, If-Match, audited)
+      description: '0.15.9449. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise).'
+      x-db-path: admin_set_imports_inbox
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ImportsInboxInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ImportsInbox'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /users/{user_id}/org:
     parameters:
       - $ref: '#/components/parameters/UserId'
@@ -28679,6 +28827,150 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
+    ContractorMergeInput:
+      type: object
+      additionalProperties: false
+      required: [keep, duplicate, reason]
+      properties:
+        keep: { type: string, minLength: 1, maxLength: 200, description: An exact contractor name or id. }
+        duplicate: { type: string, minLength: 1, maxLength: 200 }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    ContractorMergeLog:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [duplicate_id, duplicate_name, keep_id, keep_name]
+            properties:
+              duplicate_id: { type: string, format: uuid }
+              duplicate_name: { type: string }
+              keep_id: { type: string, format: uuid }
+              keep_name: { type: string }
+              merged_at: { type: [string, 'null'], format: date-time }
+              merged_by: { type: [string, 'null'] }
+    ContractorMergePreview:
+      type: object
+      required: [ok, conflicts]
+      properties:
+        ok: { type: boolean }
+        keep: { $ref: '#/components/schemas/ContractorRef' }
+        duplicate: { $ref: '#/components/schemas/ContractorRef' }
+        moves:
+          type: array
+          items:
+            type: object
+            required: [table, column, rows]
+            properties:
+              table: { type: string }
+              column: { type: string }
+              rows: { type: integer }
+        aliases: { type: integer }
+        conflicts:
+          type: array
+          items:
+            type: object
+            required: [code]
+            properties:
+              code: { type: string }
+              table: { type: string }
+              column: { type: string }
+    ContractorMergeResult:
+      type: object
+      required: [ok, keep, duplicate, moved, aliases]
+      properties:
+        ok: { type: boolean }
+        keep: { $ref: '#/components/schemas/ContractorRef' }
+        duplicate: { $ref: '#/components/schemas/ContractorRef' }
+        moved:
+          type: array
+          items:
+            type: object
+            required: [table, column, rows]
+            properties:
+              table: { type: string }
+              column: { type: string }
+              rows: { type: integer }
+        aliases: { type: integer }
+    ContractorRef:
+      type: object
+      required: [id, name, type]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        type: { type: string }
+    ImportsInbox:
+      type: object
+      description: '0.15.9449. The setting `imports.inbox`.'
+      required: [enabled, min_score, rules, defaults, version, can_edit]
+      properties:
+        enabled: { type: boolean }
+        min_score: { type: integer, minimum: 1, maximum: 10 }
+        rules: { type: array, items: { $ref: '#/components/schemas/ImportsInboxRule' } }
+        defaults: { type: object, additionalProperties: true }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean }
+    ImportsInboxInput:
+      type: object
+      additionalProperties: false
+      required: [enabled, min_score, rules, reason]
+      properties:
+        enabled: { type: boolean }
+        min_score: { type: integer, minimum: 1, maximum: 10 }
+        rules: { type: array, minItems: 1, maxItems: 20, items: { $ref: '#/components/schemas/ImportsInboxRule' } }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    ImportsInboxRule:
+      type: object
+      additionalProperties: false
+      required: [kind, words]
+      properties:
+        kind: { type: string, enum: [site, contractor, user] }
+        words: { type: array, minItems: 1, maxItems: 50, items: { type: string, minLength: 1, maxLength: 60 } }
+    IntakeDuplicates:
+      type: object
+      required: [kind, pairs, min_similarity]
+      properties:
+        kind: { type: string, enum: [site, contractor, user] }
+        min_similarity: { type: integer, description: The lowest score of a similar pair. }
+        pairs:
+          type: array
+          items:
+            type: object
+            required: [a_id, a_code, a_label, b_id, b_code, b_label, why, score]
+            properties:
+              a_id: { type: string, format: uuid }
+              a_code: { type: string }
+              a_label: { type: string }
+              b_id: { type: string, format: uuid }
+              b_code: { type: string }
+              b_label: { type: string }
+              why: { type: string, enum: [same, same_code, similar] }
+              score: { type: integer }
+    IntakeInboxResult:
+      type: object
+      required: [dry, batch, tables, staged]
+      properties:
+        dry: { type: boolean }
+        batch: { type: string }
+        tables:
+          type: array
+          items:
+            type: object
+            required: [sheet, header_row, kind, column, score, names, rows, skipped_reason]
+            properties:
+              sheet: { type: string }
+              header_row: { type: integer }
+              kind: { type: [string, 'null'], enum: [site, contractor, user, null] }
+              column: { type: [string, 'null'] }
+              score: { type: integer }
+              names: { type: integer }
+              rows: { type: integer }
+              skipped_reason: { type: [string, 'null'], enum: [no_rule_matched, below_min_score, no_values, null] }
+        staged: { type: array, items: { $ref: '#/components/schemas/IntakeStageResult' } }
     MailModule:
       type: object
       required: [enabled, version, updated_at, updated_by]
