@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { login } from './helpers';
 
-// Report Center (contract 0.15.8618), against the mock layer: EN/light and AR/dark. Pick a ready report, view it, see the as-of stamp and the totals, switch to
+// Report Center (contract 0.15.598), against the mock layer: EN/light and AR/dark. Pick a ready report, view it, see the as-of stamp and the totals, switch to
 // the chart, and find the download and print actions with their labels.
 for (const c of [{ locale: 'en', theme: 'light', view: 'View', download: 'Download' }, { locale: 'ar', theme: 'dark', view: 'عرض', download: 'تنزيل' }] as const) {
   test(`report center: run a ready report, as-of stamp, display modes (${c.locale}/${c.theme})`, async ({ page }) => {

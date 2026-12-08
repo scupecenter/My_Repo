@@ -17932,6 +17932,262 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/advanced-ops": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The advanced operations setting (GAP2-06..09, 9120) */
+        get: operations["getAdvancedOpsSettings"];
+        /** Save the advanced operations setting (reason, If-Match, audited) */
+        put: operations["setAdvancedOpsSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/approval-quorum/policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save an N-of-M approval quorum policy (GAP2-06) */
+        post: operations["saveApprovalQuorumPolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/approval-quorum/evaluate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Evaluate approval quorum state (GAP2-06) */
+        post: operations["evaluateApprovalQuorum"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/approval-quorum/votes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cast an append-only approval quorum vote (GAP2-06) */
+        post: operations["castApprovalQuorumVote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/vendor-sla/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save a contractor/vendor SLA rule (GAP2-07) */
+        post: operations["saveVendorSlaRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/vendor-sla/assess": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Assess vendor SLA penalties/deductions (GAP2-07) */
+        post: operations["assessVendorSla"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/vendor-sla/scorecards/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Generate a periodic vendor scorecard (GAP2-07) */
+        post: operations["generateVendorScorecard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/vendor-sla/scorecards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List vendor scorecards (GAP2-07) */
+        get: operations["listVendorScorecards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/document-review/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Compare document versions / redline (GAP2-08) */
+        post: operations["compareDocumentVersions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/document-review/stamps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a multi-reviewer document stamp (GAP2-08) */
+        post: operations["stampDocumentReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/document-review/files/{file_id}/stamps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List document review stamps for a file (GAP2-08) */
+        get: operations["listDocumentReviewStamps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/incident-investigations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save a structured incident investigation (GAP2-09) */
+        post: operations["saveIncidentInvestigation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/incident-investigations/capa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save an incident CAPA action (GAP2-09) */
+        post: operations["saveIncidentCapa"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/incident-investigations/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close an incident investigation (GAP2-09) */
+        post: operations["closeIncidentInvestigation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/incident-investigations/indicators": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Incident safety indicators (GAP2-09) */
+        get: operations["getIncidentSafetyIndicators"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reports/library": {
         parameters: {
             query?: never;
@@ -17940,8 +18196,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The ready reports the caller may run (0.15.8618)
-         * @description 0.15.8618. Groups and the reports whose register the caller can view in at least one region.
+         * The ready reports the caller may run (0.15.598)
+         * @description 0.15.598. Groups and the reports whose register the caller can view in at least one region.
          */
         get: operations["getReportLibrary"];
         put?: never;
@@ -17962,8 +18218,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Run a ready report (0.15.8618)
-         * @description 0.15.8618. Reads through the register list service, so the caller's grants, regions and row rules apply. Unknown key is 404.
+         * Run a ready report (0.15.598)
+         * @description 0.15.598. Reads through the register list service, so the caller's grants, regions and row rules apply. Unknown key is 404.
          */
         post: operations["runReport"];
         delete?: never;
@@ -17982,8 +18238,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * A ready report as an A4 PDF (0.15.8620)
-         * @description 0.15.8620. Runs the report as `POST /reports/{key}/run` does, then renders it with the PDF engine (Chromium on the server, no network, no script). Subject to the export lock.
+         * A ready report as an A4 PDF (0.15.599)
+         * @description 0.15.599. Runs the report as `POST /reports/{key}/run` does, then renders it with the PDF engine (Chromium on the server, no network, no script). Subject to the export lock.
          */
         post: operations["getReportPdf"];
         delete?: never;
@@ -18002,8 +18258,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Send a report to system users by email (0.15.8621)
-         * @description 0.15.8621. Saves a snapshot, logs each recipient and queues a text mail with a link and no data. Recipients are active system users only (422 otherwise).
+         * Send a report to system users by email (0.15.8401)
+         * @description 0.15.8401. Saves a snapshot, logs each recipient and queues a text mail with a link and no data. Recipients are active system users only (422 otherwise).
          */
         post: operations["sendReport"];
         delete?: never;
@@ -18022,10 +18278,70 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Send a text notice of a report to saved company contacts (0.15.8619)
-         * @description 0.15.8619. Needs the switch in Settings > Data > Reports (OFF by default; 403 `action_forbidden` while OFF, before the report is run) and view on Companies. Contacts are active, have an email address and belong to an active company (422 otherwise). The mail is a notice only, with no figures, no file and no link. The figures are saved as a snapshot and each contact is logged. The export lock applies.
+         * Send a text notice of a report to saved company contacts (0.15.8404)
+         * @description 0.15.8404. Needs the switch in Settings > Data > Reports (OFF by default; 403 `action_forbidden` while OFF, before the report is run) and view on Companies. Contacts are active, have an email address and belong to an active company (422 otherwise). The mail is a notice only, with no figures, no file and no link. The figures are saved as a snapshot and each contact is logged. The export lock applies.
          */
         post: operations["sendReportToContacts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/{key}/send-contacts/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview the notice to company contacts (0.15.8405)
+         * @description 0.15.8405. The exact subject, text, addresses and file a send would use. Sends and saves nothing. Same rules and refusals as the send. JSON, or multipart with the field `payload` and the file for the upload format.
+         */
+        post: operations["previewReportContact"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/{key}/send-contacts/preview-file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The PDF a send to company contacts would attach (0.15.8405)
+         * @description 0.15.8405. The generated report PDF (format pdf). Nothing is sent or saved. The export lock applies.
+         */
+        post: operations["previewReportContactFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/company-contacts/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the send form offers for one company (0.15.8405)
+         * @description 0.15.8405. Needs view and edit of Contractors (or System Admin). While the switch is OFF it offers nothing.
+         */
+        get: operations["getReportContactOptions"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -18040,8 +18356,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The delivery log (0.15.8621)
-         * @description 0.15.8621. The caller's own sends, newest first; a System Admin with Settings view sees all.
+         * The delivery log (0.15.8401)
+         * @description 0.15.8401. The caller's own sends, newest first; a System Admin with Settings view sees all.
          */
         get: operations["listReportDeliveries"];
         put?: never;
@@ -18060,8 +18376,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The saved figures of a delivery (0.15.8621)
-         * @description 0.15.8621. The run as it was read, for its sender or a System Admin with Settings view. Anyone else gets 404.
+         * The saved figures of a delivery (0.15.8401)
+         * @description 0.15.8401. The run as it was read, for its sender or a System Admin with Settings view. Anyone else gets 404.
          */
         get: operations["getReportSnapshot"];
         put?: never;
@@ -18080,13 +18396,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Report schedules (0.15.8622)
-         * @description 0.15.8622. The caller's own live schedules, with the state of the unattended switch.
+         * Report schedules (0.15.8402)
+         * @description 0.15.8402. The caller's own live schedules, with the state of the unattended switch.
          */
         get: operations["listReportSchedules"];
         /**
-         * Create or change a report schedule (0.15.8622)
-         * @description 0.15.8622. With `id` it changes one of the caller's own schedules (404 for anyone else's). Recipients are active system users only (422 otherwise).
+         * Create or change a report schedule (0.15.8402)
+         * @description 0.15.8402. With `id` it changes one of the caller's own schedules (404 for anyone else's). Recipients are active system users only (422 otherwise).
          */
         put: operations["saveReportSchedule"];
         post?: never;
@@ -18107,8 +18423,8 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Remove (hide) a report schedule (0.15.8622)
-         * @description 0.15.8622. The row stays, hidden.
+         * Remove (hide) a report schedule (0.15.8402)
+         * @description 0.15.8402. The row stays, hidden.
          */
         delete: operations["removeReportSchedule"];
         options?: never;
@@ -18124,13 +18440,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Report Center settings (0.15.8617)
-         * @description 0.15.8617. Any signed-in user reads it. The response carries an ETag.
+         * Report Center settings (0.15.8403)
+         * @description 0.15.8403. Any signed-in user reads it. The response carries an ETag.
          */
         get: operations["getReportsSettings"];
         /**
-         * Change the Report Center settings (0.15.8617)
-         * @description 0.15.8617. System Admin or an all-regions delegate of settings edit. A reason of 3 or more characters, If-Match required. Audited as reports_config_update.
+         * Change the Report Center settings (0.15.8403)
+         * @description 0.15.8403. System Admin or an all-regions delegate of settings edit. A reason of 3 or more characters, If-Match required. Audited as reports_config_update.
          */
         put: operations["setReportsSettings"];
         post?: never;
@@ -18148,319 +18464,15 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The switch "send to company contacts" (0.15.8619)
-         * @description 0.15.8619. Any signed-in user reads it. OFF by default. The response carries an ETag.
+         * The switch "send to company contacts" (0.15.8404)
+         * @description 0.15.8404. Any signed-in user reads it. OFF by default. The response carries an ETag.
          */
         get: operations["getReportsCompanyContacts"];
         /**
-         * Switch sending to company contacts ON or OFF (0.15.8619)
-         * @description 0.15.8619. System Admin or an all-regions delegate of settings edit. A reason of 3 or more characters, If-Match required. Audited as reports_company_contacts_update.
+         * Switch sending to company contacts ON or OFF (0.15.8404)
+         * @description 0.15.8404, changed in 0.15.8405. System Admin only, with step-up. A reason of 3 or more characters, If-Match required. A key that is not sent keeps its value. Audited as reports_company_contacts_update.
          */
         put: operations["setReportsCompanyContacts"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/advanced-ops": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The advanced operations setting (GAP2-06..09, 9120)
-         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
-         */
-        get: operations["getAdvancedOpsSettings"];
-        /**
-         * Save the advanced operations setting (reason, If-Match, audited)
-         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
-         */
-        put: operations["setAdvancedOpsSettings"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/approval-quorum/policies": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Save an N-of-M approval quorum policy (GAP2-06)
-         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
-         */
-        post: operations["saveApprovalQuorumPolicy"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/approval-quorum/evaluate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Evaluate approval quorum state (GAP2-06)
-         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
-         */
-        post: operations["evaluateApprovalQuorum"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/approval-quorum/votes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Cast an append-only approval quorum vote (GAP2-06)
-         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
-         */
-        post: operations["castApprovalQuorumVote"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/vendor-sla/rules": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Save a contractor/vendor SLA rule (GAP2-07)
-         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
-         */
-        post: operations["saveVendorSlaRule"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/vendor-sla/assess": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Assess vendor SLA penalties/deductions (GAP2-07)
-         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
-         */
-        post: operations["assessVendorSla"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/vendor-sla/scorecards/generate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Generate a periodic vendor scorecard (GAP2-07)
-         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
-         */
-        post: operations["generateVendorScorecard"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/vendor-sla/scorecards": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List vendor scorecards (GAP2-07)
-         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
-         */
-        get: operations["listVendorScorecards"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/document-review/compare": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Compare document versions / redline (GAP2-08)
-         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
-         */
-        post: operations["compareDocumentVersions"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/document-review/stamps": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Add a multi-reviewer document stamp (GAP2-08)
-         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
-         */
-        post: operations["stampDocumentReview"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/document-review/files/{file_id}/stamps": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List document review stamps for a file (GAP2-08)
-         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
-         */
-        get: operations["listDocumentReviewStamps"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/incident-investigations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Save a structured incident investigation (GAP2-09)
-         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
-         */
-        post: operations["saveIncidentInvestigation"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/incident-investigations/capa": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Save an incident CAPA action (GAP2-09)
-         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
-         */
-        post: operations["saveIncidentCapa"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/incident-investigations/close": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Close an incident investigation (GAP2-09)
-         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
-         */
-        post: operations["closeIncidentInvestigation"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/incident-investigations/indicators": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Incident safety indicators (GAP2-09)
-         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
-         */
-        get: operations["getIncidentSafetyIndicators"];
-        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -18472,6 +18484,269 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        ReportRunInput: {
+            region_id?: number;
+            /** Format: date */
+            from?: string;
+            /** Format: date */
+            to?: string;
+            /** Format: uuid */
+            company_id?: string;
+            /** @enum {string} */
+            group_by?: "state" | "region" | "record_type" | "site_code";
+        };
+        ReportSendInput: {
+            recipients: string[];
+            note?: string;
+            region_id?: number;
+            /** Format: date */
+            from?: string;
+            /** Format: date */
+            to?: string;
+            /** Format: uuid */
+            company_id?: string;
+            /** @enum {string} */
+            group_by?: "state" | "region" | "record_type" | "site_code";
+        };
+        ReportSendContactsInput: {
+            contact_ids: string[];
+            note?: string;
+            region_id?: number;
+            /** Format: date */
+            from?: string;
+            /** Format: date */
+            to?: string;
+            /** Format: uuid */
+            company_id?: string;
+            /** @enum {string} */
+            group_by?: "state" | "region" | "record_type" | "site_code";
+            /**
+             * @description 0.15.8405. text is the notice only; pdf attaches the generated report; upload attaches the file sent with the request.
+             * @default text
+             * @enum {string}
+             */
+            format: "text" | "pdf" | "upload";
+        };
+        ReportSendContactsForm: {
+            /** @description The ReportSendContactsInput as JSON text. */
+            payload: string;
+            /** Format: binary */
+            file?: string;
+        };
+        ReportContactPreview: {
+            subject: string;
+            body: string;
+            /** @enum {string} */
+            format: "text" | "pdf" | "upload";
+            attachment: {
+                filename: string;
+                size_bytes: number;
+                /** @enum {string} */
+                source: "generated" | "upload";
+            } | null;
+            recipients: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                email: string;
+            }[];
+        };
+        ReportContactOptions: {
+            enabled: boolean;
+            text_enabled: boolean;
+            attachments_enabled: boolean;
+            allowed_types: string[];
+            allow_upload: boolean;
+            pdf_available: boolean;
+            max_attachment_kb: number;
+            contacts: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                role?: string | null;
+                email: string;
+                is_primary: boolean;
+            }[];
+        };
+        ReportSendContactsResult: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            as_of: string;
+            contacts: number;
+        };
+        ReportsCompanyContacts: {
+            /** @description OFF by default. Nothing is sent to a company contact while OFF. */
+            enabled: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            /** Format: uuid */
+            updated_by?: string | null;
+            version: number;
+            /** @description True only for a System Admin (0.15.8405). */
+            can_edit: boolean;
+            text_enabled: boolean;
+            /** @description OFF by default. */
+            attachments_enabled: boolean;
+            allowed_types: string[];
+            allow_upload: boolean;
+            allow_executables: boolean;
+            max_attachment_kb: number;
+            file_types: {
+                [key: string]: string;
+            };
+        };
+        ReportSendResult: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            as_of: string;
+            recipients: number;
+        };
+        ReportDeliveries: {
+            items: {
+                /** Format: uuid */
+                id: string;
+                report_key: string;
+                params?: {
+                    [key: string]: unknown;
+                };
+                /** Format: date-time */
+                as_of: string;
+                row_count: number;
+                note?: string | null;
+                /** Format: uuid */
+                created_by: string;
+                created_by_name: string;
+                /** Format: date-time */
+                created_at: string;
+                recipients: {
+                    /** Format: uuid */
+                    user_id: string;
+                    name: string;
+                    /** @enum {string} */
+                    status: "queued" | "skipped" | "failed";
+                    error?: string | null;
+                }[];
+                /** @description 0.15.8404. The company contacts that got a notice. */
+                contacts?: {
+                    /** Format: uuid */
+                    contact_id: string;
+                    name: string;
+                    company: string;
+                    /** @enum {string} */
+                    status: "queued" | "skipped" | "failed";
+                    error?: string | null;
+                }[];
+            }[];
+        };
+        ReportScheduleInput: {
+            /** Format: uuid */
+            id?: string;
+            name: string;
+            report_key: string;
+            params?: components["schemas"]["ReportRunInput"];
+            recipients: string[];
+            /** @description 0.15.8404. Saved company contacts that also get a text notice while the switch in Settings > Data > Reports is ON. */
+            contact_ids?: string[];
+            note?: string;
+            /** @enum {string} */
+            cadence: "daily" | "weekly" | "monthly";
+            weekday?: number;
+            day_of_month?: number;
+            enabled?: boolean;
+        };
+        ReportSchedule: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            report_key: string;
+            params?: {
+                [key: string]: unknown;
+            };
+            recipients: string[];
+            contact_ids?: string[];
+            note?: string | null;
+            /** @enum {string} */
+            cadence: "daily" | "weekly" | "monthly";
+            weekday?: number | null;
+            day_of_month?: number | null;
+            enabled: boolean;
+            /** Format: uuid */
+            owner_id: string;
+            /** Format: date-time */
+            last_run_at?: string | null;
+            last_error?: string | null;
+            /** Format: uuid */
+            last_delivery_id?: string | null;
+            /** Format: date-time */
+            next_due_at: string;
+        };
+        ReportSchedules: {
+            unattended: boolean;
+            items: components["schemas"]["ReportSchedule"][];
+        };
+        ReportsSettingsInput: {
+            reason: string;
+            logo: boolean;
+            header_en: string;
+            header_ar: string;
+            formats: {
+                [key: string]: ("csv" | "pdf" | "email")[];
+            };
+            row_limit: number;
+            hidden: string[];
+            retention_days: number;
+        };
+        ReportsSettings: {
+            logo: boolean;
+            header_en: string;
+            header_ar: string;
+            formats: {
+                [key: string]: ("csv" | "pdf" | "email")[];
+            };
+            row_limit: number;
+            hidden: string[];
+            retention_days: number;
+            roles: {
+                code: string;
+                name_en: string;
+                name_ar?: string | null;
+            }[];
+            reports: {
+                key: string;
+                title_en: string;
+                title_ar: string;
+            }[];
+            allowed_formats: ("csv" | "pdf" | "email")[];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: {
+                /** Format: uuid */
+                id?: string;
+                display_name?: string;
+                employee_id?: string | null;
+            } | null;
+            version: number;
+            can_edit: boolean;
+        };
+        ReportLibrary: {
+            groups: {
+                key: string;
+                label_en: string;
+                label_ar: string;
+            }[];
+            items: {
+                key: string;
+                group: string;
+                title_en: string;
+                title_ar: string;
+                /** @enum {string} */
+                group_by: "state" | "region" | "record_type" | "site_code";
+                /** @enum {string} */
+                default_view: "table" | "grouped" | "chart" | "cards";
+            }[];
+        };
         /** @description 0.15.731. The API token setting (`security.api_tokens`, migration 0890). */
         ApiTokenSetting: {
             enabled: boolean;
@@ -19800,7 +20075,7 @@ export interface components {
         Problem: {
             /**
              * Format: uri-reference
-             * @example https://pmis.sham.internal/problems/note_required
+             * @example https://pmis.aljeel.internal/problems/note_required
              */
             type: string;
             title: string;
@@ -19900,6 +20175,16 @@ export interface components {
             equipment_interval_months?: number;
             template_tokens?: boolean;
         };
+        /** @description 0.15.8903 (GAP2-03): the critical path method of the site timeline (Settings > Screens > Interface). */
+        UiCpm: {
+            enabled?: boolean;
+            show_float?: boolean;
+            near_days?: number;
+            /** @enum {string} */
+            deadline?: "baseline" | "none";
+            deadline_offset_days?: number;
+            min_duration_days?: number;
+        };
         /** @description 0.15.945 (UX-2): the Inbox triage (Settings > Screens > Interface). */
         UiTriage: {
             /** @description Triage keys on the Inbox (D, L, U, X, J, K). */
@@ -19916,24 +20201,6 @@ export interface components {
             group?: "none" | "record" | "kind";
             /** @description A bulk action on more items than this asks for a confirmation first (default 20). */
             bulk_confirm?: number;
-        };
-        /** @description 0.15.8903 (GAP2-03): the critical path method of the site timeline (Settings > Screens > Interface). */
-        UiCpm: {
-            /** @description Compute float and mark near critical stages (default true). */
-            enabled?: boolean;
-            /** @description Show the float in days on each open stage (default true). */
-            show_float?: boolean;
-            /** @description A stage with this many days of float or less is near critical (default 5). */
-            near_days?: number;
-            /**
-             * @description Float is measured against the finish the baselines give (baseline) or against the site own finish (none, default baseline).
-             * @enum {string}
-             */
-            deadline?: "baseline" | "none";
-            /** @description Days added to the baseline finish (default 0). */
-            deadline_offset_days?: number;
-            /** @description No stage counts as shorter than this many days (default 0). */
-            min_duration_days?: number;
         };
         /** @description 0.15.946 (UX-5): the phone layout (Settings > Screens > Interface). */
         UiFieldFirst: {
@@ -23274,7 +23541,7 @@ export interface components {
             version: number;
         };
         StaffFieldVisibility: {
-            /** @description true = every signed-in Sham employee sees the field (default). */
+            /** @description true = every signed-in Aljeel employee sees the field (default). */
             default_visible: boolean;
             /** @description Roles, groups or persons who see it when `default_visible` is false. */
             allow: components["schemas"]["MatrixAssignee"][];
@@ -24282,7 +24549,7 @@ export interface components {
             recipient_roles: string[];
             /** @description Q147: the order scopes of the CW Delivery Model (default CW, Tower Erection, Site Adaption, CW Dismantle). */
             cw_delivery_scopes: string[];
-            /** @description Q147: the Team Type values of an internal (Sham) team for an In-House order (default Internal, In-House). */
+            /** @description Q147: the Team Type values of an internal (Aljeel) team for an In-House order (default Internal, In-House). */
             internal_team_types: string[];
             /** @description Q145: the order statuses that end an order (default Closed, Cancelled, Completed). */
             closed_order_statuses: string[];
@@ -27187,7 +27454,7 @@ export interface components {
                 reason: "no_candidate" | "target_not_found" | "target_ambiguous";
             }[];
         };
-        /** @description 0.15.935. The setting `imports.merge`. */
+        /** @description 0.15.931. The setting `imports.match`: score thresholds of the data intake match engine. */
         ImportsMerge: {
             templates_owner: boolean;
             default: boolean;
@@ -29366,23 +29633,30 @@ export interface components {
                 days: components["schemas"]["WeatherDay"][];
             }[];
         };
-        /** @description 0.15.9152 (P-18). The effective value of one setting key, with the scope it won at. */
         ResolvedSetting: {
+            /** @description 0.15.9152 (P-18). The effective value of one setting key, with the scope it won at. */
             key: string;
             found: boolean;
-            value: unknown;
+            value?: unknown;
             /** @enum {string|null} */
             scope: "user" | "device" | "project" | "global" | "system" | null;
         };
-        /** @description 0.15.9152 (P-18). The rows of one settings list. */
-        ScopedSettingsList: {
-            /** @enum {string} */
-            scope: "system" | "global" | "project" | "user" | "device";
-            items: components["schemas"]["ScopedSettingItem"][];
+        ScopedSettingDeleteInput: {
+            reason: string;
+            key: string;
+            scope: "system" | "project" | "user" | "device";
+            project?: string;
+            user?: string;
+            device?: string;
+        };
+        ScopedSettingDeleteResult: {
+            key: string;
+            scope: "system" | "project" | "user" | "device";
+            deleted: boolean;
         };
         ScopedSettingItem: {
             key: string;
-            value: unknown;
+            value?: unknown;
             scope_project?: string | null;
             /** Format: uuid */
             scope_user?: string | null;
@@ -29395,35 +29669,21 @@ export interface components {
         ScopedSettingSaveInput: {
             reason: string;
             key: string;
-            /** @enum {string} */
             scope: "system" | "project" | "user" | "device";
             project?: string;
-            /** Format: uuid */
             user?: string;
             device?: string;
-            value: unknown;
+            value?: unknown;
         };
         ScopedSettingSaveResult: {
             key: string;
-            /** @enum {string} */
             scope: "system" | "project" | "user" | "device";
-            value: unknown;
+            value?: unknown;
         };
-        ScopedSettingDeleteInput: {
-            reason: string;
-            key: string;
-            /** @enum {string} */
-            scope: "system" | "project" | "user" | "device";
-            project?: string;
-            /** Format: uuid */
-            user?: string;
-            device?: string;
-        };
-        ScopedSettingDeleteResult: {
-            key: string;
-            /** @enum {string} */
-            scope: "system" | "project" | "user" | "device";
-            deleted: boolean;
+        ScopedSettingsList: {
+            /** @description 0.15.9152 (P-18). The rows of one settings list. */
+            scope: "system" | "global" | "project" | "user" | "device";
+            items: components["schemas"]["ScopedSettingItem"][];
         };
         SystemValuesInput: {
             values: {
@@ -32636,7 +32896,7 @@ export interface components {
             items: components["schemas"]["RegionKpi"][];
         };
         DelayAttributionRow: {
-            /** @description Responsible party (for example A&T Global, GECOL, HLC, Sham CW). */
+            /** @description Responsible party (for example A&T Global, GECOL, HLC, Aljeel CW). */
             party: string;
             external_party?: components["schemas"]["ExternalPartyRef"];
             late_tasks: number;
@@ -33872,260 +34132,6 @@ export interface components {
                 is_active?: boolean;
             }[];
         };
-        ReportRunInput: {
-            region_id?: number;
-            /** Format: date */
-            from?: string;
-            /** Format: date */
-            to?: string;
-            /** Format: uuid */
-            company_id?: string;
-            /** @enum {string} */
-            group_by?: "state" | "region" | "record_type" | "site_code";
-        };
-        ReportSendInput: {
-            recipients: string[];
-            note?: string;
-            region_id?: number;
-            /** Format: date */
-            from?: string;
-            /** Format: date */
-            to?: string;
-            /** Format: uuid */
-            company_id?: string;
-            /** @enum {string} */
-            group_by?: "state" | "region" | "record_type" | "site_code";
-        };
-        ReportSendContactsInput: {
-            contact_ids: string[];
-            note?: string;
-            region_id?: number;
-            /** Format: date */
-            from?: string;
-            /** Format: date */
-            to?: string;
-            /** Format: uuid */
-            company_id?: string;
-            /** @enum {string} */
-            group_by?: "state" | "region" | "record_type" | "site_code";
-        };
-        ReportSendContactsResult: {
-            /** Format: uuid */
-            id: string;
-            /** Format: date-time */
-            as_of: string;
-            contacts: number;
-        };
-        ReportsCompanyContacts: {
-            /** @description OFF by default. Nothing is sent to a company contact while OFF. */
-            enabled: boolean;
-            /** Format: date-time */
-            updated_at?: string | null;
-            /** Format: uuid */
-            updated_by?: string | null;
-            version: number;
-            can_edit: boolean;
-        };
-        ReportSendResult: {
-            /** Format: uuid */
-            id: string;
-            /** Format: date-time */
-            as_of: string;
-            recipients: number;
-        };
-        ReportDeliveries: {
-            items: {
-                /** Format: uuid */
-                id: string;
-                report_key: string;
-                params?: {
-                    [key: string]: unknown;
-                };
-                /** Format: date-time */
-                as_of: string;
-                row_count: number;
-                note?: string | null;
-                /** Format: uuid */
-                created_by: string;
-                created_by_name: string;
-                /** Format: date-time */
-                created_at: string;
-                recipients: {
-                    /** Format: uuid */
-                    user_id: string;
-                    name: string;
-                    /** @enum {string} */
-                    status: "queued" | "skipped" | "failed";
-                    error?: string | null;
-                }[];
-                /** @description 0.15.8619. The company contacts that got a notice. */
-                contacts?: {
-                    /** Format: uuid */
-                    contact_id: string;
-                    name: string;
-                    company: string;
-                    /** @enum {string} */
-                    status: "queued" | "skipped" | "failed";
-                    error?: string | null;
-                }[];
-            }[];
-        };
-        ReportScheduleInput: {
-            /** Format: uuid */
-            id?: string;
-            name: string;
-            report_key: string;
-            params?: components["schemas"]["ReportRunInput"];
-            recipients: string[];
-            /** @description 0.15.8619. Saved company contacts that also get a text notice while the switch in Settings > Data > Reports is ON. */
-            contact_ids?: string[];
-            note?: string;
-            /** @enum {string} */
-            cadence: "daily" | "weekly" | "monthly";
-            weekday?: number;
-            day_of_month?: number;
-            enabled?: boolean;
-        };
-        ReportSchedule: {
-            /** Format: uuid */
-            id: string;
-            name: string;
-            report_key: string;
-            params?: {
-                [key: string]: unknown;
-            };
-            recipients: string[];
-            contact_ids?: string[];
-            note?: string | null;
-            /** @enum {string} */
-            cadence: "daily" | "weekly" | "monthly";
-            weekday?: number | null;
-            day_of_month?: number | null;
-            enabled: boolean;
-            /** Format: uuid */
-            owner_id: string;
-            /** Format: date-time */
-            last_run_at?: string | null;
-            last_error?: string | null;
-            /** Format: uuid */
-            last_delivery_id?: string | null;
-            /** Format: date-time */
-            next_due_at: string;
-        };
-        ReportSchedules: {
-            unattended: boolean;
-            items: components["schemas"]["ReportSchedule"][];
-        };
-        ReportsSettingsInput: {
-            reason: string;
-            logo: boolean;
-            header_en: string;
-            header_ar: string;
-            formats: {
-                [key: string]: ("csv" | "pdf" | "email")[];
-            };
-            row_limit: number;
-            hidden: string[];
-            retention_days: number;
-        };
-        ReportsSettings: {
-            logo: boolean;
-            header_en: string;
-            header_ar: string;
-            formats: {
-                [key: string]: ("csv" | "pdf" | "email")[];
-            };
-            row_limit: number;
-            hidden: string[];
-            retention_days: number;
-            roles: {
-                code: string;
-                name_en: string;
-                name_ar?: string | null;
-            }[];
-            reports: {
-                key: string;
-                title_en: string;
-                title_ar: string;
-            }[];
-            allowed_formats: ("csv" | "pdf" | "email")[];
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: {
-                /** Format: uuid */
-                id?: string;
-                display_name?: string;
-                employee_id?: string | null;
-            } | null;
-            version: number;
-            can_edit: boolean;
-        };
-        ReportLibrary: {
-            groups: {
-                key: string;
-                label_en: string;
-                label_ar: string;
-            }[];
-            items: {
-                key: string;
-                group: string;
-                title_en: string;
-                title_ar: string;
-                /** @enum {string} */
-                group_by: "state" | "region" | "record_type" | "site_code";
-                /** @enum {string} */
-                default_view: "table" | "grouped" | "chart" | "cards";
-            }[];
-        };
-        ReportRun: {
-            key: string;
-            title_en: string;
-            title_ar: string;
-            /** Format: date-time */
-            as_of: string;
-            /** @enum {string} */
-            freshness: "live";
-            params: {
-                region_id: number | null;
-                from: string | null;
-                to: string | null;
-                company_id: string | null;
-                group_by: string;
-            };
-            columns: {
-                code: string;
-                label_en: string;
-                label_ar: string;
-                /** @enum {string} */
-                kind: "text" | "number" | "date";
-            }[];
-            rows: {
-                [key: string]: unknown;
-            }[];
-            truncated: boolean;
-            groups: {
-                key: string;
-                label: string;
-                count: number;
-                sums: {
-                    [key: string]: number;
-                };
-            }[];
-            totals: {
-                count: number;
-                sums: {
-                    [key: string]: number;
-                };
-            };
-            chart: {
-                /** @enum {string} */
-                type: "bar";
-                series: {
-                    label: string;
-                    value: number;
-                }[];
-            };
-        };
     };
     responses: {
         /** @description Malformed request. */
@@ -34341,6 +34347,470 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    getReportContactOptions: {
+        parameters: {
+            query: {
+                party_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The options. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportContactOptions"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getReportLibrary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The library. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportLibrary"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getReportPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ReportRunInput"];
+            };
+        };
+        responses: {
+            /** @description The PDF file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            /** @description The PDF engine is not installed on the host. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getReportSnapshot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The saved run. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportRun"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getReportsCompanyContacts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The switch. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportsCompanyContacts"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getReportsSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportsSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listReportDeliveries: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The log. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportDeliveries"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listReportSchedules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The schedules. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSchedules"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    previewReportContact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportSendContactsInput"];
+                "multipart/form-data": components["schemas"]["ReportSendContactsForm"];
+            };
+        };
+        responses: {
+            /** @description The preview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportContactPreview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    previewReportContactFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportSendContactsInput"];
+            };
+        };
+        responses: {
+            /** @description The PDF. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    removeReportSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    runReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ReportRunInput"];
+            };
+        };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportRun"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveReportSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportScheduleInput"];
+            };
+        };
+        responses: {
+            /** @description The saved schedule. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSchedule"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    sendReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportSendInput"];
+            };
+        };
+        responses: {
+            /** @description Sent. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSendResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    sendReportToContacts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportSendContactsInput"];
+                "multipart/form-data": components["schemas"]["ReportSendContactsForm"];
+            };
+        };
+        responses: {
+            /** @description Queued. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSendContactsResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setReportsCompanyContacts: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    reason: string;
+                    text_enabled?: boolean;
+                    attachments_enabled?: boolean;
+                    allowed_types?: string[];
+                    allow_upload?: boolean;
+                    allow_executables?: boolean;
+                    max_attachment_kb?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The switch after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportsCompanyContacts"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setReportsSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportsSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description The settings after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportsSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getMyNotificationPrefs: {
         parameters: {
             query?: never;
@@ -34985,6 +35455,84 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    getImportsMerge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportsMerge"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setImportsMerge: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportsMergeInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportsMerge"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getSiteMergeLog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The latest 50 merges. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteMergeLog"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     linkEmployeeId: {
@@ -43341,84 +43889,6 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-        };
-    };
-    getImportsMerge: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The setting. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ImportsMerge"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    setImportsMerge: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ImportsMergeInput"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ImportsMerge"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    getSiteMergeLog: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The latest 50 merges. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SiteMergeLog"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
         };
     };
     getLinkFills: {
@@ -66206,376 +66676,6 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    getReportLibrary: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The library. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReportLibrary"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    runReport: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                key: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["ReportRunInput"];
-            };
-        };
-        responses: {
-            /** @description The result. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReportRun"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getReportPdf: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                key: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["ReportRunInput"];
-            };
-        };
-        responses: {
-            /** @description The PDF file. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/pdf": string;
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-            /** @description The PDF engine is not installed on the host. */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    sendReport: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                key: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReportSendInput"];
-            };
-        };
-        responses: {
-            /** @description Sent. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReportSendResult"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    sendReportToContacts: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                key: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReportSendContactsInput"];
-            };
-        };
-        responses: {
-            /** @description Queued. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReportSendContactsResult"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    listReportDeliveries: {
-        parameters: {
-            query?: {
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The log. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReportDeliveries"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    getReportSnapshot: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The saved run. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReportRun"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    listReportSchedules: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The schedules. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReportSchedules"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    saveReportSchedule: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReportScheduleInput"];
-            };
-        };
-        responses: {
-            /** @description The saved schedule. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReportSchedule"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    removeReportSchedule: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Removed. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    getReportsSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The settings. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReportsSettings"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    setReportsSettings: {
-        parameters: {
-            query?: never;
-            header: {
-                "If-Match": string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReportsSettingsInput"];
-            };
-        };
-        responses: {
-            /** @description The settings after the change. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReportsSettings"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getReportsCompanyContacts: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The switch. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReportsCompanyContacts"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    setReportsCompanyContacts: {
-        parameters: {
-            query?: never;
-            header: {
-                "If-Match": string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    enabled: boolean;
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The switch after the change. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReportsCompanyContacts"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
     getAdvancedOpsSettings: {
         parameters: {
             query?: never;
@@ -66592,16 +66692,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        config?: {
-                            [key: string]: unknown;
-                        };
-                        version?: number;
-                        can_edit?: boolean;
-                        updated_at?: string | null;
-                    } & {
-                        [key: string]: unknown;
-                    };
+                    "application/json": { config?: { [key: string]: unknown }; version?: number; can_edit?: boolean; updated_at?: string | null; [key: string]: unknown };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -66611,23 +66702,13 @@ export interface operations {
     setAdvancedOpsSettings: {
         parameters: {
             query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
+            header: { "If-Match": components["parameters"]["IfMatch"] };
             path?: never;
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": {
-                    config?: {
-                        [key: string]: unknown;
-                    };
-                    reason?: string;
-                } & {
-                    [key: string]: unknown;
-                };
+                "application/json": { config?: { [key: string]: unknown }; reason?: string; [key: string]: unknown };
             };
         };
         responses: {
@@ -66638,22 +66719,13 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        config?: {
-                            [key: string]: unknown;
-                        };
-                        version?: number;
-                        can_edit?: boolean;
-                        updated_at?: string | null;
-                    } & {
-                        [key: string]: unknown;
-                    };
+                    "application/json": { config?: { [key: string]: unknown }; version?: number; can_edit?: boolean; updated_at?: string | null; [key: string]: unknown };
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
+            412: components["responses"]["PreconditionFailed"];
             428: components["responses"]["PreconditionRequired"];
         };
     };
@@ -66666,9 +66738,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
+                "application/json": { [key: string]: unknown };
             };
         };
         responses: {
@@ -66678,9 +66748,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": { [key: string]: unknown };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -66697,9 +66765,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
+                "application/json": { [key: string]: unknown };
             };
         };
         responses: {
@@ -66709,9 +66775,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": { [key: string]: unknown };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -66728,9 +66792,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
+                "application/json": { [key: string]: unknown };
             };
         };
         responses: {
@@ -66740,9 +66802,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": { [key: string]: unknown };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -66759,9 +66819,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
+                "application/json": { [key: string]: unknown };
             };
         };
         responses: {
@@ -66771,9 +66829,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": { [key: string]: unknown };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -66790,9 +66846,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
+                "application/json": { [key: string]: unknown };
             };
         };
         responses: {
@@ -66802,9 +66856,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": { [key: string]: unknown };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -66821,9 +66873,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
+                "application/json": { [key: string]: unknown };
             };
         };
         responses: {
@@ -66833,9 +66883,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": { [key: string]: unknown };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -66845,10 +66893,7 @@ export interface operations {
     };
     listVendorScorecards: {
         parameters: {
-            query?: {
-                party_id?: string;
-                period?: string;
-            };
+            query?: { party_id?: string; period?: string };
             header?: never;
             path?: never;
             cookie?: never;
@@ -66861,9 +66906,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": { [key: string]: unknown };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -66879,9 +66922,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
+                "application/json": { [key: string]: unknown };
             };
         };
         responses: {
@@ -66891,9 +66932,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": { [key: string]: unknown };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -66910,9 +66949,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
+                "application/json": { [key: string]: unknown };
             };
         };
         responses: {
@@ -66922,9 +66959,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": { [key: string]: unknown };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -66936,9 +66971,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                file_id: string;
-            };
+            path: { file_id: string };
             cookie?: never;
         };
         requestBody?: never;
@@ -66949,9 +66982,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": { [key: string]: unknown };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -66968,9 +66999,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
+                "application/json": { [key: string]: unknown };
             };
         };
         responses: {
@@ -66980,9 +67009,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": { [key: string]: unknown };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -66999,9 +67026,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
+                "application/json": { [key: string]: unknown };
             };
         };
         responses: {
@@ -67011,9 +67036,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": { [key: string]: unknown };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -67030,9 +67053,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
+                "application/json": { [key: string]: unknown };
             };
         };
         responses: {
@@ -67042,9 +67063,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": { [key: string]: unknown };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -67054,10 +67073,7 @@ export interface operations {
     };
     getIncidentSafetyIndicators: {
         parameters: {
-            query?: {
-                from?: string;
-                to?: string;
-            };
+            query?: { from?: string; to?: string };
             header?: never;
             path?: never;
             cookie?: never;
@@ -67070,9 +67086,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": { [key: string]: unknown };
                 };
             };
             401: components["responses"]["Unauthorized"];

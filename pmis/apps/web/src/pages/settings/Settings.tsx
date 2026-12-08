@@ -61,6 +61,7 @@ import { DuplicateRowsCard } from './DuplicateRows';
 import { HeaderAliases } from './HeaderAliases';
 import { SiteMerge } from './SiteMerge';
 import { KanbanWip } from './KanbanWip';
+import { ReportsSettingsScreen } from './ReportsSettings';
 import { NumberSequences } from './NumberSequences';
 import { Studio } from './studio/Studio';
 import { SiteMasterColumns } from './SiteMasterColumns';
@@ -124,7 +125,6 @@ import { OpenRecordSettings } from './OpenRecordSettings';
 import { ChangePreviewSwitch } from '@/components/ChangePreview';
 import { BiFeed } from './BiFeed';
 import { SettingsSearch, WhereUsed } from './SettingsSearch';
-import { ReportsSettingsScreen } from './ReportsSettings';
 import { SettingsBundle } from './SettingsBundle';
 
 export interface SettingsSection { key: string; adminOnly?: boolean }

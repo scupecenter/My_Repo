@@ -1001,21 +1001,29 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/exports/master'],
   ['get', '/exports/master'],
   ['get', '/exports/master/:id/download'],
-  // Contract 0.15.8618, 0.15.8620, 0.15.8621, 0.15.8622, 0.15.8617, 0.15.8619 (migrations 8621/8622/8617/8619; apps/api: reports): the Report Center - library, runs, PDF, send, schedules, deliveries and the settings.
+  // Contract 0.15.598: Report Center library, run and PDF.
   ['get', '/reports/library'],
   ['post', '/reports/:key/run'],
   ['post', '/reports/:key/pdf'],
+  // Contract 0.15.8401: send by email and the delivery log.
   ['post', '/reports/:key/send'],
-  ['get', '/settings/reports'],
-  ['get', '/settings/reports/company-contacts'],
-  ['put', '/settings/reports/company-contacts'],
-  ['post', '/reports/:key/send-contacts'],
-  ['put', '/settings/reports'],
+  ['get', '/reports/deliveries'],
+  ['get', '/reports/deliveries/:id/snapshot'],
+  // Contract 0.15.8402: schedules.
   ['get', '/reports/schedules'],
   ['put', '/reports/schedules'],
   ['delete', '/reports/schedules/:id'],
-  ['get', '/reports/deliveries'],
-  ['get', '/reports/deliveries/:id/snapshot'],
+  // Contract 0.15.8403: settings.
+  ['get', '/settings/reports'],
+  ['put', '/settings/reports'],
+  // Contract 0.15.8404: notice to company contacts.
+  ['get', '/settings/reports/company-contacts'],
+  ['put', '/settings/reports/company-contacts'],
+  ['post', '/reports/:key/send-contacts'],
+  // Contract 0.15.8405: a file on the notice to company contacts.
+  ['get', '/reports/company-contacts/options'],
+  ['post', '/reports/:key/send-contacts/preview'],
+  ['post', '/reports/:key/send-contacts/preview-file'],
   ['get', '/exports/schedules'],
   ['put', '/exports/schedules'],
   ['delete', '/exports/schedules/:id'],

@@ -38,4 +38,22 @@ describe('Settings > Reports', () => {
     fireEvent.click(screen.getByTestId('rs-contacts-dialog-submit'));
     await waitFor(() => expect(screen.getByTestId('rs-contacts-state')).toHaveTextContent(/ON/));
   });
+
+  it('the file options are saved with the switch, with a reason, and a size out of range is refused before the save', async () => {
+    await signIn('pm');
+    page();
+    fireEvent.click(await screen.findByTestId('rs-contacts-attachments'));
+    fireEvent.click(screen.getByTestId('rs-contacts-upload'));
+    fireEvent.click(screen.getByTestId('rs-contacts-type-docx'));
+    fireEvent.change(screen.getByTestId('rs-contacts-kb'), { target: { value: '50' } });
+    expect(screen.getByTestId('rs-contacts-save')).toBeDisabled();
+    fireEvent.change(screen.getByTestId('rs-contacts-kb'), { target: { value: '2048' } });
+    fireEvent.click(screen.getByTestId('rs-contacts-save'));
+    fireEvent.change(await screen.findByTestId('rs-contacts-dialog-reason'), { target: { value: 'Contractors need the file' } });
+    fireEvent.click(screen.getByTestId('rs-contacts-dialog-submit'));
+    await waitFor(() => expect(screen.queryByTestId('rs-contacts-dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect((screen.getByTestId('rs-contacts-attachments') as HTMLInputElement).checked).toBe(true));
+    expect((screen.getByTestId('rs-contacts-kb') as HTMLInputElement).value).toBe('2048');
+    expect((screen.getByTestId('rs-contacts-type-docx') as HTMLInputElement).checked).toBe(true);
+  });
 });

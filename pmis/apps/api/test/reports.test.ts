@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loggedIn, makeAdmin, startApp, superDb } from './helpers';
 import { actor } from './wf-helpers';
 
-/** Contract 0.15.8618: the Report Center library and a run (read only, through the register read path, with an as-of stamp). */
+/** Contract 0.15.598: the Report Center library and a run (read only, through the register read path, with an as-of stamp). */
 let app: NestExpressApplication;
 let db: PgClient;
 
