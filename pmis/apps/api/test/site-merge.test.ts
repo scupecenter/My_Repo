@@ -96,6 +96,17 @@ describe('site merge', () => {
     expect((await db.query('SELECT count(*)::int AS n FROM task_instances WHERE id = ANY($1::uuid[])', [[kA, dA, kB, dB, dC, kD, dD]])).rows[0].n).toBe(7);
   });
 
+  it('the merge needs step-up (9342)', async () => {
+    const fresh = await plainAdmin(app, db, false); // signed in, no step-up
+    const keep = await makeSite(db, R, { prefix: 'SUK' });
+    const dup = await makeSite(db, R, { prefix: 'SUD' });
+    const res = await fresh.api.call('post', '/settings/site-merge', { keep: keep.id, duplicate: dup.id, reason: 'step-up first' });
+    expect(res.status).toBe(401);
+    expect(res.body.code).toBe('step_up_required');
+    await fresh.api.stepUp(fresh.user.password);
+    expect((await fresh.api.call('post', '/settings/site-merge', { keep: keep.id, duplicate: dup.id, reason: 'step-up first' })).status).toBe(200);
+  });
+
   it('a user without the Settings right can neither preview nor merge', async () => {
     const eng: Actor = await actor(app, db);
     expect((await eng.api.call('post', '/settings/site-merge', { keep: '00000000-0000-4000-8000-000000000001', duplicate: '00000000-0000-4000-8000-000000000002', reason: 'No right' })).status).toBe(403);
