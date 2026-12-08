@@ -36,3 +36,22 @@ describe('Dashboard: custom metric widgets (0.15.594)', () => {
     expect(await screen.findByTestId('dash-custom-custom_1-value')).toHaveTextContent('17');
   }, 45_000);
 });
+
+describe('R2-5: the widget library', () => {
+  it('picking a library kind sets the measure and the chart in Settings > Dashboard', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/dashboard' });
+    await screen.findByTestId('custom-widgets', {}, { timeout: 8000 });
+    await u.selectOptions(screen.getByTestId('dsettings-add-pmo'), '__custom');
+    const dlg = await screen.findByTestId('custom-widget-dialog');
+    await u.selectOptions(within(dlg).getByTestId('custom-widget-kind'), 'by_state_donut');
+    expect(within(dlg).getByTestId('custom-widget-measure')).toHaveValue('count');
+    expect(within(dlg).getByTestId('custom-widget-chart')).toHaveValue('donut');
+    await u.selectOptions(within(dlg).getByTestId('custom-widget-measure'), 'share');
+    expect(within(dlg).getByTestId('custom-widget-kind')).toHaveValue('');
+    await u.selectOptions(within(dlg).getByTestId('custom-widget-kind'), 'avg_days');
+    expect(within(dlg).getByTestId('custom-widget-measure')).toHaveValue('avg_days');
+    expect(within(dlg).getByTestId('custom-widget-chart')).toHaveValue('none');
+  }, 45_000);
+});
