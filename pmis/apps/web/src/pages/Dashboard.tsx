@@ -12,8 +12,9 @@ import { PIPE_STYLES, PipelineFlow, PipelineList, effectivePipeStyle, isPhoneWid
 import { Check, ChevronDown, Download, Link2, MonitorPlay, PencilLine, Printer, RotateCcw, Share2 } from "lucide-react";
 import { loadPref, savePref } from "@/lib/localPref";
 import { useDashboardViewDefaults } from "@/api/settings";
-import { useDashPrefs } from "@/lib/dashPrefs";
+import { DASH_DENSITIES, useDashPrefs, type DashDensity } from "@/lib/dashPrefs";
 import { DashViewMenu } from "@/components/DashViewMenu";
+import { LayoutPanel } from "@/components/LayoutPanel";
 import { useDownloadGate } from '@/lib/downloadGate';
 import { useDashPrintSettings } from "@/api/dashPrint";
 import { filterSummary } from "@/lib/dashPrint";
@@ -603,7 +604,7 @@ export function Dashboard() {
   const nav = useNavigate();
   const [sp, setSp] = useSearchParams();
   const me = useMe(true);
-  const { prefs: dashPrefs } = useDashPrefs();
+  const { prefs: dashPrefs, set: setDashPrefs, reset: resetDashPrefs } = useDashPrefs();
   const today = tripoliToday();
   const userId = me.data?.user?.id;
   // F6: the tab (PMO, CW, TE) is the view filter; an explicit ?tab= wins, then the team, then the last tab used
@@ -1355,7 +1356,20 @@ export function Dashboard() {
           />
         </label>
         <PeriodCompareSelect value={cmp} onChange={(v) => { if (cmpAll.remember && userId) savePref(`dash.compare.${userId}`, v); setParam({ cmp: v }); }} />
-        <DashViewMenu />
+        {/* the one Layout panel (decision of 2026-11-27): the dashboard's own look (density) lives here like on every other screen; still saved in this browser via useDashPrefs */}
+        <LayoutPanel
+          testid="dash-view"
+          display={{
+            density: { value: dashPrefs.density, options: DASH_DENSITIES, onChange: (v) => setDashPrefs({ density: v as DashDensity }) },
+            extra: (
+              <>
+                <p className="text-xs text-mute">{t("dashView.density_hint")}</p>
+                <p className="text-xs text-mute">{t("dashView.saved_here")}</p>
+              </>
+            ),
+            onReset: resetDashPrefs,
+          }}
+        />
         <button
           type="button"
           className="btn"
