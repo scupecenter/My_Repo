@@ -59,7 +59,7 @@ const settle = async () => {
 };
 const backupRow = (ageHours = 0) => db.query(
   `INSERT INTO system_log (at, level, source, message, context) VALUES (now() - make_interval(hours => $1), 'info', 'backup', 'Database backup completed',
-     '{"script":"db-backup","event":"backup_ok","mode":"full","type":"full","repos":"1","stanza":"sham-pmis"}'::jsonb)`, [ageHours]);
+     '{"script":"db-backup","event":"backup_ok","mode":"full","type":"full","repos":"1","stanza":"sham"}'::jsonb)`, [ageHours]);
 const post = async (who: Actor, path: string, body: unknown, ifMatch?: string) => {
   const res = await who.api.call('post', `/settings/data-reset${path}`, body, ifMatch === undefined ? {} : { 'If-Match': ifMatch });
   if (path === '/requests' && res.status === 201) createdRequestId = res.body.id as string;
@@ -86,9 +86,6 @@ afterEach(async ({ task }) => {
     // best effort only
   }
 });
-     '{"script":"db-backup","event":"backup_ok","mode":"full","type":"full","repos":"1","stanza":"sham"}'::jsonb)`, [ageHours]);
-const post = (who: Actor, path: string, body: unknown, ifMatch?: string) =>
-  who.api.call('post', `/settings/data-reset${path}`, body, ifMatch === undefined ? {} : { 'If-Match': ifMatch });
 
 beforeAll(async () => {
   root = mkdtempSync(join(tmpdir(), 'sham-drst-'));
