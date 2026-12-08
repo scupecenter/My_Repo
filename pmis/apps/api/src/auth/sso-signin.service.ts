@@ -5,6 +5,7 @@ import { APP_CONFIG, AppConfig } from '../config/config';
 import { RequestContext, UA_MAX, applyContext } from '../logs/context';
 import { SecurityLogService } from '../logs/security-log.service';
 import { DbService } from '../db/db.service';
+import { inSsoDoor } from './sso-door';
 import { ProblemException, problems } from '../common/problem';
 import { authorizeUrl, exchangeCode, fetchDiscovery, newNonce, newState, pkceChallenge, pkceVerifier, stateHash, verifyIdToken } from './oidc';
 import { RateLimiter } from './rate-limiter';
@@ -85,9 +86,9 @@ export class SsoSigninService {
     const state = newState();
     const nonce = newNonce();
     const redirectUri = this.redirectUri();
-    await this.db.client.$queryRaw(Prisma.sql`
+    await inSsoDoor(this.db, 'oidc_start', (tx) => tx.$queryRaw(Prisma.sql`
       SELECT oidc_state_create(${stateHash(state)}::text, ${nonce}::text, ${target}::text, ${hint ?? null}::text,
-        ${ip && /^\d+\.\d+\.\d+\.\d+$|^[0-9a-fA-F:]+$/.test(ip) ? ip : null}::inet) AS until`);
+        ${ip && /^\d+\.\d+\.\d+\.\d+$|^[0-9a-fA-F:]+$/.test(ip) ? ip : null}::inet) AS until`));
     await this.syslog.write('info', 'sso_sign_in_started', { ip, registry_email_hmac: hint ? 'set' : undefined }, undefined, requestId);
     return { url: authorizeUrl(discovery, c.client_id, redirectUri, state, nonce, c.scopes, hint, pkceChallenge(pkceVerifier(encKey, state))), stateHash: stateHash(state) };
   }
@@ -109,10 +110,14 @@ export class SsoSigninService {
     if (!c.enabled) throw new ProblemException(404, 'not_found', { detail: 'SSO sign-in is not enabled.' });
 
     // The state is consumed before the token exchange, so a replay of the same callback never gets a session.
-    const loaded = await this.db.client.$queryRaw<{ nonce: string; return_to: string; registry_email: string | null }[]>(Prisma.sql`
-      SELECT nonce, return_to, registry_email FROM oidc_state_load(${stateHash(state)}::text)`);
-    const attempt = loaded[0];
-    const consumed = attempt ? await this.consume(stateHash(state)) : false;
+    const { attempt, consumed } = await inSsoDoor(this.db, 'oidc_callback', async (tx) => {
+      const loaded = await tx.$queryRaw<{ nonce: string; return_to: string; registry_email: string | null }[]>(Prisma.sql`
+        SELECT nonce, return_to, registry_email FROM oidc_state_load(${stateHash(state)}::text)`);
+      const found = loaded[0];
+      if (!found) return { attempt: undefined, consumed: false };
+      const r = await tx.$queryRaw<{ ok: boolean }[]>(Prisma.sql`SELECT oidc_state_consume(${stateHash(state)}::text) AS ok`);
+      return { attempt: found, consumed: r[0]?.ok === true };
+    });
     if (!attempt || !consumed) {
       await this.securityLog.write({ event: 'sign_in_failed', outcome: 'failure', ctx, detail: { reason: 'sso_state_unknown_or_used' } });
       throw problems.badRequest('This sign-in attempt is unknown, used up or expired. Start again.');
@@ -135,11 +140,15 @@ export class SsoSigninService {
 
       // A new account is created only for an email domain on the SSO_ALLOWED_DOMAINS list; otherwise only an existing account signs in.
       const allowCreate = this.config.ssoAllowedDomains.includes(who.email.split('@')[1] ?? '');
-      const up = await this.db.client.$queryRaw<{ user_id: string; created: boolean }[]>(Prisma.sql`
-        SELECT user_id, created FROM oidc_user_upsert(${who.email}::text, ${who.name}::text, ${who.sub}::text, ${allowCreate}::boolean)`);
-      const bound = await this.db.client.$queryRaw<{ ok: boolean }[]>(Prisma.sql`
-        SELECT oidc_state_finish(${stateHash(state)}::text, ${who.email}::text, ${who.mfa}::boolean) AS ok`);
-      if (bound[0]?.ok !== true) throw new Error('sso state could not be bound');
+      // One short transaction under the signed callback context (migrations 9336 and 9349). The state is bound to the verified email first: the upsert door
+      // needs that fresh bound state as its proof.
+      const up = await inSsoDoor(this.db, 'oidc_callback', async (tx) => {
+        const bound = await tx.$queryRaw<{ ok: boolean }[]>(Prisma.sql`
+          SELECT oidc_state_finish(${stateHash(state)}::text, ${who.email}::text, ${who.mfa}::boolean) AS ok`);
+        if (bound[0]?.ok !== true) throw new Error('sso state could not be bound');
+        return tx.$queryRaw<{ user_id: string; created: boolean }[]>(Prisma.sql`
+          SELECT user_id, created FROM oidc_user_upsert(${who.email}::text, ${who.name}::text, ${who.sub}::text, ${allowCreate}::boolean, ${who.iss}::text)`);
+      });
       const { user_id: userId, created } = up[0]!;
 
       const token = await this.db.client.$transaction(async (tx) => {
@@ -156,10 +165,5 @@ export class SsoSigninService {
       await this.securityLog.write({ event: 'sign_in_failed', outcome: 'failure', ctx, detail: { reason: 'sso_exchange_or_token' } });
       throw problems.invalidCredentials();
     }
-  }
-
-  private async consume(hash: string): Promise<boolean> {
-    const r = await this.db.client.$queryRaw<{ ok: boolean }[]>(Prisma.sql`SELECT oidc_state_consume(${hash}::text) AS ok`);
-    return r[0]?.ok === true;
   }
 }
