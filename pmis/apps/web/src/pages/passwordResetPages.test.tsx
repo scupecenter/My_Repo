@@ -56,7 +56,7 @@ describe('sign-in page (A1-A9)', () => {
     await waitFor(() => expect(readRememberedId()).toBe('1204'));
     const stored = localStorage.getItem(REMEMBER_KEY) ?? '';
     expect(stored).not.toContain(DEMO_PASSWORDS.engineer);
-    expect(Object.keys(localStorage).filter((k) => k !== 'pmis-mock-db' && localStorage.getItem(k)?.includes(DEMO_PASSWORDS.engineer))).toEqual([]);
+    expect(Object.keys(localStorage).filter((k) => k !== 'sham-mock-db' && localStorage.getItem(k)?.includes(DEMO_PASSWORDS.engineer))).toEqual([]);
   });
 
   it('prefills a remembered ID and unticking forgets it', async () => {
