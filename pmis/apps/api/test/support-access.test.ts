@@ -152,9 +152,9 @@ describe('granting', () => {
     expect(rows.map((r) => r.proname).sort()).toEqual(['admin_set_support_access', 'support_access_cfg', 'support_access_check_grant', 'support_access_check_revoke', 'support_access_modules', 'support_access_state']);
     for (const r of rows) {
       if (r.proname !== 'support_access_modules') expect(r.secdef, r.proname).toBe(true);
-      expect(r.owner, r.proname).toBe('pmis_definer');
+      expect(r.owner, r.proname).toBe('sham_definer');
     }
-    const cfgOk = await q<{ ok: boolean }>(db, `SELECT has_function_privilege('pmis_app', 'support_access_cfg()', 'EXECUTE') AS ok`);
+    const cfgOk = await q<{ ok: boolean }>(db, `SELECT has_function_privilege('sham_app', 'support_access_cfg()', 'EXECUTE') AS ok`);
     expect(cfgOk[0]?.ok).toBe(false);
     const grantOk = await q<{ ok: boolean }>(db, `SELECT has_function_privilege('public', 'support_access_check_grant(uuid,jsonb,integer)', 'EXECUTE') AS ok`);
     expect(grantOk[0]?.ok).toBe(false);
