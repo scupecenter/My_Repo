@@ -65,11 +65,12 @@ export function Field() {
   const [queue, setQueue] = useState<FieldAction[]>([]);
   const [tab, setTab] = useState<FieldTab>('tasks');
   // auto-fill: the site last worked on (only its id, kept on this device)
-  const siteKey = `gsdn-field-site-${me?.user.id ?? ''}`;
+  const siteKey = `sham-field-site-${me?.user.id ?? ''}`;
+  const legacySiteKey = `gsdn-field-site-${me?.user.id ?? ''}`;
   const [siteChoice, setSiteChoice] = useState<string | null | undefined>(undefined);
-  const stored = useMemo(() => { try { return me ? localStorage.getItem(siteKey) : null; } catch { return null; } }, [me, siteKey]);
+  const stored = useMemo(() => { try { return me ? (localStorage.getItem(siteKey) ?? localStorage.getItem(legacySiteKey)) : null; } catch { return null; } }, [me, siteKey, legacySiteKey]);
   const siteId = siteChoice === undefined ? stored : siteChoice;
-  const setSiteId = (v: string | null) => { setSiteChoice(v); try { if (v) localStorage.setItem(siteKey, v); else localStorage.removeItem(siteKey); } catch { /* storage may be blocked */ } };
+  const setSiteId = (v: string | null) => { setSiteChoice(v); try { if (v) localStorage.setItem(siteKey, v); else localStorage.removeItem(siteKey); localStorage.removeItem(legacySiteKey); } catch { /* storage may be blocked */ } };
   const syncing = useRef(false);
 
   const reload = useCallback(async () => { if (store) setQueue(await store.list()); }, [store]);
