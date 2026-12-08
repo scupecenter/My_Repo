@@ -13,10 +13,6 @@ CREATE OR REPLACE FUNCTION file_limits_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE s record; d jsonb := '{"company_file_max_mb": 25, "media_export_max_items": 1000, "presence_minutes": 5, "finance_scan_max_rows": 200}'::jsonb;
 BEGIN
-  -- grant-gate: a signed-in actor, or the API boot read (signed job context via = job, job_name = boot_config) that loads the limits before any session exists.
-  IF public.app_actor() IS NULL AND (public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS DISTINCT FROM 'boot_config') THEN
-    RAISE EXCEPTION 'file_limits_json: sign in or boot context required' USING ERRCODE = 'insufficient_privilege';
-  END IF;
   SELECT value, updated_at, updated_by INTO s FROM public.settings WHERE key = 'files.limits';
   RETURN d || coalesce(s.value, '{}'::jsonb) || jsonb_build_object(
     'version', CASE WHEN s.updated_by IS NULL THEN 0 ELSE floor(extract(epoch FROM s.updated_at))::int END,
