@@ -209,6 +209,10 @@ DECLARE
   r public.automation_rules; t record; sch jsonb; n integer := 0; rf integer; rc integer; rfail integer; rid uuid; emsg text; site uuid; cap constant integer := 50;
   prev_user text := current_setting('app.user_id', true); prev_regions text := current_setting('app.region_ids', true);
 BEGIN
+  -- grant-gate: job runner only. The caller must carry the signed job context (via = job, job_name = automation_pm_drafts, set by JobRunsService) or be a superuser session.
+  IF public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS DISTINCT FROM 'automation_pm_drafts' THEN
+    IF coalesce(current_setting('is_superuser', true), 'off') <> 'on' THEN RAISE EXCEPTION 'automation_pm_drafts_run: job context required' USING ERRCODE = 'insufficient_privilege'; END IF;
+  END IF;
   FOR r IN SELECT * FROM public.automation_rules x WHERE x.enabled AND x.action_kind = 'pm_draft' ORDER BY x.code LOOP
     rf := 0; rc := 0; rfail := 0;
     FOR t IN SELECT * FROM public.automation_targets(r.id, p_day, 200) LOOP
