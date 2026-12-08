@@ -52,6 +52,7 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
   const [op, setOp] = useState<(typeof FORMULA_OPS)[number]>('sum'), [fa, setFa] = useState(''), [fb, setFb] = useState(''), [exprMode, setExprMode] = useState(false), [exprText, setExprText] = useState('');
   const [an, setAn] = useState({ prefix: column?.auto_number?.prefix ?? '', pad: column?.auto_number?.pad ?? 4, yearly: column?.auto_number?.yearly ?? false, start: column?.auto_number?.start ?? 1 });
   const [cur, setCur] = useState(column?.currency ?? '');
+  const [curField, setCurField] = useState(column?.currency_field ?? '');
   const [vis, setVis] = useState({ in_list: column?.in_list ?? true, in_filter: column?.in_filter ?? true, in_template: column?.in_template ?? true, in_export: column?.in_export ?? true });
   const [confirm, setConfirm] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -88,9 +89,10 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
       const f = type === 'computed' ? { formula: exprMode && parsed && parsed.ok ? { expr: parsed.expr } : { op, a: fa, b: fb } } : {};
       const f2 = type === 'auto_number' ? { auto_number: an } : {};
       const f3 = type === 'currency' && cur !== (column?.currency ?? '') ? { currency: cur || null } : {};
+      const f4 = type === 'currency' && curField !== (column?.currency_field ?? '') ? { currency_field: curField || null } : {};
       const lst = isList ? (newListBody ? { new_list: newListBody } : { list_catalogue: catalogue }) : {};
       if (!edit) {
-        const body: RegisterColumnCreate = { code: finalCode, field_type: linkOn ? 'text' : type, required, ...names, ...where, ...f, ...f2, ...(cur ? f3 : {}), ...lst, ...vis, reason };
+        const body: RegisterColumnCreate = { code: finalCode, field_type: linkOn ? 'text' : type, required, ...names, ...where, ...f, ...f2, ...(cur ? f3 : {}), ...(curField ? f4 : {}), ...lst, ...vis, reason };
         const r = await create.mutateAsync(body);
         if (linkOn && linkTo) {
           await saveLinks.mutateAsync({ version: linkCat.data?.version, links: [...(linkCat.data?.links ?? []), { from_register: registerKey, field: r.code, to_register: linkTo, enabled: true, enforce: false, same_site: false }], reason });
@@ -108,7 +110,7 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
           if (required !== !!column!.required) patch.required = required;
           if (typeChanged) { patch.field_type = type; Object.assign(patch, f, lst); if (conv && (conv.rewritten ?? 0) > 0) patch.confirm_conversion = true; }
           else if (type === 'auto_number') Object.assign(patch, f2);
-          if (type === 'currency') Object.assign(patch, f3);
+          if (type === 'currency') Object.assign(patch, f3, f4);
           else if (isList && (newListBody || catalogue !== (column!.list_catalogue ?? ''))) Object.assign(patch, lst);
         }
         const r = await update.mutateAsync({ code: column!.code, version: column!.version, patch });
@@ -209,7 +211,13 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
       {type === 'currency' && (
         <div><label className="text-sm font-semibold" htmlFor="col-currency">{t('regcols.currency_code')}</label>
           <input id="col-currency" className="input mt-1 mono w-32" dir="ltr" maxLength={3} placeholder="USD" data-testid="col-currency" value={cur} onChange={(e) => setCur(e.target.value.toUpperCase())} />
-          <p className="text-xs text-mute">{t('regcols.currency_note')}</p></div>
+          <p className="text-xs text-mute">{t('regcols.currency_note')}</p>
+          <label className="mt-2 block text-sm font-semibold" htmlFor="col-currency-field">{t('regcols.currency_field')}</label>
+          <select id="col-currency-field" className="input mt-1 w-56" data-testid="col-currency-field" value={curField} onChange={(e) => setCurField(e.target.value)}>
+            <option value="">{t('regcols.currency_field_none')}</option>
+            {columns.filter((c) => (c.type === 'text' || c.type === 'list') && c.code !== column?.code && c.is_active !== false).map((c) => <option key={c.code} value={c.code}>{c.label_en}</option>)}
+          </select>
+          <p className="text-xs text-mute">{t('regcols.currency_field_note')}</p></div>
       )}
       {type === 'auto_number' && (
         <fieldset className="grid gap-2 rounded border border-line p-3 sm:grid-cols-4" data-testid="col-autonum-box">
