@@ -480,6 +480,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | security_alerts | KEEP | Security alerts. |
 | security_alert_state | KEEP | Alert state. |
 | job_runs | KEEP | Job runs (append-only). |
+| automation_action_queue | KEEP | Queued automation actions (8105): append-only work log, kept on a reset like the job runs. |
+| user_alert_rules | KEEP | Personal alert rules (0838): a personal preference, kept on a reset like the personal notification choices. |
+| user_alert_rule_fires | KEEP | Fires of the personal alert rules (0838): a log, kept on a reset. |
 | automation_rule_log | KEEP | What an automation rule did, or would do in a dry run (journal, 1170). |
 | deployments | KEEP | Deployment log. |
 | mail_outbox | KEEP | Outgoing mail log with its own retention purge; see Open. |
