@@ -756,7 +756,7 @@ export class DocumentsService {
       const burned = sn.image ? await burnStamp(file.buffer, sn.mime, trusted) : null;
       const usable = burned !== null && burned.length <= limit;
       if (usable) bytes = burned;
-      stampMeta = { ...trusted, burned_in: usable };
+      stampMeta = { ...trusted, burned_in: usable, received_at: new Date().toISOString() };
     }
     const sha256 = createHash('sha256').update(bytes).digest('hex');
     const key = newObjectKey('docs');
