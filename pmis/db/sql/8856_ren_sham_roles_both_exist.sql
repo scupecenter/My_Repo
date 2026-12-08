@@ -48,8 +48,8 @@
 --      on their own sequences (the alert_rule_runs CI failure). Ownership
 --      follows the role, as in 8853 step 1.
 --
--- No RLS policy in this database names a role (policies are generated with
--- USING expressions only, no TO role), and no ALTER DEFAULT PRIVILEGES
+-- One RLS policy names pmis_app (1119 rls_token_read on dashboard_share_links): step 1g re-points every such policy to
+-- sham_app before DROP OWNED, which would otherwise drop it. No ALTER DEFAULT PRIVILEGES
 -- names pmis_app, so no policy or default-privilege reference needs
 -- moving. The assertions below fail the migration if pmis_app still owns
 -- anything, can still log in, or still appears in any ACL. On a fresh
@@ -152,6 +152,22 @@ BEGIN
   LOOP
     EXECUTE format('GRANT %I TO sham_app%s', r.rolename,
                    CASE WHEN r.admin_option THEN ' WITH ADMIN OPTION' ELSE '' END);
+  END LOOP;
+
+  -- 1g. RLS policies that name pmis_app (1119 rls_token_read is one): DROP OWNED BY below removes pmis_app from a
+  -- policy's role list and drops a policy left with no role, so the policy would vanish and the table would read as
+  -- empty. Re-point each one to sham_app (plus its other roles) first.
+  FOR r IN
+    SELECT p.polname, c.relname, n.nspname,
+           (SELECT string_agg(CASE WHEN x = 0 THEN 'PUBLIC' ELSE x::regrole::text END, ', ')
+              FROM (SELECT DISTINCT CASE WHEN o = 'pmis_app'::regrole::oid THEN 'sham_app'::regrole::oid ELSE o END AS x
+                      FROM unnest(p.polroles) AS o) q) AS roles
+    FROM pg_policy p
+    JOIN pg_class c ON c.oid = p.polrelid
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE 'pmis_app'::regrole::oid = ANY (p.polroles)
+  LOOP
+    EXECUTE format('ALTER POLICY %I ON %I.%I TO %s', r.polname, r.nspname, r.relname, r.roles);
   END LOOP;
 
   -- 2. ownership follows the role.
