@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 /**
- * UX-14 (0.15.9420): the last-known `loading` section of ui.features, kept here so the shared loading pieces
+ * UX-14 (0.15.1940): the last-known `loading` section of ui.features, kept here so the shared loading pieces
  * (CountUp, States) work in any render - a screen without the settings query, a test without a provider - and never
  * crash for want of a query client. The seed below is the migration default until the first read lands;
  * api/uiFeatures.ts refreshes the snapshot on every successful read and save of /settings/ui-features.

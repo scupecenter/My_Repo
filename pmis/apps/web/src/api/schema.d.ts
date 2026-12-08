@@ -20069,7 +20069,7 @@ export interface components {
             /** @description How far back "followed sites changed" reaches (1 to 30 days). */
             change_days?: number;
         };
-        /** @description 0.15.9420 (LP): count-up numbers and skeleton loading (Settings > Screens > Interface). The reduced-motion choice always wins. */
+        /** @description 0.15.1940 (LP): count-up numbers and skeleton loading (Settings > Screens > Interface). The reduced-motion choice always wins. */
         UiLoading: {
             /** @description Count-up and skeleton loading on (default) or off. */
             enabled?: boolean;
