@@ -29,8 +29,7 @@ export type ErrorCode =
   // 0371 (0.15.266): the archive before a project data reset
   | 'archive_required' | 'archive_expired' | 'cooloff_active'
   // 0.15.1116: a switch in Settings is off
-  | 'feature_off';
-  | 'archive_required' | 'archive_expired' | 'cooloff_active'
+  | 'feature_off'
   // 2200 (0.15.75): the Mail section switch
   | 'mail_off';
 
