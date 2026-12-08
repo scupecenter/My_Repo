@@ -1,10 +1,10 @@
--- 9302_l7_settings_doors_all_regions (L-7 of the 2026-12-08 audit): the read doors of 9152 answered any delegate
+-- 9314_l7_settings_doors_all_regions (L-7 of the 2026-12-08 audit): the read doors of 9152 answered any delegate
 -- whose admin.settings right was limited to some regions, and so handed system-wide settings (every scope, including
 -- global and system rows) to a region-limited delegate. Both doors now require the admin.settings view (or edit)
 -- right to cover ALL regions (app_actor_region_filter IS NULL; a System Admin passes the same way). Nothing else
 -- changes: same signatures, same owner and grants (both stay granted to pmis_app through the 9152 block), same
 -- answers for an all-region caller. 9152 is applied on main, so it is not edited. Additive and safe to repeat.
--- Mirror: db/sql/9302_l7_settings_doors_all_regions.sql (kept identical to prisma/migrations/9302_l7_settings_doors_all_regions/migration.sql).
+-- Mirror: db/sql/9314_l7_settings_doors_all_regions.sql (kept identical to prisma/migrations/9314_l7_settings_doors_all_regions/migration.sql).
 
 CREATE OR REPLACE FUNCTION settings_resolve(p_key text, p_project text DEFAULT NULL, p_user uuid DEFAULT NULL, p_device text DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$

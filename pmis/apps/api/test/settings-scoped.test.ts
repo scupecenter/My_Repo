@@ -127,14 +127,14 @@ describe('settings inheritance (P-18)', () => {
   });
 });
 
-describe('L-7 (9302): settings read doors need an all-regions delegation', () => {
-  const mig9302 = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '9302_l7_settings_doors_all_regions', 'migration.sql'), 'utf8');
-  const mirror9302 = readFileSync(join(root, 'db', 'sql', '9302_l7_settings_doors_all_regions.sql'), 'utf8');
+describe('L-7 (9314): settings read doors need an all-regions delegation', () => {
+  const mig9314 = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '9314_l7_settings_doors_all_regions', 'migration.sql'), 'utf8');
+  const mirror9314 = readFileSync(join(root, 'db', 'sql', '9314_l7_settings_doors_all_regions.sql'), 'utf8');
 
   it('the migration and its mirror are identical and carry the all-regions guard on both doors', async () => {
-    expect(mig9302).toBe(mirror9302);
+    expect(mig9314).toBe(mirror9314);
     for (const fn of ['settings_resolve', 'settings_scoped_list']) {
-      const body = mig9302.slice(mig9302.indexOf(`CREATE OR REPLACE FUNCTION ${fn}(`), mig9302.indexOf('$$;', mig9302.indexOf(`CREATE OR REPLACE FUNCTION ${fn}(`)));
+      const body = mig9314.slice(mig9314.indexOf(`CREATE OR REPLACE FUNCTION ${fn}(`), mig9314.indexOf('$$;', mig9314.indexOf(`CREATE OR REPLACE FUNCTION ${fn}(`)));
       expect(body).toContain("app_actor_region_filter('admin.settings', 'view') IS NULL");
     }
   });
