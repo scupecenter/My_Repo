@@ -1,5 +1,7 @@
 # Link conflict alert
 
+Status (checked against main 2026-12-04): appears built, 6 of 6 identifiers and paths it names exist in the code.
+
 Migration 1477 (mirror `db/sql/1477_link_conflict_alert.sql`), API 0.15.1477. Additive, notifications only.
 
 - Rule kind `link_conflict` {register_key?, field_code?, min_rows 1..100000}. Weekly, per declared register link.
