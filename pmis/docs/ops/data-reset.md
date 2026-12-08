@@ -468,6 +468,10 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | message_versions | KEEP | Earlier versions of an edited message (2100). |
 | message_reads | KEEP | Per-user read marks of a message (2100). |
 | message_thread_prefs | KEEP | Per-user thread mute and mute-until (2110). |
+| connect_meetings | KEEP | Meetings: title, time, optional site (the site link is set to null if the site goes), join link, minutes (2120). Communication, kept like messages. |
+| connect_meeting_participants | KEEP | Meeting participants and their answers (2120). |
+| connect_meeting_decisions | KEEP | Decisions recorded on a meeting (2120). |
+| user_presence | KEEP | Per-user status and status message (2120, personal). |
 | announcements | KEEP | Announcements. |
 | announcement_targets | KEEP | Announcement targets. |
 | announcement_recipients | KEEP | Announcement recipients. |

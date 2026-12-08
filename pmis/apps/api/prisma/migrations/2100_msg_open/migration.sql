@@ -228,6 +228,7 @@ CREATE OR REPLACE FUNCTION msg_links_write(p_message uuid, p_links jsonb) RETURN
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE f jsonb := public.messaging_features(); e jsonb; n int := 0; lbl text; sid uuid; rkey text; eid text;
 BEGIN
+  -- grant-gate: internal helper. Not granted to pmis_app or PUBLIC; only msg_start, msg_reply and the channel doors call it, and each checks the actor first.
   IF p_links IS NULL OR jsonb_typeof(p_links) <> 'array' OR jsonb_array_length(p_links) = 0 THEN RETURN; END IF;
   IF jsonb_array_length(p_links) > (f ->> 'max_record_links')::int THEN
     RAISE EXCEPTION 'a message links at most % records', (f ->> 'max_record_links') USING ERRCODE = 'check_violation'; END IF;
