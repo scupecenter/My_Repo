@@ -9,9 +9,11 @@
 SELECT set_config('app.region_ids', '*', true);
 
 CREATE OR REPLACE FUNCTION notification_context_on() RETURNS boolean
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT coalesce((SELECT (s.value #>> ARRAY['sections', 'notification_context', 'line'])::boolean FROM public.settings s WHERE s.key = 'ui.features'), false)
-$$;
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: a signed-in person or a signed job
+  RETURN (SELECT coalesce((SELECT (s.value #>> ARRAY['sections', 'notification_context', 'line'])::boolean FROM public.settings s WHERE s.key = 'ui.features'), false));
+END $$;
 
 DO $$
 DECLARE
