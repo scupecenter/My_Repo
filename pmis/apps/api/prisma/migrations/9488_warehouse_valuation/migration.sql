@@ -1,5 +1,5 @@
--- 1497_warehouse_valuation: optional unit cost on warehouse receipt lines and a stock value (Warehouse > Stock, dashboard stock card). Off by default.
--- Mirror: db/sql/1497_warehouse_valuation.sql (same number and name, byte-identical).
+-- 9488_warehouse_valuation: optional unit cost on warehouse receipt lines and a stock value (Warehouse > Stock, dashboard stock card). Off by default.
+-- Mirror: db/sql/9488_warehouse_valuation.sql (same number and name, byte-identical).
 --
 --   * wh_movement_lines.unit_cost (numeric, optional, never negative): the price of one unit on a receipt line (PL / OPEN). Issues, returns and adjustments carry none.
 --   * Setting warehouse.valuation = {"enabled": false}: off by default, guarded like 0294, changed only through admin_set_wh_valuation (System Admin, reason, audited).
@@ -13,10 +13,10 @@ SELECT set_config('app.region_ids', '*', true);
 GRANT SELECT, INSERT, UPDATE ON settings TO pmis_definer;
 
 ALTER TABLE wh_movement_lines ADD COLUMN IF NOT EXISTS unit_cost NUMERIC(14,4) CHECK (unit_cost IS NULL OR unit_cost >= 0);
-COMMENT ON COLUMN wh_movement_lines.unit_cost IS '1497: optional price of one unit on a receipt line (PL / OPEN). Written only by wh_create_movement while the setting warehouse.valuation is on.';
+COMMENT ON COLUMN wh_movement_lines.unit_cost IS '9488: optional price of one unit on a receipt line (PL / OPEN). Written only by wh_create_movement while the setting warehouse.valuation is on.';
 
 INSERT INTO settings (key, value, description, updated_at)
-VALUES ('warehouse.valuation', '{"enabled": false}'::jsonb, 'Warehouse valuation (1497): unit cost on receipt lines and the stock value. Off by default. Changed only through admin_set_wh_valuation.', now())
+VALUES ('warehouse.valuation', '{"enabled": false}'::jsonb, 'Warehouse valuation (9488): unit cost on receipt lines and the stock value. Off by default. Changed only through admin_set_wh_valuation.', now())
 ON CONFLICT (key) DO NOTHING;
 
 DROP TRIGGER IF EXISTS b_settings_wh_valuation ON settings;
@@ -60,7 +60,7 @@ BEGIN
   PERFORM public.calc_require_reason(p_reason);
   IF p_enabled IS NULL THEN PERFORM public.wfe_err1('/enabled', 'required', 'Say whether the valuation is on.'); END IF;
   INSERT INTO public.settings (key, value, description, updated_at)
-  VALUES ('warehouse.valuation', '{"enabled": false}'::jsonb, 'Warehouse valuation (1497): unit cost on receipt lines and the stock value. Off by default. Changed only through admin_set_wh_valuation.', now())
+  VALUES ('warehouse.valuation', '{"enabled": false}'::jsonb, 'Warehouse valuation (9488): unit cost on receipt lines and the stock value. Off by default. Changed only through admin_set_wh_valuation.', now())
   ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'warehouse.valuation' FOR UPDATE;
   cur := public.wh_valuation_state();
@@ -97,12 +97,12 @@ BEGIN
   RETURN round(c, 4);
 END $$;
 
--- wh_create_movement: the line insert also stores the cost. Patched in place (idempotent), never rebuilt.
+-- wh_create_movement: the line insert also stores the cost. Patched in place (idempotent), never rebuilt. The anchor is the insert as 3822 (warehouse lots) leaves it, with its RETURNING clause.
 DO $$
 DECLARE
   def text := pg_get_functiondef('public.wh_create_movement(text,uuid,jsonb,jsonb)'::regprocedure);
-  old_ text := E'INSERT INTO public.wh_movement_lines (movement_id, item_id, qty, qty_approved, condition, serials, sort_order)\n    VALUES (mid, iid, q, qa, ln ->> ''condition'', sers, i);';
-  new_ text := E'INSERT INTO public.wh_movement_lines (movement_id, item_id, qty, qty_approved, condition, serials, sort_order, unit_cost)\n    VALUES (mid, iid, q, qa, ln ->> ''condition'', sers, i, public.wh_line_cost(kind_, ln));';
+  old_ text := E'INSERT INTO public.wh_movement_lines (movement_id, item_id, qty, qty_approved, condition, serials, sort_order)\n    VALUES (mid, iid, q, qa, ln ->> ''condition'', sers, i) RETURNING id INTO lid;';
+  new_ text := E'INSERT INTO public.wh_movement_lines (movement_id, item_id, qty, qty_approved, condition, serials, sort_order, unit_cost)\n    VALUES (mid, iid, q, qa, ln ->> ''condition'', sers, i, public.wh_line_cost(kind_, ln)) RETURNING id INTO lid;';
 BEGIN
   IF position('wh_line_cost' IN def) = 0 THEN
     IF position(old_ IN def) = 0 THEN RAISE EXCEPTION 'wh_create_movement() has no line insert to patch'; END IF;

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
-import type { AsBuiltItem, LotLevel, Page, SerialLookup, SiteDispatch, StockLevel, StockMovement, WarehouseConfigGaps, WarehouseItem, WarehouseValuation } from './types';
+import type { AsBuiltItem, LotLevel, Page, SerialLookup, WarehouseValuation, SiteDispatch, StockLevel, StockMovement, WarehouseConfigGaps, WarehouseItem } from './types';
 
 type Row = { id: string; version: number };
 type List<T> = { items: T[] };
@@ -14,7 +14,7 @@ export const useStockLots = (itemId?: string) => useQuery({ queryKey: ['wh-lots'
 /** 0.15.3822: a receipt (PL or OPEN) through the existing POST /warehouse/movements; it waits for the normal approval and posts on the final one. A line may carry lots while the lots option is on. */
 export type ReceiptLot = { lot_no: string; expiry_date?: string | null; qty: number };
 export type ReceiptLine = { item_id: string; qty: number; unit_cost?: number | null; serials?: string[]; lots?: ReceiptLot[] };
-export type ReceiptBody = { record_type: 'pl' | 'open'; store_id?: string; doc_no?: string; doc_date?: string; remark?: string; procurement_order_id?: string; lines: ReceiptLine[] };
+export type ReceiptBody = { record_type: 'pl' | 'open'; doc_no?: string; doc_date?: string; remark?: string; procurement_order_id?: string; lines: ReceiptLine[] };
 export function useReceive() {
   const qc = useQueryClient();
   return useMutation<StockMovement, ApiError, ReceiptBody>({
@@ -115,8 +115,7 @@ export function useSavePacSettings() {
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['wh-pac-settings'] }); },
   });
 }
-
-/** 1497: the warehouse valuation switch (off by default; a System Admin turns it on), the receipt with unit costs and the serial lookup. */
+/** 9488: the warehouse valuation switch (off by default; a System Admin turns it on), the receipt with unit costs and the serial lookup. */
 export const useValuation = () => useQuery({ queryKey: ['wh-valuation'], queryFn: () => api.get<WarehouseValuation>('/warehouse/valuation') });
 export function useSetValuation() {
   const qc = useQueryClient();
@@ -125,13 +124,10 @@ export function useSetValuation() {
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['wh-valuation'] }); void qc.invalidateQueries({ queryKey: ['wh-stock'] }); void qc.invalidateQueries({ queryKey: ['dashboard-warehouse-stock'] }); },
   });
 }
-export const useSerial = (serial: string) =>
-  useQuery({ queryKey: ['wh-serial', serial], enabled: serial.trim() !== '', retry: false, queryFn: () => api.get<SerialLookup>(`/warehouse/serials/${encodeURIComponent(serial.trim())}`) });
-
 /** A new Warehouse document by hand (POST /warehouse/movements): the server checks the type, the site, the quantities and who may create; it waits for the normal approval. */
 export type MovementType = 'te_dn' | 'cw_dn' | 'te_rn' | 'cw_rn' | 'pl' | 'open' | 'adj';
 export type NewMovementBody = {
-  record_type: MovementType; site_id?: string; doc_no?: string; doc_date?: string; condition?: 'Good' | 'Faulty' | 'Damaged';
+  record_type: MovementType; site_id?: string; store_id?: string; doc_no?: string; doc_date?: string; condition?: 'Good' | 'Faulty' | 'Damaged';
   reason?: string; remark?: string; procurement_order_id?: string;
   lines: { item_id: string; qty: number; qty_approved?: number; condition?: 'Good' | 'Faulty' | 'Damaged'; serials?: string[] }[];
 };
@@ -139,6 +135,8 @@ export function useCreateMovement() {
   const qc = useQueryClient();
   return useMutation<StockMovement, ApiError, NewMovementBody>({
     mutationFn: (body) => api.post<StockMovement>('/warehouse/movements', { body }),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['wh-stock'] }); void qc.invalidateQueries({ queryKey: ['wh-movements'] }); },
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['wh-stock'] }); void qc.invalidateQueries({ queryKey: ['wh-movements'] }); void qc.invalidateQueries({ queryKey: ['wh-store-stock'] }); },
   });
 }
+export const useSerial = (serial: string) =>
+  useQuery({ queryKey: ['wh-serial', serial], enabled: serial.trim() !== '', retry: false, queryFn: () => api.get<SerialLookup>(`/warehouse/serials/${encodeURIComponent(serial.trim())}`) });

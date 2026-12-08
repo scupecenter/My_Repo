@@ -3597,14 +3597,7 @@
     "locked_doc": "Locked"
   },
   "wh": {
-    "rc_open": "Receive stock",
-    "rc_title": "Receive stock",
-    "rc_note": "A packing list (PL) or an opening balance (OPEN). It waits for the normal review and approval, and the stock changes when it is approved. While the lots option is on, a line can name its lots with their expiry dates.",
-    "rc_submit": "Create receipt",
-    "rc_pick_item": "Choose an item",
-    "rc_add_line": "Add a line",
-    "rc_add_lot": "Add a lot",
-    "rc_done": "Receipt {{doc_no}} created.",
+    "rc_open": "Receive stock",    "rc_title": "Receive stock",    "rc_note": "A packing list (PL) or an opening balance (OPEN). It waits for the normal review and approval, and the stock changes when it is approved. While the lots option is on, a line can name its lots with their expiry dates.",    "rc_submit": "Create receipt",    "rc_pick_item": "Choose an item",    "rc_add_line": "Add a line",    "rc_add_lot": "Add a lot",    "rc_done": "Receipt {{doc_no}} created.",
     "tab_gate": "Gate log",
     "tab_demand": "Demand",
     "gate_note": "Every time a posted delivery or return note passes the gate of its site, it is logged here.",
@@ -8645,8 +8638,7 @@
     "expiry": "Expiry",
     "no_expiry": "No date",
     "expired": "Expired",
-    "soon": "Within 30 days",
-    "rc_hint": "One lot per line, with its expiry date. For a second lot add another line. Leave empty for stock without a lot."
+    "soon": "Within 30 days"
   },
   "locks": {
     "on": "Locks: on",

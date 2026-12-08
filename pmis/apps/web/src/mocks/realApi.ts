@@ -440,13 +440,13 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/warehouse/pac-settings'],
   ['get', '/warehouse/region-vendors'],
   ['put', '/warehouse/region-vendors/:id'],
+  ['get', '/warehouse/items/:id/suppliers'],
+  ['put', '/warehouse/items/:id/suppliers/:pid'],
   ['get', '/warehouse/stores'],
   ['get', '/warehouse/stock/stores'],
   ['get', '/warehouse/movements/:id/pick-list'],
   ['post', '/warehouse/stores'],
   ['put', '/warehouse/stores/:id'],
-  ['get', '/warehouse/items/:id/suppliers'],
-  ['put', '/warehouse/items/:id/suppliers/:pid'],
   ['get', '/warehouse/reorder-limits'],
   ['put', '/warehouse/reorder-limits/:id'],
   ['get', '/warehouse/rma'],
@@ -675,7 +675,6 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.190 (migration 0290; apps/api: settings): the admin lock keys (Settings, Security, Lock keys).
   ['get', '/settings/dashboard-target-policy'],
   ['put', '/settings/dashboard-target-policy'],
-  // Contract 0.15.1510 (migration 1510; apps/api: warehouse): the warehouse lots option, the stock per lot and the first-expiry-first suggestion.
   // Contract 0.15.3822 (migration 3822; apps/api: warehouse): the warehouse lots option, the stock per lot and the first-expiry-first suggestion.
   ['get', '/settings/warehouse-lots'],
   ['put', '/settings/warehouse-lots'],
