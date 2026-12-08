@@ -114,7 +114,7 @@ export class SiteMergeService {
     return this.door(Prisma.sql`SELECT contractor_merge_log(50) AS r`);
   }
 
-  /** `showEditor`: the name, employee id and id of the last editor go only to a caller who may edit the setting (CLAUDE-3501-NOTE); everyone else sees null. */
+  /** `showEditor`: the name, employee id and id of the last editor go only to a caller who may edit the setting (AGENT-3501-NOTE); everyone else sees null. */
   private async accessDto(j: Record<string, unknown> & { updated_by: string | null }, showEditor: boolean): Promise<Json> {
     let by: unknown = null;
     if (showEditor && j.updated_by) {
