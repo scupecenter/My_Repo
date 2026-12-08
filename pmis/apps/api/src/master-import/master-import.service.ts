@@ -1,5 +1,5 @@
 import { Injectable, StreamableFile } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import ExcelJS from 'exceljs';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
@@ -28,7 +28,7 @@ import { RegisterSheets, RegisterTemplate, loadRegisterMaps, withHeaderAliases, 
 import { limit } from '../ops/ops-limits';
 
 /**
- * Q1 and Q211: the admin-only legacy import of the real Site Master (no `_tpl`) and the comparison report of the parallel run.
+ * Q1 and Q211: the admin-only legacy import of the real Site Master (no `_tpl`) and the comparison report.
  * The file passes the same package guard as a template (macros, embedded objects, external links, size, zip bomb). The database identifies it,
  * checks its structure and writes the differences (mi_stage_run); nothing else changes until an admin applies the run (mi_apply_run, reason and
  * step-up), which enters the typed task columns through the TPL-MASTER staging and the normal batch flow. Every use goes to the System Log and the audit.
@@ -118,7 +118,7 @@ export class MasterImportService {
   async upload(auth: AuthContext, file: UploadedFile | undefined, requestId: string | undefined): Promise<Record<string, unknown>> {
     const perMinute = limit('rate.import_per_minute'); // 0913 (S-3)
     if (perMinute > 0) {
-      const wait = this.limiter.hit(`import:${auth.user.id}`, perMinute);
+      const wait = await this.limiter.hit(`import:${auth.user.id}`, perMinute);
       if (wait > 0) {
         await this.syslog.write('warn', 'import_rate_limited', { limit: perMinute }, auth.user.id);
         throw new ProblemException(429, 'rate_limited', { detail: 'Too many imports were started in the last minute. Try again later.', headers: { 'Retry-After': String(wait) }, commit: true });
@@ -378,7 +378,7 @@ export class MasterImportService {
   async apply(auth: AuthContext, id: string, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
     const perMinute = limit('rate.import_per_minute'); // 0913 (S-3)
     if (perMinute > 0) {
-      const wait = this.limiter.hit(`import:${auth.user.id}`, perMinute);
+      const wait = await this.limiter.hit(`import:${auth.user.id}`, perMinute);
       if (wait > 0) {
         await this.syslog.write('warn', 'import_rate_limited', { limit: perMinute }, auth.user.id);
         throw new ProblemException(429, 'rate_limited', { detail: 'Too many imports were started in the last minute. Try again later.', headers: { 'Retry-After': String(wait) }, commit: true });
