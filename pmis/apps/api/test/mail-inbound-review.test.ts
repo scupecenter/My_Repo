@@ -41,7 +41,7 @@ async function setup(over: Record<string, unknown>) {
   expect(created.status).toBe(200);
   const id = created.body.id as string;
   await db.query('UPDATE mail_inbound_addresses SET owner_id = $1 WHERE id = $2', [entry.user.id, id]);
-  // The relay's results: by default SPF pass, DKIM pass and the sender's own domain (an address without a sender list always requires them); `noauth` sends none.
+  // The relay's results: by default SPF pass, DKIM pass and the sender's own domain (every address requires them); `noauth` sends none.
   const send = (m: Record<string, unknown>) => {
     const { noauth, ...rest } = m;
     const dom = typeof rest.from === 'string' ? rest.from.split('@')[1] : undefined;
@@ -72,6 +72,18 @@ describe('whole-domain sender entries', () => {
       register_key: s.key, local_part: s.localPart, title_column: 'x', body_column: 'y', allowed_senders: ['@'], reason: 'bad entry',
     });
     expect(bad.status).toBe(422);
+  });
+});
+
+describe('sender authentication has no off switch', () => {
+  it('refuses a mail without results even when require_auth is off and the list holds exact addresses or a whole domain', async () => {
+    const s = await setup({ require_auth: false });
+    const from = s.entry.user.email;
+    await s.api.call('put', `/settings/integrations/mail-inbound/${s.id}`, { allowed_senders: [from], reason: 'exact list' });
+    expect((await s.send({ from, noauth: true })).body.status).toBe('rejected');
+    await s.api.call('put', `/settings/integrations/mail-inbound/${s.id}`, { allowed_senders: [`@${from.split('@')[1]}`], reason: 'domain list' });
+    expect((await s.send({ from, noauth: true })).body.status).toBe('rejected');
+    expect((await s.send({ from })).body.status).toBe('created');
   });
 });
 
