@@ -8,7 +8,7 @@
 #   - document storage: a directory on local disk (default) or, optionally, a MinIO server on this machine (installed here, with its bucket
 #     and a bucket-only user), see "Document storage" below
 #   - optional: ClamAV virus scan of uploads, and a nightly encrypted backup of the stored files (install-clamav.sh, install-file-backup.sh)
-#   - the web app (apps/web) served by nginx over HTTPS, built for the real API only (no sample data; GSDN_DEMO=1 builds a demo on purpose)
+#   - the web app (apps/web) served by nginx over HTTPS, built for the real API only (no sample data; SHAM_DEMO=1 builds a demo on purpose)
 #
 # Every value (address, ports, database name, passwords) is asked here, on the server, and nothing secret is written to
 # the repository. Answers are kept in /etc/gsdn-pmis/install.conf, so running it again (after git pull) only needs Enter.
@@ -357,6 +357,7 @@ say "5/6 First System Admin"
 psql_su() { sudo -u postgres env PGOPTIONS="-c client_min_messages=warning" psql -p "$DB_PORT" -v ON_ERROR_STOP=1 -qAt "$@"; }
 # SQL string literal for a value sent on stdin (standard_conforming_strings is on: only ' needs doubling).
 sql_lit() { local v=${1//\'/\'\'}; printf "'%s'" "$v"; }
+source "$SCRIPT_DIR/migration-checksums.sh"
 ADMINS=0
 if [[ -n $PG16_PORT && $PG16_PORT == "$DB_PORT" ]] && systemctl is-active -q postgresql@16-main 2>/dev/null; then
   ADMINS=$(psql_su -d "$DB_NAME" -c "SELECT count(*) FROM group_members gm JOIN groups g ON g.id = gm.group_id AND g.is_system_admins AND g.is_active" 2>/dev/null || echo 0)
@@ -476,10 +477,11 @@ if [[ $(psql_su -c "SELECT 1 FROM pg_database WHERE datname = '$DB_NAME'") != 1 
   DB_EXISTED=0
 fi
 
-# P7: before anything in an existing database changes, keep a copy for rollback.sh. No copy, no update (GSDN_SKIP_PRE_UPDATE_BACKUP=1 skips it on purpose).
-if (( DB_EXISTED )) && [[ ${GSDN_SKIP_PRE_UPDATE_BACKUP:-0} != 1 ]]; then
+# P7: before anything in an existing database changes, keep a copy for rollback.sh. No copy, no update (SHAM_SKIP_PRE_UPDATE_BACKUP=1 skips it on purpose).
+# When SHAM_SKIP_PRE_UPDATE_BACKUP is unset, the alternate variable of the same purpose is read instead.
+if (( DB_EXISTED )) && [[ ${SHAM_SKIP_PRE_UPDATE_BACKUP:-${GSDN_SKIP_PRE_UPDATE_BACKUP:-0}} != 1 ]]; then
   say "Saving the database before the update"
-  PRE_UPDATE_DUMP=$(bash "$SCRIPT_DIR/pre-update-backup.sh" "$DB_NAME" "$DB_PORT") || die "The pre-update database copy failed. Nothing was changed. Fix the cause (disk space?) or set GSDN_SKIP_PRE_UPDATE_BACKUP=1."
+  PRE_UPDATE_DUMP=$(bash "$SCRIPT_DIR/pre-update-backup.sh" "$DB_NAME" "$DB_PORT") || die "The pre-update database copy failed. Nothing was changed. Fix the cause (disk space?) or set SHAM_SKIP_PRE_UPDATE_BACKUP=1."
   echo "   Saved: $PRE_UPDATE_DUMP (go back with: sudo bash pmis/tools/install/rollback.sh --with-db)"
 fi
 
@@ -487,6 +489,7 @@ say "Applying migrations"
 # Applied migrations are recorded in pmis_admin.migrations (outside the public schema, so the app role cannot see it).
 psql_su -d "$DB_NAME" -c "CREATE SCHEMA IF NOT EXISTS pmis_admin" \
   -c "CREATE TABLE IF NOT EXISTS pmis_admin.migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())"
+sham_ensure_table
 RECORDED=$(psql_su -d "$DB_NAME" -c "SELECT count(*) FROM pmis_admin.migrations")
 HAS_USERS=$(psql_su -d "$DB_NAME" -c "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'users'")
 if (( RECORDED == 0 && HAS_USERS == 1 )); then
@@ -496,22 +499,25 @@ if (( RECORDED == 0 && HAS_USERS == 1 )); then
     psql_su -d "$DB_NAME" -c "INSERT INTO pmis_admin.migrations (name) VALUES ('$n') ON CONFLICT DO NOTHING"
   done
 fi
+SHAM_BACKFILL=1 sham_verify
 APPLIED=0
 APPLIED_NAMES=()
 for d in "$MIGRATIONS_DIR"/[0-9]*/; do
   n=$(basename "$d")
   [[ $(psql_su -d "$DB_NAME" -c "SELECT 1 FROM pmis_admin.migrations WHERE name = '$n'") == 1 ]] && continue
   echo "   $n"
-  # Each migration and its record commit together, or neither does.
-  { echo "BEGIN;"; cat "$d/migration.sql"; echo; echo "INSERT INTO pmis_admin.migrations (name) VALUES ('$n');"; echo "COMMIT;"; } \
-    | psql_su -d "$DB_NAME" >/dev/null
+  # Each migration, its name record and its checksum commit together, or none of them does.
+  sum=$(sham_sha "$d/migration.sql")
+  { echo "BEGIN;"; cat "$d/migration.sql"; echo; echo "INSERT INTO pmis_admin.migrations (name) VALUES ('$n');";
+    echo "INSERT INTO pmis_admin.sham_migration_checksums (name, sha256, source) VALUES ('$n', '$sum', 'apply') ON CONFLICT (name) DO NOTHING;";
+    echo "COMMIT;"; } | psql_su -d "$DB_NAME" >/dev/null
   APPLIED=$((APPLIED + 1))
   APPLIED_NAMES+=("$n")
 done
 (( APPLIED )) || echo "   Nothing new."
 # The level of the schema, kept as a database setting: GET /health compares it with the newest migration shipped with the code.
 LEVEL=$(find "$MIGRATIONS_DIR" -mindepth 1 -maxdepth 1 -type d -name '0*' -printf '%f\n' | sort | tail -1)
-printf 'ALTER DATABASE "%s" SET gsdn.migration_level = %s;\n' "$DB_NAME" "$(sql_lit "$LEVEL")" | psql_su >/dev/null
+printf 'ALTER DATABASE "%s" SET sham.migration_level = %s;\n' "$DB_NAME" "$(sql_lit "$LEVEL")" | psql_su >/dev/null
 psql_su -d "$DB_NAME" < "$PMIS_DIR/db/sql/app_grants.sql" >/dev/null
 echo "   Application role rights refreshed (db/sql/app_grants.sql)."
 
@@ -778,9 +784,10 @@ say "Building the web app"
 cd "$WEB_DIR"
 npm ci --no-audit --no-fund
 # Real API only: every screen talks to /api/v1 and no sample data or mock worker is in the build. A demo build (sample data for the screens whose
-# API is not wired, sign-in and users real) is made only on purpose: GSDN_DEMO=1 on the command line.
-if [[ ${GSDN_DEMO-} == 1 ]]; then
-  warn "GSDN_DEMO=1: building the demo web app (sample data on most screens). Do not use it for production."
+# API is not wired, sign-in and users real) is made only on purpose: SHAM_DEMO=1 on the command line.
+# When SHAM_DEMO is unset, the alternate variable of the same purpose is read instead.
+if [[ ${SHAM_DEMO:-${GSDN_DEMO-}} == 1 ]]; then
+  warn "SHAM_DEMO=1: building the demo web app (sample data on most screens). Do not use it for production."
   VITE_USE_MOCKS=true VITE_REAL_API=auth-users VITE_API_BASE_URL=/api/v1 npm run build
 else
   VITE_USE_MOCKS=false VITE_API_BASE_URL=/api/v1 npm run build

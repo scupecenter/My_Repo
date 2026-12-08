@@ -1,6 +1,6 @@
-# GSDN Workspace installer (Ubuntu)
+# Sham PMIS installer (Ubuntu)
 
-`install-ubuntu.sh` installs or upgrades GSDN Workspace on an Ubuntu 22.04 or 24.04 server. `update.sh` pulls the code and
+`install-ubuntu.sh` installs or upgrades Sham PMIS on an Ubuntu 22.04 or 24.04 server. `update.sh` pulls the code and
 runs the installer again with every answer taken from the last run. Answers are kept in `/etc/gsdn-pmis/install.conf`
 (no secrets).
 
@@ -19,8 +19,8 @@ The first question of the certificate step is the menu. Options 0 to 3 keep thei
 | 3 | Self-signed | `/etc/ssl/gsdn-pmis/` |
 | 4 | A Let's Encrypt certificate already on this server, used in place | `/etc/letsencrypt/live/<name>/` (read where certbot keeps it, not copied) |
 
-Use option 4 when another certificate on the server is renewed by certbot and GSDN Workspace must follow its renewals.
-Option 2 copies the files, so a renewal never reaches GSDN Workspace.
+Use option 4 when another certificate on the server is renewed by certbot and Sham PMIS must follow its renewals.
+Option 2 copies the files, so a renewal never reaches Sham PMIS.
 
 ### Option 4
 
@@ -51,7 +51,7 @@ Only the certificate question is skipped. Every other question is still asked.
 ## Health gate
 
 After the API restarts, the installer (and so `update.sh`) runs `health-gate.sh <api-port>`. It reads `GET /api/v1/health` and stops the install when the database, the
-migrations (the level the installer recorded in the database setting `gsdn.migration_level` against the newest migration folder shipped) or the document storage is
+migrations (the level the installer recorded in the database setting `sham.migration_level` against the newest migration folder shipped) or the document storage is
 not `ok`. Mail, jobs, integrity and the PDF engine are shown, not required. The same endpoint is for an outside monitor.
 
 ## Database backup (pgBackRest, optional, Q196)
@@ -67,6 +67,22 @@ not `ok`. Mail, jobs, integrity and the PDF engine are shown, not required. The 
 
     sudo bash pmis/tools/install/install-db-backup.sh
 
+## Migration checksums
+
+When the installer applies a migration it records the SHA-256 of that migration's SQL next to the name record
+(`pmis_admin.sham_migration_checksums`, beside `pmis_admin.migrations`; the application role cannot read either).
+On every later run each recorded migration is re-hashed and compared with the shipped file, before anything new is
+applied: a match passes quietly, a difference stops the install with both hashes and changes nothing, and a recorded
+migration without a stored checksum gets one once, on the first run, with a log line (trust on first use). A migration
+whose file is no longer shipped cannot be re-hashed and is skipped.
+
+    sudo bash pmis/tools/install/verify-migration-checksums.sh   # verify-only: reports, writes nothing (exit 1 on a difference)
+
+`test-migration-checksums.sh` covers the backfill, the match, the stop on a changed file, the skip of an unshipped
+migration and the verify-only mode against a fixture; nothing is installed or applied:
+
+    bash pmis/tools/install/test-migration-checksums.sh
+
 ## Tests
 
 `test-le-existing.sh` runs the option 4 helpers against a fake `/etc/letsencrypt` tree made in a temporary directory:
@@ -78,7 +94,7 @@ update) and the renewal hook (created, idempotent, foreign hooks left alone). It
 ## Update safety: copy, rollback, restore drill
 
 When the database already exists, the installer (and so `update.sh`) first runs `pre-update-backup.sh`: a `pg_dump` in `/var/backups/gsdn-pmis/pre-update`
-(newest 3 kept, checked with `pg_restore -l`). If it fails the update stops before any change; `GSDN_SKIP_PRE_UPDATE_BACKUP=1` skips it on purpose.
+(newest 3 kept, checked with `pg_restore -l`). If it fails the update stops before any change; `SHAM_SKIP_PRE_UPDATE_BACKUP=1` skips it on purpose.
 The previous API (`/opt/gsdn-pmis/api.old`) and web app (`/var/www/gsdn-pmis.old`) are kept next to the new ones.
 
     sudo bash pmis/tools/install/rollback.sh             # API and web app back to the previous release
@@ -125,23 +141,23 @@ The steps and the commands of the owner after an update are in `infra/RUNBOOK.md
 
 ## Outbound mail and the integrity anchors (migration 0055, Q167, Q171)
 
-GSDN Workspace mails the security alerts to every active System Admin (and, later, the notification kinds listed in the setting `mail.notification_kinds`).
+Sham PMIS mails the security alerts to every active System Admin (and, later, the notification kinds listed in the setting `mail.notification_kinds`).
 The SMTP settings live only in `/etc/gsdn-pmis/pmis.env`. A first install writes them empty; **every update keeps them as they are**. With
 `SMTP_HOST` empty, mail is off: nothing leaves the server and the System Log records what would have been sent (kind, masked address, subject;
 never the body).
 
 | Setting | Meaning | Example |
 |---|---|---|
-| `SMTP_HOST` | The internal relay (empty = mail off) | `smtp.aljeel.local` |
+| `SMTP_HOST` | The internal relay (empty = mail off) | `smtp.sham.local` |
 | `SMTP_PORT` | 587 for STARTTLS, 465 for implicit TLS, 25 for a relay without TLS | `587` |
 | `SMTP_TLS` | `starttls` (required: a relay that does not offer it is refused, never downgraded), `tls` (port 465) or `none` | `starttls` |
 | `SMTP_USER`, `SMTP_PASS` | The account the relay wants, both or neither. Never logged, never shown on screen | `pmis-relay` |
-| `SMTP_FROM` | The sender, an address or `Name <address>` | `GSDN Workspace <pmis-noreply@aljeel.ly>` |
+| `SMTP_FROM` | The sender, an address or `Name <address>` | `Sham PMIS <pmis@example.invalid>` |
 | `SMTP_TLS_REJECT_UNAUTHORIZED` | `true` (default) checks the relay certificate; `false` only for a test relay | `true` |
 | `SMTP_CA_FILE` | The internal CA certificate when the relay uses one (readable by the service user) | `/etc/gsdn-pmis/relay-ca.pem` |
 | `SMTP_ALLOW_PLAIN_AUTH` | `true` allows a password over `SMTP_TLS=none` (a relay on the same host only) | (empty) |
-| `SMTP_TIMEOUT_MS`, `SMTP_HELO_NAME` | Optional: time-out per step (15000) and the EHLO name | `pmis.aljeel.local` |
-| `APP_BASE_URL` | Base of the links in mails; empty = `APP_URL` | `https://pmis.aljeel.local` |
+| `SMTP_TIMEOUT_MS`, `SMTP_HELO_NAME` | Optional: time-out per step (15000) and the EHLO name | `pmis.sham.local` |
+| `APP_BASE_URL` | Base of the links in mails; empty = `APP_URL` | `https://pmis.sham.local` |
 | `LOG_ANCHOR_DIR` | Where the nightly integrity check appends the chain heads (written by the installer: `/var/lib/gsdn-pmis/log-anchors`) | |
 
 After filling them: `sudo systemctl restart gsdn-pmis-api`, then **Logs → Mail delivery → Send a test mail to me**. The channel reads
