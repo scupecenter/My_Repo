@@ -22,6 +22,7 @@ import { DeriveRulesScreen } from './DeriveRules';
 import { GecolOrderWarnings } from './GecolOrderWarnings';
 import { MailKinds } from './MailKinds';
 import { MailPolicy } from './MailPolicy';
+import { MailInboundPage } from './MailInbound';
 import { MarketplaceApprovals } from './MarketplaceApprovals';
 import { MailAccountSettings, MailModuleSettings, MailSharedSettings } from './MailSettings';
 import { OutboundSettings } from './OutboundSettings';
@@ -464,6 +465,7 @@ export function SettingsRoutes() {
           <Route path="explain" element={<AccessExplanationSettings />} />
           <Route path="review" element={<AccessReviewSettings />} />
           <Route path="viewlog" element={<ViewLogSettingsPage />} />
+          <Route path="emailin" element={<MailInboundPage />} />
           <Route path="tokens" element={<ApiTokens />} />
           <Route path="emailin" element={<EmailInSettingsPage />} />
         </Route>

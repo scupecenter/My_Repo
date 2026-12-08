@@ -10,6 +10,7 @@ info:
     - 0.15.9120 (2026-12-06, GAP2-06..09): advanced operations (migration 9120, off by default): `GET`/`PUT /settings/advanced-ops`, approval quorum, vendor SLA, document review and incident investigation routes. Contract sync for PR #3425; no behaviour change.
     - 0.15.8855 (2026-12-07, FT-46): weekly re-fire of the company document expiry rule (migration 8855, mirror `db/sql/8855_company_doc_expiry_weekly.sql`). Additive. The kind `company_doc_expiry` takes one more optional param `repeat_weekly` (boolean, default false) in `AlertRule.params`, `AlertRuleInput.params` and the catalogue of `GET /settings/alert-rules`. Off: one fire per document and expiry date, as before. On: while the document stays expired and not renewed it fires again once per full 7 days past the expiry date (period `exp:<date>:w<n>`). No new path, table or grant.
     - 0.15.8005 (2026-12-05, C3-19): which number columns warn about a duplicate is a setting of the column (migration 8005, mirror `db/sql/8005_register_warn_duplicates.sql`). Additive. `register_fields.warn_duplicates` (false = off) is served on the register definition and on `RegisterColumn`; `PUT /registers/{register_key}/fields/{code}/warn-duplicates` switches it (System Admin or a delegate of `fields.edit`; text columns only; audited `register_field_warn_duplicates`). `GET /registers/{register_key}/duplicate-check` and the `duplicate_number` warning on a record follow the flag instead of a list in code; the three columns of B2 stay on and the GECOL meter, the vehicle plate, the equipment and serial numbers and the invoice number are seeded on. Warn only, nothing is refused.
+    - 0.15.3054 (FT-15, web): the Email-in settings page. Additive paths under `/settings/integrations/mail-inbound` and the receive door `/mail/inbound/{localPart}` with their schemas, as the API of the per-register inbound addresses answers them.
     - 0.15.8905 (2026-12-07, GAP2-07): the contractor watchlist (migration 8905, mirror `db/sql/8905_contractor_watch_settings.sql`). Additive, no table, no endpoint. `ui.features` gains the section `contractor_watch` {enabled, include_expiring, include_missing, min_score, min_late_tasks, show_ok}: Contractors Reports lists the companies that need attention from the document compliance and the company score they already read.
     - 0.15.8903 (2026-12-07): GAP2-03 critical path method (migration 8903, mirror `db/sql/8903_cpm_settings.sql`). Additive. `ui.features` gains the section `cpm` {enabled, show_float, near_days, deadline, deadline_offset_days, min_duration_days}. The site timeline computes float per open stage in the web app from dates it already has; no endpoint, no table, no grant, no permission key.
     - 0.15.8603 (2026-12-06, FT2-16): the knowledge base (migration 8603, mirror `db/sql/8603_knowledge_values.sql`). Additive, read only, no table: the Lessons Learned register read as a library. `GET /knowledge/lessons?q=&category=&site_id=&offset=&limit=` answers the lessons (title, category, what happened, the lesson, recommendation, where applied, site, link to the record) with a count per category. Needs `view` on the module `lessons_learned` and shows only its regions (plus global records). New System values group `knowledge` (`page_size` 5 to 50, `only_approved`). No grant, role or permission change.
@@ -17944,6 +17945,160 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/integrations/mail-inbound:
+    get:
+      tags: [settings]
+      operationId: listMailInboundAddresses
+      summary: The inbound mail addresses, one per register
+      description: 0.15.3054 (FT-15). `admin.settings` view. Never returns the token hash or the sealed secret.
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/MailInboundAddress'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
+      operationId: createMailInboundAddress
+      summary: Add an inbound mail address for a register (reason, audited)
+      description: 0.15.3054 (FT-15). `admin.settings` edit. The answer carries the one-time `token`; the server keeps only its SHA-256. Allowed senders are full addresses (no domain form); an empty list accepts only the address of an active user of the system.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MailInboundInput'}
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MailInboundSaved'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/mail-inbound/{id}:
+    put:
+      tags: [settings]
+      operationId: updateMailInboundAddress
+      summary: Change an inbound mail address (reason, audited)
+      description: 0.15.3054 (FT-15). `admin.settings` edit. `rotate` set to true makes a new token, returned once; the old one stops working at once.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MailInboundInput'}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MailInboundSaved'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/mail-inbound/{id}/delete:
+    post:
+      tags: [settings]
+      operationId: deleteMailInboundAddress
+      summary: Delete an inbound mail address (reason, audited)
+      description: 0.15.3054 (FT-15). `admin.settings` edit. Records already made stay.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/mail-inbound/{id}/messages:
+    get:
+      tags: [settings]
+      operationId: listMailInboundMessages
+      summary: The last 50 mails received on an address
+      description: 0.15.3054 (FT-15). `admin.settings` view. Status is created, failed, rejected (sender not allowed) or duplicate.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/MailInboundMessage'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /mail/inbound/{localPart}:
+    post:
+      tags: [settings]
+      operationId: receiveInboundMail
+      summary: The mail gateway door (public; the address token is the credential)
+      description: 0.15.3054 (FT-15). Header `X-Inbound-Token`. A wrong token, an unknown or switched-off address answers 401. A mail from a sender that is not allowed is recorded as rejected and answered 200 so the gateway does not retry.
+      security: []
+      parameters:
+      - {name: localPart, in: path, required: true, schema: {type: string}}
+      - {name: X-Inbound-Token, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [from]
+              properties:
+                message_id: {type: string, maxLength: 500}
+                from: {type: string, maxLength: 254}
+                subject: {type: string, maxLength: 500}
+                text: {type: string, maxLength: 20000}
+                html: {type: string, maxLength: 100000}
+                spf: {type: string, maxLength: 20, description: 'The SPF result the relay saw (pass, fail, neutral, none ...). The mail is accepted only when it is pass.'}
+                dkim: {type: string, maxLength: 20, description: 'The DKIM result the relay saw. The mail is accepted only when it is pass.'}
+                dkim_domain: {type: string, maxLength: 253, description: 'The domain that signed the mail (the d= of the DKIM signature). The DKIM pass counts only when this domain is the sender domain, a parent or a subdomain of it.'}
+                attachments:
+                  type: array
+                  items:
+                    type: object
+                    required: [filename, content_base64]
+                    properties:
+                      filename: {type: string}
+                      content_type: {type: string}
+                      content_base64: {type: string}
+      responses:
+        '200':
+          description: Received.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, message_id, record_id, attachments]
+                properties:
+                  status: {type: string, enum: [created, rejected, duplicate]}
+                  message_id: {type: string}
+                  record_id: {type: [string, 'null'], format: uuid}
+                  attachments: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/integrations/outbound:
     get:
       tags: [settings]
@@ -39689,6 +39844,55 @@ components:
         updated_at: {type: string, format: date-time}
         queued: {type: integer}
         dead: {type: integer}
+    MailInboundAddress:
+      type: object
+      required: [id, register_key, local_part, title_column, body_column, site_id, allowed_senders, enabled, created_at, updated_at]
+      properties:
+        id: {type: string, format: uuid}
+        register_key: {type: string}
+        local_part: {type: string}
+        title_column: {type: string}
+        body_column: {type: string}
+        site_id: {type: [string, 'null'], format: uuid}
+        allowed_senders: {type: array, items: {type: string}}
+        enabled: {type: boolean}
+        owner_id: {type: [string, 'null'], format: uuid}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    MailInboundSaved:
+      allOf:
+      - {$ref: '#/components/schemas/MailInboundAddress'}
+      - type: object
+        properties:
+          token: {type: string, description: 'Shown once, on create and on rotate.'}
+    MailInboundInput:
+      type: object
+      required: [register_key, local_part, title_column, body_column, reason]
+      additionalProperties: false
+      properties:
+        register_key: {type: string}
+        local_part: {type: string}
+        title_column: {type: string}
+        body_column: {type: string}
+        site_id: {type: [string, 'null'], format: uuid}
+        allowed_senders: {type: array, maxItems: 50, items: {type: string, maxLength: 254}}
+        enabled: {type: boolean}
+        rotate: {type: boolean}
+        reason: {type: string, minLength: 3, maxLength: 1000}
+    MailInboundMessage:
+      type: object
+      required: [id, message_id, from_address, subject, status, created_at]
+      properties:
+        id: {type: string, format: uuid}
+        message_id: {type: string}
+        from_address: {type: string}
+        subject: {type: string}
+        status: {type: string, enum: [created, failed, rejected, duplicate]}
+        record_id: {type: [string, 'null'], format: uuid}
+        record_key: {type: [string, 'null']}
+        error: {type: [string, 'null']}
+        created_at: {type: string, format: date-time}
+        attachments: {type: array, items: {type: object}}
     OutboundDestinationInput:
       type: object
       required: [kind, label, target, events]
