@@ -718,7 +718,11 @@ ANCHOR_DIR=$( [[ -r $CONF_DIR/sham.env ]] && sed -n 's/^LOG_ANCHOR_DIR=//p' "$CO
 ANCHOR_DIR=${ANCHOR_DIR:-/var/lib/sham/log-anchors}
 # SEC-3: Content-Security-Policy mode. enforce (default on a fresh server) blocks what the policy does not allow;
 # report-only only logs violations to the API; off sends nothing. Choose with CSP_MODE on the command line; the
-# choice is kept in install.conf, so an upgrade keeps the mode the server already had.
+# choice is kept in install.conf, so an upgrade keeps the mode the server already had. A mode an administrator set in Settings > Security is written
+# only to $CSP_STATE, so that file wins over install.conf (CSP_STATE_MODE below): the next upgrade does not revert it.
+CSP_STATE_MODE=''
+if [[ -r $CSP_STATE ]]; then CSP_STATE_MODE=$(tr -d '[:space:]' < "$CSP_STATE" 2>/dev/null || true); fi
+case $CSP_STATE_MODE in report-only|enforce|off) PREV_CSP_MODE=$CSP_STATE_MODE ;; esac
 CSP_MODE=${CSP_MODE:-${PREV_CSP_MODE:-enforce}}
 case $CSP_MODE in report-only|enforce|off) ;; *) die "CSP_MODE must be report-only, enforce or off (got: $CSP_MODE)" ;; esac
 # HSTS covers subdomains by default. A server whose subdomains cannot all serve HTTPS opts out once with
