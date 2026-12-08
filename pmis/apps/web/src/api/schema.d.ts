@@ -19524,6 +19524,16 @@ export interface components {
             equipment_interval_months?: number;
             template_tokens?: boolean;
         };
+        /** @description 0.15.8903 (GAP2-03): the critical path method of the site timeline (Settings > Screens > Interface). */
+        UiCpm: {
+            enabled?: boolean;
+            show_float?: boolean;
+            near_days?: number;
+            /** @enum {string} */
+            deadline?: "baseline" | "none";
+            deadline_offset_days?: number;
+            min_duration_days?: number;
+        };
         /** @description 0.15.945 (UX-2): the Inbox triage (Settings > Screens > Interface). */
         UiTriage: {
             /** @description Triage keys on the Inbox (D, L, U, X, J, K). */
@@ -25015,6 +25025,7 @@ export interface components {
             charts: components["schemas"]["UiCharts"];
             my_day: components["schemas"]["UiMyDay"];
             triage: components["schemas"]["UiTriage"];
+            cpm: components["schemas"]["UiCpm"];
             field_first: components["schemas"]["UiFieldFirst"];
         };
         UiFeaturesPatch: {
@@ -25043,6 +25054,7 @@ export interface components {
             charts?: components["schemas"]["UiCharts"];
             my_day?: components["schemas"]["UiMyDay"];
             triage?: components["schemas"]["UiTriage"];
+            cpm?: components["schemas"]["UiCpm"];
             field_first?: components["schemas"]["UiFieldFirst"];
         };
         UiFeaturesSetting: {
@@ -27086,10 +27098,10 @@ export interface components {
             children: (string | components["schemas"]["NavSubHeading"])[];
         };
         /**
-         * @description 0.15.81 (0164): `obsidian` (near-black sidebar, gold accent) and `sahara` (sand page, emerald accent) added; visual only. 0.15.41. A UI design: `current` is the look of the system before 0.15.41 (the default); `aljeel` the company brand; `executive` a light sidebar; `field` high contrast with larger type for site teams. A design changes the sidebar, the accent, the page background, lines and type size only, never the status colours.
+         * @description 0.15.81 (0164): `obsidian` (near-black sidebar, gold accent) and `sahara` (sand page, emerald accent) added; visual only. 0.15.41. A UI design: `current` is the look of the system before 0.15.41 (the default); `sham` the company brand; `executive` a light sidebar; `field` high contrast with larger type for site teams. A design changes the sidebar, the accent, the page background, lines and type size only, never the status colours.
          * @enum {string}
          */
-        UiBrand: "current" | "aljeel" | "executive" | "field" | "obsidian" | "sahara";
+        UiBrand: "current" | "sham" | "executive" | "field" | "obsidian" | "sahara";
         /** @description 0.15.230 (0241): the appearance dimensions and their allowed values (the database list `ui_pref_options()` is the source). A subset may be sent; each key holds one of its values. `accent` `default` = the accent of the design. */
         UiPrefs: {
             /** @enum {string} */
@@ -32730,10 +32742,10 @@ export interface components {
             items: components["schemas"]["ManualItem"][];
         };
         /**
-         * @description 0.11.0 (Q122): GECOL, HLC, the client, the contractor, another external party, or Aljeel. AAT SE is never a party.
+         * @description 0.11.0 (Q122): GECOL, HLC, the client, the contractor, another external party, or Sham. AAT SE is never a party.
          * @enum {string}
          */
-        DelayParty: "gecol" | "hlc" | "client" | "contractor" | "external" | "aljeel";
+        DelayParty: "gecol" | "hlc" | "client" | "contractor" | "external" | "sham";
         DelayPeriod: {
             /**
              * @description 0.12.7 (Q182). Periods recorded before migration 0059 are approved.
