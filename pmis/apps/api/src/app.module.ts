@@ -40,6 +40,8 @@ import { RegisterRulesService } from './registers/register-rules.service';
 import { RegisterLinksService } from './registers/register-links.service';
 import { RegisterColumnsService } from './registers/register-columns.service';
 import { CustomRegistersController } from './custom-registers/custom-registers.controller';
+import { IntakeFormsController, PublicIntakeController } from './intake/intake.controller';
+import { IntakeFormsService, PublicIntakeService } from './intake/intake.service';
 import { CustomRegistersService } from './custom-registers/custom-registers.service';
 import { StructureProposalsService } from './registers/structure-proposals.service';
 import { RegistersService } from './registers/registers.service';
@@ -53,6 +55,8 @@ import { LabelsController } from './labels/labels.controller';
 import { LabelsService } from './labels/labels.service';
 import { RecordTemplatesController } from './record-templates/record-templates.controller';
 import { RecordTemplatesService } from './record-templates/record-templates.service';
+import { WikiController, WikiSettingsController } from './wiki/wiki.controller';
+import { WikiService } from './wiki/wiki.service';
 import { SavedViewsController } from './views/saved-views.controller';
 import { SavedViewsService } from './views/saved-views.service';
 import { FilterCatalogService } from './views/filter-catalog.service';
@@ -129,6 +133,8 @@ import { DashboardUserWidgetsService } from './dashboard/dashboard-user-widgets.
 import { SnapshotWeekdayController } from './dashboard/snapshot-weekday.controller';
 import { SnapshotWeekdayService } from './dashboard/snapshot-weekday.service';
 import { DashboardTabActivitiesController } from './dashboard/dashboard-tab-activities.controller';
+import { DashboardSiteComplexityController } from './dashboard/dashboard-site-complexity.controller';
+import { DashboardSiteComplexityService } from './dashboard/dashboard-site-complexity.service';
 import { DashboardTabActivitiesService } from './dashboard/dashboard-tab-activities.service';
 import { ProgressRagController } from './dashboard/progress-rag.controller';
 import { ProgressRagService } from './dashboard/progress-rag.service';
@@ -136,6 +142,8 @@ import { ChangeLogController } from './dashboard/change-log.controller';
 import { ChangeLogService } from './dashboard/change-log.service';
 import { OutboundController } from './integrations/outbound.controller';
 import { OutboundService } from './integrations/outbound.service';
+import { InboundAdminController, InboundReceiveController } from './integrations/inbound.controller';
+import { InboundService } from './integrations/inbound.service';
 import { CurveSourceController } from './dashboard/curve-source.controller';
 import { CurveSourceService } from './dashboard/curve-source.service';
 import { ProgressCurveController } from './dashboard/progress-curve.controller';
@@ -146,12 +154,16 @@ import { ForecastWindowController } from './dashboard/forecast-window.controller
 import { ForecastWindowService } from './dashboard/forecast-window.service';
 import { SystemValuesController } from './settings/system-values.controller';
 import { SystemValuesService } from './settings/system-values.service';
+import { ScopedSettingsController } from './settings/scoped-settings.controller';
+import { ScopedSettingsService } from './settings/scoped-settings.service';
 import { WeatherController } from './weather/weather.controller';
 import { WeatherService } from './weather/weather.service';
 import { JiraSyncController } from './jira-sync/jira-sync.controller';
 import { JiraSyncService } from './jira-sync/jira-sync.service';
 import { WarrantyDefaultMonthsController } from './dashboard/warranty-default-months.controller';
 import { WarrantyDefaultMonthsService } from './dashboard/warranty-default-months.service';
+import { FieldFormsController } from './field-forms/field-forms.controller';
+import { FieldFormsService } from './field-forms/field-forms.service';
 import { GoalsController } from './dashboard/goals.controller';
 import { GoalsService } from './dashboard/goals.service';
 import { DashboardActivityService } from './dashboard/dashboard-activity.service';
@@ -323,6 +335,8 @@ import { MasterImportService } from './master-import/master-import.service';
 import { ContractorsController } from './contractors/contractors.controller';
 import { CompanyScoreController } from './contractors/company-score.controller';
 import { CompanyScoreService } from './contractors/company-score.service';
+import { AdvancedOpsController } from './advanced-ops/advanced-ops.controller';
+import { AdvancedOpsService } from './advanced-ops/advanced-ops.service';
 import { ContractorsService } from './contractors/contractors.service';
 import { CompanyOnboardingController } from './contractors/company-onboarding.controller';
 import { CompanyOnboardingService } from './contractors/company-onboarding.service';
@@ -362,6 +376,8 @@ export function appModuleFor(config: AppConfig) {
       ...BI_CONTROLLERS,
       CustomWidgetsController, // 0.15.594 (own line)
       CustomRegistersController,
+      IntakeFormsController,
+      PublicIntakeController,
       WarehouseLotsController, // 3822 (own line)
       FileLimitsController, // 0.15.2771 (own line)
       InvitationsController, PublicInvitationsController, // 0091: before UsersController, so /users/invitations is not read as /users/{user_id}
@@ -390,18 +406,23 @@ GuestAccessController,
       DataQualityController, // 0.15.538
       SnapshotWeekdayController, // 0.15.430 (own line)
       DashboardTabActivitiesController, // 0.15.1220 (own line)
+      DashboardSiteComplexityController, // 0.15.4682 (own line)
       StageTimesController, // 0.15.482 (own line)
       KnowledgeController, // 0.15.8603 (own line)
       ProgressRagController, // 0.15.432 (own line)
       ChangeLogController, // 0.15.433 (own line)
       OutboundController, // 0.15.475 (own line)
+      InboundAdminController, // 0.15.4084 (own line)
+      InboundReceiveController, // 0.15.4084 (own line)
       ForecastMethodController, // 0.15.474 (own line)
       CurveSourceController, // 0.15.1190 (own line)
       DashboardFlowController, DashboardFlowSettingsController,
       ProgressCurveController, // 0.15.1190 (own line)
       ForecastWindowController, // 0.15.431 (own line)
       WarrantyDefaultMonthsController, // 0.15.1366 (own line)
+      FieldFormsController, // 0.15.1496
       SystemValuesController, // 0.15.2785 (own line)
+      ScopedSettingsController, // 0.15.9152 (own line)
       WeatherController, // 0.15.2770 (own line)
       JiraSyncController, // 0.15.7230 (own line)
       SchedulesController, // 0.15.2772 (own line)
@@ -416,11 +437,14 @@ GuestAccessController,
       MasterImportController, TemplateMappingController,
       ContractorsController,
       CompanyScoreController,
+      AdvancedOpsController, // 9120 GAP2-06..09
       CompanyRecordsController, CompanyOnboardingController,
       PresenceController,
       SavedViewsController,
       LabelsController, // 0.15.620 (personal labels)
       RecordTemplatesController, // 0.15.621 (personal record templates)
+      WikiController, // 0.15.4250 (FT-08 wiki)
+      WikiSettingsController, // 0.15.8066 (FT-08 wiki settings)
       SearchController, SiteMergeController, // 0.15.17 (F4)
       ExportsController, // 0.15.34: Master-format export
       AbsencesController, ReassignmentController, // 0.15.54 (migration 0140): absences and the lead decisions (B12b)
@@ -437,6 +461,8 @@ GuestAccessController,
       CustomWidgetsService, // 0.15.594 (own line)
       WarehouseLotsService, // 3822 (own line)
       CustomRegistersService,
+      IntakeFormsService,
+      PublicIntakeService,
       { provide: APP_CONFIG, useValue: config },
       DbService, SyslogService, LogHmacService, TwoFactorService, PasswordService, PasswordResetService, RateLimiter, SessionService, ApiTokenAuthService, UserStateService, StepUpService,
       InvitationsService, // 0091
@@ -463,18 +489,22 @@ GuestAccessService,
       DataQualityService, // 0.15.538
       SnapshotWeekdayService, // 0.15.430 (own line)
       DashboardTabActivitiesService, // 0.15.1220 (own line)
+      DashboardSiteComplexityService, // 0.15.4682 (own line)
       StageTimesService, // 0.15.482 (own line)
       KnowledgeService, // 0.15.8603 (own line)
       ProgressRagService, // 0.15.432 (own line)
       ChangeLogService, // 0.15.433 (own line)
       OutboundService, // 0.15.475 (own line)
+      InboundService, // 0.15.4084 (own line)
       ForecastMethodService, // 0.15.474 (own line)
       CurveSourceService, // 0.15.1190 (own line)
       DashboardFlowService,
       ProgressCurveService, // 0.15.1190 (own line)
       ForecastWindowService, // 0.15.431 (own line)
       WarrantyDefaultMonthsService, // 0.15.1366 (own line)
+      FieldFormsService, // 0.15.1496
       SystemValuesService, // 0.15.2785 (own line)
+      ScopedSettingsService, // 0.15.9152 (own line)
       WeatherService, // 0.15.2770 (own line)
       JiraSyncService, // 0.15.7230 (own line)
       SchedulesService, // 0.15.2772 (own line)
@@ -491,9 +521,11 @@ GuestAccessService,
       CompanyRecordsService, CompanyOnboardingService,
       ContractorPerformanceService,
       CompanyScoreService,
+      AdvancedOpsService, // 9120 GAP2-06..09
       SavedViewsService, FilterCatalogService,
       LabelsService, // 0.15.620
       RecordTemplatesService, // 0.15.621
+      WikiService, // 0.15.4250
       SearchService, // 0.15.17 (F4)
       MasterExportService, ExportSchedulesService, WeeklyPackService, PdfService, // dashboard item 7 (0.15.861) // 0.15.34
       AbsencesService, ReassignmentService, // 0.15.54 (migration 0140)
