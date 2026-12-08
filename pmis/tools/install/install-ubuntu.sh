@@ -475,17 +475,25 @@ if (( DB_EXISTED )) && [[ ${SHAM_SKIP_PRE_UPDATE_BACKUP:-0} != 1 ]]; then
 fi
 
 say "Applying migrations"
-# Applied migrations are recorded in pmis_admin.migrations (outside the public schema, so the app role cannot see it).
-psql_su -d "$DB_NAME" -c "CREATE SCHEMA IF NOT EXISTS pmis_admin" \
-  -c "CREATE TABLE IF NOT EXISTS pmis_admin.migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())"
+# Applied migrations are recorded in <tracking schema>.migrations (outside the public schema, so the app role cannot see it).
+# The tracking schema is sham_admin when it exists, else pmis_admin.
+# It is looked up again for every migration, because the schema in use may differ after a migration runs. A schema is only created when neither exists.
+track_schema() {
+  if [[ $(psql_su -d "$DB_NAME" -c "SELECT to_regclass('sham_admin.migrations') IS NOT NULL") == t ]]; then echo sham_admin; else echo pmis_admin; fi
+}
+if [[ $(psql_su -d "$DB_NAME" -c "SELECT to_regnamespace('sham_admin') IS NULL AND to_regnamespace('pmis_admin') IS NULL") == t ]]; then
+  psql_su -d "$DB_NAME" -c "CREATE SCHEMA pmis_admin"
+fi
+TRACK=$(psql_su -d "$DB_NAME" -c "SELECT CASE WHEN to_regnamespace('sham_admin') IS NOT NULL THEN 'sham_admin' ELSE 'pmis_admin' END")
+psql_su -d "$DB_NAME" -c "CREATE TABLE IF NOT EXISTS $TRACK.migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())"
 sham_ensure_table
-RECORDED=$(psql_su -d "$DB_NAME" -c "SELECT count(*) FROM pmis_admin.migrations")
+RECORDED=$(psql_su -d "$DB_NAME" -c "SELECT count(*) FROM $(track_schema).migrations")
 HAS_USERS=$(psql_su -d "$DB_NAME" -c "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'users'")
 if (( RECORDED == 0 && HAS_USERS == 1 )); then
   echo "   Adopting the existing database: migrations up to $LEGACY_LAST were applied by the first installer."
   for d in "$MIGRATIONS_DIR"/[0-9]*/; do
     n=$(basename "$d"); [[ $n > $LEGACY_LAST ]] && break
-    psql_su -d "$DB_NAME" -c "INSERT INTO pmis_admin.migrations (name) VALUES ('$n') ON CONFLICT DO NOTHING"
+    psql_su -d "$DB_NAME" -c "INSERT INTO $(track_schema).migrations (name) VALUES ('$n') ON CONFLICT DO NOTHING"
   done
 fi
 SHAM_BACKFILL=1 sham_verify
@@ -493,12 +501,13 @@ APPLIED=0
 APPLIED_NAMES=()
 for d in "$MIGRATIONS_DIR"/[0-9]*/; do
   n=$(basename "$d")
-  [[ $(psql_su -d "$DB_NAME" -c "SELECT 1 FROM pmis_admin.migrations WHERE name = '$n'") == 1 ]] && continue
+  [[ $(psql_su -d "$DB_NAME" -c "SELECT 1 FROM $(track_schema).migrations WHERE name = '$n'") == 1 ]] && continue
   echo "   $n"
-  # Each migration, its name record and its checksum commit together, or none of them does.
+  # Each migration, its name record and its checksum commit together, or none of them does. Both go to whichever tracking schema exists after the
+  # migration ran, so the inserts are built at run time instead of naming a fixed schema.
   sum=$(sham_sha "$d/migration.sql")
-  { echo "BEGIN;"; cat "$d/migration.sql"; echo; echo "INSERT INTO pmis_admin.migrations (name) VALUES ('$n');";
-    echo "INSERT INTO pmis_admin.sham_migration_checksums (name, sha256, source) VALUES ('$n', '$sum', 'apply') ON CONFLICT (name) DO NOTHING;";
+  { echo "BEGIN;"; cat "$d/migration.sql"; echo
+    echo "DO \$rec\$ DECLARE s text; BEGIN SELECT CASE WHEN to_regclass('sham_admin.migrations') IS NOT NULL THEN 'sham_admin' ELSE 'pmis_admin' END INTO s; EXECUTE format('INSERT INTO %s.migrations (name) VALUES (%L)', s, '$n'); EXECUTE format('INSERT INTO %s.sham_migration_checksums (name, sha256, source) VALUES (%L, %L, ''apply'') ON CONFLICT (name) DO NOTHING', s, '$n', '$sum'); END \$rec\$;"
     echo "COMMIT;"; } | psql_su -d "$DB_NAME" >/dev/null
   APPLIED=$((APPLIED + 1))
   APPLIED_NAMES+=("$n")
