@@ -4,20 +4,21 @@ import { useTranslation } from 'react-i18next';
 import { notificationTitle } from '@/lib/notificationTitle';
 import type { Notification, NotificationGroup } from '@/api/types';
 import { fmtDateTime } from '@/lib/time';
-import { InboxRow } from '@/components/InboxRow';
+import { InboxRow, type RowTriage } from '@/components/InboxRow';
 
 /** FT-11 (0.15.4257): the grouped inbox. One row per source record, grouped by date bucket of the latest item; a row expands to its notifications. */
 const BUCKETS = ['today', 'yesterday', 'last_week', 'older'] as const;
 
 const groupTestId = (key: string) => `inbox-group-${key.replace(/[^A-Za-z0-9-]/g, '-')}`;
 
-export function InboxGroups({ groups, priorityKinds, markPending, onOpen, onMark, onSnooze }: {
+export function InboxGroups({ groups, priorityKinds, markPending, onOpen, onMark, onSnooze, triage }: {
   groups: NotificationGroup[];
   priorityKinds: readonly string[];
   markPending: boolean;
   onOpen: (n: Notification) => void;
   onMark: (n: Notification, read: boolean) => void;
   onSnooze: (n: Notification, until: string | null) => void;
+  triage?: RowTriage;
 }) {
   const { t, i18n } = useTranslation();
   const [open, setOpen] = useState<Record<string, boolean>>({});
@@ -49,7 +50,7 @@ export function InboxGroups({ groups, priorityKinds, markPending, onOpen, onMark
                     {expanded && (
                       <ul className="divide-y divide-line border-t border-line" data-testid={`${groupTestId(g.key)}-items`}>
                         {g.items.map((n) => (
-                          <InboxRow key={n.id} n={n} priorityKinds={priorityKinds} markPending={markPending} onOpen={onOpen} onMark={onMark} onSnooze={onSnooze} />
+                          <InboxRow key={n.id} n={n} priorityKinds={priorityKinds} markPending={markPending} onOpen={onOpen} onMark={onMark} onSnooze={onSnooze} triage={triage} />
                         ))}
                       </ul>
                     )}

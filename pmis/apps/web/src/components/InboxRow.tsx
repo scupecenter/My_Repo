@@ -1,5 +1,5 @@
 import * as Popover from '@radix-ui/react-popover';
-import { AtSign, BellRing, Clock3, ExternalLink, Eye, EyeOff, Flag, Info, X } from 'lucide-react';
+import { AtSign, BellRing, Check, Clock3, ExternalLink, Eye, EyeOff, Flag, Info, X } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { notificationTitle } from '@/lib/notificationTitle';
@@ -9,6 +9,7 @@ import { tripoliToday } from '@/lib/today';
 import { isPriority } from '@/lib/inboxPriority';
 import { notificationTarget, snoozeDate } from '@/lib/x';
 import { DateInput } from '@/components/DateInput';
+import { Tip } from '@/components/Tip';
 
 
 export function SnoozeMenu({ n, onPick }: { n: Notification; onPick: (until: string | null) => void }) {
@@ -37,17 +38,30 @@ export function SnoozeMenu({ n, onPick }: { n: Notification; onPick: (until: str
 }
 
 /** One inbox row: the title, the kind and priority chips, the date, and the open / read / snooze actions. Shared by the flat list and the grouped view (FT-11). */
-export function InboxRow({ n, priorityKinds, markPending, onOpen, onMark, onSnooze }: {
+/** UX-2 triage on a row: the select box, the Done and Later buttons and the d / l / u keys. Optional, so a row without it is the plain FT-11 row. */
+export type RowTriage = {
+  picked: Set<string>;
+  onFlip: (id: string) => void;
+  onDone: (n: Notification) => void;
+  onLater: (n: Notification) => void;
+  onKey: (n: Notification) => (e: React.KeyboardEvent<HTMLLIElement>) => void;
+  keys: boolean;
+  later: string;
+};
+
+export function InboxRow({ n, priorityKinds, markPending, onOpen, onMark, onSnooze, triage }: {
   n: Notification;
   priorityKinds: readonly string[];
   markPending: boolean;
   onOpen: (n: Notification) => void;
   onMark: (n: Notification, read: boolean) => void;
   onSnooze: (n: Notification, until: string | null) => void;
+  triage?: RowTriage;
 }) {
   const { t, i18n } = useTranslation();
   return (
-    <li data-testid={`inbox-item-${n.id}`} data-read={n.read_at ? 'true' : 'false'} data-kind={n.kind} className={`flex flex-wrap items-start gap-3 p-3 ${n.read_at ? '' : 'bg-accentSoft/30'}`}>
+    <li {...(triage ? { 'data-kbrow': true, tabIndex: -1, onKeyDown: triage.onKey(n) } : {})} data-testid={`inbox-item-${n.id}`} data-read={n.read_at ? 'true' : 'false'} data-kind={n.kind} className={`flex flex-wrap items-start gap-3 p-3 ${n.read_at ? '' : 'bg-accentSoft/30'}`}>
+      {triage && <input type="checkbox" className="mt-1" aria-label={t('inbox.select_one')} data-testid={`inbox-check-${n.id}`} checked={triage.picked.has(n.id)} onChange={() => triage.onFlip(n.id)} />}
       <span className="mt-1 text-mute" aria-hidden>{n.kind === 'mention' ? <AtSign size={16} /> : n.kind === 'followed_change' ? <BellRing size={16} /> : <Info size={16} />}</span>
       <div className="min-w-60 flex-1">
         <button type="button" className={`text-start ${n.read_at ? '' : 'font-semibold'}`} data-testid={`inbox-open-${n.id}`} onClick={() => onOpen(n)}>{notificationTitle(n.title, i18n.language, t)}</button>
@@ -60,6 +74,8 @@ export function InboxRow({ n, priorityKinds, markPending, onOpen, onMark, onSnoo
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-1">
+        {triage && !n.read_at && <Tip text={triage.keys ? `${t('inbox.done_tip')} (D)` : t('inbox.done_tip')}><button type="button" className="btn px-2 py-1 text-xs" data-testid={`inbox-done-${n.id}`} aria-label={t('inbox.done')} onClick={() => triage.onDone(n)}><Check size={14} aria-hidden />{t('inbox.done')}</button></Tip>}
+        {triage && <Tip text={triage.keys ? `${t(`inbox.later_tip_${triage.later}`)} (L)` : t(`inbox.later_tip_${triage.later}`)}><button type="button" className="btn px-2 py-1 text-xs" data-testid={`inbox-later-${n.id}`} aria-label={t('inbox.later')} onClick={() => triage.onLater(n)}><Clock3 size={14} aria-hidden />{t('inbox.later')}</button></Tip>}
         {notificationTarget(n) && <button type="button" className="btn px-2 py-1 text-xs" data-testid={`inbox-go-${n.id}`} onClick={() => onOpen(n)}><ExternalLink size={14} aria-hidden />{t('inbox.open')}</button>}
         <button type="button" className="btn px-2 py-1 text-xs" data-testid={`inbox-toggle-${n.id}`} disabled={markPending} onClick={() => onMark(n, !n.read_at)}>
           {n.read_at ? <EyeOff size={14} aria-hidden /> : <Eye size={14} aria-hidden />}{t(n.read_at ? 'inbox.mark_unread' : 'inbox.mark_read')}
