@@ -3,6 +3,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Api, adminApi, startApp, superDb } from './helpers';
+import { actor } from './wf-helpers';
 import { buildUnfurlBlocks, isSlackResponseUrl, parseTaskUrl, verifySlackSignature } from '../src/integrations/slack.service';
 import type { TaskSummaryDto } from '../src/workflow/task-view.service';
 
@@ -229,5 +230,54 @@ describe('slack token verify/rotate/revoke', () => {
     const row2 = (list2.body as { items: Record<string, unknown>[] }).items.find((w) => w.team_id === 'T-FT18C') as Record<string, unknown>;
     expect(row2.has_bot_token).toBe(false);
     expect(row2.enabled).toBe(false);
+  });
+
+  it('refuses every Slack admin door, verify and revoke included, to a user who is not a settings admin, and leaves the token untouched', async () => {
+    const { api } = await adminApi(app, db);
+    const cols = await db.query(
+      `SELECT register_key, code FROM register_fields WHERE field_type IN ('text', 'long_text') AND NOT required AND NOT derived ORDER BY register_key, code LIMIT 4`,
+    );
+    const byKey = new Map<string, string[]>();
+    for (const row of cols.rows as { register_key: string; code: string }[]) {
+      const list = byKey.get(row.register_key) ?? [];
+      list.push(row.code);
+      byKey.set(row.register_key, list);
+    }
+    let registerKey = '';
+    let title = '';
+    let bodyCol = '';
+    for (const [key, codes] of byKey) if (codes.length >= 2) { registerKey = key; title = codes[0]!; bodyCol = codes[1]!; break; }
+    expect(registerKey).not.toBe('');
+    const created = await api.call('post', '/settings/integrations/slack', {
+      team_id: 'T-FT18D', team_name: 'FT-18 admin-door test', bot_token: 'xoxb-test4', signing_secret: SECRET,
+      default_register_key: registerKey, title_column: title, body_column: bodyCol, enabled: true, reason: 'admin door test workspace',
+    });
+    expect(created.status).toBe(200);
+    const wsId = String((created.body as { id: string }).id);
+
+    const plain = await actor(app, db, { level: 'view' });
+    const base = '/settings/integrations/slack';
+    const doors: ['get' | 'post' | 'put', string, unknown][] = [
+      ['get', base, undefined],
+      ['post', base, { team_id: 'T-FT18E' }],
+      ['put', `${base}/${wsId}`, { team_name: 'renamed' }],
+      ['post', `${base}/${wsId}/verify`, {}],
+      ['post', `${base}/${wsId}/rotate`, { bot_token: 'xoxb-new', reason: 'x' }],
+      ['post', `${base}/${wsId}/revoke`, { reason: 'x' }],
+      ['post', `${base}/${wsId}/delete`, { reason: 'x' }],
+      ['post', `${base}/${wsId}/link-user`, {}],
+      ['post', `${base}/T-FT18D/post`, { channel: 'C1', text: 'hi' }],
+    ];
+    for (const [method, path, body] of doors) {
+      const res = await (body === undefined ? plain.api.call(method, path) : plain.api.call(method, path, body));
+      expect(res.status, `${method} ${path}`).toBe(403);
+    }
+
+    // nothing changed: the workspace is still enabled and its bot token is still stored
+    const after = await api.call('get', base);
+    const row = (after.body as { items: Record<string, unknown>[] }).items.find((w) => w.team_id === 'T-FT18D') as Record<string, unknown>;
+    expect(row.has_bot_token).toBe(true);
+    expect(row.enabled).toBe(true);
+    expect(row.token_hint).toBe('est4');
   });
 });
