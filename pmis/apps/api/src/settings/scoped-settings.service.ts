@@ -36,7 +36,7 @@ export class ScopedSettingsService {
       SELECT settings_resolve(${q.key}::text, ${q.project ?? null}::text, ${auth.user.id}::uuid, ${q.device ?? null}::text) AS j`);
     const resolved = r[0]!.j as { found: boolean; value: unknown; scope: string | null };
     if (!resolved.found) throw problems.notFound("No layer holds this key.");
-    return { key: q.key, ...resolved };
+    return { key: q.key, ...resolved, locked: (await this.locked([q.key])).has(q.key) };
   }
 
   /** GET /settings/scoped: the rows of one list (admin, user, device or multi-project). */
@@ -46,7 +46,21 @@ export class ScopedSettingsService {
     void auth;
     const r = await this.db.tx.$queryRaw<{ j: Json }[]>(Prisma.sql`
       SELECT settings_scoped_list(${q.scope}::text, ${q.project ?? null}::text, ${q.user ?? null}::uuid, ${q.device ?? null}::text) AS j`);
-    return r[0]!.j;
+    const out = r[0]!.j as { items?: { key: string }[] };
+    const keys = (out.items ?? []).map((i) => i.key);
+    const locked = await this.locked(keys);
+    return { ...out, items: (out.items ?? []).map((i) => ({ ...i, locked: locked.has(i.key) })) };
+  }
+
+  /**
+   * The keys that guard security or retention (9153, settings_layer_locked): a user or a device can never override them, only the
+   * system or a project can. The list and the resolved value carry the mark so the screen can say so before an admin tries.
+   */
+  private async locked(keys: string[]): Promise<Set<string>> {
+    if (!keys.length) return new Set();
+    const r = await this.db.tx.$queryRaw<{ k: string }[]>(Prisma.sql`
+      SELECT k FROM unnest(${keys}::text[]) AS k WHERE settings_layer_locked(k)`);
+    return new Set(r.map((x) => x.k));
   }
 
   /** PUT /settings/scoped: save one scoped value. */

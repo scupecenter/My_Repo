@@ -18,6 +18,7 @@ import { startApp, superDb } from './helpers';
 import { actor, plainAdmin, type Actor } from './wf-helpers';
 
 const KEY = 'p18.inherit.test';
+const LOCKED_KEY = 'security.p18l_probe';
 const DEL_KEY = 'p18.delete.test';
 const root = join(__dirname, '..', '..', '..');
 const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '9152_settings_inheritance', 'migration.sql'), 'utf8');
@@ -101,6 +102,29 @@ describe('settings inheritance (P-18)', () => {
     expect(glob.body.items.some((i: { key: string; value: unknown }) => i.key === KEY && i.value === 'glob')).toBe(true);
     await admin.api.call('delete', '/settings/scoped', { reason, key: KEY, scope: 'system' });
     await admin.api.call('delete', '/settings/scoped', { reason, key: KEY, scope: 'project', project: 'PMIS' });
+  });
+
+  it('marks a security-guarding key as locked in the list and the resolved value; the user layer is refused for it, the system layer is not', async () => {
+    const reason = 'P-18 test: locked mark';
+    expect((await admin.api.call('put', '/settings/scoped', { reason, key: LOCKED_KEY, scope: 'system', value: true })).status).toBe(200);
+    try {
+      const list = await admin.api.call('get', '/settings/scoped?scope=system');
+      const row = list.body.items.find((i: { key: string }) => i.key === LOCKED_KEY);
+      expect(row.locked).toBe(true);
+      expect(list.body.items.every((i: { key: string; locked: boolean }) => (i.key === LOCKED_KEY ? i.locked : typeof i.locked === 'boolean'))).toBe(true);
+      const res = await admin.api.call('get', `/settings/resolved?key=${LOCKED_KEY}`);
+      expect([res.status, res.body.locked, res.body.scope]).toEqual([200, true, 'system']);
+      expect((await admin.api.call('put', '/settings/scoped', { reason, key: LOCKED_KEY, scope: 'user', user: admin.user.id, value: false })).status).toBe(422);
+    } finally {
+      await admin.api.call('delete', '/settings/scoped', { reason, key: LOCKED_KEY, scope: 'system' });
+    }
+    await admin.api.call('put', '/settings/scoped', { reason, key: KEY, scope: 'system', value: 'sys' });
+    try {
+      const open = await admin.api.call('get', `/settings/resolved?key=${KEY}`);
+      expect(open.body.locked).toBe(false);
+    } finally {
+      await admin.api.call('delete', '/settings/scoped', { reason, key: KEY, scope: 'system' });
+    }
   });
 
   it('refuses the global layer, a bad key, a bad owner and a missing value', async () => {
