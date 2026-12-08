@@ -419,11 +419,8 @@ GuestAccessController,
       OutboundController, // 0.15.475 (own line)
       InboundAdminController, // 0.15.4084 (own line)
       InboundReceiveController, // 0.15.4084 (own line)
-<<<<<<< HEAD
-      ExternalSettingsController, ScimController, EsignController, SyncWebhookController, ReleasesController, // 4296 (own line)
-=======
       MarketplaceRequestsController, // 0.15.5073 (own line)
->>>>>>> origin/main
+      ExternalSettingsController, ScimController, EsignController, SyncWebhookController, ReleasesController, // 4296 (own line)
       ForecastMethodController, // 0.15.474 (own line)
       CurveSourceController, // 0.15.1190 (own line)
       DashboardFlowController, DashboardFlowSettingsController,
@@ -506,11 +503,8 @@ GuestAccessService,
       ChangeLogService, // 0.15.433 (own line)
       OutboundService, // 0.15.475 (own line)
       InboundService, // 0.15.4084 (own line)
-<<<<<<< HEAD
-      ExternalIntegrationsService, // 4296 (own line)
-=======
       MarketplaceRequestsService, // 0.15.5073 (own line)
->>>>>>> origin/main
+      ExternalIntegrationsService, // 4296 (own line)
       ForecastMethodService, // 0.15.474 (own line)
       CurveSourceService, // 0.15.1190 (own line)
       DashboardFlowService,
