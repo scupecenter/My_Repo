@@ -179,12 +179,35 @@ BEGIN
   INSERT INTO public.inbound_requests (source_id, key_id, ip, status, reason) VALUES (p_source, left(p_key, 40), left(p_ip, 64), 'rejected', left(p_reason, 200));
 END $$;
 
+
+-- Claude audit on #2101: inbound_receive is a SECURITY DEFINER writer granted to the application role (the receiver is public: no session, so no
+-- actor to check), and the HMAC/key proof lived only in the Node layer. SQL running as the application role (an injection, a bug) could accept a
+-- push, write the request log and open an entry draft without the signature ever being verified. The gate is the signed job context of 0069:
+-- the API opens job_name 'inbound_receive' only after the key, timestamp and HMAC are verified (inbound.service.ts inJob); the application role
+-- cannot mint that context itself. REVOKE EXECUTE is not possible: the public receiver runs as the application role and calls this function.
+CREATE OR REPLACE FUNCTION inbound_require_receive() RETURNS void
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'inbound_receive' THEN
+    RAISE EXCEPTION 'inbound receive: a verified inbound_receive job context is required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+END;
+$$;
+
+DO $$
+BEGIN
+  ALTER FUNCTION inbound_require_receive() OWNER TO pmis_definer;
+  REVOKE ALL ON FUNCTION inbound_require_receive() FROM PUBLIC;
+  GRANT EXECUTE ON FUNCTION inbound_require_receive() TO pmis_definer;
+END $$;
+
 -- One signed request that passed the API checks (key, timestamp, signature). Does the replay, rate and cap checks, logs, then makes the draft.
 -- Returns {http, status, reason, request_id}.
 CREATE OR REPLACE FUNCTION inbound_receive(p_source uuid, p_key text, p_ip text, p_nonce text, p_sha text, p_body jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE s public.inbound_sources%ROWTYPE; rid uuid; st text; why text;
 BEGIN
+  PERFORM public.inbound_require_receive();
   SELECT * INTO s FROM public.inbound_sources WHERE id = p_source;
   IF NOT FOUND OR NOT s.enabled OR s.archived_at IS NOT NULL THEN
     IF FOUND THEN PERFORM public.inbound_reject(p_source, p_key, p_ip, 'source_off'); END IF;

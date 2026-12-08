@@ -53,6 +53,8 @@ describe('inbound integrations (migration 4084)', () => {
 
     // dry run: logged, mapped, no draft
     const draftsBefore = ((await db.query(`SELECT count(*)::int AS n FROM register_records WHERE register_key = $1`, [r.register_key])).rows[0].n) as number;
+    // inbound_receive needs the verified 'inbound_receive' job context (Claude-audit gate in 4084); the superuser test session names it with the plain setting (legacy path).
+    await db.query(`SELECT set_config('app.job_name', 'inbound_receive', true)`);
     const recv = async (nonce: string, body: unknown, key = 'ik_0123456789abcdef') =>
       (await db.query(`SELECT inbound_receive($1::uuid, $2, '203.0.113.7', $3, 'abc', $4::jsonb) AS j`, [sid, key, nonce, JSON.stringify(body)])).rows[0].j as J;
     const dry = await recv('nonce-dry-0001', { po: { number: 'PO-77' } });
@@ -94,6 +96,20 @@ describe('inbound integrations (migration 4084)', () => {
     expect((after.sources as J[]).find((x) => x.id === sid)).toMatchObject({ enabled: false });
     expect(await recv('nonce-off-0001', { po: { number: 'PO-1' } })).toMatchObject({ http: 403, reason: 'source_off' });
     await db.query('ROLLBACK');
+  });
+
+  it('the app role cannot call inbound_receive without the verified job context (4084 gate)', async () => {
+    await db.query('SET ROLE pmis_app');
+    try {
+      const call = `SELECT inbound_receive(gen_random_uuid(), 'k', '203.0.113.7', 'nonce-gate-01', 'abc', '{}'::jsonb)`;
+      await expect(db.query(call)).rejects.toThrow(/inbound_receive job context/);
+      // a plain setting does not stand in for the signed context
+      await db.query(`SELECT set_config('app.job_name', 'inbound_receive', false)`);
+      await expect(db.query(call)).rejects.toThrow(/inbound_receive job context/);
+    } finally {
+      await db.query(`SELECT set_config('app.job_name', '', false)`);
+      await db.query('RESET ROLE');
+    }
   });
 
   it('the app role cannot read or write the inbound tables directly (C3: app_grants revoke)', async () => {
