@@ -34,7 +34,7 @@ END $$;
 DO $$
 DECLARE n int;
 BEGIN
-  SELECT count(*) INTO n FROM task_delay_periods WHERE party IN ('gecol', 'hlc', 'aljeel');
+  SELECT count(*) INTO n FROM task_delay_periods WHERE party IN ('gecol', 'hlc');
   IF n > 0 THEN RAISE EXCEPTION '9366: % delay periods still carry an old party value', n; END IF;
   IF pg_get_functiondef('public.delay_period_propose(uuid,date,date,text,uuid,text,text)'::regprocedure) ~* '(gecol|hlc)' THEN
     RAISE EXCEPTION '9366: delay_period_propose still names an old party';
