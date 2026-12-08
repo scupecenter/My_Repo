@@ -1,6 +1,6 @@
 # feat(notifications): one shared notification engine (ENG-24, 4919, contract TBD)
 
-Status: DRAFT (audit + interface published; implementation waves land on this branch). Product: Telecom Site Delivery Workspace.
+Status: DRAFT (audit + interface published; implementation waves land on this branch). Product: Sham PMIS.
 
 ## Read-only audit of every current implementation (2026-12-02, main ff90cb373, max migration 1629)
 
