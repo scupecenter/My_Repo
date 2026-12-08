@@ -552,7 +552,7 @@ export class AuthService {
     return { recovery_codes: codes, recovery_codes_remaining: codes.length };
   }
 
-  /** The workspace's MFA check (0143, auth_mfa_required): the setting require_mfa is on and no MFA exemption is in force for the user. */
+  /** Sham PMIS's MFA check (0143, auth_mfa_required): the setting require_mfa is on and no MFA exemption is in force for the user. */
   private async mfaRequired(userId: string): Promise<boolean> {
     const rows = await this.db.tx.$queryRaw<{ r: boolean }[]>`SELECT auth_mfa_required(${userId}::uuid) AS r`;
     return rows[0]?.r === true;

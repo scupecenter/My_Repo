@@ -53,7 +53,7 @@ for f in db-common.sh db-backup.sh db-backup-check.sh db-dump.sh db-restore.sh; 
 done
 [[ -d /etc/postgresql/$PG_VER/$PG_CLUSTER ]] || { echo "PostgreSQL $PG_VER cluster '$PG_CLUSTER' not found." >&2; exit 1; }
 
-# Port and database name of the workspace, from DATABASE_URL.
+# Port and database name of Sham PMIS, from DATABASE_URL.
 DB_URL=$(sed -n 's/^DATABASE_URL=//p' "$CONF")
 read -r SHAM_DB_PORT SHAM_DB_NAME < <(python3 -c '
 import sys, urllib.parse
