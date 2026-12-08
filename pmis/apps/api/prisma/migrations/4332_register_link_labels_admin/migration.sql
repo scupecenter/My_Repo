@@ -18,6 +18,7 @@ CREATE OR REPLACE FUNCTION register_link_label_fields_ok(p_target text, p_lf jso
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE tok text; seg text;
 BEGIN
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: a signed-in person or a signed job
   IF p_lf IS NULL OR jsonb_typeof(p_lf) <> 'array' OR jsonb_array_length(p_lf) < 1 OR jsonb_array_length(p_lf) > 6 THEN RETURN false; END IF;
   FOR tok IN SELECT * FROM jsonb_array_elements_text(p_lf) LOOP
     IF length(tok) > 80 THEN RETURN false; END IF;
