@@ -128,3 +128,4 @@ GRANT SELECT, UPDATE ON public.view_subscriptions TO pmis_reset_owner;
 GRANT SELECT ON users, notifications TO pmis_definer;
 GRANT INSERT ON notifications TO pmis_definer;
 GRANT SELECT, UPDATE ON view_subscriptions TO pmis_definer;
+REVOKE ALL ON view_subscriptions FROM sham_app, pmis_app;  -- 1163: subscriptions only through the view_* definer doors (owner pmis_definer)
