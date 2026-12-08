@@ -144,8 +144,9 @@ ALTER TABLE public.messages
 
 CREATE TABLE public.message_attachments (
   id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  thread_id     UUID REFERENCES public.message_threads(id) ON DELETE CASCADE,   -- set when the upload is sent with a message
   message_id    UUID REFERENCES public.messages(id) ON DELETE CASCADE,   -- null while the upload waits to be sent
-  uploader_id   UUID NOT NULL REFERENCES users(id),
+  uploaded_by   UUID NOT NULL REFERENCES users(id),
   original_name TEXT NOT NULL CHECK (char_length(btrim(original_name)) BETWEEN 1 AND 300),
   ext           TEXT NOT NULL CHECK (ext ~ '^[a-z0-9]{1,10}$'),
   mime_type     TEXT NOT NULL CHECK (char_length(mime_type) BETWEEN 3 AND 120),
@@ -155,7 +156,7 @@ CREATE TABLE public.message_attachments (
   created_at    TIMESTAMPTZ(6) NOT NULL DEFAULT now()
 );
 CREATE INDEX message_attachments_msg ON public.message_attachments (message_id) WHERE message_id IS NOT NULL;
-CREATE INDEX message_attachments_pending ON public.message_attachments (uploader_id) WHERE message_id IS NULL;
+CREATE INDEX message_attachments_pending ON public.message_attachments (uploaded_by) WHERE message_id IS NULL;
 
 CREATE TABLE public.message_links (
   message_id   UUID NOT NULL REFERENCES public.messages(id) ON DELETE CASCADE,
@@ -218,7 +219,7 @@ BEGIN
     RAISE EXCEPTION 'the file is too large for messages' USING ERRCODE = 'check_violation'; END IF;
   IF p_sha IS NULL OR NOT (p_sha ~ '^[0-9a-f]{64}$') OR p_key IS NULL OR NOT (p_key ~ '^[A-Za-z0-9/_-]{6,200}$') THEN
     RAISE EXCEPTION 'the stored file is not valid' USING ERRCODE = 'check_violation'; END IF;
-  INSERT INTO public.message_attachments (uploader_id, original_name, ext, mime_type, size_bytes, sha256, storage_key)
+  INSERT INTO public.message_attachments (uploaded_by, original_name, ext, mime_type, size_bytes, sha256, storage_key)
   VALUES (a, btrim(p_name), p_ext, coalesce(p_mime, 'application/octet-stream'), p_size, p_sha, p_key) RETURNING id INTO aid;
   RETURN aid;
 END $$;
@@ -264,10 +265,10 @@ BEGIN
   IF p_ids IS NULL OR coalesce(array_length(p_ids, 1), 0) = 0 THEN RETURN; END IF;
   IF array_length(p_ids, 1) > (f ->> 'max_attachments_per_message')::int THEN
     RAISE EXCEPTION 'a message carries at most % files', (f ->> 'max_attachments_per_message') USING ERRCODE = 'check_violation'; END IF;
-  IF (SELECT count(*) FROM public.message_attachments WHERE id = ANY (p_ids) AND uploader_id = a AND message_id IS NULL)
+  IF (SELECT count(*) FROM public.message_attachments WHERE id = ANY (p_ids) AND uploaded_by = a AND message_id IS NULL)
      <> array_length(p_ids, 1) THEN
     RAISE EXCEPTION 'an attachment is not yours or was already sent' USING ERRCODE = 'check_violation'; END IF;
-  UPDATE public.message_attachments SET message_id = p_message WHERE id = ANY (p_ids);
+  UPDATE public.message_attachments SET message_id = p_message, thread_id = (SELECT x.thread_id FROM public.messages x WHERE x.id = p_message) WHERE id = ANY (p_ids);
 END $$;
 
 DROP FUNCTION public.msg_start(uuid, text, text);
@@ -391,8 +392,8 @@ BEGIN
     INSERT INTO public.message_participants (thread_id, user_id, last_read_at) VALUES (tid, a, now()), (tid, p_to, NULL);
   END IF;
   INSERT INTO public.messages (thread_id, author_id, body, forwarded_from) VALUES (tid, a, m.body, m.id) RETURNING id INTO mid;
-  INSERT INTO public.message_attachments (message_id, uploader_id, original_name, ext, mime_type, size_bytes, sha256, storage_key)
-  SELECT mid, a, original_name, ext, mime_type, size_bytes, sha256, storage_key FROM public.message_attachments WHERE message_id = m.id;
+  INSERT INTO public.message_attachments (message_id, thread_id, uploaded_by, original_name, ext, mime_type, size_bytes, sha256, storage_key)
+  SELECT mid, tid, a, original_name, ext, mime_type, size_bytes, sha256, storage_key FROM public.message_attachments WHERE message_id = m.id;
   UPDATE public.message_threads SET last_message_at = now() WHERE id = tid;
   UPDATE public.message_participants SET last_read_at = now() WHERE thread_id = tid AND user_id = a;
   INSERT INTO public.notifications (user_id, channel, kind, title, body, link)
@@ -463,7 +464,7 @@ ALTER TABLE public.message_reads ENABLE ROW LEVEL SECURITY;        ALTER TABLE p
 
 CREATE POLICY rls_select ON public.message_attachments FOR SELECT USING (
   app_is_seeding()
-  OR (message_id IS NULL AND uploader_id = app_actor())
+  OR (message_id IS NULL AND uploaded_by = app_actor())
   OR (message_id IS NOT NULL AND EXISTS (SELECT 1 FROM public.messages m WHERE m.id = message_id AND public.msg_is_participant(m.thread_id))));
 CREATE POLICY rls_select ON public.message_links FOR SELECT USING (
   app_is_seeding() OR EXISTS (SELECT 1 FROM public.messages m WHERE m.id = message_id AND public.msg_is_participant(m.thread_id)));
