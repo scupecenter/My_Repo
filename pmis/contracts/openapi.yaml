@@ -21,6 +21,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.4813 (2026-12-03): U-20 rest, the holder answer for a list (migration 4813, mirror `db/sql/4813_holders_batch.sql`). Additive, read only. `GET /holders/{kind}?refs=` (`getHolders`), up to 200 ids, the same answer as `getHolder` for each; unknown or invisible ids are left out. No new table or key.
     - 0.15.3030 (2026-12-02): ENG-24, the unified notifications module (migration 3030, mirror `db/sql/3030_unified_notifications.sql`). Additive and off by default. `GET /settings/notifications-module` and `PUT /settings/notifications-module` read and change the `notifications.module` switch (System Admin only, a reason, a step-up and If-Match; audited, `notifications_module_update`). While OFF every notification path behaves exactly as before; while ON every in-app write goes through the shared engine (`notify_emit` / `notify_one`: kind check, loud log and delivery for an unknown kind, the unchanged per-user gate, quiet hours and digests). No endpoint is removed or narrowed.
     - 0.15.4386 (2026-12-03): U-20, one "who holds it now, and who acts for them" answer (migration 4386, mirror `db/sql/4386_holder_of.sql`). Additive. `GET /holders/{kind}/{ref}` (`getHolder`) for a task, a register record or a daily plan: the holder, whether they are available today (absence or inactive account), and the person of their oldest effective delegation as cover. Read only. No new table or key.
     - 0.15.2200 (2026-12-02): M5, the Mail section (migration 2200, mirror `db/sql/2200_mail_section.sql`). Additive. New tag `mailbox` with the per-employee company mailbox (`/mailbox/*`: module switch, own account, on-demand sync, messages, send, sync log, shared inboxes), gated by the `mail.module` setting (off by default) and the `mail.self` key; the send honours the mail policy of 0364. See the Versions list.
@@ -18747,6 +18748,29 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /holders/{kind}:
+    get:
+      tags: [workflow]
+      operationId: getHolders
+      summary: Who holds each of up to 200 things (0.15.4813)
+      description: |
+        0.15.4813. The answer of `getHolder` for a list, in one call. Unknown or invisible ids are left out of `items`; the caller's region rules apply per id. 400 when `refs` is empty, longer than 200 or not ids.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [task, register_record, daily_plan]}}
+      - {name: refs, in: query, required: true, description: Comma separated ids (1 to 200)., schema: {type: string}}
+      responses:
+        '200':
+          description: The holders.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Holder'}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /holders/{kind}/{ref}:
     get:
       tags: [workflow]

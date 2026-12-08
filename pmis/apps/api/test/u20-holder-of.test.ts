@@ -86,3 +86,18 @@ describe('holder_of (4386)', () => {
     await db.query('ROLLBACK');
   });
 });
+
+describe('holders_of (4813)', () => {
+  it('answers the same as holder_of for each ref, leaves out unknown ones, and refuses more than 200', async () => {
+    await db.query('BEGIN');
+    const a = await record(holderId);
+    const b = await record(null);
+    const unknown = '00000000-0000-4000-8000-000000000001';
+    await db.query(`SELECT set_config('app.user_id', $1, true)`, [holderId]);
+    const many = (await db.query(`SELECT * FROM holders_of('register_record', $1::uuid[])`, [[a, b, unknown]])).rows as Record<string, unknown>[];
+    expect(many.map((r) => r.ref).sort()).toEqual([a, b].sort());
+    for (const r of many) expect(r).toEqual((await ask('register_record', r.ref as string))[0]);
+    await expect(db.query(`SELECT * FROM holders_of('register_record', (SELECT array_agg(gen_random_uuid()) FROM generate_series(1, 201)))`)).rejects.toMatchObject({ code: '23514' });
+    await db.query('ROLLBACK');
+  });
+});
