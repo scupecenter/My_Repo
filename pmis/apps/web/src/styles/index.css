@@ -206,8 +206,8 @@
 /* QR sheet of a site: when its dialog is open, printing shows only the sheet */
 @media print {
   body:has([data-qr-sheet]) #root, body:has([data-qr-sheet]) [data-qr-overlay] { display: none !important; }
-  body:has([data-qr-sheet]) [data-testid='site-qr-dialog'] { position: static !important; width: auto !important; border: 0 !important; box-shadow: none !important; background: #fff !important; }
-  body:has([data-qr-sheet]) [data-testid='site-qr-dialog'] > :not([data-qr-sheet]) { display: none !important; }
+  body:has([data-qr-sheet]) :is([data-testid='site-qr-dialog'], [data-testid$='-qr-dialog'], [data-testid='register-labels-dialog']) { position: static !important; width: auto !important; border: 0 !important; box-shadow: none !important; background: #fff !important; }
+  body:has([data-qr-sheet]) :is([data-testid='site-qr-dialog'], [data-testid$='-qr-dialog'], [data-testid='register-labels-dialog']) > :not([data-qr-sheet]) { display: none !important; }
   body:has([data-qr-sheet]) [data-qr-sheet] { border: 0 !important; justify-content: center; padding-top: 20mm; }
 }
 /* 0828: the background images of the sign-in page */

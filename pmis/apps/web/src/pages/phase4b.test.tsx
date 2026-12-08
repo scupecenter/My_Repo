@@ -141,6 +141,7 @@ describe('X1 inbox', () => {
     expect(await screen.findByTestId('task-drawer-body')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByTestId(`inbox-item-${N(3)}`)).toHaveAttribute('data-read', 'true'));
     expect(screen.getByTestId('drawer-open-site')).toBeInTheDocument();
+    expect(screen.getByTestId('task-qr-open')).toBeInTheDocument();
   });
 
   it('shows the empty state when nothing is unread, and an error state with a retry', async () => {
