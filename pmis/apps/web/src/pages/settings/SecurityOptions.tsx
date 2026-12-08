@@ -11,7 +11,7 @@ import { fmtDateTime } from '@/lib/time';
 type Draft = { scan: boolean; csp: boolean };
 
 /**
- * Settings, Security, Scan and page policy (migration 1121, contract 0.15.1121): the upload malware scan and the Content-Security-Policy are options, both off by default.
+ * Settings, Security, Scan and page policy (migration 1121, contract 0.15.1121): the upload malware scan and the Content-Security-Policy are options (the scan is off by default, the page policy is enforced by default).
  * Off for the page policy means report-only; on flips the served header on this server within a few seconds (the systemd policy unit applies it). Everyone reads the state; only a System Admin changes it, with a reason
  * and a step-up, and the change is audited. Turning an option off is as easy as turning it on.
  */

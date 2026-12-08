@@ -19,8 +19,9 @@ let noStep: Actor;
 let plain: Actor;
 let delegateAll: Actor;
 const REASON = 'turn the option on for the test';
-const OFF = { malware_scan: false, csp_enforce: false };
-const RESET = `UPDATE settings SET value = '{"malware_scan": false, "csp_enforce": false}'::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'security.options'`;
+/** The shipped default: the scan is off, the page policy is enforced. */
+const DEF = { malware_scan: false, csp_enforce: true };
+const RESET = `UPDATE settings SET value = '{"malware_scan": false, "csp_enforce": true}'::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'security.options'`;
 
 beforeAll(async () => {
   app = await startApp({ cspStateFile: join(tmpdir(), `csp-mode-test-${process.pid}.conf`) });
@@ -64,21 +65,21 @@ describe('GET and PUT /settings/security-options', () => {
       const r = await read(who);
       expect(r.status).toBe(200);
       expect(etag(r)).toMatch(/^"\d{1,10}"$/);
-      expect(r.body).toMatchObject({ ...OFF, updated_by: null, can_edit: can, notices: ['malware_scan_off', 'csp_report_only'] });
+      expect(r.body).toMatchObject({ ...DEF, updated_by: null, can_edit: can, notices: ['malware_scan_off'] });
     }
     expect((await new Api(app).raw('get', '/settings/security-options')).status).toBe(401);
     const tag = etag(await read(admin));
     for (const who of [plain, delegateAll]) {
-      const r = await put(who, { malware_scan: true, csp_enforce: false, reason: REASON }, tag);
+      const r = await put(who, { malware_scan: true, csp_enforce: true, reason: REASON }, tag);
       expect(r.status).toBe(403);
       expect(r.body.code).toBe('action_forbidden');
     }
-    expect(await value()).toEqual(OFF);
+    expect(await value()).toEqual(DEF);
   });
 
   it('checks the body, If-Match and the step-up', async () => {
     const tag = etag(await read(admin));
-    const body = { malware_scan: true, csp_enforce: false, reason: REASON };
+    const body = { malware_scan: true, csp_enforce: true, reason: REASON };
     expect((await put(admin, body)).status).toBe(428);
     const stale = await put(admin, body, '"1"');
     expect(stale.status).toBe(412);
@@ -89,31 +90,31 @@ describe('GET and PUT /settings/security-options', () => {
     for (const bad of [{ ...body, malware_scan: 'yes' }, { ...body, csp_enforce: null }, { malware_scan: true, reason: REASON }, { ...body, reason: 'ab' }, { ...body, extra: 1 }]) {
       expect((await put(admin, bad, tag)).status, JSON.stringify(bad)).toBe(422);
     }
-    expect(await value()).toEqual(OFF);
+    expect(await value()).toEqual(DEF);
   });
 
   it('saves with before and after in the audit log, drops the notice of an option that is on, refuses the same values (409), and turning an option off is as easy as turning it on', async () => {
     const cur = await read(admin);
-    const on = await put(admin, { malware_scan: true, csp_enforce: false, reason: REASON }, etag(cur));
+    const on = await put(admin, { malware_scan: true, csp_enforce: true, reason: REASON }, etag(cur));
     expect(on.status).toBe(200);
-    expect(on.body).toMatchObject({ malware_scan: true, csp_enforce: false, notices: ['csp_report_only'], updated_by: { id: admin.user.id }, can_edit: true });
+    expect(on.body).toMatchObject({ malware_scan: true, csp_enforce: true, notices: [], updated_by: { id: admin.user.id }, can_edit: true });
     expect(etag(on)).not.toBe(etag(cur));
-    expect(await value()).toEqual({ malware_scan: true, csp_enforce: false });
+    expect(await value()).toEqual({ malware_scan: true, csp_enforce: true });
     const a = await audits();
     expect(a).toHaveLength(1);
-    expect(a[0]).toMatchObject({ actor_id: admin.user.id, reason: REASON, before: OFF, after: { malware_scan: true, csp_enforce: false } });
-    const same = await put(admin, { malware_scan: true, csp_enforce: false, reason: REASON }, etag(on));
+    expect(a[0]).toMatchObject({ actor_id: admin.user.id, reason: REASON, before: DEF, after: { malware_scan: true, csp_enforce: true } });
+    const same = await put(admin, { malware_scan: true, csp_enforce: true, reason: REASON }, etag(on));
     expect(same.status).toBe(409);
     expect(same.body.code).toBe('invalid_transition');
-    const off = await put(admin, { ...OFF, reason: REASON }, etag(on));
+    const off = await put(admin, { ...DEF, reason: REASON }, etag(on));
     expect(off.status).toBe(200);
-    expect(off.body.notices).toEqual(['malware_scan_off', 'csp_report_only']);
-    // the notice reflects the option: it is gone once the enforcement is on
-    const csp = await put(admin, { malware_scan: true, csp_enforce: true, reason: REASON }, etag(off));
+    expect(off.body.notices).toEqual(['malware_scan_off']);
+    // the notice reflects the option: it appears once the enforcement is turned off (report-only)
+    const csp = await put(admin, { malware_scan: true, csp_enforce: false, reason: REASON }, etag(off));
     expect(csp.status).toBe(200);
-    expect(csp.body.notices).toEqual([]);
-    expect((await put(admin, { ...OFF, reason: REASON }, etag(csp))).status).toBe(200);
-    expect(await value()).toEqual(OFF);
+    expect(csp.body.notices).toEqual(['csp_report_only']);
+    expect((await put(admin, { ...DEF, reason: REASON }, etag(csp))).status).toBe(200);
+    expect(await value()).toEqual(DEF);
     expect(await audits()).toHaveLength(4);
   });
 
@@ -137,6 +138,6 @@ describe('GET and PUT /settings/security-options', () => {
     } finally {
       await db.query('ROLLBACK');
     }
-    expect(await value()).toEqual(OFF);
+    expect(await value()).toEqual(DEF);
   });
 });

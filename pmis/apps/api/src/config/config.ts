@@ -41,7 +41,7 @@ const schema = z.object({
   CLAMD_PORT: z.coerce.number().int().min(1).max(65535).optional(),
   CLAMD_TIMEOUT_MS: z.coerce.number().int().min(1000).max(900000).optional(),
   SCAN_FAILURE: z.enum(['fail_closed', 'fail_open']).optional(),
-  // Page policy apply (SEC-3, migration 1121): the API writes the chosen mode here and the systemd unit gsdn-pmis-csp.path applies it to nginx. Default /etc/gsdn-pmis/csp-mode.
+  // Page policy apply (SEC-3, migration 1121): the API writes the chosen mode here and the systemd unit sham-pmis-csp.path applies it to nginx. Default /etc/gsdn-pmis/csp-mode.
   CSP_STATE_FILE: z.string().optional(),
   // Web Push (item 13, contract 0.15.156). Off unless all three are set. The keys come only from the environment; the app never creates or stores them.
   VAPID_PUBLIC_KEY: z.string().optional(),

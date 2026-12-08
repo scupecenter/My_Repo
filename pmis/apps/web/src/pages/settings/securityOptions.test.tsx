@@ -6,29 +6,29 @@ import { api } from '@/api/client';
 import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
-/** Settings, Security, Scan and page policy (migration 1121, contract 0.15.1121): both options are off, an admin notice says so, and an admin turns one on with a reason and a step-up. */
+/** Settings, Security, Scan and page policy (migration 1121, contract 0.15.1121): the scan is off and the page policy is enforced by default, an admin notice says so for the scan, and an admin turns the scan on with a reason and a step-up. */
 const options = (opts = {}) => renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/security/options', ...opts });
 
 describe('Settings, Scan and page policy', () => {
-  it('shows both options off with the administrator notice, saves one, and the notice shrinks', async () => {
+  it('shows the scan off and the policy enforced, saves the scan, and the notice goes', async () => {
     await signIn('pm');
     const u = userEvent.setup();
     options();
     expect(await screen.findByTestId('page-security-options')).toBeInTheDocument();
     expect(screen.getByTestId('secopt-scan')).not.toBeChecked();
-    expect(screen.getByTestId('secopt-csp')).not.toBeChecked();
+    expect(screen.getByTestId('secopt-csp')).toBeChecked();
     expect(screen.getByTestId('secopt-save')).toBeDisabled();
     expect(await screen.findByTestId('secopt-notice-malware_scan_off')).toBeInTheDocument();
-    expect(screen.getByTestId('secopt-notice-csp_report_only')).toBeInTheDocument();
+    expect(screen.queryByTestId('secopt-notice-csp_report_only')).toBeNull();
     await u.click(screen.getByTestId('secopt-scan'));
     await u.click(screen.getByTestId('secopt-save'));
     await api.post('/__mock/step-up');
     await u.type(await screen.findByTestId('secopt-dialog-reason'), 'Turn the scan on');
     await u.click(screen.getByTestId('secopt-dialog-submit'));
     expect(await screen.findByTestId('secopt-scan-in-force')).toBeInTheDocument();
-    expect(screen.queryByTestId('secopt-csp-in-force')).toBeNull();
+    expect(await screen.findByTestId('secopt-csp-in-force')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByTestId('secopt-notice-malware_scan_off')).toBeNull());
-    expect(screen.getByTestId('secopt-notice-csp_report_only')).toBeInTheDocument();
+    expect(screen.queryByTestId('secopt-notice-csp_report_only')).toBeNull();
     // turning it off again is as easy
     await u.click(screen.getByTestId('secopt-scan'));
     await u.click(screen.getByTestId('secopt-save'));

@@ -31,11 +31,11 @@ export interface SecurityOptionsDto {
 type Row = Omit<SecurityOptionsDto, 'malware_scanner_installed' | 'notices'>;
 
 /**
- * Settings > Security > Scan and page policy (migration 1121): the upload malware scan and the Content-Security-Policy are options, both OFF by default. OFF for the policy
+ * Settings > Security > Scan and page policy (migration 1121): the upload malware scan and the Content-Security-Policy are options: the scan is OFF by default, the policy is ON (enforce) by default. OFF for the policy
  * means report-only (browsers report, nothing is blocked); ON means enforce. Every signed-in user reads the state; only a System Admin changes it, with a reason, a step-up and
  * If-Match, and the database audits it (security_options_update). While an option is off, `notices` lists it so the screen can tell an administrator.
  * The scan switch is read by the upload path (`security_option_active('malware_scan')`). The page policy switch flips the served header on this server: the chosen mode is
- * written to the state file (CSP_STATE_FILE, default /etc/gsdn-pmis/csp-mode) and the systemd unit gsdn-pmis-csp.path applies it to the nginx include (see
+ * written to the state file (CSP_STATE_FILE, default /etc/gsdn-pmis/csp-mode) and the systemd unit sham-pmis-csp.path applies it to the nginx include (see
  * docs/ops/https-headers.md). A failed apply reverts the setting and answers 503.
  */
 @Injectable()
@@ -70,7 +70,7 @@ export class SecurityOptionsService {
     return r;
   }
 
-  /** Flips the served page policy on this server through the state file the gsdn-pmis-csp.path unit watches. A failed write reverts the setting and answers 503. */
+  /** Flips the served page policy on this server through the state file the sham-pmis-csp.path unit watches. A failed write reverts the setting and answers 503. */
   private async applyCsp(on: boolean, before: SecurityOptionsDto, after: SecurityOptionsDto): Promise<void> {
     const file = this.config.cspStateFile ?? '/etc/gsdn-pmis/csp-mode';
     try {
