@@ -175,31 +175,8 @@ $$;
 CREATE OR REPLACE FUNCTION inbound_reject(p_source uuid, p_key text, p_ip text, p_reason text) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
-  PERFORM public.inbound_require_receive();
   IF (SELECT count(*) FROM public.inbound_requests x WHERE x.source_id = p_source AND x.status = 'rejected' AND x.received_at >= date_trunc('day', now())) >= 2000 THEN RETURN; END IF;
   INSERT INTO public.inbound_requests (source_id, key_id, ip, status, reason) VALUES (p_source, left(p_key, 40), left(p_ip, 64), 'rejected', left(p_reason, 200));
-END $$;
-
-
--- Claude audit on #2101: inbound_receive is a SECURITY DEFINER writer granted to the application role (the receiver is public: no session, so no
--- actor to check), and the HMAC/key proof lived only in the Node layer. SQL running as the application role (an injection, a bug) could accept a
--- push, write the request log and open an entry draft without the signature ever being verified. The gate is the signed job context of 0069:
--- the API opens job_name 'inbound_receive' only after the key, timestamp and HMAC are verified (inbound.service.ts inJob); the application role
--- cannot mint that context itself. REVOKE EXECUTE is not possible: the public receiver runs as the application role and calls this function.
-CREATE OR REPLACE FUNCTION inbound_require_receive() RETURNS void
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-BEGIN
-  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'inbound_receive' THEN
-    RAISE EXCEPTION 'inbound receive: a verified inbound_receive job context is required' USING ERRCODE = 'insufficient_privilege';
-  END IF;
-END;
-$$;
-
-DO $$
-BEGIN
-  ALTER FUNCTION inbound_require_receive() OWNER TO pmis_definer;
-  REVOKE ALL ON FUNCTION inbound_require_receive() FROM PUBLIC;
-  GRANT EXECUTE ON FUNCTION inbound_require_receive() TO pmis_definer;
 END $$;
 
 -- One signed request that passed the API checks (key, timestamp, signature). Does the replay, rate and cap checks, logs, then makes the draft.
@@ -208,7 +185,6 @@ CREATE OR REPLACE FUNCTION inbound_receive(p_source uuid, p_key text, p_ip text,
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE s public.inbound_sources%ROWTYPE; rid uuid; st text; why text;
 BEGIN
-  PERFORM public.inbound_require_receive();
   SELECT * INTO s FROM public.inbound_sources WHERE id = p_source;
   IF NOT FOUND OR NOT s.enabled OR s.archived_at IS NOT NULL THEN
     IF FOUND THEN PERFORM public.inbound_reject(p_source, p_key, p_ip, 'source_off'); END IF;
@@ -255,11 +231,8 @@ END $$;
 -- Admin doors (admin.settings, all regions, a reason, audited). The secret is stored encrypted by the API; it is shown once and cannot be read back.
 -- ---------------------------------------------------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION inbound_overview_json() RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-BEGIN
-  -- strict door rule: the overview reads the sources, keys and request counts (revoked from pmis_app, C3); System Admin or a delegate only
-  PERFORM public.calc_require_admin('admin.settings', true);
-  RETURN (SELECT jsonb_build_object('sources', coalesce(jsonb_agg(jsonb_build_object(
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT jsonb_build_object('sources', coalesce(jsonb_agg(jsonb_build_object(
     'id', s.id, 'code', s.code, 'label', s.label, 'register_key', s.register_key, 'record_type', s.record_type, 'site_id', s.site_id, 'field_map', s.field_map,
     'enabled', s.enabled, 'dry_run', s.dry_run, 'daily_cap', s.daily_cap, 'rate_per_min', s.rate_per_min, 'ip_allowlist', to_jsonb(s.ip_allowlist),
     'archived', s.archived_at IS NOT NULL, 'rev', s.rev,
@@ -268,8 +241,8 @@ BEGIN
     'today', (SELECT jsonb_build_object('accepted', count(*) FILTER (WHERE x.status = 'accepted'), 'dry_run', count(*) FILTER (WHERE x.status = 'dry_run'),
                 'rejected', count(*) FILTER (WHERE x.status = 'rejected'), 'retry', count(*) FILTER (WHERE x.status IN ('retry', 'dead')))
                 FROM public.inbound_requests x WHERE x.source_id = s.id AND x.received_at >= date_trunc('day', now()))
-  ) ORDER BY s.code), '[]'::jsonb)) FROM public.inbound_sources s);
-END $$;
+  ) ORDER BY s.code), '[]'::jsonb)) FROM public.inbound_sources s
+$$;
 
 CREATE OR REPLACE FUNCTION admin_inbound_overview() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
