@@ -942,6 +942,19 @@ server {
     proxy_read_timeout 300s;
     client_max_body_size 25m;
   }
+  # L-2: the calendar feed link carries its secret in the path, so this location writes no access log line (the API log already masks it). It sets no add_header, so it inherits the server security headers.
+  location ^~ /api/v1/me/calendar-feed/ {
+    access_log off;
+    limit_req zone=gsdn_api burst=60 nodelay;
+    limit_conn gsdn_conn 50;
+    proxy_pass http://127.0.0.1:$API_PORT;
+    proxy_http_version 1.1;
+    proxy_set_header Host \$host;
+    proxy_set_header X-Forwarded-For \$remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_read_timeout 300s;
+    client_max_body_size 1m;
+  }
   location /api/ {
     limit_req zone=gsdn_api burst=60 nodelay;
     limit_conn gsdn_conn 50;

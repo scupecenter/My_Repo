@@ -21,3 +21,7 @@ Violations, blocked or only reported, are posted to `POST /api/v1/csp-report`; t
     sudo journalctl -u sham-api | grep 'csp violation'
 
 When a real change needs a new source, diagnose with `CSP_MODE=report-only` first, then widen the policy line and turn enforce back on. The policy allows only this server's own scripts, styles (inline styles are needed by React), images (also `data:` and `blob:`), fonts, connections, and `blob:` frames for the PDF preview. Anything from another origin shows up as a violation: if one is added to the product later, the policy line in `install-ubuntu.sh` must be changed with it.
+
+## Calendar feed link and the access log (L-2)
+
+The personal calendar feed link carries its secret in the path (`/api/v1/me/calendar-feed/<secret>.ics`). The site the installer writes has its own location for that path with `access_log off`, so the secret never reaches the nginx access log (the API log already masks it). A host installed earlier needs the same location added by hand or a re-run of the installer. Check: `tools/install/test-nginx-feed-log.sh`.
