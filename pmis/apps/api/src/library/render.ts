@@ -54,8 +54,25 @@ function closeBeforeLineBreak(src: string, needle: string, from: number, min: nu
     for (let k = min; k + needle.length <= bound; k++) if (src.startsWith(needle, k)) return k;
     return -1;
   }
-  const c = src.indexOf(needle, min);
+  const c = nextNeedle(src, needle, min);
   return c >= 0 && c < bound ? c : -1;
+}
+
+/* The far-needle search is remembered per (src, needle): the callers move forward through `src`, so the next `needle` at or
+ * after a position that is not past the last answer is the same answer. Without this, a 3 MB template of long lines that each
+ * open a tag, with the only close far away, searched to that close from every line (super-linear). */
+let nnSrc = '';
+const nnMemo = new Map<string, { start: number; at: number }>();
+function nextNeedle(src: string, needle: string, min: number): number {
+  if (nnSrc !== src) {
+    nnSrc = src;
+    nnMemo.clear();
+  }
+  const m = nnMemo.get(needle);
+  if (m && m.start <= min && (m.at === -1 || m.at >= min)) return m.at;
+  const at = src.indexOf(needle, min);
+  nnMemo.set(needle, { start: min, at });
+  return at;
 }
 
 /** One block tag at `at` (which holds `{{`): an opener `{{#each…` / `{{#if…` (a word boundary after the word)
