@@ -2,7 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Client, type Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
-import { API, Api, makeUser, setCookies, startApp, superDb } from './helpers';
+import { beginAs, API, Api, makeUser, setCookies, startApp, superDb } from './helpers';
 import { actor, plainAdmin } from './wf-helpers';
 import {
   GRAPH_HOSTS, OAUTH_SECRET_RE, OutlookCalendarClient, assertProviderUrl, fromGoogleEvent, fromOutlookEvent, newOAuthSecrets, planPull, planPush, sha256Hex, toGoogleEvent, toOutlookEvent, upcomingFromGoogle, upcomingFromOutlook,
@@ -395,7 +395,7 @@ describe('calendar sync callback: the state travels with its browser', () => {
   it('hands out a random state and a bound cookie, and refuses a callback without the cookie, with another one, or twice', async () => {
     const a = await actor(app2, db, { level: 'entry', regions: [5] });
     const start = await a.api.call('post', '/me/calendar-sync/auth/google', {});
-    expect(start.status).toBe(200);
+    expect(start.status, JSON.stringify(start.body)).toBe(200);
     const state = new URL(start.body.url).searchParams.get('state') as string;
     expect(state).toMatch(OAUTH_SECRET_RE);
     const sc = setCookies(start).find((x) => x.startsWith('sham_calstate=')) as string;
@@ -423,5 +423,51 @@ describe('calendar sync callback: the state travels with its browser', () => {
     for (let i = 0; i < 25; i++) last = (await cb(ip, 'code=x&state=garbage')).status;
     expect(last).toBe(429);
     expect((await cb('10.77.2.3', 'code=x&state=garbage')).status).toBe(401);
+  });
+});
+
+describe('calendar worker doors guard (4252)', () => {
+  it('requires the signed-in owner on the six doors (9162), and keeps enabled_connections job only (9365)', async () => {
+    const owner = await actor(app, db, { level: 'entry', grants: [], regions: [5], modules: null });
+    const other = await actor(app, db, { level: 'entry', grants: [], regions: [5], modules: null });
+    const as = async <T,>(uid: string | null, fn: () => Promise<T>): Promise<T> => {
+      await db.query('BEGIN');
+      try {
+        if (uid) await beginAs(db, uid);
+        const r = await fn();
+        await db.query('COMMIT');
+        return r;
+      } catch (e) {
+        await db.query('ROLLBACK');
+        throw e;
+      }
+    };
+    const id = (await as(owner.user.id, async () => (await db.query('SELECT public.calendar_connection_save($1::jsonb) AS r', [JSON.stringify({
+      provider: 'google', calendar_id: 'guard-test', display_name: 'G', access_token_enc: 'enc-a', refresh_token_enc: 'enc-r', enabled: true })])).rows[0].r.id as string));
+    const taskId = '22222222-2222-2222-2222-222222222222';
+    const calls = (): [string, unknown[]][] => [
+      ['SELECT public.calendar_connection_tokens($1::uuid)', [id]],
+      ['SELECT public.calendar_connection_mark($1::uuid, $2::text, $3::text)', [id, 'tok', null]],
+      ['SELECT public.calendar_link_delete($1::uuid, $2::uuid)', [id, taskId]],
+      ['SELECT public.calendar_links_json($1::uuid)', [id]],
+      ['SELECT public.calendar_sync_tasks($1::uuid)', [owner.user.id]],
+    ];
+    // migration 9162: a signed-in actor is required, and only the owner reaches the data
+    for (const [q, a] of calls()) await expect(as(null, () => db.query(q, a))).rejects.toThrow(/signed-in actor/);
+    for (const [q, a] of calls()) await as(owner.user.id, () => db.query(q, a));
+    const tok = await as(owner.user.id, () => db.query('SELECT public.calendar_connection_tokens($1::uuid) AS r', [id]));
+    expect(tok.rows[0].r.access_token_enc).toBe('enc-a');
+    expect(tok.rows[0].r.sync_token).toBe('tok');
+    // another user: no tokens, no links, no write (mark with another sync token changes nothing), no link written
+    expect((await as(other.user.id, () => db.query('SELECT public.calendar_connection_tokens($1::uuid) AS r', [id]))).rows[0].r).toBeNull();
+    expect((await as(other.user.id, () => db.query('SELECT public.calendar_links_json($1::uuid) AS r', [id]))).rows[0].r).toEqual([]);
+    await expect(as(other.user.id, () => db.query('SELECT public.calendar_sync_tasks($1::uuid)', [owner.user.id]))).rejects.toThrow(/not the signed-in actor/);
+    await as(other.user.id, () => db.query('SELECT public.calendar_connection_mark($1::uuid, $2::text, $3::text)', [id, 'evil', null]));
+    await as(other.user.id, () => db.query('SELECT public.calendar_link_delete($1::uuid, $2::uuid)', [id, taskId]));
+    expect((await as(other.user.id, () => db.query('SELECT public.calendar_link_upsert($1::uuid, $2::uuid, $3::text, now(), now(), $4::text) AS r', [id, taskId, 'ev', 'e']))).rows[0].r).toBeNull();
+    const after = await as(owner.user.id, () => db.query('SELECT public.calendar_connection_tokens($1::uuid) AS r', [id]));
+    expect(after.rows[0].r.sync_token).toBe('tok');
+    // calendar_enabled_connections stays job only (9365): refused with an actor
+    await expect(as(other.user.id, () => db.query('SELECT public.calendar_enabled_connections()'))).rejects.toThrow(/job only/);
   });
 });

@@ -206,7 +206,7 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
     if (provider !== 'google' && provider !== 'outlook') throw problems.validation([{ path: '/provider', code: 'invalid', message: 'google or outlook.' }]);
     const client = await this.client(provider, provider === 'google' ? 'primary' : 'default');
     const s = newOAuthSecrets();
-    await this.db.tx.$queryRaw(Prisma.sql`SELECT calendar_oauth_state_start(${s.stateHash}::text, ${s.bindingHash}::text, ${provider}::text)`);
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT calendar_oauth_state_start(${s.stateHash}::text, ${s.bindingHash}::text, ${provider}::text)`);
     res.cookie(CAL_STATE_COOKIE, s.binding, { ...this.cookieOpts(), maxAge: OAUTH_STATE_MINUTES * 60 * 1000 });
     const url = provider === 'google'
       ? (client as GoogleCalendarClient).authUrl(s.state)
@@ -356,7 +356,7 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
   }
 
   private async mark(id: string, syncToken: string | null, error: string | null): Promise<void> {
-    await this.db.tx.$queryRaw(Prisma.sql`SELECT calendar_connection_mark(${id}::uuid, ${syncToken}::text, ${error}::text)`).catch(() => undefined);
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT calendar_connection_mark(${id}::uuid, ${syncToken}::text, ${error}::text)`).catch(() => undefined);
   }
 
   private async loadTasks(userId: string): Promise<SyncTask[]> {
@@ -463,7 +463,7 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
       for (const l of push.delete) {
         try {
           await client.deleteEvent(access, l.external_event_id);
-          await this.db.tx.$queryRaw(Prisma.sql`SELECT calendar_link_delete(${conn.id}::uuid, ${l.task_id}::uuid)`);
+          await this.db.tx.$executeRaw(Prisma.sql`SELECT calendar_link_delete(${conn.id}::uuid, ${l.task_id}::uuid)`);
           out.pushed++;
         } catch (e) {
           errors.push(`push delete ${l.task_id}: ${e instanceof Error ? e.message.split('\n')[0] : 'failed'}`);
