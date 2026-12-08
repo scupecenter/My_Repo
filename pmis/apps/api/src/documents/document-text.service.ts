@@ -7,6 +7,7 @@ import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { SyslogService } from '../auth/syslog.service';
 import { DbService } from '../db/db.service';
+import { applyContext, jobContext } from '../logs/context';
 import { JobRunsService } from '../logs/job-runs.service';
 import { RegistersService } from '../registers/registers.service';
 import { extractText } from './text-extract';
@@ -88,7 +89,12 @@ export class DocumentTextService implements OnApplicationBootstrap, OnModuleDest
     const on = await this.db.client.$queryRaw<{ v: boolean }[]>`SELECT coalesce((SELECT (s.value ->> 'enabled')::boolean FROM public.settings s WHERE s.key = 'documents.ocr_enabled'), false) AS v`;
     if (!on[0]?.v) return { done: 0, failed: 0 };
     // the OCR options of migration 8049 (languages, pages per file, size cap in MB, files per run); defaults are the values of 0892
-    const opt = (await this.db.client.$queryRaw<{ o: { langs: string; max_pages: number; max_mb: number; batch: number } }[]>`SELECT public.document_ocr_options() AS o`)[0]?.o ?? { langs: 'eng+ara', max_pages: 20, max_mb: 15, batch: TEXT_INDEX_BATCH };
+    const optRows = await this.db.client.$transaction(async (tx) => {
+      // the database refuses the options read outside a signed context: the worker reads it under the signed document_ocr job
+      await applyContext(tx, jobContext('document_ocr'));
+      return tx.$queryRaw<{ o: { langs: string; max_pages: number; max_mb: number; batch: number } }[]>`SELECT public.document_ocr_options() AS o`;
+    });
+    const opt = optRows[0]?.o ?? { langs: 'eng+ara', max_pages: 20, max_mb: 15, batch: TEXT_INDEX_BATCH };
     const perRun = limit ?? opt.batch;
     const rows = await this.db.client.$queryRaw<Pending[]>(Prisma.sql`SELECT * FROM document_ocr_pending(${perRun}::int)`);
     if (rows.length === 0) return { done: 0, failed: 0 };
