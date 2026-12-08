@@ -18767,19 +18767,18 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        WarehouseBinsSetting: {
+        MailModule: {
             enabled: boolean;
             version: number;
-            updated_at?: string | null;
-            updated_by?: string | null;
-        };
-        MailModule: {
             /** Format: date-time */
             updated_at: string | null;
             /** Format: uuid */
             updated_by: string | null;
+        };
         MailModuleInput: {
+            enabled: boolean;
             reason: string;
+        };
         MailAccount: {
             /** Format: uuid */
             id: string;
@@ -18798,6 +18797,7 @@ export interface components {
             last_sync_at: string | null;
             /** Format: date-time */
             created_at: string;
+        };
         MailConnectInput: {
             /** @enum {string} */
             provider: "graph" | "ews" | "imap";
@@ -18812,6 +18812,7 @@ export interface components {
             secret: string;
             /** @description Optional separate SMTP password (IMAP), same encrypted envelope. */
             smtp_secret?: string;
+        };
         MailMessageRow: {
             /** Format: uuid */
             id: string;
@@ -18825,26 +18826,31 @@ export interface components {
             received_at: string;
             is_read: boolean;
             has_attachments: boolean;
+        };
         MailAttachmentRef: {
             /** Format: uuid */
             id: string;
             filename: string;
             mime_type: string;
             size_bytes: number;
+        };
         MailMessage: components["schemas"]["MailMessageRow"] & {
             body_text: string;
             /** @description Sanitized with the Library allow-list (W5). */
             body_html: string | null;
             attachments: components["schemas"]["MailAttachmentRef"][];
+        };
         MailSendInput: {
             /** Format: email */
             to: string;
             subject: string;
             body_text: string;
+        };
         MailSyncResult: {
             stored: number;
             /** @enum {string} */
             status: "ok" | "error";
+        };
         MailSyncLogRow: {
             /** Format: uuid */
             id: string;
@@ -18855,6 +18861,7 @@ export interface components {
             detail: string;
             /** Format: date-time */
             created_at: string;
+        };
         MailSharedInbox: {
             /** Format: uuid */
             id: string;
@@ -18863,6 +18870,7 @@ export interface components {
             address: string;
             members: string[];
             open_count: number;
+        };
         MailSharedInboxInput: {
             /**
              * Format: uuid
@@ -18874,6 +18882,7 @@ export interface components {
             address: string;
             members: string[];
             reason: string;
+        };
         MailSharedItem: {
             /** Format: uuid */
             id: string;
@@ -18889,10 +18898,18 @@ export interface components {
             /** Format: date-time */
             claimed_at: string | null;
             note: string;
+        };
         MailSharedPostInput: {
             subject: string;
             from: string;
             body_text: string;
+        };
+        WarehouseBinsSetting: {
+            enabled: boolean;
+            version: number;
+            updated_at?: string | null;
+            updated_by?: string | null;
+        };
         /** @description 0.15.731. The API token setting (`security.api_tokens`, migration 0890). */
         /** @description 0.15.731. The API token setting (`security.api_tokens`, migration 0890). */
         ApiTokenSetting: {
@@ -25538,10 +25555,6 @@ export interface components {
             card_keys?: boolean;
             still?: boolean;
         };
-        /** @description 0.15.1519: WH-4: QR label buttons (Settings > Screens > Records). Display only, off by default. */
-        UiQrLabels: {
-            registers?: string[];
-            warehouse?: boolean;
         /** @description 0.15.1421: G-2 follow-ups of the Acceptance Tests register, each one off by default (Settings > Registers > Acceptance tests). `fail_opens_snag` opens a QC snag for a saved test with result Fail (needs `snag_type_id`, `snag_severity`; `snag_scope` is CW or TE); `gate_requires_pass` keeps the gates in `gate_codes` blocked until the site has an approved test with result Pass; `pass_rate_in_report` adds the first-time pass rate to the contractor performance report (amber and red below the given percentages). */
         UiAcceptance: {
             fail_opens_snag?: boolean;
@@ -25554,6 +25567,11 @@ export interface components {
             pass_rate_in_report?: boolean;
             pass_rate_amber?: number;
             pass_rate_red?: number;
+        };
+        /** @description 0.15.1519: WH-4: QR label buttons (Settings > Screens > Records). Display only, off by default. */
+        UiQrLabels: {
+            registers?: string[];
+            warehouse?: boolean;
         };
         /** @description 0.15.1444: ENG-8: which more kinds of dated lines the personal calendar feed carries (Settings > Interface). All off by default. Own rows only. */
         UiCalendarFeed: {
