@@ -364,6 +364,10 @@ describe("the isolation setting door (migration 9433)", () => {
       const off = await save({ ...base, isolation: false });
       expect(off.j.isolation).toBe(false);
       await expect(save({ ...base, isolation: "yes" })).rejects.toThrow();
+      const src = await db.query(
+        `SELECT prosrc FROM pg_proc WHERE proname = 'admin_save_multi_project'`,
+      );
+      expect(src.rows[0].prosrc).toContain("app_actor_is_system_admin");
     } finally {
       await writeConfig(
         before.had ? (before.value as Record<string, unknown>) : null,

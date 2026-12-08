@@ -1,7 +1,7 @@
 -- 9433_project_isolation_setting (Multi Project, the isolation slice): the isolation switch in multi_project.config.
 -- Mirror: db/sql/9433_project_isolation_setting.sql (kept identical to prisma/migrations/9433_project_isolation_setting/migration.sql).
 -- Adds the boolean key `isolation` (off by default) to the existing Multi Project settings. It is read by app_project_isolation_on()
--- (migration 9432, which fails closed: a present non-boolean value reads as on, here too) and only takes effect while `enabled` is on too. Saving without the key keeps the current value. No grant changes.
+-- (migration 9432, which fails closed: a present non-boolean value reads as on, here too) and only takes effect while `enabled` is on too. Saving without the key keeps the current value. Changing the value needs a System Admin; a settings delegation can save the other keys but not flip isolation. No grant changes.
 
 CREATE OR REPLACE FUNCTION multi_project_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
@@ -49,6 +49,12 @@ BEGIN
   ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'multi_project.config' FOR UPDATE;
   cur := public.multi_project_json(); v := (cur ->> 'version')::int;
+  -- Changing the isolation switch (on or off) is System Admin only. A delegation covering admin.settings can still save the other keys,
+  -- but cannot turn the database isolation off (or on): saving the same value, or omitting the key, is allowed.
+  IF coalesce((p_value ->> 'isolation')::boolean, (cur ->> 'isolation')::boolean, false) IS DISTINCT FROM (cur ->> 'isolation')::boolean
+     AND NOT public.app_actor_is_system_admin() THEN
+    RAISE EXCEPTION 'project isolation can only be changed by a System Admin' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   IF p_version IS NOT NULL AND p_version <> v THEN PERFORM public.wf_err('precondition_failed'); END IF;
   before := cur - 'updated_at' - 'updated_by';
   UPDATE public.settings SET value = jsonb_build_object(

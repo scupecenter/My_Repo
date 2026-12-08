@@ -12,7 +12,9 @@
 -- project the switcher shows stays a convenience (project_members.is_default), not a security boundary, so no signed-context change is needed.
 --
 -- WHAT THIS DOES NOT CHANGE. No role, grant, existing policy or function signature changes. SECURITY DEFINER doors (owner pmis_definer,
--- BYPASSRLS) keep their own rules, as 9183 describes for projects; this slice isolates direct table access and every RLS-governed path.
+-- BYPASSRLS) are NOT isolated by this migration: they bypass row-level security and keep their own access rules (as 9183 describes for
+-- projects). This slice isolates direct table access and every RLS-governed path only. Isolating a definer door is a separate, per-door change.
+-- A project-less site (project_id null) is visible to everyone by design: app_project_visible(NULL) is true.
 -- Additive and safe to repeat.
 
 CREATE OR REPLACE FUNCTION public.app_project_isolation_on() RETURNS boolean
@@ -45,8 +47,10 @@ $$;
 
 CREATE OR REPLACE FUNCTION public.app_site_project_visible(p_site uuid) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  -- A row with no site is not tied to a project and stays visible. A site id that points at no site row is NOT visible (fails closed,
+  -- it is not read as an unassigned site); a real site with no project is visible through app_project_visible(NULL).
   SELECT p_site IS NULL
-      OR public.app_project_visible((SELECT s.project_id FROM public.sites s WHERE s.id = p_site))
+      OR EXISTS (SELECT 1 FROM public.sites s WHERE s.id = p_site AND public.app_project_visible(s.project_id))
 $$;
 
 -- Owner pmis_definer (BYPASSRLS, the repo convention): the helpers read sites and project_members without recursing into their policies, and

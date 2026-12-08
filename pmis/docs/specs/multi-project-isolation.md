@@ -47,3 +47,6 @@ A new RLS table with a uuid `site_id` column needs a `project_isolation` policy 
 ## Later
 
 Performance: compute the visible project ids once per statement (an InitPlan) instead of one helper call per row.
+
+- The isolation switch itself can only be changed by a System Admin. A settings delegation can save the other Multi Project keys but gets a permission error if it changes `isolation`. A site id that points at no site is not visible while isolation is on.
+- SECURITY DEFINER doors (BYPASSRLS) are not isolated by this slice; they keep their own rules.
