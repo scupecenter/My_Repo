@@ -255,16 +255,16 @@ BEGIN
   END LOOP;
   IF jsonb_array_length(v_rows) = 0 AND NOT (hrg AND jsonb_array_length(coalesce(regs -> 'parts', '[]'::jsonb)) > 0)   -- 0093: a file of register sheets only
      AND NOT (cs AND coalesce((csr ->> 'created_count')::int, 0) > 0) THEN   -- 0155: the sites created from the file are a result of their own
-    -- 0155: the detail says what to do: the option when sites of the file are not in GSDN Workspace, the first reasons when none could be created
-    ndetail := 'No typed task column of this file belongs to a site of GSDN Workspace: nothing can be entered.';
+    -- 0155: the detail says what to do: the option when sites of the file are not in Sham PMIS, the first reasons when none could be created
+    ndetail := 'No typed task column of this file belongs to a site of Sham PMIS: nothing can be entered.';
     IF cs THEN
       ndetail := ndetail || ' No site of the file could be created from the Master: '
         || coalesce((SELECT string_agg('row ' || (x ->> 'row_no') || ' (' || coalesce(x ->> 'site_code', '?') || '): ' || coalesce(x ->> 'reason', x ->> 'code'), '; ' ORDER BY (x ->> 'row_no')::int)
-                     FROM (SELECT x FROM jsonb_array_elements(csr -> 'skipped') x LIMIT 5) y(x)), 'the file has no Site ID that is not in GSDN Workspace') || '.';
+                     FROM (SELECT x FROM jsonb_array_elements(csr -> 'skipped') x LIMIT 5) y(x)), 'the file has no Site ID that is not in Sham PMIS') || '.';
     ELSIF EXISTS (SELECT 1 FROM public.master_reconciliation_rows x WHERE x.run_id = p_run AND x.site_id IS NULL AND nullif(btrim(x.site_code), '') IS NOT NULL) THEN
       ndetail := ndetail || ' ' || (SELECT count(DISTINCT upper(btrim(x.site_code))) FROM public.master_reconciliation_rows x
                                      WHERE x.run_id = p_run AND x.site_id IS NULL AND nullif(btrim(x.site_code), '') IS NOT NULL)::text
-        || ' site(s) of the file are not in GSDN Workspace: apply with "Create the sites that are not in GSDN Workspace from the Master" to create them first.';
+        || ' site(s) of the file are not in Sham PMIS: apply with "Create the sites that are not in Sham PMIS from the Master" to create them first.';
     END IF;
     PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', ndetail, 'create_sites', csr));
   END IF;
