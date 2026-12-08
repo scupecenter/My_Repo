@@ -1,8 +1,13 @@
+import { useUiFeatures } from '@/api/uiFeatures';
+import { MapPinOff } from 'lucide-react';
+import { validCoords } from '@/lib/libya';
 import { LabelPicker } from '@/components/LabelPicker';
 import { EntityRelated } from '@/components/EntityRelated';
 import { OnAirCelebration } from '@/components/OnAirCelebration';
 import { SiteActivity } from '@/components/SiteActivity';
+import { SiteCompare } from '@/components/SiteCompare';
 import { SiteStageTimes } from '@/components/StageTimes';
+import { KnowledgeLessons } from '@/components/Knowledge';
 import { LayoutPanel } from '@/components/LayoutPanel';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
 import { SiteGantt } from '@/components/SiteGantt';
@@ -52,7 +57,7 @@ const STREAM_TONE: Record<string, string> = { done: 'bg-doneBg text-doneInk', in
 
 // ExportColumnCode values (stable codes of the `tasks` part).
 // per-viewer choice (W8 item 3): the list like the Site Master lists (default) or the Timeline (the task-as-column row of 2026-11-08), remembered
-const LAYOUT_KEY = 'pmis.site.layout';
+const LAYOUT_KEY = 'sham.site.layout';
 const NO_COLS: never[] = [];
 const TIMELINE_VIEW_EMPTY = { tq: '' };
 const TASK_COLUMNS: TasksExportColumnCode[] = ['site_code', 'task_code', 'task_name', 'task_state', 'due_date', 'sla_status'];
@@ -64,6 +69,7 @@ export function Site() {
   const stream = sp.get('stream') ?? '';
   const view = sp.get('view') ?? '';
   const site = useSite(siteId), regions = useRegions();
+  const uiCpm = useUiFeatures().cpm;
   const s = site.data;
   // W1 (2026-11-23): one phase row, its phases taken from the site's published workflow version (streams and views, in their configured order);
   // old `stream=` and `view=` links open the matching phase
@@ -78,8 +84,11 @@ export function Site() {
   const stage = sp.get('stage');
   // the Warehouse section (D6) shows only to a caller who may view the Warehouse of the site's region
   const dispatch = useSiteDispatch(siteId);
-  const tabs2 = ['master', 'documents', 'snags', 'scope', 'activity', 'stages', 'linked', ...(dispatch.isSuccess ? ['warehouse'] : [])];
-  const section = tabs2.includes(sp.get('tab') ?? '') ? (sp.get('tab') as 'master' | 'documents' | 'snags' | 'scope' | 'activity' | 'stages' | 'linked' | 'warehouse') : '';
+  const tabs2 = ['master', 'documents', 'snags', 'scope', 'activity', 'stages', 'linked', 'compare', 'lessons', ...(dispatch.isSuccess ? ['warehouse'] : [])];
+  // A-07: a related-records / notification link may name one snag or document (?snag= / ?doc=) without a tab; open its section.
+  const snagId = sp.get('snag');
+  const docId = sp.get('doc');
+  const section = tabs2.includes(sp.get('tab') ?? '') ? (sp.get('tab') as 'master' | 'documents' | 'snags' | 'scope' | 'activity' | 'stages' | 'linked' | 'compare' | 'lessons' | 'warehouse') : snagId ? 'snags' : docId ? 'documents' : '';
   const docsTab = section !== ''; // a section other than the task grid
   const taskId = sp.get('task');
   const [ids, setIds] = useState<string[]>([]);
@@ -132,6 +141,7 @@ export function Site() {
               <p className="text-mute" data-testid="site-meta">{(i18n.language === 'ar' && region?.name_ar) || region?.name_en} · {s.delivery_scenario ? t(`scenario.${s.delivery_scenario}`) : ''}{s.cluster_code ? ` · ${s.cluster_code}` : ''}</p>
             </div>
             {/* 0.15.4 (migration 0085): the workflow locks of the site (chip and, for an authorized user, the switch) and its data gaps */}
+            {!validCoords(s.latitude, s.longitude) && s.overall_status !== 'cancelled' && <span className="chip bg-lateBg text-lateInk" title={t('site.no_coords_hint')} data-testid="site-no-coords"><MapPinOff size={14} aria-hidden /> {t('site.no_coords')}</span>}
             <LocksChip siteId={s.id} locked={s.workflow_locks !== false} canManage={!!s.workflow_locks_info?.can_manage} />
             <DataGapsChip count={s.data_gaps ?? 0} items={s.data_gap_items} />
             <SiteNewRecord siteId={s.id} siteCode={s.site_code} />
@@ -141,7 +151,7 @@ export function Site() {
             <span className={`chip ${TONE[s.overall_status]}`} data-testid="site-status">{t(`status.${s.overall_status}`)}</span>
           </div>
           <SiteSummaryStrip site={s} />
-          <SiteGantt site={s} />
+          <SiteGantt site={s} cpm={uiCpm} />
           <SiteIdentity site={s} />
           <SitePendingChanges siteId={s.id} />
           <SiteAdminEdit site={s} />
@@ -150,14 +160,16 @@ export function Site() {
           <SiteWeeklyDraft siteId={s.id} />
           {cp && <div className="my-3 flex items-center gap-2 rounded-lg bg-openBg p-3 text-openInk" data-testid="cluster-progress"><Layers size={16} />{t('site.cluster', { code: cp.cluster_code, at: cp.sites_at_te_pac, total: cp.sites_total })}</div>}
           <div role="tablist" aria-label={t('site.sections')} className="mt-3 flex gap-1 overflow-x-auto [&>*]:shrink-0 [&>*]:whitespace-nowrap" data-testid="site-section-tabs">
-            {([['', t('site.tasks')], ['master', t('siteMaster.src.tab')], ['documents', t('docs.tab')], ['snags', t('snags.tab')], ['scope', t('scope.tab')], ['activity', t('siteActivity.tab')], ['stages', t('stageTimes.tab')], ['linked', t('site.linked_tab')], ...(dispatch.isSuccess ? [['warehouse', t('wh.site_tab')] as const] : [])] as const).map(([k, label]) => (
+            {([['', t('site.tasks')], ['master', t('siteMaster.src.tab')], ['documents', t('docs.tab')], ['snags', t('snags.tab')], ['scope', t('scope.tab')], ['activity', t('siteActivity.tab')], ['stages', t('stageTimes.tab')], ['linked', t('site.linked_tab')], ['compare', t('siteCompare.tab')], ['lessons', t('knowledge.tab')], ...(dispatch.isSuccess ? [['warehouse', t('wh.site_tab')] as const] : [])] as const).map(([k, label]) => (
               <button key={k || 'tasks'} role="tab" aria-selected={k === section} data-testid={`site-section-${k || 'tasks'}`} onClick={() => setParam('tab', k || null)}
                 className={`rounded-md px-3 py-1 text-sm font-semibold ${k === section ? 'bg-accentSoft text-accentText' : 'text-mute hover:text-ink'}`}>{label}{k === 'snags' && (s.counts?.open_snags ?? 0) > 0 ? ` (${s.counts?.open_snags})` : ''}</button>
             ))}
           </div>
           {section === 'master' && <div className="mt-3"><SiteMasterSources siteId={siteId} /></div>}
-          {section === 'documents' && <div className="mt-3"><DocumentsPanel target={{ kind: 'site', siteId, stages: s.pipeline ?? [] }} /></div>}
-          {section === 'snags' && <div className="mt-3"><SiteSnags siteId={siteId} /></div>}
+          {section === 'documents' && <div className="mt-3"><DocumentsPanel target={{ kind: 'site', siteId, stages: s.pipeline ?? [] }} highlightId={docId} /></div>}
+          {section === 'snags' && <div className="mt-3"><SiteSnags siteId={siteId} highlightId={snagId} /></div>}
+          {section === 'compare' && <div className="mt-3"><SiteCompare siteId={siteId} /></div>}
+          {section === 'lessons' && <div className="mt-3"><KnowledgeLessons siteId={siteId} /></div>}
           {section === 'stages' && <div className="mt-3"><SiteStageTimes siteId={siteId} /></div>}
           {section === 'activity' && <div className="mt-3"><SiteActivity siteId={siteId} siteCode={s.site_code} /></div>}
           {section === 'scope' && <div className="mt-3"><SiteApplicability siteId={siteId} /></div>}
