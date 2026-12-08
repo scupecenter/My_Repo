@@ -296,6 +296,7 @@ CREATE OR REPLACE FUNCTION public.saml_assertion_seen(p_idp uuid, p_assertion_id
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE n int;
 BEGIN
+  -- grant-gate: pre-auth. Called by the SAML callback after the assertion signature is verified and before the session exists; it only records a used assertion id (replay guard). A job-context gate is added with #3600 (9417).
   DELETE FROM public.saml_used_assertions WHERE expires_at < now() - interval '1 day';
   INSERT INTO public.saml_used_assertions (idp_id, assertion_id, expires_at)
   VALUES (p_idp, p_assertion_id, p_expires_at) ON CONFLICT (idp_id, assertion_id) DO NOTHING;

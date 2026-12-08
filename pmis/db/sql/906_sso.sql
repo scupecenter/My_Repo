@@ -177,6 +177,7 @@ CREATE OR REPLACE FUNCTION oidc_state_create(p_state_hash text, p_nonce text, p_
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE until timestamptz := clock_timestamp() + interval '10 minutes';
 BEGIN
+  -- grant-gate: pre-auth. Called by the SSO start page before any session exists, so there is no caller to check; it only stores a hashed one-time state with a 10 minute life.
   DELETE FROM public.oidc_states WHERE expires_at < clock_timestamp() OR used_at IS NOT NULL;
   INSERT INTO public.oidc_states (state_hash, nonce, return_to, registry_email, expires_at, ip)
   VALUES (lower(p_state_hash), p_nonce, coalesce(nullif(p_return_to, ''), '/my-work'), nullif(p_registry_email, ''), until, p_ip);
@@ -194,6 +195,7 @@ CREATE OR REPLACE FUNCTION oidc_state_consume(p_state_hash text) RETURNS boolean
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE n integer;
 BEGIN
+  -- grant-gate: pre-auth. Called by the SSO callback before the session exists; it only marks a hashed one-time state used, and a state is bound to a single sign-in.
   UPDATE public.oidc_states SET used_at = clock_timestamp()
    WHERE state_hash = lower(p_state_hash) AND used_at IS NULL AND expires_at > clock_timestamp();
   GET DIAGNOSTICS n = ROW_COUNT;
