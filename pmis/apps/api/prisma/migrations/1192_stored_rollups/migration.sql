@@ -186,8 +186,11 @@ END $$;
 
 -- Settings read: definitions, the registers with their fields, and the declared links that can feed a roll-up.
 CREATE OR REPLACE FUNCTION rollup_defs_json() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT jsonb_build_object(
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  -- strict door rule: the definitions read needs a person (the roll-up tables are revoked from pmis_app)
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'stored rollups: a signed-in person is required' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN (SELECT jsonb_build_object(
     'items', (SELECT coalesce(jsonb_agg(jsonb_build_object('code', d.code, 'name_en', d.name_en, 'name_ar', d.name_ar, 'host_register', d.host_register,
         'source_register', d.source_register, 'link_field', d.link_field, 'agg', d.agg, 'value_field', d.value_field, 'include_states', d.include_states,
         'is_active', d.is_active, 'sort_order', d.sort_order, 'version', d.version,
@@ -195,7 +198,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
         'queued', (SELECT count(*) FROM public.rollup_events q WHERE q.def_code = d.code)) ORDER BY d.sort_order, d.code), '[]'::jsonb) FROM public.rollup_defs d),
     'links', (SELECT coalesce(jsonb_agg(jsonb_build_object('source_register', k.register_key, 'link_field', k.field_code, 'host_register', k.target_register)
         ORDER BY k.register_key, k.field_code), '[]'::jsonb) FROM public.register_links k WHERE k.is_active))
-$$;
+  );
+END $$;
 
 CREATE OR REPLACE FUNCTION admin_save_rollup_def(p_code text, p_def jsonb, p_reason text, p_version integer) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
