@@ -17,5 +17,16 @@ export async function sendChecklistTick(a: FieldAction): Promise<SendOutcome> {
   return { kind: 'ok' };
 }
 
+/** The state each item will have once the waiting ticks are sent: the last queued tick of an item wins, and a sent tick no longer counts. */
+export function pendingTicks(queue: FieldAction[], taskId: string): Map<string, boolean> {
+  const out = new Map<string, boolean>();
+  for (const a of queue) {
+    if (a.kind !== CHECKLIST_KIND || a.state === 'done' || a.groupId !== taskId) continue;
+    const p = a.payload as Partial<ChecklistPayload> | undefined;
+    if (p && typeof p.item_id === 'string' && typeof p.done === 'boolean') out.set(p.item_id, p.done);
+  }
+  return out;
+}
+
 /** Registers the sender. Called by the Field screen; apiSender maps a thrown ApiError to the shared outcome. */
 export const registerChecklistTick = (): void => registerFieldSender(CHECKLIST_KIND, sendChecklistTick);

@@ -44,4 +44,17 @@ describe('Settings > Screens > Field mode', () => {
     renderApp(<App />, { route: '/admin/settings/screens/field-mode' });
     expect(await screen.findByTestId('fps-read-only')).toBeInTheDocument();
   });
+  it('the checklist tick queue kind is off by default and saves on (queue_kinds)', async () => {
+    await signIn('pm');
+    renderApp(<App />, { route: '/admin/settings/screens/field-mode' });
+    const sw = (await screen.findByTestId('fps-q-checklist-tick')) as HTMLInputElement;
+    expect(sw.checked).toBe(false);
+    const u = userEvent.setup();
+    await u.click(sw);
+    await u.click(screen.getByTestId('fps-save'));
+    await u.type(await screen.findByTestId('fps-dialog-reason'), 'checklists from site');
+    await u.click(screen.getByTestId('fps-dialog-submit'));
+    await waitFor(() => expect(screen.getByTestId('fps-save')).toBeDisabled());
+    expect((screen.getByTestId('fps-q-checklist-tick') as HTMLInputElement).checked).toBe(true);
+  });
 });

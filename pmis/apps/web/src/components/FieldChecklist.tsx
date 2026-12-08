@@ -10,12 +10,14 @@ type TaskChecklist = components['schemas']['TaskChecklist'];
  * Field mode, Tasks tab: the checklist of one task (a copy is kept on this device), each item ticked or unticked offline; the tick waits in the
  * queue like the snag actions and is sent when the connection returns (see lib/fieldSync.ts).
  */
-export function FieldChecklist({ store, cacheHours, taskId, pending, onTick }: {
+export function FieldChecklist({ store, cacheHours, taskId, pending, desired, onTick }: {
   store: FieldStore | null;
   cacheHours: number;
   taskId: string;
   /** Number of queued ticks of an item still waiting or needing attention. */
   pending: (itemId: string) => number;
+  /** The state each item will have once the waiting ticks are sent (lib/fieldChecklist pendingTicks); an item not in it shows the saved state. */
+  desired?: Map<string, boolean>;
   onTick: (item: { id: string; label: string }, done: boolean) => void;
 }) {
   const { t } = useTranslation();
@@ -24,9 +26,13 @@ export function FieldChecklist({ store, cacheHours, taskId, pending, onTick }: {
   if (!cl.data) return <p className="text-sm text-mute">{t('field.cl_loading')}</p>;
   const d = cl.data.data;
   if (d.items.length === 0) return <p className="text-sm text-mute" data-testid="field-cl-empty">{t('field.cl_empty')}</p>;
+  const shown = d.items.map((it) => ({ ...it, done: desired?.has(it.id) ? desired.get(it.id)! : it.done }));
+  const doneCount = shown.filter((i) => i.done).length;
   return (
-    <ul className="w-full space-y-1" data-testid="field-cl">
-      {d.items.map((it) => {
+    <div className="w-full space-y-1" data-testid="field-cl">
+      <p className="text-xs text-mute" data-testid="field-cl-count">{t('field.cl_count', { done: doneCount, total: shown.length })}</p>
+      <ul className="space-y-1">
+      {shown.map((it) => {
         const n = pending(it.id);
         return (
           <li key={it.id} className="flex items-center gap-2 text-sm" data-testid="field-cl-item">
@@ -37,6 +43,8 @@ export function FieldChecklist({ store, cacheHours, taskId, pending, onTick }: {
           </li>
         );
       })}
-    </ul>
+      </ul>
+      <p className="text-xs text-mute">{d.can_edit ? t('field.cl_note') : t('field.cl_read_only')}</p>
+    </div>
   );
 }

@@ -18,7 +18,7 @@ import { CUSTODY_KIND, registerCustody, type CustodyPayload } from '@/lib/fieldC
 import { RECEIPT_KIND, registerReceipt, type ReceiptLine, type ReceiptPayload } from '@/lib/fieldReceipt';
 import { COMMENT_KIND, registerComment, type CommentPayload } from '@/lib/fieldComment';
 import { SNAG_STATUS_KIND, registerSnagStatus, type SnagStatusPayload } from '@/lib/fieldSnagStatus';
-import { CHECKLIST_KIND, registerChecklistTick, type ChecklistPayload } from '@/lib/fieldChecklist';
+import { CHECKLIST_KIND, pendingTicks, registerChecklistTick, type ChecklistPayload } from '@/lib/fieldChecklist';
 import { FieldChecklist } from '@/components/FieldChecklist';
 import { PageHeader } from '@/components/PageHeader';
 import { useToast } from '@/components/Toast';
@@ -288,7 +288,7 @@ export function Field() {
                 {commentOn && queue.filter((a) => a.kind === COMMENT_KIND && a.groupId === x.id && a.state !== 'done').length > 0 && <span className="chip bg-waitBg text-waitInk">{t('field.pending', { count: queue.filter((a) => a.kind === COMMENT_KIND && a.groupId === x.id && a.state !== 'done').length })}</span>}
                 {checklistOn && <button type="button" className={`btn ${commentOn ? '' : 'ms-auto'}`} data-testid={`field-cl-open-${x.id}`} onClick={() => setClTask(clTask === x.id ? null : x.id)}><ListChecks size={14} aria-hidden />{t('field.cl_open')}</button>}
                 {commentOn && <button type="button" className="btn ms-auto" data-testid={`field-cmt-open-${x.id}`} onClick={() => setCmt(cmt?.id === x.id ? null : { id: x.id, text: '' })}><MessageSquarePlus size={14} aria-hidden />{t('field.comment_add')}</button>}
-                {checklistOn && clTask === x.id && <FieldChecklist store={store} cacheHours={cfg.cache_hours} taskId={x.id} pending={(iid) => queue.filter((a) => a.kind === CHECKLIST_KIND && a.groupId === x.id && (a.payload as ChecklistPayload | undefined)?.item_id === iid && a.state !== 'done').length} onTick={(it, done) => void tick(x, it, done)} />}
+                {checklistOn && clTask === x.id && <FieldChecklist store={store} cacheHours={cfg.cache_hours} taskId={x.id} desired={pendingTicks(queue, x.id)} pending={(iid) => queue.filter((a) => a.kind === CHECKLIST_KIND && a.groupId === x.id && (a.payload as ChecklistPayload | undefined)?.item_id === iid && a.state !== 'done').length} onTick={(it, done) => void tick(x, it, done)} />}
                 {commentOn && cmt?.id === x.id && (
                   <form className="flex w-full gap-2" onSubmit={(e) => { e.preventDefault(); void comment(x, cmt.text); }}>
                     <input className="input flex-1" data-testid="field-cmt-text" aria-label={t('field.comment_add')} placeholder={t('field.comment_hint')} maxLength={4000} value={cmt.text} onChange={(e) => setCmt({ id: x.id, text: e.target.value })} />
