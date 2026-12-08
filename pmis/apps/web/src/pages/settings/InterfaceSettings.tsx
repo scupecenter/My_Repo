@@ -28,6 +28,8 @@ const UI_SECTIONS = [
   { id: 'settings-interface-guard', title: 'ui.guard_title' },
   { id: 'settings-interface-derived-dates', title: 'ui.dd_title' },
   { id: 'settings-interface-triage', title: 'ui.triage_title' },
+  { id: 'settings-interface-contractor-watch', title: 'ui.cw_title' },
+  { id: 'settings-interface-cpm', title: 'ui.cpm_title' },
   { id: 'settings-interface-field-first', title: 'ui.ff_title' },
   { id: 'settings-interface-gadgets', title: 'ui.gadgets_title' },
   { id: 'settings-interface-my-day', title: 'ui.my_day_title' },
@@ -175,7 +177,7 @@ export function InterfaceSettings() {
         </label>
         <FieldErr errs={errs} path="/sections/derived_dates" />
       </section>
-      <section className="card space-y-3 p-4" data-testid="ui-contractor-watch">
+      <section className="card space-y-3 p-4" id="settings-interface-contractor-watch" data-testid="ui-contractor-watch">
         <div>
           <h2 className="font-bold">{t('ui.cw_title')}</h2>
           <p className="text-sm text-mute">{t('ui.cw_note')}</p>

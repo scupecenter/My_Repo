@@ -125,7 +125,7 @@ describe('Settings > Interface > sections', () => {
     settings();
     await screen.findByTestId('page-ui-settings');
     const links = within(screen.getByTestId('ui-sections-nav')).getAllByRole('link');
-    expect(links).toHaveLength(12);
+    expect(links).toHaveLength(14);
     for (const a of links) {
       const id = (a.getAttribute('href') ?? '').slice(1);
       expect(id).not.toBe('');
