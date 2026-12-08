@@ -1,15 +1,27 @@
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { superDb } from './helpers';
+import { beginAs, superDb } from './helpers';
 
 /** G-16 (migration 3640): off by default, the writer validates, the closing is empty while off and a list while on. */
 let db: PgClient;
 beforeAll(async () => { db = await superDb(); });
 afterAll(async () => { await db.end(); });
 
+/** Door rule: the reader proves a signed job inside the database, so this test signs one (beginAs) in a transaction that is rolled back. */
+const asJob = async <T>(run: () => Promise<T>): Promise<T> => {
+  await db.query('BEGIN');
+  try {
+    await beginAs(db, null, { jobName: 'door_test' });
+    return await run();
+  } finally {
+    await db.query('ROLLBACK');
+  }
+};
+
+
 describe('stock follows handover', () => {
   it('is off by default with task D17 and tolerance 0', async () => {
-    const c = (await db.query(`SELECT warehouse_handover_close_cfg() AS c`)).rows[0].c;
+    const c = (await asJob(() => db.query(`SELECT warehouse_handover_close_cfg() AS c`))).rows[0].c;
     expect(c).toEqual({ enabled: false, task: 'D17', tolerance: 0 });
   });
 
