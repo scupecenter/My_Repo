@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useRegions, useSites, useStreams } from '@/api/sites';
 import { LocksDialog } from '@/components/WorkflowLocks';
-import { FormDialog } from '@/components/FormDialog';
+import { errText, FormDialog } from '@/components/FormDialog';
 import { TaskPicker } from './Dialogs';
 import { diffCount, findCycle, type Diff, type P } from './model';
 import { Code, useArrow } from './rtl';
@@ -87,7 +87,7 @@ export function SiteLocksShortcut({ onClose }: { onClose: () => void }) {
   if (go && q.hasNextPage && !q.isFetchingNextPage) void q.fetchNextPage();
   return (
     <FormDialog open onClose={onClose} testid="wfe-sitelocks" title={t('wfe.sitelocks.title')} withReason={false} submitLabel={t('wfe.sitelocks.find')} busy={go && (q.isFetching || q.hasNextPage)} disabled={go && q.isFetching}
-      error={go && q.data && ids.length === 0 ? t('wfe.sitelocks.none') : null} onSubmit={() => setGo(true)}>
+      error={go && q.isError ? errText(q.error, t) : go && q.data && ids.length === 0 ? t('wfe.sitelocks.none') : null} onSubmit={() => setGo(true)}>
       <p className="text-sm text-mute">{t('wfe.sitelocks.hint')}</p>
       <label className="block text-sm font-semibold">{t('wfe.sitelocks.region')}
         <select className="input mt-1 font-normal" data-testid="wfe-sitelocks-region" value={region} onChange={(e) => { setRegion(e.target.value); setGo(false); }}>
