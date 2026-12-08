@@ -81,6 +81,8 @@ CREATE OR REPLACE FUNCTION report_delivery_purge() RETURNS bigint
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE days int; n bigint;
 BEGIN
+  -- named-job gate: only the log_purge job (job-runs.service.ts purge(), which runs report_delivery_purge inside it) may delete deliveries
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'log_purge' THEN RAISE EXCEPTION 'report_delivery_purge: only the log_purge job may run this' USING ERRCODE = '42501'; END IF;
   SELECT CASE WHEN jsonb_typeof(value -> 'retention_days') = 'number' AND (value ->> 'retention_days') ~ '^[0-9]{1,4}$' THEN (value ->> 'retention_days')::int END INTO days
   FROM public.settings WHERE key = 'reports.config';
   days := least(greatest(coalesce(days, 365), 30), 3650);

@@ -63,10 +63,25 @@ describe('report_delivery_purge: real deletion', () => {
     const u = await actor(app, db, { grants: [['sites', 'view']] });
     const old = await addDelivery(u.user.id, 4000);
     const fresh = await addDelivery(u.user.id, 1);
-    const r = await db.query(`SELECT report_delivery_purge() AS n`);
-    expect(Number(r.rows[0].n)).toBeGreaterThanOrEqual(1);
-    const left = await db.query(`SELECT id FROM report_deliveries WHERE id = ANY($1::uuid[])`, [[old, fresh]]);
-    expect(left.rows.map((x) => x.id)).toEqual([fresh]);
+    // named-job gate: refused without a signed job context and under another job's name; allowed only inside the log_purge job
+    await expect(db.query(`SELECT report_delivery_purge()`)).rejects.toThrow(/only the log_purge job/);
+    await db.query('BEGIN');
+    try {
+      await beginAs(db, null, { via: 'job', jobName: 'x_job' });
+      await expect(db.query(`SELECT report_delivery_purge()`)).rejects.toThrow(/only the log_purge job/);
+    } finally {
+      await db.query('ROLLBACK');
+    }
+    await db.query('BEGIN');
+    try {
+      await beginAs(db, null, { via: 'job', jobName: 'log_purge' });
+      const r = await db.query(`SELECT report_delivery_purge() AS n`);
+      expect(Number(r.rows[0].n)).toBeGreaterThanOrEqual(1);
+      const left = await db.query(`SELECT id FROM report_deliveries WHERE id = ANY($1::uuid[])`, [[old, fresh]]);
+      expect(left.rows.map((x) => x.id)).toEqual([fresh]);
+    } finally {
+      await db.query('ROLLBACK');
+    }
     const p = await db.query(`SELECT has_function_privilege('public', 'report_delivery_purge()', 'EXECUTE') AS pub, has_function_privilege('pmis_app', 'report_delivery_purge()', 'EXECUTE') AS app`);
     expect(p.rows[0]).toEqual({ pub: false, app: false });
   });
