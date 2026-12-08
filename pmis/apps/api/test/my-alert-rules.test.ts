@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { startApp, superDb } from './helpers';
+import { beginAs, startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
 import { Actor, actor } from './wf-helpers';
 
@@ -52,6 +52,9 @@ describe('personal alert rules', () => {
       `INSERT INTO register_records (entity_id, register_key, is_global, state, data, created_by, created_at, updated_at) VALUES (gen_random_uuid(), $1, true, 'entry', '{"code":"X"}'::jsonb, $2, now() - interval '5 days', now() - interval '5 days') RETURNING id`, [def, by])).rows[0].id as string;
     await mk(a.user.id);
     await mk(b.user.id);
+    // the door opens only for the signed daily job context (migration 0069 app_begin, job_name my_alert_rules)
+    await db.query('BEGIN');
+    await beginAs(db, null, { via: 'job', jobName: 'my_alert_rules' });
     const n1 = (await db.query('SELECT my_alert_rules_run() AS n')).rows[0].n as number;
     expect(n1).toBeGreaterThanOrEqual(1);
     const mine = (await db.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND kind = 'alert_rule' AND title = 'A record of yours has been idle'`, [a.user.id])).rows[0].n as number;
@@ -60,6 +63,12 @@ describe('personal alert rules', () => {
     expect(theirs).toBe(0);
     await db.query('SELECT my_alert_rules_run()');
     expect((await db.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND title = 'A record of yours has been idle'`, [a.user.id])).rows[0].n).toBe(1);
+    await db.query('ROLLBACK');
+  });
+
+  it('refuses every caller that is not the signed my_alert_rules job', async () => {
+    // no app_begin on this connection: the verified job context is absent, so the door refuses
+    await expect(db.query('SELECT my_alert_rules_run()')).rejects.toMatchObject({ code: 'P0001' });
   });
 
   it('closes the door when the administrator switched the personal layer off', async () => {

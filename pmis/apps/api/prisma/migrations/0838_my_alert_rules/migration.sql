@@ -7,7 +7,7 @@
 --   my_alert_rules()       the caller's own rules (the caller only).
 --   my_alert_rule_save()   create (p_id null) or change (If-Match p_version) one of the caller's own rules. Needs the personal notification layer switched on
 --                          by the administrator (notifications.personal allow_personal), the same switch as the personal types.
---   my_alert_rules_run()   called by the daily job: for every enabled rule of an active person, one in-app notification (kind alert_rule) for every CURRENT record
+--   my_alert_rules_run()   called ONLY by the daily job (the signed job context of 0069 must name my_alert_rules; every other caller is refused): for every enabled rule of an active person, one in-app notification (kind alert_rule) for every CURRENT record
 --                          the person created or that is pinned to the person (ball in court), in one of the watched states and idle for at least the days.
 --                          The rule only ever sees the person's own records, so no record the person may not see is named.
 -- No permission, no role grant and no existing function is changed. The daily job step is added in jobs.service.
@@ -111,6 +111,10 @@ CREATE OR REPLACE FUNCTION my_alert_rules_run(p_day date DEFAULT NULL) RETURNS i
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE d date := coalesce(p_day, public.cal_today()); r record; c record; n integer := 0; k integer;
 BEGIN
+  -- Job-only door: it writes fires and notifications for everyone, so only the signed daily job context (0069, app_begin) may call it.
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'my_alert_rules' THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only the my_alert_rules job runs this.'));
+  END IF;
   IF coalesce((public.notif_personal_cfg() ->> 'allow_personal')::boolean, true) IS NOT TRUE THEN RETURN 0; END IF;
   FOR r IN SELECT x.*, ux.locale FROM public.user_alert_rules x
              JOIN public.users ux ON ux.id = x.user_id AND ux.status = 'active' AND ux.deleted_at IS NULL AND NOT ux.is_break_glass
