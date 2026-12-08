@@ -9,7 +9,7 @@
 -- and calendar_links_json were SECURITY DEFINER and executable by pmis_app with no owner check: any session that could reach the database
 -- role could read another person's encrypted tokens or rewrite their links. Each now needs a signed-in actor (app_actor(); the sync worker
 -- sets the owner's id before it touches a connection) and works only on that person's own connection and tasks.
--- Also fixed here, found while reading these functions for P-M5: calendar_sync_tasks joined t.task_definition_id and workflow_stages, which do not exist (the columns are task_instances.task_def_id and stage_definitions), so it failed on every call; calendar_connection_save had a local variable `id` shared its name with the column (ambiguous
+-- Also fixed here, found while reading these functions for P-M5: calendar_sync_tasks joined t.task_definition_id and workflow_stages, which do not exist (the columns are task_instances.task_def_id and stage_definitions), so it failed on every call; calendar_connection_save had a local variable named `id`, like the column (an ambiguous
 -- reference), and a callback for a first connection passed a fresh id that the function then refused as not found. A fresh id is now accepted
 -- when no connection has it; an id that belongs to another person still answers not found.
 -- New: one table (calendar_oauth_states), two functions (calendar_oauth_state_start, calendar_oauth_state_take). No permission key, no role,
