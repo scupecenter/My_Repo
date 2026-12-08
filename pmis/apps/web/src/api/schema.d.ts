@@ -15392,13 +15392,11 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The warehouse lots option (0.15.1510)
          * The warehouse lots option (0.15.3822)
          * @description Every signed-in user may read it. `can_edit` is true for a System Admin only. `enabled` is `false` until a System Admin turns it on.
          */
         get: operations["getWarehouseLots"];
         /**
-         * Turn the warehouse lots on or off (System Admin, reason, step-up, If-Match, audited) (0.15.1510)
          * Turn the warehouse lots on or off (System Admin, reason, step-up, If-Match, audited) (0.15.3822)
          * @description System Admin only (403 `action_forbidden` otherwise). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required.
          *     Saving the value already in force is 409 `invalid_transition`. Audited `wh_lots_update`. Turning it off keeps the lots already recorded; they are hidden until it is on again.
@@ -15419,7 +15417,6 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Stock per lot, oldest expiry first (0.15.1510)
          * Stock per lot, oldest expiry first (0.15.3822)
          * @description Needs the warehouse view right. `enabled` false (the option is off) returns no items. By default only lots with stock left, `include_empty=true` lists all.
          */
@@ -15440,7 +15437,6 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * First-expiry-first suggestion for a quantity (0.15.1510)
          * First-expiry-first suggestion for a quantity (0.15.3822)
          * @description Covers `qty` from the lots of the item, the oldest expiry first (a lot without a date last). A suggestion only, nothing is reserved. `short` is what the lots cannot cover.
          */
@@ -19000,19 +18996,18 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        WarehouseBinsSetting: {
+        MailModule: {
             enabled: boolean;
             version: number;
-            updated_at?: string | null;
-            updated_by?: string | null;
-        };
-        MailModule: {
             /** Format: date-time */
             updated_at: string | null;
             /** Format: uuid */
             updated_by: string | null;
+        };
         MailModuleInput: {
+            enabled: boolean;
             reason: string;
+        };
         MailAccount: {
             /** Format: uuid */
             id: string;
@@ -19031,6 +19026,7 @@ export interface components {
             last_sync_at: string | null;
             /** Format: date-time */
             created_at: string;
+        };
         MailConnectInput: {
             /** @enum {string} */
             provider: "graph" | "ews" | "imap";
@@ -19045,6 +19041,7 @@ export interface components {
             secret: string;
             /** @description Optional separate SMTP password (IMAP), same encrypted envelope. */
             smtp_secret?: string;
+        };
         MailMessageRow: {
             /** Format: uuid */
             id: string;
@@ -19058,26 +19055,31 @@ export interface components {
             received_at: string;
             is_read: boolean;
             has_attachments: boolean;
+        };
         MailAttachmentRef: {
             /** Format: uuid */
             id: string;
             filename: string;
             mime_type: string;
             size_bytes: number;
+        };
         MailMessage: components["schemas"]["MailMessageRow"] & {
             body_text: string;
             /** @description Sanitized with the Library allow-list (W5). */
             body_html: string | null;
             attachments: components["schemas"]["MailAttachmentRef"][];
+        };
         MailSendInput: {
             /** Format: email */
             to: string;
             subject: string;
             body_text: string;
+        };
         MailSyncResult: {
             stored: number;
             /** @enum {string} */
             status: "ok" | "error";
+        };
         MailSyncLogRow: {
             /** Format: uuid */
             id: string;
@@ -19088,6 +19090,7 @@ export interface components {
             detail: string;
             /** Format: date-time */
             created_at: string;
+        };
         MailSharedInbox: {
             /** Format: uuid */
             id: string;
@@ -19096,6 +19099,7 @@ export interface components {
             address: string;
             members: string[];
             open_count: number;
+        };
         MailSharedInboxInput: {
             /**
              * Format: uuid
@@ -19107,6 +19111,7 @@ export interface components {
             address: string;
             members: string[];
             reason: string;
+        };
         MailSharedItem: {
             /** Format: uuid */
             id: string;
@@ -19122,10 +19127,18 @@ export interface components {
             /** Format: date-time */
             claimed_at: string | null;
             note: string;
+        };
         MailSharedPostInput: {
             subject: string;
             from: string;
             body_text: string;
+        };
+        WarehouseBinsSetting: {
+            enabled: boolean;
+            version: number;
+            updated_at?: string | null;
+            updated_by?: string | null;
+        };
         /** @description 0.15.731. The API token setting (`security.api_tokens`, migration 0890). */
         /** @description 0.15.731. The API token setting (`security.api_tokens`, migration 0890). */
         ApiTokenSetting: {
@@ -20556,6 +20569,7 @@ export interface components {
             conflicts?: components["schemas"]["ScopeConflict"][];
         };
         /** @enum {string} */
+        ErrorCode: "validation_failed" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "sign_in_paused" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable" | "mail_off" | "email_in_disabled" | "email_in_unauthorized" | "email_in_sender_blocked" | "email_in_auth_failed";
         ErrorCode: "validation_failed" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "sign_in_paused" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable" | "mail_off";
         PageEnvelope: {
             items: unknown[];
@@ -31288,11 +31302,9 @@ export interface components {
             serials?: string[];
             /** @description 0.15.1497. The price of one unit. Receipt lines (PL, OPEN) only, and only while `warehouse.valuation` is on: 422 `not_a_receipt` or `valuation_off` otherwise. Null or absent = no cost. */
             unit_cost?: number | null;
-            /** @description 0.15.1510: optional lots of a PL, OPEN or DN line, only while the option `warehouse.lots` is on (422 `lots_off` otherwise). They add up to at most `qty`; the rest stays unlotted. A DN names only lots a posted receipt brought, and not more than the lot holds (422 `insufficient_lot`). */
+            /** @description 0.15.3822: optional lots of a PL, OPEN or DN line, only while the option `warehouse.lots` is on (422 `lots_off` otherwise). They add up to at most `qty`; the rest stays unlotted. A DN names only lots a posted receipt brought, and not more than the lot holds (422 `insufficient_lot`). */
             lots?: components["schemas"]["StockMovementLot"][];
         };
-        /** @description 0.15.1510. One lot of a movement line. */
-            /** @description 0.15.3822: optional lots of a PL, OPEN or DN line, only while the option `warehouse.lots` is on (422 `lots_off` otherwise). They add up to at most `qty`; the rest stays unlotted. A DN names only lots a posted receipt brought, and not more than the lot holds (422 `insufficient_lot`). */
         /** @description 0.15.3822. One lot of a movement line. */
         StockMovementLot: {
             lot_no: string;
@@ -31300,7 +31312,6 @@ export interface components {
             expiry_date?: string | null;
             qty: number;
         };
-        /** @description 0.15.1510. The warehouse lots option (setting `warehouse.lots`, migration 1510). Off by default. */
         /** @description 0.15.3822. The warehouse lots option (setting `warehouse.lots`, migration 3822). Off by default. */
         WarehouseLots: {
             /** @description false (default): no lots anywhere. true: a receipt line and a delivery note line may carry lots, the stock is read per lot and the expiry radar notices lots. */
@@ -31316,7 +31327,6 @@ export interface components {
         WarehouseLotsInput: components["schemas"]["WithReason"] & {
             enabled: boolean;
         };
-        /** @description 0.15.1510. The stock of one lot of an item. */
         /** @description 0.15.3822. The stock of one lot of an item. */
         LotLevel: {
             /** Format: uuid */
