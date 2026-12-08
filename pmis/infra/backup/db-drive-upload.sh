@@ -71,7 +71,7 @@ fail() {
 }
 umask 077
 mkdir -p "$WORK_BASE"
-WORK=$(mktemp -d "$WORK_BASE/gsdn-drive-upload.XXXXXX") || fail "cannot make a private work folder"
+WORK=$(mktemp -d "$WORK_BASE/drive-upload.XXXXXX") || fail "cannot make a private work folder"
 chmod 700 "$WORK"
 cleanup() { rm -rf "$WORK" 2>/dev/null || true; }
 trap cleanup EXIT
