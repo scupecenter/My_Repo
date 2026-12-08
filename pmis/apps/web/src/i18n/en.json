@@ -4715,7 +4715,7 @@
         "client": "Client",
         "contractor": "Contractor",
         "external": "Other external party",
-        "aljeel": "Aljeel"
+        "sham": "Sham"
       },
       "unattributed": "Unattributed",
       "suggested": "suggested: {{name}}",
@@ -5864,7 +5864,7 @@
       "client": "Client",
       "contractor": "Contractor",
       "external": "Other external party",
-      "aljeel": "Aljeel"
+      "sham": "Sham"
     },
     "evidence": "Evidence (optional)",
     "status": {
@@ -8563,11 +8563,11 @@
   },
   "brand": {
     "current": "Current (standard)",
-    "aljeel": "Aljeel",
+    "sham": "Sham",
     "executive": "Executive",
     "field": "Field (high contrast)",
     "current_desc": "The look of the system today. The default.",
-    "aljeel_desc": "The company brand: a navy sidebar with an orange marker and a blue accent.",
+    "sham_desc": "The company brand: a navy sidebar with an orange marker and a blue accent.",
     "executive_desc": "A white sidebar and a light page, for reading and reviews.",
     "field_desc": "High contrast and larger type for site teams and bright light.",
     "obsidian": "Obsidian",
