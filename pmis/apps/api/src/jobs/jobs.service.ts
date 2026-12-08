@@ -32,11 +32,11 @@ export interface DailyJobResult {
   /** 0342: alert rule notifications (in-app only) written by this run */
   alertRules?: number;
   linkProposals?: number;
+  automationRecipes?: number;
   /** 0702 (L8): first-time notices to the System Admins about a module with registers and no permission grants */
   noGrantNotices?: number;
   /** 0360 (A3): expiry radar notices (in-app only) written by this run */
   expiryNotices?: number;
-  automationRecipes?: number;
   /** 0362 (A9): approval digest notices written by this run */
   approvalDigests?: number;
   templateNotices?: number;
@@ -155,12 +155,12 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (ruleNotes > 0) result.alertRules = ruleNotes;
         const proposed = await this.linkTriggers();
         if (proposed > 0) result.linkProposals = proposed;
+        const automated = await this.automationRecipes();
+        if (automated > 0) result.automationRecipes = automated;
         const noGrants = await this.noGrantNotices();
         if (noGrants > 0) result.noGrantNotices = noGrants;
         const expiring = await this.expiryRadar();
         if (expiring > 0) result.expiryNotices = expiring;
-        const recipes = await this.automationRecipes();
-        if (recipes > 0) result.automationRecipes = recipes;
         const changed = await this.templateChanges();
         if (changed > 0) result.templateNotices = changed;
       }

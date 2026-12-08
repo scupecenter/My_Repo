@@ -14,6 +14,8 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 
 > **N-136 (2026-12-02):** the weather overlay is built behind an off switch (Settings > Screens > Weather, migration 2770, contract 0.15.2770, spec `docs/specs/n136-weather-overlay.md`). It adds one cache table, `site_weather`, and a job that calls a free weather source (Open-Meteo for non-commercial use, or MET Norway). The owner decides which source fits the organisation's licence before turning it on.
 
+> **Automation recipes (2026-12-05, migration 4240; I-1):** the no-code trigger → action builder (Settings > Alerts > Recipes, `GET/POST/PUT /settings/automation-recipes`, contract 0.15.4240). Triggers: record created/updated, field changed, status entered, scheduled (every N hours). assign, set_field and notify execute on the save (mutations only in entry/in_review; an approved record is never rewritten in place); set_status, comment, create_task, create_record and webhook are validated and stored for phase 2. One new register_records trigger (`a_automation_recipes`, fires early so the link check and computed fields still see the change); trigger budget raised by one (total 50). Plan: `docs/plans/2026-12-05-automation-recipes.md`.
+
 > **Outbound links (2026-12-05, migration 4146):** `permits_hse`, `procurement` and `contractors` gained outbound link fields (`register_links`, enforce off), and the five site-scoped procurement links are now same-site (G-B08, G-B22, G-B23, G-B24). Plan: `docs/plans/2026-12-05-p1-outbound-links.md`.
 
 ## 1. Read in this order

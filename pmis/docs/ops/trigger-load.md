@@ -20,6 +20,8 @@ slowest five.
 save may spend in triggers. The test fails when a migration adds a trigger past the cap. To add one, fold its rule into an existing trigger function (the links and the
 state rules are the usual homes), or raise the cap in the same PR and say why. The cap only goes down by itself: when a PR removes triggers, lower the numbers.
 
+4240 raises the cap by one (total 50, insert 32, update 44, data_save 33): the single `a_automation_recipes` trigger of the I-1 automation builder. It fires early (the name sorts before `b_register_links`) so a set_field/assign is still seen by the link check, the computed fields and the validation of the same save, and returns after one indexed lookup when no enabled recipe matches the register.
+
 The replay does not see triggers made by a loop with `format()` (the `custom_validate_<key>` family and the audit trigger); the database test allows for them.
 
 ## Real-server run (not scheduled yet)
