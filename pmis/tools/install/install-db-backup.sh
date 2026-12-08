@@ -44,6 +44,7 @@ PG_VER=16
 PG_CLUSTER=main
 LIB=/usr/local/lib/sham
 SHAM_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+. "$SHAM_DIR/tools/install/lib-render.sh"
 SRC="$SHAM_DIR/infra/backup"
 PSQL_OPTS=(-X -v ON_ERROR_STOP=1 -qAt)
 
@@ -187,22 +188,12 @@ repo_block() {
 
 echo "==> Writing $CFG"
 {
-  cat <<EOF
-# Written by install-db-backup.sh on $(date -Is). No secret here: the keys are in conf.d/secret.conf.
-[global]
-log-path=/var/log/pgbackrest
-process-max=2
-EOF
+  render_template "$SHAM_DIR/infra/templates/pgbackrest-global.conf.tpl" - DATE="$(date -Is)"
   repo_block 1 "$DB_BACKUP_REPO1" 14
   [[ -n $DB_BACKUP_REPO2 ]] && repo_block 2 "$DB_BACKUP_REPO2" 14
   [[ -n $DB_BACKUP_WEEKLY_REPO ]] && repo_block 3 "$DB_BACKUP_WEEKLY_REPO" 8
   [[ -n $DB_BACKUP_MONTHLY_REPO ]] && repo_block 4 "$DB_BACKUP_MONTHLY_REPO" 12
-  cat <<EOF
-
-[$STANZA]
-pg1-path=/var/lib/postgresql/$PG_VER/$PG_CLUSTER
-pg1-port=$SHAM_DB_PORT
-EOF
+  render_template "$SHAM_DIR/infra/templates/pgbackrest-stanza.conf.tpl" - STANZA="$STANZA" PG_VER="$PG_VER" PG_CLUSTER="$PG_CLUSTER" SHAM_DB_PORT="$SHAM_DB_PORT"
 } >"$CFG.new"
 chown root:postgres "$CFG.new"
 chmod 640 "$CFG.new"
@@ -282,31 +273,10 @@ pgbr check || { echo "check failed (see above)." >&2; exit 1; }
 
 echo "==> Timers"
 unit_timer() { # unit_timer NAME ONCALENDAR DESCRIPTION EXEC_ARG
-  cat >/etc/systemd/system/$1.service <<EOF
-[Unit]
-Description=Sham PMIS: $3
-After=postgresql@$PG_VER-$PG_CLUSTER.service
-
-[Service]
-Type=oneshot
-User=postgres
-Group=postgres
-EnvironmentFile=$ENV_FILE
-ExecStart=/bin/bash $LIB/$4
-Nice=10
-IOSchedulingClass=idle
-EOF
-  cat >/etc/systemd/system/$1.timer <<EOF
-[Unit]
-Description=$3
-
-[Timer]
-OnCalendar=$2
-Persistent=true
-
-[Install]
-WantedBy=timers.target
-EOF
+  local t="$SHAM_DIR/infra/templates"
+  render_template "$t/sham-db-job.service.tpl" "/etc/systemd/system/$1.service" DESCRIPTION="$3" PG_VER="$PG_VER" PG_CLUSTER="$PG_CLUSTER" \
+    ENV_FILE="$ENV_FILE" LIB="$LIB" EXEC="$4"
+  render_template "$t/sham-db-job.timer.tpl" "/etc/systemd/system/$1.timer" DESCRIPTION="$3" ONCALENDAR="$2"
 }
 unit_timer sham-db-basebackup '*-*-* 02:00:00' "nightly full database backup (pgBackRest)" "db-backup.sh full"
 unit_timer sham-db-check '*:0/15' "database backup and WAL archive check (every 15 minutes)" "db-backup-check.sh"
