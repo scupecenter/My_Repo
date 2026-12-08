@@ -73,6 +73,7 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public 
 DECLARE e jsonb; n int := 0;
 BEGIN
   -- grant-gate: called only by the ERP sync job with the item rows it just read; the tables are read-only to the app role and the sync is off by default
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'erp_sync' THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only the ERP sync job writes the item mirror.')); END IF;
   IF p_items IS NULL OR jsonb_typeof(p_items) <> 'array' THEN PERFORM public.wf_err('validation_failed'); END IF;
   FOR e IN SELECT * FROM jsonb_array_elements(p_items) LOOP
     INSERT INTO public.erp_items (item_code, name, unit, quantity_on_hand, erp_updated_at)
