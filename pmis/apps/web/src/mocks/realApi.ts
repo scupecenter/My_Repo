@@ -498,6 +498,13 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/nav-layout'],
   ['get', '/settings/identity'],
   ['put', '/settings/identity'],
+  // Contract 0.15.1496 (migration 1496; apps/api: field-forms): field forms (kinds, fill, list, signature).
+  ['get', '/settings/field-forms'],
+  ['put', '/settings/field-forms'],
+  ['post', '/sites/:id/field-forms'],
+  ['get', '/sites/:id/field-forms'],
+  ['get', '/field-forms/:id/signature'],
+  // Contract 0.15.97 (migration 0197; apps/api: settings): the sign-in page settings and its public read (Settings, Screens, Login page).
   ['get', '/settings/login-page'],
   ['put', '/settings/login-page'],
   ['get', '/settings/ops-limits'],
