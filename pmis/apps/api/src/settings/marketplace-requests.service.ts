@@ -11,7 +11,7 @@ import {
 } from './marketplace-requests.schema';
 
 /**
- * FT-32 PART 2 (contract 0.15.5073, migrations 7222/7223): the App Marketplace approval workflow and the release records.
+ * FT-32 PART 2 (contract 0.15.5073, migrations 9401/9402): the App Marketplace approval workflow and the release records.
  * Thin pass-through: every rule (role separation requester/approver/installer, expiry, compatibility, rollback snapshot
  * restore, audit) lives in the SECURITY DEFINER doors of the two migrations; this service checks the caller's right and
  * forwards. No new permission key.

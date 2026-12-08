@@ -2544,7 +2544,7 @@ export const settingsHandlers = [
     C().tableDisplay = { defaults: d as TableDisplaySetting['defaults'], version: TD().version + 1, updated_by: me(), updated_at: new Date().toISOString() }; save();
     return HttpResponse.json(TD(), tag(TD().version));
   }),
-  // 0.15.5073 (FT-32 PART 2, migrations 7222 and 7223): the approval workflow and the release records of the App Marketplace.
+  // 0.15.5073 (FT-32 PART 2, migrations 9401 and 9402): the approval workflow and the release records of the App Marketplace.
   http.get(`${B}/settings/marketplace/approvals`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(mpaSettings, tag(mpaSettings.version)); }),
   http.put(`${B}/settings/marketplace/approvals`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;

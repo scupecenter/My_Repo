@@ -6,7 +6,7 @@ import { etagHeader } from '../common/etag';
 import { MarketplaceRequestsService } from './marketplace-requests.service';
 
 /**
- * FT-32 PART 2 (contract 0.15.5073, migrations 7222/7223): the App Marketplace approval workflow (requester / approver /
+ * FT-32 PART 2 (contract 0.15.5073, migrations 9401/9402): the App Marketplace approval workflow (requester / approver /
  * installer) and the release records with the scan gate and the compatibility check. Every change has a reason, an
  * If-Match and an audit row; the doors in SQL enforce the same rules.
  */

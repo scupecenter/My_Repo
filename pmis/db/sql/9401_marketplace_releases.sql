@@ -1,5 +1,5 @@
--- 7222_marketplace_releases (contract 0.15.5073, FT-32 PART 2): release records of the App Marketplace parts.
--- Mirror: db/sql/7222_marketplace_releases.sql (kept byte-identical).
+-- 9401_marketplace_releases (contract 0.15.5073, FT-32 PART 2): release records of the App Marketplace parts.
+-- Mirror: db/sql/9401_marketplace_releases.sql (kept byte-identical).
 --
 -- One row per release of a part: the version, the release fingerprint, the compatibility window (contract versions), the
 -- changelog note, the security-scan record (status, result, date) and the settings snapshot a rollback restores. The

@@ -1,5 +1,5 @@
--- 7223_marketplace_requests (contract 0.15.5073, FT-32 PART 2): the App Marketplace approval workflow.
--- Mirror: db/sql/7223_marketplace_requests.sql (kept byte-identical).
+-- 9402_marketplace_requests (contract 0.15.5073, FT-32 PART 2): the App Marketplace approval workflow.
+-- Mirror: db/sql/9402_marketplace_requests.sql (kept byte-identical).
 --
 -- Role separation (requester / approver / installer), modeled on 0873 access_requests: anyone signed in asks for a part
 -- to be installed, removed, suspended, resumed or rolled back; a System Admin other than the requester approves or
@@ -40,7 +40,7 @@ GRANT SELECT, INSERT, UPDATE ON marketplace_requests TO pmis_definer;
 -- (the retention figure is informational; the data reset keeps the table).
 INSERT INTO public.settings (key, value, description, updated_at)
 VALUES ('marketplace.approvals', '{"request_ttl_days": 30, "alerts": true, "retention_days": 365, "version": 1}'::jsonb,
-        'FT-32 PART 2: approval workflow of the App Marketplace (migration 7223). System Admin writes.', now())
+        'FT-32 PART 2: approval workflow of the App Marketplace (migration 9402). System Admin writes.', now())
 ON CONFLICT (key) DO NOTHING;
 
 CREATE OR REPLACE FUNCTION public.marketplace_approvals_json() RETURNS jsonb

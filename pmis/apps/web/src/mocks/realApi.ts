@@ -559,7 +559,7 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.1 (migration 0081; apps/api: settings): the shared layout of the side menu.
   ['get', '/settings/nav-layout'],
   ['put', '/settings/nav-layout'],
-  // Contract 0.15.5073 (migrations 7222 and 7223; apps/api: settings): the App Marketplace approval workflow and release records (FT-32 PART 2).
+  // Contract 0.15.5073 (migrations 9401 and 9402; apps/api: settings): the App Marketplace approval workflow and release records (FT-32 PART 2).
   ['get', '/settings/marketplace/approvals'],
   ['put', '/settings/marketplace/approvals'],
   ['get', '/settings/marketplace/requests'],
