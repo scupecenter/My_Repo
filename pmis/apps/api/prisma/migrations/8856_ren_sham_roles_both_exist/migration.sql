@@ -25,8 +25,9 @@
 --      sham_app keeps its copies from step 1, and the installer re-runs
 --      db/sql/app_grants.sql after the migrations, which grants everything
 --      to sham_app again.
---   4. ALTER ROLE pmis_app NOLOGIN leaves pmis_app as the NOLOGIN role
---      that 8853 creates on the normal path.
+--   4. ALTER ROLE pmis_app NOLOGIN PASSWORD NULL leaves pmis_app as the
+--      NOLOGIN role that 8853 creates on the normal path, and removes the
+--      stored password (a NOLOGIN role must not keep a usable credential).
 --   5. GRANT pmis_app TO sham_app keeps the app direction of 8853
 --      (pmis_app -> sham_app, so later grants to pmis_app flow to the
 --      login role sham_app; audit 1370). The OWNER roles keep the
@@ -158,7 +159,7 @@ BEGIN
   -- 3. revoke what pmis_app itself still holds (sham_app keeps its copies).
   EXECUTE 'DROP OWNED BY pmis_app';
   -- 4. pmis_app stays only as a NOLOGIN role.
-  EXECUTE 'ALTER ROLE pmis_app NOLOGIN';
+  EXECUTE 'ALTER ROLE pmis_app NOLOGIN PASSWORD NULL';
   -- 5. membership direction matches 8853's app direction (pmis_app ->
   -- sham_app, so later grants to pmis_app flow to the login role).
   -- DROP OWNED BY pmis_app above revokes grants TO pmis_app only, so
