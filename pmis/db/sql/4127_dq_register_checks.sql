@@ -73,11 +73,14 @@ END $$;
 -- The link catalogues (register_links 0409, register_table_links 1088) are definer-owned; this door lists the active link fields so
 -- the Data quality dangling-links check can test them without table rights. Read only, no row data.
 CREATE OR REPLACE FUNCTION dq_register_link_fields() RETURNS TABLE (register_key text, field_code text, target_register text, target_source text)
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT k.register_key, k.field_code, k.target_register, NULL::text FROM public.register_links k WHERE k.is_active
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_actor() IS NULL AND pg_trigger_depth() = 0 AND coalesce(current_setting('is_superuser', true), 'off') <> 'on' AND public.app_ctx_get('via') IS DISTINCT FROM 'job' THEN
+    RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN QUERY SELECT k.register_key, k.field_code, k.target_register, NULL::text FROM public.register_links k WHERE k.is_active
   UNION ALL
-  SELECT t.register_key, t.field_code, NULL::text, t.source_key FROM public.register_table_links t WHERE t.is_active
-$$;
+  SELECT t.register_key, t.field_code, NULL::text, t.source_key FROM public.register_table_links t WHERE t.is_active;
+END $$;
 
 DO $$
 DECLARE f text;
