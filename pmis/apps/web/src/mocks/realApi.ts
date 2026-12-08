@@ -485,6 +485,10 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/saved-views/filter-fields/:field/values'], // 0.15.49
   ['get', '/settings/rag-thresholds'],
   ['put', '/settings/rag-thresholds'],
+  ['get', '/projects'],
+  ['put', '/projects/default'],
+  ['get', '/settings/multi-project'],
+  ['put', '/settings/multi-project'],
   ['get', '/portfolio/rollup'],
   ['get', '/settings/dashboard/portfolio'],
   ['put', '/settings/dashboard/portfolio'],
