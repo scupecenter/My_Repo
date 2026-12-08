@@ -9,7 +9,7 @@ export const UI_EXTRAS = ['copy_link', 'skip_link', 'peek_keys', 'filter_folders
 export type UiExtra = (typeof UI_EXTRAS)[number];
 
 const subs = new Set<() => void>();
-const key = (k: UiExtra) => `pmis.extra.${k}`;
+const key = (k: UiExtra) => `sham.extra.${k}`;
 /** Features that stay off until the person switches them on (new options are OFF by default). */
 const OFF_BY_DEFAULT: readonly UiExtra[] = ['view_chips'];
 export const getExtra = (k: UiExtra): boolean => loadPref<boolean>(key(k), !OFF_BY_DEFAULT.includes(k));
