@@ -5,6 +5,7 @@ import { useRegisterLinkCatalogue, useSaveRegisterLinkCatalogue, type RegisterLi
 import { useRegisterDefs } from '@/api/registers';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
+import { Switch } from '@/components/ui';
 
 type Flag = 'enabled' | 'enforce' | 'same_site';
 type Dlg = { k: 'flag'; i: number; flag: Flag } | { k: 'add' } | null;
@@ -52,7 +53,7 @@ export function RegisterLinksPanel() {
                 <td className="p-2 text-mute">{l.target_state}{l.target_record_type ? ` / ${l.target_record_type}` : ''}</td>
                 {(['enabled', 'enforce', 'same_site'] as const).map((f) => (
                   <td key={f} className="p-2">
-                    <input type="checkbox" role="switch" data-testid={`link-${f}-${l.from_register}-${l.field}`} aria-label={`${t(`links.${f}`)} ${l.field}`} disabled={!q.data?.can_edit}
+                    <Switch data-testid={`link-${f}-${l.from_register}-${l.field}`} aria-label={`${t(`links.${f}`)} ${l.field}`} disabled={!q.data?.can_edit}
                       checked={l[f] === true} onChange={() => setDlg({ k: 'flag', i, flag: f })} />
                   </td>
                 ))}

@@ -1,4 +1,5 @@
 import { Plus, Undo2 } from 'lucide-react';
+import { Switch } from '@/components/ui/Switch';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -63,11 +64,11 @@ function GrantDialog({ onClose }: { onClose: () => void }) {
         <fieldset data-testid="deleg-modules"><legend className="text-sm font-semibold">{t('deleg.modules_limit')}</legend>
           <p className="text-xs text-mute">{t('deleg.modules_hint')}</p>
           <div className="mt-1 grid grid-cols-2 gap-x-3 gap-y-1 text-sm">{(catalogue.data?.modules ?? []).map((m) => (
-            <label key={m.key} className="flex items-center gap-1"><input type="checkbox" data-testid={`deleg-module-${m.key}`} checked={mods.includes(m.key)} onChange={(e) => setMods(e.target.checked ? [...mods, m.key] : mods.filter((x) => x !== m.key))} />{(ar && m.name_ar) || m.name_en}</label>
+            <Switch key={m.key} label={(ar && m.name_ar) || m.name_en} data-testid={`deleg-module-${m.key}`} checked={mods.includes(m.key)} onChange={(e) => setMods(e.target.checked ? [...mods, m.key] : mods.filter((x) => x !== m.key))} />
           ))}</div>
         </fieldset>
       )}
-      <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="deleg-redelegate" checked={redeleg} onChange={(e) => setRedeleg(e.target.checked)} />{t('deleg.allow_redelegate')}</label>
+      <Switch label={t('deleg.allow_redelegate')} data-testid="deleg-redelegate" checked={redeleg} onChange={(e) => setRedeleg(e.target.checked)} />
       <div className="grid grid-cols-2 gap-3">
         <label className="text-sm font-semibold">{t('deleg.from')}<DateInput className="input mt-1 font-normal" data-testid="deleg-from" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
         <label className="text-sm font-semibold">{t('deleg.until')}<DateInput className="input mt-1 font-normal" data-testid="deleg-until" value={until} onChange={(e) => setUntil(e.target.value)} /><span className="text-xs font-normal text-mute">{t('deleg.until_hint')}</span></label>

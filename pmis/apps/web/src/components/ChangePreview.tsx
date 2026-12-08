@@ -1,10 +1,11 @@
 import * as Dialog from '@radix-ui/react-dialog';
+import { Switch } from '@/components/ui/Switch';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { setChangePreviewHandler } from '@/api/client';
 import { showValue, type Change } from '@/lib/changeDiff';
 
-export const PREVIEW_KEY = 'pmis.settingsPreview';
+export const PREVIEW_KEY = 'sham.settingsPreview';
 /** Personal, per browser: on unless switched off in Settings. */
 export const previewOn = (): boolean => localStorage.getItem(PREVIEW_KEY) !== 'off';
 const MAX_ROWS = 40;
@@ -57,9 +58,6 @@ export function ChangePreviewSwitch() {
   const { t } = useTranslation();
   const [on, setOn] = useState(previewOn());
   return (
-    <label className="flex items-center gap-2 text-sm" title={t('changePreview.switch_hint')}>
-      <input type="checkbox" data-testid="change-preview-switch" checked={on} onChange={(e) => { localStorage.setItem(PREVIEW_KEY, e.target.checked ? 'on' : 'off'); setOn(e.target.checked); }} />
-      {t('changePreview.switch')}
-    </label>
+    <div className="flex items-center gap-2 text-sm" title={t('changePreview.switch_hint')}><Switch data-testid="change-preview-switch" checked={on} onChange={(e) => { localStorage.setItem(PREVIEW_KEY, e.target.checked ? 'on' : 'off'); setOn(e.target.checked); }} label={t('changePreview.switch')} /></div>
   );
 }

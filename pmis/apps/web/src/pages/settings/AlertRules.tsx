@@ -10,6 +10,7 @@ import { fieldErrors } from '@/lib/fields';
 import { alertRuleTargetHref } from '@/lib/alertRuleTargets';
 import { fmtDateTime } from '@/lib/time';
 import { QueryFallback } from '@/components/States';
+import { Switch } from '@/components/ui';
 
 /**
  * Settings, Alerts, Rules (admin only): the generic if/then alert rules (contract 0.15.242, migration 0342; item 13 of the 2026-11-27
@@ -27,6 +28,7 @@ interface Form {
   days: string;
   field_code: string;
   type_code: string;
+  repeat_weekly: boolean;
   min_rows: string;
   fail_values: string;
   snag_field: string;
@@ -56,7 +58,7 @@ interface Form {
 }
 
 const EMPTY: Form = {
-  id: null, version: 0, code: '', kind: 'weekly_status_missing', register_key: '', date_field: '', state: '', days: '7', field_code: '', type_code: '', min_rows: '1', party_type: '', min_late_days: '1', min_snags: '1', fail_values: '', snag_field: '', auto_snag: false, as_type: '', as_severity: '', as_scope: 'CW', draft_pr: false, points: '2', min_rej: '3', factor: '2',
+  id: null, version: 0, code: '', kind: 'weekly_status_missing', register_key: '', date_field: '', state: '', days: '7', field_code: '', type_code: '', repeat_weekly: false, min_rows: '1', party_type: '', min_late_days: '1', min_snags: '1', fail_values: '', snag_field: '', auto_snag: false, as_type: '', as_severity: '', as_scope: 'CW', draft_pr: false, points: '2', min_rej: '3', factor: '2',
   audience: 'system_admin', module: '', title_en: '', title_ar: '', body_en: '', body_ar: '', link: '', enabled: true,
   kpi: '', op: 'above', value: '', locked: false,
 };
@@ -69,7 +71,7 @@ const toForm = (r: AlertRule): Form => ({
   as_type: String((r.params.auto_snag as Record<string, unknown> | undefined)?.snag_type ?? ''), as_severity: String((r.params.auto_snag as Record<string, unknown> | undefined)?.severity ?? ''), as_scope: String((r.params.auto_snag as Record<string, unknown> | undefined)?.scope ?? 'CW'),
   draft_pr: r.params.draft_pr === true,
   points: String(r.params.points ?? '2'), min_rej: String(r.params.min_rejections ?? '3'), factor: String(r.params.factor ?? '2'),
-  party_type: String(r.params.party_type ?? ''), min_late_days: String(r.params.min_late_days ?? '1'), min_snags: String(r.params.min_snags ?? '1'),
+  repeat_weekly: r.params.repeat_weekly === true, party_type: String(r.params.party_type ?? ''), min_late_days: String(r.params.min_late_days ?? '1'), min_snags: String(r.params.min_snags ?? '1'),
   audience: String(r.audience.type ?? 'system_admin'), module: String(r.audience.module ?? ''),
   title_en: r.title_en, title_ar: r.title_ar, body_en: r.body_en, body_ar: r.body_ar, link: r.link ?? '', enabled: r.enabled,
   kpi: String(r.params.kpi ?? ''), op: String(r.params.op ?? 'above'), value: r.params.value === undefined ? '' : String(r.params.value), locked: r.locked,
@@ -81,7 +83,7 @@ const toBody = (f: Form): AlertRuleInput => ({
   params: f.kind === 'record_idle' ? { register_key: f.register_key, state: f.state.trim(), days: Number(f.days) }
     : f.kind === 'sla_breach' ? { ...(f.party_type.trim() ? { party_type: f.party_type.trim() } : {}), min_late_days: Number(f.min_late_days), min_snags: Number(f.min_snags) }
     : (f.kind === 'link_orphans' || f.kind === 'link_empty' || f.kind === 'link_conflict') ? { ...(f.register_key ? { register_key: f.register_key } : {}), ...(f.register_key && f.field_code.trim() ? { field_code: f.field_code.trim() } : {}), min_rows: Number(f.min_rows) }
-    : f.kind === 'company_doc_expiry' ? { ...(f.type_code.trim() ? { type_code: f.type_code.trim() } : {}), ...(f.days.trim() !== '' ? { days: Number(f.days) } : {}) }
+    : f.kind === 'company_doc_expiry' ? { ...(f.type_code.trim() ? { type_code: f.type_code.trim() } : {}), ...(f.days.trim() !== '' ? { days: Number(f.days) } : {}), ...(f.repeat_weekly ? { repeat_weekly: true } : {}) }
     : f.kind === 'stock_below_reorder' ? (f.draft_pr ? { draft_pr: true } : {})
     : f.kind === 'date_approaching' ? { register_key: f.register_key, date_field: f.date_field, days_before: Number(f.days) }
     : f.kind === 'region_progress_drop' ? { points: Number(f.points), days: Number(f.days) }
@@ -290,6 +292,8 @@ export function AlertRules() {
                 <input className="input mt-1 w-48 font-normal" dir="ltr" data-testid="ar-type-code" placeholder={t('alertRules.any_doc_type')} value={v.type_code} onChange={(e) => setF({ ...v, type_code: e.target.value })} /></label>
               <label className="text-sm font-semibold">{t('alertRules.days')}
                 <input type="number" min={0} max={365} className="input mt-1 w-28 font-normal" data-testid="ar-days" placeholder={t('alertRules.days_type_lead')} value={v.days} onChange={(e) => setF({ ...v, days: e.target.value })} /></label>
+              <label className="flex items-center gap-2 text-sm font-semibold" title={t('alertRules.repeat_weekly_hint')}>
+                <input type="checkbox" data-testid="ar-repeat-weekly" checked={v.repeat_weekly} onChange={(e) => setF({ ...v, repeat_weekly: e.target.checked })} />{t('alertRules.repeat_weekly')}</label>
             </div>
           )}
           {(v.kind === 'link_orphans' || v.kind === 'link_empty' || v.kind === 'link_conflict') && (
@@ -308,10 +312,7 @@ export function AlertRules() {
             </div>
           )}
           {v.kind === 'stock_below_reorder' && (
-            <label className="flex items-start gap-2 text-sm">
-              <input type="checkbox" className="mt-1" data-testid="ar-draft-pr" checked={v.draft_pr} onChange={(e) => setF({ ...v, draft_pr: e.target.checked })} />
-              <span><span className="font-semibold">{t('alertRules.draft_pr')}</span><span className="block text-xs text-mute">{t('alertRules.draft_pr_help')}</span></span>
-            </label>
+            <Switch label={t('alertRules.draft_pr')} description={t('alertRules.draft_pr_help')} data-testid="ar-draft-pr" checked={v.draft_pr} onChange={(e) => setF({ ...v, draft_pr: e.target.checked })} />
           )}
           {v.kind === 'region_progress_drop' && (
             <div className="flex flex-wrap gap-3">
@@ -339,8 +340,7 @@ export function AlertRules() {
               <label className="text-sm font-semibold" title={t('alertRules.snag_field_hint')}>{t('alertRules.snag_field')}
                 <input className="input mt-1 w-40 font-normal" dir="ltr" data-testid="ar-snag-field" value={v.snag_field} onChange={(e) => setF({ ...v, snag_field: e.target.value })} /></label>
               <div className="basis-full" data-testid="ar-auto-snag-box">
-                <label className="flex items-center gap-2 text-sm font-semibold" title={t('alertRules.auto_snag_hint')}>
-                  <input type="checkbox" data-testid="ar-auto-snag" checked={v.auto_snag} onChange={(e) => setF({ ...v, auto_snag: e.target.checked })} />{t('alertRules.auto_snag')}</label>
+                <div className="flex items-center gap-2 text-sm font-semibold" title={t('alertRules.auto_snag_hint')}><Switch data-testid="ar-auto-snag" checked={v.auto_snag} onChange={(e) => setF({ ...v, auto_snag: e.target.checked })} label={t('alertRules.auto_snag')} /></div>
                 {v.auto_snag && (
                   <div className="mt-2 flex flex-wrap gap-3">
                     <label className="text-sm font-semibold">{t('alertRules.auto_snag_type')}
@@ -400,10 +400,8 @@ export function AlertRules() {
           <div className="flex flex-wrap items-center gap-3">
             <label className="text-sm font-semibold">{t('alertRules.link')}
               <input className="input mt-1 w-64 font-normal" data-testid="ar-link" dir="ltr" placeholder="/registers/issues" value={v.link} onChange={(e) => setF({ ...v, link: e.target.value })} /></label>
-            <label className="mt-5 flex items-center gap-2 text-sm font-semibold">
-              <input type="checkbox" data-testid="ar-enabled" checked={v.enabled} onChange={(e) => setF({ ...v, enabled: e.target.checked })} />{t('alertRules.enabled')}</label>
-            <label className="mt-5 flex items-center gap-2 text-sm font-semibold">
-              <input type="checkbox" data-testid="ar-locked" checked={v.locked} onChange={(e) => setF({ ...v, locked: e.target.checked })} />{t('alertRules.locked')}</label>
+            <Switch label={t('alertRules.enabled')} className="mt-5" data-testid="ar-enabled" checked={v.enabled} onChange={(e) => setF({ ...v, enabled: e.target.checked })} />
+            <Switch label={t('alertRules.locked')} className="mt-5" data-testid="ar-locked" checked={v.locked} onChange={(e) => setF({ ...v, locked: e.target.checked })} />
           </div>
           {['/code', '/kind', '/params/register_key', '/params/date_field', '/params/days_before', '/params/state', '/params/days', '/params/field_code', '/params/min_rows', '/params/party_type', '/params/min_late_days', '/params/min_snags', '/params/points', '/params/min_rejections', '/params/factor', '/params/kpi', '/params/op', '/params/value', '/audience', '/title_en', '/title_ar', '/body_en', '/body_ar', '/link', '/locked'].map((p) => <span key={p}>{fe(p)}</span>)}
           <div className="flex gap-2">

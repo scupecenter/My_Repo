@@ -1,4 +1,5 @@
 import { Plus, Trash2 } from 'lucide-react';
+import { Switch } from '@/components/ui/Switch';
 import { useTranslation } from 'react-i18next';
 import type { GateCondition } from '@/api/workflowEditor';
 import { dateRefString, parseDateRef, SITE_DATES, TASK_DATES, type M, type P } from './model';
@@ -86,7 +87,7 @@ export function ConditionsEditor({ value, onChange, prefix, tasks, milestones, p
                   onChange={(e) => set(i, { offset_wd: Math.max(-365, Math.min(365, Math.trunc(Number(e.target.value) || 0))) })} /></label>
             </>
           )}
-          {c.type !== 'stop_work_blocks' && <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={c.accept_na ?? false} onChange={(e) => set(i, { accept_na: e.target.checked })} />{t('wfe.accept_na')}</label>}
+          {c.type !== 'stop_work_blocks' && <div className="flex items-center gap-1 text-xs"><Switch checked={c.accept_na ?? false} onChange={(e) => set(i, { accept_na: e.target.checked })} label={t('wfe.accept_na')} /></div>}
           <button type="button" className={`btn ${quickAdd ? 'min-h-11 min-w-11' : ''}`} aria-label={t('common.remove')} onClick={() => onChange(value.filter((_, k) => k !== i))}><Trash2 size={14} aria-hidden /></button>
         </div>
       ))}

@@ -1,4 +1,5 @@
 import { FormDialog } from '@/components/FormDialog';
+import { Switch } from '@/components/ui/Switch';
 import { FileDown, FileSpreadsheet, FileUp, Play, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -355,7 +356,7 @@ function ApplyDialog({ run, reapply = false, onClose }: { run: MasterImportRun; 
   // 0.15.11 (owner decision 2026-11-12, "Everything from the one file"): also load the register sheets of the same file; only with the historical option
   const [registersChoice, setRegisters] = useState(reapply);
   const registers = !!offer && hist.on && registersChoice;
-  // 0.15.73 (owner request 2026-11-25): create the sites of the file that are not in GSDN Workspace first; offered by the server to a System Admin or the holder
+  // 0.15.73 (owner request 2026-11-25): create the sites of the file that are not in Sham PMIS first; offered by the server to a System Admin or the holder
   // of both L1 and L2 of the Matrix row site_creation (the database checks it again), disabled with the reason otherwise
   const csOffer = run.create_sites_offer;
   const missingSites = num(run.summary, 'missing_in_pmis');
@@ -394,24 +395,15 @@ function ApplyDialog({ run, reapply = false, onClose }: { run: MasterImportRun; 
           {offer && <HistoricalLoadOption waiver={offer} value={hist} onChange={setHist} testid="hl" />}
           {offer && hist.on && (
             <div className="space-y-1 rounded-md border border-line bg-waitBg p-3 text-sm" data-testid="mi-direct-option">
-              <label className="flex items-start gap-2">
-                <input type="checkbox" data-testid="mi-approve-directly" checked={directChoice || reapplyMode} disabled={reapplyMode} onChange={(e) => setDirect(e.target.checked)} />
-                <span className="font-semibold text-waitInk">{t('mi.approve_directly')}</span>
-              </label>
+              <div className="flex items-start gap-2"><Switch data-testid="mi-approve-directly" checked={directChoice || reapplyMode} disabled={reapplyMode} onChange={(e) => setDirect(e.target.checked)} label={<><span className="font-semibold text-waitInk">{t('mi.approve_directly')}</span></>} /></div>
               {(directChoice || reapplyMode) && <p role="note" className="text-xs text-lateInk" data-testid="mi-approve-directly-warn">{t('mi.approve_directly_warn')}</p>}
-              <label className="flex items-start gap-2 pt-1">
-                <input type="checkbox" data-testid="mi-load-registers" checked={registersChoice} onChange={(e) => setRegisters(e.target.checked)} />
-                <span>{t('mi.load_registers')}</span>
-              </label>
+              <div className="flex items-start gap-2 pt-1"><Switch data-testid="mi-load-registers" checked={registersChoice} onChange={(e) => setRegisters(e.target.checked)} label={<><span>{t('mi.load_registers')}</span></>} /></div>
               {registersChoice && <p role="note" className="text-xs text-mute" data-testid="mi-load-registers-note">{t('mi.load_registers_note')}</p>}
             </div>
           )}
           <div className="space-y-1 rounded-md border border-line p-3 text-sm" data-testid="mi-create-sites-option">
-            <label className="flex items-start gap-2">
-              <input type="checkbox" data-testid="mi-create-sites" checked={createSites && csAllowed} disabled={!csAllowed}
-                aria-describedby="mi-create-sites-note" onChange={(e) => setCreateSites(e.target.checked)} />
-              <span className="font-semibold">{t('mi.create_sites')}</span>
-            </label>
+            <div className="flex items-start gap-2"><Switch data-testid="mi-create-sites" checked={createSites && csAllowed} disabled={!csAllowed}
+                aria-describedby="mi-create-sites-note" onChange={(e) => setCreateSites(e.target.checked)} label={<><span className="font-semibold">{t('mi.create_sites')}</span></>} /></div>
             <p id="mi-create-sites-note" className="text-xs text-mute" data-testid="mi-create-sites-note">
               {!csOffer?.allowed ? t('mi.create_sites_disabled', { reason: csOffer?.reason ?? '' })
                 : missingSites === 0 ? t('mi.create_sites_none')

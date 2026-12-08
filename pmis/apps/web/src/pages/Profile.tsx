@@ -1,4 +1,5 @@
 import { ChevronDown, ChevronUp, Eye, EyeOff, KeyRound, Lock, Mail, Palette, PanelLeft, Phone, ShieldCheck, ShieldOff, UserRound } from 'lucide-react';
+import { Switch } from '@/components/ui/Switch';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { DefaultViewsSection } from '@/components/DefaultViewsSection';
@@ -230,7 +231,7 @@ function AppearanceSection({ p }: { p: MyProfile }) {
       if (patch.theme) applyTheme(patch.theme);
       // the menu style applies in this browser too (the side menu keeps its own switch afterwards)
       const ms = patch.ui_prefs?.menu_style;
-      if (ms) { storePref('pmis.nav.icons', ms === 'rail'); storePref('pmis.nav.auto', ms === 'autohide'); }
+      if (ms) { storePref('sham.nav.icons', ms === 'rail'); storePref('sham.nav.auto', ms === 'autohide'); }
       toast(t('profile.saved'));
     } });
   };
@@ -393,10 +394,7 @@ function SidebarSection({ p }: { p: MyProfile }) {
             );
           })}
         </div>
-        <label className="flex items-center gap-2 text-sm" data-testid="pf-sb-palette-row">
-          <input type="checkbox" data-testid="pf-sb-palette-hidden" checked={palAll} onChange={(e) => { setPalAll(e.target.checked); storePref(PALETTE_HIDDEN_KEY, e.target.checked); }} />
-          {t('nav_side.palette_hidden')}
-        </label>
+        <div className="flex items-center gap-2 text-sm" data-testid="pf-sb-palette-row"><Switch data-testid="pf-sb-palette-hidden" checked={palAll} onChange={(e) => { setPalAll(e.target.checked); storePref(PALETTE_HIDDEN_KEY, e.target.checked); }} label={t('nav_side.palette_hidden')} /></div>
         <p className="text-xs text-mute">{t('nav_side.fixed_first')}</p>
         <p className="text-xs text-mute" data-testid="pf-sb-preview-note">{t('nav_side.note')}</p>
         <Err id="pf-sb-error" msg={save.isError ? (save.error.status === 412 ? t('profile.err_stale') : errText(save.error, t)) : null} />
