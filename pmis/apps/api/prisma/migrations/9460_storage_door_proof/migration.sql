@@ -9,7 +9,8 @@
 --   storage_scan_states: the same job, or a signed-in actor (the zip and media export flows call it inside the request transaction).
 --   storage_meta_list, storage_meta_pending, storage_meta_rotation_batch, storage_meta_rewrap, storage_legacy_candidates, storage_expired_exports,
 --   storage_export_purged: the signed job 'storage_maintenance' (key rotation, rescan, legacy encryption, export purge, the restore drill).
--- Refusal is 42501. storage_malware_alert is not changed here. Owners, REVOKE and GRANT stay (CREATE OR REPLACE keeps them).
+--   storage_malware_alert: the job 'storage_object' or 'storage_maintenance' (the upload scan and the rescan raise it through DbMetaStore).
+-- Refusal is 42501. Owners, REVOKE and GRANT stay (CREATE OR REPLACE keeps them).
 -- Mirror: db/sql/9460_storage_door_proof.sql (kept identical to prisma/migrations/9460_storage_door_proof/migration.sql).
 
 CREATE OR REPLACE FUNCTION storage_meta_put(p_key text, p_driver text, p_key_id text, p_wrapped bytea, p_nonce bytea, p_tag bytea,
@@ -156,4 +157,14 @@ BEGIN
     RAISE EXCEPTION 'storage maintenance: the signed storage_maintenance context is required' USING ERRCODE = 'insufficient_privilege';
   END IF;
   UPDATE public.document_export_jobs SET purged_at = now() WHERE id = p_export_id AND purged_at IS NULL;
+END $$;
+
+CREATE OR REPLACE FUNCTION storage_malware_alert(p_title text, p_detail jsonb, p_dedup text, p_user uuid DEFAULT NULL) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF NOT (coalesce(public.app_ctx_get('job_name'), '') IN ('storage_object', 'storage_maintenance')) THEN
+    RAISE EXCEPTION 'storage malware alert: a signed storage_object or storage_maintenance context is required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN public.sec_alert_raise('malware_upload', 'high', left(p_title, 300), CASE WHEN p_detail IS NULL OR length(p_detail::text) <= 4000 THEN p_detail END,
+    left(p_dedup, 200), p_user, NULL);
 END $$;

@@ -228,7 +228,7 @@ export class DbMetaStore implements MetaStore {
     await this.door('storage_maintenance', (tx) => tx.$executeRaw(Prisma.sql`SELECT storage_export_purged(${exportId}::uuid)`));
   }
   async malwareAlert(title: string, detail: Record<string, unknown>, dedup: string): Promise<void> {
-    await this.db.client.$executeRaw(Prisma.sql`SELECT storage_malware_alert(${title}::text, ${JSON.stringify(detail)}::jsonb, ${dedup}::text, NULL::uuid)`);
+    await this.door('storage_object', (tx) => tx.$executeRaw(Prisma.sql`SELECT storage_malware_alert(${title}::text, ${JSON.stringify(detail)}::jsonb, ${dedup}::text, NULL::uuid)`));
   }
   async scanStates(keys: string[]): Promise<Map<string, Envelope['scan_status'] | 'legacy'>> {
     const out = new Map<string, Envelope['scan_status'] | 'legacy'>();
