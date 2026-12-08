@@ -227,7 +227,7 @@ export function Sites() {
   useEffect(() => { if (menuList && moreRows && !fetchingRows && v.end >= mRows.length - 20) void nextRows(); }, [menuList, moreRows, fetchingRows, v.end, mRows.length, nextRows]);
   const scroller = useRef<HTMLDivElement>(null);
   const restored = useRef(false);
-  const scrollKey = `pmis.scroll.sites.${stream || 'ALL'}`;
+  const scrollKey = `sham.scroll.sites.${stream || 'ALL'}`;
   useLayoutEffect(() => { // back from a site: the list comes back where it was
     const el = scroller.current;
     if (!el || restored.current || !nRows) return;
