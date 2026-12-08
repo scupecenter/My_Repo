@@ -155,3 +155,23 @@ describe('notif_cover_reminders (4822)', () => {
     await db.query('ROLLBACK');
   });
 });
+
+describe('notif_cover_escalation (4829)', () => {
+  it('an unread old notice of an absent owner reaches the cover once; an available owner gets no cover notice', async () => {
+    await db.query('BEGIN');
+    const cover2 = (await makeAdmin(db)).id;
+    await db.query(`INSERT INTO settings (key, value) VALUES ('notifications.escalation', '{"steps":[{"kind":"approval_due","after_hours":1,"max_steps":1}]}'::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`);
+    const link = `/u20-escalation/${holderId}`;
+    await db.query(`INSERT INTO notifications (user_id, channel, kind, title, body, link, region_id, created_at) VALUES ($1, 'in_app', 'approval_due', 'U20 esc probe', 'x', $2, $3, now() - interval '3 hours')`, [holderId, link, REGION]);
+    const got = async () => (await db.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND kind = 'escalation_notice' AND link = $2`, [cover2, link])).rows[0].n as number;
+    await db.query(`SELECT notif_cover_escalation(now())`);
+    expect(await got()).toBe(0);
+    await db.query(`INSERT INTO absences (user_id, kind, from_date, to_date, recorded_by) VALUES ($1, 'annual', cal_today() - 1, cal_today() + 1, $1)`, [holderId]);
+    await db.query(`INSERT INTO delegations (from_user_id, target_kind, target_user_id, is_full, all_regions, valid_from) VALUES ($1, 'user', $2, true, true, now() - interval '1 hour')`, [holderId, cover2]);
+    await db.query(`SELECT notif_cover_escalation(now())`);
+    expect(await got()).toBe(1);
+    await db.query(`SELECT notif_cover_escalation(now())`);
+    expect(await got()).toBe(1);
+    await db.query('ROLLBACK');
+  });
+});
