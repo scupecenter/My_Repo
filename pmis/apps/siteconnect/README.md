@@ -22,7 +22,13 @@ sync, kill switch preserves data) and the push/realtime contract
 The `npm test` script now globs the compiled test files so every test file
 runs.
 
+The bearer write scope (EXC-3645-BEARER-WRITE, ADR 0002 item 8) is in
+`src/bearer.ts`: the separate `siteconnect.write` scope, least privilege
+(the offline briefcase sync and the push registration writes only), OFF by
+default (`settings.bearer.writeScopeEnabled`), the same enable/kill-switch
+gates, every allowed write and every refusal audited, and a bearer token
+never satisfies a step-up.
+
 Remaining slices, in dependency order: marketplace card + owner settings
-route, bearer API scope (ADR 0002 item 8, separate scope, same MFA/step-up
-rules), the React Native shell itself on these contracts, Connect surfaces on
+route, the React Native shell itself on these contracts, Connect surfaces on
 the single chosen server carriers, store/MDM distribution.

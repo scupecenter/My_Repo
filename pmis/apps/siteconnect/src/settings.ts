@@ -66,6 +66,10 @@ export interface SiteConnectSettings {
     forcedUpgrade: boolean;
     maintenanceMode: boolean;
   };
+  bearer: {
+    /** The bearer write scope (ADR 0002 item 8): briefcase and push endpoints only. OFF by default. */
+    writeScopeEnabled: boolean;
+  };
 }
 
 export const DEFAULT_SITECONNECT_SETTINGS: SiteConnectSettings = {
@@ -123,6 +127,9 @@ export const DEFAULT_SITECONNECT_SETTINGS: SiteConnectSettings = {
     forcedUpgrade: false,
     maintenanceMode: false,
   },
+  bearer: {
+    writeScopeEnabled: false,
+  },
 };
 
 const clamp = (value: number, min: number, max: number, fallback: number): number =>
@@ -145,6 +152,7 @@ export function resolveSiteConnectSettings(stored: unknown): SiteConnectSettings
   const capture = section('capture');
   const location = section('location');
   const lifecycle = section('lifecycle');
+  const bearer = section('bearer');
   return {
     enabled: bool(s.enabled, d.enabled),
     killSwitch: bool(s.killSwitch, d.killSwitch),
@@ -214,6 +222,9 @@ export function resolveSiteConnectSettings(stored: unknown): SiteConnectSettings
           : d.lifecycle.minAppVersion,
       forcedUpgrade: bool(lifecycle.forcedUpgrade, d.lifecycle.forcedUpgrade),
       maintenanceMode: bool(lifecycle.maintenanceMode, d.lifecycle.maintenanceMode),
+    },
+    bearer: {
+      writeScopeEnabled: bool(bearer.writeScopeEnabled, d.bearer.writeScopeEnabled),
     },
   };
 }
