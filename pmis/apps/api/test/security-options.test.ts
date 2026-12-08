@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { q } from './calc-helpers';
-import { Api, delegate, startApp, superDb } from './helpers';
+import { Api, beginAs, delegate, startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 
@@ -43,6 +43,19 @@ const put = (who: Actor, body: unknown, tag?: string) => who.api.call('put', '/s
 const value = async (): Promise<unknown> => (await q<{ value: unknown }>(db, `SELECT value FROM settings WHERE key = 'security.options'`))[0]?.value;
 const audits = () => q<{ before: any; after: any; reason: string; actor_id: string }>(db,
   `SELECT before, after, reason, actor_id::text AS actor_id FROM audit_log WHERE action = 'security_options_update' AND entity_id = 'security.options' ORDER BY id`);
+
+const optionActive = async (key: string, job: string | null = 'bi_feed'): Promise<boolean> => {
+  await db.query('BEGIN');
+  try {
+    if (job) await beginAs(db, null, { via: 'job', jobName: job });
+    const r = (await db.query(`SELECT security_option_active($1::text) AS "on"`, [key])).rows[0].on as boolean;
+    await db.query('COMMIT');
+    return r;
+  } catch (e) {
+    await db.query('ROLLBACK');
+    throw e;
+  }
+};
 
 describe('GET and PUT /settings/security-options', () => {
   it('both options are off by default, the notices say so, every signed-in user reads them, only a System Admin can edit', async () => {
@@ -105,14 +118,15 @@ describe('GET and PUT /settings/security-options', () => {
   });
 
   it('the database answers the scan check, and an unknown option is an error, never "off"', async () => {
-    expect((await q<{ on: boolean }>(db, `SELECT security_option_active('malware_scan') AS "on"`))[0]?.on).toBe(false);
+    await expect(optionActive('malware_scan', null)).rejects.toThrow(/no signed-in actor/);
+    expect(await optionActive('malware_scan')).toBe(false);
     await db.query(`UPDATE settings SET value = '{"malware_scan": true, "csp_enforce": false}'::jsonb WHERE key = 'security.options'`);
     try {
-      expect((await q<{ on: boolean }>(db, `SELECT security_option_active('malware_scan') AS "on"`))[0]?.on).toBe(true);
+      expect(await optionActive('malware_scan')).toBe(true);
     } finally {
       await db.query(RESET);
     }
-    await expect(db.query(`SELECT security_option_active('malware_scann')`)).rejects.toThrow(/unknown security option/);
+    await expect(optionActive('malware_scann')).rejects.toThrow(/unknown security option/);
   });
 
   it('the setting cannot be written around the door: a direct write by the application role changes nothing', async () => {

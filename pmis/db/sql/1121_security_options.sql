@@ -51,6 +51,7 @@ CREATE OR REPLACE FUNCTION security_option_active(p_key text) RETURNS boolean
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE c jsonb := public.security_options_cfg();
 BEGIN
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: a signed-in person or a signed job
   IF p_key IS NULL OR NOT (c ? p_key) THEN RAISE EXCEPTION 'unknown security option' USING ERRCODE = 'invalid_parameter_value'; END IF;
   RETURN (c ->> p_key)::boolean;
 END $$;

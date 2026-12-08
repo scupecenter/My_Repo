@@ -310,7 +310,7 @@ export class ProtectedStorage implements ObjectStorage {
   }
 
   /**
-   * Content GSDN Workspace generated itself, with no user file inside (CSV log exports, owner answer Q195): encrypted like every object but not sent to the
+   * Content Sham PMIS generated itself, with no user file inside (CSV log exports, owner answer Q195): encrypted like every object but not sent to the
    * virus scanner, so a clamd outage does not stop the export. The caller sanitizes the content (CSV cells that could run as a formula are quoted).
    * A zip of uploaded files never comes here: it is built only from files that passed the scan.
    */
@@ -358,7 +358,7 @@ export class ProtectedStorage implements ObjectStorage {
       if (plain.length !== expected || sha256Hex(plain) !== row.plain_sha256) throw new Error('storage: object does not match its envelope (integrity)');
       return Readable.from([plain]);
     }
-    const dir = await fs.mkdtemp(join(tmpdir(), 'pmis-dec-'));   // mode 0700, owned by the API user
+    const dir = await fs.mkdtemp(join(tmpdir(), 'sham-dec-'));   // mode 0700, owned by the API user
     const tmp = join(dir, 'spool');
     const ek = randomBytes(32);
     const iv = randomBytes(16);
@@ -474,7 +474,7 @@ export class ProtectedStorage implements ObjectStorage {
     checkKey(key);
     if (await this.meta.get(key)) return 'skipped';
     const plainStream = await this.raw.get(key);
-    const tmp = join(tmpdir(), `pmis-enc-${randomUUID()}`);
+    const tmp = join(tmpdir(), `sham-enc-${randomUUID()}`);
     const { dataKey, nonce } = newDataKey();
     const master = this.keys.keys.get(this.keys.activeId);
     if (!master) throw new Error('no active master key');
@@ -527,10 +527,10 @@ export class StorageService {
     if (!scanner) this.logger.warn('MALWARE_SCAN is off: uploads are stored without a virus scan');
     else this.logger.log('clamd is configured: uploads are scanned only while Settings > Security > Scan and page policy has the scan switched on');
     this.meta = new DbMetaStore(db);
-    // Settings > Security > Scan and page policy (migration 1121): the scan runs only while an administrator has switched it on (off by default). If the switch cannot be read, the scan runs.
+    // Settings > Security > Scan and page policy (migration 1121; the door needs a signed context, so the read goes through the request transaction): the scan runs only while an administrator has switched it on (off by default). If the switch cannot be read, the scan runs.
     const scanSwitch = async (): Promise<boolean> => {
       try {
-        const r = await db.client.$queryRaw<{ on: boolean }[]>(Prisma.sql`SELECT security_option_active('malware_scan') AS "on"`);
+        const r = await db.tx.$queryRaw<{ on: boolean }[]>(Prisma.sql`SELECT security_option_active('malware_scan') AS "on"`);
         return r[0]?.on === true;
       } catch {
         return true;
