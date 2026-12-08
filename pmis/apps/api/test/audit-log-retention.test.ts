@@ -6,7 +6,7 @@ import { LogsService } from '../src/logs/logs.service';
 import { plainAdmin } from './wf-helpers';
 
 /**
- * migration 2928_audit_log_retention: the Audit Log keeps logs.retention.audit_log_days (default and floor 365). The nightly purge archives the expired
+ * migration 2928_audit_log_retention: the Audit Log keeps 10 years (logs.retention.audit_log_years, not settable). The nightly purge archives the prefix older than 10 years
  * prefix into audit_log_archive in the same transaction, then deletes it and bumps purged_through, and the chain verifies past the
  * purge. The archive is append-only, definer-written, and read by a System Admin through audit_archive_read.
  */
@@ -30,25 +30,14 @@ async function oldRow(days: number, action: string): Promise<number> {
 }
 
 describe('migration 2928_audit_log_retention: audit_log retention', () => {
-  it('retention defaults to 365 days and set/get validates the floor', async () => {
+  it('the Audit Log stays kept 10 years and is not settable: the retention setting carries no audit_log_days', async () => {
     const j = (await db.query('SELECT log_retention_json() AS j')).rows[0].j;
-    expect(j.audit_log_days).toBe(365);
-
-    const adm = await plainAdmin(app, db);
-    await beginAs(db, adm.user.id, { stepupUntil: new Date(Date.now() + 600_000) });
-    const cur = (await db.query('SELECT log_retention_json() AS j')).rows[0].j;
-    await expect(
-      db.query('SELECT log_set_retention($1::int, $2::int, $3::int, $4, $5::int)', [cur.system_log_days, cur.security_log_days, 300, 'below the floor', cur.version]),
-    ).rejects.toThrow();
-    const up = (await db.query('SELECT log_set_retention($1::int, $2::int, $3::int, $4, $5::int) AS j', [cur.system_log_days, cur.security_log_days, 400, 'keep the audit a little longer', cur.version])).rows[0].j;
-    expect(up.audit_log_days).toBe(400);
-    const back = (await db.query('SELECT log_set_retention($1::int, $2::int, $3::int, $4, $5::int) AS j', [cur.system_log_days, cur.security_log_days, 365, 'back to the default', cur.version + 1])).rows[0].j;
-    expect(back.audit_log_days).toBe(365);
-    expect((await db.query(`SELECT 1 FROM audit_log WHERE action IN ('log_retention_set', 'log_retention_reduced') AND entity_id = 'logs.retention'`)).rowCount).toBeGreaterThanOrEqual(2);
+    expect(j.audit_log_years).toBe(10);
+    expect(j.audit_log_days).toBeUndefined();
   });
 
   it('the purge archives the expired prefix, deletes it and the chain verifies past it; the reader doors the archive', async () => {
-    const oldId = await oldRow(400, 'retention_old');
+    const oldId = await oldRow(3700, 'retention_old');
     const newId = await oldRow(10, 'retention_new');
 
     const n = Number((await db.query('SELECT log_purge_audit_log() AS n')).rows[0].n);
@@ -76,7 +65,7 @@ describe('migration 2928_audit_log_retention: audit_log retention', () => {
   });
 
   it('exports the archived prefix as CSV; admin-only, requester-only download, audited (migration 8014_audit_log_retention_export)', async () => {
-    await oldRow(390, 'retention_export_old');
+    await oldRow(3690, 'retention_export_old');
     await db.query('SELECT log_purge_audit_log() AS n');
 
     const adm = await plainAdmin(app, db);

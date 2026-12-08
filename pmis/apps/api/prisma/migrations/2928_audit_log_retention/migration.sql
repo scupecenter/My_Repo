@@ -1,9 +1,8 @@
--- 2928_audit_log_retention: audit_log retention. The audit log keeps 365 days by default (logs.retention.audit_log_days, floor 365, configurable in
--- Settings exactly like the other two logs). The nightly purge follows the security-log precedent: chain-aware prefix purge under
--- the advisory lock, purged_through bumped, log_verify_chain resumes after it. Export before purge: the expired prefix lands in
--- audit_log_archive first, in the same transaction. The archive is append-only, RLS on with no app policy, written only by the
--- purge (definer), and read by a System Admin through audit_archive_read; no new permission key. The 001 stance ("never purged,
--- 10 years") is superseded; a file export from the archive rides on top separately.
+-- 2928_audit_log_retention: audit_log archive before purge. The Audit Log stays kept 10 years and is not settable (logs.retention audit_log_years = 10, migration 044);
+-- what changes is the end of the ten years: the nightly purge no longer deletes the expired prefix outright, it archives it first. The purge is chain-aware
+-- under the advisory lock (the security-log precedent), purged_through is bumped and log_verify_chain resumes after it. Export before purge: the expired
+-- prefix lands in audit_log_archive first, in the same transaction. The archive is append-only, RLS on with no app policy, written only by the purge
+-- (definer), and read by a System Admin through audit_archive_read; no new permission key. A file export from the archive rides on top (8014).
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 1. The archive: the audit_log columns plus when the row was archived
@@ -66,70 +65,28 @@ BEGIN
 END $$;
 
 -- ---------------------------------------------------------------------------------------------------------------------
--- 2. The 001 guard gains the keyed purge exception, mirroring the 044 guard of the other two logs
+-- 2. The 001 guard gains the keyed purge exception (rows older than 10 years only), mirroring the 044 guard of the other two logs
 -- ---------------------------------------------------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.audit_log_block_mutation() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
   IF TG_OP = 'DELETE' AND TG_LEVEL = 'ROW' AND current_user = 'pmis_definer' AND current_setting('pmis.log_purge', true) = 'audit_log'
-     AND OLD."at" < now() - interval '365 days' THEN RETURN OLD; END IF;
+     AND OLD."at" < now() - interval '10 years' THEN RETURN OLD; END IF;
   RAISE EXCEPTION 'audit_log is append-only (% blocked)', TG_OP USING ERRCODE = 'insufficient_privilege';
 END;
 $$;
 
 -- ---------------------------------------------------------------------------------------------------------------------
--- 3. Retention: audit_log_days replaces the fixed ten years (default and floor 365)
--- ---------------------------------------------------------------------------------------------------------------------
-CREATE OR REPLACE FUNCTION public.log_retention_json() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT jsonb_build_object('system_log_days', coalesce((v ->> 'system_log_days')::int, 365), 'security_log_days', coalesce((v ->> 'security_log_days')::int, 730),
-    'audit_log_days', coalesce((v ->> 'audit_log_days')::int, 365), 'version', coalesce((v ->> 'version')::int, 1), 'updated_at', s.updated_at, 'updated_by', s.updated_by)
-  FROM (SELECT coalesce((SELECT value FROM public.settings WHERE key = 'logs.retention'), '{}'::jsonb) AS v) x
-  LEFT JOIN public.settings s ON s.key = 'logs.retention'
-$$;
-
-DROP FUNCTION public.log_set_retention(integer, integer, text, integer);
-CREATE OR REPLACE FUNCTION public.log_set_retention(p_system integer, p_security integer, p_audit integer, p_reason text, p_version integer) RETURNS jsonb
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE cur jsonb; errs jsonb := '[]'::jsonb; reduced boolean; nv int; aid bigint;
-BEGIN
-  IF NOT public.app_actor_is_admin('admin.settings', 'edit') THEN RAISE EXCEPTION 'retention: admin.settings edit required' USING ERRCODE = 'insufficient_privilege'; END IF;
-  IF p_reason IS NULL OR length(trim(p_reason)) < 3 THEN errs := errs || jsonb_build_object('path', '/reason', 'code', 'required', 'message', 'A reason is required.'); END IF;
-  IF p_system IS NULL OR p_system < 90 OR p_system > 3650 THEN errs := errs || jsonb_build_object('path', '/system_log_days', 'code', 'out_of_range', 'message', 'From 90 to 3650 days.'); END IF;
-  IF p_security IS NULL OR p_security < 365 OR p_security > 3650 THEN errs := errs || jsonb_build_object('path', '/security_log_days', 'code', 'out_of_range', 'message', 'From 365 to 3650 days.'); END IF;
-  IF p_audit IS NULL OR p_audit < 365 OR p_audit > 3650 THEN errs := errs || jsonb_build_object('path', '/audit_log_days', 'code', 'out_of_range', 'message', 'From 365 to 3650 days.'); END IF;
-  IF jsonb_array_length(errs) > 0 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs)); END IF;
-  PERFORM 1 FROM public.settings WHERE key = 'logs.retention' FOR UPDATE;
-  cur := public.log_retention_json();
-  IF p_version IS NOT NULL AND p_version <> (cur ->> 'version')::int THEN PERFORM public.wf_err('precondition_failed', jsonb_build_object('detail', 'The retention changed since you read it.')); END IF;
-  reduced := p_system < (cur ->> 'system_log_days')::int OR p_security < (cur ->> 'security_log_days')::int OR p_audit < (cur ->> 'audit_log_days')::int;
-  IF reduced AND NOT public.log_actor_stepped_up() THEN PERFORM public.wf_err('step_up_required', '{}'::jsonb); END IF;
-  nv := (cur ->> 'version')::int + 1;
-  INSERT INTO public.settings (key, value, description, updated_by, updated_at)
-  VALUES ('logs.retention', jsonb_build_object('system_log_days', p_system, 'security_log_days', p_security, 'audit_log_days', p_audit, 'version', nv), 'Log retention', public.app_actor(), now())
-  ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = now();
-  aid := public.log_audit_write(CASE WHEN reduced THEN 'log_retention_reduced' ELSE 'log_retention_set' END, 'setting', 'logs.retention',
-    jsonb_build_object('system_log_days', (cur ->> 'system_log_days')::int, 'security_log_days', (cur ->> 'security_log_days')::int, 'audit_log_days', (cur ->> 'audit_log_days')::int, 'version', (cur ->> 'version')::int),
-    jsonb_build_object('system_log_days', p_system, 'security_log_days', p_security, 'audit_log_days', p_audit, 'version', nv), p_reason);
-  IF reduced THEN
-    PERFORM public.sec_alert_raise('retention_reduced', 'critical', 'Log retention was reduced',
-      jsonb_build_object('audit_id', aid, 'before', cur - 'updated_at' - 'updated_by', 'after', jsonb_build_object('system_log_days', p_system, 'security_log_days', p_security, 'audit_log_days', p_audit), 'reason', p_reason),
-      'retention_reduced:' || aid::text, public.app_actor(), public.log_ctx_inet('ip'));
-  END IF;
-  RETURN public.log_retention_json();
-END $$;
-
--- ---------------------------------------------------------------------------------------------------------------------
--- 4. The purge: archive the expired prefix, then delete it, chain-aware (the security-log precedent)
+-- 3. The purge: archive the expired prefix (older than 10 years), then delete it, chain-aware (the security-log precedent)
 -- ---------------------------------------------------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.log_purge_audit_log() RETURNS bigint
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE days int := greatest(coalesce((public.log_setting('logs.retention', '{}'::jsonb) ->> 'audit_log_days')::int, 365), 365); upto bigint; n bigint := 0; h bigint;
+DECLARE upto bigint; n bigint := 0; h bigint;
 BEGIN
   PERFORM pg_advisory_xact_lock(hashtext('pmis.log_chain.audit'));
   SELECT seq, purged_through INTO h, upto FROM public.log_chain_heads WHERE log = 'audit' FOR UPDATE;
   SELECT coalesce(min(c.seq) - 1, h) INTO upto FROM public.audit_log_chain c JOIN public.audit_log a ON a.id = c.audit_id
-  WHERE c.seq > (SELECT purged_through FROM public.log_chain_heads WHERE log = 'audit') AND a."at" >= now() - make_interval(days => days);
+  WHERE c.seq > (SELECT purged_through FROM public.log_chain_heads WHERE log = 'audit') AND a."at" >= now() - interval '10 years';
   IF upto <= (SELECT purged_through FROM public.log_chain_heads WHERE log = 'audit') THEN RETURN 0; END IF;
   -- export before purge: the prefix lands in the archive in the same transaction
   INSERT INTO public.audit_log_archive (id, "at", actor_id, on_behalf_of, action, entity_type, entity_id, site_id, region_id, "before", "after", reason,
@@ -143,12 +100,12 @@ BEGIN
   PERFORM set_config('pmis.log_purge', '', true);
   UPDATE public.log_chain_heads SET purged_through = upto, updated_at = clock_timestamp() WHERE log = 'audit';
   PERFORM public.log_audit_write('audit_log.purge', 'audit_log', NULL, NULL,
-    jsonb_build_object('purged_through', upto, 'rows', n, 'retention_days', days), NULL);
+    jsonb_build_object('purged_through', upto, 'rows', n, 'retention_years', 10), NULL);
   RETURN n;
 END $$;
 
 -- ---------------------------------------------------------------------------------------------------------------------
--- 5. The archive reader: System Admin only, the read itself audited (the security-log reader's shape)
+-- 4. The archive reader: System Admin only, the read itself audited (the security-log reader's shape)
 -- ---------------------------------------------------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.audit_archive_read(p jsonb, p_limit integer) RETURNS SETOF public.audit_log_archive
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
@@ -167,3 +124,18 @@ BEGIN
     AND (p ->> 'cursor_at' IS NULL OR (a."at", a.id) < ((p ->> 'cursor_at')::timestamptz, (p ->> 'cursor_id')::bigint))
   ORDER BY a."at" DESC, a.id DESC LIMIT lim;
 END $$;
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- 5. Data reset coverage (0152): the archive is audit history (KEEP). data_reset_plan() is patched in place (0361 pattern), never redefined.
+-- ---------------------------------------------------------------------------------------------------------------------
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''audit_log_archive''' IN def) = 0 THEN
+    IF position('''log_chain_heads''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the log_chain_heads anchor was not found'; END IF;
+    def := regexp_replace(def, '''log_chain_heads''', '''log_chain_heads'', ''audit_log_archive''');
+  END IF;
+  EXECUTE def;
+END $$;
+GRANT SELECT, UPDATE ON public.audit_log_archive TO pmis_reset_owner;
