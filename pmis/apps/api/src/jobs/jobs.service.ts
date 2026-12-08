@@ -133,7 +133,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     const run = await this.runs.start('daily');
     try {
       const result: DailyJobResult | null = await this.db.client.$transaction(async (tx): Promise<DailyJobResult | null> => {
-        const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('pmis.daily_job')) AS ok`;
+        const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('sham.daily_job')) AS ok`;
         if (!lock[0]?.ok) return null;
         await this.runs.context(tx, 'daily');
         const applied = await tx.$queryRaw<{ n: number }[]>`SELECT sla_apply_due_sets() AS n`;
@@ -207,7 +207,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     if (!(await this.jobEnabled('notification_policy'))) return null;    let counts: Record<string, number> = {};
     let due = false;
     const tick = await this.runs.run('notification_policy', async (tx) => {
-      const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('pmis.notification_policy')) AS ok`;
+      const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('sham.notification_policy')) AS ok`;
       if (!lock[0]?.ok) return 0;
       const r = await tx.$queryRaw<{ t: Record<string, number> }[]>`SELECT notif_policy_tick() AS t`;
       counts = r[0]?.t ?? {};
@@ -251,7 +251,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
   private async snapshot(): Promise<number> {
     try {
       return await this.db.client.$transaction(async (tx) => {
-        const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('pmis.dashboard_snapshot')) AS ok`;
+        const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('sham.dashboard_snapshot')) AS ok`;
         if (!lock[0]?.ok) return 0;
         await this.runs.context(tx, 'dashboard_snapshot');
         const r = await tx.$queryRaw<{ n: number }[]>`SELECT dash_snapshot_weekly() AS n`;
@@ -270,7 +270,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     if (!(await this.jobEnabled('contractor_alerts'))) return 0;
     try {
       return await this.db.client.$transaction(async (tx) => {
-        const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('pmis.contractor_alerts')) AS ok`;
+        const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('sham.contractor_alerts')) AS ok`;
         if (!lock[0]?.ok) return 0;
         await this.runs.context(tx, 'contractor_alerts');
         const r = await tx.$queryRaw<{ n: number }[]>`SELECT contractors_daily_alerts() AS n`;
@@ -291,7 +291,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     if (!(await this.jobEnabled('sla_escalation'))) return 0;
     try {
       return await this.db.client.$transaction(async (tx) => {
-        const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('pmis.sla_escalation')) AS ok`;
+        const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('sham.sla_escalation')) AS ok`;
         if (!lock[0]?.ok) return 0;
         await this.runs.context(tx, 'sla_escalation');
         const r = await tx.$queryRaw<{ n: number }[]>`SELECT sla_escalation_notify() AS n`;
