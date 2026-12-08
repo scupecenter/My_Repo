@@ -432,12 +432,12 @@ SELECT imp_stage_task_row('[]'::jsonb, '{}'::jsonb, NULL, NULL, NULL, NULL, 'sub
 -- @end
 
 -- @case HW-60
--- @title Every function of migration 0073 is SECURITY DEFINER with a fixed search_path that ends in pg_temp, owned by pmis_definer, with PUBLIC revoked (the application role holds only the doors)
+-- @title Every function of migration 0073 is SECURITY DEFINER with a fixed search_path that ends in pg_temp, owned by sham_definer, with PUBLIC revoked (the application role holds only the doors)
 -- @category historical-waiver
 -- @expect output ok
 WITH f AS (
   SELECT p.oid, p.proname, p.prosecdef, p.proconfig, pg_get_userbyid(p.proowner) AS owner, has_function_privilege('public', p.oid, 'EXECUTE') AS pub,
-         has_function_privilege('pmis_app', p.oid, 'EXECUTE') AS app, pg_get_function_identity_arguments(p.oid) AS args
+         has_function_privilege('sham_app', p.oid, 'EXECUTE') AS app, pg_get_function_identity_arguments(p.oid) AS args
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
   WHERE n.nspname = 'public' AND (p.proname LIKE 'hw\_%' OR p.proname = 'wf_complete_hw')
 )
@@ -445,25 +445,25 @@ SELECT CASE
   WHEN (SELECT count(*) FROM f) < 17 THEN 'too few functions'
   WHEN EXISTS (SELECT 1 FROM f WHERE NOT prosecdef AND proname <> 'hw_guard_settings') THEN 'not SECURITY DEFINER: ' || (SELECT min(proname) FROM f WHERE NOT prosecdef AND proname <> 'hw_guard_settings')
   WHEN EXISTS (SELECT 1 FROM f WHERE proconfig IS NULL OR NOT (proconfig::text ILIKE '%search_path=pg_catalog, public, pg_temp%')) THEN 'search_path: ' || (SELECT min(proname) FROM f WHERE proconfig IS NULL OR NOT (proconfig::text ILIKE '%search_path=pg_catalog, public, pg_temp%'))
-  WHEN EXISTS (SELECT 1 FROM f WHERE owner <> 'pmis_definer') THEN 'owner: ' || (SELECT min(proname) FROM f WHERE owner <> 'pmis_definer')
+  WHEN EXISTS (SELECT 1 FROM f WHERE owner <> 'sham_definer') THEN 'owner: ' || (SELECT min(proname) FROM f WHERE owner <> 'sham_definer')
   WHEN EXISTS (SELECT 1 FROM f WHERE pub) THEN 'PUBLIC: ' || (SELECT min(proname) FROM f WHERE pub)
   WHEN (SELECT string_agg(proname, ',' ORDER BY proname) FROM f WHERE app) <> 'hw_waiver_expire,hw_waiver_set,hw_waiver_state' THEN 'doors: ' || (SELECT string_agg(proname, ',' ORDER BY proname) FROM f WHERE app)
   ELSE 'ok' END;
 -- @end
 
 -- @case HW-61
--- @title The new overloads of the staging and the apply keep owner pmis_definer and PUBLIC revoked; the application role holds the 9-argument staging and the 6-argument apply (0093: and the 7-argument apply; 0155: and the 8-argument apply)
+-- @title The new overloads of the staging and the apply keep owner sham_definer and PUBLIC revoked; the application role holds the 9-argument staging and the 6-argument apply (0093: and the 7-argument apply; 0155: and the 8-argument apply)
 -- @category historical-waiver
 -- @expect output ok
 WITH f AS (
   SELECT p.proname, pg_get_function_identity_arguments(p.oid) AS args, pg_get_userbyid(p.proowner) AS owner, p.prosecdef,
-         has_function_privilege('public', p.oid, 'EXECUTE') AS pub, has_function_privilege('pmis_app', p.oid, 'EXECUTE') AS app
+         has_function_privilege('public', p.oid, 'EXECUTE') AS pub, has_function_privilege('sham_app', p.oid, 'EXECUTE') AS app
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
   WHERE n.nspname = 'public' AND p.proname IN ('imp_stage_batch', 'imp_stage_task_row', 'imp_stage_stream_batch', 'imp_stage_master_core', 'mi_apply_run', 'imp_submit_stream_batch',
                                                'wf_complete', 'doc_slot_owner_for_write', 'dash_build_tasks', 'dash_core')
 )
 SELECT CASE
-  WHEN EXISTS (SELECT 1 FROM f WHERE owner <> 'pmis_definer' OR NOT prosecdef OR pub) THEN 'shape'
+  WHEN EXISTS (SELECT 1 FROM f WHERE owner <> 'sham_definer' OR NOT prosecdef OR pub) THEN 'shape'
   WHEN (SELECT count(*) FROM f WHERE proname = 'imp_stage_task_row') <> 2 OR (SELECT count(*) FROM f WHERE proname = 'imp_stage_stream_batch') <> 2
        OR (SELECT count(*) FROM f WHERE proname = 'mi_apply_run') <> 4 OR (SELECT count(*) FROM f WHERE proname = 'imp_stage_master_core') <> 2 THEN 'overloads'
   WHEN EXISTS (SELECT 1 FROM f WHERE proname IN ('imp_stage_task_row', 'imp_stage_stream_batch', 'imp_stage_master_core', 'imp_submit_stream_batch', 'wf_complete') AND app) THEN 'internal granted'
