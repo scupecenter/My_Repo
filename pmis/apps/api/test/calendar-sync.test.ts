@@ -352,7 +352,7 @@ describe('calendar sync callback: the state travels with its browser', () => {
 });
 
 describe('calendar worker doors guard (4252)', () => {
-  it('lets the job (no actor) and the owner through, and refuses another user on tokens, mark, link upsert and link delete', async () => {
+  it('requires the signed-in owner on the six doors (9162), and keeps enabled_connections job only (9365)', async () => {
     const owner = await actor(app, db, { level: 'entry', grants: [], regions: [5], modules: null });
     const other = await actor(app, db, { level: 'entry', grants: [], regions: [5], modules: null });
     const as = async <T,>(uid: string | null, fn: () => Promise<T>): Promise<T> => {
@@ -377,13 +377,22 @@ describe('calendar worker doors guard (4252)', () => {
       ['SELECT public.calendar_links_json($1::uuid)', [id]],
       ['SELECT public.calendar_sync_tasks($1::uuid)', [owner.user.id]],
     ];
-    for (const who of [null, owner.user.id]) {
-      for (const [q, a] of calls()) await as(who, () => db.query(q, a));
-    }
-    for (const [q, a] of calls()) await expect(as(other.user.id, () => db.query(q, a))).rejects.toThrow(/job only/);
-    await expect(as(other.user.id, () => db.query('SELECT public.calendar_enabled_connections()'))).rejects.toThrow(/job only/);
-    await expect(as(other.user.id, () => db.query('SELECT public.calendar_link_upsert($1::uuid, $2::uuid, $3::text, now(), now(), $4::text)', [id, taskId, 'ev', 'e']))).rejects.toThrow(/job only/);
-    const tok = await as(null, () => db.query('SELECT public.calendar_connection_tokens($1::uuid) AS r', [id]));
+    // migration 9162: a signed-in actor is required, and only the owner reaches the data
+    for (const [q, a] of calls()) await expect(as(null, () => db.query(q, a))).rejects.toThrow(/signed-in actor/);
+    for (const [q, a] of calls()) await as(owner.user.id, () => db.query(q, a));
+    const tok = await as(owner.user.id, () => db.query('SELECT public.calendar_connection_tokens($1::uuid) AS r', [id]));
     expect(tok.rows[0].r.access_token_enc).toBe('enc-a');
+    expect(tok.rows[0].r.sync_token).toBe('tok');
+    // another user: no tokens, no links, no write (mark with another sync token changes nothing), no link written
+    expect((await as(other.user.id, () => db.query('SELECT public.calendar_connection_tokens($1::uuid) AS r', [id]))).rows[0].r).toBeNull();
+    expect((await as(other.user.id, () => db.query('SELECT public.calendar_links_json($1::uuid) AS r', [id]))).rows[0].r).toEqual([]);
+    await expect(as(other.user.id, () => db.query('SELECT public.calendar_sync_tasks($1::uuid)', [owner.user.id]))).rejects.toThrow(/not the signed-in actor/);
+    await as(other.user.id, () => db.query('SELECT public.calendar_connection_mark($1::uuid, $2::text, $3::text)', [id, 'evil', null]));
+    await as(other.user.id, () => db.query('SELECT public.calendar_link_delete($1::uuid, $2::uuid)', [id, taskId]));
+    expect((await as(other.user.id, () => db.query('SELECT public.calendar_link_upsert($1::uuid, $2::uuid, $3::text, now(), now(), $4::text) AS r', [id, taskId, 'ev', 'e']))).rows[0].r).toBeNull();
+    const after = await as(owner.user.id, () => db.query('SELECT public.calendar_connection_tokens($1::uuid) AS r', [id]));
+    expect(after.rows[0].r.sync_token).toBe('tok');
+    // calendar_enabled_connections stays job only (9365): refused with an actor
+    await expect(as(other.user.id, () => db.query('SELECT public.calendar_enabled_connections()'))).rejects.toThrow(/job only/);
   });
 });
