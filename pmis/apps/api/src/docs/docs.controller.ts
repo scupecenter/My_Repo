@@ -3,6 +3,7 @@ import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader, parseIfMatch } from '../common/etag';
+import { downloadHeaders } from '../documents/naming';
 import { DocsService } from './docs.service';
 
 /**
@@ -72,8 +73,7 @@ export class DocsController {
   @Get(':id/pdf')
   async pdf(@Auth() auth: AuthContext, @Param('id') id: string, @Query('share') share: string | undefined, @Res() res: Response) {
     const { buffer, filename } = await this.svc.exportPdf(auth, id, share);
-    res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    downloadHeaders(res, { name: filename, contentType: 'application/pdf' });
     res.send(buffer);
   }
 }

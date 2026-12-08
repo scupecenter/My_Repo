@@ -8,6 +8,17 @@ import { HYBRID, isHybrid, isRealJob } from '@/lib/hybrid';
  * Keep this the single list; the real API grows by adding lines here, and by changing `VITE_REAL_API` later.
  */
 export const REAL_API_AUTH_USERS = [
+  // FT-09 (apps/api: docs): collaborative docs, comments, text to task, share link, presence and the PDF.
+  ['get', '/docs'],
+  ['post', '/docs'],
+  ['get', '/docs/:id'],
+  ['put', '/docs/:id'],
+  ['post', '/docs/:id/comments'],
+  ['put', '/docs/:id/comments/:commentId/resolved'],
+  ['post', '/docs/:id/text-to-task'],
+  ['post', '/docs/:id/share'],
+  ['post', '/docs/:id/presence'],
+  ['get', '/docs/:id/pdf'],
   // GAP2-06..09 (migration 9120): advanced operations.
   ['get', '/settings/advanced-ops'],
   ['put', '/settings/advanced-ops'],

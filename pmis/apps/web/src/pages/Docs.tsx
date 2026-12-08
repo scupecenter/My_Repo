@@ -2,6 +2,7 @@ import { FileText, Link2, MessageSquare, Plus, Share2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { cleanBlocks, DocBlocksView, RichDocEditor, type DocBlock } from '@/components/RichDocEditor';
 import {
   docPdfUrl, docShareUrl, useAddDocComment, useDoc, useDocPresencePing, useDocs, useDocShare, useDocTextToTask,
@@ -87,6 +88,7 @@ export function Docs() {
 
   return (
     <div className="grid gap-4 lg:grid-cols-[280px_minmax(0,1fr)]" data-testid="docs-page">
+      <UnsavedGuard scope="pages" dirty={editing} label={t('collabDocs.title')} />
       <section className="card space-y-2 p-3">
         <div className="flex items-center gap-2">
           <h1 className="flex flex-1 items-center gap-2 text-lg font-bold"><FileText size={18} aria-hidden /> {t('collabDocs.title')}</h1>
