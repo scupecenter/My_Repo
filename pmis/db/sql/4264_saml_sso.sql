@@ -413,8 +413,8 @@ BEGIN
   FOREACH f IN ARRAY ARRAY['saml_guarded()', 'saml_sp_json()', 'admin_set_saml_sp(text,text,boolean,text,integer)',
       'saml_cert_sha256(text)', 'saml_idps_json()', 'saml_idps_public_json()',
       'saml_idp_save(uuid,text,text,text,text,text,text,text,text,text,boolean,boolean,boolean,text,integer,text[])',
-      'saml_idp_delete(uuid,text)', 'saml_idp_for_issuer(text)', 'saml_idp_login_json(uuid)', 'saml_assertion_seen(uuid,text,timestamptz)', 'admin_allow_saml_link(uuid,boolean,text)',
-      'saml_link_user(uuid,text,text,text,boolean)', 'saml_local_blocked(uuid)'] LOOP
+      'saml_idp_delete(uuid,text)', 'saml_idp_for_issuer(text)', 'saml_idp_login_json(uuid)', 'saml_assertion_seen(uuid,text,timestamptz)',
+      'saml_local_blocked(uuid)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
@@ -427,6 +427,21 @@ BEGIN
       saml_idp_save(uuid, text, text, text, text, text, text, text, text, text, boolean, boolean, boolean, text, integer, text[]), admin_allow_saml_link(uuid, boolean, text),
       saml_idp_delete(uuid, text) TO pmis_app;
   END IF;
+END $$;
+
+-- The two functions that WRITE users (saml_link_user links or JIT-provisions the account, admin_allow_saml_link sets
+-- users.saml_link_allowed) are owned by pmis_identity_owner instead: the a_idm_backstop trigger on users (008) refuses
+-- identity-column writes from anyone else (032 and 090 set the precedent for identity-writing feature functions).
+-- pmis_identity_owner already holds users and audit_log rights from 008; it still needs to READ saml_idps for the
+-- domain and enabled checks of saml_link_user.
+GRANT SELECT ON public.saml_idps TO pmis_identity_owner;
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['saml_link_user(uuid,text,text,text,boolean)', 'admin_allow_saml_link(uuid,boolean,text)'] LOOP
+    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_identity_owner', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+  END LOOP;
 END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
