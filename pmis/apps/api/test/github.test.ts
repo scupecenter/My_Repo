@@ -75,8 +75,9 @@ const prPayload = (over: Record<string, unknown> = {}) => ({
 describe('github inbound (4263)', () => {
   it('admin registers a repository; a viewer cannot; the secret never leaves the server', async () => {
     const { api } = await adminApi(app, db);
-    const res = await api.call('post', '/settings/integrations/github/repos', { full_name: REPO, webhook_secret: SECRET, reason: 'github test' });
+    const res = await api.call('post', '/settings/integrations/github/repos', { full_name: REPO, webhook_secret: SECRET, region_id: 1, reason: 'github test' });
     expect(res.status).toBe(201);
+    expect((res.body as Record<string, unknown>).region_id).toBe(1);
     expect((res.body as Record<string, unknown>).full_name).toBe(REPO);
     expect(res.body.webhook_secret_enc).toBeUndefined();
     expect(res.body.webhook_secret).toBeUndefined();
@@ -169,6 +170,34 @@ describe('github inbound (4263)', () => {
     expect(passed[0]!.ci_status).toBe('success');
     // a CI event for a PR with no link yet is skipped, not an error
     expect((await signed('check_run', { repository: { full_name: REPO }, action: 'completed', check_run: { status: 'completed', conclusion: 'failure', pull_requests: [{ number: 999 }] } })).status).toBe(200);
+  });
+
+  it('a repository links tasks and records only inside its own region; one with no region links none', async () => {
+    const { api } = await adminApi(app, db);
+    const { taskId, registerKey, recordId } = await makeTaskAndRecord('ZZ-GH-3');
+    const body = () => `task:${taskId} record:${registerKey}:${recordId}`;
+    const pr = (repo: string, num: number) => ({ repository: { full_name: repo }, action: 'opened', pull_request: { number: num, title: 'Cross region', body: body(), state: 'open', merged: false, html_url: `https://github.com/${repo}/pull/${num}` } });
+    for (const [repo, region] of [['test-org/other-region', 2], ['test-org/no-region', undefined]] as const) {
+      const reg = await api.call('post', '/settings/integrations/github/repos', { full_name: repo, webhook_secret: SECRET, ...(region ? { region_id: region } : {}), reason: 'github test' });
+      expect(reg.status).toBe(201);
+      const res = await signed('pull_request', pr(repo, 77));
+      expect(res.status).toBe(200);
+      expect(res.body.note as string).toContain('unknown task ref');
+      expect(res.body.note as string).toContain('unknown record ref');
+    }
+    expect((await api.call('get', `/integrations/github/links?task_id=${taskId}`)).body.items as unknown[]).toHaveLength(0);
+    // a region that does not exist is refused
+    expect((await api.call('post', '/settings/integrations/github/repos', { full_name: 'test-org/bad-region', webhook_secret: SECRET, region_id: 99999, reason: 'github test' })).status).toBe(422);
+  });
+
+  it('a delivery that was recorded but not processed is handled again on redelivery; a processed one is a duplicate', async () => {
+    const repoId = (await db.query(`SELECT id FROM github_repos WHERE full_name = $1`, [REPO])).rows[0].id as string;
+    const seen = async (d: string) => (await db.query(`SELECT github_event_seen($1, $2::uuid, 'pull_request', 'opened', 1) AS s`, [d, repoId])).rows[0].s as boolean;
+    expect(await seen('retry-delivery-1')).toBe(false);
+    await db.query(`SELECT github_event_mark('retry-delivery-1', false, 'error: boom')`);
+    expect(await seen('retry-delivery-1')).toBe(false);
+    await db.query(`SELECT github_event_mark('retry-delivery-1', true, 'ok')`);
+    expect(await seen('retry-delivery-1')).toBe(true);
   });
 
   it('a repository with links cannot be deleted; one without links can', async () => {
