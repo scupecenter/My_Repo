@@ -1,4 +1,4 @@
-# Gap 2 and extra 7: search coverage and link-aware search (Telecom Site Delivery Workspace)
+# Gap 2 and extra 7: search coverage and link-aware search (Sham PMIS)
 
 Status (checked against main 2026-12-04): built, code found: `registerReach` in `apps/api/src/search/search.service.ts`, `apps/web/src/api/search.ts`.
 
