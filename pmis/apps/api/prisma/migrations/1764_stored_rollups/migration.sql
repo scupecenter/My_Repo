@@ -144,6 +144,7 @@ CREATE OR REPLACE FUNCTION rollup_values_for(p_ids uuid[]) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE res jsonb := '{}'::jsonb; rec record; ents uuid[]; v record; withheld boolean;
 BEGIN
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: a signed-in person or a signed job
   IF p_ids IS NULL OR coalesce(array_length(p_ids, 1), 0) = 0 THEN RETURN res; END IF;
   SELECT array_agg(r.entity_id) INTO ents FROM public.register_records r WHERE r.id = ANY (p_ids) AND public.app_region_read(r.is_global, r.region_id);
   IF ents IS NULL THEN RETURN res; END IF;
@@ -165,7 +166,8 @@ END $$;
 CREATE OR REPLACE FUNCTION rollup_defs_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
-  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: a signed-in person or a signed job
+  -- strict door rule: the definitions read needs a person (the roll-up tables are revoked from pmis_app)
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'stored rollups: a signed-in person is required' USING ERRCODE = 'insufficient_privilege'; END IF;
   RETURN (SELECT jsonb_build_object(
     'items', (SELECT coalesce(jsonb_agg(jsonb_build_object('code', d.code, 'name_en', d.name_en, 'name_ar', d.name_ar, 'host_register', d.host_register,
         'source_register', d.source_register, 'link_field', d.link_field, 'agg', d.agg, 'value_field', d.value_field, 'include_states', d.include_states,
@@ -173,7 +175,8 @@ BEGIN
         'value_count', (SELECT count(*) FROM public.rollup_values x WHERE x.def_code = d.code),
         'queued', (SELECT count(*) FROM public.rollup_events q WHERE q.def_code = d.code)) ORDER BY d.sort_order, d.code), '[]'::jsonb) FROM public.rollup_defs d),
     'links', (SELECT coalesce(jsonb_agg(jsonb_build_object('source_register', k.register_key, 'link_field', k.field_code, 'host_register', k.target_register)
-        ORDER BY k.register_key, k.field_code), '[]'::jsonb) FROM public.register_links k WHERE k.is_active)));
+        ORDER BY k.register_key, k.field_code), '[]'::jsonb) FROM public.register_links k WHERE k.is_active))
+  );
 END $$;
 
 CREATE OR REPLACE FUNCTION admin_save_rollup_def(p_code text, p_def jsonb, p_reason text, p_version integer) RETURNS jsonb

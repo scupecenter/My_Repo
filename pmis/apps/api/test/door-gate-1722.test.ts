@@ -10,10 +10,11 @@ const READER = "IF public.app_actor() IS NULL AND public.app_ctx_get('job_name')
 const ACTOR = 'IF public.app_actor() IS NULL THEN';
 
 describe('door rule gates (PR 1722)', () => {
-  it('rollup_defs_json (reader) is gated in the database, mirror identical', () => {
+  it('rollup_values_for (reader) and rollup_defs_json (person) are gated in the database, mirror identical', () => {
     const s = sqlOf('1764_stored_rollups.sql');
     expect(mirrorOf('1764_stored_rollups')).toBe(s);
-    expect(fn(s, 'rollup_defs_json')).toContain(READER);
+    expect(fn(s, 'rollup_values_for')).toContain(READER);
+    expect(fn(s, 'rollup_defs_json')).toContain(ACTOR);
   });
   it('rollup_refresh (job=notification_policy) is gated in the database, mirror identical', () => {
     const s = sqlOf('1764_stored_rollups.sql');
