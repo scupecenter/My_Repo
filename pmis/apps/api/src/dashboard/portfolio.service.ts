@@ -103,11 +103,14 @@ export class PortfolioService {
   async listPortfolios(auth: AuthContext) {
     await this.access.requireModuleView(auth, "dashboard");
     await this.requireEnabled();
+    const regions = await this.access.requireRegions("portfolio", "view");
+    // P-L22: a project code is listed only when the caller can see one of its sites (all regions: every project)
     const rows = await this.db.tx.$queryRaw<PortfolioRow[]>`
       SELECT pf.id, pf.code, pf.name_en, pf.name_ar, pf.is_active,
         (SELECT coalesce(jsonb_agg(p.code ORDER BY p.code), '[]'::jsonb)
          FROM project_portfolio_projects pp JOIN projects p ON p.id = pp.project_id
-         WHERE pp.portfolio_id = pf.id) AS project_codes
+         WHERE pp.portfolio_id = pf.id
+           AND (${regions}::int[] IS NULL OR EXISTS (SELECT 1 FROM sites s WHERE s.project_id = p.id AND s.region_id = ANY(${regions}::int[])))) AS project_codes
       FROM project_portfolios pf ORDER BY pf.code`;
     return rows.map((r) => ({
       id: r.id,
@@ -127,9 +130,9 @@ export class PortfolioService {
       .update(JSON.stringify(["portfolios", regions]))
       .digest("hex");
     const { value } = await this.cache.getOrLoad(key, async () => {
-      // portfolios_rollup_run builds the dashboard temp tables for the caller's regions, then rolls up (pmis_app cannot call the builders itself)
+      // portfolios_rollup_run builds the dashboard temp tables for the caller's regions (taken in the database, P-L22), then rolls up (pmis_app cannot call the builders itself)
       const rows = await this.db.tx.$queryRaw<{ r: Json }[]>(
-        Prisma.sql`SELECT portfolios_rollup_run(NULL::date, ${regions}::int[]) AS r`,
+        Prisma.sql`SELECT portfolios_rollup_run(NULL::date, NULL::int[]) AS r`,
       );
       return rows[0]!.r;
     });
