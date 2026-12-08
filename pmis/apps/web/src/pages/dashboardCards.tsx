@@ -9,6 +9,7 @@ import { CustomWidgetCard } from "./dashboardCustomWidget";
 import { SlipsCard } from "./dashboardSlips";
 import { BurnupCard } from "./dashboardBurnup";
 import { ThroughputCard } from "./dashboardThroughput";
+import { WhUnitsCard } from "./dashboardWhUnits";
 import { WaitingCard } from "./dashboardWaiting";
 import { card_checkpoints } from "./dashboardCheckpoints";
 
@@ -49,6 +50,7 @@ export function dashboardCards(c: DashCtx): Record<string, ReactNode> {
     burnup: <BurnupCard q={c.q} />,
     throughput: <ThroughputCard q={c.q} />,
     waiting: <WaitingCard q={c.q} />,
+    whunits: <WhUnitsCard />,
     checkpoints: card_checkpoints(c),
     health_ps: card_health_ps(c),
     ps_detail: card_ps_detail(c),
