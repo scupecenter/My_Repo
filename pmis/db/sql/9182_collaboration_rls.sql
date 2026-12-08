@@ -139,3 +139,56 @@ BEGIN
     END IF;
   END LOOP;
 END $$;
+
+-- Data reset (V2-1, fixes the 8060 gap): the collaboration tables are team records and configuration, KEEP. data_reset_plan() is patched in
+-- place and idempotently (anchor as in 9152). The reset owner (BYPASSRLS) needs SELECT and UPDATE on them; nobody else gains anything.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''link_triggers''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the keep list anchor was not found'; END IF;
+  IF position('''collaboration_settings''' IN def) = 0 THEN
+    def := replace(def, '''link_triggers''', '''link_triggers'', ''collaboration_settings''');
+  END IF;
+  IF position('''canvas_documents''' IN def) = 0 THEN
+    def := replace(def, '''link_triggers''', '''link_triggers'', ''canvas_documents''');
+  END IF;
+  IF position('''canvas_members''' IN def) = 0 THEN
+    def := replace(def, '''link_triggers''', '''link_triggers'', ''canvas_members''');
+  END IF;
+  IF position('''gallery_templates''' IN def) = 0 THEN
+    def := replace(def, '''link_triggers''', '''link_triggers'', ''gallery_templates''');
+  END IF;
+  IF position('''chat_channels''' IN def) = 0 THEN
+    def := replace(def, '''link_triggers''', '''link_triggers'', ''chat_channels''');
+  END IF;
+  IF position('''chat_channel_members''' IN def) = 0 THEN
+    def := replace(def, '''link_triggers''', '''link_triggers'', ''chat_channel_members''');
+  END IF;
+  IF position('''chat_channel_messages''' IN def) = 0 THEN
+    def := replace(def, '''link_triggers''', '''link_triggers'', ''chat_channel_messages''');
+  END IF;
+  IF position('''call_sessions''' IN def) = 0 THEN
+    def := replace(def, '''link_triggers''', '''link_triggers'', ''call_sessions''');
+  END IF;
+  IF position('''video_comments''' IN def) = 0 THEN
+    def := replace(def, '''link_triggers''', '''link_triggers'', ''video_comments''');
+  END IF;
+  IF position('''agent_definitions''' IN def) = 0 THEN
+    def := replace(def, '''link_triggers''', '''link_triggers'', ''agent_definitions''');
+  END IF;
+  IF position('''agent_proposals''' IN def) = 0 THEN
+    def := replace(def, '''link_triggers''', '''link_triggers'', ''agent_proposals''');
+  END IF;
+  EXECUTE def;
+END $$;
+DO $$
+DECLARE t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['collaboration_settings', 'canvas_documents', 'canvas_members', 'gallery_templates', 'chat_channels', 'chat_channel_members', 'chat_channel_messages', 'call_sessions', 'video_comments', 'agent_definitions', 'agent_proposals'] LOOP
+    EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
+      EXECUTE format('GRANT SELECT, UPDATE ON public.%I TO pmis_reset_owner', t);
+    END IF;
+  END LOOP;
+END $$;
