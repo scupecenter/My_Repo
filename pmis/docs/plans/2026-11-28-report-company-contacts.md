@@ -1,9 +1,9 @@
 # Report Center step 7: notice to company contacts
 
-Status: built, draft. Contract 0.15.8619, db/sql 8619 (prisma 8619). Depends on the company contacts (K3) and the Report Center chain.
+Status: built, draft. Contract 0.15.613, db/sql 907 (prisma 1871). Depends on the company contacts (K3) and the Report Center chain.
 
-## Decision
-Owner request (relayed): reports may reach company contacts, but nothing external is sent unless the switch is on. The switch is OFF by default.
+## Behaviour
+Reports can also reach saved company contacts. Nothing external is sent unless the switch is on. The switch is OFF by default.
 
 ## Design
 - Setting `reports.company_contacts` {enabled}. Changed by `admin_set_reports_company_contacts` with a reason and version (audited, guarded key).
