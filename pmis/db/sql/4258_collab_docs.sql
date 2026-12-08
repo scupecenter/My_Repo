@@ -63,10 +63,10 @@ CREATE TABLE IF NOT EXISTS public.doc_editors (
 ALTER TABLE public.doc_pages ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.doc_pages FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS rls_select ON public.doc_pages;
--- Only the creator, a System Admin or a Library viewer reads a page row; a share-link reader goes through doc_page_shared (definer, exact token hash).
+-- Only the creator, a System Admin or a Library viewer reads a page row; a share-link reader goes through doc_page_shared (definer, exact token hash). The share hash setting counts only while the definer owner runs the read (a plain session cannot forge it).
 CREATE POLICY rls_select ON public.doc_pages FOR SELECT USING (
   public.app_actor() IS NOT NULL AND (created_by = public.app_actor() OR public.app_actor_is_system_admin() OR public.app_has_permission(public.app_actor(), 'library', 'view'::"PermissionAction")
-    OR share_token_hash = nullif(current_setting('app.doc_share_hash', true), '')));
+    OR (current_user IN ('pmis_definer', 'sham_definer') AND share_token_hash = nullif(current_setting('app.doc_share_hash', true), ''))));
 ALTER TABLE public.doc_comments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.doc_comments FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS rls_select ON public.doc_comments;
