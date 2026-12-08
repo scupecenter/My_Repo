@@ -22,6 +22,8 @@ beforeAll(async () => {
 beforeEach(async () => {
   await db.query(`SELECT set_config('app.user_id', $1, true)`, [admin.user.id]);
   await db.query('SELECT pg_advisory_lock(771013)');
+  // The reader is region-scoped (app_region_read); a superuser test session has no signed context, so it names its regions (all) for the session.
+  await db.query(`SELECT set_config('app.region_ids', '*', false)`);
   site = await makeSite(db, 3, { prefix: 'GB25' });
 });
 afterEach(async () => {
