@@ -1,6 +1,6 @@
 import * as Popover from '@radix-ui/react-popover';
-import { AtSign, BellRing, CheckCheck, Clock3, ExternalLink, Eye, EyeOff, Flag, Info, X } from 'lucide-react';
-import { useState } from 'react';
+import { AtSign, BellRing, Check, CheckCheck, Clock3, ExternalLink, Eye, EyeOff, Flag, Info, X } from 'lucide-react';
+import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { notificationTitle } from '@/lib/notificationTitle';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -15,8 +15,12 @@ import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { tripoliToday } from '@/lib/today';
 import { useUiFeatures } from '@/api/uiFeatures';
+import { useBulkConfirm } from '@/components/BulkConfirm';
 import { byPriority, INBOX_TABS, inTab, isPriority, type InboxTab } from '@/lib/inboxPriority';
 import { notificationTarget, snoozeDate } from '@/lib/x';
+import { groupInbox, type TriageGroupBy } from '@/lib/inboxTriage';
+import { rowsOf, stepRow } from '@/lib/rowNav';
+import { Tip } from '@/components/Tip';
 import { DateInput } from '@/components/DateInput';
 
 
@@ -67,7 +71,10 @@ export function Inbox() {
   const setF = (kv: Record<string, string>) => setSp((p) => { const n = new URLSearchParams(p); for (const [k, v] of Object.entries(kv)) { if (v) n.set(k, v); else n.delete(k); } return n; }, { replace: true });
   const q = useInbox(filter);
   const ops = useNotificationOps();
-  const { inbox: cfg } = useUiFeatures();
+  const { inbox: cfg, triage } = useUiFeatures();
+  const tri = { keys: triage?.keys !== false, later: triage?.later ?? 'tomorrow', group: triage?.group ?? 'none' };
+  const groupBy: TriageGroupBy = (['none', 'record', 'kind'] as const).find((x) => x === sp.get('group')) ?? tri.group;
+  const [picked, setPicked] = useState<Set<string>>(new Set());
   const pk = cfg.priority_kinds;
   const tabParam = sp.get('tab');
   const tab: InboxTab = !cfg.tabs_enabled ? (sp.get('priority') === '1' ? 'priority' : 'all')
@@ -82,6 +89,28 @@ export function Inbox() {
   const taskId = sp.get('task');
   const fail = (e: unknown) => toast(errText(e, t), 'err');
 
+  const today = tripoliToday();
+  const later = (n: Notification) => ops.snooze.mutate({ id: n.id, until: snoozeDate(tri.later, today) }, { onSuccess: () => toast(t('inbox.later_ok')), onError: fail });
+  const done = (n: Notification) => { if (!n.read_at) ops.mark.mutate({ id: n.id, read: true }, { onError: fail }); };
+  const flip = (id: string) => setPicked((c) => { const x = new Set(c); if (x.has(id)) x.delete(id); else x.add(id); return x; });
+  const confirmBulk = useBulkConfirm();
+  const bulk = (what: 'done' | 'later' | 'unread') => confirmBulk.guard(picked.size, () => { void runBulk(what); }, t(what === 'done' ? 'inbox.done' : what === 'later' ? 'inbox.later' : 'inbox.mark_unread'));
+  const runBulk = async (what: 'done' | 'later' | 'unread') => {
+    const rows = items.filter((n) => picked.has(n.id));
+    const res = await Promise.allSettled(rows.map((n) => (what === 'later' ? ops.snooze.mutateAsync({ id: n.id, until: snoozeDate(tri.later, today) }) : ops.mark.mutateAsync({ id: n.id, read: what === 'done' }))));
+    const bad = res.filter((x) => x.status === 'rejected').length;
+    toast(t('inbox.bulk_result', { done: res.length - bad, failed: bad }), bad ? 'err' : 'ok');
+    setPicked(new Set());
+  };
+  const rowKey = (n: Notification) => (e: React.KeyboardEvent<HTMLLIElement>) => {
+    if (!tri.keys || e.target !== e.currentTarget || e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key.toLowerCase();
+    const nextRow = () => { const nx = stepRow(rowsOf(e.currentTarget), e.currentTarget, 1); if (nx && nx !== e.currentTarget) { nx.tabIndex = -1; nx.focus(); } };
+    if (k === 'd') { e.preventDefault(); done(n); nextRow(); }
+    else if (k === 'l') { e.preventDefault(); later(n); nextRow(); }
+    else if (k === 'u') { e.preventDefault(); ops.mark.mutate({ id: n.id, read: !n.read_at }, { onError: fail }); }
+  };
+  const groups = groupInbox(items, groupBy);
   const open = (n: Notification) => {
     if (!n.read_at) ops.mark.mutate({ id: n.id, read: true });
     const to = notificationTarget(n);
@@ -115,6 +144,11 @@ export function Inbox() {
               {(Object.keys(SHOW) as ShowKey[]).map((k) => <option key={k} value={k}>{t(`inbox.show_${k}`)}</option>)}
             </select>
           </label>
+          <label className="flex items-center gap-1 text-sm"><span className="text-mute">{t('inbox.group_by')}</span>
+            <select className="input w-auto" data-testid="inbox-group" value={groupBy} onChange={(e) => setF({ group: e.target.value === tri.group ? '' : e.target.value })}>
+              {(['none', 'record', 'kind'] as const).map((k) => <option key={k} value={k}>{t(`inbox.group_${k}`)}</option>)}
+            </select>
+          </label>
           {!cfg.tabs_enabled && <button type="button" className={`btn ${priorityOnly ? 'bg-accentSoft font-semibold text-accentText' : ''}`} aria-pressed={priorityOnly} data-testid="inbox-priority-only" onClick={() => setF({ priority: priorityOnly ? '' : '1' })}>
             <Flag size={14} aria-hidden />{t('inbox.priority_only')}{priorityCount > 0 && <span className="chip bg-card2" data-testid="inbox-priority-count">{priorityCount}</span>}
           </button>}
@@ -126,9 +160,25 @@ export function Inbox() {
         : q.isError ? <ErrorState onRetry={() => void q.refetch()} testid="inbox-error" />
         : !items.length ? <EmptyState testid="inbox-empty" title={t(priorityOnly ? 'inbox.empty_priority' : tab !== 'all' ? 'inbox.empty_tab' : filter.unread ? 'inbox.empty_unread' : 'inbox.empty')} hint={t('inbox.empty_hint')} />
         : (
+          <>
+          {picked.size > 0 && (
+            <div className="mb-2 flex flex-wrap items-center gap-2 rounded-md bg-accentSoft p-2" role="toolbar" aria-label={t('inbox.bulk')} data-testid="inbox-bulk-bar">
+              {confirmBulk.dialog}
+              <span className="flex-1 text-sm font-semibold">{t('inbox.selected_n', { count: picked.size })}</span>
+              <Tip text={t('inbox.bulk_done_tip')}><button type="button" className="btn" data-testid="inbox-bulk-done" onClick={() => void bulk('done')}><Check size={14} aria-hidden />{t('inbox.done')}</button></Tip>
+              <Tip text={t('inbox.bulk_later_tip')}><button type="button" className="btn" data-testid="inbox-bulk-later" onClick={() => void bulk('later')}><Clock3 size={14} aria-hidden />{t('inbox.later')}</button></Tip>
+              <Tip text={t('inbox.bulk_unread_tip')}><button type="button" className="btn" data-testid="inbox-bulk-unread" onClick={() => void bulk('unread')}><EyeOff size={14} aria-hidden />{t('inbox.mark_unread')}</button></Tip>
+              <button type="button" className="btn" data-testid="inbox-bulk-clear" onClick={() => setPicked(new Set())}>{t('inbox.clear_selection')}</button>
+            </div>
+          )}
+          <label className="mb-1 flex items-center gap-2 px-1 text-sm"><input type="checkbox" data-testid="inbox-select-all" checked={picked.size > 0 && picked.size === items.length} onChange={() => setPicked(picked.size === items.length ? new Set() : new Set(items.map((n) => n.id)))} />{t('inbox.select_all')}</label>
           <ul className="card divide-y divide-line" data-testid="inbox-list">
-            {items.map((n) => (
-              <li key={n.id} data-testid={`inbox-item-${n.id}`} data-read={n.read_at ? 'true' : 'false'} data-kind={n.kind} className={`flex flex-wrap items-start gap-3 p-3 ${n.read_at ? '' : 'bg-accentSoft/30'}`}>
+            {groups.map((g) => (
+              <Fragment key={g.key}>
+                {g.kind !== 'all' && <li role="presentation" className="bg-card2 px-3 py-1.5 text-xs font-semibold text-mute" data-testid={`inbox-group-${g.key}`}>{g.kind === 'kind' ? t(`inbox.kind_${g.entity}`, { defaultValue: g.entity }) : g.entity ? t(`inbox.entity_${g.entity}`, { defaultValue: g.entity }) : t('inbox.entity_none')} · {t('inbox.group_count', { count: g.items.length })}</li>}
+            {g.items.map((n) => (
+              <li key={n.id} data-kbrow tabIndex={-1} onKeyDown={rowKey(n)} data-testid={`inbox-item-${n.id}`} data-read={n.read_at ? 'true' : 'false'} data-kind={n.kind} className={`flex flex-wrap items-start gap-3 p-3 ${n.read_at ? '' : 'bg-accentSoft/30'}`}>
+                <input type="checkbox" className="mt-1" aria-label={t('inbox.select_one')} data-testid={`inbox-check-${n.id}`} checked={picked.has(n.id)} onChange={() => flip(n.id)} />
                 <span className="mt-1 text-mute" aria-hidden>{n.kind === 'mention' ? <AtSign size={16} /> : n.kind === 'followed_change' ? <BellRing size={16} /> : <Info size={16} />}</span>
                 <div className="min-w-60 flex-1">
                   <button type="button" className={`text-start ${n.read_at ? '' : 'font-semibold'}`} data-testid={`inbox-open-${n.id}`} onClick={() => open(n)}>{notificationTitle(n.title, i18n.language, t)}</button>
@@ -141,6 +191,8 @@ export function Inbox() {
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-1">
+                  {!n.read_at && <Tip text={tri.keys ? `${t('inbox.done_tip')} (D)` : t('inbox.done_tip')}><button type="button" className="btn px-2 py-1 text-xs" data-testid={`inbox-done-${n.id}`} aria-label={t('inbox.done')} onClick={() => done(n)}><Check size={14} aria-hidden />{t('inbox.done')}</button></Tip>}
+                  <Tip text={tri.keys ? `${t(`inbox.later_tip_${tri.later}`)} (L)` : t(`inbox.later_tip_${tri.later}`)}><button type="button" className="btn px-2 py-1 text-xs" data-testid={`inbox-later-${n.id}`} aria-label={t('inbox.later')} onClick={() => later(n)}><Clock3 size={14} aria-hidden />{t('inbox.later')}</button></Tip>
                   {notificationTarget(n) && <button type="button" className="btn px-2 py-1 text-xs" data-testid={`inbox-go-${n.id}`} onClick={() => open(n)}><ExternalLink size={14} aria-hidden />{t('inbox.open')}</button>}
                   <button type="button" className="btn px-2 py-1 text-xs" data-testid={`inbox-toggle-${n.id}`} disabled={ops.mark.isPending} onClick={() => ops.mark.mutate({ id: n.id, read: !n.read_at }, { onError: fail })}>
                     {n.read_at ? <EyeOff size={14} aria-hidden /> : <Eye size={14} aria-hidden />}{t(n.read_at ? 'inbox.mark_unread' : 'inbox.mark_read')}
@@ -149,7 +201,10 @@ export function Inbox() {
                 </div>
               </li>
             ))}
+              </Fragment>
+            ))}
           </ul>
+          </>
         )}
       {q.hasNextPage && <div className="mt-3 text-center"><button className="btn" data-testid="inbox-more" disabled={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>{t('inbox.more')}</button></div>}
       <TaskDrawer taskId={taskId} onClose={() => setF({ task: '' })} />
