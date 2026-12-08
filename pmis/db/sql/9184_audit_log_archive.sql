@@ -129,10 +129,15 @@ END $$;
 
 -- The scheduled entry: the window is the setting (never below 12 months). Granted to the application; the helper above only to pmis_definer.
 CREATE OR REPLACE FUNCTION log_archive_audit_log() RETURNS bigint
-LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
   -- grant-gate: reviewed internal function. The cut-off is fixed to the setting (never below 12 months), the caller passes nothing, and it only moves rows older than the window to the archive (copy first, nothing deleted without a copy). Granted to pmis_app so the daily job can run it.
-  SELECT public.log_archive_audit_log_before(now() - make_interval(months => public.log_audit_retention_months()))
-$$;
+  -- Door proof: the archive runs from the scheduled job only (a signed job context), never from a person's session.
+  IF public.app_ctx_via() IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS NULL THEN
+    RAISE EXCEPTION 'audit log archive: runs from the job only' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN public.log_archive_audit_log_before(now() - make_interval(months => public.log_audit_retention_months()));
+END $$;
 
 -- The archive reader: System Admin only, newest first.
 CREATE OR REPLACE FUNCTION log_audit_archive_read(p jsonb, p_limit integer) RETURNS SETOF audit_log_archive

@@ -576,6 +576,8 @@ describe('audit log archive (9184)', () => {
     const keepSeq = (await db.query(`SELECT count(*)::int AS n FROM audit_log_chain`)).rows[0].n as number;
     // the scheduled entry with the real window (12 months) moves nothing: every row here is young
     expect((await app.get(JobRunsService).archiveAuditLog())).toBe(0);
+    // the door itself: a plain session (no signed job context) is refused
+    await expect(db.query('SELECT log_archive_audit_log()')).rejects.toThrow(/runs from the job only/);
     expect((await db.query('SELECT count(*)::int AS n FROM audit_log')).rows[0].n).toBe(live);
     // the helper (pmis_definer only) with a cut-off after every row: all rows move
     const moved = Number((await db.query(`SELECT log_archive_audit_log_before(now() + interval '1 minute') AS n`)).rows[0].n);
