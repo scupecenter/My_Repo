@@ -120,6 +120,21 @@ describe('PUT /settings/ops-limits', () => {
   });
 });
 
+describe('Filter catalogue, filter validation and master-comparison caps (migration 4020)', () => {
+  it('are in the catalogue with the old numbers and are range-checked', async () => {
+    await reset();
+    const r = await read(admin);
+    const byKey = Object.fromEntries((r.body.items as { key: string; value: number }[]).map((i) => [i.key, i]));
+    expect(['views.filter_registers_max', 'views.filter_issues_max', 'master_import.diff_rows_max'].map((k) => byKey[k]?.value)).toEqual([60, 10, 200000]);
+    expect(limit('views.filter_registers_max')).toBe(60);
+    expect(limit('master_import.diff_rows_max')).toBe(200000);
+    const tag = etag(r);
+    expect((await put(admin, { values: { 'views.filter_issues_max': 0 }, reason: REASON }, tag)).status).toBe(422);
+    expect((await put(admin, { values: { 'views.filter_registers_max': 80, 'views.filter_issues_max': 20, 'master_import.diff_rows_max': 150000 }, reason: REASON }, tag)).status).toBe(200);
+    await reset();
+  });
+});
+
 describe('sign-in rate limits (migration 0563)', () => {
   it('are in the catalogue with the old numbers, are range-checked, and loginLimits() follows a saved value', async () => {
     await reset();
