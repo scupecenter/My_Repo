@@ -281,6 +281,7 @@
     "view_compact": "Compact list"
   },
   "fbudget": {
+    "line_currency": "Currency of this line (the budget currency when left as is)",
     "title": "Budgets (planned cost)",
     "note": "Planned amount in {{currency}} per site and per contractor or supplier. The Finance hub compares it with the invoices of the Invoices register.",
     "empty": "No budget set yet.",
@@ -289,6 +290,7 @@
     "add_party": "Add a contractor"
   },
   "fhub": {
+    "budget_other": "Also in {{list}}",
     "ev_progress": "Progress",
     "ev_ev": "Earned",
     "ev_cpi": "CPI",
