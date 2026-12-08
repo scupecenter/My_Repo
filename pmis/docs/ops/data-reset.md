@@ -486,6 +486,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | status_updates | KEEP | Weekly status updates by region or team (append-only by design, never removed); see Open. |
 | data_reset_requests | KEEP | The requests of the Settings reset (migration 0146): who asked, who approved, who ran, the backup, the result. Evidence, never deleted. |
 | data_reset_request_files | KEEP | The files of each Settings reset and where they went (moved, missing, refused). Evidence, never deleted. |
+| link_repoint_log | KEEP | log of link re-points (evidence) |
 
 ### MIXED
 
@@ -650,4 +651,4 @@ The records of the custom registers (keys `custom_...`) are one part, `custom_re
 
 ## Merged-link re-pointing log (1662)
 
-`link_repoint_log` (migration 1662) is a log table: KEEP, like `mail_outbox`. It is listed in the plan of `data_reset_plan` as KEEP and granted to the reset role (needed for the share lock). The runtime role has no grant on it; it is written and read only by the `admin_link_repoint_*` definer functions.
+`link_repoint_log` (migration 1254) is a log table: KEEP, like `mail_outbox`. It is listed in the plan of `data_reset_plan` as KEEP and granted to the reset role (needed for the share lock). The runtime role has no grant on it; it is written and read only by the `admin_link_repoint_*` definer functions.
