@@ -41,8 +41,13 @@ async function setup(over: Record<string, unknown>) {
   expect(created.status).toBe(200);
   const id = created.body.id as string;
   await db.query('UPDATE mail_inbound_addresses SET owner_id = $1 WHERE id = $2', [entry.user.id, id]);
-  const send = (m: Record<string, unknown>) =>
-    new Api(app).call('post', `/mail/inbound/${localPart}`, { message_id: `m-${Math.random().toString(36).slice(2)}@test`, subject: 'Snag', text: 'Found on site.', ...m }, { 'x-inbound-token': created.body.token as string });
+  // The relay's results: by default SPF pass, DKIM pass and the sender's own domain (an address without a sender list always requires them); `noauth` sends none.
+  const send = (m: Record<string, unknown>) => {
+    const { noauth, ...rest } = m;
+    const dom = typeof rest.from === 'string' ? rest.from.split('@')[1] : undefined;
+    const auth = noauth ? {} : { spf: 'pass', dkim: 'pass', dkim_domain: dom };
+    return new Api(app).call('post', `/mail/inbound/${localPart}`, { message_id: `m-${Math.random().toString(36).slice(2)}@test`, subject: 'Snag', text: 'Found on site.', ...auth, ...rest }, { 'x-inbound-token': created.body.token as string });
+  };
   return { api, entry, key, id, localPart, send, created };
 }
 
@@ -74,10 +79,10 @@ describe('require SPF and DKIM pass', () => {
   it('refuses a mail whose results are missing or not both pass, keeps the results, and accepts pass and pass', async () => {
     const s = await setup({ require_auth: true });
     const from = s.entry.user.email;
-    expect((await s.send({ from })).body.status).toBe('rejected');
+    expect((await s.send({ from, noauth: true })).body.status).toBe('rejected');
     expect((await s.send({ from, spf: 'pass', dkim: 'fail' })).body.status).toBe('rejected');
     // a DKIM pass signed by some other domain, or with no signing domain, does not count
-    expect((await s.send({ from, spf: 'pass', dkim: 'pass' })).body.status).toBe('rejected');
+    expect((await s.send({ from, spf: 'pass', dkim: 'pass', dkim_domain: undefined })).body.status).toBe('rejected');
     expect((await s.send({ from, spf: 'pass', dkim: 'pass', dkim_domain: 'evil.example' })).body.status).toBe('rejected');
     expect((await s.send({ from, spf: 'pass', dkim: 'pass', dkim_domain: from.split('@')[1] })).body.status).toBe('created');
     const list = await s.api.call('get', `/settings/integrations/mail-inbound/${s.id}/messages`);

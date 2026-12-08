@@ -22,6 +22,8 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
   // nginx sits in front on this host: believe X-Forwarded-For from the loopback address only.
   app.set('trust proxy', 'loopback');
   app.useBodyParser('json', { limit: '100kb' });
+  // Email-in: the relay posts a mail with its attachments base64 encoded (10 MB each, 25 MB in all, mail-inbound.service.ts), so this one public path takes a larger body than the 100kb of every other route. The rate limits there run before any database work.
+  app.use(`/${API_PREFIX}/mail/inbound`, json({ limit: '36mb' }));
   // SEC-3: browsers send CSP reports as application/csp-report or application/reports+json. Parsed on that one path only; every other route keeps JSON only.
   app.use(`/${API_PREFIX}/csp-report`, json({ type: ['application/csp-report', 'application/reports+json'], limit: '16kb' }));
   app.use(requestIdMiddleware);
