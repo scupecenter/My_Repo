@@ -13,10 +13,10 @@ Migration 8860 (mirror `db/sql/8860_backup_drive_values.sql`, contract 0.15.8860
 
 ## What the script checks before it sends anything
 
-1. The setting is on, and the server has the folder id, the service account key file and the passphrase file (both files mode 600).
+1. The setting is on, and the server has the folder id, the service account key file and the age identity file (both files mode 600).
 2. The repository check finds no error, and the System Log holds a successful backup inside the backup window.
-3. The Drive folder is a folder, is not in the bin and is not shared with anyone or a whole domain.
-4. The copy is encrypted and read back (listed with pg_restore) before it leaves the server.
+3. The Drive folder is a folder, is not in the bin and is shared with nobody except the service account and its owner (no "anyone", domain, group or other user).
+4. The copy is encrypted with age (authenticated) and read back (listed with pg_restore) before it leaves the server.
 5. After the upload, the size and the checksum of the stored file equal the local file.
 
 Older copies are moved to the Drive bin (reversible, never deleted for good) only after step 5, and only files the script marked itself. Each run records one job row and one System Log row (source `backup_drive`); that row never counts as a backup for the data reset.

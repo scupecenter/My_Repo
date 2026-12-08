@@ -8,7 +8,7 @@
 #   2. the server configuration is complete (exit 2 when not);
 #   3. the backup is verified: the repository check finds no error and the System Log holds a successful backup inside the backup window;
 #   4. the Drive folder is checked: it is a folder, not in the bin, and not shared with anyone or a whole domain;
-#   5. a logical copy is taken and encrypted with the key file, and the encrypted file is read back and listed (a copy that cannot be read is not sent);
+#   5. a logical copy is taken and encrypted with age (authenticated encryption), and the encrypted file is read back and listed (a copy that cannot be read is not sent);
 #   6. the file is uploaded and its size and checksum are compared with the local file;
 #   7. only then older copies beyond backup.drive_keep_copies (default 7) are moved to the Drive bin (reversible, never deleted for good), from this script's own files in that folder only;
 #   8. one System Log row (source backup_drive) and one job_runs row (name db_drive_upload) record the result. The row is never of the kind that the
@@ -17,8 +17,8 @@
 # Settings in $DB_BACKUP_ENV (no secret in that file, only paths):
 #   DB_DRIVE_FOLDER_ID       the id of the private Drive folder (required)
 #   DB_DRIVE_SA_KEY_FILE     the service account key file, readable by postgres only (required)
-#   DB_DRIVE_ENC_KEY_FILE    a file with the passphrase of the encrypted copy, readable by postgres only (required; keep another copy of it elsewhere)
-#   DB_DRIVE_TMP             work folder (default /var/tmp/gsdn-drive-upload), needs about the size of the database
+#   DB_DRIVE_ENC_KEY_FILE    an age identity file (made with age-keygen) that encrypts and reads back the copy, readable by postgres only (required; keep another copy of it elsewhere)
+#   DB_DRIVE_TMP             parent of the private work folder that is made with mktemp -d and removed at the end (default /var/tmp); needs about the size of the database
 #   DB_DRIVE_API_BASE, DB_DRIVE_TOKEN_URL   only for tests (a local stand-in server)
 set -euo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -27,7 +27,7 @@ HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 DRIVE_API=${DB_DRIVE_API_BASE:-https://www.googleapis.com}
 TOKEN_URL=${DB_DRIVE_TOKEN_URL:-https://oauth2.googleapis.com/token}
-WORK=${DB_DRIVE_TMP:-/var/tmp/gsdn-drive-upload}
+WORK_BASE=${DB_DRIVE_TMP:-/var/tmp}
 
 setting() {
   db_psql -v k="$1" 2>/dev/null <<'SQL' || true
@@ -50,7 +50,7 @@ for f in "$DB_DRIVE_SA_KEY_FILE" "$DB_DRIVE_ENC_KEY_FILE"; do
   [[ -r $f ]] || { echo "db-drive-upload: cannot read $f" >&2; exit 2; }
   [[ -z $(find "$f" -perm /077 2>/dev/null) ]] || { echo "db-drive-upload: $f must be readable by postgres only (chmod 600)" >&2; exit 2; }
 done
-for c in curl openssl python3 pg_dump pg_restore sha256sum md5sum; do
+for c in curl openssl python3 age age-keygen pg_dump pg_restore sha256sum md5sum mktemp; do
   command -v "$c" >/dev/null || { echo "db-drive-upload: $c is not installed" >&2; exit 2; }
 done
 KEEP=$(setting backup.drive_keep_copies)
@@ -70,9 +70,10 @@ fail() {
   exit 1
 }
 umask 077
-mkdir -p "$WORK"
+mkdir -p "$WORK_BASE"
+WORK=$(mktemp -d "$WORK_BASE/gsdn-drive-upload.XXXXXX") || fail "cannot make a private work folder"
 chmod 700 "$WORK"
-cleanup() { rm -f "$WORK"/pmis-db-*.enc "$WORK"/token 2>/dev/null || true; }
+cleanup() { rm -rf "$WORK" 2>/dev/null || true; }
 trap cleanup EXIT
 
 STEP=verify-backup
@@ -101,31 +102,39 @@ finally:
 body = urllib.parse.urlencode({"grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer", "assertion": (head + b"." + claim + b"." + b64(sig)).decode()}).encode()
 print(json.load(urllib.request.urlopen(urllib.request.Request(sys.argv[2], data=body)))["access_token"])
 PY
-TOKEN=$(cat "$WORK/token")
-auth=(-H "Authorization: Bearer $TOKEN")
+# The token goes to curl in a private config file (-K), never on the command line, so it is not in the process list.
+printf 'header = "Authorization: Bearer %s"\n' "$(cat "$WORK/token")" >"$WORK/curl.cfg"
+rm -f "$WORK/token"
+auth=(-K "$WORK/curl.cfg")
+SA_EMAIL=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["client_email"])' "$DB_DRIVE_SA_KEY_FILE") || fail "cannot read the service account address"
 
 STEP=check-folder
-FOLDER=$(curl -fsS "${auth[@]}" "$DRIVE_API/drive/v3/files/$DB_DRIVE_FOLDER_ID?supportsAllDrives=true&fields=id,mimeType,trashed,permissions(type,role)") || fail "cannot read the folder (is it shared with the service account?)"
+FOLDER=$(curl -fsS "${auth[@]}" "$DRIVE_API/drive/v3/files/$DB_DRIVE_FOLDER_ID?supportsAllDrives=true&fields=id,mimeType,trashed,permissions(type,role,emailAddress)") || fail "cannot read the folder (is it shared with the service account?)"
 printf '%s' "$FOLDER" | python3 -c '
 import json, sys
 f = json.load(sys.stdin)
 if f.get("mimeType") != "application/vnd.google-apps.folder": sys.exit("the id is not a folder")
 if f.get("trashed"): sys.exit("the folder is in the bin")
-bad = [p for p in f.get("permissions", []) if p.get("type") in ("anyone", "domain")]
-if bad: sys.exit("the folder is shared with " + bad[0]["type"] + "; make it private first")
-' || fail "the folder is not private and ready"
+sa = sys.argv[1].lower()
+# private = the service account, and the owner. Anyone, a domain, a group, or another user is refused.
+bad = [p for p in f.get("permissions", []) if p.get("type") in ("anyone", "domain", "group")
+       or (p.get("type") == "user" and p.get("role") != "owner" and (p.get("emailAddress") or "").lower() != sa)]
+if bad: sys.exit("the folder is shared with " + bad[0]["type"] + (" " + bad[0].get("emailAddress", "") if bad[0].get("emailAddress") else "") + "; share it with the service account only")
+' "$SA_EMAIL" || fail "the folder is not private and ready"
 
 STEP=copy
-NAME="pmis-db-$(date +%Y%m%d-%H%M).dump.enc"
+grep -q '^AGE-SECRET-KEY-' "$DB_DRIVE_ENC_KEY_FILE" || fail "DB_DRIVE_ENC_KEY_FILE is not an age identity file (make one with: age-keygen -o FILE; chmod 600 FILE)"
+RCPT=$(age-keygen -y "$DB_DRIVE_ENC_KEY_FILE") || fail "cannot read the age identity file"
+NAME="pmis-db-$(date +%Y%m%d-%H%M).dump.age"
 OUT="$WORK/$NAME"
 need=$(db_psql -c "SELECT pg_database_size(current_database())" 2>/dev/null || echo 0)
 avail=$(df -B1 --output=avail "$WORK" | tail -n 1 | tr -d ' ')
 (( avail > need + need / 5 )) || fail "not enough free space in $WORK"
 pg_dump -p "$PMIS_DB_PORT" -d "$PMIS_DB_NAME" -Fc --no-owner --no-privileges \
-  | openssl enc -aes-256-cbc -pbkdf2 -salt -pass "file:$DB_DRIVE_ENC_KEY_FILE" -out "$OUT" \
+  | age -r "$RCPT" -o "$OUT" \
   || fail "pg_dump or encryption failed"
 STEP=read-back
-openssl enc -d -aes-256-cbc -pbkdf2 -pass "file:$DB_DRIVE_ENC_KEY_FILE" -in "$OUT" | pg_restore -l >/dev/null 2>&1 \
+age -d -i "$DB_DRIVE_ENC_KEY_FILE" "$OUT" | pg_restore -l >/dev/null 2>&1 \
   || fail "the encrypted copy cannot be read back"
 SIZE=$(stat -c %s "$OUT")
 MD5=$(md5sum "$OUT" | cut -d' ' -f1)
