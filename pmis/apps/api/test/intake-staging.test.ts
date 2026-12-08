@@ -120,6 +120,47 @@ describe('data intake review queue', () => {
     expect((await q<{ n: string }>(db, `SELECT count(*)::text AS n FROM external_teams WHERE party_id = $1`, [d2]))[0]!.n).toBe('1');
   });
 
+  it('lets a templates-edit delegate merge contractors only while imports.merge_contractors is on (off by default), and always allows the System Admin (8462)', async () => {
+    const admin = await plainAdmin(app, db);
+    const editor = await actor(app, db, { grants: G('templates', 'edit'), regions: null, modules: null });
+    const tag = `CG${Date.now()}`;
+    const mk = async (name: string) => (await q<{ id: string }>(db, `INSERT INTO external_parties (name, type, is_active) VALUES ($1, 'cw_contractor', true) RETURNING id`, [name]))[0]!.id;
+    const setOwner = (on: boolean) => db.query(`UPDATE settings SET value = $1::jsonb WHERE key = 'imports.merge_contractors'`, [JSON.stringify({ templates_owner: on })]);
+    const k1 = await mk(`${tag} K1`), d1 = await mk(`${tag} D1`), k2 = await mk(`${tag} K2`), d2 = await mk(`${tag} D2`);
+    const url = (k: string, d: string) => `/settings/contractor-merge/preview?keep=${encodeURIComponent(k)}&duplicate=${encodeURIComponent(d)}`;
+    try {
+      // the shipped default is off
+      expect((await q<{ value: { templates_owner: boolean } }>(db, `SELECT value FROM settings WHERE key = 'imports.merge_contractors'`))[0]!.value.templates_owner).toBe(false);
+      // the merge state of a contractor is not writable by the application role, at column level too (auditor note on #3501)
+      expect((await q<{ n: string }>(db, `SELECT count(*)::text AS n FROM unnest(ARRAY['merged_into_party_id', 'merged_at', 'merged_by']) c WHERE has_column_privilege('pmis_app', 'public.external_parties', c, 'UPDATE')`))[0]!.n).toBe('0');
+      await setOwner(false);
+      const off = await editor.api.call('get', '/settings/contractor-merge/access');
+      expect(off.status).toBe(200);
+      expect(off.body).toMatchObject({ templates_owner: false, default: false, can_merge: false, can_edit: false });
+      expect(off.body.updated_by).toBeNull(); // AGENT-3501-NOTE: a non-admin never sees who last edited the setting
+      expect((await editor.api.call('get', url(`${tag} K1`, `${tag} D1`))).status).toBe(403);
+      expect((await editor.api.call('post', '/settings/contractor-merge', { keep: k1, duplicate: d1, reason: 'delegate, setting off' })).status).toBe(403);
+      expect((await editor.api.call('get', '/settings/contractor-merge/log')).status).toBe(403);
+      expect((await editor.api.call('put', '/settings/contractor-merge/access', { templates_owner: true, reason: 'not an admin' })).status).toBe(403);
+      expect((await admin.api.call('get', url(`${tag} K1`, `${tag} D1`))).status).toBe(200);
+      // the System Admin turns it on, with a reason and If-Match, audited
+      const cur = await admin.api.call('get', '/settings/contractor-merge/access');
+      expect(cur.body).toMatchObject({ can_edit: true, can_merge: true });
+      const on = await admin.api.call('put', '/settings/contractor-merge/access', { templates_owner: true, reason: 'Data team merges contractors' }, { 'If-Match': `"${cur.body.version}"` });
+      expect(on.status).toBe(200);
+      expect(on.body).toMatchObject({ templates_owner: true });
+      expect((await q<{ n: string }>(db, `SELECT count(*)::text AS n FROM audit_log WHERE action = 'contractor_merge_access_update'`))[0]!.n).not.toBe('0');
+      expect((await editor.api.call('get', url(`${tag} K1`, `${tag} D1`))).status).toBe(200);
+      expect((await editor.api.call('post', '/settings/contractor-merge', { keep: k1, duplicate: d1, reason: 'delegate, setting on' })).status).toBe(200);
+      expect((await q<{ merged_into_party_id: string }>(db, `SELECT merged_into_party_id FROM external_parties WHERE id = $1`, [d1]))[0]!.merged_into_party_id).toBe(k1);
+      expect((await editor.api.call('get', '/settings/contractor-merge/log')).status).toBe(200);
+      await setOwner(false);
+      expect((await admin.api.call('post', '/settings/contractor-merge', { keep: k2, duplicate: d2, reason: 'admin, setting off' })).status).toBe(200);
+    } finally {
+      await setOwner(false);
+    }
+  });
+
   it('lets a holder of templates edit merge duplicate sites only while the setting is on; the System Admin always may', async () => {
     const admin = await plainAdmin(app, db);
     const owner = await actor(app, db, { grants: G('templates', 'view', 'edit'), regions: null, modules: null });

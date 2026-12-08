@@ -6,6 +6,7 @@ import type { components } from './schema';
 export type ContractorMergePreview = components['schemas']['ContractorMergePreview'];
 export type ContractorMergeResult = components['schemas']['ContractorMergeResult'];
 export type ContractorMergeLog = components['schemas']['ContractorMergeLog'];
+export type ContractorMergeAccess = components['schemas']['ContractorMergeAccess'];
 
 export const useContractorMergePreview = (keep: string, duplicate: string) =>
   useQuery({ queryKey: ['contractor-merge', keep, duplicate], enabled: !!keep && !!duplicate, retry: false,
@@ -18,3 +19,13 @@ export const useContractorMerge = () => {
   });
 };
 export const useContractorMergeLog = (enabled: boolean) => useQuery({ queryKey: ['contractor-merge-log'], retry: false, enabled, queryFn: () => api.get<ContractorMergeLog>('/settings/contractor-merge/log') });
+
+/** 0.15.8462: who may merge contractors (imports.merge_contractors, off by default). Every signed-in user reads it; the System Admin changes it with a reason. */
+export const useContractorMergeAccess = () => useQuery({ queryKey: ['contractor-merge-access'], retry: false, queryFn: () => api.get<ContractorMergeAccess>('/settings/contractor-merge/access') });
+export const useSetContractorMergeAccess = () => {
+  const qc = useQueryClient();
+  return useMutation<ContractorMergeAccess, ApiError, { version: number; templates_owner: boolean; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/contractor-merge/access', { version, body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['contractor-merge-access'] }); void qc.invalidateQueries({ queryKey: ['contractor-merge-log'] }); },
+  });
+};

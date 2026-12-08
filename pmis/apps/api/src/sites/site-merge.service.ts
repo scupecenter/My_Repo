@@ -3,6 +3,7 @@ import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
 import { mapDbError } from '../common/db-errors';
+import { parseIfMatch } from '../common/etag';
 import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
@@ -14,6 +15,7 @@ const resolutions = z.array(choice).max(5000);
 const pair = z.object({ keep: uuid, duplicate: uuid, resolutions: z.string().max(400000).optional() }).strict();
 const named = z.string().trim().min(1).max(200);
 const cpair = z.object({ keep: named, duplicate: named }).strict();
+const caccess = z.object({ reason: z.string().trim().min(3).max(1000), templates_owner: z.boolean() }).strict();
 const cbody = z.object({ keep: named, duplicate: named, reason: z.string().trim().min(3).max(1000) }).strict();
 const body = z.object({ keep: uuid, duplicate: uuid, reason: z.string().trim().min(3).max(1000), resolutions: resolutions.optional() }).strict();
 
@@ -79,6 +81,12 @@ export class SiteMergeService {
     }
   }
 
+  /** 8462: the contractor merge door is contractor_merge_allowed(): the System Admin, or a holder of templates edit while the setting imports.merge_contractors (off by default) allows it. */
+  private async allowContractors(): Promise<void> {
+    const r = await this.db.tx.$queryRaw<{ ok: boolean }[]>(Prisma.sql`SELECT contractor_merge_allowed() AS ok`);
+    if (r[0]?.ok !== true) throw new ProblemException(403, 'action_forbidden', { detail: 'Merging contractors needs the System Admin or, when the setting allows it, templates edit.' });
+  }
+
   /** A contractor is named by its exact name or id; none or several with that name is a 422. */
   private async pick(a: string, b: string): Promise<[string, string]> {
     const ra = await this.door(Prisma.sql`SELECT to_jsonb(contractor_merge_pick(${a}::text)) AS r`);
@@ -86,23 +94,48 @@ export class SiteMergeService {
     return [ra as unknown as string, rb as unknown as string];
   }
 
-  /** 8460: the same door (System Admin) for contractors. The preview is read only; the merge repoints the references, hides the duplicate and audits the counts. */
+  /** 8460: contractors have a merge too; its door is contractor_merge_allowed() (8462). The preview is read only; the merge repoints the references, hides the duplicate and audits the counts. */
   async contractorPreview(q: unknown): Promise<Json> {
-    await this.access.requireAdmin('admin.settings', 'edit');
+    await this.allowContractors();
     const b = parse(cpair, q);
     const [keep, duplicate] = await this.pick(b.keep, b.duplicate);
     return this.door(Prisma.sql`SELECT contractor_merge_preview(${keep}::uuid, ${duplicate}::uuid) AS r`);
   }
 
   async contractorMerge(raw: unknown): Promise<Json> {
-    await this.access.requireAdmin('admin.settings', 'edit');
+    await this.allowContractors();
     const b = parse(cbody, raw);
     const [keep, duplicate] = await this.pick(b.keep, b.duplicate);
     return this.door(Prisma.sql`SELECT admin_merge_contractors(${keep}::uuid, ${duplicate}::uuid, ${b.reason}::text) AS r`);
   }
 
   async contractorLog(): Promise<Json> {
-    await this.access.requireAdmin('admin.settings', 'edit');
+    await this.allowContractors();
     return this.door(Prisma.sql`SELECT contractor_merge_log(50) AS r`);
+  }
+
+  /** `showEditor`: the name, employee id and id of the last editor go only to a caller who may edit the setting (AGENT-3501-NOTE); everyone else sees null. */
+  private async accessDto(j: Record<string, unknown> & { updated_by: string | null }, showEditor: boolean): Promise<Json> {
+    let by: unknown = null;
+    if (showEditor && j.updated_by) {
+      const u = await this.db.tx.$queryRaw<{ display_name: string; employee_id: string | null }[]>(Prisma.sql`SELECT display_name, employee_id FROM users WHERE id = ${j.updated_by}::uuid`);
+      by = { id: j.updated_by, display_name: u[0]?.display_name ?? '', employee_id: u[0]?.employee_id?.trim() ?? null };
+    }
+    return { ...j, updated_by: by };
+  }
+
+  /** GET /settings/contractor-merge/access (8462): whether a holder of templates edit may merge contractors. Every signed-in user may read it; the last editor is shown only to a caller who may edit it. */
+  async contractorAccess(): Promise<Json> {
+    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> & { updated_by: string | null } }[]>(Prisma.sql`SELECT contractor_merge_access_json() AS j`);
+    return this.accessDto(r[0]!.j, await this.access.isAdmin('settings', 'edit'));
+  }
+
+  /** PUT /settings/contractor-merge/access: System Admin, a reason, If-Match; audited. */
+  async setContractorAccess(ifMatch: string | undefined, raw: unknown): Promise<Json> {
+    await this.access.requireAdmin('settings', 'edit');
+    const version = parseIfMatch(ifMatch);
+    const b = parse(caccess, raw);
+    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> & { updated_by: string | null } }[]>(Prisma.sql`SELECT admin_set_contractor_merge_access(${b.templates_owner}::boolean, ${b.reason}::text, ${version}::int) AS j`);
+    return this.accessDto(r[0]!.j, true);
   }
 }
