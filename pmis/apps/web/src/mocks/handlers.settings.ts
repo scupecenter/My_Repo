@@ -726,7 +726,6 @@ export const settingsHandlers = [
     curState = { base: b.base as string, list, version: curState.version + 1, updated_at: new Date().toISOString() };
     return HttpResponse.json(curState, tag(curState.version));
   }),
-
   http.get(`${B}/import-header-aliases`, ({ request }) => {
     const g = guard(); if (g) return g;
     const reg = new URL(request.url).searchParams.get('register');
