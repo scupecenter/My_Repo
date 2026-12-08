@@ -24,7 +24,7 @@ export class JobRunsService implements OnApplicationBootstrap, OnModuleDestroy {
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
     const a = setInterval(() => void this.evaluateAlerts(), ALERT_EVERY_MS);
-    const p = setInterval(() => void this.purge(), PURGE_EVERY_MS);
+    const p = setInterval(() => void this.purgeAll(), PURGE_EVERY_MS);
     const w = setInterval(() => void this.expireHistoricalWaiver(), ALERT_EVERY_MS);
     // 0149 (W7): the automatic lock of the Daily Plan and the reminder of an empty next working day (dp_tick, idempotent)
     const dp = setInterval(() => void this.dailyPlanTick(), ALERT_EVERY_MS);
@@ -39,7 +39,7 @@ export class JobRunsService implements OnApplicationBootstrap, OnModuleDestroy {
     p.unref();
     w.unref();
     this.timers.push(a, p, w);
-    setTimeout(() => void this.purge(), 60_000).unref();
+    setTimeout(() => void this.purgeAll(), 60_000).unref();
   }
 
   onModuleDestroy(): void {
@@ -121,9 +121,19 @@ export class JobRunsService implements OnApplicationBootstrap, OnModuleDestroy {
   purge(): Promise<number | null> {
     return this.run('log_purge', async (tx) => {
       // migration 0055: the mail outbox (sent, given up, logged and suppressed mails older than mail.retention_days) goes with the logs
-      // migration 9337: client error reports and alerts follow the System Log retention
-      const r = await tx.$queryRaw<{ a: bigint; b: bigint; c: bigint; d: bigint }[]>`SELECT log_purge_system_log() AS a, log_purge_security_log() AS b, mail_purge() AS c, client_error_purge() AS d`;
-      return Number(r[0]?.a ?? 0) + Number(r[0]?.b ?? 0) + Number(r[0]?.c ?? 0) + Number(r[0]?.d ?? 0);
+      const r = await tx.$queryRaw<{ a: bigint; b: bigint; c: bigint }[]>`SELECT log_purge_system_log() AS a, log_purge_security_log() AS b, mail_purge() AS c`;
+      return Number(r[0]?.a ?? 0) + Number(r[0]?.b ?? 0) + Number(r[0]?.c ?? 0);
     });
+  }
+
+  /** Migrations 9337 and 9367: client error reports and alerts follow the System Log retention; the door runs only as the job named client_error_purge. */
+  /** The daily retention: the log purge, then the client error purge, each its own recorded job. */
+  async purgeAll(): Promise<void> {
+    await this.purge();
+    await this.purgeClientErrors();
+  }
+
+  purgeClientErrors(): Promise<number | null> {
+    return this.run('client_error_purge', async (tx) => Number((await tx.$queryRaw<{ n: bigint }[]>`SELECT client_error_purge() AS n`)[0]?.n ?? 0));
   }
 }

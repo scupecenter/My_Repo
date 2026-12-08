@@ -94,9 +94,14 @@ describe('client error redaction and purge (9337)', () => {
       await db.query(`INSERT INTO client_error_reports (user_id, fingerprint, message, route, stack) VALUES ($1, 'keep', 'recent', '/keep', '')`, [u.id]);
       // 9364: the purge door refuses a signed-in session; only a job context may run it
       await db.query('SAVEPOINT direct_purge');
-      await expect(db.query(`SELECT client_error_purge() AS n`)).rejects.toThrow(/action_forbidden/);
+      await expect(db.query(`SELECT client_error_purge() AS n`)).rejects.toMatchObject({ code: '42501' });
       await db.query('ROLLBACK TO SAVEPOINT direct_purge');
+      // 9367: a job context with another job's name is refused too (42501)
       await beginAs(db, null, { via: 'job', jobName: 'log_purge' });
+      await db.query('SAVEPOINT other_job');
+      await expect(db.query(`SELECT client_error_purge() AS n`)).rejects.toMatchObject({ code: '42501' });
+      await db.query('ROLLBACK TO SAVEPOINT other_job');
+      await beginAs(db, null, { via: 'job', jobName: 'client_error_purge' });
       const p = await db.query(`SELECT client_error_purge() AS n`);
       expect(Number(p.rows[0].n)).toBeGreaterThanOrEqual(1);
       const left = await db.query(`SELECT route FROM client_error_reports WHERE route IN ('/redact', '/keep')`);
