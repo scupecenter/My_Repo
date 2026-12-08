@@ -10,6 +10,7 @@ import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
+import { applyContext, jobContext } from '../logs/context';
 
 type Json = Record<string, unknown>;
 
@@ -82,6 +83,29 @@ export class GithubService {
       const p = mapDbError(e);
       if (!p) throw e;
       await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT github`;
+      throw p;
+    }
+  }
+
+  /**
+   * The webhook doors open only for the signed github_inbound job in the database (door rule: the endpoint is
+   * public, so the signed job name is the proof; the delivery signature is verified first, in handleWebhook).
+   */
+  private async doorJob(sql: Prisma.Sql, job: string): Promise<Json> {
+    if (this.db.inRequestTx) {
+      // The webhook is public (no session, no request transaction); a request transaction never reaches this path.
+      throw new ProblemException(500, 'internal_error', { detail: 'A GitHub webhook door was called inside a request transaction.' });
+    }
+    try {
+      return await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext(job));
+        const rows = await tx.$queryRaw<{ r: Json | null }[]>(sql);
+        return rows[0]?.r ?? {};
+      });
+    } catch (e) {
+      if (e instanceof ProblemException) throw e;
+      const p = mapDbError(e);
+      if (!p) throw e;
       throw p;
     }
   }
@@ -183,8 +207,7 @@ export class GithubService {
     if (!event || !delivery) throw new ProblemException(400, 'validation_failed', { detail: 'A GitHub event needs its event and delivery ids.' });
     const fullName = (body.repository as Record<string, unknown> | undefined)?.full_name;
     if (typeof fullName !== 'string') return { ok: true, note: 'ignored: no repository' };
-    const repoRows = await this.db.tx.$queryRaw<{ r: Json | null }[]>(Prisma.sql`SELECT github_repo_for_full_name(${fullName}::text) AS r`);
-    const repo = repoRows[0]?.r as { id: string; full_name: string; active: boolean; webhook_secret_enc: string } | null;
+    const repo = (await this.doorJob(Prisma.sql`SELECT github_repo_for_full_name(${fullName}::text) AS r`, 'github_inbound')) as { id: string; full_name: string; active: boolean; webhook_secret_enc: string } | null;
     if (!repo || !repo.active) return { ok: true, note: 'ignored' };
     let secret: Buffer;
     try {
@@ -199,15 +222,15 @@ export class GithubService {
     const pr = (body.pull_request ?? body.check_run ?? body.check_suite ?? body.workflow_run) as Record<string, unknown> | undefined;
     const prNumber = typeof pr?.number === 'number' ? pr.number : typeof (body as Record<string, unknown>).number === 'number' ? ((body as Record<string, unknown>).number as number) : null;
     const action = typeof body.action === 'string' ? body.action : null;
-    const seenRows = await this.db.tx.$queryRaw<{ github_event_seen: boolean }[]>(Prisma.sql`SELECT github_event_seen(${delivery}::text, ${repo.id}::uuid, ${event}::text, ${action}::text, ${prNumber}::integer) AS github_event_seen`);
-    if (seenRows[0]?.github_event_seen) return { ok: true, note: 'duplicate delivery' };
+    const seen = await this.doorJob(Prisma.sql`SELECT github_event_seen(${delivery}::text, ${repo.id}::uuid, ${event}::text, ${action}::text, ${prNumber}::integer) AS r`, 'github_inbound');
+    if (seen === true) return { ok: true, note: 'duplicate delivery' };
     // The dispatch below is idempotent (upsert + CI update), so a redelivery that arrives while this one is still
     // running can only repeat the same writes. A failure mid-dispatch is recorded on the delivery row, not hidden.
     try {
       return await this.dispatch(event, delivery, repo, body, pr);
     } catch (e) {
       const detail = e instanceof Error ? e.message : 'unknown error';
-      await this.db.tx.$executeRaw`SELECT github_event_mark(${delivery}::text, false, ${`error: ${detail}`}::text)`;
+      await this.doorJob(Prisma.sql`SELECT github_event_mark(${delivery}::text, false, ${`error: ${detail}`}::text) AS r`, 'github_inbound');
       throw e;
     }
   }
@@ -231,7 +254,7 @@ export class GithubService {
       // The references are validated inside github_link_upsert (an unknown reference is nulled there);
       // the saved link row says whether the task and the record were kept, so dispatch reads no
       // task_instances or register_records itself (the webhook has no session context for row-level security).
-      const saved = await this.door(Prisma.sql`SELECT github_link_upsert(${JSON.stringify({ repo_id: repo.id, pr_number: pr.number, pr_title: pull.title ?? '', pr_url: prUrl, state, task_id: taskRef, record_register: recordRef?.register ?? null, record_id: recordRef?.id ?? null })}::jsonb) AS r`);
+      const saved = await this.doorJob(Prisma.sql`SELECT github_link_upsert(${JSON.stringify({ repo_id: repo.id, pr_number: pr.number, pr_title: pull.title ?? '', pr_url: prUrl, state, task_id: taskRef, record_register: recordRef?.register ?? null, record_id: recordRef?.id ?? null })}::jsonb) AS r`, 'github_inbound');
       const taskId = saved.task_id ? String(saved.task_id) : null;
       const record = saved.record_register && saved.record_id ? { register: String(saved.record_register), id: String(saved.record_id) } : null;
       note = `linked PR #${pr.number} (${state})` + (taskId ? ` to task ${taskId}` : '') + (record ? ` to ${record.register} ${record.id}` : '') + (!taskId && taskRef ? ' (unknown task ref)' : '') + (!record && recordRef ? ' (unknown record ref)' : '');
@@ -240,11 +263,11 @@ export class GithubService {
       const pulls = (pr.pull_requests as { number?: unknown }[] | undefined) ?? [];
       const numbers = pulls.map((p) => p.number).filter((n): n is number => typeof n === 'number');
       for (const n of numbers) {
-        await this.door(Prisma.sql`SELECT github_link_ci(${repo.id}::uuid, ${n}::integer, ${status}::text) AS r`);
+        await this.doorJob(Prisma.sql`SELECT github_link_ci(${repo.id}::uuid, ${n}::integer, ${status}::text) AS r`, 'github_inbound');
       }
       note = numbers.length > 0 ? `ci ${status} for PR #${numbers.join(', #')}` : `ci ${status} (no linked PR)`;
     }
-    await this.db.tx.$executeRaw`SELECT github_event_mark(${delivery}::text, true, ${note}::text)`;
+    await this.doorJob(Prisma.sql`SELECT github_event_mark(${delivery}::text, true, ${note}::text) AS r`, 'github_inbound');
     return { ok: true, note };
   }
 }
