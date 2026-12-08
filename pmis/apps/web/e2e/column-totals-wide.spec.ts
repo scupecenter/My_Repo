@@ -5,7 +5,7 @@ import { answerAnnouncements, login } from './helpers';
 for (const c of [{ locale: 'en', w: 1280 }, { locale: 'ar', w: 1280 }, { locale: 'en', w: 390 }] as const) {
   test(`register wide table totals row (${c.locale}, ${c.w}px)`, async ({ page }) => {
     await page.setViewportSize({ width: c.w, height: 900 });
-    await page.addInitScript((l) => { localStorage.setItem('pmis.locale', l); }, c.locale);
+    await page.addInitScript((l) => { localStorage.setItem('sham.locale', l); }, c.locale);
     await login(page, 'pm');
     await answerAnnouncements(page, 'agree');
     await page.goto('/registers/procurement?layout=wide');
