@@ -436,6 +436,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | team_scope_match_scopes | KEEP | Team scope rules. |
 | data_reset_marker | KEEP | The marker of a running reset (migration 0146): empty outside the reset's own transaction. |
 | settings_scoped | KEEP | Scoped settings (system, project, user, device), migration 9152: configuration, kept by a reset. |
+| maps_google_usage | KEEP | Monthly Google Maps call counters per feature, migration 9374: operational counters, no site data, kept by a reset. |
 
 ### Master data of companies, between users, preferences (KEEP)
 
