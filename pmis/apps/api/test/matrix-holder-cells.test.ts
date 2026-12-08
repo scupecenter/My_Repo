@@ -1,5 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
 
@@ -32,11 +34,8 @@ describe('matrix holder cells (4148)', () => {
       [REGS],
     );
     expect(c.rows.length).toBe(16);
-    const a = await db.query(
-      `SELECT count(*)::int AS n FROM matrix_cell_assignees a JOIN matrix_cells c2 ON c2.id = a.cell_id
-       WHERE c2.register_key = ANY ($1::text[]) AND c2.task_def_id IS NULL AND c2.region_id IS NULL AND c2.retired_at IS NULL`,
-      [REGS],
-    );
-    expect(a.rows[0].n).toBe(0);
+    // the migration names no holder: it never writes matrix_cell_assignees (other test files may add assignees to these cells in the shared database)
+    const sql = readFileSync(resolve(__dirname, '../../../db/sql/4148_matrix_holder_cells.sql'), 'utf8');
+    expect(sql).not.toMatch(/matrix_cell_assignees/);
   });
 });
