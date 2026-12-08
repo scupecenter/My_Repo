@@ -175,3 +175,4 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON warehouse_item_suppliers, warehouse_r
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON gate_passed_events FROM sham_app, pmis_app;  -- 8108 / 9156: stored gate-passed events are written only by gate_passed_scan (owner sham_definer); reads stay row-scoped to the site's region (RLS)
 REVOKE ALL ON marketplace_releases, marketplace_requests FROM sham_app, pmis_app;  -- 9401/9402: only through the marketplace doors
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON message_attachments, message_links, message_versions, message_reads FROM sham_app, pmis_app;  -- 2100: only through msg_* functions
+REVOKE ALL ON message_task_proposals FROM sham_app, pmis_app;  -- 2895: the task proposals of a message thread only through the msg_task_* doors
