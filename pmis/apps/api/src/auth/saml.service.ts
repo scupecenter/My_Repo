@@ -20,7 +20,7 @@ import { inSsoDoor } from './sso-door';
 import { SyslogService } from './syslog.service';
 import { UserStateService } from './user-state.service';
 import { SecurityLogService } from '../logs/security-log.service';
-import { UA_MAX } from '../logs/context';
+import { UA_MAX, applyContext } from '../logs/context';
 
 const reason = z.string().trim().min(3).max(500);
 const httpsUrl = z.string().trim().regex(/^https:\/\/[^/\s]+/, 'An https URL.');
@@ -312,7 +312,12 @@ export class SamlService {
         // Covers: no account, an existing account not allowed to link (domain not allowed or no admin allow), a domain the IdP does not allow. Same 401, audited in the security log.
         await fail('no_account_or_link_refused', email || issuer);
       }
-      const created = await this.sessions.create(userId!, 'saml', ip, userAgent);
+      // 9348 (P-L2): auth_session_create wants the signing-in user as the context (app_ctx_user), the same shape the
+      // OIDC callback uses (sso-signin.service).
+      const created = await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, { ...ctx, userId: userId! });
+        return this.db.runIn(tx, async () => this.sessions.create(userId!, 'saml', ip, userAgent));
+      });
       await this.syslog.write('info', 'saml_sign_in_ok', { identifier_hmac: this.hmac.mask(email), ip }, userId!, requestId);
       await this.securityLog.write({ event: 'sign_in_succeeded', outcome: 'success', userId: userId!, identifier: email, ctx: { ...ctx, sessionId: created.id }, detail: { method: 'saml' } });
       const found = await this.sessions.load(created.token);
