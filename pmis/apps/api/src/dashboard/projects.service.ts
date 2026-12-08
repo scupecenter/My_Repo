@@ -11,7 +11,7 @@ type Json = Record<string, unknown>;
 
 /**
  * Multi Project (contract 0.15.7226, migration 7226): membership, the post-login picker directory, the switcher
- * default door and the full settings. Off by default; project isolation (migrations 9430 and 9431) is a second switch, also off by default,
+ * default door and the full settings. Off by default; project isolation (migrations 9432 and 9433) is a second switch, also off by default,
  * so nothing changes for anyone until an administrator turns it on.
  */
 @Injectable()
