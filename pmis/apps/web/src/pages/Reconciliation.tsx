@@ -356,7 +356,6 @@ function ApplyDialog({ run, reapply = false, onClose }: { run: MasterImportRun; 
   const [registersChoice, setRegisters] = useState(reapply);
   const registers = !!offer && hist.on && registersChoice;
   // 0.15.73 (owner request 2026-11-25): create the sites of the file that are not in Sham PMIS first; offered by the server to a System Admin or the holder
-  // 0.15.73 (owner request 2026-11-25): create the sites of the file that are not in Sham PMIS first; offered by the server to a System Admin or the holder
   // of both L1 and L2 of the Matrix row site_creation (the database checks it again), disabled with the reason otherwise
   const csOffer = run.create_sites_offer;
   const missingSites = num(run.summary, 'missing_in_pmis');

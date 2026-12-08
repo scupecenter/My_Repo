@@ -349,7 +349,6 @@ export class DashboardService {
     const d = await this.get(auth, query);
     const basis = d.basis as Json;
     const rows = exportRows(d);
-    const name = `Telecom_Site_Delivery_Workspace_Dashboard_${String(basis.ref_date)}`;
     const name = `PMIS_Dashboard_${String(basis.ref_date)}`;
     if (format === 'csv') {
       await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('export', 'dashboard', ${String(basis.ref_date)}::text, NULL, ${JSON.stringify({ filters: query, format, rows: rows.length - 1 })}::jsonb, NULL)`);
@@ -451,7 +450,6 @@ function fillSheet(ws: ExcelJS.Worksheet, rows: Cell[][], widths: number[]): voi
  */
 export async function exportWorkbook(d: Json, streams: { name: string; data: Json }[], filters: Query): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'Sham PMIS';
   wb.creator = 'Sham PMIS';
   wb.created = new Date();
   fillSheet(wb.addWorksheet('Project Overview'), exportRows(d), [24, 44, 24, 16]);

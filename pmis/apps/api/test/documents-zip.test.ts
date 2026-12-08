@@ -61,7 +61,6 @@ describe('bulk zip', () => {
     const dl = await fetchZip(f.e.api, start.body.id);
     expect(dl.status).toBe(200);
     expect(dl.headers['content-type']).toContain('application/zip');
-    expect(dl.headers['content-disposition']).toMatch(/^attachment; filename="Telecom_Site_Delivery_Workspace_Documents_\d{8}\.zip"$/);
     expect(dl.headers['content-disposition']).toMatch(/^attachment; filename="PMIS_Documents_\d{8}\.zip"$/);
     const code = f.site.code;
     const list = names(dl.body as Buffer);

@@ -482,7 +482,6 @@ export class TemplatesService {
           if (c.type === 'multi_list' && Array.isArray(v)) v = v.join('; ');
           if (c.type === 'warehouse_item' && typeof v === 'string') v = itemsById.find((x) => x.id === v)?.item_code ?? v;
           // a child list is shown, one row per line, and never read back (the rows are entered in Sham PMIS, so an action is never entered twice)
-          // a child list is shown, one row per line, and never read back (the rows are entered in Sham PMIS, so an action is never entered twice)
           if (c.code === 'members' && Array.isArray(v)) {
             // Q519: the members are typed back as "employee ID:role[:lead]" (read on upload)
             v = (v as Record<string, unknown>[]).map((m) => `${person(m.user_id)}:${String(m.member_role ?? '')}${m.is_lead === true ? ':lead' : ''}`).join('; ');
@@ -749,7 +748,6 @@ export class TemplatesService {
   ): Promise<Buffer> {
     const wb = new ExcelJS.Workbook();
     wb.creator = 'Sham PMIS';
-    wb.creator = 'Sham PMIS';
     wb.created = meta.issuedAt;
     wb.title = `${t.template_id} v${t.current_version}`;
     const isSite = t.kind === 'stream' || t.kind === 'master';
@@ -807,11 +805,7 @@ export class TemplatesService {
     const lines = isSite
       ? [
         `Sham PMIS approved template ${t.template_id}, version ${t.current_version}${t.kind === 'master' ? ' (the whole Master)' : ` (stream ${t.stream_code})`}.`,
-        `Sham PMIS approved template ${t.template_id}, version ${t.current_version}${t.kind === 'master' ? ' (the whole Master)' : ` (stream ${t.stream_code})`}.`,
         t.kind === 'master'
-          ? 'Fill the sheet "Master" (one row per site, the Master column order) and the register sheets, and upload the same file in Sham PMIS. Do not rename, move or delete the columns you use, and do not change the header row.'
-          : 'Fill the sheet "Data" (one row per site) and upload the same file in Sham PMIS. Do not rename, move, add or delete columns, and do not change the header row: Sham PMIS refuses a changed file.',
-        'Files from an older version of the template are refused: download the template again when Sham PMIS issues a new version.',
           ? 'Fill the sheet "Master" (one row per site, the Master column order) and the register sheets, and upload the same file in Sham PMIS. Do not rename, move or delete the columns you use, and do not change the header row.'
           : 'Fill the sheet "Data" (one row per site) and upload the same file in Sham PMIS. Do not rename, move, add or delete columns, and do not change the header row: Sham PMIS refuses a changed file.',
         'Files from an older version of the template are refused: download the template again when Sham PMIS issues a new version.',
@@ -822,18 +816,13 @@ export class TemplatesService {
         'A task that is locked by a closed gate, waits for a predecessor, or is already in review is held, never refused; send the batch again once it opens (Q208). Nothing is approved until L2 (Data Reviewer & Approver) decides each task.',
         'Dates are typed as dates (yyyy-mm-dd). Cells must hold values, not formulas. The sheet "Columns" lists every header with its Master column and task.',
         ...(t.kind === 'master' ? ['Columns that Sham PMIS does not own are ignored with a warning. The upload is split into one batch per stream and per register sheet; each follows its own flow.'] : []),
-        ...(t.kind === 'master' ? ['Columns that Sham PMIS does not own are ignored with a warning. The upload is split into one batch per stream and per register sheet; each follows its own flow.'] : []),
         '',
-        'قالب معتمد من نظام Sham PMIS. املأ الورقة وأعد رفع الملف نفسه. لا تغيّر صف العناوين ولا الأعمدة، فالنظام يرفض الملف المعدَّل أو القديم.',
         'قالب معتمد من نظام Sham PMIS. املأ الورقة وأعد رفع الملف نفسه. لا تغيّر صف العناوين ولا الأعمدة، فالنظام يرفض الملف المعدَّل أو القديم.',
         'الأعمدة الرمادية محسوبة أو يحددها سير العمل أو يملكها سجل آخر: تظهر للعلم ولا تُقرأ. أدخل بيانات السجلات في سجلها. الخلية الفارغة لا تمسح قيمة موجودة.',
         'تُدخل كل مهمة تملؤها بصفة مُدخل البيانات (L1) وتُرسل، وتحتاج تاريخها الفعلي ومستنداتها الإلزامية كما في شاشة المهمة. المهمة المقفلة ببوابة مغلقة تُرفض، وتُعلَّق التي تنتظر سابقتها أو قيد المراجعة. لا يُعتمد شيء قبل قرار L2.',
       ]
       : t.kind === 'sites'
       ? [
-        `Sham PMIS approved template ${t.template_id}, version ${t.current_version} (New sites).`,
-        'Fill the sheet "Data" (one row per new site) and upload the same file in Sham PMIS. Do not rename, move, add or delete columns, and do not change the header row: Sham PMIS refuses a changed file.',
-        'Files from an older version of the template are refused: download the template again when Sham PMIS issues a new version.',
         `Sham PMIS approved template ${t.template_id}, version ${t.current_version} (New sites).`,
         'Fill the sheet "Data" (one row per new site) and upload the same file in Sham PMIS. Do not rename, move, add or delete columns, and do not change the header row: Sham PMIS refuses a changed file.',
         'Files from an older version of the template are refused: download the template again when Sham PMIS issues a new version.',
@@ -844,15 +833,10 @@ export class TemplatesService {
         'The upload becomes a batch. No site exists until the rows have gone through L1 (you send the batch) and L2 (Data Reviewer & Approver approves each row or all at once, with step-up).',
         '',
         'قالب معتمد من نظام Sham PMIS لإنشاء مواقع جديدة. املأ الورقة Data (صف لكل موقع) وأعد رفع الملف نفسه. لا تغيّر صف العناوين ولا الأعمدة، فالنظام يرفض الملف المعدَّل أو القديم.',
-        'قالب معتمد من نظام Sham PMIS لإنشاء مواقع جديدة. املأ الورقة Data (صف لكل موقع) وأعد رفع الملف نفسه. لا تغيّر صف العناوين ولا الأعمدة، فالنظام يرفض الملف المعدَّل أو القديم.',
         'المطلوب: رقم الموقع والمنطقة والاسم بالإنجليزية وسيناريو التسليم. رقم الموقع لا يتكرر أبدا حتى لموقع ملغى. لا تُحمَّل بيانات المالك وجهات الاتصال.',
         'لا يُنشأ أي موقع قبل أن يعتمده مراجع البيانات (L2) بعد إرسال الدفعة منك (L1).',
       ]
       : [
-        `Sham PMIS approved template ${t.template_id}, version ${t.current_version}.`,
-        'Fill the sheet "Data" and upload the same file in Sham PMIS. Do not rename, move, add or delete columns, and do not change the header row: Sham PMIS refuses a changed file.',
-        'Files from an older version of the template are refused: download the template again when Sham PMIS issues a new version.',
-        'Grey columns are calculated or fixed by Sham PMIS. They are shown for information and are never read.',
         `Sham PMIS approved template ${t.template_id}, version ${t.current_version}.`,
         'Fill the sheet "Data" and upload the same file in Sham PMIS. Do not rename, move, add or delete columns, and do not change the header row: Sham PMIS refuses a changed file.',
         'Files from an older version of the template are refused: download the template again when Sham PMIS issues a new version.',
@@ -862,7 +846,6 @@ export class TemplatesService {
         'Dates are typed as dates (yyyy-mm-dd). Cells must hold values, not formulas.',
         'The upload becomes a batch. Nothing reaches the register until each row has gone through the normal Entry then Review / Approve levels of its register.',
         '',
-        'قالب معتمد من نظام Sham PMIS. املأ الورقة Data وأعد رفع الملف نفسه. لا تغيّر صف العناوين ولا الأعمدة، فالنظام يرفض الملف المعدَّل أو القديم.',
         'قالب معتمد من نظام Sham PMIS. املأ الورقة Data وأعد رفع الملف نفسه. لا تغيّر صف العناوين ولا الأعمدة، فالنظام يرفض الملف المعدَّل أو القديم.',
         'تبقى الخلية الفارغة بلا تغيير ولا تمسح قيمة موجودة. تمرّ كل صفوف الرفع على مستويات الإدخال والمراجعة والاعتماد المعتادة.',
       ];

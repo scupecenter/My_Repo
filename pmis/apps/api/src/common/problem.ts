@@ -167,7 +167,6 @@ export const problems = {
   /** 0143 (ADR 0002 item 3): require_mfa is on, the account has no second factor and no MFA exemption is in force. */
   mfaRequired: () => new ProblemException(401, 'mfa_required', {
     detail: 'Sham PMIS requires two-factor sign-in for your account. Ask an administrator to turn two-factor on for you.',
-    detail: 'Sham PMIS requires two-factor sign-in for your account. Ask an administrator to turn two-factor on for you.',
   }),
   rateLimited: (retryAfterSeconds: number) =>
     new ProblemException(429, 'rate_limited', { detail: 'Too many attempts. Try again later.', headers: { 'Retry-After': String(retryAfterSeconds) } }),

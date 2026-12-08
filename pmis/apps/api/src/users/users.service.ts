@@ -86,16 +86,11 @@ export interface MfaExemptionDto {
 const MFA_MAIL = (granted: boolean, until: Date | null): Omit<MailMessage, 'to'> => ({
   category: 'security_notice',
   subject: granted ? 'Sham PMIS: your account is exempt from the MFA requirement' : 'Sham PMIS: your MFA exemption was revoked',
-  subject: granted ? 'Sham PMIS: your account is exempt from the MFA requirement' : 'Sham PMIS: your MFA exemption was revoked',
   text: (granted
-    ? `An administrator exempted your Sham PMIS account from the Sham PMIS MFA requirement ${until ? `until ${until.toISOString().slice(0, 16).replace('T', ' ')} UTC` : 'until it is revoked'}. `
     ? `An administrator exempted your Sham PMIS account from the Sham PMIS MFA requirement ${until ? `until ${until.toISOString().slice(0, 16).replace('T', ' ')} UTC` : 'until it is revoked'}. `
       + 'MFA required by Microsoft 365 is not changed. '
     : 'An administrator revoked the exemption of your Sham PMIS account from the MFA requirement. Sign-in and step-up follow the normal MFA rule again. ')
-    : 'An administrator revoked the exemption of your Sham PMIS account from the MFA requirement. Sign-in and step-up follow the normal MFA rule again. ')
     + 'If you did not expect this, tell an administrator.\n\n'
-    + (granted ? 'أعفى المسؤول حسابك في نظام Sham PMIS من شرط التحقق متعدد العوامل الخاص بالنظام. لا يتغير ما يفرضه Microsoft 365.'
-      : 'ألغى المسؤول إعفاء حسابك في نظام Sham PMIS من شرط التحقق متعدد العوامل.'),
     + (granted ? 'أعفى المسؤول حسابك في نظام Sham PMIS من شرط التحقق متعدد العوامل الخاص بالنظام. لا يتغير ما يفرضه Microsoft 365.'
       : 'ألغى المسؤول إعفاء حسابك في نظام Sham PMIS من شرط التحقق متعدد العوامل.'),
 });
@@ -453,7 +448,6 @@ export class UsersService {
   /**
    * PUT /users/{id}/mfa-exemption and POST /users/{id}/mfa-exemption/revoke (0143, idm_set_mfa_exempt). System Admin, or a delegate holding
    * users.administer for all regions; a reason and the acting admin's own step-up; nobody exempts themselves; admins and delegates are exempted
-   * by a System Admin only. Removes only Sham PMIS's own MFA check (auth_mfa_required), never Entra Conditional Access. The user is told in the
    * by a System Admin only. Removes only Sham PMIS's own MFA check (auth_mfa_required), never Entra Conditional Access. The user is told in the
    * inbox (database) and by mail (outbox).
    */

@@ -259,7 +259,6 @@ describe('Q169: the monthly activity workbook', () => {
     });
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toMatch(/spreadsheetml/);
-    expect(res.headers['content-disposition']).toContain(`Telecom_Site_Delivery_Workspace_ActivityReport_${month}.xlsx`);
     expect(res.headers['content-disposition']).toContain(`PMIS_ActivityReport_${month}.xlsx`);
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(res.body as never);

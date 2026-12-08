@@ -256,7 +256,7 @@ describe('enrolment is forced at the next sign-in', () => {
     expect(start.body.issuer).toBe('Sham PMIS');
     expect(start.body.secret).toMatch(/^[A-Z2-7]{32}$/);
     expect(start.body.otpauth_uri).toBe(
-      `otpauth://totp/Telecom%20Site%20Delivery%20Workspace:${encodeURIComponent(u.email)}?secret=${start.body.secret}&issuer=Telecom%20Site%20Delivery%20Workspace&algorithm=SHA1&digits=6&period=30`,
+      `otpauth://totp/Sham%20PMIS:${encodeURIComponent(u.email)}?secret=${start.body.secret}&issuer=Sham%20PMIS&algorithm=SHA1&digits=6&period=30`,
     );
     // stored encrypted: not the clear secret, and a pmis_app read is impossible (see the grants test)
     const st = await state(u.id);

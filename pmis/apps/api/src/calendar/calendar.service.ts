@@ -368,7 +368,6 @@ export class CalendarService {
     };
     const tpl = wb.getWorksheet(TPL_SHEET);
     if (!tpl) return reject('tpl_missing', 'This file is not an approved Sham PMIS template: the hidden _tpl sheet is missing. Download TPL-HOLIDAYS from the Templates page.');
-    if (!tpl) return reject('tpl_missing', 'This file is not an approved Sham PMIS template: the hidden _tpl sheet is missing. Download TPL-HOLIDAYS from the Templates page.');
     const kv = new Map<string, string>();
     tpl.eachRow((row) => {
       const k = text(row.getCell(1));

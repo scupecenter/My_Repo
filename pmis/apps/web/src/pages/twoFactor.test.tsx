@@ -174,7 +174,7 @@ describe('forced enrolment', () => {
     const key = screen.getByTestId('enrol-key').textContent!.replace(/\s/g, '');
     expect(key).toMatch(/^[A-Z2-7]{32}$/);
     expect(cred('engineer')!.tf!.pending).toBe(key);
-    expect(otpauth(key, 'demo.user.06@example.com')).toContain('issuer=Telecom%20Site%20Delivery%20Workspace');
+    expect(otpauth(key, 'demo.user.06@example.com')).toContain('issuer=Sham%20PMIS');
 
     await u.type(screen.getByTestId('enrol-code'), '000000');
     await u.click(screen.getByTestId('enrol-submit'));
@@ -211,7 +211,7 @@ describe('forced enrolment', () => {
     expect(cred('engineer')!.tf!.pending).toBeNull();
     const started = await api.post<{ secret: string; otpauth_uri: string; issuer: string }>('/auth/local/2fa/enrol/start', { body: { enrol_code: ENROL } });
     expect(started.issuer).toBe('Sham PMIS');
-    expect(started.otpauth_uri).toMatch(/^otpauth:\/\/totp\/Telecom%20Site%20Delivery%20Workspace:/);
+    expect(started.otpauth_uri).toMatch(/^otpauth:\/\/totp\/Sham%20PMIS:/);
     // the code is checked again at the confirm step, and used up there
     const noCode = await fail(api.post('/auth/local/2fa/enrol/confirm', { body: { code: await codeAt(started.secret) } }));
     expect(noCode.status).toBe(422);
