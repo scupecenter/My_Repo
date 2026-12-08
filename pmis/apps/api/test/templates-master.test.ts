@@ -162,7 +162,7 @@ describe('upload: split into one batch per part', () => {
   // a download and its upload must see the same TPL-MASTER version: the suites that issue new versions hold the same lock
   beforeEach(async () => { await db.query('SELECT pg_advisory_lock(770101)'); });
   afterEach(async () => { await db.query('SELECT pg_advisory_unlock(770101)'); });
-  it('stages the Master sheet as one batch per stream and each register sheet as its own, grouped; each follows its own flow; warnings for what GSDN Workspace does not own', async () => {
+  it('stages the Master sheet as one batch per stream and each register sheet as its own, grouped; each follows its own flow; warnings for what Sham PMIS does not own', async () => {
     const m = await masterTeam();
     const dl = await downloadTemplate(m.as.entry.api, 'TPL-MASTER');
     const withMaster = await fillTemplate(dl.buffer, [{
@@ -174,7 +174,7 @@ describe('upload: split into one batch per part', () => {
       const ws = wb.getWorksheet('Master')!;
       ws.getRow(1).getCell(200).value = 'My own notes';            // a column Sham PMIS does not own
       ws.getRow(2).getCell(200).value = 'see me';
-      wb.addWorksheet('Scratch').addRow(['a sheet GSDN Workspace does not know']);
+      wb.addWorksheet('Scratch').addRow(['a sheet Sham PMIS does not know']);
     } });
     const res = await uploadFile(m.as.entry.api, file);
     expect(res.status).toBe(202);
