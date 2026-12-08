@@ -20,10 +20,12 @@ export function EntityKindsSettings() {
   const [ar, setAr] = useState('');
   const [active, setActive] = useState(true);
   const [order, setOrder] = useState('0');
+  const [closed, setClosed] = useState('');
   if (!q.data) return <section className="card p-4" data-testid="entity-kinds"><QueryFallback queries={[q]} testid="entity-kinds-loading" /></section>;
-  const open = (k: EntityKind) => { setEdit(k); setEn(k.name_en); setAr(k.name_ar ?? ''); setActive(k.is_active); setOrder(String(k.sort_order)); save.reset(); };
+  const open = (k: EntityKind) => { setEdit(k); setEn(k.name_en); setAr(k.name_ar ?? ''); setActive(k.is_active); setOrder(String(k.sort_order)); setClosed(k.closed_states.join(', ')); save.reset(); };
+  const closedList = closed.split(/[\s,]+/).filter(Boolean);
   const n = Number(order);
-  const valid = en.trim().length >= 2 && Number.isInteger(n) && n >= 0 && n <= 99999;
+  const valid = en.trim().length >= 2 && Number.isInteger(n) && n >= 0 && n <= 99999 && closedList.length <= 30 && closedList.every((c) => /^[a-z][a-z0-9_]{1,40}$/.test(c));
   return (
     <section className="space-y-3" data-testid="entity-kinds">
       <div><h2 className="font-bold">{t('settings.ek_title')}</h2><p className="text-sm text-mute">{t('settings.ek_note')}</p></div>
@@ -44,11 +46,12 @@ export function EntityKindsSettings() {
       </table>
       <FormDialog open={!!edit} onClose={() => setEdit(null)} title={t('settings.ek_edit', { kind: edit?.kind ?? '' })} testid="ek-dialog" busy={save.isPending} disabled={!valid}
         error={save.isError ? errText(save.error, t) : null}
-        onSubmit={(reason) => edit && save.mutate({ kind: edit.kind, version: edit.version, reason, name_en: en.trim(), name_ar: ar.trim() || null, is_active: active, sort_order: n },
+        onSubmit={(reason) => edit && save.mutate({ kind: edit.kind, version: edit.version, reason, name_en: en.trim(), name_ar: ar.trim() || null, is_active: active, sort_order: n, closed_states: closedList },
           { onSuccess: () => { setEdit(null); toast(t('settings.ek_saved')); } })}>
         <label className="block text-sm font-semibold">{t('settings.ek_name_en')}<input className="input mt-1 w-full" data-testid="ek-name-en" value={en} onChange={(e) => setEn(e.target.value)} /></label>
         <label className="mt-2 block text-sm font-semibold">{t('settings.ek_name_ar')}<input className="input mt-1 w-full" dir="rtl" data-testid="ek-name-ar" value={ar} onChange={(e) => setAr(e.target.value)} /></label>
         <label className="mt-2 block text-sm font-semibold">{t('settings.ek_order')}<input type="number" min={0} max={99999} className="input mt-1 w-32" data-testid="ek-order" value={order} onChange={(e) => setOrder(e.target.value)} /></label>
+        <label className="mt-2 block text-sm font-semibold">{t('settings.ek_closed')}<input className="input mt-1 w-full" data-testid="ek-closed" value={closed} onChange={(e) => setClosed(e.target.value)} /><span className="block text-xs font-normal text-mute">{t('settings.ek_closed_note')}</span></label>
         <label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" data-testid="ek-active" checked={active} onChange={(e) => setActive(e.target.checked)} />{t('settings.ek_active')}</label>
       </FormDialog>
     </section>
