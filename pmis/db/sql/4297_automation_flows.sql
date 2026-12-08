@@ -383,6 +383,10 @@ CREATE OR REPLACE FUNCTION automation_flow_notify(p_rule_id uuid, p_period text,
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE n integer := 0; au text := p_audience ->> 'type';
 BEGIN
+  -- grant-gate: internal helper of automation_flow_fire. Same gate as its caller: the signed automation job or a System Admin (tighten-only; the caller already holds one of the two).
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'automation_flows' AND NOT public.app_user_is_system_admin(public.app_actor()) THEN
+    RAISE EXCEPTION '%: the automation job or a System Admin required', 'automation_flow_notify' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   INSERT INTO public.notifications (user_id, channel, kind, title, body, link, module_key)
   SELECT u.user_id, 'in_app', 'alert_rule',
          coalesce(nullif(p_title ->> u.loc, ''), p_title ->> 'en'),
