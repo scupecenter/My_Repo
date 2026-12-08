@@ -7,7 +7,7 @@ import { parseIfMatch } from '../common/etag';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 
-const KEYS = ['copy_link', 'skip_link', 'peek_keys', 'filter_folders', 'table_options', 'remember_scroll'] as const;
+const KEYS = ['copy_link', 'skip_link', 'peek_keys', 'filter_folders', 'table_options', 'remember_scroll', 'totals_row'] as const;
 const putBody = z.object({
   values: z.object(Object.fromEntries(KEYS.map((k) => [k, z.boolean().optional()]))).strict(),
   reason: z.string().trim().min(3).max(1000),

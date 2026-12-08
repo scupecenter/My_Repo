@@ -28204,6 +28204,7 @@ export interface components {
             filter_folders: boolean;
             table_options: boolean;
             remember_scroll: boolean;
+            totals_row: boolean;
         };
         /** @description The comfort switches of `ui.comfort_defaults`: one boolean per switch. */
         ComfortSwitchesPatch: {
@@ -28213,6 +28214,7 @@ export interface components {
             filter_folders?: boolean;
             table_options?: boolean;
             remember_scroll?: boolean;
+            totals_row?: boolean;
         };
         /** @description 0.15.876. The admin default of the comfort switches (setting `ui.comfort_defaults`, migration 0876). */
         ComfortDefaults: {

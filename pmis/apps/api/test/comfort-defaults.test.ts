@@ -17,7 +17,7 @@ let noStep: Actor;
 let plain: Actor;
 let delegateAll: Actor;
 const REASON = 'Owner request 2026-11-29';
-const ALL = { copy_link: true, skip_link: true, peek_keys: true, filter_folders: true, table_options: true, remember_scroll: true };
+const ALL = { copy_link: true, skip_link: true, peek_keys: true, filter_folders: true, table_options: true, remember_scroll: true, totals_row: true };
 
 beforeAll(async () => {
   app = await startApp();
@@ -68,15 +68,15 @@ describe('comfort defaults (0876)', () => {
   it('saves only the switches sent (audited with before and after), refuses the same values again (409), and a stale tag (412)', async () => {
     const before = await audits();
     const cur = await read(admin);
-    const ok = await put(admin, { values: { skip_link: false, peek_keys: false }, reason: REASON }, etag(cur));
+    const ok = await put(admin, { values: { skip_link: false, peek_keys: false, totals_row: false }, reason: REASON }, etag(cur));
     expect(ok.status).toBe(200);
-    expect(ok.body).toMatchObject({ values: { ...ALL, skip_link: false, peek_keys: false }, can_edit: true });
+    expect(ok.body).toMatchObject({ values: { ...ALL, skip_link: false, peek_keys: false, totals_row: false }, can_edit: true });
     expect((await read(plain)).body).toMatchObject({ values: { skip_link: false, copy_link: true } });
     expect((await put(admin, { values: { skip_link: false }, reason: REASON }, etag(ok))).status).toBe(409);
     expect((await put(admin, { values: { skip_link: true }, reason: REASON }, etag(cur))).status).toBe(412);
     const rows = await audits();
     expect(rows.length).toBe(before.length + 1);
-    expect(rows[rows.length - 1]).toMatchObject({ before: ALL, after: { ...ALL, skip_link: false, peek_keys: false }, reason: REASON });
+    expect(rows[rows.length - 1]).toMatchObject({ before: ALL, after: { ...ALL, skip_link: false, peek_keys: false, totals_row: false }, reason: REASON });
     const back = await put(admin, { values: ALL, reason: REASON }, etag(ok));
     expect(back.status).toBe(200);
     expect(back.body).toMatchObject({ values: ALL });

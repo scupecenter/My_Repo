@@ -37696,7 +37696,7 @@ components:
       type: object
       description: 'The comfort switches of `ui.comfort_defaults`: one boolean per switch.'
       additionalProperties: false
-      required: [copy_link, skip_link, peek_keys, filter_folders, table_options, remember_scroll]
+      required: [copy_link, skip_link, peek_keys, filter_folders, table_options, remember_scroll, totals_row]
       properties:
         copy_link: { type: boolean }
         skip_link: { type: boolean }
@@ -37704,6 +37704,7 @@ components:
         filter_folders: { type: boolean }
         table_options: { type: boolean }
         remember_scroll: { type: boolean }
+        totals_row: { type: boolean }
     ComfortSwitchesPatch:
       type: object
       description: 'The comfort switches of `ui.comfort_defaults`: one boolean per switch.'
@@ -37715,6 +37716,7 @@ components:
         filter_folders: { type: boolean }
         table_options: { type: boolean }
         remember_scroll: { type: boolean }
+        totals_row: { type: boolean }
     ComfortDefaults:
       type: object
       description: '0.15.876. The admin default of the comfort switches (setting `ui.comfort_defaults`, migration 0876).'
