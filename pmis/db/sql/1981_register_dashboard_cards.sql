@@ -26,6 +26,7 @@ GRANT EXECUTE ON FUNCTION register_dashboard_cards() TO pmis_app;
 CREATE OR REPLACE FUNCTION dashboard_register_card(p_keys text[]) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: a signed-in person or a signed job
   RETURN coalesce((SELECT jsonb_agg(jsonb_build_object(
              'register_key', d.register_key,
              'name_en', d.name_en,
