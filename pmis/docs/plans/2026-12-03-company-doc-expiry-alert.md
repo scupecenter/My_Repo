@@ -1,4 +1,4 @@
-# Company document expiry rule (automation item 1, migration 4740)
+# Company document expiry rule (automation item 1, migration 8035)
 
 Re-land of the rule on current main: the base it needed (company contacts and documents, 0745) is on main; the rule itself was not in any open PR. Depends on the Automation centre (0342) and 0745.
 
@@ -16,4 +16,4 @@ Re-land of the rule on current main: the base it needed (company contacts and do
 - Not built: sending to the company itself (stays off, belongs to the Report Center contact work).
 
 ## Build
-Migration 4740 (mirror `db/sql/4740_company_doc_expiry_alert.sql`, byte-identical), `alert-rules.service.ts` catalogue, web form fields, EN/AR i18n, mock handler, schema types, openapi enum and history line, API test, web test, Playwright EN/AR spec.
+Migration 8035 (already on main) (mirror `db/sql/8035_company_doc_expiry_alert.sql`, byte-identical), `alert-rules.service.ts` catalogue, web form fields, EN/AR i18n, mock handler, schema types, openapi enum and history line, API test, web test, Playwright EN/AR spec.

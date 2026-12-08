@@ -18,7 +18,6 @@
 | [06-site-map-tiles.md](06-site-map-tiles.md) | خريطة المواقع على بلاطات من خادمك | Site map on map tiles served from your own server (off by default) |
 | [08-workflow-studio-lists.md](08-workflow-studio-lists.md) | استوديو مسار العمل: القوائم والتعديل داخل الجدول | Workflow Studio: lists and editing in the table |
 | [display-extras.md](display-extras.md) | مفاتيح الميزات الصغيرة لكل جهاز | Small display features (copy link, chart download, last updated, due dates in words, totals row, private notes) and where to switch them |
-| [company-doc-expiry-rule.md](company-doc-expiry-rule.md) | قاعدة تنبيه انتهاء وثائق الشركات | Company document expiry rule: a configurable alert in Settings > Automation > Rules |
 | [04-export-all-registers.md](04-export-all-registers.md) | تنزيل كل السجلات | Downloading every register (EN / AR) |
 | [05-upload-policy.md](05-upload-policy.md) | سياسة الرفع لاستيراد الماستر | Upload policy for the Master import (EN / AR) |
 | [compare-sites.md](compare-sites.md) | مقارنة موقعين | Compare two sites |
@@ -39,6 +38,7 @@
 | [approver-standin-prompt.md](approver-standin-prompt.md) | A note on Approvals asking to name a stand-in when approvals are waiting |
 | [acquisition-site-location.md](acquisition-site-location.md) | Proposing a site location from the selected acquisition candidate |
 | [shortage-draft-purchase-request.md](shortage-draft-purchase-request.md) | Draft purchase request from a material shortage line |
+| [field-register-entry.md](field-register-entry.md) | Register entry without a connection in Field mode |
 | [automation-centre.md](automation-centre.md) | Automation centre: when/then view of the alert rules, templates and runs |
 | [site-address-change.md](site-address-change.md) | Propose a change of the site address through Change Control |
 | [comment-box-extras.md](comment-box-extras.md) | Quick text and link previews in comments |
@@ -61,6 +61,8 @@
 | [dash_compare_all.md](dash_compare_all.md) | One Compare with period for the dashboard |
 | [dash_keyboard.md](dash_keyboard.md) | Keyboard and still dashboard |
 | [dash_print.md](dash_print.md) | Print and export of the dashboard |
+| [inbox-triage.md](inbox-triage.md) | Clear the Inbox fast: Done, Later, grouping, bulk actions and keys |
+| [my-work-bulk.md](my-work-bulk.md) | Change several tasks at once on My Work |
 | [dash_screen.md](dash_screen.md) | Dashboard screen settings, preview and reset |
 | [phone-layout.md](phone-layout.md) | Bottom tab bar, pull to refresh and one-hand shortcuts on a phone |
 | [pinned-rows.md](pinned-rows.md) | Pinned tasks and sites on My Work and the Daily Plan |
@@ -110,3 +112,4 @@
 | [register-counters.md](register-counters.md) | New since your last visit: register counters |
 | [sla-clocks-warnings.md](sla-clocks-warnings.md) | SLA clocks per register, warnings and escalation |
 | [status-update-teams.md](status-update-teams.md) | Status update teams as a Settings list |
+| [company-doc-expiry-rule.md](company-doc-expiry-rule.md) | An alert when a company document is about to expire or has expired |
