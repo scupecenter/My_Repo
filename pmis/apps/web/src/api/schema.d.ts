@@ -284,6 +284,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/document-search-index/ocr-enabled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch OCR of scanned documents on or off (System Admin)
+         * @description 0.15.892 (migration 0892, `admin_save_document_ocr`): when on, the background indexing pass reads clean-scan image files whose text row is unsupported or empty, and clean-scan PDF files without a text layer (their pages rendered, the first 20), with OCR (English and Arabic). Off by default. A reason and If-Match (the `ocr_version` of `GET /admin/document-search-index`); audited `document_ocr_update`.
+         */
+        put: operations["setDocumentSearchOcrEnabled"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/login": {
         parameters: {
             query?: never;
@@ -1435,6 +1455,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/menu-counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The two menu numbers (approvals and my work) in one light call
+         * @description N-002, N-024. Returns `approvals` and `my_work`: the `counts.total` that `GET /approvals` (tab all) and `GET /me/tasks` (bucket do_now) answer, with the same scope and rights; a number the
+         *     caller may not read is null. No row is returned. The menu asks it once a minute and not while the tab is hidden.
+         */
+        get: operations["getMenuCounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/tasks": {
         parameters: {
             query?: never;
@@ -2157,6 +2198,27 @@ export interface paths {
         };
         /** Assignment rows (by-role view) */
         get: operations["listAssignments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assignments/unknown-modules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Module keys of current assignments that name no module (read only)
+         * @description Gap 33. Lists each module key held by a current assignment that is neither a built-in module nor a custom register (matched on the part before the first dot, like the database), with the number
+         *     of assignments and people holding it. Such a key grants nothing. Needs `admin.users` view. Nothing is changed. Writes refuse the same keys with 422 `unknown_module` (bulk-assign, bulk-update, copy).
+         */
+        get: operations["listUnknownAssignmentModules"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3267,7 +3329,7 @@ export interface paths {
         put?: never;
         /**
          * Add a slot to the task (one more candidate, or a conditional document that applies)
-         * @description For a document type placed on the task: a document that is `conditional` and whose rule Sham PMIS cannot evaluate yet (declare that it applies), or one more slot of the same type for another candidate
+         * @description For a document type placed on the task: a document that is `conditional` and whose rule GSDN Workspace cannot evaluate yet (declare that it applies), or one more slot of the same type for another candidate
          *     (`candidate_label`, for example each SAR candidate of A1). Allowed to Data Entry (L1) while the task is pending or ongoing. 409 `duplicate` when a slot of that type and label exists already.
          */
         post: operations["addTaskSlot"];
@@ -4044,9 +4106,9 @@ export interface paths {
          * Publish a draft (structural change); new sites use it
          * @description Runs the ADR 0010 §2 validation. Returns 422 `workflow_invalid` with the list of problems.
          *     Answers 409 `freeze_active` during the structural freeze (`GET /settings/structural-freeze`, B9).
-         *     During the parallel run, a change that affects Master export columns needs `confirm_master_impact` equal to the
+         *     While the freeze window is active, a change that affects Master export columns needs `confirm_master_impact` equal to the
          *     phrase in `master_impact.confirmation_phrase` of the validation result.
-         *     Required typed confirmation (0.2.5, per CLAUDE.md), `confirm_text` must equal `v<version>` (for example `v4`), else 422 `confirmation_mismatch`.
+         *     Required typed confirmation (0.2.5, per owner-answers-2026-11-04.md), `confirm_text` must equal `v<version>` (for example `v4`), else 422 `confirmation_mismatch`.
          */
         post: operations["publishWorkflowVersion"];
         delete?: never;
@@ -4101,7 +4163,7 @@ export interface paths {
         /**
          * Add a task inside a milestone of a draft (or of a published version, decision B8)
          * @description Decision 4 of 2026-11-12 (migration 0090). Needs a System Admin or a delegate of `task_definitions.create` for all regions (403 otherwise), a reason and a step-up (401).
-         *     The code is never reused in the version (409 `duplicate`). On a published version a task that counts toward its milestone needs `confirm_master_impact` during the parallel run
+         *     The code is never reused in the version (409 `duplicate`). On a published version a task that counts toward its milestone needs `confirm_master_impact` while the freeze window is active
          *     (422 `master_impact_unconfirmed`) and answers the warning `counting_task_may_move_milestone`. Field errors (422 `validation_failed`, `errors[].path` `/code`, `/name_en`, `/stage_code`,
          *     `/predecessors`, `/after_task_code`). The new task also gets its SLA rule, documents and matrix cells like any other (configured in their own screens).
          */
@@ -4893,7 +4955,7 @@ export interface paths {
         };
         /**
          * Health for an external monitor (no session; words only)
-         * @description For a monitor outside Sham PMIS (owner answer Q167). No counts, names or addresses. 200 with `ok` or `degraded` (mail failing, an integrity break, a failed job in the last 24 hours, the document store not writable, or the database behind the code's migration level); 503 `down` when the database does not answer. The API itself does not limit it; a reverse proxy in front may answer 429.
+         * @description For a monitor outside GSDN Workspace (owner answer Q167). No counts, names or addresses. 200 with `ok` or `degraded` (mail failing, an integrity break, a failed job in the last 24 hours, the document store not writable, or the database behind the code's migration level); 503 `down` when the database does not answer. The API itself does not limit it; a reverse proxy in front may answer 429.
          */
         get: operations["getHealth"];
         put?: never;
@@ -5166,7 +5228,7 @@ export interface paths {
          * Start a full, partial or current-view export in the Site Master layout (job; needs the `export` grant)
          * @description All sheets and the 187 columns of the Site Master layout (the system's own `master_columns` are the reference, not a file), plus custom fields that carry a Master export column.
          *     Content is limited to the caller's regions and modules (B3); a System Admin gets everything. The same export feeds
-         *     the parallel-run comparison. Starting the export is audited.
+         *     the comparison. Starting the export is audited.
          *
          *     **Full, partial or current view (0.2.3).** No `parts` (or an empty array) exports the whole project. `parts` picks parts
          *     from `GET /exports/parts`. `view` exports exactly what a list screen shows (its filters, columns and sort). `parts` and
@@ -5428,7 +5490,7 @@ export interface paths {
         /**
          * Derived "stopped at" issue rows (computed, never stored)
          * @description 0.15.87. One row per stopped site: the site is not finished (not completed or cancelled, On-Air milestone MS6 not approved) and has an open task that is late
-         *     (SLA colour red) or blocked (rejected or suspended). The row shows the LATEST such task in workflow order. `category` and `blocker_reason` come from the map
+         *     (SLA colour red) or blocked (rejected or suspended). The row shows the LATEST such task in workflow order. 0.15.4153: a site whose uplink site (a site code of the file) is not On-Air is stopped by that cause too, category `Telecom`, reason `Uplink Site Not Ready`, `why` `uplink_not_ready`; still one row per site (a site that also has a late or blocked task keeps that row and gets `uplink_not_ready` true). `category` and `blocker_reason` come from the map
          *     `/settings/issue-task-map`; a task without a map row shows `Other` and `not_classified` true. Read only; the caller's regions of `issues` apply.
          */
         get: operations["listIssueStoppedRows"];
@@ -6606,7 +6668,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The 45 SLA sheet columns D:AV and Sham PMIS task of each (Q14)
+         * The 45 SLA sheet columns D:AV and GSDN Workspace task of each (Q14)
          * @description 0.12.0. Needs `admin.settings` view. B-10a and B-10b are both measured by B10 (flag `rt_or_gf`); B-6 is tagged `inherited` (Q13).
          */
         get: operations["listSlaMasterColumns"];
@@ -7550,8 +7612,8 @@ export interface paths {
          */
         get: operations["getMfaExemption"];
         /**
-         * Exempt a user from Sham PMIS MFA requirement
-         * @description Removes only Sham PMIS `amr = mfa` check for sign-in and step-up of that user. MFA enforced by Entra Conditional Access is not affected. Needs a reason and the acting admin's own step-up. Nobody can exempt themselves (403 `self_beneficiary`). The user is emailed and sees an "MFA exempt" badge on Users & Roles.
+         * Exempt a user from GSDN Workspace MFA requirement
+         * @description Removes only GSDN Workspace `amr = mfa` check for sign-in and step-up of that user. MFA enforced by Entra Conditional Access is not affected. Needs a reason and the acting admin's own step-up. Nobody can exempt themselves (403 `self_beneficiary`). The user is emailed and sees an "MFA exempt" badge on Users & Roles.
          */
         put: operations["setMfaExemption"];
         post?: never;
@@ -7825,7 +7887,7 @@ export interface paths {
         /** Structural-change freeze (B9) */
         get: operations["getStructuralFreeze"];
         /**
-         * Set the freeze window (pilot start to end of the parallel-run month)
+         * Set the freeze window (start and end of the window)
          * @description While active, publishing, replacing the structure of a draft, removing a milestone or gate, moving a task to another milestone and choosing the closing task answer 409 `freeze_active`. Light changes and new tasks inside an existing milestone stay allowed. Setting a window after a lift locks again (0.15.16).
          */
         put: operations["setStructuralFreeze"];
@@ -7847,7 +7909,7 @@ export interface paths {
         put?: never;
         /**
          * Lift the freeze (System Admin only)
-         * @description Needs a written reason and step-up. The lift is audited. Required typed confirmation (0.2.5, per CLAUDE.md), `confirm_text` must equal `structural-freeze`, else 422 `confirmation_mismatch`.
+         * @description Needs a written reason and step-up. The lift is audited. Required typed confirmation (0.2.5, per owner-answers-2026-11-04.md), `confirm_text` must equal `structural-freeze`, else 422 `confirmation_mismatch`.
          */
         post: operations["liftStructuralFreeze"];
         delete?: never;
@@ -12979,7 +13041,7 @@ export interface paths {
         };
         /**
          * Document Library definitions
-         * @description Data, never code (CLAUDE.md "Document Library").
+         * @description Data, never code (owner-answers-2026-11-04.md "Document Library").
          */
         get: operations["listDocumentTypes"];
         put?: never;
@@ -13166,7 +13228,7 @@ export interface paths {
          *     The first failure answers 422 `template_rejected` with `reason` = TemplateRejectReason, writes a System Log row (`source = template-check`, the reason, the file name and hash) and creates no batch.
          *     A file that passes is read as values (a formula or a text starting with `=` is a cell error), staged by the database and answered 202 with the batch in status `validated`: each row is resolved inside the caller's regions, matched to a record by `Record ID` or by the register's natural key, validated with the same rules as manual entry, and classified. Rows with errors stay in the batch as `error` and never go on. Nothing reaches the register until the uploader sends the batch and the rows are approved.
          *     **Big files (0.15.3).** A file with more data rows (all its sheets) than 4 times the setting `imports.async_rows` (default 200) passes every check above in the request, then answers 202 with the upload in status `parsing` (`id` = `upload_id`, `progress` of `kind` `upload`, `warnings`); its parts are staged in the background, each in a transaction of its own under the uploader's context, with the same functions and the same result as the synchronous staging. Poll `GET /import-batches/{id}`: once staged it answers the batch the file produced (TPL-MASTER: the first part with `group_id`, `parts`, `warnings`). The same file of the same person while it is parsed answers 409 `upload_processing`.
-         *     **Stream templates and TPL-MASTER (0.11.5).** A stream file is staged as one batch of task rows (`stream` set, `register_key` null): see the 0.11.3 line of the versions list for the checks. A TPL-MASTER file answers the first batch of its parts with `group_id`, `parts` (every batch, in the order Master sheet streams then register sheets) and `warnings`; 422 `validation_failed` when no cell can be entered (the values are only in columns Sham PMIS does not read), 422 `template_rejected` (`checksum_mismatch`) when a sheet lost an issued header, and `import_not_allowed` only when no part may be imported. A task upload (`task_id`) accepts a stream template of the task's stream only.
+         *     **Stream templates and TPL-MASTER (0.11.5).** A stream file is staged as one batch of task rows (`stream` set, `register_key` null): see the 0.11.3 line of the versions list for the checks. A TPL-MASTER file answers the first batch of its parts with `group_id`, `parts` (every batch, in the order Master sheet streams then register sheets) and `warnings`; 422 `validation_failed` when no cell can be entered (the values are only in columns GSDN Workspace does not read), 422 `template_rejected` (`checksum_mismatch`) when a sheet lost an issued header, and `import_not_allowed` only when no part may be imported. A task upload (`task_id`) accepts a stream template of the task's stream only.
          */
         post: operations["uploadImportBatch"];
         delete?: never;
@@ -13387,7 +13449,7 @@ export interface paths {
          * Upload the real Site Master (no _tpl): identify, check, compare; nothing is applied
          * @description Admin-only path for the real Master (Q1): System Admin or a delegate of `administer` on `templates` (403 before the file is read). The package guard of the templates applies (size 5 MB, no macros, embedded objects, external links or zip bomb).
          *     The file is identified by its sheet names (`Master`) and the three Master header rows (group, sub-group, name), and its structure is checked against the 187 Master columns: a missing typed column refuses it (`structure_mismatch`); a moved or extra column is reported. A file with a `_tpl` sheet is a PMIS template (`is_pmis_template`: upload it on the Templates page).
-         *     The original is stored as uploaded with its SHA-256. Every Master row is compared with what Sham PMIS holds for its site (`MasterImportDiff`); the role and region values go through the alias tables (Q8, Q10). Nothing else changes.
+         *     The original is stored as uploaded with its SHA-256. Every Master row is compared with what GSDN Workspace holds for its site (`MasterImportDiff`); the role and region values go through the alias tables (Q8, Q10). Nothing else changes.
          *     Each refusal answers 422 `template_rejected` with `reason` and writes a System Log row (`source = master-import`); each accepted upload is audited and logged.
          *     **Big files (0.15.3).** A Master with more data rows than 4 times `imports.async_rows` (default 200) passes the identification and structure checks in the request, then answers 202 with the run in status `staging` and `staging` (its progress); the rows are compared 100 at a time in the background under the same person, then the run is `previewed` with the same summary and differences as a comparison in the request. The same file of the same person while it is compared answers 409 `upload_processing`.
          */
@@ -13519,7 +13581,7 @@ export interface paths {
          *     **0.15.11:** `historical_load.approve_directly` (owner decision 2026-11-12) approves every submitted task of the historical load at once as an admin override (no L2 step); the batches and their rows read approved; it applies the same way in the background and in a chunked send.
          *     **0.15.11:** `historical_load.registers` (owner decision 2026-11-12) also loads the register sheets of the run's stored file (RF & Design, Acquisition, Permission Log, PR-PO, GECOL, HLC, As-Built, Risk Register) as register batches of the same group, after the Master batches; with `approve_directly` their rows are approved at once too. Personal columns are never read. 409 `invalid_transition` when the original file is not stored or does not match the run.
          *     **0.15.36:** `historical_load.reapply` (owner decision 2026-11-17) applies again a file another run already applied, with `approve_directly` only: the open Master import batches of earlier historical loads and of the same file are discarded first (audited per batch, their unsent rows never applied), then the file is loaded and approved directly. Without it, the 409 of a file already applied carries `already_applied` and `applied_run_id`.
-         *     **0.15.73:** `create_sites` (owner request 2026-11-25) first creates the sites of the file that are not in Sham PMIS, by the path of an approved New sites row (a System Admin, or the holder of both L1 and L2 of the Matrix row `site_creation`; 403 `action_forbidden` otherwise; see `MasterImportRun.create_sites_offer`), then enters their task columns and register sheets. Existing Site IDs are never touched. The result is in `outcome.create_sites`; in the background the creation is the first phase of `applying`.
+         *     **0.15.73:** `create_sites` (owner request 2026-11-25) first creates the sites of the file that are not in GSDN Workspace, by the path of an approved New sites row (a System Admin, or the holder of both L1 and L2 of the Matrix row `site_creation`; 403 `action_forbidden` otherwise; see `MasterImportRun.create_sites_offer`), then enters their task columns and register sheets. Existing Site IDs are never touched. The result is in `outcome.create_sites`; in the background the creation is the first phase of `applying`.
          */
         post: operations["applyMasterImportRun"];
         delete?: never;
@@ -13566,7 +13628,7 @@ export interface paths {
         /**
          * Test (dry run) or save a change of the template mapping
          * @description System Admin or a delegate of `edit` on `templates` for all regions (403 otherwise). A reason is required. `dry_run: true` applies the change in a transaction that is rolled back and answers the impact per template (columns added, removed, changed; the version a save would issue; batches still in preview). A save issues the next versions of the templates whose columns change, with the reason, and is audited with before and after.
-         *     Field-level errors: `calculated_field` (a field the workflow sets, a calculated or register-owned field, or a task a template never writes, cannot become typed), `column_not_owned` (a Master column Sham PMIS does not own), `unknown_task`.
+         *     Field-level errors: `calculated_field` (a field the workflow sets, a calculated or register-owned field, or a task a template never writes, cannot become typed), `column_not_owned` (a Master column GSDN Workspace does not own), `unknown_task`.
          */
         post: operations["saveTemplateMapping"];
         delete?: never;
@@ -14277,6 +14339,40 @@ export interface paths {
          * @description `reorder_level` null clears the limit. `If-Match` is optional (the first setting has no version); a stale version answers 412. Audited with a reason.
          */
         put: operations["putReorderLimit"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/items/{item_id}/suppliers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Suppliers of an item, the preferred one first (contract 0.15.1541) */
+        get: operations["listWarehouseItemSuppliers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/items/{item_id}/suppliers/{party_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** List, prefer or remove one supplier of an item (System Admin or a delegate of warehouse.items.edit for all regions) */
+        put: operations["putWarehouseItemSupplier"];
         post?: never;
         delete?: never;
         options?: never;
@@ -15745,6 +15841,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reports/team-calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open planned tasks with the person each is pinned to (N-087, read only)
+         * @description N-087, no migration. Needs `view` on `sites` and on `reports`; only the caller's regions (same rule as `/reports/workload`). Open tasks (open, entry, in_review, in_approval) with a planned date, at most 1000 rows, oldest date first. `holder` is the person the task is pinned to (the claimant), or null when nobody claimed it: an unclaimed task is not spread over everyone who could take it. `late` = the SLA is past its maximum. Optional `from` and `to` (YYYY-MM-DD, 422 otherwise) and `region_id`.
+         */
+        get: operations["getTeamCalendar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reports/site-compare": {
         parameters: {
             query?: never;
@@ -16314,7 +16430,7 @@ export interface paths {
          *     has an approved baseline date before today; `late` is either of them.
          *     **Coordinates.** `has_coordinates` is true when latitude is between 18 and 34.5 and longitude between 8 and 26 (as OV-12); `counts.without_coordinates` counts the
          *     other active, not cancelled sites (`GET /sites?coordinates=missing` lists them).
-         *     The list is not paged: 1000 sites answer in well under 2 s (CLAUDE.md). The filters of the map (status, region, sub-region, site owner, scenario, stream, milestone,
+         *     The list is not paged: 1000 sites answer in well under 2 s (owner-answers-2026-11-04.md). The filters of the map (status, region, sub-region, site owner, scenario, stream, milestone,
          *     cluster, late only, search) are applied in the browser.
          */
         get: operations["getDashboardSiteMap"];
@@ -16509,7 +16625,7 @@ export interface paths {
         };
         /**
          * The central Project Status items with their manual percentage and its history (0.11.0, Q118)
-         * @description The central items of the Project Status weight set in force (project-wide items Sham PMIS holds no data for), the value in force today and every entry, newest first. Needs `dashboard.view`. `can_edit` says whether the caller may add a value: the Project Manager (a role of the setting `dashboard.manual_items.roles`, default PM, on an all-regions assignment), a System Admin, or anyone holding `dashboard.project_status` edit for all regions.
+         * @description The central items of the Project Status weight set in force (project-wide items GSDN Workspace holds no data for), the value in force today and every entry, newest first. Needs `dashboard.view`. `can_edit` says whether the caller may add a value: the Project Manager (a role of the setting `dashboard.manual_items.roles`, default PM, on an all-regions assignment), a System Admin, or anyone holding `dashboard.project_status` edit for all regions.
          */
         get: operations["listManualProjectStatusItems"];
         put?: never;
@@ -18430,17 +18546,24 @@ export interface components {
             }[];
         };
         IssueStoppedRow: {
+            /** Format: uuid */
+            site_id?: string;
             site_code: string;
             /** Format: uuid */
-            task_id?: string;
-            task_code: string;
-            task_name_en?: string;
+            task_id?: string | null;
+            /** @description null on a row that is only an uplink row (0.15.4153). */
+            task_code: string | null;
+            task_name_en?: string | null;
             task_name_ar?: string | null;
-            stage_code: string;
-            stage_name?: string;
+            stage_code: string | null;
+            stage_name?: string | null;
             state: string;
             /** @enum {string} */
-            why: "late" | "rejected" | "suspended";
+            why: "late" | "rejected" | "suspended" | "uplink_not_ready";
+            /** @description 0.15.4153. True when the uplink site of this site is not On-Air. */
+            uplink_not_ready?: boolean;
+            uplink_site_code?: string | null;
+            uplink_site_name?: string | null;
             working_days_elapsed?: number | null;
             category: string;
             blocker_reason?: string | null;
@@ -18452,6 +18575,7 @@ export interface components {
             counts: {
                 total: number;
                 not_classified: number;
+                uplink_not_ready?: number;
             };
         };
         IssueTaskMapItem: {
@@ -19066,6 +19190,22 @@ export interface components {
             pending: number;
             /** Format: date-time */
             last_extracted_at: string | null;
+            /** @description 0.15.892: the OCR switch `documents.ocr_enabled` (default off). */
+            ocr_enabled: boolean;
+            /** @description 0.15.892: the version of the OCR switch, sent as If-Match to `PUT /admin/document-search-index/ocr-enabled`. */
+            ocr_version: number;
+            /** @description 0.15.892: files whose text came from OCR. */
+            ocr_done: number;
+            /** @description 0.15.892: clean-scan image files and text-less scanned PDF files still to OCR (switch on or off). */
+            ocr_pending: number;
+        };
+        DocumentSearchOcrSettings: {
+            enabled: boolean;
+            version: number;
+            /** Format: date-time */
+            updated_at: string | null;
+            /** Format: uuid */
+            updated_by: string | null;
         };
         SearchGroup: {
             type: components["schemas"]["SearchType"];
@@ -19104,7 +19244,7 @@ export interface components {
         Problem: {
             /**
              * Format: uri-reference
-             * @example https://pmis.sham.internal/problems/note_required
+             * @example https://pmis.aljeel.internal/problems/note_required
              */
             type: string;
             title: string;
@@ -20175,7 +20315,7 @@ export interface components {
             revoked_by?: components["schemas"]["UserRef"];
         };
         /**
-         * @description Delegation goes to anyone (CLAUDE.md "Delegation covers anything, to anyone"). Every active member of a role or group holds the delegated rights while they are members; each action is logged "X on behalf of System Admin". Joining the target cannot be used to grant oneself the rights; adding oneself to a target group, or assigning oneself a target role, is refused with `self_beneficiary` unless done by a System Admin acting without delegation.
+         * @description Delegation goes to anyone (owner-answers-2026-11-04.md "Delegation covers anything, to anyone"). Every active member of a role or group holds the delegated rights while they are members; each action is logged "X on behalf of System Admin". Joining the target cannot be used to grant oneself the rights; adding oneself to a target group, or assigning oneself a target role, is refused with `self_beneficiary` unless done by a System Admin acting without delegation.
          * @enum {string}
          */
         DelegationTargetKind: "user" | "role" | "group";
@@ -20612,7 +20752,7 @@ export interface components {
             last_activity_at?: string | null;
             /** @description 0.15.30 (F2). The "stale" badge: `idle_working_days` is at least `stale_after_wd`. */
             stale?: boolean;
-            /** @description 0.15.30 (F2). The idle limit in force: the setting `stale_idle_days` of the dashboard settings (default 2, CLAUDE.md B12b). */
+            /** @description 0.15.30 (F2). The idle limit in force: the setting `stale_idle_days` of the dashboard settings (default 2, owner-answers-2026-11-04.md B12b). */
             stale_after_wd?: number;
             /** @description Why the task is locked (empty when it is not), so "Why locked?" needs no extra call. */
             lock_reasons?: components["schemas"]["LockReason"][];
@@ -20751,7 +20891,7 @@ export interface components {
             blank_form_file_id?: string | null;
             /** Format: date */
             valid_to?: string | null;
-            /** @description 0.12.4 (Q226): the rule of this conditional document waits for data Sham PMIS does not have yet (no approved Procurement order with a delivery). Shown as not required; the task cannot be approved until it is decided or Data Entry declares that the document applies. */
+            /** @description 0.12.4 (Q226): the rule of this conditional document waits for data GSDN Workspace does not have yet (no approved Procurement order with a delivery). Shown as not required; the task cannot be approved until it is decided or Data Entry declares that the document applies. */
             determination_pending?: boolean;
             /** @description 0.12.4 (Q229): the slot kept the approval of the previous version of its record; a replacement sends it back to L2. */
             inherited_approval?: boolean;
@@ -21056,7 +21196,7 @@ export interface components {
             task_id?: string | null;
             /** Format: uuid */
             site_id?: string;
-            /** @description `edit_date` for a task, `site_edit` for a site. 0.15.38: `historical_no_source_na` for a task made N/A "historical load: no source" by the historical Master load (migration 0126); its revert restores the task. 0.15.39: `historical_gate_open` (entity `site`) for a phase gate opened because the site moved past it, and `historical_inferred_date` (entity `task`) for a milestone approved with the date of the earliest later task ("inferred date — historical load"), both by the historical Master load (migration 0127); their revert closes the gate again or reopens the milestone without a date. 0.15.40: `historical_manual_ms_approved` (entity `task`) for a manual milestone (Site RFI) the site moved past, approved directly with its pre-filled date (or the inferred one, `after.date_source`) by the historical Master load (migration 0129); its revert reopens it with its pre-filled date. 0.15.44: `gate_moved_past_open` (entity `site`) for a phase gate opened because the site moved past it, on any site, and `no_microwave_na` (entity `task`) for MW alignment (D8) made N/A because the approved TE installation (D6) has no MW antenna; both are made by a rule of Sham PMIS (owner decisions 2026-11-22, migration 0134, no `acted_by`); their revert closes the gate again or restores D8. 0.15.52: `manual_ms_moved_past` (entity `task`) for a manual milestone (Site RFI) the site moved past, approved directly with its pre-filled date (or the inferred one, `after.date_source`) by a rule of Sham PMIS on any site (owner decision 2026-11-22, migration 0136, no `acted_by`); its revert reopens it with its pre-filled date. 0.15.58: `master_na` (entity `task`) for a task made N/A because its actual date is N/A in the Master file (migration 0144, no `acted_by`); its revert restores the task and the rule never applies again. */
+            /** @description `edit_date` for a task, `site_edit` for a site. 0.15.38: `historical_no_source_na` for a task made N/A "historical load: no source" by the historical Master load (migration 0126); its revert restores the task. 0.15.39: `historical_gate_open` (entity `site`) for a phase gate opened because the site moved past it, and `historical_inferred_date` (entity `task`) for a milestone approved with the date of the earliest later task ("inferred date — historical load"), both by the historical Master load (migration 0127); their revert closes the gate again or reopens the milestone without a date. 0.15.40: `historical_manual_ms_approved` (entity `task`) for a manual milestone (Site RFI) the site moved past, approved directly with its pre-filled date (or the inferred one, `after.date_source`) by the historical Master load (migration 0129); its revert reopens it with its pre-filled date. 0.15.44: `gate_moved_past_open` (entity `site`) for a phase gate opened because the site moved past it, on any site, and `no_microwave_na` (entity `task`) for MW alignment (D8) made N/A because the approved TE installation (D6) has no MW antenna; both are made by a rule of GSDN Workspace (owner decisions 2026-11-22, migration 0134, no `acted_by`); their revert closes the gate again or restores D8. 0.15.52: `manual_ms_moved_past` (entity `task`) for a manual milestone (Site RFI) the site moved past, approved directly with its pre-filled date (or the inferred one, `after.date_source`) by a rule of GSDN Workspace on any site (owner decision 2026-11-22, migration 0136, no `acted_by`); its revert reopens it with its pre-filled date. 0.15.58: `master_na` (entity `task`) for a task made N/A because its actual date is N/A in the Master file (migration 0144, no `acted_by`); its revert restores the task and the rule never applies again. */
             kind: string;
             reason: string;
             before?: {
@@ -21065,7 +21205,7 @@ export interface components {
             after?: {
                 [key: string]: unknown;
             };
-            /** @description 0.15.44: absent for an override made by a rule of Sham PMIS (`gate_moved_past_open`, `no_microwave_na`; 0.15.52: `manual_ms_moved_past`; 0.15.58: `master_na`). */
+            /** @description 0.15.44: absent for an override made by a rule of GSDN Workspace (`gate_moved_past_open`, `no_microwave_na`; 0.15.52: `manual_ms_moved_past`; 0.15.58: `master_na`). */
             acted_by?: components["schemas"]["UserRef"];
             on_behalf_of?: components["schemas"]["UserRef"];
             /** Format: date-time */
@@ -21624,11 +21764,11 @@ export interface components {
             pending_confirmation?: boolean;
         };
         /**
-         * @description 0.12.0. Where the clock ends when it is not the actual date of the task: the GECOL installation finish (C-2) and the HLC installation date (C-4) keep the Master end events during the parallel run (Q54); `hlc.in_service_date` is the C-4 end after the parallel run (Q136); `task.layout_submitted_date` is the Layout Submitted Date of B6 (Q13), never filled from another date.
+         * @description 0.12.0. Where the clock ends when it is not the actual date of the task: the GECOL installation finish (C-2) and the HLC installation date (C-4) keep the Master end events (Q54); `hlc.in_service_date` is the C-4 end after the switch (Q136); `task.layout_submitted_date` is the Layout Submitted Date of B6 (Q13), never filled from another date.
          * @enum {string}
          */
         SlaEndEvent: "gecol.installation_finish" | "hlc.installation_date" | "hlc.in_service_date" | "task.layout_submitted_date";
-        /** @description 0.12.0 (Q14). One of the 45 step columns D:AV of the Master SLA sheet and Sham PMIS task that measures it. */
+        /** @description 0.12.0 (Q14). One of the 45 step columns D:AV of the Master SLA sheet and GSDN Workspace task that measures it. */
         SlaMasterColumn: {
             seq: number;
             /** @description Column letter of the SLA sheet (D to AV). */
@@ -21864,7 +22004,7 @@ export interface components {
             /** @description Percent inside the activity, at most 3 decimals. 0 means not weighted. */
             weight: number;
             unit?: string | null;
-            /** @description How the item is measured, as a JSON object in text (0.7.2): `{"method":"tasks","tasks":["A2"],"plan":"MS1"}` counts the approved and the applicable instances of those task codes (a milestone task has the code of its milestone, MS1 to MS10) and plans against the baseline of the milestone `plan`; `{"method":"none","central":true}` is a project-wide item with no data in Sham PMIS yet: it is left out and its weight redistributed. Any other text is kept and measures nothing. */
+            /** @description How the item is measured, as a JSON object in text (0.7.2): `{"method":"tasks","tasks":["A2"],"plan":"MS1"}` counts the approved and the applicable instances of those task codes (a milestone task has the code of its milestone, MS1 to MS10) and plans against the baseline of the milestone `plan`; `{"method":"none","central":true}` is a project-wide item with no data in GSDN Workspace yet: it is left out and its weight redistributed. Any other text is kept and measures nothing. */
             measure_rule?: string | null;
             source?: string | null;
         };
@@ -22564,7 +22704,7 @@ export interface components {
             version: number;
         };
         StaffFieldVisibility: {
-            /** @description true = every signed-in Sham employee sees the field (default). */
+            /** @description true = every signed-in Aljeel employee sees the field (default). */
             default_visible: boolean;
             /** @description Roles, groups or persons who see it when `default_visible` is false. */
             allow: components["schemas"]["MatrixAssignee"][];
@@ -22651,7 +22791,7 @@ export interface components {
         /** @description A note about a whole TPL-MASTER upload. Never blocking. */
         UploadWarning: {
             /**
-             * @description `column_not_owned`: values were typed in a column Sham PMIS calculates or another register owns (count given), `extra_column`: a column that is not in the issued template, `unknown_sheet`: a sheet that is not part of the template, `part_skipped`: a sheet or stream the caller may not import (the reason is in `message`).
+             * @description `column_not_owned`: values were typed in a column GSDN Workspace calculates or another register owns (count given), `extra_column`: a column that is not in the issued template, `unknown_sheet`: a sheet that is not part of the template, `part_skipped`: a sheet or stream the caller may not import (the reason is in `message`).
              * @enum {string}
              */
             code: "column_not_owned" | "extra_column" | "unknown_sheet" | "part_skipped";
@@ -22781,7 +22921,7 @@ export interface components {
             template_id: string;
             template_version: number;
             /**
-             * @description `master_template`: a part of a TPL-MASTER file (the parallel-run import path).
+             * @description `master_template`: a part of a TPL-MASTER file (the Master import path).
              * @enum {string}
              */
             source?: "template" | "master_import" | "legacy_master" | "master_template";
@@ -22923,7 +23063,7 @@ export interface components {
              * @description The site the Site ID of the row resolved to (null for an error row whose site is unknown). With `task_id` it opens the task: /sites/{site_id}?task={task_id}.
              */
             site_id?: string | null;
-            /** @description Where the row came from in the file, `Sheet!row` (the comparison report of the parallel run). */
+            /** @description Where the row came from in the file, `Sheet!row` (the comparison report). */
             source_ref?: string | null;
             /** @description Never blocking: `sla_negative`, `sla_late`, `date_order`, `calculated_column`, `held_predecessor`, `held_open_submission`, `held_gate_locked` (0.12.8). */
             warnings?: {
@@ -23017,7 +23157,7 @@ export interface components {
             create_sites_offer?: components["schemas"]["MasterImportCreateSitesOffer"] | null;
             version: number;
         };
-        /** @description 0.15.73: the offer of the option "Create the sites that are not in Sham PMIS from the Master": a System Admin, or a person who holds both L1 and L2 of the Matrix row `site_creation` (then only in those regions). */
+        /** @description 0.15.73: the offer of the option "Create the sites that are not in GSDN Workspace from the Master": a System Admin, or a person who holds both L1 and L2 of the Matrix row `site_creation` (then only in those regions). */
         MasterImportCreateSitesOffer: {
             allowed: boolean;
             /** @description The caller is a System Admin (every region; an admin override unless the admin also holds both levels). */
@@ -23065,7 +23205,7 @@ export interface components {
             job_id: string;
             /** @enum {string} */
             state: "running" | "done" | "failed";
-            /** @description The sites of the file that Sham PMIS knows. */
+            /** @description The sites of the file that GSDN Workspace knows. */
             sites_total: number;
             /** Format: date-time */
             started_at?: string;
@@ -23224,7 +23364,7 @@ export interface components {
             /** @description The Master column letter. */
             master_col?: string | null;
             header?: string | null;
-            /** @description Where Sham PMIS holds the value (`B4:actual_date`, a site field, the issue projection). */
+            /** @description Where GSDN Workspace holds the value (`B4:actual_date`, a site field, the issue projection). */
             field?: string | null;
             /** @description The value of the file (the cached value of a formula cell). */
             master_value?: string | null;
@@ -23266,7 +23406,7 @@ export interface components {
                 reapply: boolean;
             };
             /**
-             * @description 0.15.73 (owner request 2026-11-25): first create the sites of the file that are not in Sham PMIS (the New sites validation, defaults, applicability, workflow version and audit), then enter their task columns and register sheets. A System Admin, or a person who holds both L1 and L2 of the Matrix row `site_creation` (403 `action_forbidden` otherwise); a step-up. Independent of `historical_load`. An existing Site ID is never touched (skipped with the reason).
+             * @description 0.15.73 (owner request 2026-11-25): first create the sites of the file that are not in GSDN Workspace (the New sites validation, defaults, applicability, workflow version and audit), then enter their task columns and register sheets. A System Admin, or a person who holds both L1 and L2 of the Matrix row `site_creation` (403 `action_forbidden` otherwise); a step-up. Independent of `historical_load`. An existing Site ID is never touched (skipped with the reason).
              * @default false
              */
             create_sites: boolean;
@@ -23365,6 +23505,11 @@ export interface components {
             status: "mapped" | "ambiguous" | "unmapped";
             is_active: boolean;
             note?: string | null;
+            /**
+             * @description 0.15.1630. learned: made by accepting the name in the review queue (DI-4).
+             * @enum {string}
+             */
+            source?: "manual" | "learned";
             /** Format: date-time */
             updated_at?: string;
         };
@@ -23572,7 +23717,7 @@ export interface components {
             recipient_roles: string[];
             /** @description Q147: the order scopes of the CW Delivery Model (default CW, Tower Erection, Site Adaption, CW Dismantle). */
             cw_delivery_scopes: string[];
-            /** @description Q147: the Team Type values of an internal (Sham) team for an In-House order (default Internal, In-House). */
+            /** @description Q147: the Team Type values of an internal (Aljeel) team for an In-House order (default Internal, In-House). */
             internal_team_types: string[];
             /** @description Q145: the order statuses that end an order (default Closed, Cancelled, Completed). */
             closed_order_statuses: string[];
@@ -24101,6 +24246,8 @@ export interface components {
             zebra: boolean;
             /** @description 0.15.561 (0652). The count and status distribution bar on the header of each group of a grouped table (My Work). Optional in a PUT (an older client that does not send it keeps working); the GET always returns it (default true). */
             groupbar?: boolean;
+            /** @description 0.15.852 (0852). The most rows one select-all may take on a register table. Optional in a PUT (an older client keeps working); the GET always returns it (default 2000). */
+            select_all_max?: number;
             /** @description 0.15.832 (0832). Range copy, paste and fill-down on the Site Master grid. Optional in a PUT (an older client that does not send it keeps working); the GET always returns it (default true). */
             rangeedit?: boolean;
         };
@@ -24447,6 +24594,15 @@ export interface components {
             center_lat: number;
             center_lon: number;
             default_zoom: number;
+            /**
+             * @description off: no note. manual: the office-written note (weather_note_en/ar), nothing leaves the server. forecast: the field screen shows the days of its site from the server forecast cache of the weather overlay (GET /weather/forecast, setting weather.config); the browser never contacts a weather host.
+             * @enum {string}
+             */
+            weather_mode: "off" | "manual" | "forecast";
+            /** @description The manual weather and access note in English (mode manual). */
+            weather_note_en: string;
+            /** @description The manual weather and access note in Arabic (mode manual). */
+            weather_note_ar: string;
             /** @description 0.15.863. The map link of the route planner: empty (the built-in default) or an https address with {points}. Optional in a stored section. */
             route_link_url?: string;
         };
@@ -24467,6 +24623,7 @@ export interface components {
             new_badge: components["schemas"]["UiNewBadge"];
             inbox: components["schemas"]["UiInbox"];
             data_hub: components["schemas"]["UiDataHub"];
+            row_quick: components["schemas"]["UiRowQuick"];
             dash_number_format: components["schemas"]["UiDashNumberFormat"];
             dash_empty_state?: components["schemas"]["UiDashEmptyState"];
             dash_default_filter?: components["schemas"]["UiDashDefaultFilter"];
@@ -24494,6 +24651,7 @@ export interface components {
             new_badge?: components["schemas"]["UiNewBadge"];
             inbox?: components["schemas"]["UiInbox"];
             data_hub?: components["schemas"]["UiDataHub"];
+            row_quick?: components["schemas"]["UiRowQuick"];
             dash_number_format?: components["schemas"]["UiDashNumberFormat"];
             dash_empty_state?: components["schemas"]["UiDashEmptyState"];
             dash_default_filter?: components["schemas"]["UiDashDefaultFilter"];
@@ -25269,12 +25427,12 @@ export interface components {
             active: boolean;
             /**
              * Format: date
-             * @description Pilot start.
+             * @description Start of the window.
              */
             starts_on?: string | null;
             /**
              * Format: date
-             * @description End of the parallel-run month.
+             * @description End of the window.
              */
             ends_on?: string | null;
             lifted?: boolean;
@@ -26577,7 +26735,7 @@ export interface components {
             children: (string | components["schemas"]["NavSubHeading"])[];
         };
         /**
-         * @description 0.15.81 (0164): `obsidian` (near-black sidebar, gold accent) and `sahara` (sand page, emerald accent) added; visual only. 0.15.41. A UI design: `current` is the look of the system before 0.15.41 (the default); `sham` the company brand; `executive` a light sidebar; `field` high contrast with larger type for site teams. A design changes the sidebar, the accent, the page background, lines and type size only, never the status colours.
+         * @description 0.15.81 (0164): `obsidian` (near-black sidebar, gold accent) and `sahara` (sand page, emerald accent) added; visual only. 0.15.41. A UI design: `current` is the look of the system before 0.15.41 (the default); `aljeel` the company brand; `executive` a light sidebar; `field` high contrast with larger type for site teams. A design changes the sidebar, the accent, the page background, lines and type size only, never the status colours.
          * @enum {string}
          */
         UiBrand: "current" | "aljeel" | "executive" | "field" | "obsidian" | "sahara";
@@ -28342,9 +28500,9 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "webhook" | "email";
+            kind: "webhook" | "email" | "chat";
             label: string;
-            /** @description The https URL or the email address. */
+            /** @description The https URL or the email address. For a `chat` destination (0.15.2785) the host with a masked path; the URL itself is stored encrypted and cannot be read back. */
             target: string;
             has_secret: boolean;
             events: string[];
@@ -28360,10 +28518,10 @@ export interface components {
         };
         OutboundDestinationInput: {
             /** @enum {string} */
-            kind: "webhook" | "email";
+            kind: "webhook" | "email" | "chat";
             label: string;
             target: string;
-            /** @description Webhook only. Write-only. */
+            /** @description Webhook only. Write-only. Not used by `chat`: its `target` is the Slack or Teams incoming-webhook URL (host hooks.slack.com, *.webhook.office.com, *.logic.azure.com or *.environment.api.powerplatform.com); on an edit, the masked value returned by the list keeps the saved URL. */
             secret?: string;
             events: string[];
             /** @description 0.15.860. Existing register keys; empty or absent means every register. */
@@ -28630,23 +28788,30 @@ export interface components {
                 days: components["schemas"]["WeatherDay"][];
             }[];
         };
-        /** @description 0.15.9152 (P-18). The effective value of one setting key, with the scope it won at. */
         ResolvedSetting: {
+            /** @description 0.15.9152 (P-18). The effective value of one setting key, with the scope it won at. */
             key: string;
             found: boolean;
-            value: unknown;
+            value?: unknown;
             /** @enum {string|null} */
             scope: "user" | "device" | "project" | "global" | "system" | null;
         };
-        /** @description 0.15.9152 (P-18). The rows of one settings list. */
-        ScopedSettingsList: {
-            /** @enum {string} */
-            scope: "system" | "global" | "project" | "user" | "device";
-            items: components["schemas"]["ScopedSettingItem"][];
+        ScopedSettingDeleteInput: {
+            reason: string;
+            key: string;
+            scope: "system" | "project" | "user" | "device";
+            project?: string;
+            user?: string;
+            device?: string;
+        };
+        ScopedSettingDeleteResult: {
+            key: string;
+            scope: "system" | "project" | "user" | "device";
+            deleted: boolean;
         };
         ScopedSettingItem: {
             key: string;
-            value: unknown;
+            value?: unknown;
             scope_project?: string | null;
             /** Format: uuid */
             scope_user?: string | null;
@@ -28659,35 +28824,21 @@ export interface components {
         ScopedSettingSaveInput: {
             reason: string;
             key: string;
-            /** @enum {string} */
             scope: "system" | "project" | "user" | "device";
             project?: string;
-            /** Format: uuid */
             user?: string;
             device?: string;
-            value: unknown;
+            value?: unknown;
         };
         ScopedSettingSaveResult: {
             key: string;
-            /** @enum {string} */
             scope: "system" | "project" | "user" | "device";
-            value: unknown;
+            value?: unknown;
         };
-        ScopedSettingDeleteInput: {
-            reason: string;
-            key: string;
-            /** @enum {string} */
-            scope: "system" | "project" | "user" | "device";
-            project?: string;
-            /** Format: uuid */
-            user?: string;
-            device?: string;
-        };
-        ScopedSettingDeleteResult: {
-            key: string;
-            /** @enum {string} */
-            scope: "system" | "project" | "user" | "device";
-            deleted: boolean;
+        ScopedSettingsList: {
+            /** @description 0.15.9152 (P-18). The rows of one settings list. */
+            scope: "system" | "global" | "project" | "user" | "device";
+            items: components["schemas"]["ScopedSettingItem"][];
         };
         SystemValuesInput: {
             values: {
@@ -29438,7 +29589,7 @@ export interface components {
             quarantine_pending?: number;
         };
         /**
-         * @description D6: Sham PMIS status against the approved need of the site. pending_configuration = a need the owner has not given, or a count that cannot be made yet (no WL vendor, no approved RF design): never complete.
+         * @description D6: GSDN Workspace status against the approved need of the site. pending_configuration = a need the owner has not given, or a count that cannot be made yet (no WL vendor, no approved RF design): never complete.
          * @enum {string}
          */
         DispatchNeedStatus: "complete" | "short" | "pending_configuration" | "not_applicable";
@@ -29495,6 +29646,14 @@ export interface components {
             pending_lines?: number;
             /** @description Only on GET /warehouse/dispatch-status/{site_id}. */
             lines?: components["schemas"]["SiteDispatchLine"][];
+        };
+        /** @description 0.15.1541. A supplier of a warehouse item. */
+        WarehouseItemSupplier: {
+            /** Format: uuid */
+            supplier_party_id: string;
+            supplier: string;
+            is_preferred: boolean;
+            is_active: boolean;
         };
         /** @description 0.15.342. The reorder limit of an item and the available stock against it. */
         ReorderLimit: {
@@ -31050,6 +31209,7 @@ export interface components {
                 wrap?: boolean;
                 zebra?: boolean;
                 groupbar?: boolean;
+                select_all_max?: number;
                 rangeedit?: boolean;
             };
             /** @description 0.15.590: the conditional formatting rules of the view (display only: a condition on one column and a colour for the cell or the row). A rule on a column the reader may not see is removed from what that reader gets and counted in `stripped_columns`. */
@@ -31891,7 +32051,7 @@ export interface components {
             items: components["schemas"]["RegionKpi"][];
         };
         DelayAttributionRow: {
-            /** @description Responsible party (for example A&T Global, GECOL, HLC, Sham CW). */
+            /** @description Responsible party (for example A&T Global, GECOL, HLC, Aljeel CW). */
             party: string;
             external_party?: components["schemas"]["ExternalPartyRef"];
             late_tasks: number;
@@ -32219,7 +32379,7 @@ export interface components {
             items: components["schemas"]["ManualItem"][];
         };
         /**
-         * @description 0.11.0 (Q122): GECOL, HLC, the client, the contractor, another external party, or Sham. AAT SE is never a party.
+         * @description 0.11.0 (Q122): GECOL, HLC, the client, the contractor, another external party, or Aljeel. AAT SE is never a party.
          * @enum {string}
          */
         DelayParty: "gecol" | "hlc" | "client" | "contractor" | "external" | "aljeel";
@@ -33858,6 +34018,43 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    setDocumentSearchOcrEnabled: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentSearchOcrSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     authLogin: {
         parameters: {
             query?: {
@@ -35460,6 +35657,30 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    getMenuCounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The counts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        approvals: number | null;
+                        my_work: number | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
     listMyTasks: {
         parameters: {
             query?: {
@@ -36641,6 +36862,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PageEnvelope"] & {
                         items?: components["schemas"]["Assignment"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listUnknownAssignmentModules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The keys, possibly none. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            module_key: string;
+                            assignments: number;
+                            users: number;
+                        }[];
+                        total: number;
                     };
                 };
             };
@@ -43457,7 +43707,7 @@ export interface operations {
                     "application/json": components["schemas"]["ImportBatch"] & {
                         /** @description TPL-MASTER only: every batch of the file (a stream batch per stream with a task cell, a register batch per register sheet with rows). */
                         parts?: components["schemas"]["ImportBatch"][];
-                        /** @description TPL-MASTER only: what Sham PMIS ignored or skipped. */
+                        /** @description TPL-MASTER only: what GSDN Workspace ignored or skipped. */
                         warnings?: components["schemas"]["UploadWarning"][];
                     };
                 };
@@ -58464,6 +58714,69 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    listWarehouseItemSuppliers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The suppliers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["WarehouseItemSupplier"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    putWarehouseItemSupplier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+                party_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & {
+                    /** @enum {string} */
+                    state: "listed" | "preferred" | "removed";
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     listWarehouseRma: {
         parameters: {
             query?: {
@@ -61471,6 +61784,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StageTimesReport"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getTeamCalendar: {
+        parameters: {
+            query?: {
+                region_id?: number;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Planned open tasks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            task_id: string;
+                            /** Format: uuid */
+                            site_id: string;
+                            site_code: string;
+                            name_en: string;
+                            /** Format: date */
+                            date: string;
+                            late: boolean;
+                            holder: components["schemas"]["UserRef"] | null;
+                        }[];
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
