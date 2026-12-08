@@ -14,7 +14,7 @@ import { parseMasterKeys } from '../src/documents/file-crypto';
 
 export const API = '/api/v1';
 /** Local-disk document storage of the test run (one directory per process; the object keys are random). */
-export const TEST_STORAGE_DIR = join(tmpdir(), `pmis-test-storage-${process.pid}`);
+export const TEST_STORAGE_DIR = join(tmpdir(), `sham-test-storage-${process.pid}`);
 /** 32 bytes, test only. */
 export const TEST_TOTP_ENC_KEY = '00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff';
 /** 32 bytes, test only (the envelope master key of stored files). */
@@ -143,6 +143,13 @@ export async function superDbHns(): Promise<PgClient> {
 /** Superuser connection to the historical gates and dates database (migration 0127; see global-setup). */
 export async function superDbHgd(): Promise<PgClient> {
   const c = new PgClient({ connectionString: process.env.TEST_SUPER_URL_HGD });
+  await c.connect();
+  return c;
+}
+
+/** Superuser connection to the shared calendar engine database (migration 3150, ENG-28; see global-setup). */
+export async function superDbCale(): Promise<PgClient> {
+  const c = new PgClient({ connectionString: process.env.TEST_SUPER_URL_CALE });
   await c.connect();
   return c;
 }
@@ -285,7 +292,8 @@ export async function hashFast(password: string): Promise<string> {
 
 async function freeEmployeeId(db: PgClient): Promise<string> {
   for (;;) {
-    const id = String(randomInt(1000, 9000));
+    // 1001..1020 are the demo_seed block (tools/demo-seed, db/seed-plan.md): never hand them to a random test user
+    const id = String(randomInt(1021, 9000));
     const r = await db.query('SELECT 1 FROM users WHERE employee_id = $1', [id]);
     if (r.rowCount === 0) return id;
   }
@@ -421,7 +429,7 @@ let ipSeq = randomInt(1, 200);
 export class Api {
   token: string | undefined;
   csrf: string | undefined;
-  /** Pending sign-in cookie (pmis_2fa): the password was right, the code or the enrolment is still to do. */
+  /** Pending sign-in cookie (sham_2fa): the password was right, the code or the enrolment is still to do. */
   pending: string | undefined;
   readonly ip: string;
 
@@ -431,7 +439,7 @@ export class Api {
 
   raw(method: 'get' | 'post' | 'patch' | 'delete' | 'put', path: string): request.Test {
     const t = request(this.app.getHttpServer())[method](`${API}${path}`).set('X-Forwarded-For', this.ip);
-    if (this.token) t.set('Cookie', `pmis_session=${this.token}`);
+    if (this.token) t.set('Cookie', `sham_session=${this.token}`);
     return t;
   }
 
@@ -452,8 +460,8 @@ export class Api {
     if (res.status === 200) {
       this.token = tokenFromSetCookie(res);
       this.csrf = res.body.csrf_token;
-      const p = setCookies(res).find((x) => x.startsWith('pmis_2fa='));
-      if (p) this.pending = p.split(';')[0]!.slice('pmis_2fa='.length);
+      const p = setCookies(res).find((x) => x.startsWith('sham_2fa='));
+      if (p) this.pending = p.split(';')[0]!.slice('sham_2fa='.length);
     }
     return res;
   }
@@ -461,7 +469,7 @@ export class Api {
   /** A call that carries the pending sign-in cookie instead of a session. */
   pendingCall(path: string, body?: unknown, cookie: string | undefined = this.pending): request.Test {
     const t = request(this.app.getHttpServer()).post(`${API}${path}`).set('X-Forwarded-For', this.ip);
-    if (cookie) t.set('Cookie', `pmis_2fa=${cookie}`);
+    if (cookie) t.set('Cookie', `sham_2fa=${cookie}`);
     return t.send((body ?? {}) as object);
   }
 
@@ -482,15 +490,24 @@ export function setCookies(res: request.Response): string[] {
 }
 
 export function tokenFromSetCookie(res: request.Response): string | undefined {
-  const c = setCookies(res).find((x) => x.startsWith('pmis_session='));
-  return c ? c.split(';')[0]!.slice('pmis_session='.length) : undefined;
+  const c = setCookies(res).find((x) => x.startsWith('sham_session='));
+  return c ? c.split(';')[0]!.slice('sham_session='.length) : undefined;
 }
 
 export async function loggedIn(app: NestExpressApplication, u: TestUser, by: 'email' | 'employeeId' | 'phone' = 'email'): Promise<Api> {
-  const api = new Api(app);
-  const res = await api.login(u[by], u.password);
-  if (res.status !== 200) throw new Error(`login failed in test setup: ${res.status} ${JSON.stringify(res.body)}`);
-  return api;
+  // new-device.test.ts switches the global new-device code setting on for a few seconds in the shared database. A sign-in of another test
+  // file that straddles the switch gets 403 action_forbidden ("no recent new-device check") once. That answer is retried, a wrong password
+  // or any other status is not.
+  for (let attempt = 1; ; attempt++) {
+    const api = new Api(app);
+    const res = await api.login(u[by], u.password);
+    if (res.status === 200) return api;
+    if (res.status === 403 && res.body?.code === 'action_forbidden' && attempt < 4) {
+      await new Promise((r) => setTimeout(r, 400 * attempt));
+      continue;
+    }
+    throw new Error(`login failed in test setup: ${res.status} ${JSON.stringify(res.body)}`);
+  }
 }
 
 export const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));

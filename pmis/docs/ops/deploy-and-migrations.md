@@ -18,7 +18,7 @@ What it does, in order (`pmis/tools/install/update.sh`, then `install-ubuntu.sh 
 4. Runs the installer in update mode: applies every migration that is not recorded yet, refreshes the application role grants (`pmis/db/sql/app_grants.sql`), rebuilds the API and the web app, restarts the API service and reloads nginx.
 5. Writes a row in the deployment log (version, git commit, the migrations of this run, who ran it and where). Admins read it at `GET /admin/deployments`.
 
-Data and settings (`/etc/gsdn-pmis/pmis.env`, `install.conf`) are kept. The installer needs no answers on update.
+Data and settings (`/etc/sham/sham.env`, `install.conf`) are kept. The installer needs no answers on update.
 
 Before you run it: take a database backup (`pmis/infra/RUNBOOK.md` section 8) and read the newest CHANGELOG entries for anything marked as needing a manual step.
 
@@ -70,3 +70,7 @@ Never delete a row of `pmis_admin.migrations` for a migration that finished corr
 5. When it ends, check the API: the service is active, and `GET /health` answers (see `pmis/infra/RUNBOOK.md`).
 6. Sign in, open the Site Master list and one register. Check `GET /admin/deployments` shows the new commit and migrations.
 7. If something is wrong, do not roll the code back by hand. Report it with the log; a rollback of the database means restoring the backup of step 2 together with the previous commit, and the owner decides.
+
+## Check before merging a migration
+
+A migration that has a mirror under `pmis/db/sql/` must have the same number in both names (`NNNN_name.sql` and `migrations/NNNN_name/`), the same text byte for byte, and a header line that names the mirror file. Check this at merge time, after any renumbering to a free number: list both names, run `cmp` on the two files, and read the header.
