@@ -1,0 +1,5 @@
+## 2026-12-08 (REP1-M5): حدود عناصر الواجهة بتباين 3:1 وتسريع تقويم لوحة المعلومات (هجرة 8044)
+**تعديل.** حدود الأزرار وحقول الإدخال والقوائم وعقد المخطط تستعمل الآن اللون `--lineStrong` بتباين لا يقل عن 3:1 (WCAG 1.4.11) في الصفحة والشريط الجانبي، وتبقى الفواصل والبطاقات الزخرفية على `--line`، وأضيف اختبار تباين. والدالة `dash_build_cal()` تحسب يوم العمل مباشرةً من مصفوفة العطلة الأسبوعية وتقرأ التقويم مرة واحدة، فيعود تصدير لوحة المعلومات ضمن ميزانية 2 ثانية؛ كل يوم عمل بقيمته السابقة. لا جدول جديد ولا تغيير في الأذونات.
+
+## 2026-12-08 (REP1-M5): 3:1 contrast for UI borders and a faster dashboard calendar (migration 8044)
+**Changed.** Borders of buttons, inputs, selects and chart nodes now use `--lineStrong` at 3:1 or better (WCAG 1.4.11) in the page and the sidebar; decorative dividers and cards keep `--line`. A contrast test was added. `dash_build_cal()` now computes the working day straight from the weekend array and reads the calendar once, so the dashboard export is back inside its 2 s budget; every day keeps its previous flag. No new table, no permission change.
