@@ -322,6 +322,20 @@ BEGIN
        AND NOT coalesce(public.app_user_is_system_admin(p_user), false) THEN
       RAISE EXCEPTION 'sign-in paused' USING ERRCODE = 'insufficient_privilege';
     END IF;
+  ELSIF p_method = 'saml' THEN
+    -- The proof of a SAML sign-in: an assertion accepted by saml_assertion_seen in the last minute for this user's own IdP and subject
+    -- (the signature, audience, request id and replay checks happened in the API before it). A System Admin never signs in by SAML
+    -- (local sign-in with its own two-factor stays their door), and the 0904 block pauses SAML sign-ins for everyone.
+    IF NOT EXISTS (SELECT 1 FROM public.saml_used_assertions a JOIN public.users u ON u.saml_idp_id = a.idp_id AND u.saml_subject = a.subject
+                   WHERE u.id = p_user AND a.seen_at > now() - interval '1 minute') THEN
+      RAISE EXCEPTION 'no recent successful sign-in' USING ERRCODE = 'insufficient_privilege';
+    END IF;
+    IF coalesce(public.app_user_is_system_admin(p_user), false) THEN
+      RAISE EXCEPTION 'a System Admin account never signs in by SAML' USING ERRCODE = 'insufficient_privilege';
+    END IF;
+    IF coalesce((SELECT coalesce((value ->> 'enabled')::boolean, false) FROM public.settings WHERE key = 'security.signin_block'), false) THEN
+      RAISE EXCEPTION 'sign-in paused' USING ERRCODE = 'insufficient_privilege';
+    END IF;
   ELSE
     -- M365 and break-glass sign-in are not built yet; they extend this function with their own proof.
     RAISE EXCEPTION 'sign-in method % not available', p_method USING ERRCODE = 'feature_not_supported';

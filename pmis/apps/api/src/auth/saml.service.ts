@@ -20,7 +20,7 @@ import { inSsoDoor } from './sso-door';
 import { SyslogService } from './syslog.service';
 import { UserStateService } from './user-state.service';
 import { SecurityLogService } from '../logs/security-log.service';
-import { UA_MAX } from '../logs/context';
+import { UA_MAX, applyContext } from '../logs/context';
 
 const reason = z.string().trim().min(3).max(500);
 const httpsUrl = z.string().trim().regex(/^https:\/\/[^/\s]+/, 'An https URL.');
@@ -288,28 +288,37 @@ export class SamlService {
       const cookieOk = !!requestCookie && requestCookie.length === wantHash.length
         && timingSafeEqual(Buffer.from(requestCookie), Buffer.from(wantHash));
       if (!cookieOk) await fail('bad_request_cookie', issuer);
-      // A captured assertion cannot be replayed inside its validity window: the key is the assertion id, per IdP (a new Response wrapper does not make it new).
-      const seen = await this.db.tx.$queryRaw<{ seen: boolean }[]>(Prisma.sql`
-        SELECT saml_assertion_seen(${idp.id}::uuid, ${assertion!.assertionId}::text, ${assertion!.notOnOrAfter.toISOString()}::timestamptz) AS seen`);
-      if (seen[0]?.seen) await fail('replay', issuer);
       // The email: the configured attribute first, then the standard claim URI, then the NameID when it is an email.
       const attrs = assertion!.attributes;
       const email = attrs[idp.email_attribute] ?? attrs[EMAIL_CLAIM] ?? (assertion!.nameIdFormat.includes('emailAddress') ? assertion!.nameId : '');
       const first = attrs[idp.first_name_attribute] ?? attrs[GIVEN_CLAIM] ?? '';
       const last = attrs[idp.last_name_attribute] ?? attrs[SURNAME_CLAIM] ?? '';
       const display = [first, last].map((x) => x.trim()).filter(Boolean).join(' ') || undefined;
-      let userId: string;
+      // One transaction under the signed saml_callback context: the replay mark, the link and the session commit together, so a refused
+      // session leaves no used assertion and no spent one-time link approval behind (9336). A captured assertion cannot be replayed inside
+      // its validity window: the key is the assertion id, per IdP (a new Response wrapper does not make it new).
+      let outcome: { replay: true } | { replay: false; userId: string; created: { token: string; csrf: string; id: string } } | null = null;
       try {
-        const linked = await inSsoDoor(this.db, 'saml_callback', (tx) => tx.$queryRaw<{ id: string }[]>(Prisma.sql`
-          SELECT saml_link_user(${idp.id}::uuid, ${assertion!.nameId}::text, ${email}::text, ${display ?? null}::text, ${idp.jit_provision}::boolean) AS id`));
-        userId = linked[0]!.id;
+        outcome = await inSsoDoor(this.db, 'saml_callback', async (tx) => {
+          const seen = await tx.$queryRaw<{ seen: boolean }[]>(Prisma.sql`
+            SELECT saml_assertion_seen(${idp.id}::uuid, ${assertion!.assertionId}::text, ${assertion!.notOnOrAfter.toISOString()}::timestamptz, ${assertion!.nameId}::text) AS seen`);
+          if (seen[0]?.seen) return { replay: true as const };
+          const linked = await tx.$queryRaw<{ id: string }[]>(Prisma.sql`
+            SELECT saml_link_user(${idp.id}::uuid, ${assertion!.nameId}::text, ${email}::text, ${display ?? null}::text, ${idp.jit_provision}::boolean) AS id`);
+          const uid = linked[0]!.id;
+          await applyContext(tx, { ...ctx, userId: uid });
+          const made = await this.db.runIn(tx, () => this.sessions.create(uid, 'saml', ip, userAgent));
+          return { replay: false as const, userId: uid, created: made };
+        });
       } catch {
-        // Covers: no account, an existing account not allowed to link (domain not allowed or no admin allow), a domain the IdP does not allow. Same 401, audited in the security log.
+        // Covers: no account, an existing account not allowed to link (domain not allowed or no admin allow), a System Admin, a domain the IdP does not allow, a paused sign-in. Same 401, audited in the security log.
         await fail('no_account_or_link_refused', email || issuer);
       }
-      const created = await this.sessions.create(userId!, 'saml', ip, userAgent);
-      await this.syslog.write('info', 'saml_sign_in_ok', { identifier_hmac: this.hmac.mask(email), ip }, userId!, requestId);
-      await this.securityLog.write({ event: 'sign_in_succeeded', outcome: 'success', userId: userId!, identifier: email, ctx: { ...ctx, sessionId: created.id }, detail: { method: 'saml' } });
+      if (!outcome || outcome.replay) await fail('replay', issuer);
+      const userId = (outcome as { userId: string }).userId;
+      const created = (outcome as { created: { token: string; csrf: string; id: string } }).created;
+      await this.syslog.write('info', 'saml_sign_in_ok', { identifier_hmac: this.hmac.mask(email), ip }, userId, requestId);
+      await this.securityLog.write({ event: 'sign_in_succeeded', outcome: 'success', userId, identifier: email, ctx: { ...ctx, sessionId: created.id }, detail: { method: 'saml' } });
       const found = await this.sessions.load(created.token);
       if (!found) throw new ProblemException(500, 'internal_error', {});
       const state = await this.states.get(found.user.id, found.user.email, found.user.status);

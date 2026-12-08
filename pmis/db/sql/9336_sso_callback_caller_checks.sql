@@ -32,6 +32,7 @@ BEGIN
     IF existing_sub IS NOT NULL AND btrim(existing_sub) <> '' AND existing_sub <> left(coalesce(p_sub, ''), 200) THEN
       RAISE EXCEPTION 'oidc subject mismatch for existing account' USING ERRCODE = 'insufficient_privilege';
     END IF;
+    IF coalesce(public.app_user_is_system_admin(u), false) THEN RAISE EXCEPTION 'a System Admin account never signs in by OIDC' USING ERRCODE = 'insufficient_privilege'; END IF;
     UPDATE public.users SET m365_object_id = coalesce(m365_object_id, left(coalesce(p_sub, ''), 200)), last_login_at = now(), updated_at = now() WHERE id = u;
     RETURN QUERY SELECT u, false; RETURN;
   END IF;
@@ -49,18 +50,19 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE u public.users%ROWTYPE; mail text := lower(btrim(coalesce(p_email, ''))); name text; uid uuid; doms text[]; dom text;
 BEGIN
   IF public.app_ctx_get('job_name') IS DISTINCT FROM 'saml_callback' THEN RAISE EXCEPTION 'saml callback context required' USING ERRCODE = 'insufficient_privilege'; END IF;
-  IF NOT EXISTS (SELECT 1 FROM public.saml_used_assertions a WHERE a.idp_id = p_idp AND a.seen_at > clock_timestamp() - interval '5 minutes') THEN
-    RAISE EXCEPTION 'no fresh accepted assertion for this identity provider' USING ERRCODE = 'insufficient_privilege';
+  IF NOT EXISTS (SELECT 1 FROM public.saml_used_assertions a WHERE a.idp_id = p_idp AND a.subject = p_subject AND a.seen_at > clock_timestamp() - interval '5 minutes') THEN
+    RAISE EXCEPTION 'no fresh accepted assertion for this identity provider and subject' USING ERRCODE = 'insufficient_privilege';
   END IF;
   IF mail !~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'The assertion carries no usable email address.')); END IF;
-  SELECT * INTO u FROM public.users WHERE saml_idp_id = p_idp AND saml_subject = p_subject;
+  SELECT * INTO u FROM public.users WHERE saml_idp_id = p_idp AND saml_subject = p_subject AND deleted_at IS NULL;
   IF FOUND THEN
+    IF coalesce(public.app_user_is_system_admin(u.id), false) THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'A System Admin account never signs in by SAML.')); END IF;
     IF u.status NOT IN ('active', 'pending_assignment') THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'This account cannot sign in.')); END IF;
     RETURN u.id;
   END IF;
   SELECT allowed_domains INTO doms FROM public.saml_idps WHERE id = p_idp;
   dom := lower(split_part(mail, '@', 2));
-  SELECT * INTO u FROM public.users WHERE email = mail;
+  SELECT * INTO u FROM public.users WHERE email = mail AND deleted_at IS NULL;
   IF FOUND THEN
     -- No silent link by email: the IdP must be trusted for this domain AND an admin must have allowed this very account to link.
     IF u.saml_idp_id IS NOT NULL AND u.saml_idp_id <> p_idp THEN PERFORM public.wf_err('conflict', jsonb_build_object('detail', 'This email is linked to another identity provider.')); END IF;
@@ -76,7 +78,7 @@ BEGIN
     RETURN u.id;
   END IF;
   IF NOT p_jit THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'No account for this identity.')); END IF;
-  IF coalesce(cardinality(doms), 0) > 0 AND NOT (dom = ANY (doms)) THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'This email domain is not allowed for this identity provider.')); END IF;
+  IF coalesce(cardinality(doms), 0) = 0 OR NOT (dom = ANY (doms)) THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'This email domain is not allowed for this identity provider (an empty domain list never provisions).')); END IF;
   name := btrim(coalesce(p_display_name, ''));
   IF name = '' THEN name := split_part(mail, '@', 1); END IF;
   INSERT INTO public.users (email, display_name, status, saml_idp_id, saml_subject)
