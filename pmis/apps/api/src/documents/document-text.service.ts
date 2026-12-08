@@ -52,15 +52,6 @@ export class DocumentTextService implements OnApplicationBootstrap, OnModuleDest
     this.timer = null;
   }
 
-  /** The index doors (9438) run only in a signed job context: one short transaction per call, with via = job and the job name. */
-  private asJob<T>(name: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
-    return this.db.client.$transaction(async (tx) => {
-      await this.runs.context(tx, name);
-      return fn(tx);
-    });
-  }
-
-  /** One batch. Returns how many files were indexed and how many ended in a failure status. Skips quietly when nothing is pending. */
   async indexBatch(limit = TEXT_INDEX_BATCH): Promise<{ done: number; failed: number }> {
     if (this.busy) return { done: 0, failed: 0 };
     this.busy = true;
@@ -122,6 +113,14 @@ export class DocumentTextService implements OnApplicationBootstrap, OnModuleDest
     }
   }
 
+  /** The OCR doors (9428) run only in a signed job context: one short transaction per call, with via = job and the job name. */
+  private asJob<T>(name: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
+    return this.db.client.$transaction(async (tx) => {
+      await this.runs.context(tx, name);
+      return fn(tx);
+    });
+  }
+
   /**
    * OCR pass (the second half of N-090, migration 0892): when the System Admin switch documents.ocr_enabled is on, the
    * clean-scan image files whose text row is unsupported or empty, and the clean-scan PDF files without a text layer
@@ -130,9 +129,9 @@ export class DocumentTextService implements OnApplicationBootstrap, OnModuleDest
    * batch. Runs at the tail of indexBatch, off the request path.
    */
   async ocrBatch(limit = TEXT_INDEX_BATCH): Promise<{ done: number; failed: number }> {
-    const on = await this.db.client.$queryRaw<{ v: boolean }[]>`SELECT coalesce((SELECT (s.value ->> 'enabled')::boolean FROM public.settings s WHERE s.key = 'documents.ocr_enabled'), false) AS v`;
+    const on = await this.asJob('document_text', (tx) => tx.$queryRaw<{ v: boolean }[]>`SELECT coalesce((SELECT (s.value ->> 'enabled')::boolean FROM public.settings s WHERE s.key = 'documents.ocr_enabled'), false) AS v`);
     if (!on[0]?.v) return { done: 0, failed: 0 };
-    const rows = await this.db.client.$queryRaw<Pending[]>(Prisma.sql`SELECT * FROM document_ocr_pending(${limit}::int)`);
+    const rows = await this.asJob('document_text', (tx) => tx.$queryRaw<Pending[]>(Prisma.sql`SELECT * FROM document_ocr_pending(${limit}::int)`));
     if (rows.length === 0) return { done: 0, failed: 0 };
     const id = await this.runs.start('document_ocr');
     let worker: Awaited<ReturnType<typeof ocrWorkerFactory>>;
@@ -169,7 +168,7 @@ export class DocumentTextService implements OnApplicationBootstrap, OnModuleDest
           res = { status: 'empty', text: '' };
           failed++;
         }
-        await this.db.client.$executeRaw(Prisma.sql`SELECT document_ocr_put(${r.file_id}::uuid, ${res.status}::text, ${res.text}::text)`);
+        await this.asJob('document_text', (tx) => tx.$executeRaw(Prisma.sql`SELECT document_ocr_put(${r.file_id}::uuid, ${res.status}::text, ${res.text}::text)`));
         if (res.status === 'done') done++;
       }
     } finally {
