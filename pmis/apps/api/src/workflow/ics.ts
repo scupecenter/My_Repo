@@ -45,6 +45,7 @@ export function buildIcs(tasks: IcsTask[], stamp: Date): string {
     if (!t.due || !/^\d{4}-\d{2}-\d{2}$/.test(t.due)) continue;
     lines.push(
       'BEGIN:VEVENT',
+      // The UID suffixes keep their old spelling on purpose: a changed UID shows up as a duplicate event in calendar clients that already subscribed.
       `UID:${t.id}@gsdn-workspace`,
       `DTSTAMP:${dtstamp}`,
       `DTSTART;VALUE=DATE:${compact(t.due)}`,
@@ -62,7 +63,7 @@ export function buildIcs(tasks: IcsTask[], stamp: Date): string {
 /** D4 (0.15.460): one dated line of the personal calendar feed. `kind` is planned (an open task pinned to the person) or permit_expiry (an own permit). */
 export interface FeedEvent {
   uid: string;
-  kind: 'planned' | 'permit_expiry';
+  kind: 'planned' | 'permit_expiry' | 'dlp_end' | 'tool_calibration' | 'meeting' | 'field_trip' | 'vehicle_due' | 'pm_due';
   date: string; // YYYY-MM-DD
   site_code: string;
   title: string;

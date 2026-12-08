@@ -32,3 +32,10 @@ There are two places where SQL lives, and they are kept the same on purpose.
 ## If a migration fails on a server
 
 See `docs/ops/deploy-and-migrations.md`, section 3.
+
+## Other files in this folder
+
+- `erd.md`: the entity relationship diagram of the core tables (the full list of models is `apps/api/prisma/schema.prisma`).
+- `seed/`: reference data files (public holidays, the staff registry draft). `tools/staff-registry/check_registry.py` validates the staff registry files.
+- `seed-plan.md`: the original plan of the synthetic seed data; the reference data that is actually seeded is in the migrations.
+

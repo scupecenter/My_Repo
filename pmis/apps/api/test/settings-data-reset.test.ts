@@ -59,12 +59,12 @@ const settle = async () => {
 };
 const backupRow = (ageHours = 0) => db.query(
   `INSERT INTO system_log (at, level, source, message, context) VALUES (now() - make_interval(hours => $1), 'info', 'backup', 'Database backup completed',
-     '{"script":"db-backup","event":"backup_ok","mode":"full","type":"full","repos":"1","stanza":"gsdn-pmis"}'::jsonb)`, [ageHours]);
+     '{"script":"db-backup","event":"backup_ok","mode":"full","type":"full","repos":"1","stanza":"sham"}'::jsonb)`, [ageHours]);
 const post = (who: Actor, path: string, body: unknown, ifMatch?: string) =>
   who.api.call('post', `/settings/data-reset${path}`, body, ifMatch === undefined ? {} : { 'If-Match': ifMatch });
 
 beforeAll(async () => {
-  root = mkdtempSync(join(tmpdir(), 'pmis-drst-'));
+  root = mkdtempSync(join(tmpdir(), 'sham-drst-'));
   store = join(root, 'files');
   outside = join(root, 'outside');
   mkdirSync(outside, { recursive: true });
@@ -135,6 +135,8 @@ describe('the state of the screen', () => {
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ confirmation_phrase: phrase, single_admin: false, maintenance: false, request: null, storage: { driver: 'local', supported: true },
       backup: { ok: false, max_age_hours: 24, last_success: null }, settings: { request_expiry_minutes: 30, backup_max_age_hours: 24 }, can: { request: true } });
+    // a table without a decision is swallowed into an empty plan with this field: fail loudly
+    expect(res.body.plan.error ?? null).toBeNull();
     expect(res.body.system_admins_active).toBeGreaterThanOrEqual(4);
     const tables = new Map<string, { action: string; delete: number; keep: number }>(res.body.plan.tables.map((t: { table: string }) => [t.table, t]));
     expect(tables.get('sites')).toMatchObject({ action: 'delete', delete: 2, keep: 0 });
@@ -813,7 +815,7 @@ describe('one System Admin', () => {
 
 describe('the quarantine move (no database)', () => {
   it('moves regular files only, refuses links, "..", absolute and odd keys, counts a key already in the quarantine as moved', async () => {
-    const r = mkdtempSync(join(tmpdir(), 'pmis-drst-q-'));
+    const r = mkdtempSync(join(tmpdir(), 'sham-drst-q-'));
     try {
       const s = join(r, 'files');
       mkdirSync(join(s, 'docs', 'a'), { recursive: true });
