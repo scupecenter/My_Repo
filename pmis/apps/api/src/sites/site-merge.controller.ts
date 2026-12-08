@@ -20,11 +20,11 @@ export class SiteMergeController {
 
   @Post('settings/site-merge')
   @HttpCode(200)
-  merge(@Body() body: unknown) {
-    return this.svc.merge(body);
+  merge(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.merge(auth, body);
   }
 
-  /** 3997: the merge of a duplicate contractor (same door, same setting). */
+  /** 9480: the merge of a duplicate contractor (same door, same setting). */
   @Get('settings/contractor-merge/preview')
   contractorPreview(@Query() q: unknown) {
     return this.svc.contractorPreview(q);
