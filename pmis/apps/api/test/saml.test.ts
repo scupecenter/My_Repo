@@ -159,7 +159,7 @@ async function postAcs(xml: string, relay: string, cookie?: string): Promise<req
 function sessionCookie(res: request.Response): string | undefined {
   const set = res.headers['set-cookie'] as unknown;
   const list = Array.isArray(set) ? set : [];
-  return (list as string[]).find((c) => c.startsWith('pmis_session='));
+  return (list as string[]).find((c) => c.startsWith('sham_session=') || c.startsWith('pmis_session='));
 }
 
 describe('SAML XML (4264)', () => {
@@ -368,7 +368,7 @@ describe('SAML SSO (4264)', () => {
     expect((await postAcs(signedResponse({ email: ghost, issuer: entity , inResponseTo: await reqId(idpId) }), `idp:${idpId}`)).status).toBe(401);
     const list = await admin.call('get', '/settings/integrations/saml');
     const item = idpOf(list.body, idpId);
-    const saved = await admin.call('put', `/settings/integrations/saml/idps/${idpId}`, idpBody('jit', { jit_provision: true }), { 'If-Match': `"${item.version}"` });
+    const saved = await admin.call('put', `/settings/integrations/saml/idps/${idpId}`, idpBody('jit', { jit_provision: true, allowed_domains: ['example.invalid'] }), { 'If-Match': `"${item.version}"` });
     expect(saved.status).toBe(200);
     const res = await postAcs(signedResponse({ email: ghost, issuer: entity, responseId: '_resp-test-2', assertionId: '_assert-test-2' , inResponseTo: await reqId(idpId) }), `idp:${idpId}`);
     expect(res.status).toBe(302);

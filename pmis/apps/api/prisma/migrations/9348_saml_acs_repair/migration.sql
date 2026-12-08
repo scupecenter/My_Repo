@@ -1,5 +1,6 @@
 -- 9348_saml_acs_repair (P-L2, GAP2-05 follow-up; on top of 9336): the public SAML surface and the SAML ACS repair.
 -- Mirror: apps/api/prisma/migrations/9348_saml_acs_repair/migration.sql (kept byte-identical).
+--   saml_idp_save          redefined here (same body as 9202); the System Admin check of 9202 stays in it (restored after a review found it dropped).
 --   saml_idps_public_json  the sign-in page needs the id and label of each enabled provider only; the entity id stops being handed out.
 --   saml_link_user         keeps the 9336 gate (signed saml_callback job context + fresh accepted assertion for the same subject, 5 minutes) and never links a System Admin.
 --                          Repairs found while testing: 4264/9336 left it with owner pmis_definer, which may only read public.users, so the ACS could
@@ -23,6 +24,10 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE cur public.saml_idps%ROWTYPE; before jsonb; after jsonb; cert text; rid uuid; doms text[]; d text;
 BEGIN
   PERFORM public.calc_require_admin('admin.settings', true);
+  -- 9202 (P-H2), restored: a delegation of admin.settings edit does not reach the SAML configuration; the actor itself is a System Admin.
+  IF NOT coalesce(public.app_actor_is_system_admin(), false) THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only a System Admin changes the SAML configuration.'));
+  END IF;
   PERFORM public.calc_require_reason(p_reason);
   IF char_length(btrim(coalesce(p_entity_id, ''))) NOT BETWEEN 1 AND 512 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'An entity id of 1 to 512 characters.')); END IF;
   IF char_length(btrim(coalesce(p_label, ''))) NOT BETWEEN 1 AND 120 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'A label of 1 to 120 characters.')); END IF;
@@ -110,8 +115,8 @@ BEGIN
   IF coalesce(cardinality(doms), 0) = 0 OR NOT (dom = ANY (doms)) THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'This email domain is not allowed for this identity provider (an empty domain list never provisions).')); END IF;
   name := btrim(coalesce(p_display_name, ''));
   IF name = '' THEN name := split_part(mail, '@', 1); END IF;
-  INSERT INTO public.users (email, display_name, status, saml_idp_id, saml_subject)
-  VALUES (mail, left(name, 200), 'pending_assignment', p_idp, p_subject) RETURNING id INTO uid;
+  INSERT INTO public.users (email, display_name, status, saml_idp_id, saml_subject, updated_at)
+  VALUES (mail, left(name, 200), 'pending_assignment', p_idp, p_subject, clock_timestamp()) RETURNING id INTO uid;
   INSERT INTO public.audit_log (action, entity_type, entity_id, before, after, reason, actor_id)
     VALUES ('saml_provision', 'user', uid::text, NULL,
       jsonb_build_object('email', mail, 'saml_idp_id', p_idp), 'Just-in-time provisioning at first SAML sign-in.', uid);

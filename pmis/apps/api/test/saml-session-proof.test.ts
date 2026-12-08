@@ -103,7 +103,7 @@ describe('SAML session proof and callback door', () => {
       await expect(db.query('SELECT saml_link_user($1::uuid,$2,$3,$4,$5)', [open, 'sub-jit', 'new.person@corp.example', 'N', true])).rejects.toThrow(/empty domain list never provisions/);
     });
     const gone = await makeUser(db, { assigned: true });
-    await db.query('UPDATE users SET deleted_at = now(), saml_idp_id = $2, saml_subject = $3, saml_link_allowed = true WHERE id = $1', [gone.id, dom, 'sub-gone']);
+    await db.query('UPDATE users SET deleted_at = now(), status = \'disabled\', saml_idp_id = $2, saml_subject = $3, saml_link_allowed = true WHERE id = $1', [gone.id, dom, 'sub-gone']);
     await inTx(async () => {
       await beginAs(db, null, { via: 'job', jobName: 'saml_callback' });
       await db.query('SELECT saml_assertion_seen($1::uuid,$2,now() + interval \'5 minutes\',$3)', [dom, 'a-gone', 'sub-gone']);
