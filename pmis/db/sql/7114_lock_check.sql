@@ -11,6 +11,7 @@ CREATE OR REPLACE FUNCTION lock_check(p_kind text, p_target uuid, p_data jsonb D
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE k text;
 BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF p_kind = 'register_record' THEN
     SELECT r.register_key INTO k FROM public.register_records r WHERE r.id = p_target;
     IF NOT FOUND THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/target', 'not_found', 'Unknown register record.'))); END IF;
