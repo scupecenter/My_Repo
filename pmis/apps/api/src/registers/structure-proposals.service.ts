@@ -157,6 +157,7 @@ export class StructureProposalsService {
     const p = (await this.get(id)) as unknown as { register_key: string; items: Parameters<typeof writeDifferences>[1] };
     const wb = new ExcelJS.Workbook();
     wb.creator = 'Telecom Site Delivery Workspace';
+    wb.creator = 'Sham PMIS';
     writeDifferences(wb, p.items);
     return { buffer: Buffer.from((await wb.xlsx.writeBuffer()) as ArrayBuffer), fileName: `structure-differences-${p.register_key}.xlsx` };
   }

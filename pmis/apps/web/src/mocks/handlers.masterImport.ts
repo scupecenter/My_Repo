@@ -47,6 +47,7 @@ function st(): State {
       created_by: { id: uid('1001'), display_name: 'Project Manager', employee_id: '1001' }, created_at: '2026-11-04T07:30:00Z', applied_by: null, applied_at: null,
       apply_reason: null, apply_mode: null, group_id: null, outcome: null, has_file: true, version: 1,
       // 0.15.73: the mock's System Admin may create the sites of the file that are not in Telecom Site Delivery Workspace
+      // 0.15.73: the mock's System Admin may create the sites of the file that are not in Sham PMIS
       create_sites_offer: { allowed: true, admin: true, regions: [1, 2, 3, 4, 5, 6, 7], reason: null },
     };
     const d = (id: string, o: Partial<MasterImportDiff>): MasterImportDiff => ({ id, sheet: 'Master', row_no: 5, source_ref: 'Master!5', site_code: 'TR-0001', site_id: null, region_id: 1,
@@ -95,6 +96,7 @@ export const masterImportHandlers = [
     if (name.endsWith('.xlsm')) return rejected('macros_not_allowed', 'This is a macro-enabled workbook. Save it as a plain .xlsx.');
     const text = await f.text();
     if (text.includes('_tpl')) return rejected('is_pmis_template', 'This file is a template issued by Telecom Site Delivery Workspace (it has the _tpl sheet): upload it on the Templates page.');
+    if (text.includes('_tpl')) return rejected('is_pmis_template', 'This file is a template issued by Sham PMIS (it has the _tpl sheet): upload it on the Templates page.');
     if (!text.includes('Master')) return rejected('not_a_master', 'This file is not the Site Master: it has no sheet "Master".');
     const base = st().runs[0]!;
     // 0.15.3: a big Master (a test file named with `bigmaster<rows>`) is compared in the background: 202 `staging`, 100 rows more per read
@@ -187,6 +189,7 @@ export const masterImportHandlers = [
       registers: false, register_notes: [] as Record<string, unknown>[],
       reapply, discarded: (reapply ? [{ id: uid('batch'), stream_code: 'CW', register_key: null, status_before: 'in_approval', rows_rejected: 1, rows_sent_open: 0 }] : []) as Record<string, unknown>[],
       // 0.15.73: the Site ID of the file that is not in Telecom Site Delivery Workspace (XX-9999, row 7) is created first
+      // 0.15.73: the Site ID of the file that is not in Sham PMIS (XX-9999, row 7) is created first
       ...(body.create_sites ? { create_sites: { batch_id: uid('batch'), created: [{ row_no: 7, site_code: 'XX-9999', site_id: uid('site'), region_id: 1, self_approval: true }], skipped: [],
         created_count: 1, skipped_count: 0 } } : {}) };
     if (body.historical_load?.registers && !draft) {
@@ -283,12 +286,13 @@ export const masterImportHandlers = [
   http.put(`${B}/import-aliases`, async ({ request }) => {
     const g = guard(); if (g) return g;
     if (!isAdmin()) return problem(403, 'action_forbidden', 'Action not allowed');
-    const b = await request.json() as { kind: keyof State['aliases']; alias: string; label?: string; target?: string | null; status?: 'ambiguous' | 'unmapped'; reason: string };
+    const b = await request.json() as { kind: keyof State['aliases']; alias: string; label?: string; target?: string | null; status?: 'ambiguous' | 'unmapped'; is_active?: boolean; reason: string };
     if (!b.reason || b.reason.trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'required', message: 'A reason is required.' }] });
     const list = st().aliases[b.kind];
     const key = b.alias.trim().toLowerCase();
     const a: ImportAlias = alias(b.kind, b.label ?? b.alias, b.target ?? null, b.target ?? null, b.target ? 'mapped' : b.status ?? 'unmapped');
     a.alias = key;
+    a.is_active = b.is_active ?? true;
     const i = list.findIndex((x) => x.alias === key);
     if (i >= 0) list[i] = a; else list.push(a);
     return HttpResponse.json(a);

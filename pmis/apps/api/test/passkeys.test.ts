@@ -14,6 +14,8 @@ import { authenticator } from './webauthn-authenticator';
  */
 const BASE = 'https://pmis.example.test';
 const rp = { rpId: 'pmis.example.test', rpName: 'Telecom Site Delivery Workspace', origins: [BASE] };
+const BASE = 'https://sham.example.test';
+const rp = { rpId: 'sham.example.test', rpName: 'Sham PMIS', origins: [BASE] };
 const REASON = 'Owner decision for the test';
 let app: NestExpressApplication;
 let db: Pg;

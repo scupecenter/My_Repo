@@ -159,6 +159,7 @@ export const documentHandlers = [
     if (!b.site_id && !b.stage_code && !b.doc_code && !b.file_ids) return fields({ path: '/', code: 'scope_required' });
     const id = crypto.randomUUID();
     jobs.set(id, { polls: 0, scope: b, name: `Telecom_Site_Delivery_Workspace_Documents_${tripoliToday().replace(/-/g, '')}.zip` });
+    jobs.set(id, { polls: 0, scope: b, name: `PMIS_Documents_${tripoliToday().replace(/-/g, '')}.zip` });
     return HttpResponse.json({ id, kind: 'zip_export', status: 'queued', progress: 0, created_at: new Date().toISOString(), finished_at: null }, { status: 202 });
   }),
   http.get(`${B}/jobs/:id`, ({ params }) => {

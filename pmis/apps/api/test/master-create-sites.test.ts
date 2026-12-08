@@ -13,6 +13,8 @@ import { Actor, actor, plainAdmin } from './wf-helpers';
 /**
  * Migration 0155 (owner request 2026-11-25, Q350): "Create the sites that are not in Telecom Site Delivery Workspace from the Master". The apply of a Master import run creates
  * the sites of its file that Telecom Site Delivery Workspace does not hold (the New sites validation and writer, the audit naming the run), then enters their task dates; an
+ * Migration 0155 (owner request 2026-11-25, Q350): "Create the sites that are not in Sham PMIS from the Master". The apply of a Master import run creates
+ * the sites of its file that Sham PMIS does not hold (the New sites validation and writer, the audit naming the run), then enters their task dates; an
  * existing Site ID is never touched; the option is for a System Admin or the holder of both L1 and L2 of the Matrix row site_creation; a big run creates the
  * sites in chunks in the background. Its own database (TEST_DATABASE_URL_MCS): it replaces the site_creation cells and changes imports.async_rows. Synthetic
  * data only.
@@ -64,7 +66,7 @@ async function masterFile(masterRows: Record<string, Cell>[]): Promise<Buffer> {
 const uploadMaster = (api: Api, buf: Buffer): request.Test => {
   const r = api.raw('post', '/master-import/runs');
   if (api.csrf) r.set('X-CSRF-Token', api.csrf);
-  return r.attach('file', buf, { filename: `GSDN_Site_Master_${randomBytes(3).toString('hex')}.xlsx`, contentType: 'application/octet-stream' });
+  return r.attach('file', buf, { filename: `PMIS_Site_Master_${randomBytes(3).toString('hex')}.xlsx`, contentType: 'application/octet-stream' });
 };
 const openWaiver = async (a: Actor) => {
   const r = await a.api.call('put', '/settings/historical-waiver', { open: true, cutoff_date: '2026-06-30', reason: 'Open for the historical load' });
@@ -99,6 +101,7 @@ const row = (i: number, siteCode: string, region: string, over: Record<string, C
 });
 
 describe('0155: create the sites that are not in Telecom Site Delivery Workspace from the Master', () => {
+describe('0155: create the sites that are not in Sham PMIS from the Master', () => {
   it('creates the missing sites first (the New sites path, audited with the run), then enters their task dates; an existing site is untouched; invalid rows are refused with their reasons', async () => {
     const admin = await plainAdmin(app, db);
     await openWaiver(admin);
