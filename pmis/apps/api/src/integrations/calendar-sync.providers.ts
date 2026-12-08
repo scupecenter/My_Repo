@@ -21,7 +21,7 @@ export interface Tokens {
 }
 
 /** The name of the calendar the app makes in the person's account. It holds only what the workspace pushed. */
-export const APP_CALENDAR_NAME = "GSDN My Work";
+export const APP_CALENDAR_NAME = "Sham My Work";
 
 export class ProviderError extends Error {
   constructor(
