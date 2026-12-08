@@ -502,3 +502,15 @@ BEGIN
     END LOOP;
   END IF;
 END $$;
+
+-- Data reset coverage: KEEP (the message attachments, links, versions and read markers stay with the messages), next to rate_limit_events. data_reset_plan() is patched in place, once (a no-op when a base already added them), and raises when the anchor is gone.
+DO $$
+DECLARE def text; anchor CONSTANT text := '''rate_limit_events'','; hits integer;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''message_attachments''' IN def) = 0 THEN
+    hits := (length(def) - length(replace(def, anchor, ''))) / length(anchor);
+    IF hits <> 1 THEN RAISE EXCEPTION 'data_reset_plan: expected one rate_limit_events row to patch, found %', hits; END IF;
+    EXECUTE replace(def, anchor, anchor || ' ''message_attachments'', ''message_links'', ''message_versions'', ''message_reads'',');
+  END IF;
+END $$;
