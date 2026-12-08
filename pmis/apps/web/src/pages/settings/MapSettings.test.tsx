@@ -2,6 +2,7 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
+import { server } from '@/mocks/server';
 import { renderApp, signIn } from '@/test/utils';
 import { MapSettings } from './MapSettings';
 
@@ -21,6 +22,45 @@ describe('Map settings (0.15.341)', () => {
     await userEvent.type(url, '/tiles/{{z}/{{x}/{{y}.png');
     expect(screen.queryByTestId('maps-tile-url-bad')).toBeNull();
     expect(screen.getByTestId('maps-save')).toBeEnabled();
+  });
+
+  it('the weather window (N-078) is off by default; the forecast mode shows the overlay note and saves with the map section', async () => {
+    await signIn('pm');
+    const puts: { body: { sections: { map: Record<string, unknown> } } }[] = [];
+    server.events.on('request:start', async ({ request }) => { if (request.method === 'PUT' && request.url.endsWith('/settings/ui-features')) puts.push({ body: await request.clone().json() }); });
+    page();
+    const mode = await screen.findByTestId('maps-weather-mode');
+    expect(mode).toHaveValue('off');
+        expect(screen.queryByTestId('maps-weather-note-en')).toBeNull();
+    const u = userEvent.setup();
+    await u.selectOptions(mode, 'forecast');
+    expect(screen.getByTestId('maps-weather-external')).toBeInTheDocument();
+    await u.click(screen.getByTestId('maps-save'));
+    const dialog = await screen.findByTestId('maps-dialog');
+    await u.type(await screen.findByTestId('maps-dialog-reason'), 'Weather window on');
+    await u.click(await screen.findByTestId('maps-dialog-submit'));
+    expect(await screen.findByTestId('maps-weather')).toBeTruthy();
+    expect(puts.length).toBe(1);
+    expect(puts[0]!.body.sections.map).toMatchObject({ weather_mode: 'forecast' });
+    expect(dialog).toBeTruthy();
+  });
+
+  it('the manual mode asks for the office note in English and Arabic (N-078)', async () => {
+    await signIn('pm');
+    const puts: { body: { sections: { map: Record<string, unknown> } } }[] = [];
+    server.events.on('request:start', async ({ request }) => { if (request.method === 'PUT' && request.url.endsWith('/settings/ui-features')) puts.push({ body: await request.clone().json() }); });
+    page();
+    const mode = await screen.findByTestId('maps-weather-mode');
+    const u = userEvent.setup();
+    await u.selectOptions(mode, 'manual');
+        expect(screen.queryByTestId('maps-weather-external')).toBeNull();
+    await u.type(await screen.findByTestId('maps-weather-note-en'), 'Rain expected Thursday');
+    await u.type(screen.getByTestId('maps-weather-note-ar'), 'أمطار متوقعة الخميس');
+    await u.click(screen.getByTestId('maps-save'));
+    await u.type(await screen.findByTestId('maps-dialog-reason'), 'Manual note');
+    await u.click(await screen.findByTestId('maps-dialog-submit'));
+    expect(puts.length).toBe(1);
+    expect(puts[0]!.body.sections.map).toMatchObject({ weather_mode: 'manual', weather_note_en: 'Rain expected Thursday', weather_note_ar: 'أمطار متوقعة الخميس' });
   });
 
   it('the route planner link: empty is fine, another scheme or no {points} is refused (N-081)', async () => {
