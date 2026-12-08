@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GSDN Workspace: test of db-drive-upload.sh with stand-ins (no database, no network, no Drive). Run: bash infra/backup/test-db-drive-upload.sh
+# test of db-drive-upload.sh with stand-ins (no database, no network, no Drive). Run: bash infra/backup/test-db-drive-upload.sh
 # Needs the age tools (skipped with a note when they are not installed).
 # Cases: (1) setting off: nothing happens; (2) on, configuration missing: exit 2; (3) on, backup check fails: exit 1 and no request reaches Drive;
 # (4) on, folder shared with anyone, a group or another user: exit 1 and no upload; (5) on, all good: the file is age-encrypted and opens with the identity,

@@ -298,7 +298,7 @@ The copy is a pg_dump file encrypted with age (authenticated encryption; install
    `DB_DRIVE_ENC_KEY_FILE` (an age identity file: `age-keygen -o FILE; chmod 600 FILE`). Both files are owned by postgres, mode 600; the script refuses anything wider. Share the folder with the
    service account only (editor). The script refuses a folder that is shared with anyone, a whole domain, a group or any user other than the service account and the folder owner, or that is in the bin. The access token reaches curl through a private config file, never on a command line, and the work folder is made with `mktemp -d` and removed at the end.
 
-Run it after the nightly backup, for example with a timer unit that starts after `gsdn-pmis-db-backup.service`, as postgres: `sudo -u postgres bash infra/backup/db-drive-upload.sh`.
+Run it after the nightly backup, for example with a timer unit that starts after `sham-db-dump.service`, as postgres: `sudo -u postgres bash infra/backup/db-drive-upload.sh`.
 With the setting off it prints "off" and does nothing. With it on, it stops at the first failed step and uploads nothing after it: the repository check, a successful
 backup in the System Log inside the window, the private-folder check, the encrypted file read back, then the upload with a size and checksum comparison.
 Older copies beyond the keep count are moved to the Drive bin (reversible, never deleted for good) only after a good upload, and only the script's own files (marked on upload). Empty the bin yourself when you want the space back.
@@ -308,7 +308,7 @@ Key custody: the identity file is needed to read a copy. Keep a sealed copy of i
 Restore from a copy, into a scratch database only:
 
 ```bash
-age -d -i <IDENTITY FILE> pmis-db-<STAMP>.dump.age | pg_restore -d <SCRATCH DATABASE> --no-owner
+age -d -i <IDENTITY FILE> <DATABASE NAME>-<STAMP>.dump.age | pg_restore -d <SCRATCH DATABASE> --no-owner
 ```
 
 Test with stand-ins (no database, no network): `bash infra/backup/test-db-drive-upload.sh`.

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GSDN Workspace: optional encrypted copy of the database in a private Drive folder (DRIVE-1). Run after the nightly backup, as postgres
+# optional encrypted copy of the database in a private Drive folder (DRIVE-1). Run after the nightly backup, as postgres
 # (infra/RUNBOOK.md, section 8b). Off by default: it does nothing until a System Admin turns on Settings > Data > System values >
 # "Send the backup copy to Drive" (setting backup.drive_upload_enabled) AND the server has the folder and the keys (see $DB_BACKUP_ENV below).
 #
@@ -125,7 +125,7 @@ if bad: sys.exit("the folder is shared with " + bad[0]["type"] + (" " + bad[0].g
 STEP=copy
 grep -q '^AGE-SECRET-KEY-' "$DB_DRIVE_ENC_KEY_FILE" || fail "DB_DRIVE_ENC_KEY_FILE is not an age identity file (make one with: age-keygen -o FILE; chmod 600 FILE)"
 RCPT=$(age-keygen -y "$DB_DRIVE_ENC_KEY_FILE") || fail "cannot read the age identity file"
-NAME="pmis-db-$(date +%Y%m%d-%H%M).dump.age"
+NAME="${SHAM_DB_NAME}-$(date +%Y%m%d-%H%M).dump.age"
 OUT="$WORK/$NAME"
 need=$(db_psql -c "SELECT pg_database_size(current_database())" 2>/dev/null || echo 0)
 avail=$(df -B1 --output=avail "$WORK" | tail -n 1 | tr -d ' ')
@@ -141,7 +141,7 @@ MD5=$(md5sum "$OUT" | cut -d' ' -f1)
 SHA=$(sha256sum "$OUT" | cut -d' ' -f1)
 
 STEP=upload
-META=$(python3 -c 'import json,sys; print(json.dumps({"name": sys.argv[1], "parents": [sys.argv[2]], "appProperties": {"gsdn": "db-drive-upload"}}))' "$NAME" "$DB_DRIVE_FOLDER_ID")
+META=$(python3 -c 'import json,sys; print(json.dumps({"name": sys.argv[1], "parents": [sys.argv[2]], "appProperties": {"drive_copy": "db-drive-upload"}}))' "$NAME" "$DB_DRIVE_FOLDER_ID")
 LOC=$(curl -fsS -D - -o /dev/null "${auth[@]}" -H "Content-Type: application/json; charset=UTF-8" -H "X-Upload-Content-Length: $SIZE" \
   -X POST "$DRIVE_API/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true&fields=id,size,md5Checksum" -d "$META" | tr -d '\r' | awk 'tolower($1)=="location:"{print $2}') \
   || fail "could not start the upload"
@@ -158,7 +158,7 @@ FILE_ID=$(cat "$WORK/fileid"); rm -f "$WORK/fileid"
 
 STEP=retention
 REMOVED=0
-LIST=$(curl -fsS "${auth[@]}" -G "$DRIVE_API/drive/v3/files" --data-urlencode "q='$DB_DRIVE_FOLDER_ID' in parents and trashed = false and appProperties has { key='gsdn' and value='db-drive-upload' }" \
+LIST=$(curl -fsS "${auth[@]}" -G "$DRIVE_API/drive/v3/files" --data-urlencode "q='$DB_DRIVE_FOLDER_ID' in parents and trashed = false and appProperties has { key='drive_copy' and value='db-drive-upload' }" \
   --data-urlencode "orderBy=createdTime desc" --data-urlencode "fields=files(id)" --data-urlencode "pageSize=200" --data-urlencode "supportsAllDrives=true" --data-urlencode "includeItemsFromAllDrives=true") \
   || fail "uploaded, but the list of older copies could not be read"
 for id in $(printf '%s' "$LIST" | python3 -c 'import json,sys; [print(f["id"]) for f in json.load(sys.stdin)["files"][int(sys.argv[1]):]]' "$KEEP"); do
