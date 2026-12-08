@@ -148,7 +148,7 @@ export function Docs() {
                 <div className="flex flex-wrap gap-2">
                   <button type="button" className="btn px-2 py-1 text-xs" data-testid="docs-comment-on" onClick={() => document.getElementById('docs-comment-body')?.focus()}><MessageSquare size={13} aria-hidden /> {t('collabDocs.comment_on')}</button>
                   <button type="button" className="btn px-2 py-1 text-xs" data-testid="docs-to-task" disabled={textToTask.isPending || (!page.task_id && !taskId)}
-                    onClick={() => textToTask.mutate({ task_id: page.task_id ?? taskId.trim() || null, text: selection }, { onSuccess: () => setSelection('') })}>
+                    onClick={() => textToTask.mutate({ task_id: (page.task_id ?? taskId.trim()) || null, text: selection }, { onSuccess: () => setSelection('') })}>
                     {t('collabDocs.convert_to_task')}
                   </button>
                 </div>
