@@ -132,6 +132,7 @@ CREATE OR REPLACE FUNCTION public.saml_sp_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE r public.saml_sp_config%ROWTYPE;
 BEGIN
+  -- grant-gate: public SP metadata reader (same fields as the public /auth/saml/metadata route: entity id, ACS URL, enabled flag, version); no secret leaves it.
   SELECT * INTO r FROM public.saml_sp_config WHERE id = 1;
   IF NOT FOUND THEN RETURN jsonb_build_object('entity_id', '', 'acs_url', '', 'enabled', false, 'version', 0); END IF;
   RETURN jsonb_build_object('entity_id', r.entity_id, 'acs_url', r.acs_url, 'enabled', r.enabled, 'version', r.version,
@@ -193,6 +194,7 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.saml_idps_public_json() RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  -- grant-gate: the sign-in page list, public by design: id, label and entity id of the ENABLED IdPs and the SP enabled flag; no certificate or attribute map.
   SELECT jsonb_build_object('items', coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'label', i.label, 'entity_id', i.entity_id) ORDER BY i.label), '[]'::jsonb),
     'enabled', coalesce((SELECT s.enabled FROM public.saml_sp_config s WHERE s.id = 1), false))
   FROM public.saml_idps i WHERE i.enabled
@@ -277,11 +279,13 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.saml_idp_for_issuer(p_issuer text) RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  -- grant-gate: pre-session ACS reader (no actor exists yet; the API verifies the signature). Tighten-only: nothing is returned unless the IdP and the SP are both enabled, so a disabled IdP does not hand out its certificate or attribute map.
   SELECT CASE WHEN i.id IS NULL THEN NULL ELSE jsonb_build_object('id', i.id, 'entity_id', i.entity_id, 'label', i.label,
     'certificate', i.certificate, 'nameid_format', i.nameid_format, 'email_attribute', i.email_attribute,
     'first_name_attribute', i.first_name_attribute, 'last_name_attribute', i.last_name_attribute,
     'jit_provision', i.jit_provision, 'enforce_sso', i.enforce_sso, 'enabled', i.enabled) END
-  FROM public.saml_idps i WHERE i.entity_id = btrim(p_issuer)
+  FROM public.saml_idps i WHERE i.entity_id = btrim(p_issuer) AND i.enabled
+    AND coalesce((SELECT c.enabled FROM public.saml_sp_config c WHERE c.id = 1), false)
 $$;
 
 -- The login redirect needs only the SSO URL and NameID format of one IdP (public data; the certificate never leaves the ACS door).
@@ -296,10 +300,18 @@ CREATE OR REPLACE FUNCTION public.saml_assertion_seen(p_idp uuid, p_assertion_id
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE n int;
 BEGIN
+  -- grant-gate: pre-session ACS door (no actor exists yet; the signature is verified in the API). Door proof, tighten-only: the ACS only gets here with an enabled IdP and a validated assertion, so the DB refuses anything else: an unknown or disabled IdP, an empty or oversized id, an expiry outside one day either side of now.
+  IF p_idp IS NULL OR NOT EXISTS (SELECT 1 FROM public.saml_idps i WHERE i.id = p_idp AND i.enabled)
+     OR p_assertion_id IS NULL OR length(p_assertion_id) NOT BETWEEN 1 AND 512
+     OR p_expires_at IS NULL OR p_expires_at < now() - interval '1 day' OR p_expires_at > now() + interval '1 day' THEN
+    RAISE EXCEPTION 'saml assertion refused' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   DELETE FROM public.saml_used_assertions WHERE expires_at < now() - interval '1 day';
   INSERT INTO public.saml_used_assertions (idp_id, assertion_id, expires_at)
   VALUES (p_idp, p_assertion_id, p_expires_at) ON CONFLICT (idp_id, assertion_id) DO NOTHING;
   GET DIAGNOSTICS n = ROW_COUNT;
+  -- proof for saml_link_user, transaction-local: a new assertion of this IdP was accepted in this very transaction
+  IF n = 1 THEN PERFORM set_config('app.saml_replay_ok', p_idp::text, true); END IF;
   RETURN n = 0;
 END $$;
 
@@ -307,6 +319,12 @@ CREATE OR REPLACE FUNCTION public.saml_link_user(p_idp uuid, p_subject text, p_e
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE u public.users%ROWTYPE; mail text := lower(btrim(coalesce(p_email, ''))); name text; uid uuid; doms text[]; dom text;
 BEGIN
+  -- grant-gate: pre-session ACS door (no actor exists yet). Door proof, tighten-only: only after saml_assertion_seen accepted a new assertion of this same enabled IdP in this transaction (saml.service.ts runs both in one transaction); one assertion links once.
+  IF p_idp IS NULL OR current_setting('app.saml_replay_ok', true) IS DISTINCT FROM p_idp::text
+     OR NOT EXISTS (SELECT 1 FROM public.saml_idps i WHERE i.id = p_idp AND i.enabled) THEN
+    RAISE EXCEPTION 'saml link refused' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  PERFORM set_config('app.saml_replay_ok', '', true);
   IF mail !~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'The assertion carries no usable email address.')); END IF;
   SELECT * INTO u FROM public.users WHERE saml_idp_id = p_idp AND saml_subject = p_subject;
   IF FOUND THEN

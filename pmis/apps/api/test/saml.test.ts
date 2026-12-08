@@ -347,6 +347,41 @@ describe('SAML SSO (4264)', () => {
     expect(created.status).toBeGreaterThanOrEqual(400);
   });
 
+  it('the ACS doors refuse a link without a fresh replay proof for the same enabled IdP, and a link works once per accepted assertion (door proof)', async () => {
+    const { idpId } = await setupSaml('door');
+    const soon = new Date(Date.now() + 5 * 60_000).toISOString();
+    const link = (email: string) => db.query('SELECT saml_link_user($1::uuid, $2::text, $3::text, $4::text, true) AS id', [idpId, `door-${email}`, email, 'Door Test']);
+    // link alone: no proof
+    await expect(link('door1@example.test')).rejects.toThrow(/saml link refused/);
+    // a bad expiry, an empty id and an unknown IdP are refused by the replay door
+    await expect(db.query('SELECT saml_assertion_seen($1::uuid, $2::text, $3::timestamptz)', [idpId, '_door-a', new Date(Date.now() + 3 * 86400_000).toISOString()])).rejects.toThrow(/saml assertion refused/);
+    await expect(db.query('SELECT saml_assertion_seen($1::uuid, $2::text, $3::timestamptz)', [idpId, '', soon])).rejects.toThrow(/saml assertion refused/);
+    await expect(db.query('SELECT saml_assertion_seen($1::uuid, $2::text, $3::timestamptz)', ['00000000-0000-4000-8000-000000000000', '_door-b', soon])).rejects.toThrow(/saml assertion refused/);
+    // proof then link in one transaction works once; the second link in the same transaction is refused
+    await db.query('BEGIN');
+    try {
+      const seen = await db.query('SELECT saml_assertion_seen($1::uuid, $2::text, $3::timestamptz) AS seen', [idpId, '_door-ok', soon]);
+      expect(seen.rows[0].seen).toBe(false);
+      const ok = await link('door2@example.test');
+      expect(ok.rows[0].id).toBeTruthy();
+      await db.query('SAVEPOINT s');
+      await expect(link('door3@example.test')).rejects.toThrow(/saml link refused/);
+      await db.query('ROLLBACK TO SAVEPOINT s');
+    } finally {
+      await db.query('ROLLBACK');
+    }
+    // a replayed id gives no proof: seen is true and the link is refused
+    await db.query('SELECT saml_assertion_seen($1::uuid, $2::text, $3::timestamptz)', [idpId, '_door-dup', soon]);
+    await db.query('BEGIN');
+    try {
+      const again = await db.query('SELECT saml_assertion_seen($1::uuid, $2::text, $3::timestamptz) AS seen', [idpId, '_door-dup', soon]);
+      expect(again.rows[0].seen).toBe(true);
+      await expect(link('door4@example.test')).rejects.toThrow(/saml link refused/);
+    } finally {
+      await db.query('ROLLBACK');
+    }
+  });
+
   it('a domain list refuses a bad entry; the replay key is the assertion id alone; the ACS reads the body, not the query', async () => {
     const { idpId, admin, entity } = await setupSaml('replay');
     const bad = await admin.call('put', `/settings/integrations/saml/idps/${idpId}`, idpBody('replay', { allowed_domains: ['a@b.com'] }), { 'If-Match': '*' });
