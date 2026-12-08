@@ -9,6 +9,7 @@ import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
+import { applyContext, jobContext } from '../logs/context';
 import { checkWebhookUrl } from './outbound.service';
 
 type Json = Record<string, unknown>;
@@ -151,9 +152,28 @@ export class ExternalIntegrationsService {
     return raw as ExtKind;
   }
 
-  private async setting(kind: ExtKind): Promise<{ enabled: boolean; config: Json; secret: string | null }> {
-    const rows = await this.db.tx.$queryRaw<{ r: Json }[]>(
-      Prisma.sql`SELECT ext_setting_for(${kind}::text) AS r`);
+  /**
+   * The stored setting with the secret decrypted. `verify` is for the public SCIM and webhook checks (no person, no request transaction): they read it in a
+   * transaction of their own with the signed job context ext_verify, which is the only proof ext_setting_for accepts without a signed-in person.
+   * Signed-in callers use their request transaction and need the integration write right (checked in the database).
+   */
+  private async setting(kind: ExtKind, verify = false): Promise<{ enabled: boolean; config: Json; secret: string | null }> {
+    const q = (tx: Prisma.TransactionClient) =>
+      tx.$queryRaw<{ r: Json }[]>(Prisma.sql`SELECT ext_setting_for(${kind}::text) AS r`);
+    let rows: { r: Json }[];
+    try {
+      rows = verify
+        ? await this.db.client.$transaction(async (tx) => {
+            await applyContext(tx, jobContext('ext_verify'));
+            return q(tx);
+          })
+        : await q(this.db.tx);
+    } catch (e) {
+      if (e instanceof ProblemException) throw e;
+      const p = mapDbError(e);
+      if (!p) throw e;
+      throw p;
+    }
     const r = rows[0]?.r ?? {};
     let secret: string | null = null;
     if (typeof r.secret_enc === 'string' && r.secret_enc) {
@@ -189,7 +209,7 @@ export class ExternalIntegrationsService {
   private async requireScim(authHeader: string | undefined, ip: string | null): Promise<void> {
     const wait = await this.limiter.hit(`scim:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT);
     if (wait) throw problems.rateLimited(wait);
-    const s = await this.setting('scim');
+    const s = await this.setting('scim', true);
     const given = /^Bearer (\S+)$/.exec(authHeader ?? '')?.[1] ?? '';
     const ok = s.enabled && s.secret !== null && given.length === s.secret.length
       && timingSafeEqual(Buffer.from(given), Buffer.from(s.secret));
@@ -399,7 +419,7 @@ export class ExternalIntegrationsService {
   private async requireWebhook(kind: ExtKind, rawBody: Buffer | undefined, signature: string | undefined, ip: string | null): Promise<void> {
     const wait = await this.limiter.hit(`ext-webhook:${kind}:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT);
     if (wait) throw problems.rateLimited(wait);
-    const s = await this.setting(kind);
+    const s = await this.setting(kind, true);
     if (!s.enabled || !s.secret) throw problems.unauthenticated('This integration is off.');
     const given = (signature ?? '').trim().toLowerCase().replace(/^sha256=/, '');
     const expected = createHmac('sha256', s.secret).update(rawBody ?? Buffer.alloc(0)).digest('hex');

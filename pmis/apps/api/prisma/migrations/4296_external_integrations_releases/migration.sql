@@ -235,13 +235,23 @@ BEGIN
     'has_secret', cur.secret_enc IS NOT NULL, 'version', cur.version, 'updated_at', cur.updated_at);
 END $$;
 
--- Server-only door: the API reads the encrypted secret to verify SCIM bearer tokens and webhook signatures.
+-- Server-only door: the API reads the encrypted secret to verify SCIM bearer tokens and webhook signatures, and to call the provider.
+-- In-database proof: either a signed-in person with the integration write right, or the signed job context named ext_verify (no person; the API sets it for the
+-- public SCIM and webhook checks). Any other session, including a signed-in person without the right, is refused.
 CREATE OR REPLACE FUNCTION public.ext_setting_for(p_kind text) RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT jsonb_build_object('kind', p_kind, 'enabled', public.ext_enabled(p_kind),
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN
+    IF public.app_ctx_get('job_name') IS DISTINCT FROM 'ext_verify' THEN
+      RAISE EXCEPTION 'permission denied: the integration secret is read only by a signed job' USING ERRCODE = 'insufficient_privilege';
+    END IF;
+  ELSE
+    PERFORM public.ext_require_write();
+  END IF;
+  RETURN (SELECT jsonb_build_object('kind', p_kind, 'enabled', public.ext_enabled(p_kind),
     'config', COALESCE(s.config, '{}'::jsonb), 'secret_enc', s.secret_enc)
-  FROM (SELECT 1) one LEFT JOIN public.ext_integration_settings s ON s.kind = p_kind
-$$;
+  FROM (SELECT 1) one LEFT JOIN public.ext_integration_settings s ON s.kind = p_kind);
+END $$;
 
 -- SCIM (FT-27): the API verifies the bearer token against the stored secret before calling these doors.
 CREATE OR REPLACE FUNCTION public.scim_identity_json(p public.scim_identities) RETURNS jsonb
@@ -402,7 +412,7 @@ CREATE OR REPLACE FUNCTION public.esign_mark_sent(p_id uuid, p_external_id text,
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE row public.esign_envelopes%ROWTYPE;
 BEGIN
-  PERFORM public.ext_require_write();   -- the caller checks of esign_create: only a signed-in editor of the integrations can mark an envelope sent
+  PERFORM public.ext_require_write();  -- in-DB proof: the signed-in actor may write integrations (admin check inside the database)
   SELECT * INTO row FROM public.esign_envelopes WHERE id = p_id FOR UPDATE;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
   IF row.status <> 'draft' THEN
@@ -581,7 +591,7 @@ CREATE OR REPLACE FUNCTION public.sync_event_mark(p_event uuid, p_status text, p
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE ev public.sync_events%ROWTYPE;
 BEGIN
-  PERFORM public.calc_require_admin('admin.settings', true);   -- the caller check of sync_event_outbound, the only path that reaches it
+  PERFORM public.ext_require_write();  -- in-DB proof: the signed-in actor may write integrations (admin check inside the database)
   IF p_status NOT IN ('sent', 'failed') THEN PERFORM public.wf_err('validation_failed'); END IF;
   UPDATE public.sync_events SET status = p_status, note = p_note, processed_at = now()
    WHERE id = p_event RETURNING * INTO ev;

@@ -163,7 +163,7 @@ export class SamlService {
   async publicProviders(ip: string | null) {
     const wait = await this.limiter.hit(`saml-public:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT_PER_IP, PUBLIC_WINDOW_MS);
     if (wait) throw problems.rateLimited(wait);
-    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`SELECT saml_idps_public_json() AS j`;
+    const r = await inSsoDoor(this.db, 'saml_login', (tx) => tx.$queryRaw<{ j: Record<string, unknown> }[]>`SELECT saml_idps_public_json() AS j`);
     return r[0]!.j;
   }
 
@@ -171,13 +171,14 @@ export class SamlService {
   async metadata(ip: string | null): Promise<string> {
     const wait = await this.limiter.hit(`saml-public:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT_PER_IP, PUBLIC_WINDOW_MS);
     if (wait) throw problems.rateLimited(wait);
-    const sp = await this.sp();
+    const sp = await this.sp('saml_login');
     if (!sp.entity_id || !sp.acs_url) throw new ProblemException(409, 'invalid_transition', { detail: 'SAML is not configured yet.' });
     return buildSpMetadata(sp.entity_id, sp.acs_url);
   }
 
-  private async sp(): Promise<SpJson> {
-    const r = await this.db.tx.$queryRaw<{ j: SpJson }[]>`SELECT saml_sp_json() AS j`;
+  /** The SP row for a public path: read under the signed job context of that path (4264: saml_sp_json refuses any other session). */
+  private async sp(job: 'saml_login' | 'saml_callback'): Promise<SpJson> {
+    const r = await inSsoDoor(this.db, job, (tx) => tx.$queryRaw<{ j: SpJson }[]>`SELECT saml_sp_json() AS j`);
     return r[0]!.j;
   }
 
@@ -211,11 +212,11 @@ export class SamlService {
     const wait = await this.limiter.hit(`saml-public:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT_PER_IP, PUBLIC_WINDOW_MS);
     if (wait) throw problems.rateLimited(wait);
     if (!/^[0-9a-f-]{36}$/i.test(idpId)) throw problems.notFound();
-    const sp = await this.sp();
+    const sp = await this.sp('saml_login');
     if (!sp.enabled || !sp.entity_id || !sp.acs_url) throw new ProblemException(409, 'invalid_transition', { detail: 'SAML is not enabled.' });
-    const rows = await this.db.tx.$queryRaw<{ j: { sso_url: string; enabled: boolean; nameid_format: string } | null }[]>(
+    const rows = await inSsoDoor(this.db, 'saml_login', (tx) => tx.$queryRaw<{ j: { sso_url: string; enabled: boolean; nameid_format: string } | null }[]>(
       Prisma.sql`SELECT saml_idp_login_json(${idpId}::uuid) AS j`,
-    );
+    ));
     const idp = rows[0]?.j;
     if (!idp || !idp.enabled) throw problems.notFound();
     const id = this.newRequestId(idpId);
@@ -257,7 +258,7 @@ export class SamlService {
       }
       const relay = typeof form['RelayState'] === 'string' ? form['RelayState'] : '';
       const relayId = relay.startsWith('idp:') ? relay.slice(4) : '';
-      const sp = await this.sp();
+      const sp = await this.sp('saml_callback');
       if (!sp.enabled || !sp.entity_id || !sp.acs_url) await fail('disabled');
       // The Issuer names the IdP; the RelayState only hints at it. A mismatch between the two is a failure.
       let issuer = '';
@@ -267,7 +268,7 @@ export class SamlService {
         await fail('bad_response');
       }
       if (!issuer) await fail('bad_issuer');
-      const idpRows = await this.db.tx.$queryRaw<{ j: IdpRow | null }[]>(Prisma.sql`SELECT saml_idp_for_issuer(${issuer}::text) AS j`);
+      const idpRows = await inSsoDoor(this.db, 'saml_callback', (tx) => tx.$queryRaw<{ j: IdpRow | null }[]>(Prisma.sql`SELECT saml_idp_for_issuer(${issuer}::text) AS j`));
       const idp = idpRows[0]?.j;
       if (!idp || !idp.enabled) return await fail('unknown_idp', issuer);
       if (relayId && relayId !== idp.id) await fail('relay_mismatch', issuer);

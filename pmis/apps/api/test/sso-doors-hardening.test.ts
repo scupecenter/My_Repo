@@ -2,7 +2,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, makeAdmin, superDb } from './helpers';
 
-/** 9348 (review batch 4): saml_link_user signs no System Admin account in, also when the subject already matches. */
+/** 9336 (review batch 4): saml_link_user signs no System Admin account in, also when the subject already matches. */
 let db: PgClient;
 beforeAll(async () => {
   db = await superDb();
@@ -33,7 +33,7 @@ describe('System Admin accounts and the SAML door', () => {
       [`https://idp.example.invalid/${admin.id}`, admin.id])).rows[0].id as string;
     try {
       await db.query('UPDATE users SET saml_idp_id = $1, saml_subject = $2 WHERE id = $3', [idp, 'admin-subject', admin.id]);
-      await db.query(`INSERT INTO saml_used_assertions (idp_id, assertion_id, expires_at) VALUES ($1, $2, now() + interval '1 minute')`, [idp, `a-${admin.id}`]);
+      await db.query(`INSERT INTO saml_used_assertions (idp_id, assertion_id, expires_at, subject) VALUES ($1, $2, now() + interval '1 minute', $3)`, [idp, `a-${admin.id}`, 'admin-subject']);
       const msg = await run('saml_callback', () => db.query('SELECT saml_link_user($1::uuid,$2,$3,$4,false)', [idp, 'admin-subject', admin.email, 'A']));
       expect(msg).toMatch(/System Admin/);
     } finally {

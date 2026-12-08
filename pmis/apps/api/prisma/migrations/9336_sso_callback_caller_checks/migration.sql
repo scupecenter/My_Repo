@@ -73,19 +73,50 @@ BEGIN
     IF coalesce(public.app_user_is_system_admin(u.id), false) THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'A System Admin account is never linked by SAML sign-in.')); END IF;
     IF u.status NOT IN ('active', 'pending_assignment') THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'This account cannot sign in.')); END IF;
     UPDATE public.users SET saml_idp_id = p_idp, saml_subject = p_subject, saml_link_allowed = false, updated_at = clock_timestamp() WHERE id = u.id;
-    PERFORM public.log_audit_write('saml_link', 'user', u.id::text, jsonb_build_object('saml_idp_id', u.saml_idp_id),
-      jsonb_build_object('saml_idp_id', p_idp, 'saml_subject', p_subject), 'SAML sign-in linked this account (admin allowed the link, domain ' || dom || ').');
+    INSERT INTO public.audit_log (action, entity_type, entity_id, before, after, reason, actor_id)
+    VALUES ('saml_link', 'user', u.id::text, jsonb_build_object('saml_idp_id', u.saml_idp_id),
+      jsonb_build_object('saml_idp_id', p_idp, 'saml_subject', p_subject), 'SAML sign-in linked this account (admin allowed the link, domain ' || dom || ').', u.id);
     RETURN u.id;
   END IF;
   IF NOT p_jit THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'No account for this identity.')); END IF;
   IF coalesce(cardinality(doms), 0) = 0 OR NOT (dom = ANY (doms)) THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'This email domain is not allowed for this identity provider (an empty domain list never provisions).')); END IF;
   name := btrim(coalesce(p_display_name, ''));
   IF name = '' THEN name := split_part(mail, '@', 1); END IF;
-  INSERT INTO public.users (email, display_name, status, saml_idp_id, saml_subject)
-  VALUES (mail, left(name, 200), 'pending_assignment', p_idp, p_subject) RETURNING id INTO uid;
-  PERFORM public.log_audit_write('saml_provision', 'user', uid::text, NULL,
-    jsonb_build_object('email', mail, 'saml_idp_id', p_idp), 'Just-in-time provisioning at first SAML sign-in.');
+  INSERT INTO public.users (email, display_name, status, saml_idp_id, saml_subject, updated_at)
+  VALUES (mail, left(name, 200), 'pending_assignment', p_idp, p_subject, clock_timestamp()) RETURNING id INTO uid;
+  INSERT INTO public.audit_log (action, entity_type, entity_id, before, after, reason, actor_id)
+    VALUES ('saml_provision', 'user', uid::text, NULL,
+      jsonb_build_object('email', mail, 'saml_idp_id', p_idp), 'Just-in-time provisioning at first SAML sign-in.', uid);
   RETURN uid;
+END $$;
+
+-- admin_allow_saml_link (found while testing alone): 9128 left it owned by pmis_definer, which may only read public.users, so the door could never run (42501).
+-- It moves to pmis_identity_owner, the owner of every users writer (the idm_* doors of 0009); like them it asks app_actor_is_system_admin() directly (calc_require_admin is
+-- not executable by that role), checks the reason itself, and refuses a System Admin account as the target (a System Admin always signs in locally).
+CREATE OR REPLACE FUNCTION public.admin_allow_saml_link(p_user uuid, p_allow boolean, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE u public.users%ROWTYPE;
+BEGIN
+  -- 9202 (P-H2): a delegation of admin.settings edit does not reach the SAML configuration: the actor itself is a System
+  -- Admin. Like the idm_* doors (0009), this owner asks for the System Admin directly: calc_require_admin is not
+  -- executable by pmis_identity_owner, and only a System Admin may pass either check now.
+  IF NOT coalesce(public.app_actor_is_system_admin(), false) THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only a System Admin changes the SAML configuration.'));
+  END IF;
+  IF char_length(btrim(coalesce(p_reason, ''))) < 3 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'A reason of at least 3 characters is required.')); END IF;
+  IF p_allow IS NULL THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'allow is required.')); END IF;
+  SELECT * INTO u FROM public.users WHERE id = p_user FOR UPDATE;
+  IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+  -- 9202 (P-H2): a System Admin account never links to an identity provider (its sign-in stays local, with its own step-up).
+  IF coalesce(public.app_user_is_system_admin(p_user), false) THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'A System Admin account cannot link to an identity provider.'));
+  END IF;
+  IF u.saml_idp_id IS NOT NULL THEN PERFORM public.wf_err('conflict', jsonb_build_object('detail', 'This account is already linked.')); END IF;
+  IF u.saml_link_allowed = p_allow THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'This value is already set.')); END IF;
+  UPDATE public.users SET saml_link_allowed = p_allow, updated_at = clock_timestamp() WHERE id = p_user;
+  PERFORM public.log_audit_write('saml_link_allow', 'user', p_user::text, jsonb_build_object('saml_link_allowed', u.saml_link_allowed),
+    jsonb_build_object('saml_link_allowed', p_allow), btrim(p_reason));
+  RETURN jsonb_build_object('user_id', p_user, 'saml_link_allowed', p_allow);
 END $$;
 
 DO $$
@@ -96,11 +127,17 @@ BEGIN
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_identity_owner', f);
   END LOOP;
-  ALTER FUNCTION public.saml_link_user(uuid, text, text, text, boolean) OWNER TO pmis_definer;
+  ALTER FUNCTION public.saml_link_user(uuid, text, text, text, boolean) OWNER TO pmis_identity_owner;
   REVOKE ALL ON FUNCTION public.saml_link_user(uuid, text, text, text, boolean) FROM PUBLIC;
-  GRANT EXECUTE ON FUNCTION public.saml_link_user(uuid, text, text, text, boolean) TO pmis_definer;
+  GRANT EXECUTE ON FUNCTION public.saml_link_user(uuid, text, text, text, boolean) TO pmis_identity_owner;
+  -- The link door (owner pmis_identity_owner, the role of every users writer) reads the provider row; the session door (auth_session_create, saml branch) reads the consumed-assertion proof.
+  GRANT SELECT ON public.saml_idps TO pmis_identity_owner;
+  GRANT SELECT ON public.saml_used_assertions TO pmis_identity_owner;
+  ALTER FUNCTION public.admin_allow_saml_link(uuid, boolean, text) OWNER TO pmis_identity_owner;
+  REVOKE ALL ON FUNCTION public.admin_allow_saml_link(uuid, boolean, text) FROM PUBLIC;
+  GRANT EXECUTE ON FUNCTION public.admin_allow_saml_link(uuid, boolean, text) TO pmis_identity_owner;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT EXECUTE ON FUNCTION oidc_state_finish(text, text, boolean), oidc_user_upsert(text, text, text, boolean),
+    GRANT EXECUTE ON FUNCTION admin_allow_saml_link(uuid, boolean, text), oidc_state_finish(text, text, boolean), oidc_user_upsert(text, text, text, boolean),
       public.saml_link_user(uuid, text, text, text, boolean) TO pmis_app;
   END IF;
 END $$;
