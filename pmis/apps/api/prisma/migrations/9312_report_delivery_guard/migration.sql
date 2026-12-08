@@ -98,6 +98,6 @@ BEGIN
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT EXECUTE ON FUNCTION report_company_may_send(), report_company_require_sender(), report_delivery_snapshot(uuid), report_delivery_guard(jsonb) TO pmis_app;
+    GRANT EXECUTE ON FUNCTION report_company_may_send(), report_company_require_sender(), report_delivery_snapshot(uuid), report_delivery_guard(jsonb), report_delivery_purge() TO pmis_app;
   END IF;
 END $$;
