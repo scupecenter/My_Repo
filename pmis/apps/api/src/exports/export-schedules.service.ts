@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
 import { parseIfMatch } from '../common/etag';
@@ -141,7 +141,7 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
   private async unattendedStep(): Promise<number> {
     const due = await this.db.client.$transaction(async (tx) => {
       await applyContext(tx, jobContext('export_schedules'));
-      const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('pmis.export_schedules')) AS ok`;
+      const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('sham.export_schedules')) AS ok`;
       if (!lock[0]?.ok) return [] as UnattendedRow[];
       return (await tx.$queryRaw<{ r: UnattendedRow[] }[]>`SELECT export_schedules_due_unattended() AS r`)[0]?.r ?? [];
     }, { maxWait: 10_000, timeout: 30_000 });
