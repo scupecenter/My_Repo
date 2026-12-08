@@ -22,6 +22,7 @@ CREATE TABLE entity_features (
   updated_by   uuid,
   UNIQUE (kind, feature)
 );
+CREATE INDEX entity_features_kind_idx ON entity_features (kind);
 COMMENT ON TABLE entity_features IS '0924 (FR-5): which features (comments, follows, labels) each kind of record has and where they are stored. Seeded by migration; labels, active flag and order are edited in Settings > Registers > Entity features through admin_save_entity_feature.';
 
 INSERT INTO entity_features (code, kind, feature, name_en, name_ar, store_table, module_key, sort_order) VALUES
@@ -32,12 +33,21 @@ INSERT INTO entity_features (code, kind, feature, name_en, name_ar, store_table,
   ('site_labels',              'site',            'labels',   'Site labels',              'تصنيفات الموقع',      'user_label_links', 'sites',  50),
   ('register_record_labels',   'register_record', 'labels',   'Register record labels',   'تصنيفات سجل',         'user_label_links', 'registers',  60);
 
+-- Row-level security (S-13): the catalogue is readable by any signed-in user (the service reads it through
+-- entity_features_json()), so the SELECT policy is open. Writes go only through admin_save_entity_feature()
+-- (SECURITY DEFINER, owned by pmis_definer); RLS is deliberately NOT forced, so the definer write path and the
+-- seed INSERT in 1980 keep working without a write policy. The seed rows above load before RLS is switched on.
+ALTER TABLE entity_features ENABLE ROW LEVEL SECURITY;
+CREATE POLICY rls_select ON entity_features FOR SELECT USING (true);
+
 CREATE OR REPLACE FUNCTION entity_features_json() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT coalesce(jsonb_agg(jsonb_build_object('code', s.code, 'kind', s.kind, 'feature', s.feature, 'name_en', s.name_en, 'name_ar', s.name_ar, 'module_key', s.module_key,
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: a signed-in person or a signed job
+  RETURN (SELECT coalesce(jsonb_agg(jsonb_build_object('code', s.code, 'kind', s.kind, 'feature', s.feature, 'name_en', s.name_en, 'name_ar', s.name_ar, 'module_key', s.module_key,
     'is_active', s.is_active, 'sort_order', s.sort_order, 'version', s.version) ORDER BY s.sort_order, s.code), '[]'::jsonb)
-  FROM public.entity_features s
-$$;
+  FROM public.entity_features s);
+END $$;
 
 CREATE OR REPLACE FUNCTION admin_save_entity_feature(p_code text, p_patch jsonb, p_reason text, p_version integer) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
@@ -96,4 +106,3 @@ BEGIN
   END IF;
   EXECUTE def;
 END $$;
-CREATE INDEX entity_features_kind_idx ON entity_features (kind);

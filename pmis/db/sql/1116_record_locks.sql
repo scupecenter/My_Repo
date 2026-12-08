@@ -47,6 +47,14 @@ CREATE TABLE record_locks (
 CREATE UNIQUE INDEX record_locks_open_idx ON record_locks (target_kind, target_id) WHERE unlocked_at IS NULL;
 CREATE INDEX record_locks_target_idx ON record_locks (target_kind, target_id, locked_at);
 REVOKE ALL ON record_locks FROM PUBLIC;
+-- Row-level security: on, and no policy for the app role, so only the definer functions (and the BYPASSRLS reset owner) reach it.
+ALTER TABLE record_locks ENABLE ROW LEVEL SECURITY;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
+    DROP POLICY IF EXISTS rls_definer ON record_locks;
+    CREATE POLICY rls_definer ON record_locks FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
+  END IF;
+END $$;
 GRANT SELECT, INSERT, UPDATE ON record_locks TO pmis_definer;
 GRANT SELECT, INSERT, UPDATE ON settings TO pmis_definer;
 GRANT SELECT ON public.sites, public.external_parties, public.task_instances, public.snags, public.document_slots, public.users TO pmis_definer;
@@ -55,12 +63,21 @@ DO $$ BEGIN
 END $$;
 CREATE TRIGGER a_reg_backstop BEFORE INSERT OR UPDATE OR DELETE ON record_locks FOR EACH ROW EXECUTE FUNCTION reg_backstop();
 
-CREATE OR REPLACE FUNCTION record_locks_json() RETURNS jsonb
+CREATE OR REPLACE FUNCTION record_locks_json_unchecked() RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   SELECT jsonb_build_object('enabled', coalesce((s.value ->> 'enabled')::boolean, false), 'excluded_kinds', coalesce(s.value -> 'excluded_kinds', '[]'::jsonb),
     'kinds', public.record_lock_kinds(), 'version', coalesce((s.value ->> 'version')::int, 0), 'updated_at', s.updated_at, 'updated_by', s.updated_by)
   FROM public.settings s WHERE s.key = 'locks.records'
 $$;
+
+-- The app door of record_locks_json_unchecked: a signed-in actor only (the row carries updated_by). The guards and
+-- admin_save_record_locks call the worker directly: the guards also run without a session (jobs, resets, definer doors).
+CREATE OR REPLACE FUNCTION record_locks_json() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule
+  RETURN public.record_locks_json_unchecked();
+END $$;
 
 CREATE OR REPLACE FUNCTION admin_save_record_locks(p_config jsonb, p_reason text, p_version integer) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -87,12 +104,12 @@ BEGIN
     IF (SELECT count(DISTINCT x) FROM jsonb_array_elements_text(p_config -> 'excluded_kinds') x) <> jsonb_array_length(p_config -> 'excluded_kinds') THEN errs := errs || public.reg_err_item('/excluded_kinds', 'duplicate', 'A kind is listed twice.'); END IF;
   END IF;
   IF jsonb_array_length(errs) > 0 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs)); END IF;
-  before := public.record_locks_json() - 'kinds' - 'updated_at' - 'updated_by';
+  before := public.record_locks_json_unchecked() - 'kinds' - 'updated_at' - 'updated_by';
   INSERT INTO public.settings (key, value, description, updated_by, updated_at)
   VALUES ('locks.records', jsonb_build_object('version', v + 1, 'enabled', p_config -> 'enabled', 'excluded_kinds', p_config -> 'excluded_kinds'),
           'Locks on records of the catalogue kinds: the switch (off by default) and the kinds left out (see migration 1116).', public.app_actor(), now())
   ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at;
-  after := public.record_locks_json();
+  after := public.record_locks_json_unchecked();
   PERFORM public.log_audit_write('record_locks_update', 'setting', 'locks.records', before, after - 'kinds' - 'updated_at' - 'updated_by', btrim(p_reason));
   RETURN after;
 END $$;
@@ -110,16 +127,20 @@ END $$;
 -- Can the caller read this record? Definer-only helper (pmis_app cannot call it): entity_ref runs here without row-level security, so the caller's region scope is applied
 -- explicitly with the same rule as the row-level policies (app_region_check on the record's region; a record with no region needs a session). The API also checks the record
 -- as the caller before it asks for a lock state; this is the check inside the database.
-CREATE OR REPLACE FUNCTION record_lock_can_read(p_kind text, p_id uuid) RETURNS boolean
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE r record;
-BEGIN
-  IF public.app_is_seeding() THEN RETURN true; END IF;
-  IF NOT public.app_has_session() THEN RETURN false; END IF;
-  SELECT e.region_id INTO r FROM public.entity_ref(p_kind, p_id) e LIMIT 1;
-  IF NOT FOUND THEN RETURN false; END IF;
-  RETURN r.region_id IS NULL OR public.app_region_check(r.region_id);
-END $$;
+-- Readability for the API: a signed-in actor, and the record must exist and be readable by the caller (its own region
+-- check: app_region_check / app_region_read, as every other read path). Companies and users carry no region (a company is
+-- workspace-wide and users are identity, 002), so their check is the actor; a purged user is gone. No join against rights tables.
+CREATE OR REPLACE FUNCTION record_lock_can_read(p_kind text, p_id uuid)
+RETURNS boolean LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT public.app_actor() IS NOT NULL AND CASE p_kind
+    WHEN 'company' THEN EXISTS (SELECT 1 FROM public.external_parties e WHERE e.id = p_id)
+    WHEN 'site' THEN EXISTS (SELECT 1 FROM public.sites t WHERE t.id = p_id AND public.app_region_check(t.region_id))
+    WHEN 'task' THEN EXISTS (SELECT 1 FROM public.task_instances t WHERE t.id = p_id AND public.app_region_check(t.region_id))
+    WHEN 'snag' THEN EXISTS (SELECT 1 FROM public.snags t WHERE t.id = p_id AND public.app_region_check(t.region_id))
+    WHEN 'document' THEN EXISTS (SELECT 1 FROM public.document_slots t WHERE t.id = p_id AND public.app_region_read(t.is_global, t.region_id))
+    WHEN 'user' THEN EXISTS (SELECT 1 FROM public.users t WHERE t.id = p_id AND t.purged_at IS NULL)
+    ELSE false END;
+$$;
 
 CREATE OR REPLACE FUNCTION record_lock_set(p_kind text, p_id uuid, p_locked boolean, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -146,20 +167,25 @@ END $$;
 
 -- The state of one record: the open lock (if any). Only for a record the caller can read (checked here; the API checks it first too); otherwise it answers unlocked.
 CREATE OR REPLACE FUNCTION record_lock_state(p_kind text, p_id uuid) RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT coalesce((SELECT jsonb_build_object('locked', true, 'reason', l.reason, 'locked_at', l.locked_at, 'locked_by', u.display_name)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: a signed-in person or a signed job
+  RETURN coalesce((SELECT jsonb_build_object('locked', true, 'reason', l.reason, 'locked_at', l.locked_at, 'locked_by', u.display_name)
       FROM public.record_locks l LEFT JOIN public.users u ON u.id = l.locked_by
-     WHERE l.target_kind = p_kind AND l.target_id = p_id AND l.unlocked_at IS NULL AND public.record_lock_can_read(p_kind, p_id)), jsonb_build_object('locked', false))
-$$;
+     WHERE l.target_kind = p_kind AND l.target_id = p_id AND l.unlocked_at IS NULL AND public.record_lock_can_read(p_kind, p_id)), jsonb_build_object('locked', false));
+END $$;
 
 -- Lock and unlock events of one record, for the activity feed (the id of an unlock is derived so that ids stay unique).
 CREATE OR REPLACE FUNCTION record_lock_events(p_kind text, p_id uuid) RETURNS TABLE (id uuid, at timestamptz, action text, reason text, by_name text)
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT l.id, l.locked_at, 'locked', l.reason, u.display_name FROM public.record_locks l LEFT JOIN public.users u ON u.id = l.locked_by WHERE l.target_kind = p_kind AND l.target_id = p_id AND public.record_lock_can_read(p_kind, p_id)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: a signed-in person or a signed job
+  RETURN QUERY
+  SELECT l.id, l.locked_at, 'locked'::text, l.reason, u.display_name FROM public.record_locks l LEFT JOIN public.users u ON u.id = l.locked_by WHERE l.target_kind = p_kind AND l.target_id = p_id AND public.record_lock_can_read(p_kind, p_id)
   UNION ALL
-  SELECT md5(l.id::text || 'u')::uuid, l.unlocked_at, 'unlocked', l.unlock_reason, u.display_name FROM public.record_locks l LEFT JOIN public.users u ON u.id = l.unlocked_by
-   WHERE l.target_kind = p_kind AND l.target_id = p_id AND l.unlocked_at IS NOT NULL AND public.record_lock_can_read(p_kind, p_id)
-$$;
+  SELECT md5(l.id::text || 'u')::uuid, l.unlocked_at, 'unlocked'::text, l.unlock_reason, u.display_name FROM public.record_locks l LEFT JOIN public.users u ON u.id = l.unlocked_by
+   WHERE l.target_kind = p_kind AND l.target_id = p_id AND l.unlocked_at IS NOT NULL AND public.record_lock_can_read(p_kind, p_id);
+END $$;
 
 -- The guard: one trigger function for every kind. TG_ARGV[0] is the kind, TG_ARGV[1] the id column of the table.
 CREATE OR REPLACE FUNCTION record_lock_guard() RETURNS trigger
@@ -168,7 +194,7 @@ DECLARE rid uuid; s jsonb;
 BEGIN
   rid := (to_jsonb(OLD) ->> TG_ARGV[1])::uuid;
   IF EXISTS (SELECT 1 FROM public.record_locks l WHERE l.target_kind = TG_ARGV[0] AND l.target_id = rid AND l.unlocked_at IS NULL) THEN
-    s := public.record_locks_json();
+    s := public.record_locks_json_unchecked();
     IF coalesce((s ->> 'enabled')::boolean, false) AND NOT (coalesce(s -> 'excluded_kinds', '[]'::jsonb) ? TG_ARGV[0])
        AND public.app_actor() IS NOT NULL AND NOT public.app_actor_is_system_admin() THEN
       PERFORM public.wf_err('register_locked', jsonb_build_object('detail', 'This record is locked. Only a System Admin can change it, or it must be unlocked first.'));
@@ -186,7 +212,8 @@ CREATE TRIGGER record_lock_guard BEFORE UPDATE OR DELETE ON document_slots FOR E
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['record_lock_kinds()', 'record_locks_json()', 'admin_save_record_locks(jsonb, text, integer)', 'record_lock_exists(text, uuid)', 'record_lock_set(text, uuid, boolean, text)',
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN ALTER TABLE public.record_locks OWNER TO pmis_definer; END IF;  -- as entity_locks (0565): the app_grants sweep skips definer-owned tables
+  FOREACH f IN ARRAY ARRAY['record_lock_kinds()', 'record_locks_json()', 'record_locks_json_unchecked()', 'admin_save_record_locks(jsonb, text, integer)', 'record_lock_exists(text, uuid)', 'record_lock_set(text, uuid, boolean, text)',
     'record_lock_state(text, uuid)', 'record_lock_events(text, uuid)', 'record_lock_guard()', 'record_lock_can_read(text, uuid)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
@@ -195,7 +222,7 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     REVOKE ALL ON public.record_locks FROM pmis_app;  -- no direct right: the lock table is reached only through the definer functions above
     GRANT EXECUTE ON FUNCTION record_lock_kinds(), record_locks_json(), admin_save_record_locks(jsonb, text, integer), record_lock_set(text, uuid, boolean, text),
-      record_lock_state(text, uuid), record_lock_events(text, uuid) TO pmis_app;
+      record_lock_state(text, uuid), record_lock_events(text, uuid), record_lock_can_read(text, uuid) TO pmis_app;
   END IF;
 END $$;
 
