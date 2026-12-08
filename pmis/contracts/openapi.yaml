@@ -72,9 +72,9 @@ info:
     - 0.15.1478 (2026-12-01): the log of one alert rule and a dry run (migration 1478, mirror `db/sql/1478_rule_dry_run.sql`). Additive, read only for the data. New `GET /settings/alert-rules/{id}/dry-run` (`getAlertRuleDryRun`): System Admin; evaluates the rule as the daily run would today inside a sub-transaction that is always rolled back (also when the rule is switched off) and returns `would_fire`, `notifications` and up to 50 `targets`; nothing is sent and no journal row stays. New `GET /settings/alert-rules/{id}/log` (`getAlertRuleLog`): System Admin; the last 50 runs and firings of the rule. No table, no grant, role or permission change.
     - 0.15.1477 (2026-12-01): consistency alert for register links (migration 1477, mirror `db/sql/1477_link_conflict_alert.sql`). Additive, notifications only. New alert rule kind `link_conflict` {register_key?, field_code?, min_rows 1..100000}: once a week, for every declared register link with at least `min_rows` approved current rows whose linked record in the target register is still open (neither approved nor voided), a notification to the audience of the rule; `AlertRuleInput.kind` and `AlertRule.kind` gain `link_conflict`, `GET /settings/alert-rules` lists the kind and a template. No record is changed. No grant, role or permission change.
 
-    - 0.15.1519 (2026-12-01): QR label buttons on register records and warehouse items (WH-4; migration 1519, mirror `db/sql/1519_ui_qr_labels.sql`). Additive. The interface features setting gains the section `qr_labels` (`registers`: register keys that show the button, default empty; `warehouse`: item labels and a sheet, default false). Display only; the label opens the ordinary page. No other operation changes.
     - 0.15.1601 (2026-12-01): R7 add-on (migration 1601, mirror `db/sql/1601_outbound_more_kinds_2.sql`). Additive. A webhook or email destination may also list the notification kinds team_safety_cert, alert_rule, snag_raised, snag_closed, risk_raised, risk_changed. Nothing is sent until a destination lists one. No other operation changes.
     - 0.15.1575 (2026-12-01): R7 outbound event kinds (migration 1575, mirror `db/sql/1575_outbound_more_kinds.sql`). Additive. A webhook or email destination may also list the notification kinds sla_not_started, sla_missing_attachment, sla_escalation, sla_near_max, sla_exceeded, sla_record_breach, sla_record_warning, sla_record_overdue, sla_task_warning, sla_task_overdue, due_date, expiry_radar. Nothing is sent until a destination lists one. No other operation changes.
+    - 0.15.1519 (2026-12-01): QR label buttons on register records and warehouse items (WH-4; migration 1519, mirror `db/sql/1519_ui_qr_labels.sql`). Additive. The interface features setting gains the section `qr_labels` (`registers`: register keys that show the button, default empty; `warehouse`: item labels and a sheet, default false). Display only; the label opens the ordinary page. No other operation changes.
     - 0.15.1541 (2026-12-01): suppliers per warehouse item (WH-10; migration 1541, mirror `db/sql/1541_wh_item_suppliers.sql`). Additive. `GET /warehouse/items/{item_id}/suppliers` (preferred first) and `PUT /warehouse/items/{item_id}/suppliers/{party_id}` (`state` listed, preferred or removed; System Admin or a delegate of warehouse.items.edit for all regions, a reason, audited; at most one preferred per item). New schema `WarehouseItemSupplier`. New admin function `admin_save_item_supplier` (same door and role as the reorder limit).
     - 0.15.1494 (2026-12-01): compare two sites side by side (migration 1494, mirror `db/sql/1494_site_compare.sql`; spec `docs/plans/2026-11-28-spec-compare-sites.md`). Additive, read only, no table. `GET /reports/site-compare?a=&b=` (needs `view` on `sites`, caller's regions; a site outside them answers 404 for the pair, the same site twice is 422). Per site the identity, the task counts that apply, approved, open and overdue with the worst delay in calendar days, and the stages of `getSiteStageTimes` merged by code with the days of each side and the difference (b minus a). No grant, role or permission change.
     - 0.15.1462 (2026-12-01): pin proposal item 6, pinned dashboard cards (migration 1462, mirror `db/sql/1462_dash_pinned_cards_card.sql`). Additive. The dashboard card catalogue gains the card `pinned_cards` (the caller's pinned dashboard cards, ordered and unpinned on the dashboard home; the pins themselves are the caller's own nav pins). No operation changes.
@@ -91,10 +91,8 @@ info:
 
 
     - 0.15.813 (2026-11-29): no endpoint or field change (N-067, web only, no migration). The Form templates screen can build the HTML file of a checklist from a list of items; the upload, versions, approval and the task code that triggers the form are unchanged.
-    - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
     - 0.15.1077 (2026-11-30): the field-trip request prerequisites as switches (decision decX10; migration 1077, mirror `db/sql/1077_request_gate.sql`; spec `docs/spec/site-requests-gate.md`). Additive. A site with no approved procurement or no access request stays visible in the Plan page and the Create plan list with a warning that says why; only the field-trip request is blocked, as before. `GET /settings/daily-plan` and `PUT /settings/daily-plan` gain `request_gate` {procurement, access} (both true by default; optional in the PUT body, absent keeps the stored value), set in the existing Settings > My Work > Daily Plan. `GET /field-trips/status` gains `blockers` and the sites of `GET /daily-plans/needs-action` gain `blockers` (`FieldTripBlockers`). `POST /field-trips` honours the two switches; with both on the 422 `procurement_pending` and `permit_missing` answers are unchanged. No table, no permission change.
     - 0.15.1074 (2026-11-30): DB-P10, dashboard compare with, one period (migration 1074, mirror `db/sql/1074_dash_compare_all.sql`). Additive. The interface features setting gains the section `dash_compare_all`. No other operation changes.
-    - 0.15.1077 (2026-11-30): the field-trip request prerequisites as switches (decision decX10; migration 1077, mirror `db/sql/1077_request_gate.sql`; spec `docs/spec/site-requests-gate.md`). Additive. A site with no approved procurement or no access request stays visible in the Plan page and the Create plan list with a warning that says why; only the field-trip request is blocked, as before. `GET /settings/daily-plan` and `PUT /settings/daily-plan` gain `request_gate` {procurement, access} (both true by default; optional in the PUT body, absent keeps the stored value), set in the existing Settings > My Work > Daily Plan. `GET /field-trips/status` gains `blockers` and the sites of `GET /daily-plans/needs-action` gain `blockers` (`FieldTripBlockers`). `POST /field-trips` honours the two switches; with both on the 422 `procurement_pending` and `permit_missing` answers are unchanged. No table, no permission change.
     - 0.15.1220 (2026-11-30): the CW and TE dashboard tabs count only the Project Status activities listed in Settings > Dashboard (migration 1220, mirror `db/sql/1219_dash_tab_activities.sql`). Additive. `GET /settings/dashboard/tab-activities` (`getTabActivities`, needs `dashboard.view`) and `PUT /settings/dashboard/tab-activities` (`setTabActivities`, `admin.settings` edit for all regions, reason, If-Match, audited as `dash_tab_activities_update`): the setting `dashboard.tab_activities`, `cw` (default A2, A4) and `te` (default A5, A6, A7), one to 30 different activity codes each. `GET /dashboard` with `view` CW or TE returns `headline.project_status` over the listed activities only: `progress_pct` is the weighted mean of the listed activities that could be measured, with their own weights; the plan figures (`planned_pct`, `progress_vs_plan_index`, `spi`, `partial_index`) are null and `plan_coverage_pct` is 0 for a tab; `tab_activities` lists the codes. PMO (no view, or OM) is unchanged. Saved snapshots are not rewritten. No new table.
     - 0.15.4682 (2026-12-03): the Settings switch of the site-complexity weighting (DAY1-16; migration 4682, mirror `db/sql/4682_dash_site_complexity_switch.sql`). Additive. The setting `dashboard.site_complexity_weighting` exists since 0.15.593 (default true; false pins every derived site coefficient to 1, exactly the previous behaviour) but only SQL could write it. `GET /settings/dashboard/site-complexity-weighting` (`getSiteComplexityWeighting`, needs `dashboard.view`) and `PUT /settings/dashboard/site-complexity-weighting` (`setSiteComplexityWeighting`, `admin.settings` edit for all regions, reason, If-Match, audited as `dash_site_complexity_weighting_update`) read and set it. The calculation itself is unchanged. No new key, no table.
 
@@ -269,6 +267,7 @@ info:
     - 0.15.869 (2026-11-28): the Issues card gains a Pareto view and a weekly trend (migration 0869, mirror `db/sql/868_issues_trend.sql`). Additive. `GET /dashboard/issues-trend` (`getIssuesTrend`, `dashboard.view`, the caller's issues regions): per ISO week opened, closed and open at week end, 4 to 52 weeks (default 12). The Pareto line (cumulative share with an 80 % marker) is computed in the web app from the existing `by_category` and `by_reason` lists. No table, setting or grant.
     - 0.15.899 (2026-11-29): access transparency, the read-only part of N-092 (part of the security section; migration 0899, mirror `db/sql/899_access_transparency.sql`). `GET /settings/access-explanation` (`getAccessExplanation`, self or System Admin): the sources that grant (module, action) to a user. `GET /settings/access-review` (`getAccessReview`, System Admin only): the active users with at least one action in a module. `GET /settings/view-log-settings` + `PUT /settings/view-log-settings` (`getViewLogSettings` / `setViewLogSettings`, System Admin only, reason, step-up, If-Match, audited `security_view_log_update`): which sensitive reads the who-viewed log records (staff, site, audit; empty by default). `GET /settings/view-log` (`getViewLog`, System Admin only): the recent `record_view` rows. View-as is a separate change with its own switch. No new table.
     - 0.15.871 (2026-11-29): performance of the 0593 site-complexity weighting (review item after the 0593 merge; migration 0871, mirror `db/sql/871_dscf_once.sql`). The per-site complexity coefficient map `_dscf` is built once per transaction and key instead of once per dash_core call (the weekly snapshot build rebuilt it per region), the `dashboard.site_complexity_weighting` setting is read once per call instead of per site row, and the applicability scan is one pass over task_instances. No endpoint, shape, permission or figure changes.
+    - 0.15.901 (2026-11-29): inbound mail staged as review drafts (N-064 of the security section; migration 0901, mirror `db/sql/901_email_in.sql`). New `POST /email-in` (`receiveEmailIn`, public, the mail gateway of the workspace's dedicated inbound address authenticates with the shared token; rate limited): accepted mail (enabled, sender on the allowlist, SPF and DKIM pass while `require_auth_results`) lands in the new table `email_in_drafts` as a review draft, never as a register record. New `GET/PUT /settings/email-in-settings` (`getEmailInSettings` / `setEmailInSettings`, System Admin, reason, step-up, If-Match, audited `email_in_settings_update`; the token is write-only): the guarded setting `mail.email_in` (disabled by default). New `GET /settings/email-in-drafts` and `POST /settings/email-in-drafts/{draft_id}/review` (System Admin, note, audited `email_in_draft_review`): discard a draft, or mark it converted with the issue created through the ordinary new-record form. New schemas `EmailInSettings`, `EmailInSettingsInput`, `EmailInDrafts`, `EmailInReview`, `EmailInReceive`, `EmailInReceived`. New `ErrorCode` values `email_in_disabled`, `email_in_unauthorized`, `email_in_sender_blocked`, `email_in_auth_failed`.
     - 0.15.1631 (2026-11-29): the sign-in block (N-108, block part, part of the security section; migration 0904, mirror `db/sql/904_signin_block.sql`). Additive. New guarded setting `security.signin_block` (`enabled` false by default, with a message in English and Arabic), independent of the maintenance window of 0.15.894: an announcement never blocks, a block never announces. New `GET /settings/signin-block` (`getSigninBlock`, System Admin only), `PUT /settings/signin-block` (`setSigninBlock`, System Admin only; reason, step-up, If-Match, change-only, audited `signin_block_update`) and `GET /settings/signin-block/public` (`getSigninBlockPublic`, no session; only `enabled` and the two texts; cached 30 seconds, rate limited per address). While the block is on, `POST /auth/local/login` after a correct password answers 403 `sign_in_paused` for everyone except a System Admin; a wrong-password attempt still answers the same 401 `invalid_credentials`; active sessions are untouched. `ErrorCode` gains `sign_in_paused`. No new table, no permission change.
     - 0.15.893 (2026-11-29): the security settings pages are hidden from view-only roles (N-050, part of the security section; migration 0893, mirror `db/sql/893_security_settings_role_access.sql`). `GET /settings/security-pages-access` (`getSecurityPagesAccess`, every signed-in user) answers `may_view`: true for a System Admin, a delegate of `settings` edit, or a holder of an allowed role. `GET /settings/security-role-access` (`getSecurityRoleAccess`, System Admin or `settings` edit) and `PUT /settings/security-role-access` (`setSecurityRoleAccess`, System Admin only, reason, step-up, If-Match, audited `security_settings_roles_update`) manage the allowlist `security.settings_roles` (empty by default = hidden from every view-only role). The reads of the security settings pages (`/settings/dlp`, `/settings/log-retention`, `/settings/security-alerts`, `/staff-registry/visibility`, `/settings/ops-limits`, `/settings/support-access`, `/settings/new-device-code`, `/settings/passkeys`) answer 403 `module_forbidden` for a caller without `may_view`; `GET /settings/security-locks` stays readable by every signed-in user because the share and export UI of every screen reads the two lock booleans (0290). Writes keep their existing stricter checks. No new table; no existing permission logic altered.
     - 0.15.920 (2026-11-29): the product name is one identity setting (migration 0920, mirror `db/sql/920_product_name.sql`). Settings > Identity edits it (`PUT /settings/identity/product-name`, reason, step-up, If-Match, audited); `GET /ui/public/product-name` and `GET /ui/public/manifest` read it without a session for the browser tab title (`<page> | <product name>`) and the installed-app manifest name and short_name. Default Telecom Site Delivery Workspace; nothing changes until an admin edits it.
@@ -292,7 +291,6 @@ info:
     - 0.15.1371 (2026-12-01): the alerts strip (FINAL-D3) also shows on the Project Status manual items page. Web only: no path, no schema, no migration, read only.
     - 0.15.1366 (2026-12-01): the Settings table of default warranty months by contractor and scope (GR-4 follow-up, decision 4; migration 1366, mirror `db/sql/1366_warranty_default_months.sql`). New `GET/PUT /settings/warranty-default-months` and `GET /warranty-dlp/default-months`. Additive: empty by default, nothing is prefilled until an admin adds a row.
     - 0.15.1365 (2026-12-01): the default card width and section headings of each dashboard tab in Settings > Dashboard (DB-R; migration 1365, mirror `db/sql/1365_dash_default_widths.sql`). `DashboardTabLayout` gains optional `half` and `sections`. Additive: a tab without them behaves as before.
-    - 0.15.1239 (2026-11-30): the team safety certificates join the dashboard alerts strip (FINAL-D3 follow-up; migration 1239, mirror `db/sql/1239_dash_strip_team_certs.sql`). Additive, read only. `AlertsStrip.team_certs` (`{expired, soon, lead_days}` or null): active contractor teams whose safety certificate expired or ends within `contractor_rules.safety_cert_lead_days`, for a caller who may view the Contractors register (limited to the regions of that register for a regional caller), null otherwise. One definer function `dash_strip_team_certs()` wraps the read (external_teams is definer-only); no table, setting, grant or permission change besides EXECUTE on that function.
     - 0.15.1239 (2026-11-30): the team safety certificates join the dashboard alerts strip (FINAL-D3 follow-up; migration 1239, mirror `db/sql/1238_dash_strip_team_certs.sql`). Additive, read only. `AlertsStrip.team_certs` (`{expired, soon, lead_days}` or null): active contractor teams whose safety certificate expired or ends within `contractor_rules.safety_cert_lead_days`, for a caller who may view the Contractors register (limited to the regions of that register for a regional caller), null otherwise. One definer function `dash_strip_team_certs()` wraps the read (external_teams is definer-only); no table, setting, grant or permission change besides EXECUTE on that function.
     - 0.15.1070 (2026-11-30): the dashboard alerts strip (FINAL-D3). Additive, no migration, read only. `GET /dashboard/alerts-strip` (`getDashboardAlertsStrip`, schema `AlertsStrip`): one strip over what the system already watches. `expiries`: for each register of the setting `expiry.radar` (Settings, Expiry radar), the approved current records whose date has passed or falls within the longest lead time, limited to the regions the caller may view in that register. `failed_jobs` (failed job runs of the last 24 hours) and `link_health` (declared register links with dangling rows) are filled for a System Admin and null for anyone else. No new table or setting; no grant, role or permission change.
     - 0.15.805 (2026-11-28): dashboard item 11, map pin clustering and colour legend at low zoom on the tile map. No API change (browser only); the contract is unchanged.
@@ -14435,6 +14433,136 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /email-in:
+    post:
+      tags: [settings]
+      operationId: receiveEmailIn
+      summary: Stage one inbound mail as a review draft (mail gateway, token) (0.15.901)
+      description: |
+        The public door the workspace's dedicated inbound address uses (migration 0901). No session: the gateway authenticates with the shared
+        token of the `mail.email_in` setting. The message is accepted only while inbound mail is enabled, the sender is on the allowlist, and
+        (while `require_auth_results`) SPF and DKIM both pass. A repeat `message_id` answers the existing draft (`dedup: true`).
+        Accepted mail lands in `email_in_drafts` for review, never as a register record. 403 `email_in_disabled`, `email_in_unauthorized`,
+        `email_in_sender_blocked` or `email_in_auth_failed`; rate limited per address.
+      x-db-path: email_in_receive
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/EmailInReceive'}
+      responses:
+        '200':
+          description: The draft (or the existing one on a repeat Message-ID).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EmailInReceived'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /settings/email-in-settings:
+    get:
+      tags: [settings]
+      operationId: getEmailInSettings
+      summary: The inbound-mail setting (System Admin only) (0.15.901)
+      description: |
+        The `mail.email_in` setting (migration 0901). Disabled by default. The token is write-only: `has_token` says whether one is set.
+      x-db-path: email_in_settings_state
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EmailInSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setEmailInSettings
+      summary: Set the inbound-mail door (System Admin, reason, step-up, If-Match, audited) (0.15.901)
+      description: |
+        System Admin only (403 `action_forbidden` otherwise). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412)
+        are required. `token: null` keeps the token in force; enabling needs a token of at least 16 characters (422). Allowlist entries are full
+        addresses or `@domain` (422 `invalid`). Saving the setting already in force is 409 `invalid_transition`. Audited `email_in_settings_update`
+        (the token never enters the audit row).
+      x-step-up: true
+      x-db-path: admin_set_email_in
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/EmailInSettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EmailInSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/email-in-drafts:
+    get:
+      tags: [settings]
+      operationId: getEmailInDrafts
+      summary: The inbound-mail drafts for review (System Admin only) (0.15.901)
+      description: |
+        The staged messages (newest first, at most 500), optionally one status. N-064 (migration 0901).
+      x-db-path: email_in_drafts
+      parameters:
+      - { name: status, in: query, required: false, schema: { type: string, enum: [pending, converted, discarded] } }
+      - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+      responses:
+        '200':
+          description: The drafts.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EmailInDrafts'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/email-in-drafts/{draft_id}/review:
+    post:
+      tags: [settings]
+      operationId: reviewEmailInDraft
+      summary: Discard a draft or mark it converted (System Admin, note, audited) (0.15.901)
+      description: |
+        System Admin only (403 `action_forbidden` otherwise). A note (3+ characters) is required. `converted` may name the issue record created
+        through the ordinary new-record form (`record_id`, checked to exist); `discarded` names none. A reviewed draft is 409 `invalid_transition`.
+        Audited `email_in_draft_review`.
+      x-db-path: email_in_draft_review
+      parameters:
+      - { name: draft_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/EmailInReview'}
+      responses:
+        '200':
+          description: Reviewed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, status]
+                properties:
+                  id: { type: string, format: uuid }
+                  status: { type: string, enum: [converted, discarded] }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/security-locks:
     get:
       tags: [settings]
@@ -30941,6 +31069,10 @@ components:
         - plan_incomplete
         - archive_required
         - archive_expired
+        - email_in_disabled
+        - email_in_unauthorized
+        - email_in_sender_blocked
+        - email_in_auth_failed
         - cooloff_active
         - storage_not_supported
         - quarantine_unavailable
@@ -34683,7 +34815,7 @@ components:
         header: { type: [string, 'null'] }
         field: { type: [string, 'null'], description: 'Where Sham PMIS holds the value (`B4:actual_date`, a site field, the issue projection).' }
         master_value: { type: [string, 'null'], description: The value of the file (the cached value of a formula cell). }
-        pmis_value: { type: [string, 'null'] }
+        sham_value: { type: [string, 'null'] }
         kind: { type: string, enum: [diff, missing_in_pmis, missing_in_master, exception] }
         reason: { type: string, description: '`value_differs`, `empty_in_master`, `calculated`, `owned_elsewhere`, `issue_projection`, `site_not_in_pmis`, `site_not_in_master`, `duplicate_in_file`, `formula_in_input`, `ambiguous_mapping`, `region_alias_unknown`, `role_unmapped`, `role_ambiguous`, `role_unknown`.' }
         applicable: { type: boolean, description: A typed task column the apply can enter. }
@@ -38881,6 +39013,19 @@ components:
           properties:
             block_public_sharing: { type: boolean }
             disable_export: { type: boolean }
+    EmailInSettings:
+      type: object
+      description: '0.15.901. The inbound-mail setting (`mail.email_in`, migration 0901).'
+      required: [enabled, has_token, allowlist, require_auth_results, version, can_edit]
+      properties:
+        enabled: { type: boolean, description: 'false until a System Admin turns it on.' }
+        has_token: { type: boolean, description: 'Whether a shared token is set (the token itself is never returned).' }
+        allowlist: { type: array, items: { type: string }, description: 'Senders that may stage mail: full addresses or @domain entries.' }
+        require_auth_results: { type: boolean, description: 'SPF and DKIM must both pass (default true).' }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean, description: A System Admin only. }
     SigninBlock:
       type: object
       required: [enabled, text_en, text_ar, updated_at, updated_by, version, can_edit]
@@ -38947,6 +39092,76 @@ components:
         updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
         version: { type: integer, description: The ETag value. }
         can_edit: { type: boolean, description: A System Admin only. }
+    EmailInSettingsInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [enabled, allowlist, require_auth_results]
+          properties:
+            enabled: { type: boolean }
+            token: { type: [string, 'null'], maxLength: 200, description: 'null keeps the token in force; a value replaces it (16+ characters while enabled).' }
+            allowlist: { type: array, items: { type: string }, maxItems: 100, description: 'Full addresses or @domain entries.' }
+            require_auth_results: { type: boolean }
+    EmailInDrafts:
+      type: object
+      description: '0.15.901. The inbound-mail drafts for review (migration 0901).'
+      required: [pending_count, items]
+      properties:
+        pending_count: { type: integer }
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, received_at, from, to, subject, body, status]
+            properties:
+              id: { type: string, format: uuid }
+              received_at: { type: string, format: date-time }
+              message_id: { type: [string, 'null'] }
+              from: { type: string }
+              to: { type: string }
+              subject: { type: string }
+              body: { type: string }
+              spf: { type: [string, 'null'], description: 'The SPF result the gateway saw (pass while required).' }
+              dkim: { type: [string, 'null'], description: 'The DKIM result the gateway saw (pass while required).' }
+              status: { type: string, enum: [pending, converted, discarded] }
+              review:
+                oneOf:
+                  - type: 'null'
+                  - type: object
+                    required: [at]
+                    properties:
+                      at: { type: string, format: date-time }
+                      by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+                      note: { type: [string, 'null'] }
+                      record_id: { type: [string, 'null'], format: uuid, description: 'The issue created from this draft.' }
+    EmailInReview:
+      type: object
+      description: '0.15.901. One inbound-mail review decision (migration 0901).'
+      required: [action, note]
+      properties:
+        action: { type: string, enum: [converted, discarded] }
+        note: { type: string, minLength: 3, maxLength: 900 }
+        record_id: { type: [string, 'null'], format: uuid, description: 'With `converted`: the issue created through the ordinary new-record form.' }
+    EmailInReceive:
+      type: object
+      description: '0.15.901. One message of the mail gateway (migration 0901).'
+      required: [token, from, to]
+      properties:
+        token: { type: string, maxLength: 200 }
+        message_id: { type: [string, 'null'], maxLength: 200, description: 'The Message-ID; a repeat answers the existing draft.' }
+        from: { type: string, minLength: 3, maxLength: 320 }
+        to: { type: string, maxLength: 320 }
+        subject: { type: [string, 'null'], maxLength: 300 }
+        body: { type: [string, 'null'], maxLength: 20000 }
+        spf: { type: [string, 'null'], maxLength: 40, description: 'The SPF result (pass while required).' }
+        dkim: { type: [string, 'null'], maxLength: 40, description: 'The DKIM result (pass while required).' }
+    EmailInReceived:
+      type: object
+      description: '0.15.901. The staged draft (migration 0901).'
+      required: [id, dedup]
+      properties:
+        id: { type: string, format: uuid }
+        dedup: { type: boolean, description: 'true when the Message-ID was already staged.' }
     ViewLogSettingsInput:
       allOf:
         - $ref: '#/components/schemas/WithReason'
