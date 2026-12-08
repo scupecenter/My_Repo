@@ -113,6 +113,7 @@ describe('L-8 (9317): rejections past the 2000/day flood guard move an aggregate
     await db.query(`INSERT INTO inbound_sources (id, code, label, register_key, enabled) VALUES ($1, 'l8-feed', 'L-8 feed', (SELECT register_key FROM register_definitions ORDER BY register_key LIMIT 1), false)`, [sid]);
     // fill the day to the cap directly, then two more rejections must move the counter, not the log
     await db.query(`INSERT INTO inbound_requests (source_id, status, reason) SELECT $1, 'rejected', 'flood' FROM generate_series(1, 2000)`, [sid]);
+    await db.query(`SELECT set_config('app.job_name', 'inbound_receive', false)`);
     await db.query(`SELECT inbound_reject($1, 'ik_0000000000000000', '198.51.100.9', 'rate_limited')`, [sid]);
     await db.query(`SELECT inbound_reject($1, 'ik_0000000000000000', '198.51.100.9', 'replay')`, [sid]);
     expect((await db.query(`SELECT count(*)::int AS n FROM inbound_requests WHERE source_id = $1`, [sid])).rows[0].n).toBe(2000);

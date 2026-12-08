@@ -25,6 +25,8 @@ GRANT SELECT, INSERT, UPDATE ON public.inbound_reject_overflow TO pmis_definer;
 CREATE OR REPLACE FUNCTION inbound_reject(p_source uuid, p_key text, p_ip text, p_reason text) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
+  -- door rule: the API opens the signed 'inbound_receive' job context before it logs a rejection (inbound.service.ts inJob); inbound_receive keeps it for its own calls
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'inbound_receive' THEN RAISE EXCEPTION 'inbound job context required' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF (SELECT count(*) FROM public.inbound_requests x WHERE x.source_id = p_source AND x.status = 'rejected' AND x.received_at >= date_trunc('day', now())) >= 2000 THEN
     INSERT INTO public.inbound_reject_overflow (source_id, day, dropped, last_ip, last_reason, last_at)
     VALUES (p_source, date_trunc('day', now())::date, 1, left(p_ip, 64), left(p_reason, 200), now())
@@ -37,8 +39,10 @@ END $$;
 
 -- The overview gains the overflow count of the day per source (the rest is unchanged from 4084).
 CREATE OR REPLACE FUNCTION inbound_overview_json() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT jsonb_build_object('sources', coalesce(jsonb_agg(jsonb_build_object(
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);  -- door rule: the overview is for a System Admin, proved in the body
+  RETURN (SELECT jsonb_build_object('sources', coalesce(jsonb_agg(jsonb_build_object(
     'id', s.id, 'code', s.code, 'label', s.label, 'register_key', s.register_key, 'record_type', s.record_type, 'site_id', s.site_id, 'field_map', s.field_map,
     'enabled', s.enabled, 'dry_run', s.dry_run, 'daily_cap', s.daily_cap, 'rate_per_min', s.rate_per_min, 'ip_allowlist', to_jsonb(s.ip_allowlist),
     'archived', s.archived_at IS NOT NULL, 'rev', s.rev,
@@ -48,8 +52,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
                 'rejected', count(*) FILTER (WHERE x.status = 'rejected'), 'retry', count(*) FILTER (WHERE x.status IN ('retry', 'dead')),
                 'rejected_overflow', (SELECT coalesce(o.dropped, 0) FROM public.inbound_reject_overflow o WHERE o.source_id = s.id AND o.day = date_trunc('day', now())::date))
                 FROM public.inbound_requests x WHERE x.source_id = s.id AND x.received_at >= date_trunc('day', now()))
-  ) ORDER BY s.code), '[]'::jsonb)) FROM public.inbound_sources s
-$$;
+  ) ORDER BY s.code), '[]'::jsonb)) FROM public.inbound_sources s);
+END $$;
 
 -- Data reset: the overflow counter is a log like inbound_requests. data_reset_plan() is an accumulating function: patched in place, idempotently.
 GRANT SELECT, UPDATE ON inbound_reject_overflow TO pmis_reset_owner;
