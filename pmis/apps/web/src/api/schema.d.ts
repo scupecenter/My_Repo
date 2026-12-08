@@ -29157,6 +29157,14 @@ export interface components {
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
         };
+        /** @description 0.15.2860 (ENG-19). The setting rag.thresholds: one entry per threshold context of the catalogue, in the catalogue order. */
+        RagThresholds: {
+            items: components["schemas"]["RagThresholdItem"][];
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+        };
         WeatherDay: {
             /** Format: date */
             date: string;
@@ -29267,6 +29275,37 @@ export interface components {
             /** Format: date-time */
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
+        };
+        RagThresholdsInput: {
+            /** @description One entry per catalogue context code (unknown codes are refused). */
+            items: {
+                [key: string]: components["schemas"]["RagThresholdItemInput"];
+            };
+        };
+        RagThresholdItemInput: {
+            enabled: boolean;
+            green: number;
+            amber: number;
+        };
+        RagThresholdItem: components["schemas"]["RagThresholdItemInput"] & {
+            /** @description The context code (the KPI contexts are kpi_ plus the KPI code). */
+            code: string;
+            /** @enum {string} */
+            grp: "kpi" | "progress" | "contractor" | "risk" | "site" | "milestone" | "warehouse";
+            label_en: string;
+            label_ar: string;
+            unit: string;
+            min: number;
+            max: number;
+            /**
+             * @description Whether a higher or a lower value is better.
+             * @enum {string}
+             */
+            direction: "higher" | "lower";
+            /** @description The suggested green (not stored). */
+            default_green: number;
+            /** @description The suggested amber (not stored). */
+            default_amber: number;
         };
         WarrantyDefaultMonthsInput: {
             rows: {

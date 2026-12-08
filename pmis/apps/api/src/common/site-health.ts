@@ -4,7 +4,7 @@
  * current-stage tasks (late against the due date, SLA breaches, missing mandatory documents) and its open snags.
  * Every consumer measures the same thing through this one file; a context colours only while enabled.
  */
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { ragColour, type RagDirection, type RagTone } from './rag';
 
 export interface SiteHealthTimingRow {

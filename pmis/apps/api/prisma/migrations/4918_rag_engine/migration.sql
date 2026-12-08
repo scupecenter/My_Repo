@@ -453,8 +453,8 @@ DECLARE
   r public.alert_rules; k jsonb; v numeric; th numeric; vs text; ts text; hit boolean;
   n integer := 0; t_en text; t_ar text; b_en text; b_ar text;
 BEGIN
-  -- 4918: the daily alert-rules job (job_name of the signed job context, app_ctx_get) or a System Admin; no other caller fires the rules
-  IF nullif(public.app_ctx_get('job_name'), '') IS NULL AND NOT public.app_user_is_system_admin(public.app_actor()) THEN
+  -- 4918: the daily alert-rules job (app.job_name set by the job context) or a System Admin; no other caller fires the rules
+  IF nullif(current_setting('app.job_name', true), '') IS NULL AND NOT public.app_user_is_system_admin(public.app_actor()) THEN
     RAISE EXCEPTION 'alert_rules_kpi_run: the alert-rules job or a System Admin required' USING ERRCODE = 'insufficient_privilege';
   END IF;
   IF p_values IS NULL OR jsonb_typeof(p_values) <> 'object' THEN RETURN 0; END IF;
