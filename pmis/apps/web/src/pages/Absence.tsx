@@ -12,6 +12,8 @@ import { PersonTag } from '@/components/PersonTag';
 import { useToast } from '@/components/Toast';
 import { canReassign } from '@/lib/x';
 import { DateInput } from '@/components/DateInput';
+import { Stepper, useDraft } from '@/components/Stepper';
+import { useUiFeatures } from '@/api/uiFeatures';
 
 // 0.15.849 (B-025): the kinds come from the fixed-code list AbsenceKind (Settings > Registers > Lists); this row is the fallback until it loads.
 const KINDS_FALLBACK = ['annual', 'sick', 'emergency', 'other'];
@@ -100,8 +102,11 @@ export function Absence() {
   const [who, setWho] = useState<UserPickerItem[]>([]);
   const [from, setFrom] = useState(''), [to, setTo] = useState(''), [note, setNote] = useState('');
   const bad = !from || !to || to < from;
+  const { stepper } = useUiFeatures();
+  const steps = stepper?.enabled === true;
+  const draft = useDraft('absence', me.data?.user.id ?? '', { kind, from, to, note }, steps && stepper?.save_draft !== false && !!me.data?.user.id);
   const submit = () => create.mutate({ kind: kind as AbsenceT['kind'], from_date: from, to_date: to, ...(who[0] ? { user_id: who[0].id } : {}), ...(note ? { note } : {}) }, {
-    onSuccess: () => { toast(t('absence.saved')); setFrom(''); setTo(''); setNote(''); setWho([]); },
+    onSuccess: () => { toast(t('absence.saved')); draft.clear(); setFrom(''); setTo(''); setNote(''); setWho([]); },
   });
   return (
     <div data-testid="page-absence" className="space-y-4">
@@ -109,6 +114,31 @@ export function Absence() {
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="card space-y-3 p-4" data-testid="absence-form">
           <h2 className="font-bold">{t('absence.record')}</h2>
+          {draft.saved && !from && !to && !note && (
+            <p className="flex flex-wrap items-center gap-2 rounded-md bg-accentSoft p-2 text-sm" role="status" data-testid="absence-draft">{t('stepper.resume')}
+              <button type="button" className="btn px-2 py-1" data-testid="absence-draft-resume" onClick={() => { const d = draft.saved!; setKind(((KINDS as readonly string[]).includes(String(d.kind)) && (lead || d.kind === 'annual') ? d.kind : 'annual') as typeof kind); setFrom(String(d.from ?? '')); setTo(String(d.to ?? '')); setNote(String(d.note ?? '')); }}>{t('stepper.resume_do')}</button>
+              <button type="button" className="btn px-2 py-1" data-testid="absence-draft-drop" onClick={draft.clear}>{t('stepper.resume_drop')}</button>
+            </p>
+          )}
+          {steps ? (
+            <Stepper testid="absence-stepper" steps={[
+              { id: 'kind', title: t('stepper.kind_step'), content: <div className="space-y-3">
+              <label className="block text-sm font-semibold">{t('absence.kind')}
+            <select className="input mt-1 font-normal" data-testid="absence-kind" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
+              {KINDS.filter((k) => lead || k === 'annual').map((k) => <option key={k} value={k}>{t(`absence.kind_${k}`)}</option>)}</select></label>
+          {lead && <div><b className="text-sm">{t('absence.person')}</b><PeoplePicker id="absence-who" single value={who} onChange={setWho} /><p className="text-xs text-mute">{t('absence.person_hint')}</p></div>}
+              </div> },
+              { id: 'dates', title: t('stepper.dates_step'), valid: !bad, content: <div>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="text-sm font-semibold">{t('absence.from')}<DateInput className="input mt-1 font-normal" data-testid="absence-from" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
+            <label className="text-sm font-semibold">{t('absence.to')}<DateInput className="input mt-1 font-normal" data-testid="absence-to" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+          </div>
+              </div> },
+              { id: 'note', title: t('stepper.note_step'), content: <div className="space-y-3">
+          <label className="block text-sm font-semibold">{t('absence.note')}<input className="input mt-1 font-normal" data-testid="absence-note" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} /></label>
+              </div> },
+            ]} submit={<button className="btn btn-accent min-h-11" data-testid="absence-submit" disabled={bad || create.isPending} onClick={submit}>{t('absence.save')}</button>} />
+          ) : <>
           <label className="block text-sm font-semibold">{t('absence.kind')}
             <select className="input mt-1 font-normal" data-testid="absence-kind" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
               {KINDS.filter((k) => lead || k === 'annual').map((k) => <option key={k} value={k}>{t(`absence.kind_${k}`)}</option>)}</select></label>
@@ -118,8 +148,9 @@ export function Absence() {
             <label className="text-sm font-semibold">{t('absence.to')}<DateInput className="input mt-1 font-normal" data-testid="absence-to" value={to} onChange={(e) => setTo(e.target.value)} /></label>
           </div>
           <label className="block text-sm font-semibold">{t('absence.note')}<input className="input mt-1 font-normal" data-testid="absence-note" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} /></label>
+          </>}
           {create.isError && <p role="alert" className="text-lateInk" data-testid="absence-error">{errText(create.error, t)}</p>}
-          <button className="btn btn-accent" data-testid="absence-submit" disabled={bad || create.isPending} onClick={submit}>{t('absence.save')}</button>
+          {!steps && <button className="btn btn-accent" data-testid="absence-submit" disabled={bad || create.isPending} onClick={submit}>{t('absence.save')}</button>}
         </section>
         <section className="card p-4">
           <h2 className="mb-2 font-bold">{t('absence.list')}</h2>
