@@ -355,6 +355,14 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 |---|---|---|
 | workflow_definitions | KEEP | Workflow versions. |
 | field_form_submissions | KEEP | Forms filled in Field mode (1496), one row per client_id; kept in the keep list of data_reset_plan() by migration 1496. |
+| mail_accounts | KEEP | Mail accounts (2200): a reset of operational data does not touch mail. |
+| mail_account_secrets | KEEP | Mail account credentials (2200): kept with mail_accounts. |
+| mail_messages | KEEP | Synced mail messages (2200): kept with mail_accounts. |
+| mail_message_attachments | KEEP | Attachments of synced mail (2200): kept with mail_accounts. |
+| mail_sync_log | KEEP | Mail sync history (2200): kept with mail_accounts. |
+| mail_shared_inboxes | KEEP | Shared inboxes (2200): kept with mail_accounts. |
+| mail_shared_members | KEEP | Shared inbox membership (2200): kept with mail_accounts. |
+| mail_shared_items | KEEP | Shared mail items (2200): kept with mail_accounts. |
 | workflow_streams | KEEP | Streams of a version. |
 | workflow_views | KEEP | Stream views. |
 | workflow_view_members | KEEP | Stream view members. |
@@ -442,6 +450,10 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | team_scope_match_scopes | KEEP | Team scope rules. |
 | data_reset_marker | KEEP | The marker of a running reset (migration 0146): empty outside the reset's own transaction. |
 | settings_scoped | KEEP | Scoped settings (system, project, user, device), migration 9152: configuration, kept by a reset. |
+| projects | KEEP | Projects (2640): reference data, the same kind as regions; written by the migration role and the seed path only; kept in the keep list of data_reset_plan(). |
+| project_members | KEEP | Project membership (7226): which user belongs to which project; kept with projects. |
+| project_portfolios | KEEP | Portfolios (9343): configuration; kept in the keep list of data_reset_plan(). |
+| project_portfolio_projects | KEEP | The projects of a portfolio (9343): kept with project_portfolios. |
 
 ### Master data of companies, between users, preferences (KEEP)
 
