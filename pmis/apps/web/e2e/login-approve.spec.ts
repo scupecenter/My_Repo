@@ -4,13 +4,13 @@ import { DEMO, login, stepUp, signOutViaMenu } from './helpers';
 for (const locale of ['en', 'ar'] as const) {
   test.describe(locale, () => {
     test.beforeEach(async ({ page }) => {
-      await page.addInitScript((l) => { if (!localStorage.getItem('pmis.locale')) localStorage.setItem('pmis.locale', l); }, locale);
+      await page.addInitScript((l) => { if (!localStorage.getItem('sham.locale')) localStorage.setItem('sham.locale', l); }, locale);
     });
 
     test('login errors are generic, then login -> My Work -> approve with step-up by password', async ({ page }) => {
       await page.goto('/login');
       await expect(page.locator('html')).toHaveAttribute('dir', locale === 'ar' ? 'rtl' : 'ltr');
-      await expect(page.getByTestId('login-m365')).toHaveCount(0); // Microsoft 365 is hidden by default
+      await expect(page.getByTestId('login-m365')).toHaveCount(0); // company sign-in is hidden by default
 
       // An unknown ID and a wrong password give the very same message.
       await page.getByTestId('login-identifier').fill('9999');
