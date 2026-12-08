@@ -7,9 +7,14 @@ describe('reports:bi_read token scope', () => {
   it('allows GET on /bi/datasets and one dataset', () => {
     expect(tokenMayCall(s, 'GET', '/bi/datasets')).toBe(true);
     expect(tokenMayCall(s, 'GET', '/bi/datasets/sites')).toBe(true);
+    expect(tokenMayCall(s, 'GET', '/bi/odata')).toBe(true);
+    expect(tokenMayCall(s, 'GET', '/bi/odata/$metadata')).toBe(true);
+    expect(tokenMayCall(s, 'GET', '/bi/odata/sites')).toBe(true);
   });
   it('refuses writes, other prefixes and a lookalike prefix', () => {
     expect(tokenMayCall(s, 'POST', '/bi/datasets')).toBe(false);
+    expect(tokenMayCall(s, 'POST', '/bi/odata/sites')).toBe(false);
+    expect(tokenMayCall(['reports:read', 'sites:read'], 'GET', '/bi/odata/sites')).toBe(false);
     expect(tokenMayCall(s, 'GET', '/reports/library')).toBe(false);
     expect(tokenMayCall(s, 'GET', '/sites')).toBe(false);
     expect(tokenMayCall(s, 'GET', '/bix')).toBe(false);
