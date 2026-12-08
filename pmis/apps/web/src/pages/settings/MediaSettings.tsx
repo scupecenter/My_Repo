@@ -73,6 +73,7 @@ export function MediaSettingsScreen() {
           {num('ms-th-max', t('mediaSet.th_max'), v.thumbnails.max_source_mb, (n) => th({ max_source_mb: n }), 1, 100)}
           {num('ms-th-rate', t('mediaSet.th_rate'), v.thumbnails.rate_per_min ?? 0, (n) => th({ rate_per_min: n }), 0, 2000)}
         </div>
+        <p className="text-xs text-mute" data-testid="ms-th-rate-note">{t('mediaSet.th_rate_note')} <Link className="text-link" to="/admin/settings/security/limits" data-testid="ms-th-rate-open">{t('mediaSet.th_rate_open')}</Link></p>
         <p className="text-xs text-mute">{t('mediaSet.th_rate_note')}</p>
         <div className="flex gap-2" role="radiogroup" aria-label={t('mediaSet.th_format')}>{(['webp', 'jpeg'] as const).map((f) => (
           <label key={f} className={`chip cursor-pointer border ${v.thumbnails.format === f ? 'border-accent bg-accentSoft text-accentText' : 'border-line bg-card text-mute'}`}>
