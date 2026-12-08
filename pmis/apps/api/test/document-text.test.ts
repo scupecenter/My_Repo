@@ -75,8 +75,16 @@ describe('search inside file contents', () => {
     await db.query('BEGIN');
     await beginAs(db, null, { via: 'job', jobName: 'document_text_index' });
     await db.query(`SELECT * FROM document_text_pending(5)`);
+    // 9438 names each door's job: the library doors refuse the file-index job (the raise aborts the transaction)
+    await expect(db.query(`SELECT * FROM document_text_pending_generated(5)`)).rejects.toMatchObject({ code: '42501' });
+    await db.query('ROLLBACK');
+    await db.query('BEGIN');
+    await beginAs(db, null, { via: 'job', jobName: 'document_text_index_library' });
     await db.query(`SELECT * FROM document_text_pending_generated(5)`);
     await db.query(`SELECT * FROM document_text_pending_templates(5)`);
+    await db.query('COMMIT');
+    await db.query('BEGIN');
+    await beginAs(db, null, { via: 'job', jobName: 'document_text_index' });
     await db.query(`SELECT document_text_put($1::uuid, 'done', $2::text)`, [file.rows[0].id, `The ${WORD} test passed at the tower`]);
     await db.query('COMMIT');
     const find = async (a: Actor) => {

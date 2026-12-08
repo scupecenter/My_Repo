@@ -5,7 +5,7 @@
 -- overwrite the search-index text of any file. document_text_pending, document_text_pending_generated and document_text_pending_templates (254, 1525)
 -- are SECURITY DEFINER readers executable by pmis_app with no caller check: they return the stored file names and keys, and the HTML of generated forms and
 -- form templates, past the caller's row-level security. The two put doors for generated forms and templates already carry this check (1525).
--- Each of the four now refuses a caller whose signed context (app_ctx(), set by app_begin) does not say via = 'job'. The indexer (DocumentTextService) runs
+-- Each of the four now refuses a caller whose signed context (app_ctx(), set by app_begin) does not name its own job (document_text_index for the two file doors, document_text_index_library for the two library doors). The indexer (DocumentTextService) runs
 -- them inside a job transaction. Same signatures, owners and grants (not touched); only the bodies gain the check. The three readers move from
 -- LANGUAGE sql to plpgsql so they can raise; their result columns are unchanged. Tighten only.
 
@@ -13,7 +13,7 @@ CREATE OR REPLACE FUNCTION document_text_pending(p_limit integer)
 RETURNS TABLE (file_id uuid, storage_key text, original_name text, mime_type text, size_bytes bigint)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
-  IF public.app_ctx() ->> 'via' IS DISTINCT FROM 'job' THEN RAISE EXCEPTION 'document_text_pending: runs only as a background job' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'document_text_index' THEN RAISE EXCEPTION 'document_text_pending: runs only as the document_text_index background job' USING ERRCODE = 'insufficient_privilege'; END IF;
   RETURN QUERY
   SELECT f.id, f.storage_key, f.original_name, f.mime_type, f.size_bytes
   FROM public.document_files f
@@ -27,8 +27,8 @@ CREATE OR REPLACE FUNCTION document_text_put(p_file uuid, p_status text, p_text 
 RETURNS void LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v_slot uuid; v_norm text;
 BEGIN
-  -- grant-gate: signed job context. The text index job is the only caller: app_ctx() (signed, set by app_begin) must say via = 'job'.
-  IF public.app_ctx() ->> 'via' IS DISTINCT FROM 'job' THEN RAISE EXCEPTION 'document_text_put: runs only as a background job' USING ERRCODE = 'insufficient_privilege'; END IF;
+  -- grant-gate: signed job context. The text index job is the only caller: app_ctx() (signed, set by app_begin) must name job_name document_text_index.
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'document_text_index' THEN RAISE EXCEPTION 'document_text_put: runs only as the document_text_index background job' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF p_status NOT IN ('done', 'empty', 'unsupported', 'too_large', 'failed') THEN RAISE EXCEPTION 'document_text_put: bad status'; END IF;
   SELECT slot_id INTO v_slot FROM public.document_files WHERE id = p_file;
   IF v_slot IS NULL THEN RETURN; END IF;
@@ -42,7 +42,7 @@ CREATE OR REPLACE FUNCTION document_text_pending_generated(p_limit integer)
 RETURNS TABLE (generated_id uuid, html text)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
-  IF public.app_ctx() ->> 'via' IS DISTINCT FROM 'job' THEN RAISE EXCEPTION 'document_text_pending_generated: runs only as a background job' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'document_text_index_library' THEN RAISE EXCEPTION 'document_text_pending_generated: runs only as the document_text_index_library background job' USING ERRCODE = 'insufficient_privilege'; END IF;
   RETURN QUERY
   SELECT g.id, g.html
   FROM public.library_generated_docs g
@@ -55,7 +55,7 @@ CREATE OR REPLACE FUNCTION document_text_pending_templates(p_limit integer)
 RETURNS TABLE (template_id uuid, html text)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
-  IF public.app_ctx() ->> 'via' IS DISTINCT FROM 'job' THEN RAISE EXCEPTION 'document_text_pending_templates: runs only as a background job' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'document_text_index_library' THEN RAISE EXCEPTION 'document_text_pending_templates: runs only as the document_text_index_library background job' USING ERRCODE = 'insufficient_privilege'; END IF;
   RETURN QUERY
   SELECT mt.id, mt.html
   FROM public.library_form_templates mt
