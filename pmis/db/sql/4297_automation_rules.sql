@@ -314,6 +314,8 @@ DECLARE
   r public.automation_rules; d date := coalesce(p_day, public.cal_today()); wk date := d - extract(dow FROM d)::int;
   t text; b int; a int; key text; fld text; st text; days int;
 BEGIN
+  -- 4297: the daily automation job (signed job context) or an admin of settings (the rule preview); no other caller reads the pending targets.
+  IF nullif(public.app_ctx_get('job_name'), '') IS NULL THEN PERFORM public.calc_require_admin('admin.settings', false); END IF;
   SELECT * INTO r FROM public.automation_rules x WHERE x.id = p_rule AND x.enabled;
   IF NOT FOUND THEN RETURN; END IF;
   key := r.trigger ->> 'register_key';
@@ -360,6 +362,10 @@ RETURNS TABLE (rule_id uuid, code text, trigger jsonb, conditions jsonb, actions
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE r public.automation_rules; q record;
 BEGIN
+  -- 4297: only the daily automation job (job_name of the signed job context) or a System Admin; the app role cannot call this on its own.
+  IF nullif(public.app_ctx_get('job_name'), '') IS NULL AND NOT public.app_user_is_system_admin(public.app_actor()) THEN
+    RAISE EXCEPTION '%: the automation job or a System Admin required', 'automation_rules_pending' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   FOR r IN SELECT * FROM public.automation_rules x WHERE x.enabled ORDER BY x.code LOOP
     FOR q IN SELECT * FROM public.automation_rule_pending(r.id, p_day) LOOP
       rule_id := r.id; code := r.code; trigger := r.trigger; conditions := r.conditions; actions := r.actions;
@@ -398,7 +404,7 @@ BEGIN
       SELECT gm.user_id, ux.locale FROM public.group_members gm
         JOIN public.groups g ON g.id = gm.group_id AND g.id::text = p_audience ->> 'group_id' AND g.is_active
         JOIN public.users ux ON ux.id = gm.user_id AND ux.status = 'active' AND ux.deleted_at IS NULL AND NOT ux.is_break_glass
-      WHERE au = 'group'
+      WHERE au = 'group' AND (p_region IS NULL OR public.wf_user_in_scope(gm.user_id, p_region))
       UNION
       SELECT a.user_id, ux.locale FROM public.user_role_assignments a
         JOIN public.roles ro ON ro.id = a.role_id AND ro.code = p_audience ->> 'role' AND ro.is_active
@@ -416,8 +422,8 @@ BEGIN
 END $$;
 
 -- Fire one rule for one target: claim the fire row (a second run adds nothing), then run the notify and link actions. A pm_draft action is not
--- run here: it is claimed once per rule, schedule and due date by automation_rule_pm_draft(). An action that no longer applies is skipped, never
--- fails the run. Returns the actions executed (notifications written plus proposals made).
+-- run here: it is claimed once per rule, schedule and due date by automation_rule_pm_draft(). An action that no longer applies is skipped by its own checks; any other error stops the run (it is not swallowed). The caller is the
+-- daily job or a System Admin. Returns the actions executed (notifications written plus proposals made).
 CREATE OR REPLACE FUNCTION automation_rule_fire(p_rule uuid, p_period text, p_target text) RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE
@@ -426,6 +432,10 @@ DECLARE
   t_en text; t_ar text; b_en text; b_ar text; trg record; lt public.link_triggers; pend record; h record;
   rep text := '{{record}}'; rgp text := '{{region}}'; stp text := '{{state}}'; dap text := '{{days}}'; dup text := '{{due}}'; fip text := '{{field}}'; rnp text := '{{register}}'; wkp text := '{{week}}';
 BEGIN
+  -- 4297: only the daily automation job (job_name of the signed job context) or a System Admin; the app role cannot call this on its own.
+  IF nullif(public.app_ctx_get('job_name'), '') IS NULL AND NOT public.app_user_is_system_admin(public.app_actor()) THEN
+    RAISE EXCEPTION '%: the automation job or a System Admin required', 'automation_rule_fire' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   SELECT * INTO r FROM public.automation_rules x WHERE x.id = p_rule AND x.enabled;
   IF NOT FOUND THEN RETURN 0; END IF;
   INSERT INTO public.automation_rule_fires (rule_id, period_key, target) VALUES (p_rule, p_period, p_target) ON CONFLICT DO NOTHING;
@@ -477,8 +487,8 @@ BEGIN
         END IF;
       END IF;
     EXCEPTION WHEN OTHERS THEN
-      -- an action that no longer applies (record voided, trigger off, group gone) is skipped for this target; the run goes on
-      CONTINUE;
+      -- an action that no longer applies is already skipped by its own checks above; any other error stops the run loudly instead of leaving a claimed fire row with nothing done
+      RAISE EXCEPTION 'automation_rule_fire % action %: %', p_rule, i, SQLERRM USING ERRCODE = SQLSTATE;
     END;
   END LOOP;
   RETURN total;
@@ -493,6 +503,10 @@ DECLARE
   r public.automation_rules; sched jsonb; today date := public.cal_today(); due date; d public.register_definitions%ROWTYPE;
   s public.sites; who uuid := public.system_user_id(); clean jsonb; rid uuid; cur jsonb;
 BEGIN
+  -- 4297: only the daily automation job (job_name of the signed job context) or a System Admin; the app role cannot call this on its own.
+  IF nullif(public.app_ctx_get('job_name'), '') IS NULL AND NOT public.app_user_is_system_admin(public.app_actor()) THEN
+    RAISE EXCEPTION '%: the automation job or a System Admin required', 'automation_rule_pm_draft' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   SELECT * INTO r FROM public.automation_rules x WHERE x.id = p_rule AND x.enabled;
   IF NOT FOUND THEN RETURN NULL; END IF;
   IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(r.actions) e WHERE e ->> 'type' = 'pm_draft' AND e ->> 'schedule_id' = p_schedule) THEN RETURN NULL; END IF;
@@ -525,7 +539,8 @@ BEGIN
     PERFORM public.pm_schedule_mark_generated(p_schedule, rid);
     RETURN rid;
   EXCEPTION WHEN OTHERS THEN
-    RETURN NULL;
+    -- the cases that mean "nothing to make" return NULL above; any other error stops the run loudly (the claim above rolls back with it)
+    RAISE EXCEPTION 'automation_rule_pm_draft % schedule %: %', p_rule, p_schedule, SQLERRM USING ERRCODE = SQLSTATE;
   END;
 END $$;
 
