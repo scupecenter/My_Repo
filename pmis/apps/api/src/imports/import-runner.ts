@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import ExcelJS from 'exceljs';
 import type { SyslogService } from '../auth/syslog.service';
 import { problems, ProblemException } from '../common/problem';

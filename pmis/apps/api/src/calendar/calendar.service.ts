@@ -376,7 +376,7 @@ function holidaysProfile(db: DbService, why: string): ImportProfile<Record<strin
     messages: {
       fileRequired: 'Send the filled TPL-HOLIDAYS template as the form field "file".',
       guardFallback: 'The file is not accepted: upload the TPL-HOLIDAYS template (.xlsx).',
-      tplMissing: 'This file is not an approved GSDN Workspace template: the hidden _tpl sheet is missing. Download TPL-HOLIDAYS from the Templates page.',
+      tplMissing: 'This file is not an approved Sham PMIS template: the hidden _tpl sheet is missing. Download TPL-HOLIDAYS from the Templates page.',
       wrongTemplate: (id) => `This file is not the holidays template (TPL-HOLIDAYS); it names ${id || 'no template'}.`,
       unknownOrInactive: 'The holidays template is not in use.',
       outdated: (v, cur) => `This file was made from version ${v} of TPL-HOLIDAYS; the current version is ${cur}. Download the template again.`,

@@ -124,7 +124,7 @@ export class CompanyOnboardingService {
       messages: {
         fileRequired: 'Send the filled company template as the form field "file".',
         guardFallback: 'The file is not accepted: upload a company template (.xlsx).',
-        tplMissing: 'This file is not a GSDN Workspace template: the hidden _tpl sheet is missing. Download the template from the Data hub.',
+        tplMissing: 'This file is not a Sham PMIS template: the hidden _tpl sheet is missing. Download the template from the Data hub.',
         wrongTemplate: (id) => `This file is not a company template; it names ${id || 'no template'}.`,
         unknownOrInactive: 'This template is not in use.',
         outdated: (v, cur, id) => `This file was made from version ${v} of ${id}; the current version is ${cur}. Download the template again.`,
