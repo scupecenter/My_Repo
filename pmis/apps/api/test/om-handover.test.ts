@@ -2,7 +2,7 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Client as PgClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { q } from "./calc-helpers";
-import { startApp, superDb } from "./helpers";
+import { beginAs, startApp, superDb } from "./helpers";
 import { plainAdmin } from "./wf-helpers";
 
 /**
@@ -36,6 +36,16 @@ describe("O&M handover state (migration 3330)", () => {
     expect((await calc({ hoto_package_actual_date: "2026-11-10" })).handover_date).toBeUndefined();
     expect((await calc({ hoto_package_actual_date: "2026-11-10", access_keys_handover_date: "2026-11-12", om_acceptance_date: "2026-11-20" })).handover_state).toBe("Accepted");
     expect((await calc({ na_reason: "no O&M", na_approved_by: "00000000-0000-0000-0000-000000000001" })).handover_state).toBe("N/A");
+  });
+
+  it("the state reader refuses a call with no actor", async () => {
+    await db.query("BEGIN");
+    try {
+      await beginAs(db, null);
+      await expect(db.query(`SELECT om_handover_json()`)).rejects.toMatchObject({ code: "42501" });
+    } finally {
+      await db.query("ROLLBACK");
+    }
   });
 
   it("is off by default, switches for a System Admin with reason and If-Match, audits, and flips the fields and the Master column", async () => {

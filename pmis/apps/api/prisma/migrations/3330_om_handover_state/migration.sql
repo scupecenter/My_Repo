@@ -94,10 +94,13 @@ BEGIN
 END $$;
 
 CREATE OR REPLACE FUNCTION om_handover_json() RETURNS jsonb
-  LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'pg_catalog', 'public', 'pg_temp' AS $$
-  SELECT jsonb_build_object('enabled', public.om_handover_enabled(), 'version', coalesce((s.value ->> 'version')::int, 0), 'updated_at', s.updated_at, 'updated_by', s.updated_by)
-  FROM public.settings s WHERE s.key = 'handover.state'
-$$;
+  LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO 'pg_catalog', 'public', 'pg_temp' AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN
+    RAISE EXCEPTION 'unauthenticated' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN (SELECT jsonb_build_object('enabled', public.om_handover_enabled(), 'version', coalesce((s.value ->> 'version')::int, 0), 'updated_at', s.updated_at, 'updated_by', s.updated_by)
+          FROM public.settings s WHERE s.key = 'handover.state');
+END $$;
 
 CREATE OR REPLACE FUNCTION admin_save_om_handover(p_enabled boolean, p_reason text, p_version integer) RETURNS jsonb
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path TO 'pg_catalog', 'public', 'pg_temp' AS $$
