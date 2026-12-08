@@ -318,6 +318,7 @@ info:
     - 0.15.69 (2026-11-24): W2 of plan `docs/plans/2026-11-23-next-ui-cleanup.md` (CHANGELOG 204; 0.15.62 to 0.15.68 are used by the work merged before it). Documentation only, no path, schema or rule changes. A saved view of a register screen (`register-<register key>`) keeps the layout of the screen's view switcher as quick parameters of `filters`, as `site360-<menu>` does since 0.15.49: `layout` = empty (the list), `wide`, `board` or `map`; `board_by` = the code of the register field the board's columns follow, or `state` (the approval state); `lane` = empty, `region` or `type`. They are stored as given, like any other quick parameter; the filter tree in `filters.advanced` keeps its validation. `RegisterDefinition.site_scoped` also decides whether the screen offers the map. Inline edits of the wide table use `PATCH /registers/{register_key}/records/{record_id}` with `If-Match`, the same route, rights, field rules and locks as the record form.
     - 0.15.594 (2026-11-28): Earned Value on the budget lines (no migration, no new endpoint). `GET /finance-hub/budget` lines gain `progress_pct`, `ev`, `cpi`, `eac`, `vac` (site lines: progress = approved share of the milestone-counting tasks of the site, EV = planned x progress, CPI = EV / actual, EAC = planned / CPI, VAC = planned - EAC; null where a figure cannot be computed, and always null on a contractor line). Read only.
     - 0.15.673 (2026-11-28): budget and cost tracking (migration 0673, mirror `db/sql/672_budget_cost.sql`). Additive. New setting `finance.budgets` (planned amount per site and per contractor or supplier; `GET`/`PUT /settings/finance-budgets`, reason, If-Match, audited as `finance_budgets_update`) and `GET /finance-hub/budget` (`getFinanceBudget`): planned against the actual cost read from the Invoices register, by the invoice's site and by its supplier company. No table, no grant, no permission change.
+    - 0.15.8405 (2026-12-06): Report Center, step 7, a file on the notice to company contacts, behind its own switches (migration 8405, db/sql 8405). Additive. `ReportsCompanyContacts` gains `text_enabled`, `attachments_enabled` (OFF), `allowed_types`, `allow_upload`, `allow_executables`, `max_attachment_kb` and `file_types`; `PUT /settings/reports/company-contacts` takes them, is System Admin only, needs step-up and a reason (`can_edit` is true only for a System Admin). `GET /reports/company-contacts/options` (`getReportContactOptions`): what the send form offers for one company. `POST /reports/{key}/send-contacts` takes `format` text, pdf or upload (multipart: field `payload` plus `file`); `POST /reports/{key}/send-contacts/preview` (`previewReportContact`) and `POST /reports/{key}/send-contacts/preview-file` (`previewReportContactFile`, a PDF) show the exact mail first. The send needs view and edit of Contractors (or System Admin). The mail kind is `report_company_contact` and stays held back by the Mail policy until the owner sets it to internal_external. The file is stored only for a queued mail (`mail_attachments`).
     - 0.15.660 (2026-11-28): project start checklist. No migration, no table, no permission change. `GET /settings/start-checklist` (`getStartChecklist`, System Admin or a settings view delegate) answers the standard set-up items of a new project (work calendar, holidays of this year, SLA rule sets, published weights, mail kinds, alert rules, register links, budgets, active staff) as `done`, `count` and the Settings link that owns each. Computed from live state on every read; read only.
     - 0.15.592 (2026-11-28): the SLA breach notice of the contractor performance view (migration 0672, mirror `db/sql/671_sla_breach_alert.sql`). Additive. New alert kind `sla_breach` for the generic alert rules (params `party_type`, `min_late_days`, `min_snags`; one in-app notification per active external party with at least `min_snags` snags past their target date and `min_late_days` days late in all, once per working week; the text never carries an amount). No new endpoint; the kind joins the `AlertRule.kind` enums.
     - 0.15.828 (2026-11-29): the sign-in screen (migration 0828). Additive. `ui.login_page` (`LoginPage`, `LoginPageInput`, `LoginPagePublic`) gains render-only fields: `layout` (single or split) and `panel_side` (start or end); an info panel (`panel_title_*`, `panel_text_*`, up to 4 `panel_bullets_*`, English and Arabic); `bg_mode` (graphic or images), `bg_transition` (fade, slide, zoom), `bg_interval_s` (3 to 60), `overlay_color` (a colour of the accent palette) and `overlay_opacity` (0 to 80); and the system-frozen notice `frozen`, `frozen_until`, `frozen_contact_url` (the message is the announcement of kind maintenance). Up to 6 background images are written with the new `PUT/PATCH /settings/login-page/background/{slot}` (same audited door and limits as the workspace logo: PNG, JPEG, SVG or WebP, 256 KiB, hide never delete) and read with the public `GET /settings/login-page/background/{slot}`. A PUT body without the new fields keeps the stored values; resetting is a normal PUT with the default values and a reason. No authentication, limit, session or permission change: frozen is a message and a screen only.
@@ -27212,12 +27213,80 @@ paths:
         content:
           application/json:
             schema: {$ref: '#/components/schemas/ReportSendContactsInput'}
+          multipart/form-data:
+            schema: {$ref: '#/components/schemas/ReportSendContactsForm'}
       responses:
         '201':
           description: Queued.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ReportSendContactsResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/{key}/send-contacts/preview:
+    post:
+      tags: [reports]
+      operationId: previewReportContact
+      summary: Preview the notice to company contacts (0.15.8405)
+      description: 0.15.8405. The exact subject, text, addresses and file a send would use. Sends and saves nothing. Same rules and refusals as the send. JSON, or multipart with the field `payload` and the file for the upload format.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportSendContactsInput'}
+          multipart/form-data:
+            schema: {$ref: '#/components/schemas/ReportSendContactsForm'}
+      responses:
+        '200':
+          description: The preview.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportContactPreview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/{key}/send-contacts/preview-file:
+    post:
+      tags: [reports]
+      operationId: previewReportContactFile
+      summary: The PDF a send to company contacts would attach (0.15.8405)
+      description: 0.15.8405. The generated report PDF (format pdf). Nothing is sent or saved. The export lock applies.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportSendContactsInput'}
+      responses:
+        '200':
+          description: The PDF.
+          content:
+            application/pdf:
+              schema: {type: string, format: binary}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/company-contacts/options:
+    get:
+      tags: [reports]
+      operationId: getReportContactOptions
+      summary: What the send form offers for one company (0.15.8405)
+      description: 0.15.8405. Needs view and edit of Contractors (or System Admin). While the switch is OFF it offers nothing.
+      parameters:
+      - {name: party_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The options.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportContactOptions'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -27349,7 +27418,7 @@ paths:
       tags: [reports]
       operationId: setReportsCompanyContacts
       summary: Switch sending to company contacts ON or OFF (0.15.8619)
-      description: 0.15.8619. System Admin or an all-regions delegate of settings edit. A reason of 3 or more characters, If-Match required. Audited as reports_company_contacts_update.
+      description: 0.15.8619. System Admin only, with step-up. A reason of 3 or more characters, If-Match required. A key that is not sent keeps its value. Audited as reports_company_contacts_update.
       parameters:
       - {name: If-Match, in: header, required: true, schema: {type: string}}
       requestBody:
@@ -27363,6 +27432,12 @@ paths:
               properties:
                 enabled: {type: boolean}
                 reason: {type: string, minLength: 3, maxLength: 1000}
+                text_enabled: {type: boolean}
+                attachments_enabled: {type: boolean}
+                allowed_types: {type: array, maxItems: 30, items: {type: string, maxLength: 10}}
+                allow_upload: {type: boolean}
+                allow_executables: {type: boolean}
+                max_attachment_kb: {type: integer, minimum: 100, maximum: 10240}
       responses:
         '200':
           description: The switch after the change.
@@ -43036,6 +43111,64 @@ components:
         to: {type: string, format: date}
         company_id: {type: string, format: uuid}
         group_by: {type: string, enum: [state, region, record_type, site_code]}
+        format: {type: string, enum: [text, pdf, upload], default: text, description: '0.15.8405. text is the notice only; pdf attaches the generated report; upload attaches the file sent with the request.'}
+    ReportSendContactsForm:
+      type: object
+      required: [payload]
+      additionalProperties: false
+      properties:
+        payload: {type: string, description: 'The ReportSendContactsInput as JSON text.'}
+        file: {type: string, format: binary}
+    ReportContactPreview:
+      type: object
+      required: [subject, body, format, attachment, recipients]
+      additionalProperties: false
+      properties:
+        subject: {type: string}
+        body: {type: string}
+        format: {type: string, enum: [text, pdf, upload]}
+        attachment:
+          type: [object, 'null']
+          required: [filename, size_bytes, source]
+          additionalProperties: false
+          properties:
+            filename: {type: string}
+            size_bytes: {type: integer}
+            source: {type: string, enum: [generated, upload]}
+        recipients:
+          type: array
+          items:
+            type: object
+            required: [id, name, email]
+            additionalProperties: false
+            properties:
+              id: {type: string, format: uuid}
+              name: {type: string}
+              email: {type: string}
+    ReportContactOptions:
+      type: object
+      required: [enabled, text_enabled, attachments_enabled, allowed_types, allow_upload, pdf_available, max_attachment_kb, contacts]
+      additionalProperties: false
+      properties:
+        enabled: {type: boolean}
+        text_enabled: {type: boolean}
+        attachments_enabled: {type: boolean}
+        allowed_types: {type: array, items: {type: string}}
+        allow_upload: {type: boolean}
+        pdf_available: {type: boolean}
+        max_attachment_kb: {type: integer}
+        contacts:
+          type: array
+          items:
+            type: object
+            required: [id, name, email, is_primary]
+            additionalProperties: false
+            properties:
+              id: {type: string, format: uuid}
+              name: {type: string}
+              role: {type: [string, 'null']}
+              email: {type: string}
+              is_primary: {type: boolean}
     ReportSendContactsResult:
       type: object
       required: [id, as_of, contacts]
@@ -43046,14 +43179,21 @@ components:
         contacts: {type: integer}
     ReportsCompanyContacts:
       type: object
-      required: [enabled, version, can_edit]
+      required: [enabled, version, can_edit, text_enabled, attachments_enabled, allowed_types, allow_upload, allow_executables, max_attachment_kb, file_types]
       additionalProperties: false
       properties:
         enabled: {type: boolean, description: 'OFF by default. Nothing is sent to a company contact while OFF.'}
         updated_at: {type: [string, 'null'], format: date-time}
         updated_by: {type: [string, 'null'], format: uuid}
         version: {type: integer}
-        can_edit: {type: boolean}
+        can_edit: {type: boolean, description: 'True only for a System Admin (0.15.8405).'}
+        text_enabled: {type: boolean}
+        attachments_enabled: {type: boolean, description: 'OFF by default.'}
+        allowed_types: {type: array, items: {type: string}}
+        allow_upload: {type: boolean}
+        allow_executables: {type: boolean}
+        max_attachment_kb: {type: integer}
+        file_types: {type: object, additionalProperties: {type: string}}
     ReportSendResult:
       type: object
       required: [id, as_of, recipients]

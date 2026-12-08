@@ -961,6 +961,10 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/warehouse/demand'],
   ['get', '/warehouse/movements'],
   ['post', '/warehouse/movements'],
+  // Contract 0.15.8405: a file on the notice to company contacts.
+  ['get', '/reports/company-contacts/options'],
+  ['post', '/reports/:key/send-contacts/preview'],
+  ['post', '/reports/:key/send-contacts/preview-file'],
   ['get', '/warehouse/movements/:id'],
   ['post', '/warehouse/movements/:id/cancel'],
   ['get', '/as-built/items'],

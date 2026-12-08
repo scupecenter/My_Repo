@@ -13,3 +13,10 @@ A report can be announced to the saved contacts of a company (for example a cont
 
 ## Schedules
 A schedule can name contacts too. While the switch is off the schedule is saved and runs for the system users only; the run records "Company contacts skipped" in its last message.
+
+## A file on the notice
+A System Admin can allow a file on the notice in Settings > Data > Reports > "Send to company contacts": the options are the text notice, the attachments (off by default), a file uploaded by the sender, the file types that may be attached, the largest size (100 to 10240 KB) and, not advised, program file types. Saving needs a reason and a step-up check, and is audited.
+
+When sending, choose what the contacts get: the notice as text, the report as a PDF file, or a file from your computer. The screen then shows the exact mail (to, subject, text, file) and you press "Send now". You need the view and edit rights of Contractors to send.
+
+The mail goes outside the system. It leaves only if the owner has set the Mail policy to allow the kind "report company contact" to outside addresses. Until then the send is logged as skipped for each contact and nothing leaves.

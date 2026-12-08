@@ -486,6 +486,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | status_transitions | KEEP | Approved state transitions (append-only by design, derived from step ledgers); see Open. |
 | status_updates | KEEP | Weekly status updates by region or team (append-only by design, never removed); see Open. |
 | data_reset_requests | KEEP | The requests of the Settings reset (migration 0146): who asked, who approved, who ran, the backup, the result. Evidence, never deleted. |
+| mail_attachments | KEEP | The one file stored with a queued report mail to a company contact (8405); follows `mail_outbox`, which is KEEP, and goes with its mail at the retention purge. |
 | data_reset_request_files | KEEP | The files of each Settings reset and where they went (moved, missing, refused). Evidence, never deleted. |
 | report_deliveries | KEEP | The Report Center delivery log (8621): who was sent what and when, with the saved figures. Evidence of what left the system, never deleted. |
 | report_delivery_recipients | KEEP | The recipients of each report delivery (8621); part of the same evidence. |

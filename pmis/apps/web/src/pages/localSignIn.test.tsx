@@ -434,6 +434,8 @@ describe('hybrid mode list', () => {
       'POST /tasks/reassign', 'POST /tasks/:id/act-on-behalf', 'GET /staff-registry/visibility', 'PUT /staff-registry/visibility',
       'GET /staff-registry/:employeeId', 'PATCH /staff-registry/:employeeId', 'GET /users/:id/effective-access', 'GET /users/:id/mfa-exemption',
       'PUT /users/:id/mfa-exemption', 'POST /users/:id/mfa-exemption/revoke', 'POST /groups', 'POST /me/notify-admins', 'POST /auth/employee-id',
+      // contract 0.15.8405 (migration 8405): a file on the notice to company contacts
+      'GET /reports/company-contacts/options', 'POST /reports/:key/send-contacts/preview', 'POST /reports/:key/send-contacts/preview-file',
       'GET /settings/data-reset', 'PUT /settings/data-reset/settings', 'POST /settings/data-reset/requests', 'GET /settings/data-reset/plan',
       'GET /settings/data-reset/narrow-options', 'GET /settings/data-reset/requests/:id', 'POST /settings/data-reset/requests/:id/approve',
       'POST /settings/data-reset/requests/:id/cancel', 'POST /settings/data-reset/requests/:id/run',
