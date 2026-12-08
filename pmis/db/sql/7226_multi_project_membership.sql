@@ -151,3 +151,8 @@ BEGIN
   RETURN public.project_directory_json();
 END
 $$;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
+    GRANT SELECT, UPDATE ON public.project_members TO pmis_reset_owner;
+  END IF;
+END $$;
