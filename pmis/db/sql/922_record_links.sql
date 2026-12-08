@@ -26,6 +26,12 @@ CREATE TABLE link_types (
   updated_by  uuid
 );
 COMMENT ON TABLE link_types IS '0922 (FR-2): the kinds of link kept in record_links. Seeded by migration; labels, active flag and order are edited in Settings > Registers > Link types through admin_save_link_type.';
+-- Review audit batch 6: row-level security on, like every other table (tools/check-rls.mjs). link_types is a global catalogue with no site data:
+-- the app role reads it (record_links_of runs as the caller), nothing else changes. The owner pmis_definer is not subject to the policies and does the writes
+-- (admin_save_link_type); the data reset (app_is_seeding()) may write it. No grant is added.
+ALTER TABLE link_types ENABLE ROW LEVEL SECURITY;
+CREATE POLICY rls_select ON link_types FOR SELECT USING (true);
+CREATE POLICY rls_seed_write ON link_types FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 INSERT INTO link_types (code, name_en, name_ar, from_kind, to_kind, source, sort_order) VALUES
   ('register_field', 'Register link field', 'حقل ربط سجل', 'register_record', 'register_record', 'register_field', 10);
 
