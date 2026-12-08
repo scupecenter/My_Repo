@@ -141,7 +141,7 @@ BEGIN
     GRANT EXECUTE ON FUNCTION admin_save_sla_e2e_bounds(jsonb, text, integer) TO pmis_app;
     GRANT EXECUTE ON FUNCTION sla_e2e_b(uuid) TO pmis_app;
     GRANT SELECT ON sla_e2e_bounds, sla_e2e_state TO pmis_app;
-    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON sla_e2e_bounds, sla_e2e_state FROM pmis_app;
+    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON sla_e2e_bounds, sla_e2e_state FROM sham_app, pmis_app;
   END IF;
 END $$;
 
