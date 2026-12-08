@@ -422,6 +422,9 @@ export function initRegisters() {
     rec('issues', null, 0, 'entry', { category: 'Quality', description: 'Cracked fence base', raised_date: '2026-10-18' }, { triage: { state: 'pending', note: null, at: null, duplicate_of: null } }),
     rec('issues', null, 1, 'entry', { category: 'Access', description: 'The landlord blocks the gate', raised_date: '2026-10-15' }, { triage: { state: 'deferred', note: 'Wait for the site visit', by: { id: 'u-1509', display_name: 'Mona Fathi' }, at: '2026-10-16T09:00:00Z', duplicate_of: null } }),
     rec('issues', null, 2, 'in_review', { category: 'Material', description: 'Wrong antenna delivered', raised_date: '2026-10-10' }, { triage: { state: 'accepted', note: null, by: { id: 'u-1509', display_name: 'Mona Fathi' }, at: '2026-10-11T09:00:00Z', duplicate_of: null } }),
+    // item 30.1 (recId(21), recId(22)): two synthetic invoices so the chart and pivot of a money column have rows to sum
+    rec('invoices', null, 0, 'entry', { invoice_no: 'INV-2026-101', invoice_kind: 'Supplier', supplier: 'Al Noor Contracting', invoice_date: '2026-10-01', amount: 12500, invoice_state: 'Received' }),
+    rec('invoices', null, 1, 'approved', { invoice_no: 'INV-2026-102', invoice_kind: 'Contractor', supplier: 'Al Noor Contracting', invoice_date: '2026-10-05', amount: 500, invoice_state: 'Approved' }),
   ];
   return { records, batches: [] as MockBatch[], seq: 100 };
 }
