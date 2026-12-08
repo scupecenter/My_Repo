@@ -122,3 +122,29 @@ BEGIN
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
   END LOOP;
 END $$;
+
+-- Data reset plan (house pattern 0370): the 2120 tables are KEEP like messages (docs/ops/data-reset.md). Without a row in
+-- data_reset_plan() the coverage guard of data_reset_core refuses any reset ("tables without a decision"). Patched in place,
+-- idempotent; the anchor must be found exactly once. Stacks on 2110, whose patch adds message_thread_prefs to the same list.
+DO $$
+DECLARE def text; anchor text := $q$'message_thread_prefs',$q$; n int;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('connect_meetings' IN def) = 0 THEN
+    n := (length(def) - length(replace(def, anchor, ''))) / length(anchor);
+    IF n <> 1 THEN RAISE EXCEPTION 'data_reset_plan: message_thread_prefs anchor found % times, expected exactly 1', n; END IF;
+    def := replace(def, anchor, $q$'message_thread_prefs', 'connect_meetings', 'connect_meeting_participants', 'connect_meeting_decisions', 'user_presence',$q$);
+    EXECUTE def;
+  END IF;
+END $$;
+
+-- The reset owner reads and marks the KEEP tables (0152 pattern).
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
+    GRANT SELECT, UPDATE ON public.connect_meetings TO pmis_reset_owner;
+    GRANT SELECT, UPDATE ON public.connect_meeting_participants TO pmis_reset_owner;
+    GRANT SELECT, UPDATE ON public.connect_meeting_decisions TO pmis_reset_owner;
+    GRANT SELECT, UPDATE ON public.user_presence TO pmis_reset_owner;
+  END IF;
+END $$;

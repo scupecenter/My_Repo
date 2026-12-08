@@ -2690,7 +2690,11 @@
     "body": "Message",
     "no_contacts": "You have no manager set and nobody reports to you yet, so there is nobody to write to. Ask an administrator to set your manager.",
     "attach": "Attach a file",
+    "voice": "Record a voice note",
+    "voice_stop": "Stop and attach",
+    "voice_denied": "The microphone is not available or was refused.",
     "attach_hint": "The file is scanned before anyone can open it.",
+    "attach_limits": "Up to {{count}} files, {{mb}} MB each.",
     "attachments": "Attachments",
     "link_add": "Link a record",
     "link_kind": "Kind of link",
@@ -2710,7 +2714,12 @@
     "delete_confirm": "Delete this message? It is replaced with a note; the change is audited.",
     "seen": "Seen {{when}}",
     "search_placeholder": "Search messages",
-    "search_empty": "No message matches."
+    "search_empty": "No message matches.",
+    "mention_hint": "Type @ followed by the 4-digit employee number to mention the other person.",
+    "attached": "{{count}} file(s) attached",
+    "remove_attachment": "Remove {{name}}",
+    "download": "Download {{name}}",
+    "mentions": "Mention suggestions"
   },
   "annPopup": {
     "kind": "Announcement. Please answer to continue.",
