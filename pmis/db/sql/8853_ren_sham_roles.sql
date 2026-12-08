@@ -37,7 +37,17 @@
 --      definition changes (owner, grants, attributes and search_path are
 --      preserved by CREATE OR REPLACE). A final assertion fails the
 --      migration if any function in public still mentions a pmis_*
---      role name.
+--      role name. Ownership follows the rename separately (next two
+--      blocks): functions the earlier migrations assigned to a pmis_*
+--      owner move to the sham_* owner, and every privilege the pmis_*
+--      owner holds in this database is copied to the sham_* owner, so
+--      current_user under SECURITY DEFINER matches the rewritten
+--      literal and the function still holds the rights the earlier
+--      migrations granted to the old name. On the rename path the role
+--      kept its OID and both moves find nothing; on the both-roles path
+--      the pmis_* owner is a fresh NOLOGIN alias and the moves are what
+--      keep the idm_* writes passing their own backstop (and the
+--      definer-owned helpers reaching their tables).
 --
 -- What this migration does NOT do:
 --   - the schema/table/column name changes (pmis_admin, pmis_context_keys,
@@ -190,6 +200,159 @@ BEGIN
     END IF;
   END LOOP;
   RAISE NOTICE 'sham-roles: redefined % function(s)', n;
+END $$;
+
+-- Ownership follows the rename: a function whose body now names a sham_*
+-- role must also be owned by that sham_* role, so current_user under
+-- SECURITY DEFINER matches the rewritten literal. On the rename path the
+-- role kept its OID, so ownership already followed and this moves
+-- nothing; on the both-roles path (CI: the probe applied this migration
+-- before the test setup re-applied it, so the pmis_* roles are fresh
+-- NOLOGIN aliases with different OIDs) the functions the earlier
+-- migrations assigned to a pmis_* owner still belong to the alias and
+-- must move, or every idm_* write trips its own backstop.
+DO $$
+DECLARE
+  pair text[];
+  f record;
+  n int := 0;
+BEGIN
+  FOREACH pair SLICE 1 IN ARRAY ARRAY[
+    ARRAY['pmis_definer', 'sham_definer'],
+    ARRAY['pmis_migrator', 'sham_migrator'],
+    ARRAY['pmis_reset_owner', 'sham_reset_owner'],
+    ARRAY['pmis_identity_owner', 'sham_identity_owner']
+  ] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = pair[1])
+       AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = pair[2]) THEN
+      FOR f IN
+        SELECT p.oid::regprocedure AS sig
+        FROM pg_proc p
+        JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'public' AND p.proowner = pair[1]::regrole
+      LOOP
+        EXECUTE format('ALTER FUNCTION %s OWNER TO %I', f.sig, pair[2]);
+        n := n + 1;
+      END LOOP;
+    END IF;
+  END LOOP;
+  RAISE NOTICE 'sham-roles: moved % function(s) to sham_* owners', n;
+END $$;
+
+-- Privileges follow the rename too: grants the earlier migrations issued
+-- to a pmis_* owner role in this database name the alias OID on the
+-- both-roles path, while the functions above now run as the sham_*
+-- owner. Copy every privilege (and membership) the pmis_* role holds to
+-- its sham_* counterpart, as 8856 does for the app role. On the rename
+-- path the pmis_* role no longer exists, so this copies nothing. The
+-- membership copy excludes the sham_* counterpart itself: 8853 grants
+-- sham_X TO pmis_X, so the pmis_* role is already a member of it and
+-- copying that would be a self-grant.
+DO $$
+DECLARE
+  pair text[];
+  r record;
+  n int := 0;
+BEGIN
+  FOREACH pair SLICE 1 IN ARRAY ARRAY[
+    ARRAY['pmis_definer', 'sham_definer'],
+    ARRAY['pmis_migrator', 'sham_migrator'],
+    ARRAY['pmis_reset_owner', 'sham_reset_owner'],
+    ARRAY['pmis_identity_owner', 'sham_identity_owner']
+  ] LOOP
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = pair[1])
+       OR NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = pair[2]) THEN
+      CONTINUE;
+    END IF;
+    -- tables / sequences / views / materialized views / foreign tables
+    FOR r IN
+      SELECT n.nspname, c.relname, c.relkind, a.privilege_type, a.is_grantable
+      FROM pg_class c
+      JOIN pg_namespace n ON n.oid = c.relnamespace
+      CROSS JOIN LATERAL aclexplode(c.relacl) a
+      WHERE a.grantee = pair[1]::regrole
+        AND c.relkind IN ('r', 'S', 'v', 'm', 'f', 'p')
+    LOOP
+      IF r.relkind = 'S' THEN
+        EXECUTE format('GRANT %s ON SEQUENCE %I.%I TO %I%s',
+                       r.privilege_type, r.nspname, r.relname, pair[2],
+                       CASE WHEN r.is_grantable THEN ' WITH GRANT OPTION' ELSE '' END);
+      ELSE
+        EXECUTE format('GRANT %s ON TABLE %I.%I TO %I%s',
+                       r.privilege_type, r.nspname, r.relname, pair[2],
+                       CASE WHEN r.is_grantable THEN ' WITH GRANT OPTION' ELSE '' END);
+      END IF;
+      n := n + 1;
+    END LOOP;
+    -- functions (EXECUTE)
+    FOR r IN
+      SELECT format('%I.%I(%s)', n.nspname, p.proname,
+                    pg_get_function_identity_arguments(p.oid)) AS sig,
+             a.privilege_type, a.is_grantable
+      FROM pg_proc p
+      JOIN pg_namespace n ON n.oid = p.pronamespace
+      CROSS JOIN LATERAL aclexplode(p.proacl) a
+      WHERE a.grantee = pair[1]::regrole
+    LOOP
+      EXECUTE format('GRANT %s ON FUNCTION %s TO %I%s',
+                     r.privilege_type, r.sig, pair[2],
+                     CASE WHEN r.is_grantable THEN ' WITH GRANT OPTION' ELSE '' END);
+      n := n + 1;
+    END LOOP;
+    -- schemas (USAGE / CREATE)
+    FOR r IN
+      SELECT n.nspname, a.privilege_type, a.is_grantable
+      FROM pg_namespace n
+      CROSS JOIN LATERAL aclexplode(n.nspacl) a
+      WHERE a.grantee = pair[1]::regrole
+    LOOP
+      EXECUTE format('GRANT %s ON SCHEMA %I TO %I%s',
+                     r.privilege_type, r.nspname, pair[2],
+                     CASE WHEN r.is_grantable THEN ' WITH GRANT OPTION' ELSE '' END);
+      n := n + 1;
+    END LOOP;
+    -- types (USAGE)
+    FOR r IN
+      SELECT n.nspname, t.typname, a.privilege_type, a.is_grantable
+      FROM pg_type t
+      JOIN pg_namespace n ON n.oid = t.typnamespace
+      CROSS JOIN LATERAL aclexplode(t.typacl) a
+      WHERE a.grantee = pair[1]::regrole
+    LOOP
+      EXECUTE format('GRANT %s ON TYPE %I.%I TO %I%s',
+                     r.privilege_type, r.nspname, r.typname, pair[2],
+                     CASE WHEN r.is_grantable THEN ' WITH GRANT OPTION' ELSE '' END);
+      n := n + 1;
+    END LOOP;
+    -- column privileges
+    FOR r IN
+      SELECT n.nspname, c.relname, a.attname, x.privilege_type, x.is_grantable
+      FROM pg_attribute a
+      JOIN pg_class c ON c.oid = a.attrelid
+      JOIN pg_namespace n ON n.oid = c.relnamespace
+      CROSS JOIN LATERAL aclexplode(a.attacl) x
+      WHERE x.grantee = pair[1]::regrole
+        AND NOT a.attisdropped AND a.attnum > 0
+    LOOP
+      EXECUTE format('GRANT %s (%I) ON TABLE %I.%I TO %I%s',
+                     r.privilege_type, r.attname, r.nspname, r.relname, pair[2],
+                     CASE WHEN r.is_grantable THEN ' WITH GRANT OPTION' ELSE '' END);
+      n := n + 1;
+    END LOOP;
+    -- role memberships the pmis_* role holds, except the sham_*
+    -- counterpart itself (see note above).
+    FOR r IN
+      SELECT m.roleid::regrole::text AS rolename, m.admin_option
+      FROM pg_auth_members m
+      WHERE m.member = pair[1]::regrole
+        AND m.roleid <> pair[2]::regrole
+    LOOP
+      EXECUTE format('GRANT %I TO %I%s', r.rolename, pair[2],
+                     CASE WHEN r.admin_option THEN ' WITH ADMIN OPTION' ELSE '' END);
+      n := n + 1;
+    END LOOP;
+  END LOOP;
+  RAISE NOTICE 'sham-roles: copied % privilege(s) to sham_* owners', n;
 END $$;
 
 -- No function may still mention a pmis_* role name.
