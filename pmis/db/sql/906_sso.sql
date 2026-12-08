@@ -121,6 +121,10 @@ CREATE OR REPLACE FUNCTION sso_public() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE c jsonb := public.sso_value();
 BEGIN
+  -- in-DB proof: a signed-in person or the signed job context sso_login (the pre-auth sign-in button read); any other session is refused.
+  IF public.app_actor() IS NULL AND coalesce(public.app_ctx_get('job_name'), '') <> 'sso_login' THEN
+    RAISE EXCEPTION 'permission denied: signed sso_login context required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   RETURN jsonb_build_object('enabled', c -> 'enabled', 'button_en', c -> 'button_en', 'button_ar', c -> 'button_ar');
 END $$;
 

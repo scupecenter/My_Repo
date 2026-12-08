@@ -71,6 +71,7 @@ describe('SAML door checks', () => {
       ['SELECT saml_idp_login_json($1::uuid)', [idp], ['saml_login']],
       ['SELECT saml_idp_for_issuer($1)', ['https://idp.example.invalid/none'], ['saml_callback']],
       ['SELECT saml_local_blocked($1::uuid)', [idp], ['local_sign_in']],
+      ['SELECT sso_public()', [], ['sso_login']],
     ];
     const run = async (sql: string, args: unknown[], job: string | null): Promise<string> => {
       await db.query('BEGIN');
