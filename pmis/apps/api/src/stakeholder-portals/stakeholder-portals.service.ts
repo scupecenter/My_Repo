@@ -41,6 +41,18 @@ export class StakeholderPortalsService {
   constructor(private readonly db: DbService, private readonly locks: SecurityLocksService, private readonly limiter: RateLimiter) {}
 
   private async door(sql: Prisma.Sql): Promise<Json> {
+    // A public route runs outside a request transaction: there is nothing to roll back to, so the call goes straight to the door.
+    if (!this.db.inRequestTx) {
+      try {
+        const rows = await this.db.tx.$queryRaw<{ r: Json | null }[]>(sql);
+        return rows[0]?.r ?? {};
+      } catch (e) {
+        if (e instanceof ProblemException) throw e;
+        const p = mapDbError(e);
+        if (!p) throw e;
+        throw p;
+      }
+    }
     await this.db.tx.$executeRaw`SAVEPOINT stakeholder_portal`;
     try {
       const rows = await this.db.tx.$queryRaw<{ r: Json | null }[]>(sql);

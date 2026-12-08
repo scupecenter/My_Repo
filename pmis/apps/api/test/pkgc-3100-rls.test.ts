@@ -1,17 +1,13 @@
-import { Client } from 'pg';
+import type { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { superDb } from './helpers';
 
 /** Migration 9302 (package C, PR #3100): row-level security is enabled and forced and the application role holds no right on the closed tables. */
 let db: Client;
-let app: Client;
 beforeAll(async () => {
   db = await superDb();
-  app = new Client({ connectionString: process.env.DATABASE_URL });
-  await app.connect();
 });
 afterAll(async () => {
-  await app.end();
   await db.end();
 });
 
@@ -28,7 +24,13 @@ describe('pr3100 tables are closed to the application role', () => {
   });
 
   it('a direct read by the application role is refused', async () => {
-    await expect(app.query(`SELECT 1 FROM stakeholder_portals LIMIT 1`)).rejects.toMatchObject({ code: '42501' });
+    await db.query('BEGIN');
+    try {
+      await db.query('SET LOCAL ROLE pmis_app');
+      await expect(db.query(`SELECT 1 FROM stakeholder_portals LIMIT 1`)).rejects.toMatchObject({ code: '42501' });
+    } finally {
+      await db.query('ROLLBACK');
+    }
   });
 });
 
