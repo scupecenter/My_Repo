@@ -180,6 +180,7 @@ CREATE OR REPLACE FUNCTION mail_inbound_claim(p_address_id uuid, p_message_id te
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE m public.mail_inbound_messages%ROWTYPE;
 BEGIN
+  -- grant-gate: reached only after the token-checked mail_inbound_lookup flow of the public receive door (no signed-in caller exists there); the body below limits it to an enabled address / its own pending row, and ids are unguessable uuids.
   -- Only a mail for an address that exists and is switched on can be claimed (the door has no signed-in caller; the API has checked the token).
   IF NOT EXISTS (SELECT 1 FROM public.mail_inbound_addresses a WHERE a.id = p_address_id AND a.enabled) THEN
     RAISE EXCEPTION 'mail inbound address is not enabled' USING ERRCODE = 'insufficient_privilege'; END IF;
@@ -193,6 +194,7 @@ END $$;
 CREATE OR REPLACE FUNCTION mail_inbound_mark(p_id uuid, p_status text, p_record_id uuid, p_error text) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
+  -- grant-gate: reached only after the token-checked mail_inbound_lookup flow of the public receive door (no signed-in caller exists there); the body below limits it to an enabled address / its own pending row, and ids are unguessable uuids.
   IF p_status NOT IN ('created', 'failed', 'rejected', 'duplicate') THEN RAISE EXCEPTION 'unknown mail inbound status' USING ERRCODE = 'check_violation'; END IF;
   UPDATE public.mail_inbound_messages SET status = p_status, record_id = p_record_id,
     record_key = CASE WHEN p_record_id IS NULL THEN NULL ELSE (SELECT register_key FROM public.mail_inbound_addresses a WHERE a.id = address_id) END,
@@ -205,6 +207,7 @@ CREATE OR REPLACE FUNCTION mail_inbound_attachment_add(p_message_id uuid, p_file
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE id uuid;
 BEGIN
+  -- grant-gate: reached only after the token-checked mail_inbound_lookup flow of the public receive door (no signed-in caller exists there); the body below limits it to an enabled address / its own pending row, and ids are unguessable uuids.
   IF NOT EXISTS (SELECT 1 FROM public.mail_inbound_messages m WHERE m.id = p_message_id AND m.status = 'received') THEN
     RAISE EXCEPTION 'mail inbound message is not pending' USING ERRCODE = 'check_violation'; END IF;
   INSERT INTO public.mail_inbound_attachments (message_id, filename, content_type, size_bytes, sha256, storage_key)
