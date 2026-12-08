@@ -170,6 +170,31 @@ describe('link rule that opens a draft (migration 3905, Q7)', () => {
     await db.query('ROLLBACK TO g');
     await db.query('ROLLBACK');
   });
+
+  it('a failing draft call leaves the actor un-paused for the later rules', async () => {
+    const pick = (await db.query(`SELECT k.register_key, k.field_code, k.target_register FROM register_links k
+        JOIN register_definitions d ON d.register_key = k.register_key JOIN register_definitions s ON s.register_key = k.target_register
+       WHERE k.is_active AND k.register_key <> k.target_register ORDER BY k.sort_order, k.register_key, k.field_code LIMIT 1`)).rows[0] as { register_key: string; field_code: string; target_register: string } | undefined;
+    expect(pick, 'a declared link between two registers').toBeTruthy();
+    const k = pick!;
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    const site = await makeSite(db, REGION, { prefix: 'LNP' });
+    const id = (await db.query(`SELECT link_rule_save(NULL::uuid, $1, $2, '{"daily_cap":5}'::jsonb, false, 'Add the test rule') AS j`, [k.register_key, k.field_code])).rows[0].j.id as string;
+    await beginAs(db, null);
+    const rec = (await db.query(
+      `INSERT INTO register_records (entity_id, register_key, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, data)
+       VALUES (gen_random_uuid(), $1, $2, $3, false, false, 'entry', 1, 3, 0, $4, $5::jsonb) RETURNING id, entity_id`,
+      [k.target_register, site.id, REGION, adminId, JSON.stringify({ code: 'LNP-A' })])).rows[0] as { id: string; entity_id: string };
+    await db.query(`UPDATE register_records SET is_current = true, state = 'approved' WHERE id = $1`, [rec.id]);
+    await db.query(`UPDATE link_triggers SET enabled = true, params = params || '{"record_type":"zz_no_such_type"}'::jsonb WHERE id = $1`, [id]);
+    await beginAs(db, adminId);
+    await db.query('SELECT link_rule_open_drafts($1::uuid) AS n', [rec.id]);
+    // the failing call was logged, and the pause did not outlive it
+    expect((await db.query(`SELECT count(*)::int AS n FROM audit_log WHERE action = 'link_rule_failed' AND entity_id = $1`, [id])).rows[0].n).toBe(1);
+    expect((await db.query(`SELECT coalesce(current_setting('app.ctx_pause', true), '') AS p`)).rows[0].p).toBe('');
+    await db.query('ROLLBACK');
+  });
 });
 
 describe('link rule on the event "linked record moves to a state" (migration 3906, Q6)', () => {
