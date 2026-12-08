@@ -2,36 +2,27 @@ import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Req, Res } 
 import type { Request, Response } from "express";
 import type { AuthContext } from "../auth/auth.types";
 import { Auth, Public } from "../auth/decorators";
-import { etagHeader } from "../common/etag";
 import { InboundService } from "./inbound.service";
 
-/** Inbound webhooks, admin Settings > Integrations (contract tag `settings`, FT-06). */
+/** Inbound integrations, admin Settings > Integrations (contract tag `settings`, 0.15.4084, links review gap 12). */
 @Controller("settings/integrations/inbound")
 export class InboundAdminController {
   constructor(private readonly svc: InboundService) {}
 
   @Get()
-  async get(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
-    const r = await this.svc.overview(auth);
-    res.setHeader("ETag", etagHeader(r.version));
-    return r;
-  }
-
-  @Put("enabled")
-  async enabled(@Auth() auth: AuthContext, @Headers("if-match") ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
-    const r = await this.svc.setEnabled(auth, ifMatch, body);
-    res.setHeader("ETag", etagHeader(r.version));
-    return r;
+  get(@Auth() auth: AuthContext) {
+    return this.svc.overview(auth);
   }
 
   @Post("sources")
   create(@Auth() auth: AuthContext, @Body() body: unknown) {
-    return this.svc.saveSource(auth, undefined, body);
+    return this.svc.saveSource(auth, undefined, null, body);
   }
 
   @Put("sources/:id")
-  update(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
-    return this.svc.saveSource(auth, id, body);
+  update(@Auth() auth: AuthContext, @Param("id") id: string, @Headers("if-match") ifMatch: string | undefined, @Body() body: unknown) {
+    const m = ifMatch ? /^"?(\d+)"?$/.exec(ifMatch.trim()) : null;
+    return this.svc.saveSource(auth, id, m ? Number(m[1]) : null, body);
   }
 
   @Post("sources/:id/archive")
@@ -39,25 +30,48 @@ export class InboundAdminController {
     return this.svc.archive(auth, id, body);
   }
 
-  @Get("events")
-  events(@Auth() auth: AuthContext) {
-    return this.svc.events(auth);
+  @Post("sources/:id/keys")
+  addKey(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    res.setHeader("Cache-Control", "no-store");
+    return this.svc.addKey(auth, id, body);
+  }
+
+  @Post("keys/:keyId/revoke")
+  revoke(@Auth() auth: AuthContext, @Param("keyId") keyId: string, @Body() body: unknown) {
+    return this.svc.revokeKey(auth, keyId, body);
+  }
+
+  @Get("sources/:id/requests")
+  requests(@Auth() auth: AuthContext, @Param("id") id: string) {
+    return this.svc.requests(auth, id);
+  }
+
+  @Post("requests/:id/retry")
+  retry(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
+    return this.svc.retry(auth, id, body);
+  }
+
+  @Post("sources/:id/preview")
+  @HttpCode(200)
+  preview(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
+    return this.svc.preview(auth, id, body);
   }
 }
 
 /**
- * The public receive. Public on purpose (the caller is another system, with no session); it is safe because it answers 404 while the switch is off, checks an
- * HMAC signature, a 5 minute timestamp window and a delivery id before it does anything, is rate limited per source and address, and can only create an in-app notice.
+ * The receiver. Public on purpose: a machine has no session. Authentication is the per-key HMAC signature checked in the service; the route changes nothing
+ * for a caller that is not signed correctly.
  */
-@Controller("integrations/inbound")
+@Controller("inbound")
 export class InboundReceiveController {
   constructor(private readonly svc: InboundService) {}
 
   @Public()
-  @Post(":key")
-  @HttpCode(202)
-  async receive(@Param("key") key: string, @Req() req: Request & { rawBody?: Buffer }, @Body() body: unknown) {
-    const status = await this.svc.receive(key, req.ip ?? "unknown", req.headers, req.rawBody, body);
-    return { status };
+  @Post(":code")
+  async receive(@Param("code") code: string, @Req() req: Request & { rawBody?: Buffer }, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.receive(code, req.ip ?? null, req.headers, req.rawBody);
+    res.status(r.http);
+    res.setHeader("Cache-Control", "no-store");
+    return r.body;
   }
 }

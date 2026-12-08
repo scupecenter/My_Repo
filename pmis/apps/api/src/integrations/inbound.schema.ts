@@ -1,26 +1,28 @@
 import { z } from "zod";
 
 const reason = z.string().trim().min(3).max(1000);
+const fieldKey = z.string().trim().regex(/^[A-Za-z0-9_]{1,40}(\.[A-Za-z0-9_]{1,40}){0,3}$/);
 
-/** PUT /settings/integrations/inbound/enabled (FT-06). */
-export const inboundEnabledPutSchema = z.object({ reason, enabled: z.boolean() }).strict();
-
-/** POST and PUT of a source. The secret is made by the server and shown once (on create, and on an update with rotate_secret). */
+/** POST and PUT of an inbound source (migration 4084). The code cannot change. A new source starts switched off and in dry run. */
 export const inboundSourceSchema = z
   .object({
     reason,
+    code: z.string().trim().regex(/^[a-z][a-z0-9_-]{2,39}$/),
     label: z.string().trim().min(1).max(120),
-    recipients: z.array(z.string().uuid()).min(1).max(20),
-    link_path: z.string().trim().max(200).regex(/^\/[A-Za-z0-9/_.-]*$/, "A path inside the app, starting with /.").nullish(),
-    active: z.boolean().default(true),
-    rotate_secret: z.boolean().default(false),
+    register_key: z.string().trim().min(1).max(80),
+    record_type: z.string().trim().min(1).max(80).nullable().default(null),
+    site_id: z.string().uuid().nullable().default(null),
+    field_map: z.array(z.object({ from: fieldKey, to: z.string().trim().regex(/^[a-z][a-z0-9_]{0,40}$/) }).strict()).max(40).default([]),
+    enabled: z.boolean().default(false),
+    dry_run: z.boolean().default(true),
+    daily_cap: z.number().int().min(1).max(5000).default(200),
+    rate_per_min: z.number().int().min(1).max(600).default(60),
+    ip_allowlist: z.array(z.string().trim().min(3).max(64)).max(50).default([]),
   })
   .strict();
 
 export const inboundArchiveSchema = z.object({ reason, archived: z.boolean().default(true) }).strict();
-
-/** The body of an inbound call: a title and an optional message. Nothing else is read. */
-export const inboundCallSchema = z.object({ title: z.string().trim().min(1).max(200), message: z.string().trim().max(1000).optional() }).passthrough();
-
-export const INBOUND_WINDOW_S = 300;
-export const INBOUND_PER_MINUTE = 60;
+export const inboundKeySchema = z.object({ reason, expires_at: z.string().datetime().nullable().default(null) }).strict();
+export const inboundRevokeSchema = z.object({ reason }).strict();
+export const inboundRetrySchema = z.object({ reason }).strict();
+export const inboundPreviewSchema = z.object({ body: z.record(z.string(), z.unknown()) }).strict();

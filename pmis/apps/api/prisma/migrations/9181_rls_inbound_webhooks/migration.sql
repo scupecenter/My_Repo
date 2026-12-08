@@ -1,4 +1,4 @@
--- 9181_rls_inbound_webhooks (V2-8 / #3318): row-level security on tables that were closed by grants only.
+-- 9181_rls_inbound_webhooks (V2-8): row-level security on tables that were closed by grants only.
 --
 -- WHY. These tables are written and read only through SECURITY DEFINER doors (owners pmis_definer, pmis_identity_owner
 -- and pmis_reset_owner, all BYPASSRLS). They were kept out of check-rls by the allowlist and relied on one REVOKE.
@@ -13,7 +13,7 @@
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['inbound_sources', 'inbound_events'] LOOP
+  FOREACH t IN ARRAY ARRAY['inbound_sources', 'inbound_keys', 'inbound_requests'] LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('REVOKE ALL ON public.%I FROM pmis_app', t);
   END LOOP;

@@ -3,10 +3,10 @@ import type { Client as PgClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startApp, superDb } from "./helpers";
 
-/** V2-8 / #3318 (migration 9181): the tables below are closed to pmis_app by grants AND by row-level security. */
+/** V2-8 (migration 9181): the tables below are closed to pmis_app by grants AND by row-level security. */
 let app: NestExpressApplication;
 let db: PgClient;
-const TABLES = ["inbound_sources", "inbound_events"];
+const TABLES = ["inbound_sources", "inbound_keys", "inbound_requests"];
 
 beforeAll(async () => {
   app = await startApp();
@@ -17,7 +17,7 @@ afterAll(async () => {
   await app.close();
 });
 
-describe("closed tables (V2-8 / #3318)", () => {
+describe("closed tables (V2-8)", () => {
   it("pmis_app holds no privilege on any of them", async () => {
     const present = (await db.query(`SELECT t FROM unnest($1::text[]) t WHERE to_regclass('public.' || t) IS NOT NULL`, [TABLES])).rows.map((r) => r.t as string);
     expect(present.length).toBeGreaterThan(0);
