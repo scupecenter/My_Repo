@@ -6,6 +6,7 @@ import { isIP } from 'node:net';
 import type { Request, Response } from 'express';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
+import { applyContext, jobContext } from '../logs/context';
 import type { AuthMethod, SessionRow, UserRow, UserStatus } from './auth.types';
 
 export const COOKIE_NAME = 'sham_session';
@@ -75,10 +76,18 @@ export class SessionService {
     return { token, csrf, id: rows[0]!.id };
   }
 
+  /** 9469: ui_effective_brand reads before any person is signed in; it checks the signed 'session' job context, so every session lookup opens it. */
+  private asSession<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+    return this.db.client.$transaction(async (tx) => {
+      await applyContext(tx, jobContext('session'));
+      return fn(tx);
+    });
+  }
+
   /** Finds the live session behind a cookie token, with its user. Null when unknown, revoked or past a limit. */
   async load(token: string, onExpired?: (sessionId: string) => void): Promise<{ session: SessionRow; user: UserRow } | null> {
     if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
-    const rows = await this.db.client.$queryRaw<LoadedRow[]>(Prisma.sql`
+    const rows = await this.asSession((tx) => tx.$queryRaw<LoadedRow[]>(Prisma.sql`
       SELECT s.id::text AS id, s.auth_method::text AS auth_method, s.csrf_token, s.created_at, s.last_activity_at, s.expires_at,
              s.stepup_at, s.two_factor, now() AS db_now,
              (s.revoked_at IS NULL AND s.expires_at > now() AND s.last_activity_at > now() - make_interval(hours => ops_limit('session.idle_hours'))) AS valid,
@@ -86,7 +95,7 @@ export class SessionService {
              u.id::text AS user_id, u.status::text AS user_status, u.email, u.display_name, u.employee_id, u.phone, u.locale, u.theme,
              u.ui_brand, ui_effective_brand(u.ui_brand) AS brand
       FROM user_sessions s JOIN users u ON u.id = s.user_id
-      WHERE s.token_hash = ${sha256Hex(token)}`);
+      WHERE s.token_hash = ${sha256Hex(token)}`));
     const r = rows[0];
     if (r && !r.valid && !r.revoked && onExpired) onExpired(r.id); // migration 0045: security log session_expired (once per session)
     if (!r || !r.valid) return null;
@@ -104,10 +113,10 @@ export class SessionService {
 
   /** The user row for a request that has no session (a personal API token, migration 0890). */
   async loadUser(userId: string): Promise<UserRow | null> {
-    const rows = await this.db.client.$queryRaw<{ user_id: string; user_status: UserRow['status']; email: string; display_name: string; employee_id: string | null; phone: string | null;
+    const rows = await this.asSession((tx) => tx.$queryRaw<{ user_id: string; user_status: UserRow['status']; email: string; display_name: string; employee_id: string | null; phone: string | null;
       locale: string; theme: string; ui_brand: string | null; brand: string }[]>(Prisma.sql`
       SELECT u.id::text AS user_id, u.status::text AS user_status, u.email, u.display_name, u.employee_id, u.phone, u.locale, u.theme, u.ui_brand, ui_effective_brand(u.ui_brand) AS brand
-      FROM users u WHERE u.id = ${userId}::uuid AND u.deleted_at IS NULL`);
+      FROM users u WHERE u.id = ${userId}::uuid AND u.deleted_at IS NULL`));
     const r = rows[0];
     if (!r) return null;
     return { id: r.user_id, email: r.email, displayName: r.display_name, employeeId: r.employee_id?.trim() || null, phone: r.phone, status: r.user_status, locale: r.locale, theme: r.theme, uiBrand: r.ui_brand, brand: r.brand };
