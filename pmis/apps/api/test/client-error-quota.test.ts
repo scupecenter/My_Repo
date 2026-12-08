@@ -66,3 +66,30 @@ describe('client error alert log text (9337)', () => {
     }
   });
 });
+
+describe('client error redaction and purge (9337)', () => {
+  it('redacts emails and tokens before storing, and the purge removes only rows past the retention', async () => {
+    const u = await makeUser(db, { status: 'active' });
+    await db.query('BEGIN');
+    try {
+      await beginAs(db, u.id);
+      const secret = 'a'.repeat(40);
+      await db.query(`SELECT client_error_report($1, '/redact', $2)`, [
+        `failed for bob@example.com with Bearer abc.def-123 and token=${secret}`,
+        `at https://x/y?token=${secret} eyJhbGciOi.eyJzdWIiOi.sig123`,
+      ]);
+      const r = await db.query(`SELECT message, stack FROM client_error_reports WHERE route = '/redact' ORDER BY at DESC LIMIT 1`);
+      expect(r.rows[0].message).not.toMatch(/bob@example\.com|abc\.def-123|a{32}/);
+      expect(r.rows[0].message).toContain('[email]');
+      expect(r.rows[0].stack).not.toMatch(/a{32}|eyJhbGciOi/);
+      await db.query(`UPDATE client_error_reports SET at = now() - interval '2 years' WHERE route = '/redact'`);
+      await db.query(`INSERT INTO client_error_reports (user_id, fingerprint, message, route, stack) VALUES ($1, 'keep', 'recent', '/keep', '')`, [u.id]);
+      const p = await db.query(`SELECT client_error_purge() AS n`);
+      expect(Number(p.rows[0].n)).toBeGreaterThanOrEqual(1);
+      const left = await db.query(`SELECT route FROM client_error_reports WHERE route IN ('/redact', '/keep')`);
+      expect(left.rows.map((x: { route: string }) => x.route)).toEqual(['/keep']);
+    } finally {
+      await db.query('ROLLBACK');
+    }
+  });
+});
