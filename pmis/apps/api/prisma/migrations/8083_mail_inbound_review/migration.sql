@@ -114,6 +114,9 @@ END $$;
 CREATE OR REPLACE FUNCTION mail_inbound_addresses_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
+  -- Review audit batch 6: the door checks its caller itself (a System Admin with admin.settings), not only the API route.
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  PERFORM public.calc_require_admin('admin.settings', true);
   RETURN jsonb_build_object('items', coalesce((SELECT jsonb_agg(jsonb_build_object(
       'id', a.id, 'register_key', a.register_key, 'local_part', a.local_part, 'title_column', a.title_column, 'body_column', a.body_column,
       'site_id', a.site_id, 'allowed_senders', a.allowed_senders, 'enabled', a.enabled, 'require_auth', a.require_auth, 'review_drafts', a.review_drafts, 'owner_id', a.owner_id,
@@ -137,6 +140,9 @@ END $$;
 CREATE OR REPLACE FUNCTION mail_inbound_messages_json(p_address_id uuid, p_limit int) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
+  -- Review audit batch 6: the door checks its caller itself (a System Admin with admin.settings), not only the API route.
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  PERFORM public.calc_require_admin('admin.settings', true);
   RETURN jsonb_build_object('items', coalesce((SELECT jsonb_agg(jsonb_build_object(
       'id', m.id, 'message_id', m.message_id, 'from_address', m.from_address, 'subject', m.subject, 'status', m.status,
       'spf', m.spf, 'dkim', m.dkim, 'record_id', m.record_id, 'record_key', m.record_key, 'error', m.error, 'created_at', m.created_at,
@@ -149,7 +155,8 @@ END $$;
 CREATE OR REPLACE FUNCTION mail_inbound_set_auth(p_id uuid, p_spf text, p_dkim text) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
-  -- grant-gate: reached only after the token-checked mail_inbound_lookup flow of the public receive door (no signed-in caller exists there); the body below limits it to its own pending row, and ids are unguessable uuids.
+  -- Review audit batch 6: a pre-auth door of the public receive flow. It opens only inside the signed mail_inbound job context (app_begin; pmis_app cannot forge it), which the API starts after the token check.
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'mail_inbound' THEN RAISE EXCEPTION 'mail inbound context required' USING ERRCODE = 'insufficient_privilege'; END IF;
   UPDATE public.mail_inbound_messages SET spf = left(lower(btrim(p_spf)), 20), dkim = left(lower(btrim(p_dkim)), 20) WHERE id = p_id AND status = 'received';
   IF NOT FOUND THEN RAISE EXCEPTION 'mail inbound message is not pending' USING ERRCODE = 'check_violation'; END IF;
 END $$;
@@ -159,7 +166,8 @@ CREATE OR REPLACE FUNCTION mail_inbound_draft_add(p_message_id uuid, p_body text
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE did uuid; aid uuid;
 BEGIN
-  -- grant-gate: reached only after the token-checked mail_inbound_lookup flow of the public receive door (no signed-in caller exists there); the body below limits it to its own pending row, and ids are unguessable uuids.
+  -- Review audit batch 6: a pre-auth door of the public receive flow. It opens only inside the signed mail_inbound job context (app_begin; pmis_app cannot forge it), which the API starts after the token check.
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'mail_inbound' THEN RAISE EXCEPTION 'mail inbound context required' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT address_id INTO aid FROM public.mail_inbound_messages WHERE id = p_message_id AND status = 'received';
   IF aid IS NULL THEN RAISE EXCEPTION 'unknown inbound mail' USING ERRCODE = 'check_violation'; END IF;
   INSERT INTO public.mail_inbound_drafts (message_row_id, address_id, body) VALUES (p_message_id, aid, left(coalesce(p_body, ''), 20000)) RETURNING id INTO did;
