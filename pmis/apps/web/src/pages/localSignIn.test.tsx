@@ -234,6 +234,9 @@ describe('reset password', () => {
 describe('hybrid mode list', () => {
   it('passes exactly the agreed method + path patterns through, and nothing without the switch', () => {
     expect(REAL_API_AUTH_USERS.map(([m, p]) => `${m.toUpperCase()} ${p}`)).toEqual([
+      // FT-09: the document pages API
+      'GET /docs', 'POST /docs', 'GET /docs/:id', 'PUT /docs/:id', 'POST /docs/:id/comments', 'PUT /docs/:id/comments/:commentId/resolved', 'POST /docs/:id/text-to-task', 'POST /docs/:id/share', 'POST /docs/:id/presence', 'GET /docs/:id/pdf',
+
       // GAP2-06..09 (migration 9120): advanced operations
       'GET /settings/advanced-ops', 'PUT /settings/advanced-ops', 'POST /approval-quorum/policies', 'POST /approval-quorum/evaluate', 'POST /approval-quorum/votes', 'POST /vendor-sla/rules', 'POST /vendor-sla/assess', 'POST /vendor-sla/scorecards/generate', 'GET /vendor-sla/scorecards', 'POST /document-review/compare', 'POST /document-review/stamps', 'GET /document-review/files/:file_id/stamps', 'POST /incident-investigations', 'POST /incident-investigations/capa', 'POST /incident-investigations/close', 'GET /incident-investigations/indicators',
 
