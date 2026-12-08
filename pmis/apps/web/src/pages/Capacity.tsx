@@ -7,6 +7,9 @@ import { useRegions } from '@/api/sites';
 import type { CapacityCell } from '@/api/types';
 import { PageHeader, Toolbar } from '@/components/PageHeader';
 import { EmptyState, ErrorState, LoadingSkeleton, NoPermission } from '@/components/States';
+import { LayoutPanel } from '@/components/LayoutPanel';
+import { loadPref, savePref } from '@/lib/localPref';
+import { DENSITIES, type Density } from '@/lib/tablePrefs';
 
 const TONE: Record<CapacityCell['status'], string> = { none: 'bg-card2 text-mute', ok: 'bg-openBg text-openInk', tight: 'bg-waitBg text-waitInk', over: 'bg-lateBg text-lateInk' };
 
@@ -23,6 +26,13 @@ export function Capacity() {
   const regions = useRegions();
   const q = useCapacityPlan(region);
   const lang = i18n.language;
+  // the reader's own density of the grid, kept in this browser like every other view preference (the Layout panel of this screen)
+  const [density, setDensityState] = useState<Density>(() => {
+    const v = loadPref<{ density?: unknown }>('capacity.prefs', {}).density;
+    return (DENSITIES as readonly unknown[]).includes(v) ? (v as Density) : 'normal';
+  });
+  const setDensity = (d: Density) => { setDensityState(d); savePref('capacity.prefs', { density: d }); };
+  const pad = density === 'compact' ? 'p-0.5' : density === 'comfortable' ? 'p-2' : 'p-1';
   const body = () => {
     if (q.isLoading) return <LoadingSkeleton testid="capacity-loading" />;
     if (q.error instanceof ApiError && q.error.status === 403) return <NoPermission testid="capacity-forbidden" />;
@@ -39,13 +49,13 @@ export function Capacity() {
           <section key={r.region_id} className="card overflow-x-auto p-3" data-testid={`capacity-region-${r.region_id}`}>
             <h2 className="mb-2 font-bold">{(lang === 'ar' && r.name_ar) || r.name_en} <span className="text-xs font-normal text-mute">{t('capacity.crews', { n: r.crews })}</span></h2>
             <table className="w-full text-sm">
-              <thead><tr><th scope="col" className="p-1 text-start">{t('capacity.skill')}</th>{p.weeks.map((w) => <th key={w} scope="col" className="p-1 text-center text-xs font-semibold text-mute">{weekLabel(w, lang)}</th>)}</tr></thead>
+              <thead><tr><th scope="col" className={`${pad} text-start`}>{t('capacity.skill')}</th>{p.weeks.map((w) => <th key={w} scope="col" className={`${pad} text-center text-xs font-semibold text-mute`}>{weekLabel(w, lang)}</th>)}</tr></thead>
               <tbody>
                 {r.skills.map((s) => (
                   <tr key={s.skill} data-testid={`capacity-row-${r.region_id}-${s.skill}`}>
-                    <th scope="row" className="p-1 text-start font-semibold">{(lang === 'ar' && s.name_ar) || s.name_en}</th>
+                    <th scope="row" className={`${pad} text-start font-semibold`}>{(lang === 'ar' && s.name_ar) || s.name_en}</th>
                     {s.cells.map((c, i) => (
-                      <td key={i} className="p-1 text-center">
+                      <td key={i} className={`${pad} text-center`}>
                         <span className={`chip w-full justify-center ${TONE[c.status]}`} data-testid={`capacity-cell-${r.region_id}-${s.skill}-${i}`} data-status={c.status}
                           title={t('capacity.cell_tip', { demand: c.demand_days, capacity: c.capacity_days })}>
                           {c.status === 'none' ? '-' : c.load_pct === null ? t('capacity.no_crew') : `${c.load_pct}%`}
@@ -56,8 +66,8 @@ export function Capacity() {
                 ))}
                 {r.unestimated.some((n) => n > 0) && (
                   <tr data-testid={`capacity-unest-${r.region_id}`}>
-                    <th scope="row" className="p-1 text-start text-xs font-semibold text-mute" title={t('capacity.unest_tip')}>{t('capacity.unest')}</th>
-                    {r.unestimated.map((n, i) => <td key={i} className="p-1 text-center text-xs text-mute">{n || ''}</td>)}
+                    <th scope="row" className={`${pad} text-start text-xs font-semibold text-mute`} title={t('capacity.unest_tip')}>{t('capacity.unest')}</th>
+                    {r.unestimated.map((n, i) => <td key={i} className={`${pad} text-center text-xs text-mute`}>{n || ''}</td>)}
                   </tr>
                 )}
               </tbody>
@@ -68,14 +78,17 @@ export function Capacity() {
     );
   };
   return (
-    <div className="space-y-4" data-testid="page-capacity">
+    <div className="space-y-4" data-testid="page-capacity" data-cap-density={density}>
       <PageHeader title={t('capacity.title')} subtitle={t('capacity.subtitle')} settings="capacity" />
       <Toolbar filters={
         <select className="input w-auto" aria-label={t('sites.all_regions')} data-testid="capacity-region" value={region} onChange={(e) => setRegion(e.target.value)}>
           <option value="">{t('sites.all_regions')}</option>
           {(regions.data ?? []).map((r) => <option key={r.id} value={r.id}>{(lang === 'ar' && r.name_ar) || r.name_en}</option>)}
         </select>
-      } tools={<Link className="btn" to="/admin/settings/screens/capacity" data-testid="capacity-edit">{t('capacity.edit')}</Link>} />
+      } tools={<>
+        <LayoutPanel testid="capacity-layout" display={{ density: { value: density, options: DENSITIES, onChange: (v) => setDensity(v as Density) }, onReset: () => setDensity('normal') }} />
+        <Link className="btn" to="/admin/settings/screens/capacity" data-testid="capacity-edit">{t('capacity.edit')}</Link>
+      </>} />
       {body()}
     </div>
   );
