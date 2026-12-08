@@ -86,7 +86,7 @@ export class DocumentTextService implements OnApplicationBootstrap, OnModuleDest
    * batch. Runs at the tail of indexBatch, off the request path.
    */
   async ocrBatch(limit?: number): Promise<{ done: number; failed: number }> {
-    // the switch and the options (migration 1471: languages, pages per file, largest file, files per run; the defaults are the values used before)
+    // the switch and the options (migration 9435: languages, pages per file, largest file, files per run; the defaults are the values used before)
     const cfgRows = await this.db.client.$queryRaw<{ c: OcrConfigJson }[]>`SELECT document_ocr_config() AS c`;
     const cfg = cfgRows[0]?.c;
     if (!cfg?.enabled) return { done: 0, failed: 0 };
@@ -153,7 +153,7 @@ export class DocumentTextService implements OnApplicationBootstrap, OnModuleDest
   }
 
   /**
-   * The OCR options (migration 1471): languages, pages per file, largest file, files per run. A System Admin saves them with a reason and the options
+   * The OCR options (migration 9435): languages, pages per file, largest file, files per run. A System Admin saves them with a reason and the options
    * version (If-Match); the SQL door checks the right, validates and audits. The switch itself stays with setOcrEnabled.
    */
   async setOcrOptions(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<unknown> {

@@ -141,7 +141,7 @@ describe('the OCR switch and the background pass (0.15.892)', () => {
   });
 });
 
-describe('the OCR options (migration 1471, contract 0.15.1471)', () => {
+describe('the OCR options (migration 9435, contract 0.15.1471)', () => {
   it('kind detection reads pdf and raster images by type or name, and never svg, gif or webp', () => {
     expect(ocrKindOf('a.pdf', 'application/octet-stream')).toBe('pdf');
     expect(ocrKindOf('a.bin', 'application/pdf')).toBe('pdf');
