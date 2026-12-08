@@ -150,6 +150,8 @@ describe('data intake review queue', () => {
     expect((await admin.api.call('get', '/import-intake/duplicates?kind=nonsense')).status).toBe(422);
     const viewer = await actor(app, db, { grants: G('templates', 'view'), regions: null, modules: null });
     expect((await viewer.api.call('get', '/import-intake/duplicates')).status).toBe(403);
+    const scoped = await actor(app, db, { grants: G('templates', 'edit'), regions: [3], modules: null });
+    expect((await scoped.api.call('get', '/import-intake/duplicates')).status).toBe(403);
   });
 
   it('keeps the rules of the file inbox in a setting that only the System Admin changes, with a reason', async () => {

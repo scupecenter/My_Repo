@@ -8,7 +8,7 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, p
 DECLARE lim int := least(greatest(coalesce(p_limit, 100), 1), 500); cfg jsonb := public.imports_match_cfg(); minsim numeric := greatest(0.4, (cfg ->> 'review')::numeric / 90.0);
   out jsonb;
 BEGIN
-  IF public.app_actor() IS NULL OR NOT public.app_can('templates', 'edit') THEN
+  IF public.app_actor() IS NULL OR NOT public.app_can('templates', 'edit') OR public.wf_actor_regions('templates', 'edit') IS NOT NULL THEN
     PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'The dedupe suggestions need templates edit for all regions (System Admin or a delegate).'));
   END IF;
   IF p_kind IS NULL OR p_kind NOT IN ('site', 'contractor', 'user') THEN
