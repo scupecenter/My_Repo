@@ -9,26 +9,31 @@ import path from 'node:path';
 // own responses (apps/api/src/common/request-id.ts); these cover the web pages and assets.
 //
 // Two policies, one source of truth:
-// - PROD: the strict policy. The built app has no inline scripts or runtime-injected <style>
-//   elements (no dangerouslySetInnerHTML, no CSS-in-JS; styles go through linked CSS files and
-//   the CSSOM), fonts are self-hosted, map tiles are same-origin by design, and the API is
-//   same-origin (/api/v1, proxied in dev). Deployments with a cross-origin API base must extend
-//   connect-src with that origin.
+// - PROD: byte-equal to the production nginx policy (CSP_POLICY in tools/install/install-ubuntu.sh).
+//   A CSP delivered in a meta tag is enforced IN ADDITION to the header CSP (the intersection
+//   applies), so a stricter meta would break what the server allows: the app uses style
+//   attributes (needs style-src 'unsafe-inline') and blob: video/workers (needs media-src and
+//   worker-src blob:). Deployments with a cross-origin API base must extend connect-src with
+//   that origin. frame-ancestors and report-uri are ignored in a meta policy by spec; they are
+//   kept so the string stays byte-equal to the header's.
 // - DEV: the dev server needs 'unsafe-inline' (script + style) for Vite's own injected preamble
 //   and HMR style injection, and ws:/wss: for the HMR websocket. Nothing else is relaxed.
 // X-Frame-Options DENY and nosniff are identical in both (they match the API's values).
 const PROD_CSP = [
   "default-src 'self'",
   "script-src 'self'",
-  "style-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
   "connect-src 'self'",
-  "frame-src 'self'",
+  "worker-src 'self' blob:",
+  "frame-src 'self' blob:",
+  "media-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
   "frame-ancestors 'none'",
+  "report-uri /api/v1/csp-report",
 ].join('; ');
 const DEV_CSP = [
   "default-src 'self'",
