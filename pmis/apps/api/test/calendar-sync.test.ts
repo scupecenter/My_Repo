@@ -1,5 +1,5 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import type { Client as PgClient } from 'pg';
+import { Client, type Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { API, Api, makeUser, setCookies, startApp, superDb } from './helpers';
@@ -355,9 +355,23 @@ describe('calendar sync admin settings (0.15.4259)', () => {
       await db.query('ROLLBACK');
     }
     await db.query('BEGIN');
+    await db.query("SELECT set_config('app.job_name', 'calendar_sync', true)");
     const internal = await db.query("SELECT calendar_sync_app_get('google') AS j");
     await db.query('ROLLBACK');
     expect(internal.rows[0].j.client_id).toBe('client-1');
+    // a user-less session without the signed calendar_sync job context is refused, also for the application role with a plain setting
+    const appRole = new Client({ connectionString: process.env.DATABASE_URL });
+    await appRole.connect();
+    try {
+      for (const sql of ["SELECT calendar_sync_app_get('google')", 'SELECT calendar_due_connections()']) {
+        await expect(appRole.query(sql)).rejects.toMatchObject({ code: '42501' });
+        await appRole.query("SELECT set_config('app.job_name', 'calendar_sync', false)");
+        await expect(appRole.query(sql)).rejects.toMatchObject({ code: '42501' });
+        await appRole.query("SELECT set_config('app.job_name', '', false)");
+      }
+    } finally {
+      await appRole.end();
+    }
     expect((await admin.api.call('put', '/settings/calendar-sync/apps/other', { client_id: 'c1', client_secret: 'secret-2', reason: 'bad provider' })).status).toBe(422);
   });
 });

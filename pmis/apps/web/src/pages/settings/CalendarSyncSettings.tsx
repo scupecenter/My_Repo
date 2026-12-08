@@ -19,7 +19,7 @@ export function CalendarSyncSettings() {
   const setApp = useSetCalendarSyncApp();
   const [dlg, setDlg] = useState<Dlg | null>(null);
   const [enabled, setEnabled] = useState(false);
-  const [poll, setPoll] = useState(15);
+  const [poll, setPoll] = useState(60);
   const [push, setPush] = useState(true);
   const [pull, setPull] = useState(true);
   const [days, setDays] = useState(60);

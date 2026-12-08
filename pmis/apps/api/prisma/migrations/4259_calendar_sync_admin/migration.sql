@@ -113,12 +113,15 @@ BEGIN
 END $$;
 
 -- The stored client of one provider, for the API only (it holds the key): the secret comes back encrypted. NULL when none is stored.
--- Internal (job) context only: it refuses every signed-in session, an administrator included, so the encrypted secret never reaches a user session.
+-- Internal (job) context only: it refuses every signed-in session, an administrator included, so the encrypted secret never reaches a user session, and it needs the
+-- signed job context of the sync worker (app_ctx_get('job_name') = 'calendar_sync', set by app_begin, as 9365 does for calendar_enabled_connections): a user-less
+-- session of the application role without that context is refused too.
 CREATE OR REPLACE FUNCTION calendar_sync_app_get(p_provider text) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE r public.calendar_sync_apps;
 BEGIN
   IF public.app_actor() IS NOT NULL THEN RAISE EXCEPTION 'job only' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'calendar_sync' THEN RAISE EXCEPTION 'calendar sync job context required' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT * INTO r FROM public.calendar_sync_apps WHERE provider = p_provider;
   IF NOT FOUND THEN RETURN NULL; END IF;
   RETURN jsonb_build_object('client_id', r.client_id, 'client_secret_enc', r.client_secret_enc);
@@ -130,6 +133,7 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, p
 DECLARE c jsonb := public.calendar_sync_cfg();
 BEGIN
   IF public.app_actor() IS NOT NULL THEN RAISE EXCEPTION 'job only' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'calendar_sync' THEN RAISE EXCEPTION 'calendar sync job context required' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF (c ->> 'enabled') <> 'true' OR public.security_lock_active('disable_export') THEN RETURN '[]'::jsonb; END IF;
   RETURN coalesce((SELECT jsonb_agg(jsonb_build_object('id', k.id, 'user_id', k.user_id) ORDER BY k.created_at)
                    FROM public.calendar_connections k
