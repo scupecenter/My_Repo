@@ -187,3 +187,4 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON gate_passed_events FROM sham_app, pmi
 REVOKE ALL ON marketplace_releases, marketplace_requests FROM sham_app, pmis_app;  -- 9401/9402: only through the marketplace doors
 REVOKE ALL ON goals, goal_key_results, goal_links, record_pages FROM sham_app, pmis_app;  -- 4245: goals, their key results and links, and record pages only through the goal_* / record_page definer functions (owner pmis_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON warehouse_count_sheets, warehouse_count_lines FROM sham_app, pmis_app;  -- 3520: count sheets and their lines are written only through warehouse_count_open/add_item/enter/close/cancel
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON warehouse_item_bins, warehouse_locations FROM sham_app, pmis_app;  -- 1491/3490: bins and locations are written only through their warehouse doors; the app role only reads them
