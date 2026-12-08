@@ -7,6 +7,8 @@ import { CompanyScoreRanking } from './CompanyScoreRanking';
 import { TeamScopeMatch } from './settings/TeamScopeMatch';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
 import { StandardTable, type StdCol } from '@/components/StandardTable';
+||||||| 2b6c4c2659
+import { ContractorWatch } from '../components/ContractorWatch';
 
 type Mm = NonNullable<ReturnType<typeof useTeamScopeMismatch>['data']>['items'][number];
 const forbidden = (e: unknown) => e instanceof ApiError && e.status === 403;
@@ -40,6 +42,7 @@ export function ContractorsReports({ section }: { section?: CompanySection } = {
     <div className="space-y-4" data-testid="page-contractors-reports">
       {!section && <div className="flex flex-wrap items-center gap-2"><h1 className="text-2xl font-bold">{t('contractorReports.title')}</h1><span className="ms-auto"><ScreenSettingsLink screen="contractor_reports" /></span></div>}
 
+      {show('ranking') && <ContractorWatch />}
       {show('ranking') && <CompanyScoreRanking />}
 
       {show('ranking') && <ContractorPerformance />}
