@@ -5,6 +5,7 @@ import type { NotificationsModule, LoginPageInput, CapacityPlan, CapacityPlanSet
   TaskDefinition, TeamScopeMatch, TeamScopeMatchInput, TransitionResultT, User, UserDetail, WeekendDaysResult, WeightSet, WeightSetCode, WeightSetInput, WeightSetPreview, WeightSetPublishResult, WorkflowVersion, WorkflowVersionSummary,
   AccessExplanation, AccessReview, ViewLogSettings, ViewLog,
   BaselineVersionSummary, BaselineVersion, BaselineEntry,
+  EmailInSettings, EmailInDrafts,
 } from './types';
 
 import type { DuplicateRowsSettings, SecurityPagesAccess, SecurityRoleAccess, SigninBlock, SigninBlockPublic } from './types';
@@ -813,6 +814,24 @@ export const useRevokeApiToken = () => {
     mutationFn: ({ id, reason }) => api.post(`/me/api-tokens/${id}/revoke`, { body: { reason } }), onSettled: () => refresh(qc, 'api-tokens'),
   });
 };
+/** 0.15.901 (N-064; migration 0901): inbound mail staged as review drafts (setting mail.email_in). */
+export const useEmailInSettings = () => useQuery({ queryKey: ['email-in-settings'], queryFn: () => api.get<EmailInSettings>('/settings/email-in-settings') });
+export const useSetEmailInSettings = () => {
+  const qc = useQueryClient();
+  return useMutation<EmailInSettings, ApiError, { version: number; enabled: boolean; token: string | null; allowlist: string[]; require_auth_results: boolean; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/email-in-settings', { version, body }), onSettled: () => refresh(qc, 'email-in-settings'),
+  });
+};
+export const useEmailInDrafts = (status: string | null) => useQuery({
+  queryKey: ['email-in-drafts', status],
+  queryFn: () => api.get<EmailInDrafts>('/settings/email-in-drafts', { query: { status: status ?? undefined } }),
+});
+export const useReviewEmailInDraft = () => {
+  const qc = useQueryClient();
+  return useMutation<{ id: string; status: string }, ApiError, { id: string; action: 'converted' | 'discarded'; note: string; record_id?: string | null }>({
+    mutationFn: ({ id, ...body }) => api.post(`/settings/email-in-drafts/${id}/review`, { body }), onSettled: () => refresh(qc, 'email-in-drafts'),
+  });
+};
 
 /** The BI feed (migration 1701, spec docs/spec/bi-feed.md): the switch, the owner accounts and the row cap; System Admin only, a reason and a fresh step-up to change. */
 export interface BiFeedOwner { id: string; display_name: string; employee_id: string | null }
@@ -870,6 +889,9 @@ export const useApproveBaselineVersion = () => {
   const qc = useQueryClient();
   return useMutation<BaselineVersionSummary, ApiError, { id: string; body: { reason: string } }>({
     mutationFn: ({ id, body }) => api.post(`/settings/baseline/versions/${id}/approve`, { body }), onSettled: () => refresh(qc, 'baseline'),
+  });
+};
+
 /** 0.15.3822 (migration 3822): the warehouse lots option (setting warehouse.lots), off by default. Read by everyone, changed by a System Admin only. */
 export const useWarehouseLots = () => useQuery({ queryKey: ['warehouse-lots'], queryFn: () => api.get<WarehouseLots>('/settings/warehouse-lots') });
 export const useSetWarehouseLots = () => {
@@ -882,6 +904,7 @@ export const useSetWarehouseLots = () => {
 /** 0.15.3150 (ENG-28): the switch of the shared calendar engine. The ETag of the read is the If-Match of the write. */
 export const useCalendarEngine = () => useQuery({ queryKey: ['calendar-engine'], queryFn: () => api.get<CalendarEngine>('/settings/calendar/engine') });
 export const useSetCalendarEngine = () => {
+  const qc = useQueryClient();
   return useMutation<CalendarEngine, ApiError, { version: number; enabled: boolean; reason: string }>({
     mutationFn: ({ version, ...body }) => api.put('/settings/calendar/engine', { version, body }),
     onSettled: () => refresh(qc, 'calendar-engine'),
