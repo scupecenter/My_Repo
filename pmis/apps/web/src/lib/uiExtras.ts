@@ -11,7 +11,7 @@ export type UiExtra = (typeof UI_EXTRAS)[number];
 const subs = new Set<() => void>();
 const notify = () => subs.forEach((f) => f());
 const subscribe = (cb: () => void) => { subs.add(cb); window.addEventListener('storage', cb); return () => { subs.delete(cb); window.removeEventListener('storage', cb); }; };
-const key = (k: UiExtra) => `pmis.extra.${k}`;
+const key = (k: UiExtra) => `sham.extra.${k}`;
 
 /**
  * The admin default (setting ui.comfort_defaults, migration 0876): Settings > Screens > Interface. A System Admin sets it for everyone. It is read once the person is signed in
