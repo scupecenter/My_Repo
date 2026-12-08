@@ -13,6 +13,7 @@ CREATE OR REPLACE FUNCTION org_time_zone() RETURNS text
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE z text;
 BEGIN
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: a signed-in person or a signed job
   SELECT value #>> '{}' INTO z FROM public.settings WHERE key = 'calc.timezone';
   IF z IS NOT NULL AND EXISTS (SELECT 1 FROM pg_catalog.pg_timezone_names WHERE name = z) THEN RETURN z; END IF;
   RETURN 'Africa/Tripoli';
@@ -23,6 +24,7 @@ CREATE OR REPLACE FUNCTION org_time_zone_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE s record;
 BEGIN
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: a signed-in person or a signed job
   SELECT updated_at, updated_by INTO s FROM public.settings WHERE key = 'calc.timezone';
   RETURN jsonb_build_object(
     'time_zone', public.org_time_zone(),
