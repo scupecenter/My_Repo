@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { components } from '@/api/schema';
-import { buildGantt, linkModel, pos, rowDay, whatIf } from '@/lib/gantt';
-import { computeCpm, type CpmDep } from '@/lib/cpm';
+import { buildGantt, CPM_DEFAULTS, type CpmSettings, linkModel, pos, rowDay, stageFloats, whatIf } from '@/lib/gantt';
 import { useProposeMilestoneDate, useProposeStageLink, useSiteStageLinks } from '@/api/sites';
 import { downloadGantt, ganttSvg, ZOOMS, zoomWidth, type GanttZoom } from '@/lib/ganttExport';
 import { loadPref, savePref } from '@/lib/localPref';
@@ -13,11 +12,12 @@ type SiteDetail = components['schemas']['SiteDetail'];
 const BARS_KEY = 'pmis.site.gantt.bars';
 
 /** Read-only timeline of the stages: baseline (hollow), planned (outline) and actual (filled) dates, the dependency between each stage and the one it waits for, and a line for today. A date moves only through a Change Control proposal that is approved. */
-export function SiteGantt({ site, today }: { site: SiteDetail; today?: string }) {
+export function SiteGantt({ site, today, cpm }: { site: SiteDetail; today?: string; cpm?: Partial<CpmSettings> }) {
   const { t, i18n } = useTranslation();
   // per-viewer choice, remembered: bars with the duration of each stage (default) or the dates only
   const [bars, setBars] = useState<boolean>(() => loadPref<boolean>(BARS_KEY, true));
   const [view, setView] = useState<'timeline' | 'network'>('timeline'); // C-092: the layout choice of the card
+  const cpmCfg = { ...CPM_DEFAULTS, ...cpm };
   const m = buildGantt(site.pipeline, today ?? new Date().toISOString().slice(0, 10));
   const [wiCode, setWiCode] = useState('');
   const [wiDays, setWiDays] = useState(0);
@@ -72,24 +72,10 @@ export function SiteGantt({ site, today }: { site: SiteDetail; today?: string })
   const conflicts = m.deps.filter((d) => d.conflict).length;
   const depOf = (code: string) => m.deps.find((d) => d.to === code);
   const crit = m.critical;
+  const fl = stageFloats(m, cpmCfg, linksQ.data);
+  const nearCount = fl ? Object.values(fl).filter((f) => f.state === 'near').length : 0;
+  const lateCount = fl ? Object.values(fl).filter((f) => f.totalFloat < 0).length : 0;
   const isCrit = (code: string) => crit.codes.includes(code);
-  // CPM float (migration 8107): each dated stage is a finish point (zero duration, not before its
-  // date); stages wait for the one before (FS) and drawn links add their stored type and lag.
-  // Total float is then the days a stage may slip before it pushes its successor or the finish.
-  // Display only: nothing is saved and no date changes.
-  const datedRows = m.rows.filter((r) => rowDay(r) !== null);
-  const origin = datedRows.length ? Math.min(...datedRows.map((r) => rowDay(r)!)) : 0;
-  const cpmDeps: CpmDep[] = datedRows.slice(1).map((r, i) => ({ from: datedRows[i]!.code, to: r.code, type: 'FS' as const, lagDays: 0 }));
-  for (const l of linksQ.data ?? []) {
-    if (datedRows.some((r) => r.code === l.from_code) && datedRows.some((r) => r.code === l.to_code)) {
-      cpmDeps.push({ from: l.from_code, to: l.to_code, type: l.dep_type ?? 'FS', lagDays: l.lag_days ?? 0 });
-    }
-  }
-  const cpm = computeCpm(
-    datedRows.map((r) => ({ code: r.code, durationDays: 0, notBefore: rowDay(r)! - origin, baselineFinish: r.baseline === null ? null : r.baseline - origin })),
-    cpmDeps,
-  );
-  const floatOf = (code: string) => (cpm.cycle ? undefined : cpm.rows.find((x) => x.code === code));
   const width = zoomWidth(sm, zoom);
   const iso = (d: number) => new Date(d * 86_400_000).toISOString().slice(0, 10);
   const driverRow = crit.driver ? m.rows.find((r) => r.code === crit.driver) : null;
@@ -119,6 +105,15 @@ export function SiteGantt({ site, today }: { site: SiteDetail; today?: string })
           {driverRow && <> {t('gantt.critical_driver', { name: nm(driverRow.node), days: crit.added[driverRow.code] })}</>}
         </p>
       )}
+
+      {fl && cpmCfg.show_float && (
+        <p className="mb-2 rounded border border-line bg-card2 px-2 py-1 text-xs" data-testid="gantt-cpm-summary" title={t('gantt.cpm_tip')}>
+          <span className="font-semibold">{t('gantt.cpm')}</span>{' '}
+          {t('gantt.cpm_summary', { critical: Object.values(fl).filter((f) => f.state === 'critical').length, near: nearCount, days: cpmCfg.near_days })}
+          {lateCount > 0 && <span className="ms-1 text-late" data-testid="gantt-cpm-negative">{t('gantt.cpm_negative', { count: lateCount })}</span>}
+        </p>
+      )}
+
       <div className="mb-2 flex flex-wrap items-end gap-2 rounded border border-dashed border-line p-2 text-xs" data-testid="gantt-whatif" title={t('gantt.whatif_tip')}>
         <span className="font-semibold">{t('gantt.whatif')}</span>
         <label>{t('gantt.whatif_stage')}
@@ -206,6 +201,9 @@ export function SiteGantt({ site, today }: { site: SiteDetail; today?: string })
                 {linkMode && r.node.kind !== 'gate'
                   ? <button type="button" className={`btn w-40 shrink-0 justify-start truncate px-1 py-0.5 text-start text-sm ${r.code === lkFrom ? 'btn-primary' : r.code === lkTo ? 'btn-accent' : ''}`} aria-pressed={r.code === lkFrom || r.code === lkTo} data-testid={`gantt-link-pick-${r.code}`} title={t('gantt.link_pick_row', { stage: nm(r.node) })} onClick={() => pickStage(r.code)}>{nm(r.node)}</button>
                   : <span className={`w-40 shrink-0 truncate ${isCrit(r.code) ? 'border-s-2 border-late ps-1 font-semibold' : ''}`} title={isCrit(r.code) ? t('gantt.critical_row') : undefined}>{nm(r.node)}</span>}
+                {fl && cpmCfg.show_float && fl[r.code] && (
+                  <span className={`w-16 shrink-0 text-end text-xs ${fl[r.code]!.state === 'critical' ? 'font-semibold text-late' : fl[r.code]!.state === 'near' ? 'text-waitInk' : 'text-mute'}`} data-testid={`gantt-float-${r.code}`} data-float-state={fl[r.code]!.state} data-total-float={fl[r.code]!.totalFloat} data-free-float={fl[r.code]!.freeFloat} title={t('gantt.cpm_float_tip')}>{t('gantt.cpm_float', { days: fl[r.code]!.totalFloat })}</span>
+                )}
                 <span className="relative h-5 flex-1 rounded bg-card2" dir="ltr">
                   {dep && (
                     <span
@@ -240,12 +238,6 @@ export function SiteGantt({ site, today }: { site: SiteDetail; today?: string })
                     <span data-testid={`gantt-ghost-${r.code}`} title={t('gantt.whatif_ghost')} className="absolute top-1/2 z-10 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-dashed border-late bg-card" style={{ left: `${pos(sm, wi.moved[r.code]!)}%` }} />
                   )}
                 </span>
-                {floatOf(r.code) && (
-                  <span data-testid={`gantt-float-${r.code}`} data-total-float={floatOf(r.code)!.totalFloat} data-free-float={floatOf(r.code)!.freeFloat}
-                    title={t('gantt.cpm_free_float', { days: floatOf(r.code)!.freeFloat })} className="shrink-0 text-xs text-mute">
-                    {t('gantt.cpm_total_float', { days: floatOf(r.code)!.totalFloat })}
-                  </span>
-                )}
               </li>
             );
           })}

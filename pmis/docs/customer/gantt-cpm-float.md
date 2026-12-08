@@ -19,11 +19,6 @@ and holidays.
 
 ## Settings
 
-The `planning.cpm` setting governs the analysis (migration 8107):
-`enabled`, `recalculation` (`on_change`, `manual` or `nightly`),
-`calendar` (`working` or `calendar`), `weekendDays`,
-`nearCriticalFloatDays` (float at or below this counts as critical), and
-the `showFloat`, `showBaselineVariance` and `allowWhatIf` display
-switches. Stage links store their dependency type and lag
-(`site_stage_links.dep_type`, `lag_days`); links drawn before this change
+The analysis settings live in `ui.features` (the `cpm` section, already on main). Stage links store their dependency type and lag
+(`site_stage_links.dep_type`, `lag_days`, migration 9476); links drawn before this change
 keep the previous behaviour (FS, lag 0).
