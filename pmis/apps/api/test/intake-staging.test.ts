@@ -131,6 +131,8 @@ describe('data intake review queue', () => {
     try {
       // the shipped default is off
       expect((await q<{ value: { templates_owner: boolean } }>(db, `SELECT value FROM settings WHERE key = 'imports.merge_contractors'`))[0]!.value.templates_owner).toBe(false);
+      // the merge state of a contractor is not writable by the application role, at column level too (auditor note on #3501)
+      expect((await q<{ n: string }>(db, `SELECT count(*)::text AS n FROM unnest(ARRAY['merged_into_party_id', 'merged_at', 'merged_by']) c WHERE has_column_privilege('pmis_app', 'public.external_parties', c, 'UPDATE')`))[0]!.n).toBe('0');
       await setOwner(false);
       const off = await editor.api.call('get', '/settings/contractor-merge/access');
       expect(off.status).toBe(200);
