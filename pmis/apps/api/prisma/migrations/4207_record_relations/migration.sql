@@ -41,10 +41,15 @@ INSERT INTO settings (key, value, description, updated_by, updated_at) VALUES ('
   'Typed relations between register records: the list of types (migration 4207).', NULL, now()) ON CONFLICT (key) DO NOTHING;
 
 CREATE OR REPLACE FUNCTION record_relation_types_json() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT jsonb_build_object('version', coalesce((s.value ->> 'version')::int, 0), 'types', coalesce(s.value -> 'types', '[]'::jsonb),
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_actor() IS NULL AND coalesce(public.app_ctx() ->> 'via', '') <> 'job' THEN
+    RAISE EXCEPTION 'record_relation_types_json: a signed-in actor or a signed job is required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN (SELECT jsonb_build_object('version', coalesce((s.value ->> 'version')::int, 0), 'types', coalesce(s.value -> 'types', '[]'::jsonb),
     'updated_at', s.updated_at, 'updated_by', s.updated_by)
-  FROM (SELECT 1) one LEFT JOIN public.settings s ON s.key = 'registers.relation_types'
+  FROM (SELECT 1) one LEFT JOIN public.settings s ON s.key = 'registers.relation_types');
+END
 $$;
 
 CREATE OR REPLACE FUNCTION admin_save_relation_types(p_config jsonb, p_reason text, p_version integer) RETURNS jsonb
