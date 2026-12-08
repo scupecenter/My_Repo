@@ -86,6 +86,7 @@ BEGIN
 END $$;
 
 -- Lazily expires open requests past their ttl (no background job; runs at the top of each door).
+-- grant-gate: SECURITY DEFINER write with no caller check; definer-only, never granted to the app role (audit batch 2, 1c75c3ed4e).
 CREATE OR REPLACE FUNCTION public.marketplace_requests_expire() RETURNS void
 LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   UPDATE public.marketplace_requests SET status = 'expired', decided_at = now(), row_version = row_version + 1
