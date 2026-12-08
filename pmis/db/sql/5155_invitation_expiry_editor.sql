@@ -29,6 +29,7 @@ CREATE OR REPLACE FUNCTION invitation_expiry_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE r record;
 BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT s.value, s.updated_at, s.updated_by INTO r FROM public.settings s WHERE s.key = 'invitations.expiry_hours';
   RETURN jsonb_build_object(
     'hours', public.inv_hours(),

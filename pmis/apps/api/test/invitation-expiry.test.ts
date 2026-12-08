@@ -82,4 +82,15 @@ describe("invitation link lifetime (contract 0.15.5155)", () => {
       await admin.api.call("put", "/settings/invitation-expiry", { hours: 72, reason: "test reset to the default" }, { "If-Match": now.headers.etag as string });
     }
   });
+
+  it('the invitation_expiry_json door refuses a session with no signed-in actor', async () => {
+    const bare = await superDb();
+    try {
+      for (const call of ['invitation_expiry_json()']) {
+        await expect(bare.query(`SELECT ${call}`), call).rejects.toThrow(/no signed-in actor/);
+      }
+    } finally {
+      await bare.end();
+    }
+  });
 });
