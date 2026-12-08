@@ -477,6 +477,10 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/me/drafts/:key'],
   ['delete', '/me/drafts/:key'],
   ['post', '/registers/quality/records/:id/cancel-snag'],
+  ['get', '/registers/meetings/records/:id/carry-state'],
+  ['post', '/registers/meetings/records/:id/carry-actions'],
+  // Contract 0.14.0 (site creation, migration 0070, Q460; apps/api: sites): POST /sites creates a site draft, /site-drafts/* is its life. The template download, the
+  // upload and the batch review use the paths of 0.7.0 above (no endpoint was added for them).
   ['post', '/sites'],
   ['get', '/site-drafts'],
   ['get', '/site-drafts/:id'],
@@ -545,6 +549,9 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/ops-limits'],
   ['get', '/settings/file-limits'],
   ['put', '/settings/file-limits'],
+  // Contract 0.15.6021 (migration 6021; apps/api: meeting-carry): the carry-over switch and the Carry open actions button of a meeting.
+  ['get', '/settings/meeting-carry-over'],
+  ['put', '/settings/meeting-carry-over'],
   ['get', '/settings/system-values/:group'],
   ['put', '/settings/system-values/:group'],
   ['get', '/settings/schedules'],
@@ -806,8 +813,6 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/rag-thresholds'],
   ['get', '/settings/dashboard/site-complexity-weighting'],
   ['put', '/settings/dashboard/site-complexity-weighting'],
-  ['get', '/settings/rag-thresholds'],
-  ['put', '/settings/rag-thresholds'],
   ['get', '/settings/integrations/outbound'],
   ['put', '/settings/integrations/outbound/enabled'],
   ['post', '/settings/integrations/outbound/destinations'],
