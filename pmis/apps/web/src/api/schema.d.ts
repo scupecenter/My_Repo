@@ -11419,6 +11419,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/integrations/mail-inbound/drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The review drafts of the inbound addresses
+         * @description 0.15.8083. `admin.settings` view. Mail held for review by an address with `review_drafts` on. Newest first, at most 100; `status` narrows to pending, converted or discarded.
+         */
+        get: operations["listMailInboundDrafts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/mail-inbound/drafts/{id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Discard or convert a pending draft (note, audited)
+         * @description 0.15.8083. `admin.settings` edit. `converted` creates the record as the address owner through the normal register write path (all grants and rules of the register apply), unless `record_id` names a record already made. `discarded` takes no record. A draft is reviewed once; a second review answers 409. Audited as `mail_inbound_draft_review`.
+         */
+        post: operations["reviewMailInboundDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/integrations/mail-inbound/{id}": {
         parameters: {
             query?: never;
@@ -29605,6 +29645,10 @@ export interface components {
             site_id: string | null;
             allowed_senders: string[];
             enabled: boolean;
+            /** @description 0.15.8083. Kept for compatibility: the receive door always accepts only mail the relay reports SPF pass and DKIM pass for (the DKIM signer aligned with the sender domain), whatever this option says. */
+            require_auth?: boolean;
+            /** @description 0.15.8083. Hold an accepted mail as a pending review draft instead of creating the record. Off by default. */
+            review_drafts?: boolean;
             /** Format: uuid */
             owner_id?: string | null;
             /** Format: date-time */
@@ -29623,10 +29667,36 @@ export interface components {
             body_column: string;
             /** Format: uuid */
             site_id?: string | null;
+            /** @description Full addresses, or a whole domain written @example.com (0.15.8083). */
             allowed_senders?: string[];
             enabled?: boolean;
+            require_auth?: boolean;
+            review_drafts?: boolean;
             rotate?: boolean;
             reason: string;
+        };
+        MailInboundDraft: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            address_id: string;
+            local_part: string;
+            register_key: string;
+            message_id?: string;
+            from_address: string;
+            subject: string;
+            body: string;
+            spf?: string | null;
+            dkim?: string | null;
+            /** @enum {string} */
+            status: "pending" | "converted" | "discarded";
+            /** Format: uuid */
+            record_id?: string | null;
+            note?: string | null;
+            /** Format: date-time */
+            reviewed_at?: string | null;
+            /** Format: date-time */
+            created_at: string;
         };
         MailInboundMessage: {
             /** Format: uuid */
@@ -29635,7 +29705,9 @@ export interface components {
             from_address: string;
             subject: string;
             /** @enum {string} */
-            status: "created" | "failed" | "rejected" | "duplicate";
+            status: "created" | "failed" | "rejected" | "duplicate" | "draft";
+            spf?: string | null;
+            dkim?: string | null;
             /** Format: uuid */
             record_id?: string | null;
             record_key?: string | null;
@@ -55159,6 +55231,77 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    listMailInboundDrafts: {
+        parameters: {
+            query?: {
+                status?: "pending" | "converted" | "discarded";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["MailInboundDraft"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    reviewMailInboundDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    action: "converted" | "discarded";
+                    note: string;
+                    /** Format: uuid */
+                    record_id?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        status: "converted" | "discarded";
+                        /** Format: uuid */
+                        record_id?: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     updateMailInboundAddress: {
         parameters: {
             query?: never;
@@ -55265,11 +55408,10 @@ export interface operations {
                     subject?: string;
                     text?: string;
                     html?: string;
-                    /** @description The SPF result the relay saw (pass, fail, neutral, none ...). The mail is accepted only when it is pass. */
+                    /** @description The SPF result the relay saw (pass, fail, neutral, none ...). Always needed: the mail is accepted only when it is pass. */
                     spf?: string;
-                    /** @description The DKIM result the relay saw. The mail is accepted only when it is pass. */
                     dkim?: string;
-                    /** @description The domain that signed the mail (the d= of the DKIM signature). The DKIM pass counts only when this domain is the sender domain, a parent or a subdomain of it. */
+                    /** The domain that signed the mail (the d= of the DKIM signature). Always needed: the DKIM pass counts only when this domain is the sender domain, a parent or a subdomain of it. */
                     dkim_domain?: string;
                     attachments?: {
                         filename: string;
@@ -55288,7 +55430,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         /** @enum {string} */
-                        status: "created" | "rejected" | "duplicate";
+                        status: "created" | "rejected" | "duplicate" | "draft";
                         message_id: string;
                         /** Format: uuid */
                         record_id: string | null;

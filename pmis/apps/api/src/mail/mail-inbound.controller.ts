@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Req } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Query, Req } from '@nestjs/common';
 import type { Request } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth, Public } from '../auth/decorators';
@@ -18,6 +18,17 @@ export class MailInboundController {
   @HttpCode(200)
   create(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.save(auth, undefined, body);
+  }
+
+  @Get('drafts')
+  drafts(@Auth() auth: AuthContext, @Query('status') status?: string) {
+    return this.svc.drafts(auth, status);
+  }
+
+  @Post('drafts/:id/review')
+  @HttpCode(200)
+  review(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.svc.review(auth, id, body);
   }
 
   @Put(':id')
