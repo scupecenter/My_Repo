@@ -1,10 +1,10 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { loggedIn, makeAdmin, startApp, superDb } from './helpers';
+import { beginAs, loggedIn, makeAdmin, startApp, superDb } from './helpers';
 import { G, Team, approveAll, createRec, recPath, team } from './reg-helpers';
 import { newSite } from './calc-helpers';
-import { actor, plainAdmin } from './wf-helpers';
+import { actor, makeTask, plainAdmin } from './wf-helpers';
 
 /** Migration 1131: G-2, the Acceptance Tests & Commissioning register. */
 let app: NestExpressApplication;
@@ -62,6 +62,8 @@ describe('acceptance_tests register', () => {
   it('migration 1421: gate_eval holds a named gate until an approved Pass exists; off by default; released by an approved Pass', async () => {
     const admin = await plainAdmin(app, db);
     const bare = await newSite(db);
+    // gate_eval answers 'pending' before it reaches any condition while the milestone before the gate (MS2 for G3) has no approved date: give the site one
+    await makeTask(db, bare, 'MS2', 'approved', { actualDate: '2026-03-02' });
     const held = async (siteId: string): Promise<boolean> => {
       const r = (await db.query(`SELECT reasons FROM gate_eval($1, 'G3')`, [siteId])).rows[0].reasons as { kind: string; ref_code: string | null }[];
       return r.some((x) => x.kind === 'condition_not_met' && x.ref_code === 'acceptance_tests');
@@ -84,5 +86,24 @@ describe('acceptance_tests register', () => {
     } finally {
       await saveAcc(OFF, 'Back to the default');
     }
+  });
+
+  it('the follow-up reads of a saved test (snag, site refresh) see a record only to a person who may read its region', async () => {
+    const rec = await createRec(t, { ...OK, test_no: 'AT-REGION' });
+    const inRegion = await actor(app, db, { grants: G('acceptance_tests', 'view'), regions: [5], modules: null });
+    const elsewhere = await actor(app, db, { grants: G('acceptance_tests', 'view'), regions: [6], modules: null });
+    // the exact reads of acceptanceFollowUps and acceptanceRefresh (registers.service.ts)
+    const read = async (userId: string): Promise<number> => {
+      await db.query('BEGIN');
+      try {
+        await beginAs(db, userId);
+        const r = await db.query(`SELECT site_id::text AS site_id FROM register_records WHERE id = $1::uuid AND register_key = 'acceptance_tests' AND app_region_read(is_global, region_id)`, [rec.id]);
+        return r.rowCount ?? 0;
+      } finally {
+        await db.query('ROLLBACK');
+      }
+    };
+    expect(await read(inRegion.user.id)).toBe(1);
+    expect(await read(elsewhere.user.id)).toBe(0);
   });
 });
