@@ -24,13 +24,19 @@ END $$;
 
 -- 3. the settings
 CREATE OR REPLACE FUNCTION ent_lock_enabled(p_kind text) RETURNS boolean
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT coalesce((SELECT (s.value ->> 'enabled')::boolean FROM public.settings s WHERE s.key = 'locks.' || p_kind || '.enabled'), false)
-$$;
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN
+    RAISE EXCEPTION 'unauthenticated' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN (coalesce((SELECT (s.value ->> 'enabled')::boolean FROM public.settings s WHERE s.key = 'locks.' || p_kind || '.enabled'), false));
+END $$;
 
 CREATE OR REPLACE FUNCTION ent_lock_settings_json() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT jsonb_build_object(
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN
+    RAISE EXCEPTION 'unauthenticated' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN (jsonb_build_object(
     'site', jsonb_build_object('enabled', public.ent_lock_enabled('site'),
       'version', coalesce((SELECT (s.value ->> 'version')::int FROM public.settings s WHERE s.key = 'locks.site.enabled'), 0),
       'updated_at', (SELECT s.updated_at FROM public.settings s WHERE s.key = 'locks.site.enabled'),
@@ -38,8 +44,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
     'document', jsonb_build_object('enabled', public.ent_lock_enabled('document'),
       'version', coalesce((SELECT (s.value ->> 'version')::int FROM public.settings s WHERE s.key = 'locks.document.enabled'), 0),
       'updated_at', (SELECT s.updated_at FROM public.settings s WHERE s.key = 'locks.document.enabled'),
-      'updated_by', (SELECT s.updated_by FROM public.settings s WHERE s.key = 'locks.document.enabled')))
-$$;
+      'updated_by', (SELECT s.updated_by FROM public.settings s WHERE s.key = 'locks.document.enabled'))));
+END $$;
 
 CREATE OR REPLACE FUNCTION admin_save_entity_lock_setting(p_kind text, p_enabled boolean, p_reason text, p_version integer) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -81,7 +87,8 @@ CREATE OR REPLACE FUNCTION ent_lock_check(p_kind text, p_id uuid, p_data jsonb) 
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE hit text;
 BEGIN
-  IF p_kind IN ('site', 'document') AND NOT public.ent_lock_enabled(p_kind) THEN RETURN; END IF;
+  -- the switch is read here and not through ent_lock_enabled(): a writer may run with no session (job, import), and that reader needs an actor
+  IF p_kind IN ('site', 'document') AND NOT coalesce((SELECT (v.value ->> 'enabled')::boolean FROM public.settings v WHERE v.key = 'locks.' || p_kind || '.enabled'), false) THEN RETURN; END IF;
   IF public.app_user_is_system_admin(public.app_actor()) THEN RETURN; END IF;
   IF p_id IS NOT NULL AND EXISTS (SELECT 1 FROM public.entity_locks l WHERE l.target_kind = p_kind AND l.target_id = p_id AND l.unlocked_at IS NULL) THEN
     PERFORM public.wf_err('register_locked', jsonb_build_object('detail', 'This record is locked. Only a System Admin can change it, or it must be unlocked first.'));
