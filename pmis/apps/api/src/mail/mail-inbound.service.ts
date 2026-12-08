@@ -1,9 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
-import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
+import { RateLimiter } from '../auth/rate-limiter';
 import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
@@ -41,6 +42,10 @@ function stripTags(html: string): string {
 }
 
 /** Only the SHA-256 of the token is stored (the token is random, 192 bits, so a bare hash is enough); the token itself is shown once. */
+/** Public receive limits (per minute): one source address, and one inbound address. */
+const RECEIVE_WINDOW_MS = 60_000;
+const RECEIVE_LIMIT_PER_IP = 120;
+const RECEIVE_LIMIT_PER_ADDRESS = 600;
 function tokenHash(token: string): string { return createHash('sha256').update(token, 'utf8').digest('hex'); }
 const EMAIL_RE = /^[^\s<>@]+@[^\s<>@]+$/;
 
@@ -76,7 +81,7 @@ const receiveSchema = z.object({
 
 interface AddressRow {
   id: string; register_key: string; local_part: string; title_column: string; body_column: string;
-  site_id: string | null; allowed_senders: string[]; token_hash: string; enabled: boolean; owner_id: string;
+  site_id: string | null; allowed_senders: string[]; enabled: boolean; owner_id: string;
 }
 
 /** Email-in (FT-15, contract 0.15.4267, migration 4267): a per-register inbound address turns a forwarded mail into a register record. */
@@ -89,6 +94,7 @@ export class MailInboundService {
     private readonly access: AccessService,
     private readonly registers: RegistersService,
     private readonly storage: StorageService,
+    private readonly limiter: RateLimiter,
   ) {}
 
   /** GET /settings/integrations/mail-inbound (System Admin). The token is never returned. */
@@ -146,9 +152,14 @@ export class MailInboundService {
    * POST /mail/inbound/:localPart (public: the per-address token is the credential). Never throws a stack: a rejected mail is
    * recorded as rejected/failed and answered, so the relay does not retry a mail that will never be accepted.
    */
-  async receive(localPart: string, token: string | undefined, raw: unknown): Promise<{ status: string; message_id: string; record_id: string | null; attachments: number }> {
-    const addr = await this.lookup(localPart);
-    if (!addr || !addr.enabled || !this.tokenMatches(addr, token)) throw new ProblemException(401, 'unauthorized', { detail: 'Unknown address or token.' });
+  async receive(localPart: string, token: string | undefined, raw: unknown, ip: string | null = null): Promise<{ status: string; message_id: string; record_id: string | null; attachments: number }> {
+    // The path is public and reaches the database, so the limits come first: per source address, then per inbound address (before any lookup).
+    const ipWait = await this.limiter.hit(`mailin:ip:${ip ?? 'unknown'}`, RECEIVE_LIMIT_PER_IP, RECEIVE_WINDOW_MS);
+    if (ipWait) throw problems.rateLimited(ipWait);
+    const addrWait = await this.limiter.hit(`mailin:addr:${localPart.toLowerCase().slice(0, 64)}`, RECEIVE_LIMIT_PER_ADDRESS, RECEIVE_WINDOW_MS);
+    if (addrWait) throw problems.rateLimited(addrWait);
+    const addr = await this.lookup(localPart, token);
+    if (!addr || !addr.enabled) throw new ProblemException(401, 'unauthorized', { detail: 'Unknown address or token.' });
     const b = parse(receiveSchema, raw);
     if (!EMAIL_RE.test(b.from)) throw problems.validation([{ path: '/from', code: 'invalid', message: 'A valid sender address.' }]);
     const messageId = b.message_id ?? `generated-${randomBytes(12).toString('hex')}`;
@@ -188,20 +199,12 @@ export class MailInboundService {
     }
   }
 
-  private async lookup(localPart: string): Promise<AddressRow | null> {
-    const r = await this.db.tx.$queryRaw<{ j: AddressRow | null }[]>(Prisma.sql`SELECT mail_inbound_lookup(${localPart}::text) AS j`);
+  /** The database compares the token hash and answers only on a match: the hash never reaches the API process. */
+  private async lookup(localPart: string, token: string | undefined): Promise<AddressRow | null> {
+    if (!token) return null;
+    const r = await this.db.tx.$queryRaw<{ j: AddressRow | null }[]>(
+      Prisma.sql`SELECT mail_inbound_lookup(${localPart}::text, ${tokenHash(token)}::text) AS j`);
     return r[0]?.j ?? null;
-  }
-
-  private tokenMatches(addr: AddressRow, token: string | undefined): boolean {
-    if (!token) return false;
-    try {
-      const expect = Buffer.from(addr.token_hash, 'hex');
-      const got = Buffer.from(tokenHash(token), 'hex');
-      return expect.length === got.length && timingSafeEqual(expect, got);
-    } catch {
-      return false;
-    }
   }
 
   private async ownerActive(ownerId: string): Promise<boolean> {
