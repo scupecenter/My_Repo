@@ -12,12 +12,14 @@
 -- registers whose module the caller may view. No table, no data, no grant, no role and no permission change.
 
 CREATE OR REPLACE FUNCTION register_dashboard_cards() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT coalesce(jsonb_agg(jsonb_build_object('code', 'register_' || d.register_key, 'label_en', d.name_en,
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: a signed-in person or a signed job
+  RETURN (SELECT coalesce(jsonb_agg(jsonb_build_object('code', 'register_' || d.register_key, 'label_en', d.name_en,
                   'label_ar', coalesce(nullif(btrim(d.name_ar), ''), d.name_en)) ORDER BY d.sort_order, d.register_key), '[]'::jsonb)
   FROM public.register_definitions d
-  WHERE d.enabled AND d.is_active
-$$;
+  WHERE d.enabled AND d.is_active);
+END $$;
 REVOKE ALL ON FUNCTION register_dashboard_cards() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION register_dashboard_cards() TO pmis_app;
 
