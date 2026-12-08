@@ -66,7 +66,7 @@ BEGIN
   GRANT EXECUTE ON FUNCTION sla_task_close_pre_5138(uuid) TO pmis_definer;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     REVOKE ALL ON FUNCTION sla_task_close_pre_5138(uuid) FROM pmis_app;
-    GRANT EXECUTE ON FUNCTION sla_s2_from_change(uuid) TO pmis_app;
+    REVOKE ALL ON FUNCTION sla_s2_from_change(uuid) FROM pmis_app;
     GRANT EXECUTE ON FUNCTION sla_task_close(uuid) TO pmis_app;
   END IF;
 END $$;
