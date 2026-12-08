@@ -12501,6 +12501,8 @@
     "eff_loading": "Looking up the value.",
     "eff_from": "from the {{layer}} layer",
     "eff_none": "No layer holds this key.",
+    "locked": "Locked",
+    "locked_hint": "This key guards security or retention. It can be set for the system or a project, never for one user or one device.",
     "owner_project": "Project code",
     "owner_project_hint": "The code of the project, for example the one shown on its page.",
     "owner_user": "User id",

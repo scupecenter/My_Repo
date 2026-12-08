@@ -29766,6 +29766,9 @@ export interface components {
         ResolvedSetting: {
             key: string;
             found: boolean;
+            /** @description 0.15.9155. True for a key that guards security or retention: a user or a device cannot override it, only the system or a project can. */
+            locked: boolean;
+            value?: unknown;
             value: unknown;
             /** @enum {string|null} */
             scope: "user" | "device" | "project" | "global" | "system" | null;
@@ -29778,6 +29781,9 @@ export interface components {
         };
         ScopedSettingItem: {
             key: string;
+            value?: unknown;
+            /** @description 0.15.9155. True for a key that guards security or retention: a user or a device cannot override it, only the system or a project can. */
+            locked: boolean;
             value: unknown;
             scope_project?: string | null;
             /** Format: uuid */

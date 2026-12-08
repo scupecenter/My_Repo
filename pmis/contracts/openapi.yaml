@@ -39641,10 +39641,11 @@ components:
     ResolvedSetting:
       description: '0.15.9152 (P-18). The effective value of one setting key, with the scope it won at.'
       type: object
-      required: [key, found, value, scope]
+      required: [key, found, value, scope, locked]
       properties:
         key: {type: string}
         found: {type: boolean}
+        locked: {type: boolean, description: '0.15.9155. True for a key that guards security or retention: a user or a device cannot override it, only the system or a project can.'}
         value: {}
         scope: {type: [string, 'null'], enum: [user, device, project, global, system, null]}
     ScopedSettingsList:
@@ -39658,10 +39659,11 @@ components:
           items: {$ref: '#/components/schemas/ScopedSettingItem'}
     ScopedSettingItem:
       type: object
-      required: [key, value]
+      required: [key, value, locked]
       properties:
         key: {type: string}
         value: {}
+        locked: {type: boolean, description: '0.15.9155. True for a key that guards security or retention: a user or a device cannot override it, only the system or a project can.'}
         scope_project: {type: [string, 'null']}
         scope_user: {type: [string, 'null'], format: uuid}
         scope_device: {type: [string, 'null']}
