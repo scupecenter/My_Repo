@@ -420,7 +420,7 @@ Scope: the whole application at Level 3 (all 345 requirements; L3 includes every
 
 ### V6.8 Authentication with an Identity Provider
 
-- Applies: N/A. No external identity provider: no OAuth/OIDC/SAML (grep-verified absent). The M365 sign-in is not registered yet: see open question Q625 in docs/spec/open-questions.md; if it is added this section stops being N/A.
+- Applies: N/A. No external identity provider on main today: no OAuth/OIDC/SAML (grep-verified absent). The M365 sign-in is not registered yet: see open question Q625 in docs/spec/open-questions.md; if it is added this section stops being N/A. An SSO stack that adds OIDC and SAML is in review (#3600, #853, #3539); this section stops being N/A once it merges.
 - Where: N/A
 
 | Requirement | Description | Level | Evidence |
