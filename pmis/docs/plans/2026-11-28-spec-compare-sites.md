@@ -1,5 +1,7 @@
 # Spec: compare two sites (0.15.1494, migration 1494)
 
+Status (checked against main 2026-12-04): built, code found: routes `/sites` and `/reports/site-compare` in the code.
+
 Goal: put two sites side by side: status, task counts, delays and the days in each stage.
 
 Choices:

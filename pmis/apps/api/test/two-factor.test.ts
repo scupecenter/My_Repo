@@ -2,11 +2,12 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { createHash } from 'node:crypto';
 import { Client as PgClient } from 'pg';
 import type { Client as Pg } from 'pg';
+import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { RateLimiter } from '../src/auth/rate-limiter';
 import { TwoFactorService } from '../src/auth/two-factor.service';
 import { base32Decode, hotp, stepOf, totpCode } from '../src/auth/totp';
-import { Api, adminApi, beginAs, delegate, grantProfile, loggedIn, makeAdmin, makeUser, startApp, superDb, TestUser } from './helpers';
+import { API, Api, adminApi, beginAs, delegate, grantProfile, loggedIn, makeAdmin, makeUser, startApp, superDb, TestUser } from './helpers';
 
 let app: NestExpressApplication;
 let db: Pg;
@@ -218,11 +219,11 @@ describe('enrolment is forced at the next sign-in', () => {
     expect(login.body).toMatchObject({ authenticated: false, next: 'enrol' });
     expect(login.body.csrf_token).toBeUndefined();
     const cookies = (login.headers['set-cookie'] as unknown as string[]).join('\n');
-    expect(cookies).toMatch(/pmis_2fa=/);
+    expect(cookies).toMatch(/sham_2fa=/);
     expect(cookies).toMatch(/HttpOnly/);
     expect(cookies).toMatch(/SameSite=Strict/);
     expect(cookies).toMatch(/Path=\/api\/v1\/auth\/local\/2fa/);
-    expect(cookies).not.toMatch(/pmis_session=/);
+    expect(cookies).not.toMatch(/sham_session=/);
     const noSession = await db.query('SELECT 1 FROM user_sessions WHERE user_id = $1 AND revoked_at IS NULL', [u.id]);
     expect(noSession.rowCount).toBe(0);
   });
@@ -257,7 +258,7 @@ describe('enrolment is forced at the next sign-in', () => {
     expect(start.body.otpauth_uri).toBe(
       `otpauth://totp/GSDN%20Workspace:${encodeURIComponent(u.email)}?secret=${start.body.secret}&issuer=GSDN%20Workspace&algorithm=SHA1&digits=6&period=30`,
     );
-    // stored encrypted: not the clear secret, and a pmis_app read is impossible (see the grants test)
+    // stored encrypted: not the clear secret, and a sham_app read is impossible (see the grants test)
     const st = await state(u.id);
     expect(st.pending).toMatch(/^v1:/);
     expect(st.pending).not.toContain(start.body.secret);
@@ -359,7 +360,7 @@ describe('sign-in with a code', () => {
     const res = await api.pendingCall('/auth/local/2fa', { code });
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ authenticated: true, mfa: true, auth_method: 'local', two_factor: { enabled: true, recovery_codes_remaining: 10 } });
-    expect(res.headers['set-cookie'] as unknown as string[]).toEqual(expect.arrayContaining([expect.stringMatching(/^pmis_session=/), expect.stringMatching(/^pmis_2fa=;/)]));
+    expect(res.headers['set-cookie'] as unknown as string[]).toEqual(expect.arrayContaining([expect.stringMatching(/^sham_session=/), expect.stringMatching(/^sham_2fa=;/)]));
     api.adopt(res, res.body);
     expect((await api.call('get', '/me')).status).toBe(200);
     const sess = await db.query('SELECT two_factor FROM user_sessions WHERE user_id = $1 AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1', [e.user.id]);
@@ -422,7 +423,7 @@ describe('sign-in with a code', () => {
   it('wrong codes count: 5 lock the account for 15 minutes like passwords, the code counter is apart from the password counter', async () => {
     const { api: admin } = await adminApi(app, db);
     const e = await enrolledUser(admin);
-    limiter.reset();
+    await limiter.reset();
     const api = new Api(app);
     await api.login(e.user.email, e.user.password);
     for (let i = 0; i < 4; i++) {
@@ -466,6 +467,20 @@ describe('sign-in with a code', () => {
   });
 });
 
+describe('the pmis_2fa pending cookie', () => {
+  it('pmis_2fa still carries the pending sign-in', async () => {
+    const { api: admin } = await adminApi(app, db);
+    const e = await enrolledUser(admin);
+    const api = new Api(app);
+    const login = await api.login(e.user.email, e.user.password);
+    expect(login.body).toMatchObject({ authenticated: false, next: 'two_factor' });
+    tick();
+    const res = await request(app.getHttpServer()).post(`${API}/auth/local/2fa`).set('X-Forwarded-For', api.ip).set('Cookie', `pmis_2fa=${api.pending}`).send({ code: codeOf(e.secret) });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ authenticated: true, mfa: true });
+  });
+});
+
 describe('recovery codes', () => {
   it('a recovery code works instead of a TOTP code, once; the remaining number is shown', async () => {
     const { api: admin } = await adminApi(app, db);
@@ -491,7 +506,7 @@ describe('recovery codes', () => {
   it('a wrong or malformed recovery code counts toward the lock', async () => {
     const { api: admin } = await adminApi(app, db);
     const e = await enrolledUser(admin);
-    limiter.reset();
+    await limiter.reset();
     const api = new Api(app);
     await api.login(e.user.email, e.user.password);
     for (const rc of ['AAAAA-BBBBB', 'short', 'AAAAA-BBBBB', 'ZZZZZ-ZZZZZ', 'CCCCC-DDDDD']) {
@@ -506,7 +521,7 @@ describe('recovery codes', () => {
   it('regenerating needs a valid TOTP code (not a recovery code), replaces the old codes, and is audited', async () => {
     const { api: admin } = await adminApi(app, db);
     const e = await enrolledUser(admin);
-    limiter.reset();
+    await limiter.reset();
     const none = await e.api.call('post', '/auth/local/2fa/recovery-codes', {});
     expect(none.status).toBe(422);
     const asRecovery = await e.api.call('post', '/auth/local/2fa/recovery-codes', { code: e.codes[0]! });
@@ -563,7 +578,7 @@ describe('step-up with a code', () => {
     expect(need.body.code).toBe('step_up_required');
     expect(need.body.step_up_method).toBe('password_totp');
 
-    limiter.reset();
+    await limiter.reset();
     expect((await e.api.stepUp(second.password)).status).toBe(422); // code missing: nothing counted
     expect((await e.api.stepUp('Wrong-Password-12345', { code: '000000' })).status).toBe(401);
     tick();
@@ -594,7 +609,7 @@ describe('step-up with a code', () => {
   it('wrong codes at step-up count toward the same lock', async () => {
     const { api: admin } = await adminApi(app, db);
     const e = await enrolledUser(admin);
-    limiter.reset();
+    await limiter.reset();
     for (let i = 0; i < 5; i++) expect((await e.api.stepUp(e.user.password, { code: '000000' })).status).toBe(401);
     const locked = await e.api.stepUp(e.user.password, { code: codeOf(e.secret) });
     expect([401, 429]).toContain(locked.status);
@@ -740,7 +755,7 @@ describe('the database guard and the grants', () => {
     });
   });
 
-  it('pmis_app cannot read or write the secrets, the recovery hashes or the pending sign-ins, and cannot read another user secret through the function', async () => {
+  it('sham_app cannot read or write the secrets, the recovery hashes or the pending sign-ins, and cannot read another user secret through the function', async () => {
     const { api: admin } = await adminApi(app, db);
     const e = await enrolledUser(admin);
     const other = await makeUser(db, { assigned: true });
@@ -994,7 +1009,7 @@ describe('the enrolment code: using it', () => {
   it('enrolment without a code is refused: no QR, no secret in the answer, no pending secret written, nothing counted', async () => {
     const { api: admin } = await adminApi(app, db);
     const w = await waiting(admin);
-    limiter.reset();
+    await limiter.reset();
     for (const body of [undefined, {}, { enrol_code: '' }, { enrol_code: '   ' }, { enrol_code: 5 }, { code: '123456' }, { enrol_code: w.enrolCode, extra: 1 }]) {
       const r = await w.api.pendingCall('/auth/local/2fa/enrol/start', body);
       expect(r.status, JSON.stringify(body)).toBe(422);
@@ -1016,7 +1031,7 @@ describe('the enrolment code: using it', () => {
   it('a wrong code is 401 invalid_enrol_code, shows no QR, writes no pending secret and counts toward the lock like a wrong TOTP code', async () => {
     const { api: admin } = await adminApi(app, db);
     const w = await waiting(admin);
-    limiter.reset();
+    await limiter.reset();
     const wrong = ['AAAA-BBBB', 'short', 'AAAA-BBBB', '1111-2222', 'ZZZZ-ZZZZ'];
     for (let i = 0; i < 4; i++) {
       const r = await w.api.pendingCall('/auth/local/2fa/enrol/start', { enrol_code: wrong[i] });
@@ -1046,7 +1061,7 @@ describe('the enrolment code: using it', () => {
   it('wrong enrolment codes and wrong TOTP codes share one counter', async () => {
     const { api: admin } = await adminApi(app, db);
     const w = await waiting(admin);
-    limiter.reset();
+    await limiter.reset();
     const start = await w.api.pendingCall('/auth/local/2fa/enrol/start', { enrol_code: w.enrolCode });
     expect(start.status).toBe(200);
     for (let i = 0; i < 2; i++) expect((await w.api.pendingCall('/auth/local/2fa/enrol/confirm', { code: '000000', enrol_code: w.enrolCode })).status).toBe(401);
@@ -1065,7 +1080,7 @@ describe('the enrolment code: using it', () => {
   it('an expired code is refused with its own error and counts; a new code from the admin works', async () => {
     const { api: admin } = await adminApi(app, db);
     const w = await waiting(admin);
-    limiter.reset();
+    await limiter.reset();
     await db.query(`UPDATE user_totp SET enrol_code_expires_at = now() - interval '1 minute' WHERE user_id = $1`, [w.user.id]);
     expect((await admin.call('get', `/users/${w.user.id}`)).body.two_factor_enrol_code_expires_at).toBeTruthy(); // the admin sees it ended
     const r = await w.api.pendingCall('/auth/local/2fa/enrol/start', { enrol_code: w.enrolCode });
@@ -1117,7 +1132,7 @@ describe('the enrolment code: using it', () => {
     const reset = await admin.call('post', `/users/${w.user.id}/two-factor/reset`, { reason: 'Lost phone' });
     const api = new Api(app);
     await api.login(w.user.email, w.user.password);
-    limiter.reset();
+    await limiter.reset();
     const old = await api.pendingCall('/auth/local/2fa/enrol/start', { enrol_code: w.enrolCode });
     expect(old.status).toBe(401);
     expect(old.body.code).toBe('invalid_enrol_code');
@@ -1160,7 +1175,7 @@ describe('the enrolment code: using it', () => {
     const { api: admin } = await adminApi(app, db);
     const victim = await waiting(admin);
     const other = await waiting(admin);
-    limiter.reset();
+    await limiter.reset();
     const r = await victim.api.pendingCall('/auth/local/2fa/enrol/start', { enrol_code: other.enrolCode });
     expect(r.status).toBe(401);
     expect(r.body.code).toBe('invalid_enrol_code');
@@ -1181,7 +1196,7 @@ describe('the enrolment code: using it', () => {
     const { api: admin } = await adminApi(app, db);
     const user = await makeUser(db, { assigned: true });
     const enrolCode = await turnOn(admin, user.id);
-    limiter.reset();
+    await limiter.reset();
 
     // the attacker knows the password and signs in first (the trust-on-first-use gap of 0033)
     const attacker = new Api(app);
@@ -1214,7 +1229,7 @@ describe('the enrolment code: using it', () => {
   it('the attacker cannot take over a QR code the user started either (the code is still needed and the first sign-in keeps it)', async () => {
     const { api: admin } = await adminApi(app, db);
     const w = await waiting(admin);
-    limiter.reset();
+    await limiter.reset();
     const start = await w.api.pendingCall('/auth/local/2fa/enrol/start', { enrol_code: w.enrolCode });
     expect(start.status).toBe(200);
     const attacker = new Api(app);
@@ -1237,7 +1252,7 @@ describe('the enrolment code: the database', () => {
     }
   }
 
-  it('pmis_app cannot read or write the hash, cannot call the internal functions, and the old forms of the functions are gone', async () => {
+  it('sham_app cannot read or write the hash, cannot call the internal functions, and the old forms of the functions are gone', async () => {
     const { api: admin } = await adminApi(app, db);
     const u = await makeUser(db, { assigned: true });
     const other = await makeUser(db, { assigned: true });

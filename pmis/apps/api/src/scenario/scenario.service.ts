@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
@@ -41,7 +41,7 @@ interface Applicability {
 
 /**
  * Scenario applicability (owner answers Q2, Q3, Q15; migration 0052), the Master SLA sheet column map (Q14) and the gate history (Q9).
- * The database decides every rule; writes go through the audited admin_* functions (owner pmis_definer).
+ * The database decides every rule; writes go through the audited admin_* functions (owner sham_definer).
  */
 @Injectable()
 export class ScenarioService {
