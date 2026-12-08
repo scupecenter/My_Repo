@@ -23,6 +23,7 @@ export const OPS_LIMIT_DEFAULTS = {
   'login.ip_base_seconds': 2,
   'login.ip_max_seconds': 60,
   'login.identifier_attempts': 5,
+  'login.two_factor_attempts': 5,
   'media.thumbnails_per_minute': 120,
   // 0913 (S-3): the per-person per-minute guard of the heavy routes; 0 = no limit
   'rate.export_per_minute': 10,
