@@ -46,6 +46,7 @@ DECLARE
   d date := coalesce(p_day, public.cal_today()); cfg jsonb; leads integer[]; repeat_n integer; codes text[]; s record; lead integer; tier integer; days_left integer;
   step text; v_title text; u uuid; n integer := 0; nth integer; rows_n integer;
 BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'expiry_radar' THEN RAISE EXCEPTION 'job context required' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: only the signed expiry_radar job
   SELECT value INTO cfg FROM public.settings WHERE key = 'expiry.documents';
   IF cfg IS NULL OR jsonb_typeof(cfg) <> 'object' OR coalesce((cfg ->> 'enabled')::boolean, false) IS NOT TRUE THEN RETURN 0; END IF;
   SELECT coalesce(array_agg(x::integer ORDER BY x::integer), ARRAY[]::integer[]) INTO leads FROM jsonb_array_elements_text(coalesce(cfg -> 'lead_days', '[]'::jsonb)) x WHERE x ~ '^[0-9]{1,3}$';
