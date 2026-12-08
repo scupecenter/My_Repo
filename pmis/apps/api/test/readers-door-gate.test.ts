@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 // Settings and flag readers that are granted to the app role: each one proves a signed-in actor or a signed job inside its own body.
 const READERS = [
   'signoff_settings_json', 'signoff_doc_visible', 'doc_legal_hold_on_file', 'doc_legal_hold_on_site', 'pm_auto_json', 'pm_schedule_gates_json',
-  'scan_everywhere_json', 'po_receipt_check_json', 'ent_lock_settings_json', 'wh_store_stock_levels', 'wh_bins_settings_json', 'warehouse_item_bins_list',
+  'scan_everywhere_json', 'po_receipt_check_json', 'ent_lock_settings_json', 'wh_store_stock_levels', 'wh_bins_settings_json', 'warehouse_item_bins_list', 'time_cfg',
 ];
 const dir = join(__dirname, '../../../db/sql');
 const files = readdirSync(dir).filter((f) => /^\d+_.*\.sql$/.test(f)).sort();

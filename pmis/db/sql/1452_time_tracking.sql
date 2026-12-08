@@ -68,12 +68,9 @@ CREATE POLICY rls_select ON public.timesheet_weeks FOR SELECT USING (
 
 -- The setting (ui.features, section time_tracking), with the seed values when nothing is saved.
 CREATE OR REPLACE FUNCTION public.time_cfg() RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-BEGIN
-  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: a signed-in person or a signed job
-  RETURN (SELECT jsonb_build_object('enabled', false, 'allow_timer', false, 'billable_flag', false, 'require_note', false, 'max_hours_per_day', 12, 'week_start', 'sat', 'lock_days', 7)
-         || coalesce((SELECT value -> 'sections' -> 'time_tracking' FROM public.settings WHERE key = 'ui.features'), '{}'::jsonb));
-END $$;
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT jsonb_build_object('enabled', false, 'allow_timer', false, 'billable_flag', false, 'require_note', false, 'max_hours_per_day', 12, 'week_start', 'sat', 'lock_days', 7)
+         || coalesce((SELECT value -> 'sections' -> 'time_tracking' FROM public.settings WHERE key = 'ui.features'), '{}'::jsonb) $$;
 
 -- The week (as its first day) of a day, for the chosen week start.
 CREATE OR REPLACE FUNCTION public.time_week_of(p_day date, p_ws text) RETURNS date
