@@ -128,6 +128,9 @@ CREATE TABLE IF NOT EXISTS public.site_access_secrets (
 ALTER TABLE public.site_access_secrets ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.site_access_secrets FROM PUBLIC;
 DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    REVOKE ALL ON public.site_access_secrets FROM sham_app;
+  END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     REVOKE ALL ON public.site_access_secrets FROM pmis_app;
   END IF;
