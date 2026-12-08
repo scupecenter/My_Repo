@@ -4,12 +4,12 @@
 -- Each case runs in a transaction that the runner rolls back.
 
 -- @case P0-01
--- @title dash_drill_sites and fa_after are SECURITY DEFINER with search_path ending in pg_temp, owner pmis_definer, PUBLIC revoked; only dash_drill_sites is a door of pmis_app
+-- @title dash_drill_sites and fa_after are SECURITY DEFINER with search_path ending in pg_temp, owner sham_definer, PUBLIC revoked; only dash_drill_sites is a door of sham_app
 -- @category p0-value-fixes
 -- @expect output ok
 WITH f AS (
   SELECT p.proname, p.prosecdef, p.proconfig, pg_get_userbyid(p.proowner) AS owner, has_function_privilege('public', p.oid, 'EXECUTE') AS pub,
-         has_function_privilege('pmis_app', p.oid, 'EXECUTE') AS app
+         has_function_privilege('sham_app', p.oid, 'EXECUTE') AS app
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
   WHERE n.nspname = 'public' AND p.proname IN ('dash_drill_sites', 'fa_after')
 )
@@ -17,10 +17,10 @@ SELECT CASE
   WHEN (SELECT count(*) FROM f) <> 2 THEN 'functions: ' || (SELECT count(*) FROM f)::text
   WHEN EXISTS (SELECT 1 FROM f WHERE NOT prosecdef) THEN 'not SECURITY DEFINER'
   WHEN EXISTS (SELECT 1 FROM f WHERE proconfig IS NULL OR NOT (proconfig::text ILIKE '%search_path=pg_catalog, public, pg_temp%')) THEN 'search_path'
-  WHEN EXISTS (SELECT 1 FROM f WHERE owner <> 'pmis_definer') THEN 'owner'
+  WHEN EXISTS (SELECT 1 FROM f WHERE owner <> 'sham_definer') THEN 'owner'
   WHEN EXISTS (SELECT 1 FROM f WHERE pub) THEN 'PUBLIC'
   WHEN NOT (SELECT app FROM f WHERE proname = 'dash_drill_sites') THEN 'door not granted'
-  WHEN (SELECT app FROM f WHERE proname = 'fa_after') THEN 'trigger function granted to pmis_app'
+  WHEN (SELECT app FROM f WHERE proname = 'fa_after') THEN 'trigger function granted to sham_app'
   ELSE 'ok' END;
 -- @end
 
