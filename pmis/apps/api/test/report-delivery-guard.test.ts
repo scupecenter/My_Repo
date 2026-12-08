@@ -102,8 +102,14 @@ describe('report_delivery_purge: real deletion', () => {
 });
 
 describe('report_company_prepare: the sender right', () => {
-  it('is refused for a signed-in user without view and edit of Contractors', async () => {
-    const u = await actor(app, db, { grants: [['contractors', 'view']] });
-    await expect(asApp(u.user.id, () => db.query(`SELECT report_company_prepare(ARRAY[gen_random_uuid()])`))).rejects.toThrow(/action_forbidden|Contractors|switch|off/i);
+  it('is refused for a signed-in user without view and edit of Contractors, with the switch ON (9452)', async () => {
+    const saved = (await db.query(`SELECT value FROM settings WHERE key = 'reports.company_contacts'`)).rows[0]?.value;
+    await db.query(`UPDATE settings SET value = '{"enabled": true}'::jsonb WHERE key = 'reports.company_contacts'`);
+    try {
+      const u = await actor(app, db, { grants: [['contractors', 'view']] });
+      await expect(asApp(u.user.id, () => db.query(`SELECT report_company_prepare(ARRAY[gen_random_uuid()])`))).rejects.toThrow(/Contractors/);
+    } finally {
+      if (saved) await db.query(`UPDATE settings SET value = $1::jsonb WHERE key = 'reports.company_contacts'`, [JSON.stringify(saved)]);
+    }
   });
 });
