@@ -145,6 +145,13 @@ RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, 
 DECLARE
   v_id uuid;
 BEGIN
+  -- Door rule: the webhook writers run only as the signed github_webhook job; the API verifies the
+  -- delivery signature first and there is no person on this path.
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'github_webhook' THEN
+    RAISE EXCEPTION 'permission denied: this door runs only as the signed github_webhook job'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+
   INSERT INTO github_events (delivery_id, repo_id, event, action, pr_number)
   VALUES (p_delivery_id, p_repo_id, p_event, p_action, p_pr_number)
   ON CONFLICT (delivery_id) DO NOTHING RETURNING id INTO v_id;
@@ -155,8 +162,16 @@ $$;
 
 -- The webhook path: marks a delivery handled, with a note of what happened to it.
 CREATE OR REPLACE FUNCTION github_event_mark(p_delivery_id text, p_processed boolean, p_note text)
-RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  UPDATE github_events SET processed = p_processed, note = p_note WHERE delivery_id = p_delivery_id
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  -- Door rule: the webhook writers run only as the signed github_webhook job; the API verifies the
+  -- delivery signature first and there is no person on this path.
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'github_webhook' THEN
+    RAISE EXCEPTION 'permission denied: this door runs only as the signed github_webhook job'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  UPDATE github_events SET processed = p_processed, note = p_note WHERE delivery_id = p_delivery_id;
+END;
 $$;
 
 -- The webhook path: creates or refreshes the link for a PR. A reference that is already stored is never clobbered
@@ -171,6 +186,13 @@ DECLARE
   v_known boolean := true;
   v_repo_region integer;
 BEGIN
+  -- Door rule: the webhook writers run only as the signed github_webhook job; the API verifies the
+  -- delivery signature first and there is no person on this path.
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'github_webhook' THEN
+    RAISE EXCEPTION 'permission denied: this door runs only as the signed github_webhook job'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+
   -- A reference links only inside the repository's own region (set by a System Admin); a repository with no region links no task
   -- and no record, so a PR on a linked repository cannot attach to a task or record in another region.
   SELECT region_id INTO v_repo_region FROM github_repos WHERE id = (p_json->>'repo_id')::uuid;
@@ -214,6 +236,13 @@ RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pu
 DECLARE
   v_row github_links;
 BEGIN
+  -- Door rule: the webhook writers run only as the signed github_webhook job; the API verifies the
+  -- delivery signature first and there is no person on this path.
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'github_webhook' THEN
+    RAISE EXCEPTION 'permission denied: this door runs only as the signed github_webhook job'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+
   IF p_ci_status NOT IN ('pending', 'success', 'failure', 'unknown') THEN
     RAISE EXCEPTION 'wf:validation_failed:{"errors":[{"path":"/ci_status","code":"invalid","message":"The CI status is not one of pending, success, failure, unknown."}]}';
   END IF;
