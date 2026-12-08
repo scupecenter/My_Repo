@@ -123,6 +123,7 @@ export const handlers = [
     const s = siteSearch(u); if (s instanceof Response) return s;
     const all = bucket === 'late' ? (v.key === 'pm' ? db().extra.filter((t) => t.sla?.colour === 'red').map(toSummary) : [])
       : bucket === 'do_now' ? approvalsFor().map(toSummary)
+      : bucket === 'pool' ? db().tasks.filter((t) => t.claim_pool && !t.claimed_by && canAct(t.level_kind)).map(toSummary)
       : db().tasks.filter((t) => (t.state === 'in_review' || t.state === 'in_approval') && t.submitted_by === v.employee_id && !canAct(t.level_kind)).map(toSummary);
     return counted(all, all.filter(keep).filter((x) => s.keep(x)), s.search);
   }),
