@@ -17,13 +17,15 @@ INSERT INTO public.settings (key, value, description, updated_by, updated_at)
   ON CONFLICT (key) DO NOTHING;
 
 CREATE OR REPLACE FUNCTION pm_auto_json() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT jsonb_build_object(
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: a signed-in person or a signed job
+  RETURN (SELECT jsonb_build_object(
     'version', coalesce((SELECT (s.value ->> 'version')::int FROM public.settings s WHERE s.key = 'pm.auto'), 0),
     'enabled', coalesce((SELECT (s.value ->> 'enabled')::boolean FROM public.settings s WHERE s.key = 'pm.auto'), false),
     'updated_at', (SELECT s.updated_at FROM public.settings s WHERE s.key = 'pm.auto'),
-    'updated_by', (SELECT s.updated_by FROM public.settings s WHERE s.key = 'pm.auto'))
-$$;
+    'updated_by', (SELECT s.updated_by FROM public.settings s WHERE s.key = 'pm.auto')));
+END $$;
 
 CREATE OR REPLACE FUNCTION admin_save_pm_auto(p_enabled boolean, p_reason text, p_version integer) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
