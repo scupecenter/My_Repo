@@ -30,6 +30,8 @@ export class ScheduleRiskService {
       throw problems.validation([{ path: "/target", code: "invalid", message: "A date as YYYY-MM-DD." }]);
     }
     try {
+      // explicit scope check (BR4, P-L33, migration 9174): sites view in the site's region, not RLS alone; unknown and out of scope answer alike
+      await this.db.tx.$executeRaw(Prisma.sql`SELECT schedule_risk_site_guard(${siteId}::uuid)`);
       const sites = await this.db.tx.$queryRaw<{ site_code: string; today: string }[]>(Prisma.sql`SELECT site_code, cal_today()::text AS today FROM sites WHERE id = ${siteId}::uuid`);
       const site = sites[0];
       if (!site) throw problems.notFound();
