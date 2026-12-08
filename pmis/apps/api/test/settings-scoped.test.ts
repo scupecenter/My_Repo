@@ -126,3 +126,32 @@ describe('settings inheritance (P-18)', () => {
     expect((await plain.api.call('delete', '/settings/scoped', { reason: 'P-18 test: no rights', key: KEY, scope: 'system' })).status).toBe(403);
   });
 });
+
+describe('L-7 (9302): settings read doors need an all-regions delegation', () => {
+  const mig9302 = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '9302_l7_settings_doors_all_regions', 'migration.sql'), 'utf8');
+  const mirror9302 = readFileSync(join(root, 'db', 'sql', '9302_l7_settings_doors_all_regions.sql'), 'utf8');
+
+  it('the migration and its mirror are identical and carry the all-regions guard on both doors', async () => {
+    expect(mig9302).toBe(mirror9302);
+    for (const fn of ['settings_resolve', 'settings_scoped_list']) {
+      const body = mig9302.slice(mig9302.indexOf(`CREATE OR REPLACE FUNCTION ${fn}(`), mig9302.indexOf('$$;', mig9302.indexOf(`CREATE OR REPLACE FUNCTION ${fn}(`)));
+      expect(body).toContain("app_actor_region_filter('admin.settings', 'view') IS NULL");
+    }
+  });
+
+  it('a region-limited admin.settings delegate gets 403 on the read routes; an all-regions delegate still reads', async () => {
+    const app2 = await startApp();
+    const db2 = await superDb();
+    try {
+      const limited = await actor(app2, db2, { regions: [3], grants: [['admin.settings', 'view']] });
+      const allRegions = await actor(app2, db2, { regions: null, grants: [['admin.settings', 'view']] });
+      expect((await limited.api.call('get', '/settings/resolved?key=p18.l7.test')).status).toBe(403);
+      expect((await limited.api.call('get', '/settings/scoped?scope=system')).status).toBe(403);
+      expect((await allRegions.api.call('get', '/settings/resolved?key=p18.l7.test')).status).toBe(200);
+      expect((await allRegions.api.call('get', '/settings/scoped?scope=system')).status).toBe(200);
+    } finally {
+      await db2.end();
+      await app2.close();
+    }
+  }, 300000);
+});
