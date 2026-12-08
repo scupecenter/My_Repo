@@ -11,7 +11,6 @@ import { makeSite } from './wf-helpers';
 const REGION = 7;
 let db: PgClient;
 let adminId: string;
-type J = Record<string, any>;
 
 beforeAll(async () => {
   db = await superDb();
