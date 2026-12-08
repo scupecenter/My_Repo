@@ -35,7 +35,7 @@ const CASES: Record<string, { ui: () => ReactElement; route: string; rows: boole
   'site-master-map': { ui: () => <Sites />, route: '/sites?layout=map', rows: false },
   'site-master-board': { ui: () => <Sites />, route: '/sites?layout=board', rows: false },
   'site-tasks': { ui: () => <SiteAt />, route: `/sites/${SITE}`, rows: true },
-  'site-tasks-timeline': { ui: () => <SiteAt />, route: `/sites/${SITE}`, rows: false, before: () => localStorage.setItem('pmis.site.layout', '"timeline"') },
+  'site-tasks-timeline': { ui: () => <SiteAt />, route: `/sites/${SITE}`, rows: false, before: () => localStorage.setItem('sham.site.layout', '"timeline"') },
   registers: { ui: () => <Reg />, route: '/registers/procurement', rows: true },
   'my-work': { ui: () => <MyWork />, route: '/my-work', rows: true },
   approvals: { ui: () => <Approvals />, route: '/approvals', rows: true },
