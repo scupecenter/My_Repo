@@ -465,11 +465,11 @@ describe('hybrid mode list', () => {
       'GET /as-built/items/:id', 'PATCH /as-built/items/:id', 'POST /tasks/:id/overrides', 'POST /overrides/:override_id/revert', 'GET /me/tasks',  'GET /me/menu-counts','GET /me/day', 'GET /me/tasks.ics',
       'GET /settings/comment-threads', 'PUT /settings/comment-threads', 'GET /exports/parts', 'POST /exports/master', 'GET /exports/master', 'GET /exports/master/:id/download',
       // contract 0.15.598: Report Center library, run and PDF
-      'GET /reports/library', 'POST /reports/:key/run', 'POST /reports/:key/pdf',
+      'GET /reports/library', 'POST /reports/:key/run', 'POST /reports/:key/pdf', 'POST /reports/:key/xlsx', 'POST /reports/:key/docx', 'POST /reports/:key/png',
       // contract 0.15.8401 (migration 8401): Report Center send by email and the delivery log
       'POST /reports/:key/send', 'GET /reports/deliveries', 'GET /reports/deliveries/:id/snapshot',
       // contract 0.15.8402 (migration 8402): Report Center schedules
-      'GET /reports/schedules', 'PUT /reports/schedules', 'DELETE /reports/schedules/:id',
+      'GET /reports/schedules', 'PUT /reports/schedules', 'DELETE /reports/schedules/:id', 'GET /reports/designs', 'PUT /reports/designs', 'DELETE /reports/designs/:id', 'GET /settings/reports/public-share', 'PUT /settings/reports/public-share', 'GET /reports/shares', 'DELETE /reports/shares/:id', 'POST /reports/:key/share', 'GET /public/reports/:token',
       // contract 0.15.8403 (migration 8403): Report Center settings
       'GET /settings/reports', 'PUT /settings/reports',
       // contract 0.15.8404 (migration 8404): Report Center notice to company contacts
@@ -507,9 +507,9 @@ describe('hybrid mode list', () => {
       'GET /companies/onboarding', 'POST /companies/onboarding-bulk', 'POST /companies/import', 'GET /companies/:id/onboarding',
       'PUT /companies/:id/onboarding/:item',
       'GET /bi/datasets', 'GET /bi/datasets/:x', 'GET /settings/bi-feed', 'PUT /settings/bi-feed',
-      'POST /reports/:key/xlsx', 'POST /reports/:key/docx', 'POST /reports/:key/png', 'GET /reports/designs',
-      'PUT /reports/designs', 'DELETE /reports/designs/:id', 'GET /settings/reports/public-share', 'PUT /settings/reports/public-share',
-      'GET /reports/shares', 'DELETE /reports/shares/:id', 'POST /reports/:key/share', 'GET /public/reports/:token',
+      
+      
+      
     ]);
     expect(realApiHandlers(false)).toHaveLength(0);
     expect(realApiHandlers(true)).toHaveLength(REAL_API_AUTH_USERS.length);
