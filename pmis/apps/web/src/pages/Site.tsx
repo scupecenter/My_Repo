@@ -86,8 +86,6 @@ export function Site() {
   // the Meetings section (M11, folded into M3 / migration 2120) shows only while the meetings module is on
   const meetOn = useMeetingsFeatures().data?.enabled === true;
   const tabs2 = ['master', 'documents', 'snags', 'scope', 'activity', 'stages', 'linked', 'compare', ...(meetOn ? ['meetings'] : []), ...(dispatch.isSuccess ? ['warehouse'] : [])];
-  const section = tabs2.includes(sp.get('tab') ?? '') ? (sp.get('tab') as 'master' | 'documents' | 'snags' | 'scope' | 'activity' | 'stages' | 'linked' | 'compare' | 'meetings' | 'warehouse') : '';
-  const tabs2 = ['master', 'documents', 'snags', 'scope', 'activity', 'stages', 'linked', 'compare', ...(dispatch.isSuccess ? ['warehouse'] : [])];
   // A-07: a related-records / notification link may name one snag or document (?snag= / ?doc=) without a tab; open its section.
   const snagId = sp.get('snag');
   const docId = sp.get('doc');
