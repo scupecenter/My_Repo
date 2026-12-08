@@ -81,4 +81,15 @@ describe('comfort defaults (4173)', () => {
     expect(back.status).toBe(200);
     expect(back.body).toMatchObject({ values: ALL });
   });
+
+  it('the comfort_defaults_value door refuses a session with no signed-in actor', async () => {
+    const bare = await superDb();
+    try {
+      for (const call of ['comfort_defaults_value()']) {
+        await expect(bare.query(`SELECT ${call}`), call).rejects.toThrow(/no signed-in actor/);
+      }
+    } finally {
+      await bare.end();
+    }
+  });
 });
