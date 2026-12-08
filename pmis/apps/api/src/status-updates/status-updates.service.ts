@@ -53,9 +53,6 @@ interface Row {
   created_at: Date;
   updated_at: Date;
   editable: boolean;
-  site_id: string | null;
-  site_code: string | null;
-  site_name: string | null;
   ts: string;
   site_id: string | null;
   task_id: string | null;
