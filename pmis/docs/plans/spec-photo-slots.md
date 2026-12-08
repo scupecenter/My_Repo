@@ -2,6 +2,8 @@
 
 Status: DRAFT-SPEC. This PR holds the agreed details only. Code is built into this same PR later.
 
+Carrier check (2026-12-04, against main and open PR heads): partly carried. The photo-slot table (migration 469) and the D6 missing-photo rule (#522) are merged. Per-photo QC in slots is open in #1928, snag photos on slots in #2106 and #2320. The five places listed here are not individually verified.
+
 ## Agreed requirements
 Decision 32, approved by the project lead 2026-11-27 10:29.
 - Add a photo field in five places that have none today:
