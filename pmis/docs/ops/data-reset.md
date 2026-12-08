@@ -355,7 +355,17 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 |---|---|---|
 | workflow_definitions | KEEP | Workflow versions. |
 | assignment_rules | KEEP | Auto-assign rules (1495): configuration; a reset of project data never removes them. |
+| marketplace_releases | KEEP | FT-32 PART 2 (9401): release records (fingerprint, scan, compatibility, snapshot) are audit evidence. |
+| marketplace_requests | KEEP | FT-32 PART 2 (9402): request, decision and apply history is audit evidence. |
 | field_form_submissions | KEEP | Forms filled in Field mode (1496), one row per client_id; kept in the keep list of data_reset_plan() by migration 1496. |
+| mail_accounts | KEEP | Mail accounts (2200): a reset of operational data does not touch mail. |
+| mail_account_secrets | KEEP | Mail account credentials (2200): kept with mail_accounts. |
+| mail_messages | KEEP | Synced mail messages (2200): kept with mail_accounts. |
+| mail_message_attachments | KEEP | Attachments of synced mail (2200): kept with mail_accounts. |
+| mail_sync_log | KEEP | Mail sync history (2200): kept with mail_accounts. |
+| mail_shared_inboxes | KEEP | Shared inboxes (2200): kept with mail_accounts. |
+| mail_shared_members | KEEP | Shared inbox membership (2200): kept with mail_accounts. |
+| mail_shared_items | KEEP | Shared mail items (2200): kept with mail_accounts. |
 | workflow_streams | KEEP | Streams of a version. |
 | workflow_views | KEEP | Stream views. |
 | workflow_view_members | KEEP | Stream view members. |
