@@ -1,6 +1,6 @@
 import { Injectable, Logger, StreamableFile } from '@nestjs/common';
 import { fileLimit } from '../file-limits/file-limits';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { Zip, ZipPassThrough } from 'fflate';
 import { createWriteStream, promises as fs } from 'node:fs';
 import { tmpdir } from 'node:os';
