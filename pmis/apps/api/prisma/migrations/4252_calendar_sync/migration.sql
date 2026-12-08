@@ -67,7 +67,7 @@ END $$;
 -- Creates or updates the caller's connection (the OAuth callback writes the tokens; a plain save keeps the stored ones when none are sent).
 CREATE OR REPLACE FUNCTION calendar_connection_save(p_item jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE me uuid := public.app_actor(); k text; id uuid; old public.calendar_connections%ROWTYPE; nw public.calendar_connections%ROWTYPE;
+DECLARE me uuid := public.app_actor(); k text; v_id uuid; old public.calendar_connections%ROWTYPE; nw public.calendar_connections%ROWTYPE;
 BEGIN
   IF me IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF p_item IS NULL OR jsonb_typeof(p_item) <> 'object' THEN
@@ -86,18 +86,18 @@ BEGIN
   END IF;
   IF p_item ->> 'id' IS NOT NULL THEN
     IF (p_item ->> 'id') !~ '^[0-9a-fA-F-]{36}$' THEN PERFORM public.wf_err('not_found'); END IF;
-    id := (p_item ->> 'id')::uuid;
-    SELECT * INTO old FROM public.calendar_connections WHERE id = id AND user_id = me FOR UPDATE;
+    v_id := (p_item ->> 'id')::uuid;
+    SELECT * INTO old FROM public.calendar_connections c WHERE c.id = v_id AND c.user_id = me FOR UPDATE;
     IF old.id IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
   ELSE
-    id := gen_random_uuid();
+    v_id := gen_random_uuid();
   END IF;
   IF EXISTS (SELECT 1 FROM public.calendar_connections
-             WHERE user_id = me AND provider = p_item ->> 'provider' AND calendar_id = p_item ->> 'calendar_id' AND id <> id) THEN
+             WHERE user_id = me AND provider = p_item ->> 'provider' AND calendar_id = p_item ->> 'calendar_id' AND calendar_connections.id <> v_id) THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/calendar_id', 'invalid', 'This calendar is already connected.')));
   END IF;
   INSERT INTO public.calendar_connections (id, user_id, provider, calendar_id, display_name, access_token_enc, refresh_token_enc, token_expires_at, sync_token, enabled)
-  VALUES (id, me, p_item ->> 'provider', p_item ->> 'calendar_id', left(coalesce(p_item ->> 'display_name', ''), 200),
+  VALUES (v_id, me, p_item ->> 'provider', p_item ->> 'calendar_id', left(coalesce(p_item ->> 'display_name', ''), 200),
     coalesce(p_item ->> 'access_token_enc', ''), coalesce(p_item ->> 'refresh_token_enc', ''),
     CASE WHEN p_item ? 'token_expires_at' THEN (p_item ->> 'token_expires_at')::timestamptz ELSE NULL END,
     CASE WHEN p_item ? 'sync_token' THEN p_item ->> 'sync_token' ELSE NULL END,

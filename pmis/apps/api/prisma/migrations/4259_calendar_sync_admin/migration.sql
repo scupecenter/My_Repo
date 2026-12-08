@@ -2,7 +2,7 @@
 --
 -- WHAT. 4252 reads the Google/Outlook client from the server environment only. This migration lets an administrator switch the sync on or off and
 -- enter the provider client in Settings (SLA and time, Calendar), and gives the worker its poll interval and the push/pull switches.
---   * Setting `calendar.sync` {enabled false, poll_minutes 15, push true, pull true, pull_days 60} in the existing `settings` table (a data row, no new
+--   * Setting `calendar.sync` {enabled false, poll_minutes 60, push true, pull true, pull_days 60} in the existing `settings` table (a data row, no new
 --     table). Changed only by admin_set_calendar_sync: the existing admin.settings check, a reason, an audit row, an If-Match version.
 --   * calendar_sync_apps: the OAuth client id and the ENCRYPTED client secret of each provider (AES-256-GCM made by the API, authenticated data
 --     `app:<provider>`). The only new table. Definer only: RLS enabled and forced, no policy, REVOKE ALL from PUBLIC and pmis_app (app_grants.sql).
@@ -11,7 +11,7 @@
 -- No new permission key, no role, no change to any existing table, function or grant. The sync stays OFF until an administrator turns it on.
 
 INSERT INTO settings (key, value, description, updated_at)
-VALUES ('calendar.sync', '{"enabled": false, "poll_minutes": 15, "push": true, "pull": true, "pull_days": 60}'::jsonb,
+VALUES ('calendar.sync', '{"enabled": false, "poll_minutes": 60, "push": true, "pull": true, "pull_days": 60}'::jsonb,
         'Two-way calendar sync with Google and Outlook (4259): off by default. Changed only through admin_set_calendar_sync.', now())
 ON CONFLICT (key) DO NOTHING;
 
@@ -29,7 +29,7 @@ REVOKE ALL ON public.calendar_sync_apps FROM PUBLIC;
 
 CREATE OR REPLACE FUNCTION calendar_sync_cfg() RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT '{"enabled": false, "poll_minutes": 15, "push": true, "pull": true, "pull_days": 60}'::jsonb
+  SELECT '{"enabled": false, "poll_minutes": 60, "push": true, "pull": true, "pull_days": 60}'::jsonb
          || coalesce((SELECT value FROM public.settings WHERE key = 'calendar.sync'), '{}'::jsonb)
 $$;
 
@@ -67,7 +67,7 @@ BEGIN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/poll_minutes', 'out_of_range', 'Poll 5 to 1440 minutes, pull 1 to 365 days.'))));
   END IF;
   INSERT INTO public.settings (key, value, description, updated_at)
-  VALUES ('calendar.sync', '{"enabled": false, "poll_minutes": 15, "push": true, "pull": true, "pull_days": 60}'::jsonb, 'Two-way calendar sync (4259).', now())
+  VALUES ('calendar.sync', '{"enabled": false, "poll_minutes": 60, "push": true, "pull": true, "pull_days": 60}'::jsonb, 'Two-way calendar sync (4259).', now())
   ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'calendar.sync' FOR UPDATE;
   cur := public.calendar_sync_state_json();

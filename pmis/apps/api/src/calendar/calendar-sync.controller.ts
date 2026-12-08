@@ -1,14 +1,22 @@
-import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Put, Query, Res } from '@nestjs/common';
-import type { Response } from 'express';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Put, Query, Req, Res } from '@nestjs/common';
+import type { Request, Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth, Public } from '../auth/decorators';
+import { RateLimiter } from '../auth/rate-limiter';
 import { etagHeader } from '../common/etag';
+import { problems } from '../common/problem';
 import { CalendarSyncService } from './calendar-sync.service';
 
-/** Two-way Google/Outlook calendar sync (contract 0.15.4252, FT-17, migration 4252). */
+/** The public callback is limited per address: a person finishes it once, so this is generous. */
+const CALLBACK_PER_MINUTE = 20;
+
+/** Two-way Google/Outlook calendar sync (contract 0.15.4252, FT-17, migration 4252; the state and owner hardening is 0.15.9156, migration 9162). */
 @Controller('me/calendar-sync')
 export class CalendarSyncController {
-  constructor(private readonly svc: CalendarSyncService) {}
+  constructor(
+    private readonly svc: CalendarSyncService,
+    private readonly limiter: RateLimiter,
+  ) {}
 
   @Get()
   list(@Auth() auth: AuthContext) {
@@ -23,15 +31,19 @@ export class CalendarSyncController {
 
   @Post('auth/:provider')
   @HttpCode(200)
-  start(@Auth() auth: AuthContext, @Param('provider') provider: string) {
-    return this.svc.startAuth(auth, provider);
+  start(@Auth() auth: AuthContext, @Param('provider') provider: string, @Res({ passthrough: true }) res: Response) {
+    return this.svc.startAuth(auth, provider, res);
   }
 
-  /** The OAuth callback: public, the HMAC state carries the user. */
+  /** The OAuth callback: public, rate limited per address; the single-use state (with this browser's binding cookie) names the person. */
   @Public()
   @Get('callback')
-  callback(@Query('code') code: string | undefined, @Query('state') state: string | undefined) {
-    return this.svc.callback(code, state);
+  async callback(@Query('code') code: unknown, @Query('state') state: unknown, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const wait = await this.limiter.hit(`calendar-callback:${req.ip ?? 'unknown'}`, CALLBACK_PER_MINUTE);
+    if (wait) throw problems.rateLimited(wait);
+    const binding = this.svc.bindingFrom(req);
+    this.svc.clearBinding(res);
+    return this.svc.callback(code, state, binding);
   }
 
   @Post(':id/sync')

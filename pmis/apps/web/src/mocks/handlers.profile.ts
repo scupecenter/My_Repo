@@ -189,7 +189,7 @@ const npHandlers = [
 ];
 /** FT-17 (contract 0.15.4252): the mock calendar sync of the signed-in person. No provider is called; Google is "set up", Outlook answers not configured, like a server without that client. */
 const CAL_CONNS: { id: string; provider: 'google' | 'outlook'; calendar_id: string; display_name: string; enabled: boolean; last_sync_at: string | null; last_error: string | null; created_at: string }[] = [];
-const CAL_ADMIN = { enabled: true, locked: false, poll_minutes: 15, push: true, pull: true, pull_days: 60, version: 1, redirect_uri: 'https://pmis.example/api/v1/me/calendar-sync/callback' as string | null,
+const CAL_ADMIN = { enabled: true, locked: false, poll_minutes: 60, push: true, pull: true, pull_days: 60, version: 1, redirect_uri: 'https://pmis.example/api/v1/me/calendar-sync/callback' as string | null,
   apps: [{ provider: 'google', configured: true, client_id: 'client-google' }, { provider: 'outlook', configured: false, client_id: null }] as { provider: 'google' | 'outlook'; configured: boolean; client_id: string | null }[] };
 const calList = () => ({ items: CAL_CONNS, enabled: CAL_ADMIN.enabled, providers: CAL_ADMIN.apps.map((a) => ({ provider: a.provider, configured: a.configured })) });
 const calAdminOut = () => HttpResponse.json(CAL_ADMIN, { headers: { ETag: `"${CAL_ADMIN.version}"` } });
