@@ -810,12 +810,9 @@ export class LogsService {
     if (!j || j.scope?.kind !== kind || j.requested_by !== auth.user.id) throw problems.notFound('The export does not exist.');
     if (j.status !== 'done' || !j.storage_key) throw new ProblemException(409, 'invalid_transition', { detail: `The export is ${j.status}.` });
     if (j.expires_at && j.expires_at.getTime() < Date.now()) throw new ProblemException(410, 'export_expired', { detail: 'The export has expired: start it again.' });
-    const name = `GSDN_${LOG_EXPORT[kind].fileLabel}_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.csv`;
+    const name = `PMIS_${LOG_EXPORT[kind].fileLabel}_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.csv`;
     await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write(${LOG_EXPORT[kind].actionPrefix + '.export_download'}::text,
       ${LOG_EXPORT[kind].entity}::text, ${id}::text, NULL, ${JSON.stringify({ export_id: id, download_name: name, row_count: j.file_count })}::jsonb, NULL)`);
-    const name = `PMIS_${kind === 'audit_export' ? 'AuditLog' : 'SecurityLog'}_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.csv`;
-    await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write(${kind === 'audit_export' ? 'audit_log.export_download' : 'security_log.export_download'}::text,
-      ${kind === 'audit_export' ? 'audit_log' : 'security_log'}::text, ${id}::text, NULL, ${JSON.stringify({ export_id: id, download_name: name, row_count: j.file_count })}::jsonb, NULL)`);
     return {
       file: new StreamableFile(await this.storage.store.get(j.storage_key), { type: 'text/csv; charset=utf-8', disposition: attachmentHeader(name), length: Number(j.size_bytes) }),
       headers: { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' },
