@@ -7,7 +7,7 @@ import { QUARANTINE_PREFIX, makeQuarantine, quarantineFiles, thumbKeysFor } from
 // The quarantine directory of a data reset is named by a stamp of one-second resolution. Two runs in the same second (seen in CI after #211)
 // made the second one fail with 409 quarantine_unavailable: the name must be unique, and an existing directory never reused.
 describe('makeQuarantine: a unique directory per run', () => {
-  const store = mkdtempSync(join(tmpdir(), 'pmis-quar-store-'));
+  const store = mkdtempSync(join(tmpdir(), 'sham-quar-store-'));
   afterAll(() => rmSync(store, { recursive: true, force: true }));
 
   it('two runs with the same stamp get two different, new directories', async () => {
@@ -23,7 +23,7 @@ describe('makeQuarantine: a unique directory per run', () => {
 });
 
 describe('thumbnails follow their originals into the quarantine', () => {
-  const store = mkdtempSync(join(tmpdir(), 'pmis-quar-thumbs-'));
+  const store = mkdtempSync(join(tmpdir(), 'sham-quar-thumbs-'));
   afterAll(() => rmSync(store, { recursive: true, force: true }));
 
   it('finds every size and format of a source, and moves them, whatever the size setting was', async () => {
