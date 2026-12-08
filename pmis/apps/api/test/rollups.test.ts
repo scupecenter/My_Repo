@@ -57,8 +57,24 @@ describe('stored roll-ups', () => {
     }
     const au = await db.query(`SELECT count(*)::int AS n FROM audit_log WHERE action = 'rollup_def_create' AND entity_id = 'test_ru_count'`);
     expect(au.rows[0].n).toBeGreaterThanOrEqual(1);
+    // rollup_refresh needs the verified 'notification_policy' job context (Claude-audit gate in 1192); the superuser test session names it with the plain setting (legacy path).
+    await db.query(`SELECT set_config('app.job_name', 'notification_policy', false)`);
     const q = await db.query(`SELECT rollup_refresh(NULL, 10) AS n`);
     expect(typeof q.rows[0].n).toBe('number');
+    await db.query(`SELECT set_config('app.job_name', '', false)`);
+  });
+
+  it('the app role cannot call rollup_refresh without the verified job context (1192 gate)', async () => {
+    await db.query('SET ROLE pmis_app');
+    try {
+      await expect(db.query(`SELECT rollup_refresh(NULL, 10)`)).rejects.toThrow(/notification_policy job context/);
+      // a plain setting does not stand in for the signed context
+      await db.query(`SELECT set_config('app.job_name', 'notification_policy', false)`);
+      await expect(db.query(`SELECT rollup_refresh(NULL, 10)`)).rejects.toThrow(/notification_policy job context/);
+    } finally {
+      await db.query(`SELECT set_config('app.job_name', '', false)`);
+      await db.query('RESET ROLE');
+    }
   });
 
   it('keeps the stored tables out of reach of the app role', async () => {

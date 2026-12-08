@@ -111,11 +111,33 @@ BEGIN
   END IF;
 END $$;
 
+
+-- Claude audit on #983: rollup_refresh is a SECURITY DEFINER writer granted to the application role with no caller or job check: SQL running as
+-- the application role (an injection, a bug) could drain and rewrite every stored roll-up value at will. The refresh is reached only from the
+-- notification_policy job tick (jobs.service.ts, which runs under the runner's signed 'notification_policy' job context); the application role
+-- cannot mint that context itself. REVOKE EXECUTE is not possible: the tick runs as the application role.
+CREATE OR REPLACE FUNCTION rollup_require_refresh() RETURNS void
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'notification_policy' THEN
+    RAISE EXCEPTION 'stored rollups: a verified notification_policy job context is required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+END;
+$$;
+
+DO $$
+BEGIN
+  ALTER FUNCTION rollup_require_refresh() OWNER TO pmis_definer;
+  REVOKE ALL ON FUNCTION rollup_require_refresh() FROM PUBLIC;
+  GRANT EXECUTE ON FUNCTION rollup_require_refresh() TO pmis_definer;
+END $$;
+
 -- Drain the queue (p_hosts NULL = every host). Returns how many values were written.
 CREATE OR REPLACE FUNCTION rollup_refresh(p_hosts uuid[], p_limit integer) RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE e record; r record; n integer := 0;
 BEGIN
+  PERFORM public.rollup_require_refresh();
   FOR e IN SELECT q.def_code, q.host_entity FROM public.rollup_events q
             WHERE p_hosts IS NULL OR q.host_entity = ANY (p_hosts)
             ORDER BY q.queued_at LIMIT greatest(coalesce(p_limit, 500), 1) FOR UPDATE SKIP LOCKED LOOP
