@@ -6,6 +6,7 @@ RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE a record; ref date := coalesce(p_ref, public.cal_today()); wks integer := coalesce(p_weeks, 12); start_w date; out_ jsonb;
 BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF wks < 2 OR wks > 26 THEN
     PERFORM public.calc_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/weeks', 'code', 'invalid', 'message', 'The weeks are 2 to 26.'))));
   END IF;
