@@ -21,5 +21,6 @@ export const pmSchedulesPutSchema = z
   .object({
     reason: z.string().trim().min(3).max(1000),
     schedules: z.array(schedule).max(100),
+    notify_due: z.boolean().optional(),
   })
   .strict();

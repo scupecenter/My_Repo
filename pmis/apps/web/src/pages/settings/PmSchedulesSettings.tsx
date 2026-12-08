@@ -36,9 +36,12 @@ export function PmSchedulesSettings() {
   const gen = useGeneratePmDraft();
   const [draft, setDraft] = useState<PmScheduleInput[] | null>(null);
   const [open, setOpen] = useState(false);
+  const [notify, setNotify] = useState<boolean | null>(null);
   if (!q.data) return <section className="card p-4" data-testid="page-pm-settings"><QueryFallback queries={[q]} testid="pm-settings-loading" /></section>;
   const s = q.data;
   const rows: PmScheduleInput[] = draft ?? s.schedules.map(({ id, name_en, name_ar, register_key, site_id, record_type, data, every, unit, next_due, active }) => ({ id, name_en, name_ar, register_key, site_id, record_type, data, every, unit, next_due, active }));
+  const notifyOn = notify ?? s.notify_due ?? false;
+  const dirty = !!draft || (notify !== null && notify !== (s.notify_due ?? false));
   const ar = i18n.language.startsWith("ar");
   const regName = (k: string) => { const r = s.catalogue.registers.find((x) => x.key === k); return r ? ((ar && r.name_ar) || r.name_en) : k; };
   const change = (i: number, patch: Partial<PmScheduleInput>) => setDraft(rows.map((g, j) => (j === i ? { ...g, ...patch } : g)));
@@ -57,6 +60,8 @@ export function PmSchedulesSettings() {
         {t("scopeMatch.version", { version: s.version })}
         {draft && <span className="chip ms-2">{t("scopeMatch.unsaved")}</span>}
       </p>
+      <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" data-testid="pm-notify-due" checked={notifyOn} onChange={(e) => setNotify(e.target.checked)} />
+        <span><span className="font-semibold">{t("pm.notify_due")}</span><span className="block text-xs text-mute">{t("pm.notify_due_note")}</span></span></label>
       {rows.length === 0 && <p className="text-mute" data-testid="pm-empty">{t("pm.none")}</p>}
       <ul className="space-y-3">
         {rows.map((g, i) => {
@@ -120,13 +125,13 @@ export function PmSchedulesSettings() {
       </ul>
       <div className="flex flex-wrap gap-2">
         <button className="btn" data-testid="pm-add" disabled={rows.length >= 100 || s.catalogue.registers.length === 0} onClick={add}><Plus size={16} aria-hidden="true" /> {t("pm.add")}</button>
-        <button className="btn btn-accent" data-testid="pm-save" disabled={!draft || invalid} onClick={() => setOpen(true)}>{t("common.save")}</button>
-        {draft && <button className="btn" data-testid="pm-discard" onClick={() => setDraft(null)}>{t("common.cancel")}</button>}
+        <button className="btn btn-accent" data-testid="pm-save" disabled={!dirty || invalid} onClick={() => setOpen(true)}>{t("common.save")}</button>
+        {dirty && <button className="btn" data-testid="pm-discard" onClick={() => { setDraft(null); setNotify(null); }}>{t("common.cancel")}</button>}
       </div>
-      <UnsavedGuard scope="settings" dirty={!!draft} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: s.version, body: { schedules: rows.map((g) => ({ ...g, name_en: g.name_en.trim(), name_ar: g.name_ar?.trim() || null })), reason } }, { onSuccess: () => res(true), onError: () => res(false) }))} />
+      <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: s.version, body: { schedules: rows.map((g) => ({ ...g, name_en: g.name_en.trim(), name_ar: g.name_ar?.trim() || null })), notify_due: notifyOn, reason } }, { onSuccess: () => res(true), onError: () => res(false) }))} />
       <FormDialog inline open={open} onClose={() => setOpen(false)} title={t("pm.save_title")} testid="pm-save-dialog" busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
-        onSubmit={(reason) => set.mutate({ version: s.version, body: { schedules: rows.map((g) => ({ ...g, name_en: g.name_en.trim(), name_ar: g.name_ar?.trim() || null })), reason } },
-          { onSuccess: () => { setDraft(null); setOpen(false); toast(t("settings.audited")); } })} />
+        onSubmit={(reason) => set.mutate({ version: s.version, body: { schedules: rows.map((g) => ({ ...g, name_en: g.name_en.trim(), name_ar: g.name_ar?.trim() || null })), notify_due: notifyOn, reason } },
+          { onSuccess: () => { setDraft(null); setNotify(null); setOpen(false); toast(t("settings.audited")); } })} />
     </section>
   );
 }
