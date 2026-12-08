@@ -20,6 +20,9 @@
   (default 20). No migration, no table, no permission key, no role, no grant change. Read, unread
   and snooze stay per notification; grouping writes nothing and changes no rule.
 - Web: one Group by control in the Inbox (`?group=record|kind|none`). `record` is the grouped view of this PR (server groups, date buckets) and is the default; `kind` and `none` are the flat list, with or without kind headers (UX-2). `?view=flat` from older links means `none`. The UX-2 triage (select boxes and bulk bar, Done and Later buttons, d / l / u keys) works on the rows of every view.
+
+## Files
+
 - API: `apps/api/src/notifications/notifications.service.ts` (`grouped`, shared `listFilters`),
   `apps/api/src/notifications/notifications.controller.ts` (`GET /notifications/grouped`).
 - Contract: `contracts/openapi.yaml` (changelog 0.15.4257, path, `NotificationGroup` schema);
@@ -27,8 +30,8 @@
   `apps/web/src/api/types.ts` (`NotificationGroup`).
 - Web: `apps/web/src/api/x.ts` (`useGroupedInbox`, `enabled` on `useInbox`),
   `apps/web/src/components/InboxGroups.tsx` (new), `apps/web/src/components/InboxRow.tsx` (new,
-  the row + snooze menu moved out of `Inbox.tsx`), `apps/web/src/pages/Inbox.tsx` (view toggle),
-  `apps/web/src/i18n/en.json` + `ar.json` (view, grouped, flat, group_count, group_expand,
+  the row + snooze menu moved out of `Inbox.tsx`), `apps/web/src/pages/Inbox.tsx` (one Group by control, triage state),
+  `apps/web/src/i18n/en.json` + `ar.json` (group_count, group_expand,
   group_collapse, grouped_hint, bucket_today/yesterday/last_week/older).
 
 ## Tests (CI)
