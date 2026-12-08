@@ -27,7 +27,8 @@ for (const [locale, theme] of [['en', 'light'], ['ar', 'dark']] as const) {
     await expect(page.getByTestId('reply-list')).toContainText('Noted, thanks.');
     await shot('messages-thread');
     await page.getByTestId('messages-new').click();
-    await page.getByTestId('new-message-to').selectOption({ index: 1 });
+    await page.getByTestId('new-message-to').click();
+    await page.locator('[data-testid^="new-message-opt-"]').first().click();
     await shot('messages-new');
     await page.keyboard.press('Escape');
     await signOutViaMenu(page);

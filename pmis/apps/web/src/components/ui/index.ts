@@ -4,3 +4,4 @@ export { Toolbar } from './Toolbar';
 export { Switch, type SwitchProps } from './Switch';
 export { Input } from './Input';
 export { Badge } from './Badge';
+export { Chooser, type ChooserOption, type ChooserProps } from './Chooser';
