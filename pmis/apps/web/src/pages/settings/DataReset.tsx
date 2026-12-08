@@ -10,6 +10,7 @@ import {
   useRunDataReset, useSetDataResetSettings, type DataResetNarrow, type DataResetPart, type DataResetPlanTable, type DataResetRequest,
 } from '@/api/dataReset';
 import { ResetResultDialog } from '@/components/ResetResultDialog';
+import { RetentionPanel } from '@/components/RetentionPanel';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { CategoryPicker, ConfirmDialog, ResultDialog, categoryRows, resultSeen } from './DataResetCategories';
@@ -679,6 +680,7 @@ function ArchivePanel({ r, canMake, making, error, onMake, when }: {
       </div>
       {(error || dl.error) && <p role="alert" className="text-lateInk" data-testid="dr-archive-error">{error ?? dl.error}</p>}
       <p className="text-xs text-mute">{t('dr.archive_restore_note')}</p>
+      <RetentionPanel />
     </div>
   );
 }
