@@ -1,12 +1,12 @@
--- 4297_automation_rules: I-1 automation builder, stage 1 (spec I-1, PR #3070; contract 0.15.4297). Additive.
--- Mirror: db/sql/4297_automation_rules.sql (kept identical to prisma/migrations/4297_automation_rules/migration.sql).
+-- 4297_automation_flows: I-1 automation builder, stage 1 (spec I-1, PR #3070; contract 0.15.4297). Additive.
+-- Mirror: db/sql/4297_automation_flows.sql (kept identical to prisma/migrations/4297_automation_flows/migration.sql).
 --
 -- WHAT. One rule = trigger + conditions + actions ("when X happens, if Y, do Z"), a Settings row a System Admin manages (admin.settings edit for
 -- all regions, If-Match version, a reason, audited). The engines stay the ones that exist: alert_rules kinds for the time-based triggers,
 -- link_triggers for the propose-a-copy action, pm.schedules for the PM-draft action. Nothing is migrated; the alert rules of the two kinds and the
--- link triggers are read through in GET /settings/automation-rules so they appear in the same Settings list.
+-- link triggers are read through in GET /settings/automation-flows so they appear in the same Settings list.
 --
--- TABLES. automation_rules (configuration, KEEP in the data reset) and automation_rule_fires (the firing journal, LOG): one fire per rule, period
+-- TABLES. automation_flows (configuration, KEEP in the data reset) and automation_flow_fires (the firing journal, LOG): one fire per rule, period
 -- key and target, as alert_rule_fires. A rule never writes an approved record in place: its strongest action is a proposal or an entry draft that a
 -- person with the right and the Matrix role confirms. Seeded rules ship OFF; a rule an admin creates starts OFF too (enabled false) until switched on.
 --
@@ -40,15 +40,15 @@
 -- targets only gate whether the rule fires at all. A notify or link action that no longer applies (record voided, trigger switched off, group
 -- gone) is skipped for that target, never fails the run.
 --
--- RUN. automation_rules_pending() lists the pending (rule, period_key, target) rows of the enabled rules, at most 500 per rule; the daily job
--- (jobs.service, automationRules step) narrows them with the compiled conditions and calls automation_rule_fire() per target, which claims the fire
--- row (INSERT ON CONFLICT DO NOTHING) and runs the notify and link actions, then automation_rule_pm_draft() once per pm action of a rule that
--- fired. A second run adds nothing. Preview (GET /settings/automation-rules/{id}/preview) runs the same pending selection and conditions in the
+-- RUN. automation_flows_pending() lists the pending (rule, period_key, target) rows of the enabled rules, at most 500 per rule; the daily job
+-- (jobs.service, automationFlows step) narrows them with the compiled conditions and calls automation_flow_fire() per target, which claims the fire
+-- row (INSERT ON CONFLICT DO NOTHING) and runs the notify and link actions, then automation_flow_pm_draft() once per pm action of a rule that
+-- fired. A second run adds nothing. Preview (GET /settings/automation-flows/{id}/preview) runs the same pending selection and conditions in the
 -- API and writes nothing; targets already fired in the current period are left out.
 --
 -- No new right, role, grant or mail kind. The notification kind stays alert_rule. No table, permission or grant change beyond the two new tables.
 
-CREATE TABLE public.automation_rules (
+CREATE TABLE public.automation_flows (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   code text NOT NULL UNIQUE CHECK (code ~ '^[a-z0-9][a-z0-9-]{1,60}$'),
   name_en text NOT NULL,
@@ -62,23 +62,23 @@ CREATE TABLE public.automation_rules (
   updated_at timestamptz NOT NULL DEFAULT now(), updated_by uuid NOT NULL REFERENCES public.users(id)
 );
 
-CREATE TABLE public.automation_rule_fires (
-  rule_id uuid NOT NULL REFERENCES public.automation_rules(id) ON DELETE CASCADE,
+CREATE TABLE public.automation_flow_fires (
+  rule_id uuid NOT NULL REFERENCES public.automation_flows(id) ON DELETE CASCADE,
   period_key text NOT NULL,
   target text NOT NULL,
   fired_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (rule_id, period_key, target)
 );
 
-ALTER TABLE public.automation_rules ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.automation_rules FORCE ROW LEVEL SECURITY;
-CREATE POLICY rls_seed_write ON public.automation_rules FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
-ALTER TABLE public.automation_rule_fires ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.automation_rule_fires FORCE ROW LEVEL SECURITY;
-CREATE POLICY rls_seed_write ON public.automation_rule_fires FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
+ALTER TABLE public.automation_flows ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.automation_flows FORCE ROW LEVEL SECURITY;
+CREATE POLICY rls_seed_write ON public.automation_flows FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
+ALTER TABLE public.automation_flow_fires ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.automation_flow_fires FORCE ROW LEVEL SECURITY;
+CREATE POLICY rls_seed_write ON public.automation_flow_fires FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
 
 -- The live version of a record: the open version when one exists, else the approved version in force (is_current). A voided-only entity has none.
-CREATE OR REPLACE FUNCTION automation_live_record(p_key text) RETURNS SETOF public.register_records
+CREATE OR REPLACE FUNCTION automation_flow_live_record(p_key text) RETURNS SETOF public.register_records
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   SELECT r.* FROM public.register_records r
   WHERE r.register_key = p_key
@@ -87,7 +87,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 $$;
 
 -- The closed per-kind trigger check. Returns the field errors (an empty array when valid).
-CREATE OR REPLACE FUNCTION automation_rule_trigger_errs(p_trigger jsonb) RETURNS jsonb
+CREATE OR REPLACE FUNCTION automation_flow_trigger_errs(p_trigger jsonb) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE errs jsonb := '[]'::jsonb; k text; keys text[]; t text; v jsonb;
 BEGIN
@@ -154,7 +154,7 @@ END $$;
 
 -- The closed actions check. p_trigger is the rule's trigger: a weekly rule has no record, so a link proposal and a ball-holder audience are refused
 -- for it. Returns the field errors (an empty array when valid).
-CREATE OR REPLACE FUNCTION automation_rule_action_errs(p_actions jsonb, p_trigger jsonb) RETURNS jsonb
+CREATE OR REPLACE FUNCTION automation_flow_action_errs(p_actions jsonb, p_trigger jsonb) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE errs jsonb := '[]'::jsonb; a jsonb; i int := 0; keys text[]; t text; au jsonb; sched jsonb;
 BEGIN
@@ -227,7 +227,7 @@ END $$;
 
 -- The rules for the management screen (admin.settings edit, as the other system settings), with the alert rules of the two reused kinds and the link
 -- triggers read through, not migrated.
-CREATE OR REPLACE FUNCTION automation_rules_json() RETURNS jsonb
+CREATE OR REPLACE FUNCTION automation_flows_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
   PERFORM public.calc_require_admin('admin.settings', false);
@@ -235,17 +235,17 @@ BEGIN
     'rules', coalesce((SELECT jsonb_agg(jsonb_build_object(
         'id', r.id, 'code', r.code, 'name_en', r.name_en, 'name_ar', r.name_ar, 'trigger', r.trigger, 'conditions', r.conditions,
         'actions', r.actions, 'enabled', r.enabled, 'version', r.version, 'created_at', r.created_at, 'updated_at', r.updated_at) ORDER BY r.code)
-      FROM public.automation_rules r), '[]'::jsonb),
+      FROM public.automation_flows r), '[]'::jsonb),
     'alert_rules', (SELECT coalesce(jsonb_agg(s.v), '[]'::jsonb) FROM (SELECT value AS v FROM jsonb_array_elements(public.alert_rules_json()) WHERE value ->> 'kind' IN ('weekly_status_missing', 'record_idle')) s),
     'link_triggers', public.link_triggers_json());
 END $$;
 
 -- Create (p_id null) or update (If-Match p_version) a rule. admin.settings edit for all regions, a reason, one audit row. The conditions tree itself is
 -- validated by the API (FilterCatalogService, the saved-views grammar on the register whitelist); the database checks only its shape here.
-CREATE OR REPLACE FUNCTION admin_automation_rule_save(p_rule jsonb, p_reason text, p_id uuid DEFAULT NULL, p_version integer DEFAULT NULL) RETURNS jsonb
+CREATE OR REPLACE FUNCTION admin_automation_flow_save(p_rule jsonb, p_reason text, p_id uuid DEFAULT NULL, p_version integer DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE
-  errs jsonb := '[]'::jsonb; cur public.automation_rules; rid uuid; before jsonb; after jsonb; trig jsonb;
+  errs jsonb := '[]'::jsonb; cur public.automation_flows; rid uuid; before jsonb; after jsonb; trig jsonb;
 BEGIN
   PERFORM public.calc_require_admin('admin.settings', true);
   -- 4297 review note: the API door is System Admin only; a delegate with settings edit must not pass through the database door either.
@@ -259,11 +259,11 @@ BEGIN
   IF p_id IS NULL THEN
     IF coalesce(p_rule ->> 'code', '') !~ '^[a-z0-9][a-z0-9-]{1,60}$' THEN
       errs := errs || jsonb_build_object('path', '/code', 'code', 'invalid', 'message', 'Lowercase letters, digits and dashes, 2 to 61 chars.');
-    ELSIF EXISTS (SELECT 1 FROM public.automation_rules x WHERE x.code = p_rule ->> 'code') THEN
+    ELSIF EXISTS (SELECT 1 FROM public.automation_flows x WHERE x.code = p_rule ->> 'code') THEN
       errs := errs || jsonb_build_object('path', '/code', 'code', 'conflict', 'message', 'The code is taken.');
     END IF;
   ELSE
-    SELECT * INTO cur FROM public.automation_rules x WHERE x.id = p_id FOR UPDATE;
+    SELECT * INTO cur FROM public.automation_flows x WHERE x.id = p_id FOR UPDATE;
     IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
     IF p_version IS NULL OR p_version <> cur.version THEN
       PERFORM public.wf_err('precondition_failed', jsonb_build_object('detail', 'The rule changed since you read it. Reload and try again.'));
@@ -275,57 +275,57 @@ BEGIN
 
   IF length(btrim(coalesce(p_rule ->> 'name_en', ''))) NOT BETWEEN 1 AND 200 THEN errs := errs || jsonb_build_object('path', '/name_en', 'code', 'invalid', 'message', '1 to 200 chars.'); END IF;
   IF length(btrim(coalesce(p_rule ->> 'name_ar', ''))) NOT BETWEEN 1 AND 200 THEN errs := errs || jsonb_build_object('path', '/name_ar', 'code', 'invalid', 'message', '1 to 200 chars.'); END IF;
-  errs := errs || public.automation_rule_trigger_errs(trig);
+  errs := errs || public.automation_flow_trigger_errs(trig);
   IF (p_rule ? 'conditions') AND p_rule -> 'conditions' IS NOT NULL AND jsonb_typeof(p_rule -> 'conditions') <> 'object' THEN
     errs := errs || jsonb_build_object('path', '/conditions', 'code', 'invalid', 'message', 'conditions is a filter tree object.');
   END IF;
   IF (trig ->> 'kind') = 'weekly_status_missing' AND (p_rule ? 'conditions') AND p_rule -> 'conditions' IS NOT NULL THEN
     errs := errs || jsonb_build_object('path', '/conditions', 'code', 'invalid', 'message', 'A weekly rule has no record to filter.');
   END IF;
-  errs := errs || public.automation_rule_action_errs(coalesce(p_rule -> 'actions', '[]'::jsonb), trig);
+  errs := errs || public.automation_flow_action_errs(coalesce(p_rule -> 'actions', '[]'::jsonb), trig);
   IF jsonb_array_length(errs) > 0 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs)); END IF;
 
   IF p_id IS NULL THEN
-    INSERT INTO public.automation_rules (code, name_en, name_ar, trigger, conditions, actions, enabled, created_by, updated_by)
+    INSERT INTO public.automation_flows (code, name_en, name_ar, trigger, conditions, actions, enabled, created_by, updated_by)
     VALUES (p_rule ->> 'code', btrim(p_rule ->> 'name_en'), btrim(p_rule ->> 'name_ar'), trig,
             CASE WHEN p_rule -> 'conditions' IS NULL THEN NULL ELSE p_rule -> 'conditions' END,
             coalesce(p_rule -> 'actions', '[]'::jsonb), coalesce((p_rule ->> 'enabled')::boolean, false), public.app_actor(), public.app_actor())
-    RETURNING automation_rules.id INTO rid;
-    SELECT to_jsonb(x) - 'created_at' - 'updated_at' INTO after FROM public.automation_rules x WHERE x.id = rid;
-    PERFORM public.log_audit_write('automation_rule_create', 'automation_rule', rid::text, NULL, after, btrim(p_reason));
+    RETURNING automation_flows.id INTO rid;
+    SELECT to_jsonb(x) - 'created_at' - 'updated_at' INTO after FROM public.automation_flows x WHERE x.id = rid;
+    PERFORM public.log_audit_write('automation_flow_create', 'automation_flow', rid::text, NULL, after, btrim(p_reason));
   ELSE
     rid := p_id;
-    SELECT to_jsonb(x) - 'created_at' - 'updated_at' INTO before FROM public.automation_rules x WHERE x.id = rid;
-    UPDATE public.automation_rules x SET
+    SELECT to_jsonb(x) - 'created_at' - 'updated_at' INTO before FROM public.automation_flows x WHERE x.id = rid;
+    UPDATE public.automation_flows x SET
       name_en = btrim(p_rule ->> 'name_en'), name_ar = btrim(p_rule ->> 'name_ar'), trigger = trig,
       conditions = CASE WHEN p_rule -> 'conditions' IS NULL THEN NULL ELSE p_rule -> 'conditions' END,
       actions = coalesce(p_rule -> 'actions', '[]'::jsonb), enabled = coalesce((p_rule ->> 'enabled')::boolean, false),
       version = x.version + 1, updated_at = now(), updated_by = public.app_actor()
     WHERE x.id = rid;
-    SELECT to_jsonb(x) - 'created_at' - 'updated_at' INTO after FROM public.automation_rules x WHERE x.id = rid;
-    PERFORM public.log_audit_write('automation_rule_update', 'automation_rule', rid::text, before, after, btrim(p_reason));
+    SELECT to_jsonb(x) - 'created_at' - 'updated_at' INTO after FROM public.automation_flows x WHERE x.id = rid;
+    PERFORM public.log_audit_write('automation_flow_update', 'automation_flow', rid::text, before, after, btrim(p_reason));
   END IF;
-  RETURN (SELECT jsonb_build_object('id', x.id, 'version', x.version) FROM public.automation_rules x WHERE x.id = rid);
+  RETURN (SELECT jsonb_build_object('id', x.id, 'version', x.version) FROM public.automation_flows x WHERE x.id = rid);
 END $$;
 
 -- The pending targets of one rule, before conditions: at most 500, in record order. The daily job narrows them with the compiled conditions and
--- calls automation_rule_fire() per target; the preview shows them (minus the ones already fired in the period).
-CREATE OR REPLACE FUNCTION automation_rule_pending(p_rule uuid, p_day date DEFAULT NULL) RETURNS TABLE (period_key text, target text, target_kind text)
+-- calls automation_flow_fire() per target; the preview shows them (minus the ones already fired in the period).
+CREATE OR REPLACE FUNCTION automation_flow_pending(p_rule uuid, p_day date DEFAULT NULL) RETURNS TABLE (period_key text, target text, target_kind text)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE
-  r public.automation_rules; d date := coalesce(p_day, public.cal_today()); wk date := d - extract(dow FROM d)::int;
+  r public.automation_flows; d date := coalesce(p_day, public.cal_today()); wk date := d - extract(dow FROM d)::int;
   t text; b int; a int; key text; fld text; st text; days int;
 BEGIN
   -- 4297: the daily automation job (signed job context) or an admin of settings (the rule preview); no other caller reads the pending targets.
-  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'automation_rules' THEN PERFORM public.calc_require_admin('admin.settings', false); END IF;
-  SELECT * INTO r FROM public.automation_rules x WHERE x.id = p_rule AND x.enabled;
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'automation_flows' THEN PERFORM public.calc_require_admin('admin.settings', false); END IF;
+  SELECT * INTO r FROM public.automation_flows x WHERE x.id = p_rule AND x.enabled;
   IF NOT FOUND THEN RETURN; END IF;
   key := r.trigger ->> 'register_key';
   IF r.trigger ->> 'kind' = 'state_changed' THEN
     FOR t IN SELECT e FROM jsonb_array_elements_text(r.trigger -> 'to') e LOOP
       RETURN QUERY
         SELECT ('state:' || t || ':' || rec.return_count)::text, rec.id::text, 'record'::text
-        FROM public.automation_live_record(key) rec
+        FROM public.automation_flow_live_record(key) rec
         WHERE (t = 'submitted' AND rec.submitted_at IS NOT NULL AND rec.state IN ('in_review', 'in_approval', 'approved'))
            OR (t = 'in_review' AND rec.state = 'in_review')
            OR (t = 'approved' AND rec.state = 'approved')
@@ -346,7 +346,7 @@ BEGIN
     st := r.trigger ->> 'state'; days := (r.trigger ->> 'days')::int;
     RETURN QUERY
       SELECT ('day:' || d::text)::text, rec.id::text, 'record'::text
-      FROM public.automation_live_record(key) rec
+      FROM public.automation_flow_live_record(key) rec
       WHERE rec.state = st AND rec.updated_at <= now() - make_interval(days => days)
       ORDER BY rec.id LIMIT 500;
   ELSIF r.trigger ->> 'kind' = 'weekly_status_missing' THEN
@@ -359,17 +359,17 @@ BEGIN
 END $$;
 
 -- The pending targets of every enabled rule, with the rule rows the job needs (trigger, conditions, actions). No conditions are applied here.
-CREATE OR REPLACE FUNCTION automation_rules_pending(p_day date DEFAULT NULL)
+CREATE OR REPLACE FUNCTION automation_flows_pending(p_day date DEFAULT NULL)
 RETURNS TABLE (rule_id uuid, code text, trigger jsonb, conditions jsonb, actions jsonb, period_key text, target text, target_kind text)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE r public.automation_rules; q record;
+DECLARE r public.automation_flows; q record;
 BEGIN
-  -- 4297: only the daily automation job (job_name of the signed job context) or a System Admin; the app role cannot call this on its own; only the job named automation_rules counts (4297 review note: any other job name is refused).
-  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'automation_rules' AND NOT public.app_user_is_system_admin(public.app_actor()) THEN
-    RAISE EXCEPTION '%: the automation job or a System Admin required', 'automation_rules_pending' USING ERRCODE = 'insufficient_privilege';
+  -- 4297: only the daily automation job (job_name of the signed job context) or a System Admin; the app role cannot call this on its own; only the job named automation_flows counts (4297 review note: any other job name is refused).
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'automation_flows' AND NOT public.app_user_is_system_admin(public.app_actor()) THEN
+    RAISE EXCEPTION '%: the automation job or a System Admin required', 'automation_flows_pending' USING ERRCODE = 'insufficient_privilege';
   END IF;
-  FOR r IN SELECT * FROM public.automation_rules x WHERE x.enabled ORDER BY x.code LOOP
-    FOR q IN SELECT * FROM public.automation_rule_pending(r.id, p_day) LOOP
+  FOR r IN SELECT * FROM public.automation_flows x WHERE x.enabled ORDER BY x.code LOOP
+    FOR q IN SELECT * FROM public.automation_flow_pending(r.id, p_day) LOOP
       rule_id := r.id; code := r.code; trigger := r.trigger; conditions := r.conditions; actions := r.actions;
       period_key := q.period_key; target := q.target; target_kind := q.target_kind;
       RETURN NEXT;
@@ -379,7 +379,7 @@ END $$;
 
 -- One notification per recipient of a notify action, as alert_rule_notify resolves its audience (plus group, role and the record's ball holder).
 -- The caller claimed the fire row already; this only writes notifications. In-app only, kind alert_rule.
-CREATE OR REPLACE FUNCTION automation_rule_notify(p_rule_id uuid, p_period text, p_target text, p_region integer, p_title jsonb, p_body jsonb, p_link text, p_module text, p_audience jsonb, p_ball uuid) RETURNS integer
+CREATE OR REPLACE FUNCTION automation_flow_notify(p_rule_id uuid, p_period text, p_target text, p_region integer, p_title jsonb, p_body jsonb, p_link text, p_module text, p_audience jsonb, p_ball uuid) RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE n integer := 0; au text := p_audience ->> 'type';
 BEGIN
@@ -424,23 +424,23 @@ BEGIN
 END $$;
 
 -- Fire one rule for one target: claim the fire row (a second run adds nothing), then run the notify and link actions. A pm_draft action is not
--- run here: it is claimed once per rule, schedule and due date by automation_rule_pm_draft(). An action that no longer applies is skipped by its own checks; any other error stops the run (it is not swallowed). The caller is the
+-- run here: it is claimed once per rule, schedule and due date by automation_flow_pm_draft(). An action that no longer applies is skipped by its own checks; any other error stops the run (it is not swallowed). The caller is the
 -- daily job or a System Admin. Returns the actions executed (notifications written plus proposals made).
-CREATE OR REPLACE FUNCTION automation_rule_fire(p_rule uuid, p_period text, p_target text) RETURNS integer
+CREATE OR REPLACE FUNCTION automation_flow_fire(p_rule uuid, p_period text, p_target text) RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE
-  r public.automation_rules; a jsonb; i int := 0; total integer := 0; n integer;
+  r public.automation_flows; a jsonb; i int := 0; total integer := 0; n integer;
   rec public.register_records; region integer; lbl text; mod text; reg text; wk date;
   t_en text; t_ar text; b_en text; b_ar text; trg record; lt public.link_triggers; pend record; h record;
   rep text := '{{record}}'; rgp text := '{{region}}'; stp text := '{{state}}'; dap text := '{{days}}'; dup text := '{{due}}'; fip text := '{{field}}'; rnp text := '{{register}}'; wkp text := '{{week}}';
 BEGIN
-  -- 4297: only the daily automation job (job_name of the signed job context) or a System Admin; the app role cannot call this on its own; only the job named automation_rules counts (4297 review note: any other job name is refused).
-  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'automation_rules' AND NOT public.app_user_is_system_admin(public.app_actor()) THEN
-    RAISE EXCEPTION '%: the automation job or a System Admin required', 'automation_rule_fire' USING ERRCODE = 'insufficient_privilege';
+  -- 4297: only the daily automation job (job_name of the signed job context) or a System Admin; the app role cannot call this on its own; only the job named automation_flows counts (4297 review note: any other job name is refused).
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'automation_flows' AND NOT public.app_user_is_system_admin(public.app_actor()) THEN
+    RAISE EXCEPTION '%: the automation job or a System Admin required', 'automation_flow_fire' USING ERRCODE = 'insufficient_privilege';
   END IF;
-  SELECT * INTO r FROM public.automation_rules x WHERE x.id = p_rule AND x.enabled;
+  SELECT * INTO r FROM public.automation_flows x WHERE x.id = p_rule AND x.enabled;
   IF NOT FOUND THEN RETURN 0; END IF;
-  INSERT INTO public.automation_rule_fires (rule_id, period_key, target) VALUES (p_rule, p_period, p_target) ON CONFLICT DO NOTHING;
+  INSERT INTO public.automation_flow_fires (rule_id, period_key, target) VALUES (p_rule, p_period, p_target) ON CONFLICT DO NOTHING;
   IF NOT FOUND THEN RETURN 0; END IF;
   wk := public.cal_today() - extract(dow FROM public.cal_today())::int;
   IF r.trigger ->> 'kind' = 'weekly_status_missing' THEN
@@ -460,7 +460,7 @@ BEGIN
         t_ar := replace(replace(replace(replace(replace(replace(replace(replace(a ->> 'title_ar', rep, coalesce(lbl, '')), rgp, coalesce((SELECT coalesce(name_ar, name_en) FROM public.regions WHERE id = region), '')), stp, coalesce(rec.state, '')), dap, coalesce(r.trigger ->> 'days', r.trigger ->> 'days_before', '')), dup, coalesce(rec.data ->> (r.trigger ->> 'date_field'), '')), fip, coalesce(r.trigger ->> 'date_field', '')), rnp, coalesce(reg, '')), wkp, wk::text);
         b_en := replace(replace(replace(replace(replace(replace(replace(replace(a ->> 'body_en', rep, coalesce(lbl, '')), rgp, coalesce((SELECT name_en FROM public.regions WHERE id = region), '')), stp, coalesce(rec.state, '')), dap, coalesce(r.trigger ->> 'days', r.trigger ->> 'days_before', '')), dup, coalesce(rec.data ->> (r.trigger ->> 'date_field'), '')), fip, coalesce(r.trigger ->> 'date_field', '')), rnp, coalesce(reg, '')), wkp, wk::text);
         b_ar := replace(replace(replace(replace(replace(replace(replace(replace(a ->> 'body_ar', rep, coalesce(lbl, '')), rgp, coalesce((SELECT coalesce(name_ar, name_en) FROM public.regions WHERE id = region), '')), stp, coalesce(rec.state, '')), dap, coalesce(r.trigger ->> 'days', r.trigger ->> 'days_before', '')), dup, coalesce(rec.data ->> (r.trigger ->> 'date_field'), '')), fip, coalesce(r.trigger ->> 'date_field', '')), rnp, coalesce(reg, '')), wkp, wk::text);
-        n := public.automation_rule_notify(p_rule, p_period, p_target, region,
+        n := public.automation_flow_notify(p_rule, p_period, p_target, region,
               jsonb_build_object('en', t_en, 'ar', t_ar), jsonb_build_object('en', b_en, 'ar', b_ar),
               coalesce(a ->> 'link', CASE WHEN r.trigger ->> 'kind' = 'weekly_status_missing' THEN '/status-updates' ELSE '/registers/' || rec.register_key END),
               coalesce(mod, 'sites'), a -> 'audience', rec.ball_in_court_user_id);
@@ -490,7 +490,7 @@ BEGIN
       END IF;
     EXCEPTION WHEN OTHERS THEN
       -- an action that no longer applies is already skipped by its own checks above; any other error stops the run loudly instead of leaving a claimed fire row with nothing done
-      RAISE EXCEPTION 'automation_rule_fire % action %: %', p_rule, i, SQLERRM USING ERRCODE = SQLSTATE;
+      RAISE EXCEPTION 'automation_flow_fire % action %: %', p_rule, i, SQLERRM USING ERRCODE = SQLSTATE;
     END;
   END LOOP;
   RETURN total;
@@ -499,17 +499,17 @@ END $$;
 -- One PM draft from a schedule of a rule that fired: claimed once per rule, schedule and due date, so a second run (or a second target) adds
 -- nothing. The draft is an entry record as the internal System actor, cleaned as the person-press path cleans it; then the schedule moves on.
 -- Returns the new record id, or NULL when there is nothing to make (schedule not due, not active, record already there, scope conflict).
-CREATE OR REPLACE FUNCTION automation_rule_pm_draft(p_rule uuid, p_schedule text) RETURNS uuid
+CREATE OR REPLACE FUNCTION automation_flow_pm_draft(p_rule uuid, p_schedule text) RETURNS uuid
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE
-  r public.automation_rules; sched jsonb; today date := public.cal_today(); due date; d public.register_definitions%ROWTYPE;
+  r public.automation_flows; sched jsonb; today date := public.cal_today(); due date; d public.register_definitions%ROWTYPE;
   s public.sites; who uuid := public.system_user_id(); clean jsonb; rid uuid; cur jsonb;
 BEGIN
-  -- 4297: only the daily automation job (job_name of the signed job context) or a System Admin; the app role cannot call this on its own; only the job named automation_rules counts (4297 review note: any other job name is refused).
-  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'automation_rules' AND NOT public.app_user_is_system_admin(public.app_actor()) THEN
-    RAISE EXCEPTION '%: the automation job or a System Admin required', 'automation_rule_pm_draft' USING ERRCODE = 'insufficient_privilege';
+  -- 4297: only the daily automation job (job_name of the signed job context) or a System Admin; the app role cannot call this on its own; only the job named automation_flows counts (4297 review note: any other job name is refused).
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'automation_flows' AND NOT public.app_user_is_system_admin(public.app_actor()) THEN
+    RAISE EXCEPTION '%: the automation job or a System Admin required', 'automation_flow_pm_draft' USING ERRCODE = 'insufficient_privilege';
   END IF;
-  SELECT * INTO r FROM public.automation_rules x WHERE x.id = p_rule AND x.enabled;
+  SELECT * INTO r FROM public.automation_flows x WHERE x.id = p_rule AND x.enabled;
   IF NOT FOUND THEN RETURN NULL; END IF;
   IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(r.actions) e WHERE e ->> 'type' = 'pm_draft' AND e ->> 'schedule_id' = p_schedule) THEN RETURN NULL; END IF;
   SELECT value -> 'schedules' INTO cur FROM public.settings WHERE key = 'pm.schedules';
@@ -517,7 +517,7 @@ BEGIN
   IF sched IS NULL OR coalesce((sched ->> 'active')::boolean, true) IS NOT TRUE THEN RETURN NULL; END IF;
   due := (sched ->> 'next_due')::date;
   IF due IS NULL OR due > today THEN RETURN NULL; END IF;
-  INSERT INTO public.automation_rule_fires (rule_id, period_key, target) VALUES (p_rule, 'pm:' || p_schedule || ':' || due::text, p_schedule) ON CONFLICT DO NOTHING;
+  INSERT INTO public.automation_flow_fires (rule_id, period_key, target) VALUES (p_rule, 'pm:' || p_schedule || ':' || due::text, p_schedule) ON CONFLICT DO NOTHING;
   IF NOT FOUND THEN RETURN NULL; END IF;
   BEGIN
     SELECT * INTO d FROM public.register_definitions x WHERE x.register_key = sched ->> 'register_key' AND x.is_active AND x.enabled;
@@ -542,18 +542,18 @@ BEGIN
     RETURN rid;
   EXCEPTION WHEN OTHERS THEN
     -- the cases that mean "nothing to make" return NULL above; any other error stops the run loudly (the claim above rolls back with it)
-    RAISE EXCEPTION 'automation_rule_pm_draft % schedule %: %', p_rule, p_schedule, SQLERRM USING ERRCODE = SQLSTATE;
+    RAISE EXCEPTION 'automation_flow_pm_draft % schedule %: %', p_rule, p_schedule, SQLERRM USING ERRCODE = SQLSTATE;
   END;
 END $$;
 
 -- The fire log of one rule (admin.settings view). The fire rows are the run trail: no separate runs table in stage 1.
-CREATE OR REPLACE FUNCTION automation_rule_log_json(p_rule uuid, p_limit integer DEFAULT 50) RETURNS jsonb
+CREATE OR REPLACE FUNCTION automation_flow_log_json(p_rule uuid, p_limit integer DEFAULT 50) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
   PERFORM public.calc_require_admin('admin.settings', false);
-  IF NOT EXISTS (SELECT 1 FROM public.automation_rules x WHERE x.id = p_rule) THEN PERFORM public.wf_err('not_found'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.automation_flows x WHERE x.id = p_rule) THEN PERFORM public.wf_err('not_found'); END IF;
   RETURN jsonb_build_object('rule_id', p_rule, 'fires', coalesce((SELECT jsonb_agg(jsonb_build_object('fired_at', f.fired_at, 'period_key', f.period_key, 'target', f.target) ORDER BY f.fired_at DESC, f.target)
-    FROM (SELECT * FROM public.automation_rule_fires WHERE rule_id = p_rule ORDER BY fired_at DESC LIMIT greatest(1, least(coalesce(p_limit, 50), 200))) f), '[]'::jsonb));
+    FROM (SELECT * FROM public.automation_flow_fires WHERE rule_id = p_rule ORDER BY fired_at DESC LIMIT greatest(1, least(coalesce(p_limit, 50), 200))) f), '[]'::jsonb));
 END $$;
 
 -- Data reset coverage (0152): rules are configuration (KEEP), the fire log is a journal (LOG). data_reset_plan() is an accumulating function:
@@ -562,50 +562,50 @@ DO $$
 DECLARE def text;
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''automation_rules''' IN def) = 0 THEN
+  IF position('''automation_flows''' IN def) = 0 THEN
     IF position('''phase_gate_rules''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the keep list anchor was not found'; END IF;
-    def := replace(def, '''phase_gate_rules''', '''phase_gate_rules'', ''automation_rules''');
+    def := replace(def, '''phase_gate_rules''', '''phase_gate_rules'', ''automation_flows''');
   END IF;
-  IF position('''automation_rule_fires''' IN def) = 0 THEN
+  IF position('''automation_flow_fires''' IN def) = 0 THEN
     IF position('''job_runs''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the log list anchor was not found'; END IF;
-    def := replace(def, '''job_runs''', '''job_runs'', ''automation_rule_fires''');
+    def := replace(def, '''job_runs''', '''job_runs'', ''automation_flow_fires''');
   END IF;
   EXECUTE def;
 END $$;
 
-ALTER TABLE public.automation_rules OWNER TO pmis_definer;
-ALTER TABLE public.automation_rule_fires OWNER TO pmis_definer;
-REVOKE ALL ON public.automation_rules FROM PUBLIC;
-REVOKE ALL ON public.automation_rule_fires FROM PUBLIC;
+ALTER TABLE public.automation_flows OWNER TO pmis_definer;
+ALTER TABLE public.automation_flow_fires OWNER TO pmis_definer;
+REVOKE ALL ON public.automation_flows FROM PUBLIC;
+REVOKE ALL ON public.automation_flow_fires FROM PUBLIC;
 
 GRANT SELECT ON public.register_definitions, public.register_fields, public.register_records, public.register_links, public.link_triggers, public.regions, public.status_updates, public.groups, public.group_members, public.roles, public.user_role_assignments, public.user_role_assignment_regions, public.user_role_assignment_modules, public.users, public.settings, public.sites TO pmis_definer;
 GRANT INSERT ON public.notifications, public.audit_log TO pmis_definer;
 GRANT SELECT, INSERT ON public.link_trigger_proposals TO pmis_definer;
-GRANT SELECT, UPDATE ON public.automation_rules, public.automation_rule_fires TO pmis_reset_owner;
+GRANT SELECT, UPDATE ON public.automation_flows, public.automation_flow_fires TO pmis_reset_owner;
 
 DO $$
 BEGIN
-  ALTER FUNCTION automation_live_record(text) OWNER TO pmis_definer;
-  ALTER FUNCTION automation_rule_trigger_errs(jsonb) OWNER TO pmis_definer;
-  ALTER FUNCTION automation_rule_action_errs(jsonb, jsonb) OWNER TO pmis_definer;
-  ALTER FUNCTION automation_rules_json() OWNER TO pmis_definer;
-  ALTER FUNCTION admin_automation_rule_save(jsonb, text, uuid, integer) OWNER TO pmis_definer;
-  ALTER FUNCTION automation_rule_pending(uuid, date) OWNER TO pmis_definer;
-  ALTER FUNCTION automation_rules_pending(date) OWNER TO pmis_definer;
-  ALTER FUNCTION automation_rule_notify(uuid, text, text, integer, jsonb, jsonb, text, text, jsonb, uuid) OWNER TO pmis_definer;
-  ALTER FUNCTION automation_rule_fire(uuid, text, text) OWNER TO pmis_definer;
-  ALTER FUNCTION automation_rule_pm_draft(uuid, text) OWNER TO pmis_definer;
-  ALTER FUNCTION automation_rule_log_json(uuid, integer) OWNER TO pmis_definer;
-  REVOKE ALL ON FUNCTION automation_live_record(text), automation_rule_trigger_errs(jsonb), automation_rule_action_errs(jsonb, jsonb), automation_rules_json(),
-    admin_automation_rule_save(jsonb, text, uuid, integer), automation_rule_pending(uuid, date), automation_rules_pending(date),
-    automation_rule_notify(uuid, text, text, integer, jsonb, jsonb, text, text, jsonb, uuid), automation_rule_fire(uuid, text, text),
-    automation_rule_pm_draft(uuid, text), automation_rule_log_json(uuid, integer) FROM PUBLIC;
-  GRANT EXECUTE ON FUNCTION automation_live_record(text), automation_rule_trigger_errs(jsonb), automation_rule_action_errs(jsonb, jsonb), automation_rules_json(),
-    admin_automation_rule_save(jsonb, text, uuid, integer), automation_rule_pending(uuid, date), automation_rules_pending(date),
-    automation_rule_notify(uuid, text, text, integer, jsonb, jsonb, text, text, jsonb, uuid), automation_rule_fire(uuid, text, text),
-    automation_rule_pm_draft(uuid, text), automation_rule_log_json(uuid, integer) TO pmis_definer;
+  ALTER FUNCTION automation_flow_live_record(text) OWNER TO pmis_definer;
+  ALTER FUNCTION automation_flow_trigger_errs(jsonb) OWNER TO pmis_definer;
+  ALTER FUNCTION automation_flow_action_errs(jsonb, jsonb) OWNER TO pmis_definer;
+  ALTER FUNCTION automation_flows_json() OWNER TO pmis_definer;
+  ALTER FUNCTION admin_automation_flow_save(jsonb, text, uuid, integer) OWNER TO pmis_definer;
+  ALTER FUNCTION automation_flow_pending(uuid, date) OWNER TO pmis_definer;
+  ALTER FUNCTION automation_flows_pending(date) OWNER TO pmis_definer;
+  ALTER FUNCTION automation_flow_notify(uuid, text, text, integer, jsonb, jsonb, text, text, jsonb, uuid) OWNER TO pmis_definer;
+  ALTER FUNCTION automation_flow_fire(uuid, text, text) OWNER TO pmis_definer;
+  ALTER FUNCTION automation_flow_pm_draft(uuid, text) OWNER TO pmis_definer;
+  ALTER FUNCTION automation_flow_log_json(uuid, integer) OWNER TO pmis_definer;
+  REVOKE ALL ON FUNCTION automation_flow_live_record(text), automation_flow_trigger_errs(jsonb), automation_flow_action_errs(jsonb, jsonb), automation_flows_json(),
+    admin_automation_flow_save(jsonb, text, uuid, integer), automation_flow_pending(uuid, date), automation_flows_pending(date),
+    automation_flow_notify(uuid, text, text, integer, jsonb, jsonb, text, text, jsonb, uuid), automation_flow_fire(uuid, text, text),
+    automation_flow_pm_draft(uuid, text), automation_flow_log_json(uuid, integer) FROM PUBLIC;
+  GRANT EXECUTE ON FUNCTION automation_flow_live_record(text), automation_flow_trigger_errs(jsonb), automation_flow_action_errs(jsonb, jsonb), automation_flows_json(),
+    admin_automation_flow_save(jsonb, text, uuid, integer), automation_flow_pending(uuid, date), automation_flows_pending(date),
+    automation_flow_notify(uuid, text, text, integer, jsonb, jsonb, text, text, jsonb, uuid), automation_flow_fire(uuid, text, text),
+    automation_flow_pm_draft(uuid, text), automation_flow_log_json(uuid, integer) TO pmis_definer;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT EXECUTE ON FUNCTION automation_rules_json(), admin_automation_rule_save(jsonb, text, uuid, integer), automation_rule_pending(uuid, date),
-      automation_rules_pending(date), automation_rule_fire(uuid, text, text), automation_rule_pm_draft(uuid, text), automation_rule_log_json(uuid, integer) TO pmis_app;
+    GRANT EXECUTE ON FUNCTION automation_flows_json(), admin_automation_flow_save(jsonb, text, uuid, integer), automation_flow_pending(uuid, date),
+      automation_flows_pending(date), automation_flow_fire(uuid, text, text), automation_flow_pm_draft(uuid, text), automation_flow_log_json(uuid, integer) TO pmis_app;
   END IF;
 END $$;

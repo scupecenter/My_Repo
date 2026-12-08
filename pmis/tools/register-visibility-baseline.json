@@ -15,8 +15,8 @@
   "registers/registers.service.ts#comments",
   "registers/registers.service.ts#dtos",
   "relations/entity-related.service.ts#read",
-  "settings/automation-rules.service.ts#preview",
-  "settings/automation-rules.service.ts#runDaily",
+  "settings/automation-flows.service.ts#preview",
+  "settings/automation-flows.service.ts#runDaily",
   "views/filter-catalog.service.ts#sites",
   "warehouse/warehouse.service.ts#(top level)"
 ]

@@ -1,10 +1,10 @@
 import { Body, Controller, Get, Headers, Param, Post, Put } from '@nestjs/common';
-import { AutomationRulesService } from './automation-rules.service';
+import { AutomationFlowsService } from './automation-flows.service';
 
 /** The I-1 automation rules (contract tag `settings`, 0.15.4297, migration 4297): trigger + conditions + actions. The session guard is global; the database checks the rights. */
-@Controller('settings/automation-rules')
-export class AutomationRulesController {
-  constructor(private readonly svc: AutomationRulesService) {}
+@Controller('settings/automation-flows')
+export class AutomationFlowsController {
+  constructor(private readonly svc: AutomationFlowsService) {}
 
   @Get()
   get() {

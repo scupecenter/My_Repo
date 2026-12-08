@@ -31,7 +31,7 @@ const ruleSchema = z.object({
 
 const bodySchema = z.intersection(ruleSchema, z.object({ reason }));
 
-interface AutomationRule {
+interface AutomationFlow {
   id: string; code: string; name_en: string; name_ar: string;
   trigger: Record<string, unknown>; conditions: Record<string, unknown> | null; actions: Record<string, unknown>[];
   enabled: boolean; version: number; created_at: string; updated_at: string;
@@ -43,7 +43,7 @@ interface PendingRow {
 }
 
 @Injectable()
-export class AutomationRulesService {
+export class AutomationFlowsService {
   constructor(
     private readonly db: DbService,
     private readonly access: AccessService,
@@ -54,10 +54,10 @@ export class AutomationRulesService {
     if (!(await this.access.isSystemAdmin())) throw new ProblemException(403, 'action_forbidden', { detail: 'Only a System Admin manages the automation rules.' });
   }
 
-  /** GET /settings/automation-rules: the rules, the alert rules of the two reused kinds and the link triggers (read through), plus the form catalogues. */
+  /** GET /settings/automation-flows: the rules, the alert rules of the two reused kinds and the link triggers (read through), plus the form catalogues. */
   async get() {
     await this.requireAdmin();
-    const data = (await this.db.tx.$queryRaw<{ j: { rules: AutomationRule[]; alert_rules: unknown[]; link_triggers: unknown } }[]>(Prisma.sql`SELECT automation_rules_json() AS j`))[0]!.j;
+    const data = (await this.db.tx.$queryRaw<{ j: { rules: AutomationFlow[]; alert_rules: unknown[]; link_triggers: unknown } }[]>(Prisma.sql`SELECT automation_flows_json() AS j`))[0]!.j;
     const registers = await this.db.tx.$queryRaw<{ register_key: string; name_en: string; name_ar: string | null; module_key: string }[]>(Prisma.sql`
       SELECT register_key, name_en, name_ar, module_key FROM register_definitions WHERE is_active ORDER BY sort_order`);
     const date_fields = await this.db.tx.$queryRaw<{ register_key: string; code: string; label_en: string; label_ar: string | null }[]>(Prisma.sql`
@@ -100,18 +100,18 @@ export class AutomationRulesService {
     await this.filters.validate(`register-${registerKey}`, rule.conditions, '/conditions');
   }
 
-  /** POST /settings/automation-rules: create a rule (starts OFF). */
+  /** POST /settings/automation-flows: create a rule (starts OFF). */
   async create(raw: unknown): Promise<{ id: string; version: number }> {
     await this.requireAdmin();
     const b = parse(bodySchema, raw);
     await this.validateConditions(b);
     const { reason: r, ...rule } = b;
     const out = await this.db.tx.$queryRaw<{ j: { id: string; version: number } }[]>(Prisma.sql`
-      SELECT admin_automation_rule_save(${JSON.stringify(rule)}::jsonb, ${r}::text, NULL::uuid, NULL::int) AS j`);
+      SELECT admin_automation_flow_save(${JSON.stringify(rule)}::jsonb, ${r}::text, NULL::uuid, NULL::int) AS j`);
     return out[0]!.j;
   }
 
-  /** PUT /settings/automation-rules/{id} (If-Match): update a rule. */
+  /** PUT /settings/automation-flows/{id} (If-Match): update a rule. */
   async update(id: string, ifMatch: string | undefined, raw: unknown): Promise<{ id: string; version: number }> {
     await this.requireAdmin();
     if (!/^[0-9a-f-]{36}$/i.test(id)) throw problems.validation([{ path: '/id', code: 'invalid', message: 'The rule id.' }]);
@@ -120,24 +120,24 @@ export class AutomationRulesService {
     await this.validateConditions(b);
     const { reason: r, ...rule } = b;
     const out = await this.db.tx.$queryRaw<{ j: { id: string; version: number } }[]>(Prisma.sql`
-      SELECT admin_automation_rule_save(${JSON.stringify(rule)}::jsonb, ${r}::text, ${id}::uuid, ${version}::int) AS j`);
+      SELECT admin_automation_flow_save(${JSON.stringify(rule)}::jsonb, ${r}::text, ${id}::uuid, ${version}::int) AS j`);
     return out[0]!.j;
   }
 
-  private async one(id: string): Promise<AutomationRule> {
+  private async one(id: string): Promise<AutomationFlow> {
     if (!/^[0-9a-f-]{36}$/i.test(id)) throw problems.validation([{ path: '/id', code: 'invalid', message: 'The rule id.' }]);
-    const data = (await this.db.tx.$queryRaw<{ j: { rules: AutomationRule[] } }[]>(Prisma.sql`SELECT automation_rules_json() AS j`))[0]!.j;
+    const data = (await this.db.tx.$queryRaw<{ j: { rules: AutomationFlow[] } }[]>(Prisma.sql`SELECT automation_flows_json() AS j`))[0]!.j;
     const rule = data.rules.find((x) => x.id === id);
     if (!rule) throw problems.notFound();
     return rule;
   }
 
-  /** GET /settings/automation-rules/{id}/preview: what the rule would do today, evaluated exactly as the run evaluates it. Writes nothing. */
+  /** GET /settings/automation-flows/{id}/preview: what the rule would do today, evaluated exactly as the run evaluates it. Writes nothing. */
   async preview(id: string) {
     await this.requireAdmin();
     const rule = await this.one(id);
     const pending = (await this.db.tx.$queryRaw<{ period_key: string; target: string; target_kind: string }[]>(Prisma.sql`
-      SELECT period_key, target, target_kind FROM automation_rule_pending(${id}::uuid)`));
+      SELECT period_key, target, target_kind FROM automation_flow_pending(${id}::uuid)`));
     let targets = pending;
     if (rule.conditions) {
       const where = await this.filters.compileSystem(`register-${String(rule.trigger.register_key)}`, rule.conditions);
@@ -151,7 +151,7 @@ export class AutomationRulesService {
     }
     // Targets already fired in the current period are not counted again.
     const log = (await this.db.tx.$queryRaw<{ j: { fires: { period_key: string; target: string }[] } }[]>(Prisma.sql`
-      SELECT automation_rule_log_json(${id}::uuid, 200) AS j`))[0]!.j;
+      SELECT automation_flow_log_json(${id}::uuid, 200) AS j`))[0]!.j;
     const fired = new Set(log.fires.map((f) => `${f.period_key}\x00${f.target}`));
     targets = targets.filter((t) => !fired.has(`${t.period_key}\x00${t.target}`));
     const recordIds = targets.filter((t) => t.target_kind === 'record').map((t) => t.target);
@@ -169,20 +169,20 @@ export class AutomationRulesService {
     };
   }
 
-  /** GET /settings/automation-rules/{id}/log: the fire log of one rule. System Admin. */
+  /** GET /settings/automation-flows/{id}/log: the fire log of one rule. System Admin. */
   async log(id: string) {
     await this.requireAdmin();
     if (!/^[0-9a-f-]{36}$/i.test(id)) throw problems.validation([{ path: '/id', code: 'invalid', message: 'The rule id.' }]);
-    return (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT automation_rule_log_json(${id}::uuid, 50) AS j`))[0]!.j;
+    return (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT automation_flow_log_json(${id}::uuid, 50) AS j`))[0]!.j;
   }
 
   /**
-   * The daily run (jobs.service, automationRules step): the pending targets of every enabled rule, narrowed by each rule's compiled conditions,
+   * The daily run (jobs.service, automationFlows step): the pending targets of every enabled rule, narrowed by each rule's compiled conditions,
    * fired one by one (the database claims each fire row, so a second run adds nothing), then one PM draft per pm action of a rule that fired.
    * Runs inside the job's transaction (tx); the condition compile reads configuration on the plain client, as the KPI values of alertRules do.
    */
   async runDaily(tx: Tx): Promise<number> {
-    const pending = await tx.$queryRaw<PendingRow[]>(Prisma.sql`SELECT * FROM automation_rules_pending()`);
+    const pending = await tx.$queryRaw<PendingRow[]>(Prisma.sql`SELECT * FROM automation_flows_pending()`);
     let total = 0;
     const byRule = new Map<string, PendingRow[]>();
     for (const p of pending) byRule.set(p.rule_id, [...(byRule.get(p.rule_id) ?? []), p]);
@@ -200,12 +200,12 @@ export class AutomationRulesService {
         }
       }
       for (const t of targets) {
-        total += Number((await tx.$queryRaw<{ n: number }[]>`SELECT automation_rule_fire(${t.rule_id}::uuid, ${t.period_key}::text, ${t.target}::text) AS n`)[0]?.n ?? 0);
+        total += Number((await tx.$queryRaw<{ n: number }[]>`SELECT automation_flow_fire(${t.rule_id}::uuid, ${t.period_key}::text, ${t.target}::text) AS n`)[0]?.n ?? 0);
       }
       if (targets.length > 0) {
         for (const a of first.actions) {
           if (a.type !== 'pm_draft' || typeof a.schedule_id !== 'string') continue;
-          const made = (await tx.$queryRaw<{ id: string | null }[]>`SELECT automation_rule_pm_draft(${first.rule_id}::uuid, ${a.schedule_id}::text) AS id`)[0]?.id;
+          const made = (await tx.$queryRaw<{ id: string | null }[]>`SELECT automation_flow_pm_draft(${first.rule_id}::uuid, ${a.schedule_id}::text) AS id`)[0]?.id;
           if (made) total += 1;
         }
       }

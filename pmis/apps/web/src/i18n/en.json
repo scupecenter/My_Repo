@@ -1857,7 +1857,7 @@
     "section_workflow_levels": "Approval levels",
     "section_alerts_expiry": "Expiry radar",
     "section_alerts_automation": "Automation centre",
-    "section_alerts_automations": "Automations",
+    "section_alerts_automation-flows": "Automation flows",
     "section_alerts_rules": "Alert rules",
     "section_alerts_triggers": "Link triggers",
     "section_documents_media": "Media",
@@ -11377,8 +11377,8 @@
     "when_link_conflict": "at least {{min}} approved row(s) of a register link still point to an open record",
     "when_link_orphans": "at least {{min}} row(s) of a register link point to a missing record"
   },
-  "automations": {
-    "title": "Automations",
+  "automationFlows": {
+    "title": "Automation flows",
     "note": "When X happens, if Y, do Z — without code. A rule never writes an approved record in place: its strongest action is a proposal or an entry draft that a person confirms. Rules start OFF; switch one on only after its preview looks right.",
     "rules": "Automation rules",
     "empty": "No automation rule yet.",

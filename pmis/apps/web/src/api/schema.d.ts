@@ -6286,7 +6286,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/automation-rules": {
+    "/settings/automation-flows": {
         parameters: {
             query?: never;
             header?: never;
@@ -6297,20 +6297,20 @@ export interface paths {
          * The automation rules, the reused alert rules and link triggers, and the form catalogues
          * @description 0.15.4297 (migration 4297): System Admin. `rules` are the saved automation rules (code, name_en, name_ar, trigger, conditions, actions, enabled, version); `alert_rules` are the alert rules of the two kinds the triggers reuse (`weekly_status_missing`, `record_idle`), read through; `link_triggers` are the link triggers (`links`, `triggers`), read through. `catalogue` lists the closed triggers with their params, the audiences, the action types, the active registers and their date fields, the active groups and roles, and the PM schedules a `pm_draft` action picks from. The database owns the validation.
          */
-        get: operations["getAutomationRules"];
+        get: operations["getAutomationFlows"];
         put?: never;
         /**
          * Create an automation rule (starts OFF)
-         * @description 0.15.4297 (migration 4297): System Admin, a reason. Closed body (`unknown_key`): `code` (lowercase letters, digits and dashes, fixed once the rule exists, unique), `name_en`, `name_ar`, `trigger` (closed per kind, field errors at `/trigger/<key>`), `conditions` (a filter tree on screen `register-<key>`, compiled server-side; a weekly rule takes none), `actions` (1 to 10: `notify`, `link_proposal`, `pm_draft`), `enabled` (default false). Audited (`automation_rule_create`). A rule never writes an approved record in place.
+         * @description 0.15.4297 (migration 4297): System Admin, a reason. Closed body (`unknown_key`): `code` (lowercase letters, digits and dashes, fixed once the rule exists, unique), `name_en`, `name_ar`, `trigger` (closed per kind, field errors at `/trigger/<key>`), `conditions` (a filter tree on screen `register-<key>`, compiled server-side; a weekly rule takes none), `actions` (1 to 10: `notify`, `link_proposal`, `pm_draft`), `enabled` (default false). Audited (`automation_flow_create`). A rule never writes an approved record in place.
          */
-        post: operations["createAutomationRule"];
+        post: operations["createAutomationFlow"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/settings/automation-rules/{id}/preview": {
+    "/settings/automation-flows/{id}/preview": {
         parameters: {
             query?: never;
             header?: never;
@@ -6321,7 +6321,7 @@ export interface paths {
          * What an automation rule would do today, nothing is done (0.15.4297)
          * @description 0.15.4297 (migration 4297): System Admin. Evaluates the rule as the daily run would today (same pending selection, same compiled conditions) and returns `total` and up to 50 `targets` with the `actions` that would run. Writes nothing; targets already fired in the current period are left out. Works for a switched-off rule too.
          */
-        get: operations["getAutomationRulePreview"];
+        get: operations["getAutomationFlowPreview"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6330,7 +6330,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/automation-rules/{id}/log": {
+    "/settings/automation-flows/{id}/log": {
         parameters: {
             query?: never;
             header?: never;
@@ -6341,7 +6341,7 @@ export interface paths {
          * The fire log of one automation rule (0.15.4297)
          * @description 0.15.4297 (migration 4297): System Admin. The last 50 firings of the rule, newest first: `fired_at`, `period_key`, `target`.
          */
-        get: operations["getAutomationRuleLog"];
+        get: operations["getAutomationFlowLog"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6350,7 +6350,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/automation-rules/{id}": {
+    "/settings/automation-flows/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -6360,9 +6360,9 @@ export interface paths {
         get?: never;
         /**
          * Update an automation rule
-         * @description 0.15.4297 (migration 4297): System Admin, a reason and If-Match (the rule's `version`). The whole rule is sent; the `code` does not change. Audited (`automation_rule_update`, before and after).
+         * @description 0.15.4297 (migration 4297): System Admin, a reason and If-Match (the rule's `version`). The whole rule is sent; the `code` does not change. Audited (`automation_flow_update`, before and after).
          */
-        put: operations["updateAutomationRule"];
+        put: operations["updateAutomationFlow"];
         post?: never;
         delete?: never;
         options?: never;
@@ -24849,7 +24849,7 @@ export interface components {
                 }[];
             };
         };
-        AutomationRule: {
+        AutomationFlow: {
             /** Format: uuid */
             id: string;
             code: string;
@@ -24869,14 +24869,14 @@ export interface components {
             }[];
             /** @description Rules start OFF. */
             enabled: boolean;
-            /** @description The If-Match of PUT /settings/automation-rules/{id}. */
+            /** @description The If-Match of PUT /settings/automation-flows/{id}. */
             version: number;
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
             updated_at: string;
         };
-        AutomationRuleInput: {
+        AutomationFlowInput: {
             code: string;
             name_en: string;
             name_ar: string;
@@ -24891,13 +24891,13 @@ export interface components {
             }[];
             enabled?: boolean;
         };
-        AutomationRuleSaved: {
+        AutomationFlowSaved: {
             /** Format: uuid */
             id: string;
             version: number;
         };
-        AutomationRulesResponse: {
-            rules: components["schemas"]["AutomationRule"][];
+        AutomationFlowsResponse: {
+            rules: components["schemas"]["AutomationFlow"][];
             /** @description The alert rules of the two kinds the triggers reuse, read through. */
             alert_rules: components["schemas"]["AlertRule"][];
             /** @description The link triggers, read through (links, triggers). */
@@ -24944,7 +24944,7 @@ export interface components {
                 }[];
             };
         };
-        AutomationRulePreview: {
+        AutomationFlowPreview: {
             /** Format: uuid */
             rule_id: string;
             dry_run: boolean;
@@ -24960,7 +24960,7 @@ export interface components {
                 [key: string]: unknown;
             }[];
         };
-        AutomationRuleLog: {
+        AutomationFlowLog: {
             /** Format: uuid */
             rule_id: string;
             fires: {
@@ -44551,7 +44551,7 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
-    getAutomationRules: {
+    getAutomationFlows: {
         parameters: {
             query?: never;
             header?: never;
@@ -44566,14 +44566,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AutomationRulesResponse"];
+                    "application/json": components["schemas"]["AutomationFlowsResponse"];
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
         };
     };
-    createAutomationRule: {
+    createAutomationFlow: {
         parameters: {
             query?: never;
             header?: never;
@@ -44582,7 +44582,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AutomationRuleInput"] & components["schemas"]["WithReason"];
+                "application/json": components["schemas"]["AutomationFlowInput"] & components["schemas"]["WithReason"];
             };
         };
         responses: {
@@ -44592,7 +44592,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AutomationRuleSaved"];
+                    "application/json": components["schemas"]["AutomationFlowSaved"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -44600,7 +44600,7 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    getAutomationRulePreview: {
+    getAutomationFlowPreview: {
         parameters: {
             query?: never;
             header?: never;
@@ -44617,7 +44617,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AutomationRulePreview"];
+                    "application/json": components["schemas"]["AutomationFlowPreview"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -44625,7 +44625,7 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
-    getAutomationRuleLog: {
+    getAutomationFlowLog: {
         parameters: {
             query?: never;
             header?: never;
@@ -44642,7 +44642,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AutomationRuleLog"];
+                    "application/json": components["schemas"]["AutomationFlowLog"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -44650,7 +44650,7 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
-    updateAutomationRule: {
+    updateAutomationFlow: {
         parameters: {
             query?: never;
             header: {
@@ -44664,7 +44664,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AutomationRuleInput"] & components["schemas"]["WithReason"];
+                "application/json": components["schemas"]["AutomationFlowInput"] & components["schemas"]["WithReason"];
             };
         };
         responses: {
@@ -44674,7 +44674,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AutomationRuleSaved"];
+                    "application/json": components["schemas"]["AutomationFlowSaved"];
                 };
             };
             401: components["responses"]["Unauthorized"];

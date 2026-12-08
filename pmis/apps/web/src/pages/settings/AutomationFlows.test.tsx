@@ -6,9 +6,9 @@ import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
 /** Settings, Alerts, Automations (I-1 stage 1, 0.15.4297, migration 4297): trigger + conditions + actions; the reused alert kinds and link triggers are read through. */
-const page = () => renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/alerts/automations' });
+const page = () => renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/alerts/automation-flows' });
 
-describe('Settings, automations', () => {
+describe('Settings, automation flows', () => {
   it('shows the rule as when / then, the reused engines read through, and the preview and log', async () => {
     const u = userEvent.setup();
     await signIn('pm');

@@ -56,11 +56,11 @@ const ALERT_RULES: AlertRuleRow[] = [
 ];
 
 /** Automation rules (I-1 stage 1, contract 0.15.4297, migration 4297): trigger + conditions + actions, kept in memory like ALERT_RULES. */
-interface AutomationRuleRow {
+interface AutomationFlowRow {
   id: string; code: string; name_en: string; name_ar: string; trigger: Record<string, unknown>; conditions: Record<string, unknown> | null;
   actions: Record<string, unknown>[]; enabled: boolean; version: number; created_at: string; updated_at: string;
 }
-const AUTOMATION_RULES: AutomationRuleRow[] = [
+const AUTOMATION_FLOWS: AutomationFlowRow[] = [
   {
     id: '00000000-0000-4000-8000-000000000002', code: 'issue-approved-notify', name_en: 'Issue approved', name_ar: 'اعتماد مشكلة',
     trigger: { kind: 'state_changed', register_key: 'issues', to: ['approved'] }, conditions: null,
@@ -3077,48 +3077,48 @@ export const settingsHandlers = [
     return HttpResponse.json({ id: row.id, version: row.version });
   }),
   // ------------------------------------------------------------------ automation rules (I-1 stage 1, contract 0.15.4297, migration 4297): trigger + conditions + actions
-  http.get(`${B}/settings/automation-rules/:id/preview`, ({ params }) => {
+  http.get(`${B}/settings/automation-flows/:id/preview`, ({ params }) => {
     const g = needAdmin(); if (g) return g;
-    const row = AUTOMATION_RULES.find((x) => x.id === String(params.id));
+    const row = AUTOMATION_FLOWS.find((x) => x.id === String(params.id));
     if (!row) return problem(404, 'not_found', 'The automation rule.');
     return HttpResponse.json({ rule_id: row.id, dry_run: true, total: 1, targets: [{ period_key: 'state:approved:0', target: '00000000-0000-4000-8000-000000000005', label: 'ISS-1' }], actions: row.actions.map((a) => String(a.type)) });
   }),
-  http.get(`${B}/settings/automation-rules/:id/log`, ({ params }) => {
+  http.get(`${B}/settings/automation-flows/:id/log`, ({ params }) => {
     const g = needAdmin(); if (g) return g;
-    const row = AUTOMATION_RULES.find((x) => x.id === String(params.id));
+    const row = AUTOMATION_FLOWS.find((x) => x.id === String(params.id));
     if (!row) return problem(404, 'not_found', 'The automation rule.');
     return HttpResponse.json({ rule_id: row.id, fires: [{ rule_id: row.id, period_key: 'state:approved:0', target: '00000000-0000-4000-8000-000000000005', fired_at: '2026-12-07T03:00:00Z' }] });
   }),
-  http.get(`${B}/settings/automation-rules`, () => {
+  http.get(`${B}/settings/automation-flows`, () => {
     const g = needAdmin(); if (g) return g;
     return HttpResponse.json({
-      rules: AUTOMATION_RULES,
+      rules: AUTOMATION_FLOWS,
       alert_rules: ALERT_RULES.filter((r) => ['weekly_status_missing', 'record_idle'].includes(r.kind)),
       link_triggers: { links: [], triggers: [{ id: '00000000-0000-4000-8000-000000000006', register_key: 'issues', field_code: 'risk_entity_id', source_field: 'risk_entity_id', target_field: 'risk_entity_id', enabled: true, open_proposals: 0 }] },
       catalogue: AUTOMATION_CATALOGUE,
     });
   }),
-  http.post(`${B}/settings/automation-rules`, async ({ request }) => {
+  http.post(`${B}/settings/automation-flows`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const b = await body<Record<string, unknown>>(request);
     const r = reasonErr(b.reason as string | undefined); if (r) return r;
     const t = (b.trigger ?? {}) as Record<string, unknown>;
     if (typeof t.kind !== 'string' || !['state_changed', 'date_reached', 'record_idle', 'weekly_status_missing'].includes(t.kind)) return fields({ path: '/trigger', code: 'invalid' });
-    if (AUTOMATION_RULES.some((x) => x.code === b.code)) return fields({ path: '/code', code: 'conflict' });
-    const row: AutomationRuleRow = {
-      id: `00000000-0000-4000-8000-${String(AUTOMATION_RULES.length + 2).padStart(12, '0')}`,
+    if (AUTOMATION_FLOWS.some((x) => x.code === b.code)) return fields({ path: '/code', code: 'conflict' });
+    const row: AutomationFlowRow = {
+      id: `00000000-0000-4000-8000-${String(AUTOMATION_FLOWS.length + 2).padStart(12, '0')}`,
       code: String(b.code), name_en: String(b.name_en ?? ''), name_ar: String(b.name_ar ?? ''),
       trigger: t, conditions: (b.conditions ?? null) as Record<string, unknown> | null,
       actions: (b.actions ?? []) as Record<string, unknown>[], enabled: b.enabled === true, version: 1,
       created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
     };
-    AUTOMATION_RULES.push(row);
+    AUTOMATION_FLOWS.push(row);
     return HttpResponse.json({ id: row.id, version: 1 }, { status: 201 });
   }),
-  http.put(`${B}/settings/automation-rules/:id`, async ({ request, params }) => {
+  http.put(`${B}/settings/automation-flows/:id`, async ({ request, params }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'Send the ETag you last read in If-Match.');
-    const row = AUTOMATION_RULES.find((x) => x.id === params.id);
+    const row = AUTOMATION_FLOWS.find((x) => x.id === params.id);
     if (!row) return problem(404, 'not_found', 'The automation rule.');
     const p = ver(request, row.version); if (p) return p;
     const b = await body<Record<string, unknown>>(request);

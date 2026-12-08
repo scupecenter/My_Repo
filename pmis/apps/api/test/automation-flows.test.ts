@@ -9,7 +9,7 @@ import { type Actor, actor, plainAdmin } from './wf-helpers';
 
 /**
  * Migration 4297 (I-1 stage 1, contract 0.15.4297, spec I-1 #3070): the HTTP surface of the automation rules Settings screen (trigger +
- * conditions + actions; the daily job calls AutomationRulesService.runDaily). Create/update run through admin_automation_rule_save with
+ * conditions + actions; the daily job calls AutomationFlowsService.runDaily). Create/update run through admin_automation_flow_save with
  * If-Match, non-admins get 403, and the fire journal claims one fire per (rule, period, target) — a second fire adds nothing.
  */
 const PREFIX = `ar${randomBytes(3).toString('hex')}`;
@@ -35,7 +35,7 @@ afterAll(async () => {
   await app.close();
 });
 
-const PATH = '/settings/automation-rules';
+const PATH = '/settings/automation-flows';
 const RULE = {
   code: `${PREFIX}-approved`,
   name_en: 'Issue approved',
@@ -55,7 +55,7 @@ const WEEKLY = {
   enabled: true,
 };
 
-describe('automation-rules routes (4297)', () => {
+describe('automation-flows routes (4297)', () => {
   it('lists rules with the catalogue and the reused engines, and refuses non-admins', async () => {
     const res = await admin.api.call('get', PATH);
     expect(res.status).toBe(200);
@@ -89,12 +89,12 @@ describe('automation-rules routes (4297)', () => {
 
     const rows = await q<{ action: string; entity_id: string; reason: string }>(
       db,
-      `SELECT action, entity_id, reason FROM audit_log WHERE action IN ('automation_rule_create', 'automation_rule_update') AND entity_id = $1 ORDER BY id`,
+      `SELECT action, entity_id, reason FROM audit_log WHERE action IN ('automation_flow_create', 'automation_flow_update') AND entity_id = $1 ORDER BY id`,
       [id],
     );
     expect(rows.map((r) => [r.action, r.reason])).toEqual([
-      ['automation_rule_create', 'Track approved issues'],
-      ['automation_rule_update', 'Rename it'],
+      ['automation_flow_create', 'Track approved issues'],
+      ['automation_flow_update', 'Rename it'],
     ]);
   });
 
@@ -130,15 +130,15 @@ describe('automation-rules routes (4297)', () => {
     expect(preview.status).toBe(200);
     expect(preview.body.dry_run).toBe(true);
     expect(preview.body.total).toBeGreaterThanOrEqual(0);
-    const firesBefore = Number((await db.query('SELECT count(*)::int AS n FROM automation_rule_fires WHERE rule_id = $1', [id])).rows[0].n);
+    const firesBefore = Number((await db.query('SELECT count(*)::int AS n FROM automation_flow_fires WHERE rule_id = $1', [id])).rows[0].n);
     expect(firesBefore).toBe(0);
 
     // The weekly fire targets a region (region 5 exists in the test database); the first fire notifies, the second adds nothing.
-    const first = await db.query('SELECT automation_rule_fire($1::uuid, $2, $3) AS n', [id, 'week:2026-12-07', '5']);
+    const first = await db.query('SELECT automation_flow_fire($1::uuid, $2, $3) AS n', [id, 'week:2026-12-07', '5']);
     expect(Number(first.rows[0].n)).toBeGreaterThan(0);
-    const second = await db.query('SELECT automation_rule_fire($1::uuid, $2, $3) AS n', [id, 'week:2026-12-07', '5']);
+    const second = await db.query('SELECT automation_flow_fire($1::uuid, $2, $3) AS n', [id, 'week:2026-12-07', '5']);
     expect(Number(second.rows[0].n)).toBe(0);
-    const fires = await db.query('SELECT period_key, target FROM automation_rule_fires WHERE rule_id = $1', [id]);
+    const fires = await db.query('SELECT period_key, target FROM automation_flow_fires WHERE rule_id = $1', [id]);
     expect(fires.rows).toEqual([{ period_key: 'week:2026-12-07', target: '5' }]);
 
     const log = await admin.api.call('get', `${PATH}/${id}/log`);
@@ -149,23 +149,23 @@ describe('automation-rules routes (4297)', () => {
     expect(previewAfter.status).toBe(200);
     expect(previewAfter.body.targets.some((t: { period_key: string; target: string }) => t.period_key === 'week:2026-12-07' && t.target === '5')).toBe(false);
   });
-  it('4297 review notes: only the job named automation_rules passes the job gate, a //host link is refused, and a delegate cannot save a rule in the database either', async () => {
+  it('4297 review notes: only the job named automation_flows passes the job gate, a //host link is refused, and a delegate cannot save a rule in the database either', async () => {
     const made = await admin.api.call('post', PATH, { ...WEEKLY, code: `${PREFIX}-notes`, reason: 'Review notes' });
     expect(made.status).toBe(201);
     const id = made.body.id as string;
 
-    // 1. the job gate: a signed job context with another job name is refused, the automation_rules job is not
+    // 1. the job gate: a signed job context with another job name is refused, the automation_flows job is not
     await db.query('BEGIN');
     try {
       await beginAs(db, plain.user.id, { via: 'job', jobName: 'mail_send' });
-      await expect(db.query('SELECT count(*) FROM automation_rule_pending($1::uuid)', [id])).rejects.toThrow();
+      await expect(db.query('SELECT count(*) FROM automation_flow_pending($1::uuid)', [id])).rejects.toThrow();
     } finally {
       await db.query('ROLLBACK');
     }
     await db.query('BEGIN');
     try {
-      await beginAs(db, null, { via: 'job', jobName: 'automation_rules' });
-      const ok = await db.query('SELECT count(*)::int AS n FROM automation_rule_pending($1::uuid)', [id]);
+      await beginAs(db, null, { via: 'job', jobName: 'automation_flows' });
+      const ok = await db.query('SELECT count(*)::int AS n FROM automation_flow_pending($1::uuid)', [id]);
       expect(ok.rows[0].n).toBeGreaterThanOrEqual(0);
     } finally {
       await db.query('ROLLBACK');
@@ -177,12 +177,12 @@ describe('automation-rules routes (4297)', () => {
     const good = await admin.api.call('post', PATH, { ...RULE, code: `${PREFIX}-onepath`, actions: [{ ...RULE.actions[0], link: '/sites/abc' }], reason: 'Try it' });
     expect(good.status).toBe(201);
 
-    // 3. admin_automation_rule_save refuses a delegate who holds settings edit but is not a System Admin (the API door already did)
+    // 3. admin_automation_flow_save refuses a delegate who holds settings edit but is not a System Admin (the API door already did)
     const deleg = await actor(app, db, { level: 'admin', grants: G('admin.settings', 'view', 'edit'), regions: null, modules: null });
     await db.query('BEGIN');
     try {
       await beginAs(db, deleg.user.id, { stepupUntil: new Date(Date.now() + 60_000) });
-      await expect(db.query('SELECT admin_automation_rule_save($1::jsonb, $2, NULL, NULL)', [JSON.stringify({ ...RULE, code: `${PREFIX}-deleg` }), 'delegate try'])).rejects.toThrow(/action_forbidden|System Admin|insufficient|admin/i);
+      await expect(db.query('SELECT admin_automation_flow_save($1::jsonb, $2, NULL, NULL)', [JSON.stringify({ ...RULE, code: `${PREFIX}-deleg` }), 'delegate try'])).rejects.toThrow(/action_forbidden|System Admin|insufficient|admin/i);
     } finally {
       await db.query('ROLLBACK');
     }
