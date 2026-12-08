@@ -264,17 +264,10 @@ The config is at LD L917–L930.
 | PX-01 | Final Closure KPI | Sites closed, % closed, pending CW FAC and TE FAC with their ages (rules.md §6.1; DB-09) | `GET /dashboard/final-closure` | owner-answers-2026-11-04.md. Not mixed into Project Status. `FinalClosureKpi` lacks the "Not due" counts (in DLP) of the D67 pattern (G-D16). Formula open (Q16) |
 | PX-02 | Delay attribution | Delay days per responsible party, % unattributed, overlapping periods (rules.md §8; DB-10) | `GET /dashboard/delay-attribution` | AAT SE is never a party. `DelayAttribution` lacks % unattributed, the overlap count, and the per step, region and contractor breakdown (G-D17). Q7 |
 | PX-03 | Health index | 6 factors, each ≤ 100, with weights from the `health_index` weight set (rules.md §9; DB-11) | `GET /dashboard/health-index` | Replaces the legacy pill. Factors D and I approved (Q121, migration 0046): no draft label. Bands Q35 |
-<<<<<<< HEAD
-| PX-04 | No holder | Tasks with no eligible holder (CLAUDE.md B10) | `RegionKpi.no_holder` | |
-| PX-05 | Overrides flagged | Admin-override tasks are flagged in, or excluded from, every KPI (CLAUDE.md) | `KpiMeta.override_flagged_count`, `exclude_overrides` | |
-| PX-06 | Exceptions & Alerts | Area · Indicator · Base · Count · % of Base, exceptions only (D66, D67; DB-05) | `GET /dashboard/exceptions` (card `exceptions`, 0.15.7215) | G-D18 closed |
-| PX-07 | WH Complete Units | Need, Dispatched, Remaining Need, Available, Shortfall; Cambium and Intracom separate; project-wide, ignores the filters (D58, D72; rules.md §7; DB-06) | `/warehouse/stock` (Available only) | **Built: `GET /dashboard/wh-units` (migration 7211), card `whunits`.** Shortfall is the rules.md §7 assumption (G-D19 closed) |
-=======
 | PX-04 | No holder | Tasks with no eligible holder (owner-answers-2026-11-04.md B10) | `RegionKpi.no_holder` | |
 | PX-05 | Overrides flagged | Admin-override tasks are flagged in, or excluded from, every KPI (owner-answers-2026-11-04.md) | `KpiMeta.override_flagged_count`, `exclude_overrides` | |
-| PX-06 | Exceptions & Alerts | Area · Indicator · Base · Count · % of Base, exceptions only (D66, D67; DB-05) | **none** | G-D18 |
-| PX-07 | WH Complete Units | Need, Dispatched, Remaining Need, Available, Shortfall; Cambium and Intracom separate; project-wide, ignores the filters (D58, D72; rules.md §7; DB-06) | `/warehouse/stock` (Available only) | Need and Shortfall missing (G-D19) |
->>>>>>> origin/main
+| PX-06 | Exceptions & Alerts | Area · Indicator · Base · Count · % of Base, exceptions only (D66, D67; DB-05) | `GET /dashboard/exceptions` (card `exceptions`, 0.15.7215) | G-D18 closed |
+| PX-07 | WH Complete Units | Need, Dispatched, Remaining Need, Available, Shortfall; Cambium and Intracom separate; project-wide, ignores the filters (D58, D72; rules.md §7; DB-06) | `/warehouse/stock` (Available only) | **Built: `GET /dashboard/wh-units` (migration 7211), card `whunits`.** Shortfall is the rules.md §7 assumption (G-D19 closed) |
 | PX-08 | Weekly snapshots and trends | Frozen weekly and month-end values, with trend arrows (BP §06; DB-12) | `/project-status/snapshots` (Project Status only) | Other KPIs have no snapshot read (G-D03) |
 | PX-09 | Cluster progress | "6 of 9 sites at TE PAC", shown as information (owner-answers-2026-11-04.md; DB-13) | `SiteDetail` | |
 

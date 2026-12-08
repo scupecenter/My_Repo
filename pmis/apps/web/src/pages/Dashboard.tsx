@@ -1,8 +1,3 @@
-<<<<<<< HEAD
-import { Check, ChevronDown, Download, Link2, MonitorPlay, PencilLine, Printer, RotateCcw, Share2 } from "lucide-react";
-import { CardToolsHost } from "@/components/CardTools";
-import { CardPinToggle } from "./dashboardCardPins";
-=======
 import { DashboardFlowPanel } from './dashboardFlow';
 import { useFlowSettings } from '@/api/dashboardFlow';
 import { CardToolsHost } from "@/components/CardTools";
@@ -65,7 +60,7 @@ import { useToast } from "@/components/Toast";
 import { streamName } from "@/lib/streams";
 import { tripoliToday } from "@/lib/today";
 import { cellClass, effectiveLayout, orderedVisible, type TabLayout } from "./dashboardLayout";
->>>>>>> origin/main
+import { CardPinToggle } from "./dashboardCardPins";
 import { DashboardWidgets } from "./dashboardWidgets";
 import { ShareDashboardButton } from "@/components/DashboardShare";
 import { DefaultFilterBar } from "./dashboardDefaultFilter";
@@ -83,19 +78,6 @@ import { orderedVisible, type TabLayout, cellClass, effectiveLayout } from "./da
 import { QuickSiteFilters } from "./dashboardQuickFilters";
 import { SavedViews } from "@/components/SavedViews";
 import { UnifiedFilter } from "@/components/UnifiedFilter";
-<<<<<<< HEAD
-import { encodeFilter, type FilterTree } from "@/api/views";
-import { DASH_TABS, tabView } from "./dashboardTabs";
-import { DateInput } from "@/components/DateInput";
-import { DASH_VIEW_EMPTY } from "./dashboardShared";
-import { dashboardCards } from "./dashboardCards";
-import { useDashCtx } from "./dashboardCtx";
-
-export function Dashboard() {
-  const ctx = useDashCtx();
-  if (ctx.errorView) return ctx.errorView;
-  const { gate, t, i18n, ar, sp, today, tabsAllowed, tab, dashSettings, q, advTree, refDate, dash, d, exporting, linkCopied, setLinkCopied, format, setFormat, shareOpen, setShareOpen, canExport, setParam, selectTab, activeFilters, name, doExport, basis , barSticky, cmp, cmpAll, defFilter, emptyCfg, myLayouts, setBarSticky, userId, dashPrint, dashPrefs, printFilter} = ctx;
-=======
 import { decodeFilter, encodeFilter, type FilterTree } from "@/api/views";
 import {
   DASH_TABS,
@@ -1172,7 +1154,15 @@ export function Dashboard() {
     { label: t("dash.print_advanced"), value: advTree ? t("dash.print_yes") : "" },
     { label: t("dash.print_compare"), value: cmp ? t(`dash.compare.${cmp}`) : "" },
   ]);
->>>>>>> origin/main
+import { encodeFilter, type FilterTree } from "@/api/views";
+import { DASH_TABS, tabView } from "./dashboardTabs";
+import { DateInput } from "@/components/DateInput";
+import { DASH_VIEW_EMPTY } from "./dashboardShared";
+import { dashboardCards } from "./dashboardCards";
+import { useDashCtx } from "./dashboardCtx";
+  const ctx = useDashCtx();
+  if (ctx.errorView) return ctx.errorView;
+  const { gate, t, i18n, ar, sp, today, tabsAllowed, tab, dashSettings, q, advTree, refDate, dash, d, exporting, linkCopied, setLinkCopied, format, setFormat, shareOpen, setShareOpen, canExport, setParam, selectTab, activeFilters, name, doExport, basis , barSticky, cmp, cmpAll, defFilter, emptyCfg, myLayouts, setBarSticky, userId, dashPrint, dashPrefs, printFilter} = ctx;
 
   return (
     <div className="space-y-4" data-testid="page-dashboard" data-dash-density={dashPrefs.density}>
@@ -1602,9 +1592,6 @@ export function Dashboard() {
           </div>
           {orderBlocks(
             effectiveLayout(tab, myLayouts.data, dashSettings.data?.tabs),
-<<<<<<< HEAD
-            dashboardCards(ctx),
-=======
             {
               // 0.15.594: custom metric widgets, one block per card of the catalogue whose code is custom_<n>
               ...Object.fromEntries(
@@ -3039,7 +3026,7 @@ export function Dashboard() {
                 </section>
               );
             },
->>>>>>> origin/main
+            dashboardCards(ctx),
             (code) =>
               code === "pinned_cards" ? null : (
                 <CardPinToggle
@@ -3097,8 +3084,6 @@ function orderBlocks(
     </div>,
   ];
 }
-<<<<<<< HEAD
-=======
 
 /** Decision 36 item 5: the collapsed blocks of one user, remembered in this browser per user (view preference only). */
 const collapsedKey = (userId: string | undefined) => `dash.collapsed.${userId ?? "anon"}`;
@@ -3147,4 +3132,3 @@ function PipelineByStyle({
   if (style === "flow") return <PipelineFlow nodes={nodes} label={label} onSelect={onSelect} stats={stats} lateShare={(m) => { const n = d.pipeline.nodes.find((x) => x.code === m.code); return n && n.sites_total > 0 && n.overdue_open != null ? n.overdue_open / n.sites_total : null; }} />;
   return <Pipeline nodes={nodes} variant={style} label={label} onSelect={onSelect} stats={stats} />;
 }
->>>>>>> origin/main
