@@ -4,6 +4,20 @@ import { DocumentsGrid } from './DocumentsGrid';
 import { renderApp, signIn } from '@/test/utils';
 
 describe('documents grid', () => {
+  it('is laid out in TableKit tracks: one track per column, the site column pinned, a row per site', async () => {
+    await signIn('pm');
+    renderApp(<DocumentsGrid />);
+    const table = await screen.findByTestId('docs-grid-table');
+    expect(table).toHaveAttribute('role', 'table');
+    const head = table.querySelector('[role="row"]') as HTMLElement;
+    const heads = head.querySelectorAll('[role="columnheader"]');
+    expect(heads.length).toBeGreaterThan(1);
+    expect(head.style.gridTemplateColumns.split(' ')).toHaveLength(heads.length);
+    expect(head.style.gridTemplateColumns).toBe((screen.getByTestId('docs-grid-row-GRD-001').style.gridTemplateColumns));
+    expect((heads[0] as HTMLElement).className).toContain('sticky');
+    expect(screen.getByTestId('docs-grid-row-GRD-001').querySelector('[role="rowheader"]')).toHaveTextContent('GRD-001');
+  });
+
   it('shows one status per cell from the contract set', async () => {
     await signIn('pm');
     renderApp(<DocumentsGrid />);
@@ -32,5 +46,18 @@ describe('documents grid', () => {
     await waitFor(() => expect((screen.getByTestId('docs-grid-mark') as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(screen.getByTestId('docs-grid-mark'));
     await waitFor(() => expect(screen.queryByTestId('docs-grid-panel')).toBeNull());
+  });
+
+  it('counts the approved cells of every column in the totals row (display extra totals_row)', async () => {
+    await signIn('pm');
+    renderApp(<DocumentsGrid />);
+    await screen.findByTestId('docs-grid-table');
+    const foot = await screen.findByTestId('docs-grid-totals');
+    expect(foot).toBeTruthy();
+    // the mock grid: 40 sites, every column approved on every tenth site
+    expect(screen.getByTestId('wide-totals-value-A2').textContent).toBe('4');
+    expect(screen.getByTestId('wide-totals-value-B1').textContent).toBe('4');
+    fireEvent.change(screen.getByTestId('wide-totals-fn-A2'), { target: { value: 'count' } });
+    expect(screen.getByTestId('wide-totals-value-A2').textContent).toBe('40');
   });
 });
