@@ -35,6 +35,12 @@ CREATE TABLE file_sources (
   updated_by    uuid
 );
 COMMENT ON TABLE file_sources IS '0923 (FR-4): the owner tables of stored files. Seeded by migration; labels, active flag and order are edited in Settings > Registers > File sources through admin_save_file_source.';
+-- Review audit batch 6: row-level security on, like every other table (tools/check-rls.mjs). file_sources is a global catalogue with no site data:
+-- the app role reads it (files_of runs as the caller), nothing else changes. The owner pmis_definer is not subject to the policies and does the writes
+-- (admin_save_file_source); the data reset (app_is_seeding()) may write it. No grant is added.
+ALTER TABLE file_sources ENABLE ROW LEVEL SECURITY;
+CREATE POLICY rls_select ON file_sources FOR SELECT USING (true);
+CREATE POLICY rls_seed_write ON file_sources FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 
 INSERT INTO file_sources (source, name_en, name_ar, source_table, id_column, owner_kind, owner_column, key_column, name_column, mime_column, size_column, sha_column, at_column, live_where, module_key, sort_order) VALUES
   ('document_file',    'Document file',    'ملف مستند',   'document_files',    'id', 'document', 'slot_id',  'storage_key', 'original_name', 'mime_type', 'size_bytes', 'sha256', 'uploaded_at', 't.withdrawn_at IS NULL AND t.is_current',        'sites',       10),
