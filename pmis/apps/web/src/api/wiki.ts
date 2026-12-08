@@ -1,8 +1,39 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, ApiError } from './client';
-import type { WikiPage, WikiPageInput, WikiPagesSettings } from './types';
+import { api, type ApiError } from './client';
+import type { DocBlock } from '@/components/RichDocEditor';
 
-/** 0.15.8042 (migration 8042, N-096): Pages, a wiki linked to sites, and its settings. */
+export type VerificationState = 'verified' | 'due_soon' | 'overdue' | 'unverified';
+
+export interface WikiSiteRef { id: string; site_code: string; name: string }
+export interface WikiHistoryRow {
+  version: number; title: string;
+  changed_by: { id: string; display_name: string; employee_id: string | null } | null;
+  changed_at: string;
+}
+
+export interface WikiPage {
+  id: string; parent_id: string | null; team: string; title: string; slug: string;
+  body: DocBlock[]; body_text: string;
+  owner: { id: string; display_name: string } | null;
+  last_verified_at: string | null; verified_by: string | null; reverify_days: number;
+  verification_state: VerificationState; due_at: string;
+  version: number; created_by: string | null; created_at: string; updated_at: string;
+  sites: WikiSiteRef[];
+  history?: WikiHistoryRow[];
+}
+
+export interface WikiSaveInput {
+  parent_id?: string | null; team: string; title: string; slug?: string | null; body: DocBlock[]; owner_id?: string | null; site_ids?: string[];
+}
+
+export interface WikiPagesSettings {
+  enabled: boolean; max_body: number;
+  updated_at: string | null;
+  updated_by: { id: string; display_name: string; employee_id: string | null } | null;
+  version: number; can_edit: boolean; can_write: boolean;
+}
+
+/** 0.15.4250 (migration 4250, FT-08): the wiki. 0.15.8066: search and site filter, site links, history, hide, and the Pages settings. */
 export const useWikiSettings = () => useQuery({ queryKey: ['wiki-settings'], queryFn: () => api.get<WikiPagesSettings>('/settings/wiki-pages'), staleTime: 60_000 });
 export const useSetWikiSettings = () => {
   const qc = useQueryClient();
@@ -10,14 +41,51 @@ export const useSetWikiSettings = () => {
     mutationFn: ({ version, ...body }) => api.put('/settings/wiki-pages', { version, body }), onSettled: () => void qc.invalidateQueries({ queryKey: ['wiki-settings'] }),
   });
 };
-export const useWikiPages = (q: string, siteId: string | null) =>
-  useQuery({ queryKey: ['wiki-pages', q, siteId], queryFn: () => api.get<{ items: WikiPage[] }>('/wiki-pages', { query: { q: q.trim() || undefined, site_id: siteId ?? undefined } }).then((r) => r.items) });
-export const useWikiPage = (id: string | undefined) => useQuery({ queryKey: ['wiki-page', id], enabled: !!id, queryFn: () => api.get<WikiPage>(`/wiki-pages/${id}`) });
 
-const useWikiMutation = <V,>(fn: (v: V) => Promise<unknown>) => {
+export const useWikiPages = (q?: string, siteId?: string | null) =>
+  useQuery({
+    queryKey: ['wiki', q ?? '', siteId ?? null],
+    queryFn: () => api.get<{ items: WikiPage[] }>('/wiki', { query: { q: q?.trim() || undefined, site_id: siteId ?? undefined } }),
+  });
+export const useWikiStale = () => useQuery({ queryKey: ['wiki-stale'], queryFn: () => api.get<{ items: WikiPage[] }>('/wiki/stale') });
+export const useWikiPage = (id: string | null) => useQuery({ queryKey: ['wiki', 'page', id], queryFn: () => api.get<WikiPage>(`/wiki/${id}`), enabled: id !== null });
+
+export const useSaveWikiPage = () => {
   const qc = useQueryClient();
-  return useMutation<unknown, ApiError, V>({ mutationFn: fn, onSettled: () => { void qc.invalidateQueries({ queryKey: ['wiki-pages'] }); void qc.invalidateQueries({ queryKey: ['wiki-page'] }); } });
+  return useMutation<WikiPage, ApiError, { id?: string; version?: number; body: WikiSaveInput }>({
+    mutationFn: ({ id, version, body }) => (id ? api.put(`/wiki/${id}`, { version, body }) : api.post('/wiki', { body })),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['wiki'] }); void qc.invalidateQueries({ queryKey: ['wiki-stale'] }); },
+  });
 };
-export const useCreateWikiPage = () => useWikiMutation((b: WikiPageInput) => api.post<WikiPage>('/wiki-pages', { body: b }));
-export const useUpdateWikiPage = () => useWikiMutation((b: WikiPageInput & { id: string; version: number }) => { const { id, ...body } = b; return api.put<WikiPage>(`/wiki-pages/${id}`, { body }); });
-export const useHideWikiPage = () => useWikiMutation((id: string) => api.post(`/wiki-pages/${id}/hide`, { body: {} }));
+
+export const useCreateWikiPage = () => {
+  const qc = useQueryClient();
+  return useMutation<WikiPage, ApiError, WikiSaveInput>({
+    mutationFn: (body) => api.post('/wiki', { body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['wiki'] }); void qc.invalidateQueries({ queryKey: ['wiki-stale'] }); },
+  });
+};
+
+export const useUpdateWikiPage = () => {
+  const qc = useQueryClient();
+  return useMutation<WikiPage, ApiError, WikiSaveInput & { id: string; version: number }>({
+    mutationFn: ({ id, version, ...body }) => api.put(`/wiki/${id}`, { version, body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['wiki'] }); void qc.invalidateQueries({ queryKey: ['wiki-stale'] }); },
+  });
+};
+
+export const useHideWikiPage = () => {
+  const qc = useQueryClient();
+  return useMutation<{ id: string; hidden: boolean }, ApiError, string>({
+    mutationFn: (id) => api.post(`/wiki/${id}/hide`, { body: {} }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['wiki'] }); void qc.invalidateQueries({ queryKey: ['wiki-stale'] }); },
+  });
+};
+
+export const useVerifyWikiPage = () => {
+  const qc = useQueryClient();
+  return useMutation<WikiPage, ApiError, { id: string; reverify_days?: number }>({
+    mutationFn: ({ id, reverify_days }) => api.post(`/wiki/${id}/verify`, { body: { reverify_days } }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['wiki'] }); void qc.invalidateQueries({ queryKey: ['wiki-stale'] }); },
+  });
+};
