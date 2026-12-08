@@ -3,7 +3,7 @@ import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { adminApi, startApp, superDb, Api } from './helpers';
 
-/** FT-04 (migration 9411): recurring tasks — a finished task resets on its schedule, dates shifted, checklist unticked. */
+/** FT-04 (migration 4265): recurring tasks — a finished task resets on its schedule, dates shifted, checklist unticked. */
 let app: NestExpressApplication;
 let db: Pg;
 beforeAll(async () => {
@@ -39,7 +39,7 @@ const ruleBody = (taskId: string, over: Record<string, unknown> = {}) => ({
   task_id: taskId, frequency: 'daily', interval: 7, next_run_at: plusDays(1), active: true, reason: 'recurring test', ...over,
 });
 
-describe('recurring tasks (9411)', () => {
+describe('recurring tasks (4265)', () => {
   it('create → list → run-now resets an approved task, dates shifted, checklist unticked', async () => {
     const { api } = await adminApi(app, db);
     const { taskId } = await makeSiteTask('ZZ-REC-1', 'approved');

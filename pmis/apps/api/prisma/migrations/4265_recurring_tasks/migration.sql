@@ -1,5 +1,5 @@
--- 9411_recurring_tasks (FT-04, features best-practice review 2026-12-05): a task that resets on a schedule, with its checklist, assignees and dates intact.
--- Mirror: db/sql/9411_recurring_tasks.sql (kept identical).
+-- 4265_recurring_tasks (FT-04, features best-practice review 2026-12-05): a task that resets on a schedule, with its checklist, assignees and dates intact.
+-- Mirror: db/sql/4265_recurring_tasks.sql (kept identical).
 --
 -- WHAT THIS ADDS (and nothing else):
 --   1. recurring_tasks: one rule per workflow task (a task has at most one rule, so two rules can never reset it twice).
@@ -45,7 +45,7 @@ CREATE TABLE IF NOT EXISTS public.recurring_tasks (
 );
 CREATE INDEX IF NOT EXISTS recurring_tasks_due ON public.recurring_tasks (next_run_at) WHERE active;
 CREATE INDEX IF NOT EXISTS recurring_tasks_task ON public.recurring_tasks (task_id);
-COMMENT ON TABLE public.recurring_tasks IS '9411: one recurrence rule per workflow task. The hourly tick resets a due task in a terminal state to open, dates shifted, checklist unticked.';
+COMMENT ON TABLE public.recurring_tasks IS '4265: one recurrence rule per workflow task. The hourly tick resets a due task in a terminal state to open, dates shifted, checklist unticked.';
 REVOKE ALL ON public.recurring_tasks FROM PUBLIC;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.recurring_tasks TO pmis_definer;
 
@@ -53,7 +53,7 @@ CREATE OR REPLACE FUNCTION public.recurring_guarded() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
   IF NOT public.app_in_admin_path() THEN
-    RAISE EXCEPTION 'permission denied: recurring-task rules change only through their audited functions (migration 9411)' USING ERRCODE = 'insufficient_privilege';
+    RAISE EXCEPTION 'permission denied: recurring-task rules change only through their audited functions (migration 4265)' USING ERRCODE = 'insufficient_privilege';
   END IF;
   RETURN NEW;
 END $$;
@@ -282,4 +282,4 @@ END $$;
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('recurring_tasks_applied', 'workflow', NULL,
         jsonb_build_object('table', 'recurring_tasks', 'tick', 'recurring_tasks_tick', 'cadence', 'hourly'),
-        'FT-04: recurring tasks (migration 9411).');
+        'FT-04: recurring tasks (migration 4265).');
