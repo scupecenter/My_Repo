@@ -17,7 +17,7 @@ async function main(): Promise<void> {
     return;
   }
   await app.listen(config.port, config.host);
-  new Logger('main').log(`GSDN Workspace API listening on ${config.host}:${config.port} (PROCESS_ROLE=${config.processRole ?? 'all'})`);
+  new Logger('main').log(`Sham PMIS API listening on ${config.host}:${config.port} (PROCESS_ROLE=${config.processRole ?? 'all'})`);
 }
 
 main().catch((e: unknown) => {
