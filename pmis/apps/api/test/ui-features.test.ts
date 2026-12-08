@@ -229,6 +229,8 @@ describe('Settings > Screens > Interface (ui.features)', () => {
     expect(ok.body.sections.table_features).toEqual(off);
     const back = await put(admin, { sections: { table_features: TABL_SEED }, reason: 'Back to the default' }, etag(ok));
     expect(back.status).toBe(200);
+  });
+
   it('the acceptance section (1421): seeded off, checked, closed, saved on its own and put back', async () => {
     const cur = await admin.api.call('get', '/settings/ui-features');
     expect(cur.body.sections.acceptance).toEqual(ACCEPTANCE_SEED);
