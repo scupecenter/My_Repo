@@ -7189,7 +7189,6 @@
     "event_due_date": "Due date approaching",
     "event_expiry_radar": "Expiry radar",
     "event_team_safety_cert": "Safety certificate",
-    "event_alert_rule": "Alert rule (date approaching, SLA breach)",
     "event_snag_raised": "Issue raised",
     "event_snag_closed": "Issue closed",
     "event_risk_raised": "Risk raised",

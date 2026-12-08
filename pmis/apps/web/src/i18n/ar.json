@@ -7232,7 +7232,6 @@
     "event_due_date": "اقتراب موعد استحقاق",
     "event_expiry_radar": "رادار الانتهاء",
     "event_team_safety_cert": "شهادة السلامة",
-    "event_alert_rule": "قاعدة تنبيه (اقتراب موعد، تجاوز SLA)",
     "event_snag_raised": "تسجيل ملاحظة",
     "event_snag_closed": "إغلاق ملاحظة",
     "event_risk_raised": "تسجيل خطر",

@@ -156,12 +156,16 @@ BEGIN
   RETURN done;
 END $$;
 
-CREATE OR REPLACE FUNCTION outbound_event_kinds() RETURNS text[]
-LANGUAGE sql IMMUTABLE SET search_path = pg_catalog AS $$
-  SELECT ARRAY['task_assigned', 'task_rejected', 'reassigned', 'assignment_request', 'followed_change', 'site_draft_assigned', 'site_draft_approved',
-               'site_draft_returned', 'absence_alert', 'import_batch', 'record_created', 'record_status_changed', 'record_approved', 'record_deleted',
-               'approval_due', 'sla_escalation', 'alert_rule']::text[]
-$$;
+-- outbound_event_kinds() is patched in place (the 1575 pattern): alert_rule is appended to the list the database already has, so the kinds of 1575, 1601 and 8108 survive.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.outbound_event_kinds()'::regprocedure);
+  IF position('''alert_rule''' IN def) = 0 THEN
+    IF position(']::text[]' IN def) = 0 THEN RAISE EXCEPTION 'outbound_event_kinds(): the end of the list was not found'; END IF;
+    EXECUTE replace(def, ']::text[]', ', ''alert_rule'']::text[]');
+  END IF;
+END $$;
 
 -- The per-recipient notification trigger must not deliver alert_rule: the webhook action sends ONE delivery per fire, not one per recipient.
 DO $$
