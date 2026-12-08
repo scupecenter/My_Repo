@@ -189,11 +189,10 @@ export class AuthService {
     // 9316 (M-3): wrong passwords throttle progressively per (account, address); the database no longer locks the
     // account (009's hard 15-minute lock let a distributed attacker keep the owner locked out by rotating addresses).
     // A throttled pair answers the same 401 as any other failure, so it reveals nothing, and the owner signing in
-    // from a calm address is unaffected.
-    const acctKey = row ? `login:user-ip:${row.user_id}:${ip ?? 'unknown'}` : null;
-    const acctWait = acctKey
-      ? await this.limiter.progressiveWait(acctKey, loginLimits().perIdentifier, loginLimits().windowMs, loginLimits().baseSeconds, loginLimits().maxSeconds)
-      : 0;
+    // from a calm address is unaffected. An unknown identifier gets a deterministic dummy key (the identifier HMAC),
+    // so probing accounts that do not exist costs the same wait as wrong passwords on accounts that do.
+    const acctKey = `login:user-ip:${row ? row.user_id : `unknown:${masked}`}:${ip ?? 'unknown'}`;
+    const acctWait = await this.limiter.progressiveWait(acctKey, loginLimits().perIdentifier, loginLimits().windowMs, loginLimits().baseSeconds, loginLimits().maxSeconds);
     const eligible = !!row && !locked && !acctWait && statusOk;
 
     let ok = false;
@@ -202,6 +201,7 @@ export class AuthService {
 
     if (!row) {
       await failed();
+      await this.limiter.progressiveFail(acctKey, loginLimits().windowMs);
       await this.syslog.write('warn', 'local_sign_in_failed', { identifier_hmac: masked, reason: 'no_match', ip }, undefined, requestId);
       await this.securityLog.write({ event: 'sign_in_failed', outcome: 'failure', identifier, ctx, detail: { reason: 'no_match' } });
       throw problems.invalidCredentials();
@@ -283,7 +283,7 @@ export class AuthService {
     }
     if (!created) {
       await failed();
-      if (acctKey) await this.limiter.progressiveFail(acctKey, loginLimits().windowMs);
+      await this.limiter.progressiveFail(acctKey, loginLimits().windowMs);
       await this.securityLog.write({ event: 'sign_in_failed', outcome: 'failure', userId: row.user_id, identifier, ctx, detail: { reason: 'bad_password' } });
       throw problems.invalidCredentials();
     }

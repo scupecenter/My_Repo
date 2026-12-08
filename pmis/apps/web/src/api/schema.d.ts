@@ -482,7 +482,8 @@ export interface paths {
          * Sign in with an identifier and a password (local account, ADR 0012)
          * @description `identifier` is a 4-digit employee ID, an email or an E.164 phone, like the one sign-in box. Every failure answers the
          *     same 401 `invalid_credentials` with the same text and similar timing, whether the identifier is unknown, the password is
-         *     wrong, the account is locked (5 failures lock it for 15 minutes) or local sign-in is off for it, so the response never
+         *     wrong, the (account, address) pair is throttled (a progressive wait after repeated wrong passwords; the account itself is
+         *     never locked by password failures) or local sign-in is off for it, so the response never
          *     tells who is registered. Rate limited per IP and per identifier (429 `rate_limited`). On success the session cookie
          *     `sham_session` is set (`HttpOnly`, `Secure`, `SameSite=Strict`, path `/api`). When the password was set by an admin,
          *     `must_change_password` is true and every call except `/auth/*` and `GET /me` answers 403 `password_change_required`
@@ -557,7 +558,7 @@ export interface paths {
          * Set a new password with the link from the mail (migration 0162)
          * @description A wrong, used or expired link answers 422 `invalid_code`. The new password follows the same policy as `POST /auth/local/password` and must differ from
          *     the current one (422 `weak_password`). On success every session of the account ends, a notice mail is sent and nobody is signed in: two-factor still applies at
-         *     the next sign-in. A failed sign-in lockout is not cleared. Rate limited per IP (429).
+         *     the next sign-in. The failed sign-in throttle counters are not cleared. Rate limited per IP (429).
          */
         post: operations["confirmPasswordReset"];
         delete?: never;
@@ -581,7 +582,7 @@ export interface paths {
          *     30 seconds, one step of tolerance either side) or `recovery_code` (one of the 10 codes, each works once), not both. On success the
          *     pending sign-in is used up, the session cookie `sham_session` is set and `Session.mfa` is true. A time step is accepted once: the
          *     code that signed in cannot be used again (401 `invalid_code`, the detail says it was already used). A wrong code is 401 `invalid_code`
-         *     and counts toward the lock: 5 wrong codes in a row lock the account for 15 minutes, the same lock as passwords, and end every pending
+         *     and counts toward the code lock: 5 wrong codes in a row lock the account for 15 minutes and end every pending
          *     sign-in. The code counter is separate from the password counter. A missing, expired, used or wrong-kind pending cookie is 401
          *     `unauthenticated`. Rate limited (429 `rate_limited`). Every failure is written to the security log.
          */
@@ -765,7 +766,8 @@ export interface paths {
          * Step-up for a local session (re-enter the password)
          * @description A 401 `step_up_required` on a local session carries `step_up_method` = `password` and no `step_up_url`; the client asks
          *     for the password and calls this, then retries. Sets `stepup_at`; the window is the setting `stepup_max_age_seconds`
-         *     (default 300). A wrong password answers 401 `invalid_credentials` and counts toward the lockout.
+         *     (default 300). A wrong password answers 401 `invalid_credentials` and counts toward the progressive per-account throttle:
+         *     repeated wrong passwords answer 429 `account_locked` with `Retry-After`; the account is never locked by password failures.
          *
          *     **Two-factor (0.5.0).** When the user's two-factor is on, the 401 carries `step_up_method` = `password_totp` and this call needs `code`
          *     (or one `recovery_code`) as well as the password; without it 422 `validation_failed` (`/code` required) and nothing is counted. The
@@ -1231,7 +1233,8 @@ export interface paths {
         /**
          * Change my password from the profile (0.9.2)
          * @description Same as `POST /auth/local/password` for a full session: the current password (a wrong one is 401 `invalid_credentials` and counts toward
-         *     the same lock as sign-in: 5 in a row lock the account for 15 minutes, then 429 `account_locked`), a new password that passes the
+         *     the progressive per-account throttle: repeated wrong passwords answer 429 `account_locked` with `Retry-After`; the account is
+         *     never locked by password failures), a new password that passes the
          *     policy (422 `weak_password`), the other sessions end and this one stays. Audited (`password_changed`). Local accounts only: an M365
          *     session gets 403 `action_forbidden` (the page shows a note instead).
          */
@@ -1253,7 +1256,7 @@ export interface paths {
         put?: never;
         /**
          * Ask for a new email (an admin approves it) (0.9.2)
-         * @description The new email and the password re-entered (a wrong password is 401 `invalid_credentials` and counts toward the lock). The request is
+         * @description The new email and the password re-entered (a wrong password is 401 `invalid_credentials` and counts toward the per-account throttle). The request is
          *     stored as `pending`; the login email does not change until an admin approves it (`POST /email-change-requests/{request_id}/decide`).
          *     One pending request per user (409 `invalid_transition`: cancel it first). The address must be free: not the email of any account and
          *     not asked for in another pending request (409 `duplicate`); the current email is 422. The deciders are told in the inbox
@@ -1328,7 +1331,7 @@ export interface paths {
         /**
          * Ask for a new sign-in phone (an admin approves it) (0.12.6)
          * @description D156: the phone is a sign-in identifier. The new phone in E.164 form, or null to remove it, and the password re-entered (a wrong
-         *     password is 401 `invalid_credentials` and counts toward the lock). Stored as `pending`; the phone does not change until an admin
+         *     password is 401 `invalid_credentials` and counts toward the per-account throttle). Stored as `pending`; the phone does not change until an admin
          *     approves it. One pending request per user (409 `invalid_transition`: cancel it first). The number must be free: not the phone of any
          *     account and not asked for in another pending request (409 `duplicate`, `errors[0].path` `/new_phone`); the current phone is 422. The
          *     deciders are told in the inbox (`phone_change_requested`) and the user by mail. Audited. Local accounts only (an M365 session gets 403).
@@ -19220,7 +19223,7 @@ export interface components {
         Problem: {
             /**
              * Format: uri-reference
-             * @example https://pmis.aljeel.internal/problems/note_required
+             * @example https://pmis.sham.internal/problems/note_required
              */
             type: string;
             title: string;
@@ -22676,7 +22679,7 @@ export interface components {
             version: number;
         };
         StaffFieldVisibility: {
-            /** @description true = every signed-in Aljeel employee sees the field (default). */
+            /** @description true = every signed-in Sham employee sees the field (default). */
             default_visible: boolean;
             /** @description Roles, groups or persons who see it when `default_visible` is false. */
             allow: components["schemas"]["MatrixAssignee"][];
@@ -23684,7 +23687,7 @@ export interface components {
             recipient_roles: string[];
             /** @description Q147: the order scopes of the CW Delivery Model (default CW, Tower Erection, Site Adaption, CW Dismantle). */
             cw_delivery_scopes: string[];
-            /** @description Q147: the Team Type values of an internal (Aljeel) team for an In-House order (default Internal, In-House). */
+            /** @description Q147: the Team Type values of an internal (Sham) team for an In-House order (default Internal, In-House). */
             internal_team_types: string[];
             /** @description Q145: the order statuses that end an order (default Closed, Cancelled, Completed). */
             closed_order_statuses: string[];
@@ -28735,30 +28738,23 @@ export interface components {
                 days: components["schemas"]["WeatherDay"][];
             }[];
         };
+        /** @description 0.15.9152 (P-18). The effective value of one setting key, with the scope it won at. */
         ResolvedSetting: {
-            /** @description 0.15.9152 (P-18). The effective value of one setting key, with the scope it won at. */
             key: string;
             found: boolean;
-            value?: unknown;
+            value: unknown;
             /** @enum {string|null} */
             scope: "user" | "device" | "project" | "global" | "system" | null;
         };
-        ScopedSettingDeleteInput: {
-            reason: string;
-            key: string;
-            scope: "system" | "project" | "user" | "device";
-            project?: string;
-            user?: string;
-            device?: string;
-        };
-        ScopedSettingDeleteResult: {
-            key: string;
-            scope: "system" | "project" | "user" | "device";
-            deleted: boolean;
+        /** @description 0.15.9152 (P-18). The rows of one settings list. */
+        ScopedSettingsList: {
+            /** @enum {string} */
+            scope: "system" | "global" | "project" | "user" | "device";
+            items: components["schemas"]["ScopedSettingItem"][];
         };
         ScopedSettingItem: {
             key: string;
-            value?: unknown;
+            value: unknown;
             scope_project?: string | null;
             /** Format: uuid */
             scope_user?: string | null;
@@ -28771,21 +28767,35 @@ export interface components {
         ScopedSettingSaveInput: {
             reason: string;
             key: string;
+            /** @enum {string} */
             scope: "system" | "project" | "user" | "device";
             project?: string;
+            /** Format: uuid */
             user?: string;
             device?: string;
-            value?: unknown;
+            value: unknown;
         };
         ScopedSettingSaveResult: {
             key: string;
+            /** @enum {string} */
             scope: "system" | "project" | "user" | "device";
-            value?: unknown;
+            value: unknown;
         };
-        ScopedSettingsList: {
-            /** @description 0.15.9152 (P-18). The rows of one settings list. */
-            scope: "system" | "global" | "project" | "user" | "device";
-            items: components["schemas"]["ScopedSettingItem"][];
+        ScopedSettingDeleteInput: {
+            reason: string;
+            key: string;
+            /** @enum {string} */
+            scope: "system" | "project" | "user" | "device";
+            project?: string;
+            /** Format: uuid */
+            user?: string;
+            device?: string;
+        };
+        ScopedSettingDeleteResult: {
+            key: string;
+            /** @enum {string} */
+            scope: "system" | "project" | "user" | "device";
+            deleted: boolean;
         };
         SystemValuesInput: {
             values: {
@@ -31998,7 +32008,7 @@ export interface components {
             items: components["schemas"]["RegionKpi"][];
         };
         DelayAttributionRow: {
-            /** @description Responsible party (for example A&T Global, GECOL, HLC, Aljeel CW). */
+            /** @description Responsible party (for example A&T Global, GECOL, HLC, Sham CW). */
             party: string;
             external_party?: components["schemas"]["ExternalPartyRef"];
             late_tasks: number;
