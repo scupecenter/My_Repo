@@ -30,6 +30,7 @@ CREATE OR REPLACE FUNCTION rl_hit(p_key text, p_limit integer, p_window_ms bigin
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE n integer; oldest bigint;
 BEGIN
+  -- grant-gate: the sign-in limiter counts attempts before any person is signed in, so there is no actor to check; it reads and writes only rate_limit_events by key, kind and time.
   PERFORM pg_advisory_xact_lock(hashtextextended('rate:' || p_key, 0));
   DELETE FROM public.rate_limit_events WHERE key = p_key AND kind = 'hit' AND at_ms <= p_now_ms - p_window_ms;
   SELECT count(*)::integer, min(at_ms) INTO n, oldest FROM public.rate_limit_events WHERE key = p_key AND kind = 'hit';
@@ -49,6 +50,7 @@ $$;
 CREATE OR REPLACE FUNCTION rl_fail(p_key text, p_window_ms bigint, p_now_ms bigint) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
+  -- grant-gate: the sign-in limiter records a failed attempt before any person is signed in, so there is no actor to check; it writes only rate_limit_events.
   PERFORM pg_advisory_xact_lock(hashtextextended('rate:' || p_key, 0));
   DELETE FROM public.rate_limit_events WHERE key = p_key AND kind = 'fail' AND (at_ms <= p_now_ms - p_window_ms OR at_ms NOT IN (
     SELECT at_ms FROM public.rate_limit_events WHERE key = p_key AND kind = 'fail' ORDER BY at_ms DESC LIMIT 999));
@@ -59,15 +61,24 @@ CREATE OR REPLACE FUNCTION rl_sweep(p_now_ms bigint, p_keep_ms bigint) RETURNS i
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE n integer;
 BEGIN
+  -- door rule (tighten only): the sweep and the reset run only inside the signed job context (via = job with a job_name); a bare session is refused.
+  IF public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS NULL THEN
+    RAISE EXCEPTION '%: signed job context required', 'rl_sweep' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   DELETE FROM public.rate_limit_events WHERE at_ms <= p_now_ms - p_keep_ms;
   GET DIAGNOSTICS n = ROW_COUNT;
   RETURN n;
 END $$;
 
 CREATE OR REPLACE FUNCTION rl_reset() RETURNS void
-LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  DELETE FROM public.rate_limit_events
-$$;
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  -- door rule (tighten only): the sweep and the reset run only inside the signed job context (via = job with a job_name); a bare session is refused.
+  IF public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS NULL THEN
+    RAISE EXCEPTION '%: signed job context required', 'rl_reset' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  DELETE FROM public.rate_limit_events;
+END $$;
 
 DO $$
 DECLARE f text;

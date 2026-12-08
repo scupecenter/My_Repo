@@ -100,4 +100,9 @@ describe('rate limiter in the database', () => {
       }
     }
   });
+
+  it('rl_reset and rl_sweep refuse a bare session (door rule: only the signed job may clear or sweep the windows)', async () => {
+    await expect(sdb.query('SELECT rl_reset()')).rejects.toThrow(/signed job context required/);
+    await expect(sdb.query('SELECT rl_sweep(1, 1)')).rejects.toThrow(/signed job context required/);
+  });
 });

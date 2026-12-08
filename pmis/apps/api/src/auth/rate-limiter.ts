@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { DbService } from '../db/db.service';
+import { applyContext, jobContext } from '../logs/context';
 
 export interface Clock {
   now(): number;
@@ -82,7 +83,11 @@ export class RateLimiter {
   }
 
   async reset(): Promise<void> {
-    await this.db.client.$executeRaw`SELECT rl_reset()`;
+    // door rule: rl_reset runs only inside the signed job context
+    await this.db.client.$transaction(async (tx) => {
+      await applyContext(tx, jobContext('rate_limit_reset'));
+      await tx.$executeRaw`SELECT rl_reset()`;
+    });
     this.inflight.clear();
   }
 
@@ -90,6 +95,10 @@ export class RateLimiter {
   private async sweep(now: number): Promise<void> {
     if (now - this.lastSweep < 60_000) return;
     this.lastSweep = now;
-    await this.db.client.$executeRaw`SELECT rl_sweep(${now}::bigint, ${KEEP_MS}::bigint)`;
+    // door rule: rl_sweep runs only inside the signed job context
+    await this.db.client.$transaction(async (tx) => {
+      await applyContext(tx, jobContext('rate_limit_sweep'));
+      await tx.$executeRaw`SELECT rl_sweep(${now}::bigint, ${KEEP_MS}::bigint)`;
+    });
   }
 }
