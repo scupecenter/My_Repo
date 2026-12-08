@@ -175,4 +175,3 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON warehouse_item_suppliers, warehouse_r
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON gate_passed_events FROM sham_app, pmis_app;  -- 8108 / 9156: stored gate-passed events are written only by gate_passed_scan (owner sham_definer); reads stay row-scoped to the site's region (RLS)
 REVOKE ALL ON marketplace_releases, marketplace_requests FROM sham_app, pmis_app;  -- 9401/9402: only through the marketplace doors
 REVOKE ALL ON mail_inbound_addresses, mail_inbound_messages, mail_inbound_attachments FROM sham_app, pmis_app;  -- 4267: inbound mail addresses, messages and attachments only through the definer functions mail_inbound_* (pmis_app has EXECUTE only)
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON mail_inbound_addresses, mail_inbound_messages, mail_inbound_attachments FROM sham_app, pmis_app;  -- 4267: only through the mail_inbound_* doors (owner pmis_definer); the app role only reads through them
