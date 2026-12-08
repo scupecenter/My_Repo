@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { startApp, superDb } from './helpers';
+import { beginAs, startApp, superDb } from './helpers';
 import { Actor, actor, makeSite, plainAdmin } from './wf-helpers';
 
 /**
@@ -36,6 +36,20 @@ const setBins = async (enabled: boolean) => {
   const cur = await admin.api.call('get', '/settings/warehouse-bins');
   return admin.api.call('put', '/settings/warehouse-bins', { enabled, reason: 'Item 10 test' }, { 'If-Match': `"${(cur.body as { version: number }).version}"` });
 };
+
+describe('item 10: the bins switch readers need an actor (1491)', () => {
+  it('wh_bins_enabled and wh_bins_settings_json refuse a call with no actor', async () => {
+    for (const q of ['SELECT wh_bins_enabled()', 'SELECT wh_bins_settings_json()']) {
+      await db.query('BEGIN');
+      try {
+        await beginAs(db, null);
+        await expect(db.query(q)).rejects.toMatchObject({ code: '42501' });
+      } finally {
+        await db.query('ROLLBACK');
+      }
+    }
+  });
+});
 
 describe('item 10: bins per item per store', () => {
   it('is off by default: the list says so and a write is refused', async () => {
