@@ -11471,184 +11471,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/projects": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Projects the caller belongs to, for the post-login picker and the switcher */
-        get: operations["listProjects"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/projects/default": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Make a project the caller belongs to their default */
-        put: operations["setDefaultProject"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/multi-project": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Full Multi Project settings */
-        get: operations["getMultiProjectSettings"];
-        /** Save the full Multi Project settings (admin.settings, reason, If-Match, audited) */
-        put: operations["setMultiProjectSettings"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/project-portfolios": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Every portfolio with the codes of its projects (P-03, 0.15.9343)
-         * @description 0.15.9343. Every portfolio (`id`, `code`, `name_en`, `name_ar`, `is_active`) with the codes of its projects, ordered by
-         *     `code`. Reads need `dashboard.view` (403 `module_forbidden` otherwise). 404 `not_found` while the setting
-         *     `dashboard.portfolio` is off (default). Read only; nothing is stored.
-         */
-        get: operations["listProjectPortfolios"];
-        put?: never;
-        /**
-         * Make a portfolio (P-03, 0.15.9343)
-         * @description 0.15.9343. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field errors (422
-         *     `validation_failed`): `required` (`code`, `name_en`), `invalid` (`code` is 2 to 32 characters, letters, digits, spaces, `-` and `_`),
-         *     `conflict` (a portfolio with this code already exists). One audit row `portfolio_create` with the reason.
-         */
-        post: operations["createProjectPortfolio"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/project-portfolios/assign": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Put a project in a portfolio, or take it out (P-03, 0.15.9343)
-         * @description 0.15.9343. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). `portfolio_code`
-         *     null takes the project out of its portfolio. Field errors (422 `validation_failed`): `not_found` (no project with this id, no portfolio
-         *     with this code). One audit row `portfolio_assign` with before and after values and the reason.
-         */
-        post: operations["assignProjectPortfolio"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/project-portfolios/rollup": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Progress of every portfolio, its projects and standout projects (P-03, 0.15.9343)
-         * @description 0.15.9343. The portfolio rollup: one entry per portfolio, each with its site count, weighted `progress_pct`, `planned_pct`, `spi`, its
-         *     projects (the rows of `GET /portfolio/rollup`, reused verbatim) and its `best_project` and `worst_project` by progress, plus `unassigned`
-         *     for the projects in no portfolio (and the sites not yet assigned to a project). The figures are the weighted math of the dashboard's
-         *     region rows over the same in-scope, not cancelled sites of the caller's `dashboard` view regions (403 `module_forbidden` without it).
-         *     `rag` (`green`, `amber`, `red`) comes from the unified RAG engine ENG-19, context `progress_spi`, and is null until an admin turns that
-         *     context on in Settings > RAG thresholds. 404 `not_found` while the setting `dashboard.portfolio` is off (default). Read only; nothing is stored.
-         */
-        get: operations["getProjectPortfoliosRollup"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/portfolio/rollup": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Progress of every project, region and standout site (N-133, 0.15.2003)
-         * @description 0.15.2003. The portfolio rollup: one entry per project (sites grouped by `sites.project_id`; `project` is null for sites not yet assigned),
-         *     each with its site count, weighted `progress_pct`, `planned_pct`, `spi` and the same per region, plus the `best_site` and `worst_site` by progress.
-         *     The figures are the weighted math of the dashboard's region rows over the same in-scope, not cancelled sites of the caller's `dashboard` view
-         *     regions (403 `module_forbidden` without it). `rag` (`green`, `amber`, `red`) comes from the saved `dashboard.progress_rag` SPI thresholds and is
-         *     null until an admin saves them there; it moves to the unified RAG engine ENG-19 once that exists. 404 `not_found` while the setting
-         *     `dashboard.portfolio` is off (default). Read only; nothing is stored.
-         */
-        get: operations["getPortfolioRollup"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/dashboard/portfolio": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The on/off switch of the portfolio rollup (N-133, 0.15.2003)
-         * @description 0.15.2003. The setting `dashboard.portfolio`: `enabled` (default false). The portfolio rollup screen and its dashboard hub tile show only while
-         *     enabled. `version` is 0 until the first save and moves on every save (the ETag). Reads need `dashboard.view` (403 `module_forbidden` otherwise).
-         */
-        get: operations["getPortfolio"];
-        /**
-         * Turn the portfolio rollup on or off (reason, If-Match, audited)
-         * @description 0.15.2003. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field errors (422
-         *     `validation_failed`): `required` (`enabled` boolean). One audit row `portfolio_update` with before and after values and the reason.
-         */
-        put: operations["setPortfolio"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/settings/integrations/inbound": {
         parameters: {
             query?: never;
@@ -11845,6 +11667,184 @@ export interface paths {
          *     409 replay, 422 nothing or a bad value mapped, 429 rate or daily cap. A source in dry run answers 202 `dry_run` and makes no draft.
          */
         post: operations["receiveInbound"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Projects the caller belongs to, for the post-login picker and the switcher */
+        get: operations["listProjects"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/default": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Make a project the caller belongs to their default */
+        put: operations["setDefaultProject"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/multi-project": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Full Multi Project settings */
+        get: operations["getMultiProjectSettings"];
+        /** Save the full Multi Project settings (admin.settings, reason, If-Match, audited) */
+        put: operations["setMultiProjectSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/project-portfolios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every portfolio with the codes of its projects (P-03, 0.15.9343)
+         * @description 0.15.9343. Every portfolio (`id`, `code`, `name_en`, `name_ar`, `is_active`) with the codes of its projects, ordered by
+         *     `code`. Reads need `dashboard.view` (403 `module_forbidden` otherwise). 404 `not_found` while the setting
+         *     `dashboard.portfolio` is off (default). Read only; nothing is stored.
+         */
+        get: operations["listProjectPortfolios"];
+        put?: never;
+        /**
+         * Make a portfolio (P-03, 0.15.9343)
+         * @description 0.15.9343. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field errors (422
+         *     `validation_failed`): `required` (`code`, `name_en`), `invalid` (`code` is 2 to 32 characters, letters, digits, spaces, `-` and `_`),
+         *     `conflict` (a portfolio with this code already exists). One audit row `portfolio_create` with the reason.
+         */
+        post: operations["createProjectPortfolio"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/project-portfolios/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put a project in a portfolio, or take it out (P-03, 0.15.9343)
+         * @description 0.15.9343. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). `portfolio_code`
+         *     null takes the project out of its portfolio. Field errors (422 `validation_failed`): `not_found` (no project with this id, no portfolio
+         *     with this code). One audit row `portfolio_assign` with before and after values and the reason.
+         */
+        post: operations["assignProjectPortfolio"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/project-portfolios/rollup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Progress of every portfolio, its projects and standout projects (P-03, 0.15.9343)
+         * @description 0.15.9343. The portfolio rollup: one entry per portfolio, each with its site count, weighted `progress_pct`, `planned_pct`, `spi`, its
+         *     projects (the rows of `GET /portfolio/rollup`, reused verbatim) and its `best_project` and `worst_project` by progress, plus `unassigned`
+         *     for the projects in no portfolio (and the sites not yet assigned to a project). The figures are the weighted math of the dashboard's
+         *     region rows over the same in-scope, not cancelled sites of the caller's `dashboard` view regions (403 `module_forbidden` without it).
+         *     `rag` (`green`, `amber`, `red`) comes from the unified RAG engine ENG-19, context `progress_spi`, and is null until an admin turns that
+         *     context on in Settings > RAG thresholds. 404 `not_found` while the setting `dashboard.portfolio` is off (default). Read only; nothing is stored.
+         */
+        get: operations["getProjectPortfoliosRollup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portfolio/rollup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Progress of every project, region and standout site (N-133, 0.15.2003)
+         * @description 0.15.2003. The portfolio rollup: one entry per project (sites grouped by `sites.project_id`; `project` is null for sites not yet assigned),
+         *     each with its site count, weighted `progress_pct`, `planned_pct`, `spi` and the same per region, plus the `best_site` and `worst_site` by progress.
+         *     The figures are the weighted math of the dashboard's region rows over the same in-scope, not cancelled sites of the caller's `dashboard` view
+         *     regions (403 `module_forbidden` without it). `rag` (`green`, `amber`, `red`) comes from the saved `dashboard.progress_rag` SPI thresholds and is
+         *     null until an admin saves them there; it moves to the unified RAG engine ENG-19 once that exists. 404 `not_found` while the setting
+         *     `dashboard.portfolio` is off (default). Read only; nothing is stored.
+         */
+        get: operations["getPortfolioRollup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/dashboard/portfolio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The on/off switch of the portfolio rollup (N-133, 0.15.2003)
+         * @description 0.15.2003. The setting `dashboard.portfolio`: `enabled` (default false). The portfolio rollup screen and its dashboard hub tile show only while
+         *     enabled. `version` is 0 until the first save and moves on every save (the ETag). Reads need `dashboard.view` (403 `module_forbidden` otherwise).
+         */
+        get: operations["getPortfolio"];
+        /**
+         * Turn the portfolio rollup on or off (reason, If-Match, audited)
+         * @description 0.15.2003. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field errors (422
+         *     `validation_failed`): `required` (`enabled` boolean). One audit row `portfolio_update` with before and after values and the reason.
+         */
+        put: operations["setPortfolio"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -54040,277 +54040,6 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
-    listProjects: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Permission-filtered project directory with the full Multi Project settings */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProjectDirectory"];
-                };
-            };
-        };
-    };
-    setDefaultProject: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    code: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Updated project directory */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProjectDirectory"];
-                };
-            };
-        };
-    };
-    getMultiProjectSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Multi Project settings */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MultiProjectSettings"];
-                };
-            };
-        };
-    };
-    setMultiProjectSettings: {
-        parameters: {
-            query?: never;
-            header?: {
-                "If-Match"?: string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MultiProjectSettingsPut"];
-            };
-        };
-        responses: {
-            /** @description Saved Multi Project settings */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MultiProjectSettings"];
-                };
-            };
-        };
-    };
-    listProjectPortfolios: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The portfolios. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Portfolio"][];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    createProjectPortfolio: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PortfolioCreateInput"];
-            };
-        };
-        responses: {
-            /** @description The portfolio. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PortfolioCreateResult"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    assignProjectPortfolio: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PortfolioAssignInput"];
-            };
-        };
-        responses: {
-            /** @description The assignment. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PortfolioAssignResult"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getProjectPortfoliosRollup: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The rollup. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PortfoliosRollup"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    getPortfolioRollup: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The rollup. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PortfolioRollup"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    getPortfolio: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The switch. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PortfolioSettings"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    setPortfolio: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WithReason"] & components["schemas"]["PortfolioSettingsInput"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PortfolioSettings"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
     getInbound: {
         parameters: {
             query?: never;
@@ -54601,6 +54330,277 @@ export interface operations {
                 };
                 content?: never;
             };
+        };
+    };
+    listProjects: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Permission-filtered project directory with the full Multi Project settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectDirectory"];
+                };
+            };
+        };
+    };
+    setDefaultProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    code: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Updated project directory */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectDirectory"];
+                };
+            };
+        };
+    };
+    getMultiProjectSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Multi Project settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MultiProjectSettings"];
+                };
+            };
+        };
+    };
+    setMultiProjectSettings: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MultiProjectSettingsPut"];
+            };
+        };
+        responses: {
+            /** @description Saved Multi Project settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MultiProjectSettings"];
+                };
+            };
+        };
+    };
+    listProjectPortfolios: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The portfolios. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Portfolio"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createProjectPortfolio: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PortfolioCreateInput"];
+            };
+        };
+        responses: {
+            /** @description The portfolio. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioCreateResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    assignProjectPortfolio: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PortfolioAssignInput"];
+            };
+        };
+        responses: {
+            /** @description The assignment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioAssignResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getProjectPortfoliosRollup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rollup. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfoliosRollup"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getPortfolioRollup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rollup. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioRollup"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getPortfolio: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The switch. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setPortfolio: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["PortfolioSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     getProgressRag: {
