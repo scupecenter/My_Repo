@@ -18705,7 +18705,7 @@ paths:
       summary: Switch a scheduled job on or off (System Admin, reason, If-Match, audited)
       description: |
         0.15.1097. Only `is_active` of an existing `code` changes; a tick is never added or deleted (422 `validation_failed` on an unknown code: `/jobs[/i]/code`).
-        Audited as `job_registry_update`.
+        Audited as `job_registry_update`. Needs a recent password check (401 `step_up_required` otherwise).
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}
       requestBody:

@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
+import { StepUpService } from '../auth/step-up.service';
 import type { AuthContext } from '../auth/auth.types';
 import { mapDbError } from '../common/db-errors';
 import { parseIfMatch } from '../common/etag';
@@ -22,7 +23,7 @@ const saveBody = z.object({
  */
 @Injectable()
 export class JobRegistryService {
-  constructor(private readonly db: DbService, private readonly access: AccessService) {}
+  constructor(private readonly db: DbService, private readonly access: AccessService, private readonly stepUp: StepUpService) {}
 
   private async door(sql: Prisma.Sql): Promise<Json> {
     await this.db.tx.$executeRaw`SAVEPOINT job_registry`;
@@ -43,9 +44,11 @@ export class JobRegistryService {
     return this.door(Prisma.sql`SELECT job_registry_json() AS r`);
   }
 
-  async save(ifMatch: string | undefined, raw: unknown): Promise<Json> {
+  async save(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Json> {
     const b = parse(saveBody, raw);
     await this.access.requireAdmin('settings', 'edit');
+    // Switching a tick off stops a security job (malware_rescan, the retention purges): a recent password check is required, as for the other admin writes.
+    await this.stepUp.require(auth);
     const v = ifMatch === undefined || ifMatch.trim() === '' ? (b.version ?? null) : parseIfMatch(ifMatch);
     return this.door(Prisma.sql`SELECT admin_save_job_registry(${JSON.stringify(b.jobs)}::jsonb, ${b.reason}::text, ${v}::int) AS r`);
   }
