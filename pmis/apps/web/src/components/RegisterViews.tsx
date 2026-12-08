@@ -169,7 +169,8 @@ export function RegisterWide({ pending, def, records, admin, regionName, onOpen,
         return onSave(row.rec, f.code, value === '' ? null : value);
       }}
       picked={picked} onPick={onPick} onPickAll={onPickAll} hasMore={hasMore} loadingMore={loadingMore} onMore={onMore} moreTestid="register-wide-more"
-      loaded={loaded} filtered={filtered} onClear={onClear} emptyTestid="register-empty" emptyTitle={t('registers.empty')} />
+      loaded={loaded} filtered={filtered} onClear={onClear} emptyTestid="register-empty" emptyTitle={t('registers.empty')}
+      totals={{ numeric: (k) => byCode.get(k)?.type === 'number', value: (k, row) => { const f = byCode.get(k); const v = f ? row.rec.data[f.code] : undefined; return typeof v === 'number' && Number.isFinite(v) ? v : null; }, storeKey: `reg.${def.register_key}` }} />
   );
 }
 
