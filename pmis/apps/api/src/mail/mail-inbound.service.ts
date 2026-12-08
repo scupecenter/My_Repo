@@ -11,7 +11,7 @@ import { applyContext } from '../logs/context';
 import { sniff } from '../documents/sniff';
 import { StorageService, newObjectKey } from '../documents/storage.service';
 import { RegistersService } from '../registers/registers.service';
-import { parseSenderAddress } from './sender-address';
+import { dkimAligned, parseSenderAddress } from './sender-address';
 
 const MAX_FILES = 10;
 const MAX_EACH_BYTES = 10 * 1024 * 1024;
@@ -83,6 +83,8 @@ const receiveSchema = z.object({
   /** The sender-authentication results the relay saw (pass, fail, neutral, none ...). */
   spf: AUTH_RESULT.optional(),
   dkim: AUTH_RESULT.optional(),
+  /** The domain that signed the mail (the d= of the DKIM signature) as the relay saw it; needed for require_auth. */
+  dkim_domain: z.string().trim().toLowerCase().max(253).optional(),
 }).strict();
 
 interface AddressRow {
@@ -183,13 +185,15 @@ export class MailInboundService {
         Prisma.sql`SELECT mail_inbound_draft_get(${u}::uuid) AS j`);
       const d = g[0]!.j;
       if (d.status !== 'pending') throw new ProblemException(409, 'invalid_transition', { detail: 'The draft was already reviewed.' });
-      const owner = { user: { id: d.owner_id } } as unknown as AuthContext;
-      const made = await this.registers.create(owner, d.register_key, {
-        site_id: d.site_id ?? undefined,
-        data: { [d.title_column]: (d.subject || '(no subject)').slice(0, 500), [d.body_column]: d.body.slice(0, 20000) },
-      });
-      const rid = (made as { id?: unknown }).id;
-      if (typeof rid !== 'string') throw new Error('The register did not return the created record.');
+      // SEC-PL-3433: the record is made as the address owner in the owner's own database context (the same shape as the receive path),
+      // not under the reviewer's transaction with a made-up auth, and only while the owner is still an active user.
+      const rid = await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, { userId: d.owner_id, via: 'api', ip: null, userAgent: null, requestId: null });
+        return this.db.runIn(tx, async () => {
+          if (!(await this.ownerActive(d.owner_id))) throw new ProblemException(409, 'invalid_transition', { detail: 'The owner of this address is no longer an active user. Discard the draft, or name a record already made.' });
+          return this.createRecord(d, { subject: d.subject || undefined, text: d.body });
+        });
+      }, { maxWait: 10_000, timeout: 30_000 });
       recordId = rid;
     }
     void auth;
@@ -220,9 +224,15 @@ export class MailInboundService {
       return await this.db.client.$transaction(async (tx) => {
         await applyContext(tx, { userId: addr.owner_id, via: 'api', ip: null, userAgent: null, requestId: null });
         return this.db.runIn(tx, async () => {
+          // The record is made as the address owner: the owner must still be an active person now, not only when the address was made.
+          if (!(await this.ownerActive(addr.owner_id))) {
+            await this.mark(mid, 'rejected', null, 'The owner of this address is not an active user.');
+            return { status: 'rejected', message_id: messageId, record_id: null, attachments: 0 };
+          }
           if (b.spf !== undefined || b.dkim !== undefined) await this.db.tx.$queryRaw(Prisma.sql`SELECT mail_inbound_set_auth(${mid}::uuid, ${b.spf ?? ''}::text, ${b.dkim ?? ''}::text)`);
-          if (addr.require_auth && !(b.spf === 'pass' && b.dkim === 'pass')) {
-            await this.mark(mid, 'rejected', null, 'Sender authentication (SPF and DKIM) did not pass.');
+          // SEC-PL-3443: a DKIM pass only counts when the domain that signed (d=) is the sender's own domain (or its parent / subdomain).
+          if (addr.require_auth && !(b.spf === 'pass' && b.dkim === 'pass' && dkimAligned(parseSenderAddress(b.from)?.domain, b.dkim_domain))) {
+            await this.mark(mid, 'rejected', null, 'Sender authentication (SPF and DKIM aligned with the sender domain) did not pass.');
             return { status: 'rejected', message_id: messageId, record_id: null, attachments: 0 };
           }
           if (!(await this.senderAllowed(addr, b.from))) {
@@ -264,6 +274,11 @@ export class MailInboundService {
     }
   }
 
+  private async ownerActive(ownerId: string): Promise<boolean> {
+    const r = await this.db.tx.$queryRaw<{ ok: boolean }[]>(Prisma.sql`SELECT EXISTS (SELECT 1 FROM public.users WHERE id = ${ownerId}::uuid AND status = 'active' AND deleted_at IS NULL) AS ok`);
+    return r[0]?.ok === true;
+  }
+
   /** An allow-list, when set, is the whole rule; without one, only the address of an active user of the system may file records. */
   private async senderAllowed(addr: AddressRow, from: string): Promise<boolean> {
     if (addr.allowed_senders.length > 0) {
@@ -299,7 +314,7 @@ export class MailInboundService {
    * a full auth for, and the mail flow only needs the created record id (the payment guard only fires for Paid invoices, which a mail
    * carrying only a title and a body can never create).
    */
-  private async createRecord(addr: AddressRow, b: z.infer<typeof receiveSchema>): Promise<string> {
+  private async createRecord(addr: Pick<AddressRow, 'owner_id' | 'register_key' | 'title_column' | 'body_column' | 'site_id'>, b: { subject?: string; text?: string; html?: string }): Promise<string> {
     const body = mailBody(b);
     const auth = { user: { id: addr.owner_id } } as unknown as AuthContext;
     const data = { [addr.title_column]: (b.subject ?? '(no subject)').slice(0, 500), [addr.body_column]: body.slice(0, 20000) };

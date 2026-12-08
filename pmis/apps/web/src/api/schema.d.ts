@@ -53851,6 +53851,8 @@ export interface operations {
                     /** @description The SPF result the relay saw (pass, fail, neutral, none ...). Needed when the address has require_auth on. */
                     spf?: string;
                     dkim?: string;
+                    /** The domain that signed the mail (the d= of the DKIM signature). Needed when the address has require_auth on: the DKIM pass counts only when this domain is the sender domain, a parent or a subdomain of it. */
+                    dkim_domain?: string;
                     attachments?: {
                         filename: string;
                         content_type?: string;

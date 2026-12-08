@@ -76,7 +76,10 @@ describe('require SPF and DKIM pass', () => {
     const from = s.entry.user.email;
     expect((await s.send({ from })).body.status).toBe('rejected');
     expect((await s.send({ from, spf: 'pass', dkim: 'fail' })).body.status).toBe('rejected');
-    expect((await s.send({ from, spf: 'pass', dkim: 'pass' })).body.status).toBe('created');
+    // a DKIM pass signed by some other domain, or with no signing domain, does not count
+    expect((await s.send({ from, spf: 'pass', dkim: 'pass' })).body.status).toBe('rejected');
+    expect((await s.send({ from, spf: 'pass', dkim: 'pass', dkim_domain: 'evil.example' })).body.status).toBe('rejected');
+    expect((await s.send({ from, spf: 'pass', dkim: 'pass', dkim_domain: from.split('@')[1] })).body.status).toBe('created');
     const list = await s.api.call('get', `/settings/integrations/mail-inbound/${s.id}/messages`);
     const items = list.body.items as { status: string; spf: string | null; dkim: string | null; error: string | null }[];
     expect(items.some((m) => m.status === 'rejected' && m.spf === 'pass' && m.dkim === 'fail')).toBe(true);
