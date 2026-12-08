@@ -7,6 +7,7 @@ import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
+import { applyContext, jobContext } from '../logs/context';
 import { JobRunsService } from '../logs/job-runs.service';
 import { RegistersService } from '../registers/registers.service';
 
@@ -92,7 +93,11 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
     if (!this.enabled || this.busy) return { sent: 0, failed: 0 };
     this.busy = true;
     try {
-      const rows = await this.db.client.$queryRaw<Due[]>(Prisma.sql`SELECT sub_id, endpoint, p256dh, auth, newest::text AS newest, n FROM push_due(${PUSH_BATCH}::int)`);
+      // 9464: push_due checks the signed web_push job context
+      const rows = await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext('web_push'));
+        return tx.$queryRaw<Due[]>(Prisma.sql`SELECT sub_id, endpoint, p256dh, auth, newest::text AS newest, n FROM push_due(${PUSH_BATCH}::int)`);
+      });
       if (rows.length === 0) return { sent: 0, failed: 0 };
       const id = await this.runs.start('web_push');
       let sent = 0, failed = 0;
