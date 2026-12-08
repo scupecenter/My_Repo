@@ -8,9 +8,10 @@ import { parseIfMatch } from '../common/etag';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { AccessService } from '../access/access.service';
-import { exifWallToInstant, readExifDate } from '../documents/exif';
+import { exifWallToInstant } from '../documents/exif';
 import { StorageService } from '../documents/storage.service';
-import { GeoCfg, readMediaGeo } from './geo';
+import { GeoCfg } from './geo';
+import { readExif } from './exif-reader';
 
 /**
  * The location and the media kind of an image (Media geotag, contract 0.15.539, migration 0477). The point is read from the file when it is uploaded
@@ -59,9 +60,11 @@ export class GeoService {
   }
 
   private async write(kind: 'document_file' | 'snag_photo', id: string, bytes: Buffer, mime: string, cfg: GeoSettings, device: { lat: number | null; lon: number | null } | null): Promise<boolean> {
-    const m = readMediaGeo(bytes, mime, cfg);
-    const wall = m.taken_at === null && m.source === 'exif' ? readExifDate(bytes) : null;
-    const meta: Record<string, unknown> = { ...m, taken_at: m.taken_at ?? (wall ? exifWallToInstant(wall).toISOString() : null) };
+    // ENG-21: one read of the shared reader gives the point, the camera and the capture date
+    const m = readExif(bytes, mime, cfg);
+    const wall = m.taken_at === null && m.source === 'exif' ? m.capture_wall : null;
+    const { capture_wall: _cw, orientation: _or, gps_error_m: _ge, ...geo } = m; // only the geotag fields go to media_geo_put, as before
+    const meta: Record<string, unknown> = { ...geo, taken_at: m.taken_at ?? (wall ? exifWallToInstant(wall).toISOString() : null) };
     if (m.lat === null && device && device.lat !== null && device.lon !== null) { meta.lat = device.lat; meta.lon = device.lon; meta.source = 'device'; }
     await this.db.tx.$executeRaw`SAVEPOINT geo_put`;
     try {

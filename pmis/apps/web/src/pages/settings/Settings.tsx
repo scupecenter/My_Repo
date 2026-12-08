@@ -102,6 +102,7 @@ import { CapacitySettings } from './CapacitySettings';
 import { MediaSettingsScreen } from './MediaSettings';
 import { MediaGeoSettingsCard } from './MediaGeoSettings';
 import { PhotoStampSettingsCard } from './PhotoStampSettings';
+import { ExifReaderSettingsCard } from './ExifReaderSettings';
 import { PhotoProofSettingsCard } from './PhotoProofSettings';
 import { PhotoRulesSettingsCard } from './PhotoRulesSettings';
 import { DataQualityScreen } from './DataQuality';
@@ -414,6 +415,7 @@ export function SettingsRoutes() {
           <Route path="library" element={<LegacyRedirect to="documents/types" />} />
           <Route path="forms" element={<FormTemplates />} />
           <Route path="archive" element={<ArchiveSettings />} />
+          <Route path="media" element={<><MediaSettingsScreen /><MediaGeoSettingsCard /><PhotoStampSettingsCard /><PhotoProofSettingsCard /><ExifReaderSettingsCard /></>} />
           <Route path="media" element={<><MediaSettingsScreen /><MediaGeoSettingsCard /><PhotoStampSettingsCard /><PhotoProofSettingsCard /></>} />
           <Route path="media" element={<><MediaSettingsScreen /><MediaGeoSettingsCard /><PhotoProofSettingsCard /><PhotoRulesSettingsCard /></>} />
           <Route path="pages" element={<WikiPagesSettings />} />
