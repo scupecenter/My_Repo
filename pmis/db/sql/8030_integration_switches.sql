@@ -20,6 +20,10 @@ CREATE OR REPLACE FUNCTION integration_switch_allowed(p_key text) RETURNS boolea
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v jsonb;
 BEGIN
+  -- grant-gate: a signed-in actor (the Settings screen), or the signed integration_gate job context (the mail worker, the push sender and the job runner read it through IntegrationGateService), or a superuser session.
+  IF public.app_actor() IS NULL AND (public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS DISTINCT FROM 'integration_gate')
+     AND coalesce(current_setting('is_superuser', true), 'off') <> 'on' THEN
+    RAISE EXCEPTION 'integration_switch_allowed: signed-in actor or integration_gate job context required' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF p_key IS NULL OR p_key NOT IN ('smtp', 'web_push', 'jobs') THEN RETURN false; END IF;
   SELECT value INTO v FROM public.settings WHERE key = 'integrations.switches';
   IF v IS NULL OR jsonb_typeof(v) <> 'object' OR jsonb_typeof(v -> p_key) IS DISTINCT FROM 'boolean' THEN RETURN false; END IF;

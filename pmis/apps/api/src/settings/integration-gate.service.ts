@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { DbService } from '../db/db.service';
+import { applyContext, jobContext } from '../logs/context';
 
 export type IntegrationKey = 'smtp' | 'web_push' | 'jobs';
 
@@ -20,7 +21,11 @@ export class IntegrationGateService {
     if (hit && now - hit.at < 30_000) return hit.on;
     let on = false;
     try {
-      const r = await this.db.client.$queryRaw<{ on: boolean }[]>`SELECT integration_switch_allowed(${key}) AS "on"`;
+      // The read carries the signed job context integration_gate (no person is signed in here); the database refuses it without that context.
+      const r = await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext('integration_gate'));
+        return tx.$queryRaw<{ on: boolean }[]>`SELECT integration_switch_allowed(${key}) AS "on"`;
+      });
       on = r[0]?.on === true;
     } catch {
       on = false;
