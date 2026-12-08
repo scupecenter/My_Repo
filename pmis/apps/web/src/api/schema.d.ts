@@ -19677,7 +19677,7 @@ export interface components {
             skeleton?: boolean;
             /** @description 0.15.2040: the chart entrance and slide animation (default true). */
             charts?: boolean;
-            /** @description 0.15.2040: the length of the count-up in ms at level full, 100 to 2000 (default 600; subtle uses half). */
+            /** @description 0.15.2040: the length of the count-up in ms at level full (default 600; level subtle uses half). */
             count_up_ms?: number;
         };
         /** @description 0.15.851 (N-101): one pass of a posted warehouse document through the gate of its site. */
