@@ -57,7 +57,7 @@ export function useNarrow(): boolean {
   return n;
 }
 
-export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId, rowAttrs, ariaLabel, views, filter, rowExpand, headTestId, groupBy, noun = 'items', loading, error, onRetry, empty, onOpen, activeId, extra, primary, more, exportName, query, onQuery, searchTestId, hasMore, onMore, loadingMore, total, children }: {
+export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId, rowAttrs, rowClass, ariaLabel, views, filter, rowExpand, headTestId, groupBy, noun = 'items', loading, error, onRetry, empty, onOpen, activeId, extra, primary, more, exportName, query, onQuery, searchTestId, hasMore, onMore, loadingMore, total, children }: {
   screen: string;
   testid: string;
   cols: StdCol<T>[];
@@ -65,6 +65,8 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
   rowId: (r: T) => string;
   rowTestId?: (r: T) => string;
   rowAttrs?: (r: T) => Record<string, string | undefined>;
+  /** Extra classes for one row (for example a struck-through inactive row). */
+  rowClass?: (r: T) => string;
   noun?: TableNoun;
   loading?: boolean;
   error?: boolean;
@@ -179,7 +181,7 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
       {bar}
       {children}
       {narrow && titleCol && !cardsOff && <div className="mb-2 text-end"><button type="button" className="btn" data-testid={`${testid}-view-toggle`} onClick={() => setFullTable((f) => !f)}>{fullTable ? t('tstd.show_cards') : t('tstd.show_full')}</button></div>}
-      <div className={cardMode ? 'space-y-2' : 'card overflow-x-auto'} data-view={cardMode ? 'cards' : 'table'} role="table" aria-label={ariaLabel ?? testid} {...displayAttrs(tbl.display)}>
+      <div className={cardMode ? 'space-y-2' : 'card overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent'} data-view={cardMode ? 'cards' : 'table'} role="table" tabIndex={0} aria-label={ariaLabel ?? testid} {...displayAttrs(tbl.display)}>
         {!cardMode && <HeaderRow api={tbl} label={label} testid={`${testid}-head`} colTestId={headTestId} />}
         <div role="rowgroup" data-testid={`${testid}-body`}>
           {(groups ?? [['', shown] as [string, T[]]]).map(([g, list]) => {
@@ -214,7 +216,7 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
               <div role="row" tabIndex={onOpen ? 0 : undefined} data-testid={rowTestId ? rowTestId(r) : `${testid}-row-${id}`} aria-selected={onOpen ? on : undefined} {...rowAttrs?.(r)}
                 onClick={onOpen ? () => onOpen(r) : undefined} onKeyDown={onOpen ? (e) => { if (e.key === 'Enter' && e.target === e.currentTarget) onOpen(r); } : undefined}
                 style={{ gridTemplateColumns: tracks(tbl.cols, false), minWidth: totalWidth(tbl.cols, false) }}
-                className={`grid items-start border-b border-line text-sm ${rowPad(tbl.density)} ${onOpen ? 'cursor-pointer' : ''} ${on ? 'bg-accentSoft' : 'bg-card hover:bg-hover'}`}>
+                className={`grid items-start border-b border-line text-sm ${rowPad(tbl.density)} ${onOpen ? 'cursor-pointer' : ''} ${on ? 'bg-accentSoft' : 'bg-card hover:bg-hover'} ${rowClass?.(r) ?? ''}`}>
                 {tbl.cols.map((c) => {
                   const p = pin(c, false);
                   return <div key={c.id} role="cell" data-col={c.id} className={`min-w-0 px-2 ${byId.get(c.id)?.multi || byId.get(c.id)?.edit ? 'py-1' : 'truncate'} ${p.className}`} style={p.style}>{byId.get(c.id)?.cell(r)}</div>;

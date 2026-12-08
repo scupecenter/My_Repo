@@ -18,6 +18,9 @@ const ROW_TONE: Record<string, string> = {
   logged: 'bg-card2', suppressed: 'bg-lockBg text-lockInk',
 };
 const FILTERS = ['', 'queued', 'retrying', 'sent', 'dead', 'logged', 'suppressed'] as const;
+const MAIL_COLS = ['at', 'kind', 'to', 'subject', 'status', 'attempts', 'error'] as const;
+type MailCol = (typeof MAIL_COLS)[number];
+const MAIL_DEFS: ColDef[] = MAIL_COLS.map((id) => ({ id, w: id === 'subject' || id === 'error' ? 220 : 130, pinned: id === 'at' }));
 const COUNTS = ['queued', 'retrying', 'dead_24h', 'sent_24h', 'logged_24h', 'suppressed_24h'] as const;
 
 /**
@@ -30,6 +33,7 @@ export function MailDelivery() {
   const st = useMailStatus();
   const [filter, setFilter] = useState<string>('');
   const box = useMailOutbox(filter);
+  const table = useTablePrefs('mail-outbox', MAIL_DEFS);
   const test = useSendTestMail(), retry = useRetryMail();
   const [target, setTarget] = useState<MailOutboxItem | null>(null);
   if (st.isError) return <ErrorState onRetry={() => void st.refetch()} />;
@@ -74,12 +78,13 @@ export function MailDelivery() {
           {s.last_error && <p className="text-xs text-lateInk" dir="ltr" data-testid="mail-last-error">{s.last_error}</p>}
         </section>
       )}
-      <div className="flex flex-wrap gap-2" role="group" aria-label={t('mail.filter')}>
+      <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('mail.filter')}>
         {FILTERS.map((f) => <QuickFilter key={f} on={filter === f} onClick={() => setFilter(f)} testid={`mail-filter-${f || 'all'}`}>{t(`mail.s_${f || 'all'}`)}</QuickFilter>)}
+        <span className="ms-auto"><ColumnMenu density={false} api={table} label={(id) => t(`mail.h_${id}`)} /></span>
       </div>
       {box.isError ? <ErrorState onRetry={() => void box.refetch()} /> : box.isLoading ? <LoadingSkeleton /> : (
         <div className="card p-2" data-testid="mail-outbox">
-          {box.items.length > 0 && <StandardTable<MailOutboxItem> screen="mail-outbox" testid="mail-table" cols={cols} rows={box.items} rowId={(m) => m.id} rowTestId={(m) => `mail-row-${m.id}`} noun="items" exportName="mail-outbox" />}
+          {box.items.length > 0 && <StandardTable<MailOutboxItem> screen="mail-outbox" testid="mail-table" headTestId={(id) => `mail-th-${id}`} cols={cols} rows={box.items} rowId={(m) => m.id} rowTestId={(m) => `mail-row-${m.id}`} noun="items" exportName="mail-outbox" />}
           {!box.items.length && <EmptyState title={t('logs.empty')} testid="mail-empty" />}
         </div>
       )}
