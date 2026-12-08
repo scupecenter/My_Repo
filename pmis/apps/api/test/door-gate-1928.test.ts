@@ -10,9 +10,9 @@ const READER = "IF public.app_actor() IS NULL AND public.app_ctx_get('job_name')
 const ACTOR = 'IF public.app_actor() IS NULL THEN';
 
 describe('door rule gates (PR 1928)', () => {
-  it('doc_photo_review_required (reader) is gated in the database, mirror identical', () => {
+  it('doc_photo_qc_open (reader) is gated in the database, mirror identical', () => {
     const s = sqlOf('2600_photo_qc.sql');
     expect(mirrorOf('2600_photo_qc')).toBe(s);
-    expect(fn(s, 'doc_photo_review_required')).toContain(READER);
+    expect(fn(s, 'doc_photo_qc_open')).toContain(READER);
   });
 });

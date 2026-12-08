@@ -45,11 +45,13 @@ END $$;
 
 -- Photo slots of a task that still hold current photos without an accepted decision (the approve gate counts them).
 CREATE OR REPLACE FUNCTION doc_photo_qc_open(p_task uuid) RETURNS int
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT count(DISTINCT ds.id)::int FROM public.document_slots ds JOIN public.document_files f ON f.slot_id = ds.id
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: a signed-in person or a signed job
+  RETURN (SELECT count(DISTINCT ds.id)::int FROM public.document_slots ds JOIN public.document_files f ON f.slot_id = ds.id
   WHERE ds.task_id = p_task AND ds.status::text <> 'not_required' AND f.is_current AND f.withdrawn_at IS NULL AND f.qc_status <> 'accepted'
-    AND public.doc_photo_review_required(ds.id)
-$$;
+    AND public.doc_photo_review_required(ds.id));
+END $$;
 
 -- The reviewer decides the photos of one slot. p_decisions = [{file_id, decision: accept|reject, reason}]. A rejection needs a reason.
 -- Any rejection returns the task to entry through wf_reject (the reviewer's own rights are checked there) with this slot rejected, so only it reopens
