@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, makeAdmin, makeUser, superDb } from './helpers';
 
 /**
- * Migration 9161 (BR1, P-M18 + P-L15): the seed door needs the settings edit right, the user-work
+ * Migration 9171 (BR1, P-M18 + P-L15): the seed door needs the settings edit right, the user-work
  * reassign moves only what the successor is eligible for (the rest is counted as skipped and stays),
  * and a reciprocal proposal is never written for a target the writer cannot read.
  * Rolled-back transaction.
@@ -20,7 +20,7 @@ beforeAll(async () => {
 });
 afterAll(async () => { await db.end(); });
 
-describe('relationships 9161 doors', () => {
+describe('relationships 9171 doors', () => {
   it('seed door needs the edit right; reassign skips an ineligible successor; self/unknown successor refused', async () => {
     await db.query('BEGIN');
     try {
