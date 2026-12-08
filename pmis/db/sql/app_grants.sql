@@ -85,7 +85,8 @@ BEGIN
   SELECT string_agg(format('%I', a.attname), ', ' ORDER BY a.attnum) INTO cols
   FROM pg_attribute a WHERE a.attrelid = 'public.sites'::regclass AND a.attnum > 0 AND NOT a.attisdropped
     AND a.attname NOT IN ('id', 'site_code', 'name', 'name_ar', 'region_id', 'cluster_id', 'latitude', 'longitude',
-                          'workflow_locks', 'workflow_locks_changed_at', 'workflow_locks_changed_by', 'workflow_locks_reason');  -- 0085: the locks change only through site_workflow_locks_set
+                          'workflow_locks', 'workflow_locks_changed_at', 'workflow_locks_changed_by', 'workflow_locks_reason',  -- 0085: the locks change only through site_workflow_locks_set
+                          'is_active', 'merged_into_site_id', 'merged_at', 'merged_by');  -- 0935/9342 (#3463): the merge state changes only through admin_merge_sites (owner pmis_definer)
   EXECUTE format('GRANT UPDATE (%s) ON sites TO pmis_app', cols);
 END $$;
 REVOKE ALL ON import_batch_jobs FROM pmis_app;  -- 0074 / 0075: the background runs of a big batch (New sites, register, stream, Master apply) only through imp_async_start, imp_async_step, imp_async_chunk_tasks, imp_async_pending, imp_async_abandon and imp_batch_job_json (owner pmis_definer)
@@ -135,8 +136,12 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON register_link_fills FROM pmis_app;  -
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON job_registry FROM pmis_app;  -- 1097: the scheduler registry is written only through admin_save_job_registry (owner pmis_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON link_triggers, link_trigger_proposals FROM pmis_app;  -- 0629: the link triggers and their proposals are written only through link_trigger_save and the trigger run functions (owner pmis_definer, audited)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON scope_flags, scope_flag_state FROM pmis_app;  -- 1093: the workflow scope flags and their version are written only through admin_save_scope_flags (owner pmis_definer, audited, with a reason); read through scope_flags_json. SELECT stays (the blanket grant): the scenario_task_rules -> scope_flags foreign key needs it when pmis_app writes the rules
+REVOKE ALL ON settings_scoped FROM pmis_app;  -- 9152: the scoped settings are read and written only through settings_resolve, settings_scoped_list, admin_save_scoped_setting and admin_delete_scoped_setting (owner pmis_definer; each checks the System Admin right)
 REVOKE ALL ON api_tokens FROM pmis_app;  -- 0890: personal API tokens only through api_tokens_state, admin_set_api_tokens, api_token_list, api_token_create, api_token_revoke, api_token_lookup and api_token_used (owner pmis_definer, audited); the setting security.api_tokens changes only through admin_set_api_tokens (guarded key)
+REVOKE ALL ON inbound_sources, inbound_keys, inbound_requests FROM pmis_app;  -- 4084: inbound sources, their keys and the request log only through admin_save_inbound_source / admin_inbound_add_key / admin_inbound_revoke_key / admin_inbound_archive and inbound_ingest / inbound_map_body / inbound_reject (owner pmis_definer); the tables have no RLS, so the absence of any grant is the protection (RL-INV-08)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON wiki_pages, wiki_page_versions, wiki_page_sites FROM pmis_app;  -- 4250 / 8066: wiki pages, their versions and site links only through wiki_page_save / wiki_page_hide / wiki_page_verify and admin_set_wiki_pages (owner pmis_definer, audited); RLS already denies pmis_app, so this is defence in depth. SELECT stays (the blanket grant): the page list reads wiki_pages directly
 
+REVOKE ALL ON approval_quorum_policies, approval_quorum_votes, vendor_sla_rules, vendor_sla_deductions, vendor_scorecards, document_version_reviews, document_review_stamps, incident_investigations, incident_capa_actions FROM pmis_app;  -- 9120: GAP2-06..09 doors only through the advanced-ops definer functions (approval_quorum_vote, vendor_sla_rule_save, vendor_sla_assess, vendor_scorecard_generate, vendor_scorecards_json, document_review_compare, document_review_stamp, document_review_stamps_json, incident_investigation_save, incident_capa_save, incident_investigation_close, incident_safety_indicators_json; owner pmis_definer)
 -- G15 (RL-INV-05/06, Ahmed's release 2026-12-07): the remaining direct-write tables move behind their definer doors. Class A (no RLS: the
 -- write grant was live) is the first 8 lines; class B (RLS already denies pmis_app, so the grant was dead weight; defence in depth against a
 -- future policy mistake) is the rest. SELECT stays (the blanket grant). The RL-INV-05 allowlist (19 names) is unchanged. Every door named
@@ -158,3 +163,4 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON media_geo, plan_freezes, plan_freeze_
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON warehouse_item_suppliers, warehouse_reorder_limits, wh_rma FROM pmis_app;  -- 1541 / 412 / 1517: only through admin_save_item_supplier, admin_save_reorder_limit and wh_rma_create / wh_rma_set_status (owner pmis_definer)
 
 REVOKE ALL ON assignment_rules FROM pmis_app;  -- 1495: auto-assign rules only through assignment_rule_save, assignment_rules_json, assign_rule_pick_task and assign_rule_pick_record (owner pmis_definer); the service reads through assignment_rules_json only
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON gate_passed_events FROM pmis_app;  -- 8108 / 9156: stored gate-passed events are written only by gate_passed_scan (owner pmis_definer); reads stay row-scoped to the site's region (RLS)
