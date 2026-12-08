@@ -1,6 +1,6 @@
 # Decisions preserved from the removed `pmis/CLAUDE.md`
 
-Status: preserved text, nothing changed. `pmis/CLAUDE.md` was removed from main in #2885 (history: `git show 70b9fe049^:pmis/CLAUDE.md`). Every line of that file is either quoted below, word for word, or mapped to an exact file and line on main that states the same decision (`docs/spec/claude-md-line-map.csv`, a match needs 60% of the sentence's word groups on one line). Three lines the owner cancelled are left out on his instruction.
+Status: preserved text, nothing changed. `pmis/CLAUDE.md` was removed from main in #2885 (history: `git show 70b9fe049^:pmis/CLAUDE.md`). Every line of that file is either quoted below, word for word, or mapped to an exact file and line on main that states the same decision (`docs/spec/project-rules-line-map.csv`, a match needs 60% of the sentence's word groups on one line). Three lines the owner cancelled are left out on his instruction.
 
 Items: 195 lines.
 
