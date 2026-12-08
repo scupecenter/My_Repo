@@ -1,8 +1,9 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { loggedIn, makeAdmin, startApp, superDb } from './helpers';
-import { makeSite } from './wf-helpers';
+import { delegate, loggedIn, makeAdmin, startApp, superDb } from './helpers';
+import { actor, makeSite } from './wf-helpers';
+import { G } from './reg-helpers';
 
 /** GAP2-06..09 (migration 9120): quorum, vendor SLA, document review, incident investigation. Off by default. */
 let app: NestExpressApplication;
@@ -130,6 +131,55 @@ describe('advanced operations GAP2-06..09', () => {
       const cur = await api.call('get', '/settings/advanced-ops');
       await api.call('put', '/settings/advanced-ops',
         { reason: 'gap2 test restore', config: before }, { 'If-Match': `"${cur.body.version}"` });
+    }
+  });
+
+  it('9121 doors: scorecards need the contractors view, policy changes need a global admin, incident doors check the record region, a closed investigation takes no CAPA', async () => {
+    const admin = await makeAdmin(db);
+    const api = await loggedIn(app, admin);
+    const g = await api.call('get', '/settings/advanced-ops');
+    const before = g.body.config;
+    expect((await api.call('put', '/settings/advanced-ops', { reason: '9121 test on', config: ON }, { 'If-Match': `"${g.body.version}"` })).status).toBe(200);
+    try {
+      const noView = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [4], modules: null });
+      expect((await noView.api.call('get', '/vendor-sla/scorecards')).status).toBe(403);
+      const view = await actor(app, db, { level: 'view', grants: G('contractors', 'view'), regions: [4], modules: null });
+      expect((await view.api.call('get', '/vendor-sla/scorecards')).status).toBe(200);
+
+      const pol = { area: 'gap2-9121', name_en: 'P', name_ar: 'س', quorum_n: 1, quorum_m: 1, eligible_user_ids: [admin.id] };
+      const regional = await actor(app, db, { level: 'admin', grants: G('sites', 'view'), regions: [4], modules: null });
+      await delegate(db, regional.user.id, [['settings', 'edit'], ['contractors', 'edit']], [4]);
+      expect((await regional.api.call('post', '/approval-quorum/policies', pol)).status).toBe(403);
+      expect((await regional.api.call('post', '/vendor-sla/rules', { metric: 'response_hours', name_en: 'R', name_ar: 'ر', target_value: 4 })).status).toBe(403);
+      const global = await actor(app, db, { level: 'admin', grants: G('sites', 'view'), regions: null, modules: null });
+      await delegate(db, global.user.id, [['settings', 'edit']]);
+      expect((await global.api.call('post', '/approval-quorum/policies', pol)).status).toBe(200);
+
+      const site = await makeSite(db);
+      const other = site.region === 4 ? 5 : 4;
+      const rec = await db.query(
+        `INSERT INTO register_records (entity_id, register_key, site_id, region_id, is_global, is_current, state, data)
+         VALUES (gen_random_uuid(), 'incidents', $1, $2, false, true, 'approved', '{"incident_date":"2026-11-21","severity":"Minor"}'::jsonb) RETURNING entity_id`,
+        [site.id, site.region]);
+      const body = { incident_entity_id: rec.rows[0].entity_id, method: 'five_whys', root_cause_category: 'process', root_cause: 'No permit check before work' };
+      const wrong = await actor(app, db, { level: 'admin', grants: G('sites', 'view'), regions: [other], modules: null });
+      await delegate(db, wrong.user.id, [['incidents', 'edit']], [other]);
+      expect((await wrong.api.call('post', '/incident-investigations', body)).status).toBe(403);
+      const right = await actor(app, db, { level: 'admin', grants: G('sites', 'view'), regions: [site.region], modules: null });
+      await delegate(db, right.user.id, [['incidents', 'edit']], [site.region]);
+      const inv = await right.api.call('post', '/incident-investigations', body);
+      expect(inv.status).toBe(200);
+      const capaBody = { investigation_id: inv.body.id, kind: 'corrective', action_en: 'Add permit check', status: 'verified', effectiveness_check: 'Audited' };
+      expect((await wrong.api.call('post', '/incident-investigations/capa', capaBody)).status).toBe(403);
+      const capa = await right.api.call('post', '/incident-investigations/capa', capaBody);
+      expect(capa.status).toBe(200);
+      expect((await wrong.api.call('post', '/incident-investigations/close', { investigation_id: inv.body.id, reason: 'not mine' })).status).toBe(403);
+      expect((await api.call('post', '/incident-investigations/close', { investigation_id: inv.body.id, reason: 'done' })).status).toBe(200);
+      expect((await api.call('post', '/incident-investigations/capa', { ...capaBody, action_en: 'Late action' })).status).toBeGreaterThanOrEqual(400);
+      await expect(db.query(`UPDATE incident_capa_actions SET action_en = 'x' WHERE id = $1`, [capa.body.id])).rejects.toThrow(/closed/);
+    } finally {
+      const cur = await api.call('get', '/settings/advanced-ops');
+      await api.call('put', '/settings/advanced-ops', { reason: '9121 test restore', config: before }, { 'If-Match': `"${cur.body.version}"` });
     }
   });
 });
