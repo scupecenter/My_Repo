@@ -104,3 +104,8 @@ export function textValue(kind: RuleKind, text: string): unknown {
   if (kind === 'number') { const n = Number(t.replace('%', '')); return t !== '' && Number.isFinite(n) ? n : undefined; }
   return t === '' || t === '-' ? undefined : t;
 }
+
+/** Built-in rule of the Risks register (RG-RSK): a next review date already past shows red, until the person saves rules of their own in the Layout panel. */
+export const DEFAULT_REVIEW_RULE: FormatRule = { id: 'default-next-review', col: 'f:next_review_date', op: 'days_past', value: 0, tone: 'red', scope: 'cell' };
+/** A closed risk needs no further review, so the built-in rule leaves it alone. */
+export const isClosedRisk = (status: unknown) => typeof status === 'string' && status.trim().toLowerCase() === 'closed';
