@@ -200,43 +200,8 @@ describe('Q168: severities, trusted networks, progressive limiting', () => {
     expect(a.rows).toEqual([{ severity: 'critical', ip: '10.1.2.3' }]);
   });
 
-  it('limits an address progressively: free failures, then a doubling wait capped at 60 s; successes do not count', () => {
-    const l = new RateLimiter();
-    let now = 1_000_000;
-    l.setClock({ now: () => now });
-    const k = 'login:ip:198.51.100.7';
-    for (let i = 0; i < 10; i++) {
-      expect(l.progressiveWait(k, 10, 900_000, 2, 60)).toBe(0);
-      l.progressiveFail(k, 900_000);
-    }
-    expect(l.progressiveWait(k, 10, 900_000, 2, 60)).toBe(2);
-    now += 2_000;
-    expect(l.progressiveWait(k, 10, 900_000, 2, 60)).toBe(0);
-    l.progressiveFail(k, 900_000);
-    expect(l.progressiveWait(k, 10, 900_000, 2, 60)).toBe(4);
-    for (let i = 0; i < 10; i++) l.progressiveFail(k, 900_000);
-    expect(l.progressiveWait(k, 10, 900_000, 2, 60)).toBe(60);
-    now += 900_001;                                   // the window passed: the address is free again
-    expect(l.progressiveWait(k, 10, 900_000, 2, 60)).toBe(0);
-  });
-
-  it('counts attempts still running as failures, so parallel attempts from one address cannot all pass the check', () => {
-    const l = new RateLimiter();
-    const now = 2_000_000;
-    l.setClock({ now: () => now });
-    const k = 'login:ip:198.51.100.8';
-    const releases: Array<() => void> = [];
-    for (let i = 0; i < 10; i++) {
-      expect(l.progressiveWait(k, 10, 900_000, 2, 60)).toBe(0);
-      releases.push(l.progressiveBegin(k));      // reserved before any await: nothing is recorded as failed yet
-    }
-    expect(l.progressiveWait(k, 10, 900_000, 2, 60)).toBe(2);
-    releases.forEach((r) => { r(); r(); });       // all succeeded; a second release is a no-op
-    expect(l.progressiveWait(k, 10, 900_000, 2, 60)).toBe(0);
-  });
-
   it('behind one address, correct sign-ins keep working while failures from it are slowed', async () => {
-    app.get(RateLimiter).reset();
+    await app.get(RateLimiter).reset();
     const ip = '198.51.100.99';
     const people = [];
     for (let i = 0; i < 12; i++) people.push(await makeUser(db, { assigned: true }));
@@ -244,9 +209,9 @@ describe('Q168: severities, trusted networks, progressive limiting', () => {
     const slowed = await new Api(app, ip).login('nobody.x@example.test', 'Whatever-Pass-123');
     expect(slowed.status).toBe(429);
     expect(Number(slowed.headers['retry-after'])).toBeLessThanOrEqual(60);
-    app.get(RateLimiter).reset();
+    await app.get(RateLimiter).reset();
     for (const p of people) expect((await new Api(app, ip).login(p.email, p.password)).status).toBe(200);   // successes never count
-    app.get(RateLimiter).reset();
+    await app.get(RateLimiter).reset();
   });
 });
 

@@ -1,5 +1,7 @@
 # Phone layout (UX-5, part 1)
 
+Status (checked against main 2026-12-04): appears built, 8 of 8 identifiers and paths it names exist in the code.
+
 Migration 0946 (db/sql/946_field_first_options.sql), contract 0.15.946. Additive. No table, no endpoint, no permission change.
 
 - **Checked first**: Field mode (0411) already has its own bottom tabs inside the Field page; the shell had a drawer menu on phones, `CardSwipe` for card actions and a "+" quick-create in the top bar. This PR reuses the menu (`visibleNavItems`) and `QuickCreate`.
