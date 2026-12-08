@@ -56,6 +56,16 @@ describe('field events server re-check (3404)', () => {
     expect(codes('crew_checkin', checkin({ checked_in_at: '2026-12-06T13:00:00Z' }))).toContain('in_future');
   });
 
+  it('bounds a queued event by the server receive clock: tight by default, configurable in Settings', () => {
+    // ten days in the queue: refused at the default 7 days, accepted when the setting allows 30
+    const old = checkin({ checked_in_at: '2026-11-26T11:00:00Z', gps_captured_at: '2026-11-26T10:59:30Z' });
+    expect(codes('crew_checkin', old)).toContain('too_old');
+    expect(codes('crew_checkin', old, { ...S, max_event_age_days: 30 })).toEqual([]);
+    // the edge: exactly 7 days passes, a minute older does not
+    expect(codes('crew_checkin', checkin({ checked_in_at: '2026-11-29T12:00:00Z', gps_captured_at: '2026-11-29T11:59:30Z' }))).toEqual([]);
+    expect(codes('crew_checkin', checkin({ checked_in_at: '2026-11-29T11:59:00Z', gps_captured_at: '2026-11-29T11:58:30Z' }))).toContain('too_old');
+  });
+
   it('re-verifies the sign-off gates', () => {
     expect(codes('customer_signoff', signoff({ typed_signature: 'Someone Else' }))).toContain('typed_signature_mismatch');
     expect(codes('customer_signoff', signoff({ consent: false }))).toContain('consent_required');

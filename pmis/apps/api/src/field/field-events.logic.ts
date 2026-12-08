@@ -7,7 +7,7 @@
  */
 export interface FieldCheckinSettings {
   checkin_enabled: boolean; geofence_radius_m: number; max_gps_accuracy_m: number;
-  max_gps_age_seconds: number; require_inside_geofence: boolean;
+  max_gps_age_seconds: number; max_event_age_days: number; require_inside_geofence: boolean;
   allow_outside_override_with_reason: boolean; signoff_required: boolean;
   require_customer_company: boolean; require_customer_role: boolean;
   require_typed_signature: boolean; require_consent: boolean;
@@ -17,7 +17,7 @@ export interface FieldCheckinSettings {
 /** The seed of the ui.features `field_checkin` section (migration 3404); mirrors FIELD_CHECKIN_SEED on the web. */
 export const FIELD_CHECKIN_SEED: FieldCheckinSettings = {
   checkin_enabled: true, geofence_radius_m: 300, max_gps_accuracy_m: 100,
-  max_gps_age_seconds: 300, require_inside_geofence: true,
+  max_gps_age_seconds: 300, max_event_age_days: 7, require_inside_geofence: true,
   allow_outside_override_with_reason: true, signoff_required: true,
   require_customer_company: true, require_customer_role: true,
   require_typed_signature: true, require_consent: true,
@@ -36,6 +36,7 @@ export function normalizeFieldCheckinSettings(raw: unknown): FieldCheckinSetting
     geofence_radius_m: clampInt(p.geofence_radius_m, 50, 5000, s.geofence_radius_m),
     max_gps_accuracy_m: clampInt(p.max_gps_accuracy_m, 5, 1000, s.max_gps_accuracy_m),
     max_gps_age_seconds: clampInt(p.max_gps_age_seconds, 30, 3600, s.max_gps_age_seconds),
+    max_event_age_days: clampInt(p.max_event_age_days, 1, 30, s.max_event_age_days),
     require_inside_geofence: bool(p.require_inside_geofence, s.require_inside_geofence),
     allow_outside_override_with_reason: bool(p.allow_outside_override_with_reason, s.allow_outside_override_with_reason),
     signoff_required: bool(p.signoff_required, s.signoff_required),
@@ -54,8 +55,7 @@ export const FIELD_EVENT_KINDS: FieldEventKind[] = ['crew_checkin', 'customer_si
 export interface FieldEventError { path: string; code: string; message: string }
 export interface SitePoint { latitude: number | null; longitude: number | null }
 
-/** A queued event may sync late; its own time must still be sane (not from the future, not ancient). */
-const MAX_EVENT_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+/** A device clock can be wrong; a queued event's own time may lead the server clock by at most this much. */
 const MAX_FUTURE_MS = 5 * 60 * 1000;
 
 const obj = (v: unknown): Record<string, unknown> | null =>
@@ -70,11 +70,12 @@ function distanceM(aLat: number, aLon: number, bLat: number, bLon: number): numb
   return Math.round(2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(h))) * 10) / 10;
 }
 
-function eventTime(errors: FieldEventError[], path: string, value: unknown, now: Date): void {
+/** The age of a queued event is measured against the moment the server receives it, never against a time the device sent alone. */
+function eventTime(errors: FieldEventError[], path: string, value: unknown, now: Date, maxAgeDays: number): void {
   const t = typeof value === 'string' ? new Date(value).getTime() : NaN;
   if (!Number.isFinite(t)) errors.push({ path, code: 'invalid', message: 'A date and time (ISO 8601).' });
   else if (t - now.getTime() > MAX_FUTURE_MS) errors.push({ path, code: 'in_future', message: 'The event time is in the future.' });
-  else if (now.getTime() - t > MAX_EVENT_AGE_MS) errors.push({ path, code: 'too_old', message: 'The event is more than 30 days old; record it again.' });
+  else if (now.getTime() - t > maxAgeDays * 24 * 60 * 60 * 1000) errors.push({ path, code: 'too_old', message: `The event is more than ${maxAgeDays} days old; record it again.` });
 }
 
 function checkSite(errors: FieldEventError[], base: string, payload: Record<string, unknown>, siteId: string): void {
@@ -91,7 +92,7 @@ function checkCrewCheckin(errors: FieldEventError[], base: string, raw: unknown,
   const crew = Array.isArray(p.crew_member_ids) ? [...new Set(p.crew_member_ids.filter((x): x is string => typeof x === 'string' && x.trim() !== ''))] : [];
   if (crew.length === 0) errors.push({ path: `${base}/crew_member_ids`, code: 'crew_required', message: 'At least one crew member.' });
   if (crew.length > 100) errors.push({ path: `${base}/crew_member_ids`, code: 'too_many', message: 'At most 100 crew members.' });
-  eventTime(errors, `${base}/checked_in_at`, p.checked_in_at, now);
+  eventTime(errors, `${base}/checked_in_at`, p.checked_in_at, now, s.max_event_age_days);
   const lat = num(p.lat), lon = num(p.lon), acc = num(p.accuracy_m);
   const hasFix = lat !== null && lon !== null && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
   // The precision gate needs the accuracy the device reports: a fix without one (the key deleted or null) is refused, not waved through.
@@ -135,7 +136,7 @@ function checkSignoff(errors: FieldEventError[], base: string, raw: unknown, sit
   }
   if (s.require_consent && p.consent !== true) errors.push({ path: `${base}/consent`, code: 'consent_required', message: 'The customer consent.' });
   if (str(p.work_summary).length < 3) errors.push({ path: `${base}/work_summary`, code: 'work_summary_required', message: 'A summary of the work.' });
-  eventTime(errors, `${base}/signed_at`, p.signed_at, now);
+  eventTime(errors, `${base}/signed_at`, p.signed_at, now, s.max_event_age_days);
 }
 
 /**

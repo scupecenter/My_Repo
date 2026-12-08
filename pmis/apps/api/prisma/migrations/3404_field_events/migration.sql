@@ -16,6 +16,7 @@
 --   3. ui.features gains the section field_checkin (the seed of FIELD_CHECKIN_SEED on the web:
 --      checkin_enabled, geofence_radius_m 300 [50..5000, as qc.geofence_radius_m],
 --      max_gps_accuracy_m 100 [5..1000], max_gps_age_seconds 300 [30..3600],
+--      max_event_age_days 7 [1..30],
 --      require_inside_geofence, allow_outside_override_with_reason, signoff_required,
 --      require_customer_company, require_customer_role, require_typed_signature,
 --      require_consent, completion_requires_checkin, completion_requires_signoff; the switches
@@ -89,7 +90,7 @@ DO $$
 DECLARE
   def text;
   seed_marker text := '"field_pwa": {';
-  seed_add text := '"field_checkin": {"checkin_enabled": true, "geofence_radius_m": 300, "max_gps_accuracy_m": 100, "max_gps_age_seconds": 300, "require_inside_geofence": true, "allow_outside_override_with_reason": true, "signoff_required": true, "require_customer_company": true, "require_customer_role": true, "require_typed_signature": true, "require_consent": true, "completion_requires_checkin": true, "completion_requires_signoff": true}, ';
+  seed_add text := '"field_checkin": {"checkin_enabled": true, "geofence_radius_m": 300, "max_gps_accuracy_m": 100, "max_gps_age_seconds": 300, "max_event_age_days": 7, "require_inside_geofence": true, "allow_outside_override_with_reason": true, "signoff_required": true, "require_customer_company": true, "require_customer_role": true, "require_typed_signature": true, "require_consent": true, "completion_requires_checkin": true, "completion_requires_signoff": true}, ';
   list_marker text := '''field_pwa'', ';
   list_add text := '''field_pwa'', ''field_checkin'', ';
   block_marker text := '  s := p_sections -> ''field_pwa'';';
@@ -99,7 +100,7 @@ DECLARE
       errs := errs || public.reg_err_item('/sections/field_checkin', 'invalid', 'An object.');
     ELSE
       FOR kk IN SELECT jsonb_object_keys(s) LOOP
-        IF kk NOT IN ('checkin_enabled', 'geofence_radius_m', 'max_gps_accuracy_m', 'max_gps_age_seconds', 'require_inside_geofence', 'allow_outside_override_with_reason', 'signoff_required', 'require_customer_company', 'require_customer_role', 'require_typed_signature', 'require_consent', 'completion_requires_checkin', 'completion_requires_signoff') THEN
+        IF kk NOT IN ('checkin_enabled', 'geofence_radius_m', 'max_gps_accuracy_m', 'max_gps_age_seconds', 'max_event_age_days', 'require_inside_geofence', 'allow_outside_override_with_reason', 'signoff_required', 'require_customer_company', 'require_customer_role', 'require_typed_signature', 'require_consent', 'completion_requires_checkin', 'completion_requires_signoff') THEN
           errs := errs || public.reg_err_item('/sections/field_checkin/' || kk, 'unknown_key', 'Unknown key.');
         ELSIF kk = 'geofence_radius_m' THEN
           IF jsonb_typeof(s -> kk) <> 'number' OR (s ->> kk) !~ '^[0-9]{1,4}$' OR (s ->> kk)::integer NOT BETWEEN 50 AND 5000 THEN errs := errs || public.reg_err_item('/sections/field_checkin/' || kk, 'out_of_range', 'A whole number of metres, 50 to 5000.'); END IF;
@@ -107,6 +108,8 @@ DECLARE
           IF jsonb_typeof(s -> kk) <> 'number' OR (s ->> kk) !~ '^[0-9]{1,4}$' OR (s ->> kk)::integer NOT BETWEEN 5 AND 1000 THEN errs := errs || public.reg_err_item('/sections/field_checkin/' || kk, 'out_of_range', 'A whole number of metres, 5 to 1000.'); END IF;
         ELSIF kk = 'max_gps_age_seconds' THEN
           IF jsonb_typeof(s -> kk) <> 'number' OR (s ->> kk) !~ '^[0-9]{1,4}$' OR (s ->> kk)::integer NOT BETWEEN 30 AND 3600 THEN errs := errs || public.reg_err_item('/sections/field_checkin/' || kk, 'out_of_range', 'A whole number of seconds, 30 to 3600.'); END IF;
+        ELSIF kk = 'max_event_age_days' THEN
+          IF jsonb_typeof(s -> kk) <> 'number' OR (s ->> kk) !~ '^[0-9]{1,2}$' OR (s ->> kk)::integer NOT BETWEEN 1 AND 30 THEN errs := errs || public.reg_err_item('/sections/field_checkin/' || kk, 'out_of_range', 'A whole number of days, 1 to 30.'); END IF;
         ELSIF jsonb_typeof(s -> kk) <> 'boolean' THEN errs := errs || public.reg_err_item('/sections/field_checkin/' || kk, 'invalid', 'true or false.'); END IF;
       END LOOP;
     END IF;

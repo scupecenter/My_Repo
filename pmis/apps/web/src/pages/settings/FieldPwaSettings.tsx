@@ -39,8 +39,8 @@ export function FieldPwaSettings() {
   const ci: FieldCheckinSettings = { ...FIELD_CHECKIN_SEED, ...((saved as { field_checkin?: Partial<FieldCheckinSettings> }).field_checkin ?? v.checkin ?? {}) };
   const setCi = (patch: Partial<FieldCheckinSettings>) => setF({ ...v, checkin: { ...ci, ...patch } });
   const CI_BOOLS = ['checkin_enabled', 'require_inside_geofence', 'allow_outside_override_with_reason', 'signoff_required', 'require_customer_company', 'require_customer_role', 'require_typed_signature', 'require_consent', 'completion_requires_checkin', 'completion_requires_signoff'] as const;
-  const CI_NUMS: { key: 'geofence_radius_m' | 'max_gps_accuracy_m' | 'max_gps_age_seconds'; min: number; max: number }[] = [
-    { key: 'geofence_radius_m', min: 50, max: 5000 }, { key: 'max_gps_accuracy_m', min: 5, max: 1000 }, { key: 'max_gps_age_seconds', min: 30, max: 3600 },
+  const CI_NUMS: { key: 'geofence_radius_m' | 'max_gps_accuracy_m' | 'max_gps_age_seconds' | 'max_event_age_days'; min: number; max: number }[] = [
+    { key: 'geofence_radius_m', min: 50, max: 5000 }, { key: 'max_gps_accuracy_m', min: 5, max: 1000 }, { key: 'max_gps_age_seconds', min: 30, max: 3600 }, { key: 'max_event_age_days', min: 1, max: 30 },
   ];
   const keys = fk ?? saved.field_registers?.keys ?? [];
   const dirty = !!f || fk !== null;

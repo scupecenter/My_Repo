@@ -3,9 +3,11 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { fieldErrors, useChangePassword } from '@/api/auth';
 import { ApiError } from '@/api/client';
-import { useLogout, useSession } from '@/api/hooks';
+import { useLogout, useMe, useSession } from '@/api/hooks';
 import { TwoFactorCard } from '@/components/TwoFactor';
 import { ruleKey } from '@/lib/passwordRules';
+import { fieldPendingCount } from '@/lib/fieldOutbox';
+import { wipeFieldData } from '@/lib/fieldPwa';
 import { useToast } from '@/components/Toast';
 import { useQueryClient } from '@tanstack/react-query';
 
@@ -18,6 +20,7 @@ export function ChangePassword({ forced = false }: { forced?: boolean }) {
   const nav = useNavigate();
   const qc = useQueryClient();
   const logout = useLogout();
+  const me = useMe(true);
   const change = useChangePassword();
   const session = useSession();
   const [cur, setCur] = useState('');
@@ -64,7 +67,7 @@ export function ChangePassword({ forced = false }: { forced?: boolean }) {
       {server.general && <p role="alert" data-testid="cp-error" className="text-lateInk">{server.general}</p>}
       <div className="flex justify-end gap-2">
         {forced
-          ? <button type="button" className="btn" data-testid="cp-signout" onClick={() => logout.mutate(undefined, { onSuccess: () => { void qc.invalidateQueries({ queryKey: ['session'] }); nav('/login'); } })}>{t('top.sign_out')}</button>
+          ? <button type="button" className="btn" data-testid="cp-signout" onClick={() => { void (async () => { const n = await fieldPendingCount(me.data?.user.id); if (n > 0 && !window.confirm(t('field.signout_warn', { count: n }))) return; logout.mutate(undefined, { onSuccess: () => { void wipeFieldData(); void qc.invalidateQueries({ queryKey: ['session'] }); nav('/login'); } }); })(); }}>{t('top.sign_out')}</button>
           : <button type="button" className="btn" data-testid="cp-cancel" onClick={() => nav(-1)}>{t('common.cancel')}</button>}
         <button type="submit" className="btn btn-accent" data-testid="cp-submit" disabled={change.isPending}>{t('changePw.submit')}</button>
       </div>

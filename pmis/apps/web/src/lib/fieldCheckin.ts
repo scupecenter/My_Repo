@@ -7,7 +7,7 @@ import { distanceKm, type LatLon } from './geoDistance';
  * no payload is marked complete unless every enabled gate passes. */
 export interface FieldCheckinSettings {
   checkin_enabled: boolean; geofence_radius_m: number; max_gps_accuracy_m: number;
-  max_gps_age_seconds: number; require_inside_geofence: boolean;
+  max_gps_age_seconds: number; max_event_age_days: number; require_inside_geofence: boolean;
   allow_outside_override_with_reason: boolean; signoff_required: boolean;
   require_customer_company: boolean; require_customer_role: boolean;
   require_typed_signature: boolean; require_consent: boolean;
@@ -15,7 +15,7 @@ export interface FieldCheckinSettings {
 }
 export const FIELD_CHECKIN_SEED: FieldCheckinSettings = {
   checkin_enabled: true, geofence_radius_m: 300, max_gps_accuracy_m: 100,
-  max_gps_age_seconds: 300, require_inside_geofence: true,
+  max_gps_age_seconds: 300, max_event_age_days: 7, require_inside_geofence: true,
   allow_outside_override_with_reason: true, signoff_required: true,
   require_customer_company: true, require_customer_role: true,
   require_typed_signature: true, require_consent: true,
@@ -28,7 +28,8 @@ export function normalizeFieldCheckinSettings(p: Partial<FieldCheckinSettings> =
   return { ...s,
     geofence_radius_m: clampInt(s.geofence_radius_m, 50, 5000, 300),
     max_gps_accuracy_m: clampInt(s.max_gps_accuracy_m, 5, 1000, 100),
-    max_gps_age_seconds: clampInt(s.max_gps_age_seconds, 30, 3600, 300) };
+    max_gps_age_seconds: clampInt(s.max_gps_age_seconds, 30, 3600, 300),
+    max_event_age_days: clampInt(s.max_event_age_days, 1, 30, 7) };
 }
 export interface GpsFix extends LatLon { accuracy_m?: number | null; captured_at: string }
 export type GeofenceResult = 'inside' | 'outside' | 'no_gps' | 'inaccurate' | 'stale';
