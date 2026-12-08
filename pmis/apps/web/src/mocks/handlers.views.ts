@@ -11,13 +11,16 @@ import { uid } from './ids';
 
 const B = API_BASE;
 type Row = SavedView & { owner_key: string; audience_in: SavedViewAudience };
-type State = { views: Row[]; pins: string[]; defaults: Record<string, string>; drafts: Map<string, Draft & { owner: string; payload: Record<string, unknown> }> };
+type Sub = { frequency: 'daily' | 'weekly'; last_digest_at: string | null; last_count: number | null };
+type State = { views: Row[]; pins: string[]; subs: Map<string, Sub>; defaults: Record<string, string>; drafts: Map<string, Draft & { owner: string; payload: Record<string, unknown> }> };
+const windowMs = (f: string) => (f === 'daily' ? 23 : 167) * 3_600_000;
+const isDue = (s: Sub) => s.last_digest_at === null || Date.now() - Date.parse(s.last_digest_at) >= windowMs(s.frequency);
 const states = new WeakMap<Db, State>();
 const omit = <T extends object>(o: T, ...keys: string[]) => Object.fromEntries(Object.entries(o).filter(([k]) => !keys.includes(k)));
 const S = (): State => {
   const d = db();
   let s = states.get(d);
-  if (!s) { s = { views: [], pins: [], defaults: {}, drafts: new Map() }; states.set(d, s); }
+  if (!s) { s = { views: [], pins: [], subs: new Map(), defaults: {}, drafts: new Map() }; states.set(d, s); }
   return s;
 };
 const me = () => viewer()!;
@@ -315,6 +318,45 @@ export const viewsHandlers = [
     const id = String(params.id);
     S().pins = S().pins.filter((x) => x !== id);
     return HttpResponse.json({ view_id: id, pinned_home: false });
+  }),
+  // 1163 (FR-11): view subscriptions and digests. Personal, at most 20; a digest is written only for a due subscription.
+  http.get(`${B}/me/view-subscriptions`, () => {
+    const g = guard(); if (g) return g;
+    const items = [...S().subs.entries()].map(([id, s]) => ({ v: S().views.find((x) => x.id === id), s })).filter((r): r is { v: Row; s: Sub } => !!r.v && r.v.is_active && canRead(r.v))
+      .map(({ v, s }) => ({ view_id: v.id, name: v.name, screen_key: v.screen_key, filters: v.filters, frequency: s.frequency, last_digest_at: s.last_digest_at, last_count: s.last_count, due: isDue(s) }));
+    return HttpResponse.json({ items });
+  }),
+  http.put(`${B}/saved-views/:id/subscription`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const id = String(params.id);
+    const v = S().views.find((x) => x.id === id);
+    if (!v || !v.is_active || !canRead(v)) return problem(404, 'not_found', 'Not found');
+    const { frequency } = (await request.json()) as { frequency?: string };
+    if (frequency !== 'daily' && frequency !== 'weekly') return invalid('/frequency', 'invalid');
+    const cur = S().subs.get(id);
+    if (!cur && S().subs.size >= 20) return invalid('/view', 'too_many');
+    S().subs.set(id, { frequency, last_digest_at: cur?.last_digest_at ?? null, last_count: cur?.last_count ?? null });
+    return HttpResponse.json({ view_id: id, frequency });
+  }),
+  http.delete(`${B}/saved-views/:id/subscription`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    S().subs.delete(String(params.id));
+    return HttpResponse.json({ view_id: String(params.id), frequency: null });
+  }),
+  http.post(`${B}/me/view-subscriptions/digest`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const { items } = (await request.json()) as { items?: { view_id: string; count: number }[] };
+    if (!Array.isArray(items) || items.length > 20) return invalid('/items', 'invalid');
+    let written = 0;
+    for (const it of items) {
+      const s = S().subs.get(it.view_id);
+      const v = S().views.find((x) => x.id === it.view_id);
+      if (!s || !v || !v.is_active || !canRead(v) || !isDue(s)) continue;
+      const diff = s.last_count === null ? '' : it.count === s.last_count ? ', no change since the last digest.' : `, ${it.count > s.last_count ? '+' : '-'}${Math.abs(it.count - s.last_count)} since the last digest.`;
+      db().notifications.unshift({ id: crypto.randomUUID(), kind: s.frequency === 'daily' ? 'daily_digest' : 'weekly_digest', title: `View digest: ${v.name}`, body: `${it.count} matching now${diff}`, created_at: new Date().toISOString(), read_at: null, link: '/notifications' } as never);
+      s.last_digest_at = new Date().toISOString(); s.last_count = it.count; written += 1;
+    }
+    return HttpResponse.json({ written });
   }),
   http.get(`${B}/me/drafts`, () => {
     const g = guard(); if (g) return g;

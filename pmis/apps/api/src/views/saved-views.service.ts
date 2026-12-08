@@ -11,6 +11,8 @@ import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { FilterCatalogService } from './filter-catalog.service';
 
+export interface ViewSubscriptionDto { view_id: string; name: string; screen_key: string; filters: Record<string, unknown>; frequency: 'daily' | 'weekly'; last_digest_at: string | null; last_count: number | null; due: boolean }
+
 /**
  * P10 (owner answers Q115 and Q117, migration 0065): saved views of the list screens, kept on the server, and the caller's drafts.
  * The database decides (sv_* and dr_* functions): who reads a view, who may share it, which columns a reader may see. The API adds the checks
@@ -194,6 +196,32 @@ export class SavedViewsService {
   async homePins(): Promise<{ items: { view_id: string; name: string; screen_key: string; filters: Record<string, unknown>; position: number }[] }> {
     const pins = await this.run<{ view_id: string; name: string; screen_key: string; filters: Record<string, unknown>; position: number }[]>(Prisma.sql`SELECT home_pins() AS r`);
     return { items: await Promise.all(pins.map(async (p) => ({ ...p, filters: (await this.scrub({ screen_key: p.screen_key, filters: p.filters } as SavedViewDto)).filters }))) };
+  }
+
+  // ------------------------------------------------------------------ view subscriptions and digests (1163, FR-11)
+  /** The caller's subscribed views with the digest state; the filters are scrubbed like a read of the view. */
+  async subscriptions(): Promise<{ items: ViewSubscriptionDto[] }> {
+    const rows = await this.run<ViewSubscriptionDto[]>(Prisma.sql`SELECT view_subscriptions_list() AS r`);
+    return { items: await Promise.all(rows.map(async (p) => ({ ...p, filters: (await this.scrub({ screen_key: p.screen_key, filters: p.filters } as SavedViewDto)).filters }))) };
+  }
+
+  /** Subscribe to a view (or change the frequency). Personal; the database re-checks that the caller may read the view. */
+  async subscribe(id: string, body: unknown): Promise<{ view_id: string; frequency: string | null }> {
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
+    const b = parse(z.object({ frequency: z.enum(['daily', 'weekly']) }).strict(), body);
+    return this.run(Prisma.sql`SELECT view_subscribe(${id}::uuid, ${b.frequency}) AS r`);
+  }
+
+  async unsubscribe(id: string): Promise<{ view_id: string; frequency: string | null }> {
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
+    return this.run(Prisma.sql`SELECT view_unsubscribe(${id}::uuid) AS r`);
+  }
+
+  /** The web app posts the counts of the due subscriptions (counted by each screen's own list endpoint for the caller); the database writes the digests. */
+  async postDigest(body: unknown): Promise<{ written: number }> {
+    const b = parse(z.object({ items: z.array(z.object({ view_id: uuidSchema, count: z.number().int().min(0).max(10_000_000) }).strict()).max(20) }).strict(), body);
+    const n = await this.run<number>(Prisma.sql`SELECT view_digest_post(${JSON.stringify(b.items)}::jsonb) AS r`);
+    return { written: Number(n) };
   }
 
   /**

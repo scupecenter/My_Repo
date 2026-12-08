@@ -15,7 +15,7 @@ import { Card } from "./dashboardBits";
  */
 
 /** The screen of a pin: its path and, for the counter, the list endpoint of the screen. */
-function targetOf(p: HomeViewPin): { path: string; endpoint: string | null } {
+export function targetOf(p: { screen_key: string }): { path: string; endpoint: string | null } {
   if (p.screen_key === "sites") return { path: "/sites", endpoint: "/sites" };
   const m = /^register-([a-z0-9_]{2,60})$/.exec(p.screen_key);
   if (m) return { path: `/registers/${m[1]}`, endpoint: `/registers/${m[1]}/records` };
