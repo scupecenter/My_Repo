@@ -115,7 +115,7 @@ CREATE OR REPLACE FUNCTION relation_shifts_run() RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE cfg jsonb; pr jsonb; x record; n integer; total integer := 0; h record; blocking text[];
 BEGIN
-  IF public.app_ctx() ->> 'via' IS DISTINCT FROM 'job' THEN RAISE EXCEPTION 'relation_shifts_run runs only as a job' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'relation_shifts_run' THEN RAISE EXCEPTION 'relation_shifts_run runs only as the signed relation_shifts_run job' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT value INTO cfg FROM public.settings WHERE key = 'registers.relation_scheduling';
   IF cfg IS NULL OR coalesce((cfg ->> 'enabled')::boolean, false) IS NOT TRUE OR jsonb_typeof(cfg -> 'pairs') <> 'array' THEN RETURN 0; END IF;
   SELECT coalesce(array_agg(t ->> 'key'), ARRAY[]::text[]) INTO blocking FROM jsonb_array_elements(coalesce((SELECT value -> 'types' FROM public.settings WHERE key = 'registers.relation_types'), '[]'::jsonb)) t

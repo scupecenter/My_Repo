@@ -369,7 +369,10 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
 
   /** 4209 (I-3 stage 3): relation scheduling proposes moving a blocked date, never writes (the setting is OFF until an admin turns it on). */
   private async relationShifts(): Promise<number> {
-    const n = await this.runs.run('relation_shifts', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT relation_shifts_run() AS n`)[0]?.n ?? 0));
+    const n = await this.runs.run('relation_shifts', async (tx) => {
+      await this.runs.context(tx, 'relation_shifts_run'); // 4209: relation_shifts_run needs the signed relation_shifts_run job name
+      return Number((await tx.$queryRaw<{ n: number }[]>`SELECT relation_shifts_run() AS n`)[0]?.n ?? 0);
+    });
     if (n === null) {
       this.log.warn('relation shifts failed');
       await this.syslog.write('error', 'relation shifts failed', {});

@@ -30,10 +30,11 @@ describe('4209 relation shifts', () => {
     expect(run).toContain('relation_shift_proposals');
     expect(run).toContain('reg_entry_holders');
   });
-  it('relation_shifts_run refuses a caller whose signed context is not a job (the grant to pmis_app stays)', () => {
+  it('relation_shifts_run refuses a caller whose signed context is not the relation_shifts_run job (the grant to pmis_app stays)', () => {
     const run = sql.slice(sql.indexOf('FUNCTION relation_shifts_run'), sql.indexOf('FUNCTION relation_shift_proposals_json'));
-    expect(run).toContain("IF public.app_ctx() ->> 'via' IS DISTINCT FROM 'job' THEN RAISE EXCEPTION");
-    expect(run.indexOf("->> 'via'")).toBeLessThan(run.indexOf('relation_scheduling'));
+    expect(run).toContain("IF public.app_ctx_get('job_name') IS DISTINCT FROM 'relation_shifts_run' THEN RAISE EXCEPTION");
+    expect(run).not.toContain("->> 'job_name'");
+    expect(run.indexOf("app_ctx_get('job_name')")).toBeLessThan(run.indexOf('relation_scheduling'));
     expect(sql).toContain("'relation_shifts_run()'");
     expect(sql).toContain('GRANT EXECUTE ON FUNCTION %s TO pmis_app');
   });
