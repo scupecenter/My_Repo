@@ -8,6 +8,9 @@ RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE out_ jsonb;
 BEGIN
+  IF public.app_actor() IS NULL THEN
+    RAISE EXCEPTION 'dash_wh_units: a signed-in actor is required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   WITH ls AS (
     SELECT s.id AS site_id, l.need_unit, l.need_group, l.rule_status, l.need, l.delivered, l.short, l.line_status, l.items
     FROM public.sites s CROSS JOIN LATERAL public.wh_site_need_lines(s.id) l
