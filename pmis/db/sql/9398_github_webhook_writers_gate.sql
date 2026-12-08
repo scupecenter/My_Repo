@@ -12,7 +12,7 @@
 --   2. The four writers call it first. The API opens that context only after the HMAC of the delivery has been verified against the
 --      repository secret (github.service.ts).
 --   3. REVOKE EXECUTE from the application role was not possible: the webhook runs as the application role and calls these functions.
---   4. github_repo_for_full_name (read, before the signature check) and the admin doors are unchanged.
+--   4. The secret read before the signature check is closed by 9399; the admin doors are unchanged.
 -- 4263 is not edited (other branches carry it); function owners and grants stay as they are.
 -- Mirror: db/sql/9398_github_webhook_writers_gate.sql (kept identical to prisma/migrations/9398_github_webhook_writers_gate/migration.sql).
 

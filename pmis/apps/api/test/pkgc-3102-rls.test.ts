@@ -47,4 +47,20 @@ describe('pr3102 tables are closed to the application role', () => {
       await app.query(`SELECT set_config('app.job_name', '', false)`);
     }
   });
+
+  // Migration 9399: the encrypted secret is not returned by the name lookup and is read only in the signed lookup context.
+  it('github_repo_for_full_name does not return the secret', async () => {
+    const r = await db.query(`SELECT github_repo_for_full_name(full_name) AS r FROM github_repos LIMIT 1`);
+    if (r.rows.length > 0 && r.rows[0].r) expect(Object.keys(r.rows[0].r as object).sort()).toEqual(['active', 'full_name', 'id']);
+  });
+
+  it('github_repo_secret is refused for the application role without the signed lookup context', async () => {
+    await expect(app.query(`SELECT github_repo_secret(gen_random_uuid())`)).rejects.toMatchObject({ code: '42501' });
+    await app.query(`SELECT set_config('app.job_name', 'github_webhook_lookup', false)`);
+    try {
+      await expect(app.query(`SELECT github_repo_secret(gen_random_uuid())`)).rejects.toMatchObject({ code: '42501' });
+    } finally {
+      await app.query(`SELECT set_config('app.job_name', '', false)`);
+    }
+  });
 });

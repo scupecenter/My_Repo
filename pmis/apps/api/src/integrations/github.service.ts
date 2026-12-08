@@ -185,11 +185,23 @@ export class GithubService {
     const fullName = (body.repository as Record<string, unknown> | undefined)?.full_name;
     if (typeof fullName !== 'string') return { ok: true, note: 'ignored: no repository' };
     const repoRows = await this.db.tx.$queryRaw<{ r: Json | null }[]>(Prisma.sql`SELECT github_repo_for_full_name(${fullName}::text) AS r`);
-    const repo = repoRows[0]?.r as { id: string; full_name: string; active: boolean; webhook_secret_enc: string } | null;
+    const repo = repoRows[0]?.r as { id: string; full_name: string; active: boolean } | null;
     if (!repo || !repo.active) return { ok: true, note: 'ignored' };
+    // The encrypted secret is read in its own signed context ('github_webhook_lookup', migration 9399) for this one read; the writers' context
+    // ('github_webhook') is opened only after the signature below is valid.
+    const lookupCtx = jobContext('github_webhook_lookup');
+    const enc = await this.db.client.$transaction(
+      async (tx) => {
+        await applyContext(tx, lookupCtx);
+        const rows = await tx.$queryRaw<{ s: string | null }[]>(Prisma.sql`SELECT github_repo_secret(${repo.id}::uuid) AS s`);
+        return rows[0]?.s ?? null;
+      },
+      { maxWait: 10_000, timeout: 30_000 },
+    );
+    if (!enc) return { ok: true, note: 'ignored' };
     let secret: Buffer;
     try {
-      secret = decryptSecret(this.encKey(), repo.full_name, repo.webhook_secret_enc);
+      secret = decryptSecret(this.encKey(), repo.full_name, enc);
     } catch {
       throw new ProblemException(500, 'internal_error', { detail: 'The stored webhook secret cannot be read.' });
     }
@@ -234,7 +246,7 @@ export class GithubService {
     }
   }
 
-  private async dispatch(event: string, delivery: string, repo: { id: string; full_name: string; active: boolean; webhook_secret_enc: string }, body: Record<string, unknown>, pr: Record<string, unknown> | undefined): Promise<Json> {
+  private async dispatch(event: string, delivery: string, repo: { id: string; full_name: string; active: boolean }, body: Record<string, unknown>, pr: Record<string, unknown> | undefined): Promise<Json> {
     let note = `ignored event ${event}`;
     if (event === 'ping') {
       note = 'ping';
