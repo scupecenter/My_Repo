@@ -161,3 +161,4 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON warehouse_item_suppliers, warehouse_r
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON gate_passed_events FROM pmis_app;  -- 8108 / 9156: stored gate-passed events are written only by gate_passed_scan (owner pmis_definer); reads stay row-scoped to the site's region (RLS)
 REVOKE ALL ON marketplace_releases, marketplace_requests FROM pmis_app;  -- 9401/9402: only through the marketplace doors
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON sub_tasks FROM pmis_app;  -- 6002: only through sub_task_save (owner pmis_definer); reads stay region-scoped
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON sub_tasks FROM pmis_app;  -- 6002: sub-tasks only through sub_tasks_json / sub_task_save (both SECURITY DEFINER, owner pmis_definer); direct reads and writes stay closed

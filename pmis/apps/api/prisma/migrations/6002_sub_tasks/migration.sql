@@ -186,6 +186,26 @@ BEGIN
   END IF;
 END $$;
 
+-- data_reset_core has two overloads; only the one with the table list carries the delete order (9120 pattern). A sub-task is
+-- MIXED and goes with its parent, so it deletes right after comments, before the register records and the tasks (children first).
+DO $$
+DECLARE r record; def text; found boolean := false;
+BEGIN
+  FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
+    def := pg_get_functiondef(r.oid);
+    IF position('''sub_tasks''' IN def) > 0 THEN
+      found := true;
+    ELSIF position('''comments'', ''levels_conversions'',' IN def) > 0 THEN
+      def := replace(def, '''comments'', ''levels_conversions'',',
+        '''comments'', ''sub_tasks'', ''levels_conversions'',');
+      EXECUTE def;
+      found := true;
+    END IF;
+  END LOOP;
+  IF NOT found THEN
+    RAISE EXCEPTION 'data_reset_core: the delete-order anchor was not found'; END IF;
+END $$;
+
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.sub_tasks TO pmis_definer;
 GRANT SELECT, DELETE ON public.sub_tasks TO pmis_reset_owner;
 GRANT SELECT ON public.task_instances, public.register_records, public.users, public.register_definitions TO pmis_definer;
