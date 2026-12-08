@@ -28,10 +28,15 @@ ALTER TABLE public.register_links ADD COLUMN IF NOT EXISTS reverse_label text CH
 
 -- register_links_of() now also returns the type and the reverse label (same signature, patched in place).
 CREATE OR REPLACE FUNCTION public.register_links_of(p_register text) RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT coalesce(jsonb_agg(jsonb_build_object('field', k.field_code, 'target_register', k.target_register, 'target_record_type', k.target_record_type,
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_actor() IS NULL AND coalesce(public.app_ctx() ->> 'via', '') <> 'job' THEN
+    RAISE EXCEPTION 'register_links_of: a signed-in actor or a signed job is required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN (SELECT coalesce(jsonb_agg(jsonb_build_object('field', k.field_code, 'target_register', k.target_register, 'target_record_type', k.target_record_type,
            'same_site', k.same_site, 'enforce', k.enforce, 'link_type', k.link_type, 'reverse_label', k.reverse_label) ORDER BY k.sort_order, k.field_code), '[]'::jsonb)
-  FROM public.register_links k WHERE k.register_key = p_register AND k.is_active
+  FROM public.register_links k WHERE k.register_key = p_register AND k.is_active);
+END
 $$;
 
 -- The save door for a link type: an admin of settings, reason, audit.
@@ -308,6 +313,9 @@ CREATE OR REPLACE FUNCTION public.record_critical_path(p_register text, p_site u
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE best jsonb; span int;
 BEGIN
+  IF public.app_actor() IS NULL THEN
+    RAISE EXCEPTION 'record_critical_path: a signed-in actor is required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   WITH RECURSIVE chains AS (
     SELECT d.predecessor_entity AS first_e, d.predecessor_entity AS last_e, d.predecessor_field AS first_f,
            (SELECT r.data ->> d.predecessor_field FROM public.register_records r WHERE r.entity_id = d.predecessor_entity AND r.is_current) AS first_d,
