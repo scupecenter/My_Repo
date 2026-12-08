@@ -3,7 +3,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { q } from './calc-helpers';
-import { startApp, superDb } from './helpers';
+import { beginAs, startApp, superDb } from './helpers';
 
 /** Migration 4032 (unification U-23): the metric catalogue describes the built metrics; every consumer is a real endpoint of the contract. */
 let app: NestExpressApplication;
@@ -17,11 +17,23 @@ afterAll(async () => {
   await app.close();
 });
 
+/** Door rule: the reader proves a signed job inside the database, so this test signs one (beginAs) in a transaction that is rolled back. */
+const asJob = async <T>(run: () => Promise<T>): Promise<T> => {
+  await db.query('BEGIN');
+  try {
+    await beginAs(db, null, { jobName: 'door_test' });
+    return await run();
+  } finally {
+    await db.query('ROLLBACK');
+  }
+};
+
+
 type Metric = { code: string; family: string; question: string; label_en: string; label_ar: string; unit: string; definition: string; scope: string; permission: string[]; period: string[]; consumers: string[] };
 
 describe('metric_catalogue', () => {
   it('lists each metric once with its question, definition, scope and consumers', async () => {
-    const rows = await q<{ c: Metric[] }>(db, 'SELECT metric_catalogue() AS c');
+    const rows = await asJob(() => q<{ c: Metric[] }>(db, 'SELECT metric_catalogue() AS c'));
     const c = rows[0]!.c;
     expect(c.length).toBeGreaterThanOrEqual(7);
     expect(new Set(c.map((m) => m.code)).size).toBe(c.length);
@@ -35,7 +47,7 @@ describe('metric_catalogue', () => {
 
   it('only names endpoints that exist in the contract', async () => {
     const yaml = readFileSync(new URL('../../../contracts/openapi.yaml', import.meta.url), 'utf8');
-    const rows = await q<{ c: Metric[] }>(db, 'SELECT metric_catalogue() AS c');
+    const rows = await asJob(() => q<{ c: Metric[] }>(db, 'SELECT metric_catalogue() AS c'));
     for (const m of rows[0]!.c) for (const p of m.consumers) expect(yaml.includes(`\n  ${p}:\n`), `${m.code} ${p}`).toBe(true);
   });
 
