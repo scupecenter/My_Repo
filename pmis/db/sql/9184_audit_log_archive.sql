@@ -11,7 +11,7 @@
 --   3. The append-only guard allows ONE delete path: pmis_definer, inside log_archive_audit_log(), for a row that is already in the archive.
 --   4. Setting logs.audit_retention {months}: default 12, from 12 to 120. Shortening needs a recent step-up (same as the other retention settings).
 --   5. log_retention_json() also returns audit_log_months. audit_log_years stays 10: the Audit Log (live plus archive) is still kept 10 years.
--- Additive. The one function body replaced is audit_log_block_mutation (guard), and log_retention_json (one more key).
+-- Additive. The one function body replaced is log_retention_json (one more key). The old guard function audit_log_block_mutation is kept (the truncate trigger still uses it); the delete/update triggers on audit_log and audit_field_changes now call the new audit_archive_guard.
 
 -- 1. Archive tables
 CREATE TABLE IF NOT EXISTS audit_log_archive (LIKE audit_log INCLUDING DEFAULTS, archived_at timestamptz NOT NULL DEFAULT clock_timestamp());
@@ -106,6 +106,7 @@ CREATE OR REPLACE FUNCTION log_archive_audit_log_before(cutoff timestamptz) RETU
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE done bigint; head bigint; upto bigint; n bigint := 0;
 BEGIN
+  -- grant-gate: reviewed internal function. EXECUTE is granted to pmis_definer only (not pmis_app); it takes no caller input beyond a cut-off, only copies rows to the archive before deleting them, and the guard trigger refuses any delete of a row that is not archived.
   PERFORM pg_advisory_xact_lock(hashtext('pmis.log_chain.audit'));
   SELECT purged_through, seq INTO done, head FROM public.log_chain_heads WHERE log = 'audit' FOR UPDATE;
   SELECT coalesce(min(c.seq) - 1, head) INTO upto FROM public.audit_log_chain c JOIN public.audit_log a ON a.id = c.audit_id
@@ -129,6 +130,7 @@ END $$;
 -- The scheduled entry: the window is the setting (never below 12 months). Granted to the application; the helper above only to pmis_definer.
 CREATE OR REPLACE FUNCTION log_archive_audit_log() RETURNS bigint
 LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  -- grant-gate: reviewed internal function. The cut-off is fixed to the setting (never below 12 months), the caller passes nothing, and it only moves rows older than the window to the archive (copy first, nothing deleted without a copy). Granted to pmis_app so the daily job can run it.
   SELECT public.log_archive_audit_log_before(now() - make_interval(months => public.log_audit_retention_months()))
 $$;
 
