@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: Sham PMIS API
-  version: 0.15.8855
+  version: 0.15.8857
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.8857 (2026-12-07): the UI design list and the delay-party list (migration 8857, mirror `db/sql/8857_sham_brand_delay_party.sql`). Non-additive. `UiBrand` is `current`, `sham`, `executive`, `field`, `obsidian`, `sahara` (users.ui_brand, `ui.identity` default_brand, `PATCH /me/profile`) and `DelayParty` is `gecol`, `hlc`, `client`, `contractor`, `external`, `sham` (`POST /tasks/{task_id}/delay-periods`). The design changes the sidebar, the accent, the page background, lines and type size only, never the status colours. A delay period is attributed to its party; the value is checked by `delay_period_propose`.
     - 0.15.8620 (2026-12-07, BRN-16): Report Center PDF export (no migration; migration 8621 ships the deliveries). `GET /reports/{key}/pdf` renders a run as PDF via the bundled Chromium (tools/install/install-chromium.sh). No grant, role or permission change.
     - 0.15.8618 (2026-12-07, BRN-16): Report Center library and runs (no migration; the register reads stay on the existing tables). `GET /reports/library` lists the reports a caller may run; `POST /reports/{key}/run` executes one. Needs `view` on the module `reports`. No grant, role or permission change.
     - 0.15.8619 (2026-12-07, BRN-16): company contacts for scheduled report emails (migration 8619, mirror `db/sql/8619_report_company_contacts.sql`). `GET|PUT /settings/reports/company-contacts` keeps the recipient list per report. No grant, role or permission change.
@@ -6168,7 +6169,7 @@ paths:
           schema: { type: string, format: uuid }
       responses:
         '200':
-          description: The zip, `GSDN_Documents_<date>.zip`. Only the person who started it (or a System Admin) can download it.
+          description: The zip, `PMIS_Documents_<date>.zip`. Only the person who started it (or a System Admin) can download it.
           headers:
             Content-Disposition: { schema: { type: string } }
             Cache-Control: { schema: { type: string, const: no-store } }
@@ -8360,7 +8361,7 @@ paths:
           schema: { type: string, format: uuid }
       responses:
         '200':
-          description: The workbook, `GSDN_Site_Master_<date>.xlsx` for a full export, otherwise `GSDN_<part>_<date>.xlsx`. Streamed by the API, as `/files/{file_id}/download`.
+          description: The workbook, `PMIS_Site_Master_<date>.xlsx` for a full export, otherwise `PMIS_<part>_<date>.xlsx`. Streamed by the API, as `/files/{file_id}/download`.
           headers:
             Content-Disposition: { schema: { type: string }, description: 'attachment; filename="..."' }
             Cache-Control: { schema: { type: string, const: no-store } }
@@ -25182,7 +25183,7 @@ paths:
       - {name: format, in: query, schema: {type: string, enum: [xlsx, csv], default: xlsx}, description: '0.11.0 (Q127). Another value is 422.'}
       responses:
         '200':
-          description: The file `GSDN_Dashboard_<ref_date>.xlsx` (or `.csv`).
+          description: The file `PMIS_Dashboard_<ref_date>.xlsx` (or `.csv`).
           headers:
             Content-Disposition: {schema: {type: string}}
           content:
@@ -36387,7 +36388,7 @@ components:
               - $ref: '#/components/schemas/NavSubHeading'
     UiBrand:
       type: string
-      enum: [current, aljeel, executive, field, obsidian, sahara]
+      enum: [current, sham, executive, field, obsidian, sahara]
       description: '0.15.81 (0164): `obsidian` (near-black sidebar, gold accent) and `sahara` (sand page, emerald accent) added; visual only. 0.15.41. A UI design: `current` is the look of the system before 0.15.41 (the default); `sham` the company brand; `executive` a light sidebar; `field` high contrast with larger type for site teams. A design changes the sidebar, the accent, the page background, lines and type size only, never the status colours.'
     UiPrefs:
       type: object
@@ -42021,7 +42022,7 @@ components:
         items: {type: array, items: {$ref: '#/components/schemas/ManualItem'}}
     DelayParty:
       type: string
-      enum: [gecol, hlc, client, contractor, external, aljeel]
+      enum: [gecol, hlc, client, contractor, external, sham]
       description: '0.11.0 (Q122): GECOL, HLC, the client, the contractor, another external party, or Sham. AAT SE is never a party.'
     DelayPeriod:
       type: object
