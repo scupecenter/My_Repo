@@ -67,6 +67,22 @@ not `ok`. Mail, jobs, integrity and the PDF engine are shown, not required. The 
 
     sudo bash pmis/tools/install/install-db-backup.sh
 
+## Migration checksums
+
+When the installer applies a migration it records the SHA-256 of that migration's SQL next to the name record
+(`pmis_admin.sham_migration_checksums`, beside `pmis_admin.migrations`; the application role cannot read either).
+On every later run each recorded migration is re-hashed and compared with the shipped file, before anything new is
+applied: a match passes quietly, a difference stops the install with both hashes and changes nothing, and a recorded
+migration without a stored checksum gets one once, on the first run, with a log line (trust on first use). A migration
+whose file is no longer shipped cannot be re-hashed and is skipped.
+
+    sudo bash pmis/tools/install/verify-migration-checksums.sh   # verify-only: reports, writes nothing (exit 1 on a difference)
+
+`test-migration-checksums.sh` covers the backfill, the match, the stop on a changed file, the skip of an unshipped
+migration and the verify-only mode against a fixture; nothing is installed or applied:
+
+    bash pmis/tools/install/test-migration-checksums.sh
+
 ## Tests
 
 `test-le-existing.sh` runs the option 4 helpers against a fake `/etc/letsencrypt` tree made in a temporary directory:
