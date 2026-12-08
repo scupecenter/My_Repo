@@ -22,3 +22,9 @@ Status (checked against main 2026-12-04): appears built, 5 of 5 identifiers and 
 ## Rollout
 
 Additive migration; no new table; no grant, role or permission change; the data reset plan is untouched (no new config).
+
+## Built (follow-up, 0.15.1492): the unified filter tree on export views
+
+- `POST /exports/master`: the view body takes the optional `filter` (the F3 filter tree of 0.15.31, as an object). The export hands it to the list endpoint of the source as its `filter` parameter, compiled there by the one evaluator (`apps/api/src/views/filter-compiler.ts` + `filter-catalog.service.ts`) beside the quick parameters of `filters`; the list's row security, regions and field rules apply, and a bad tree answers the list's 422. The Export Info sheet names the tree.
+- The `view` of an export schedule (`PUT /exports/schedules`) takes the same optional `filter`; it is checked when the schedule starts, through the same start body.
+- No migration, no new table, no new filter language, no grant, role or permission change.
