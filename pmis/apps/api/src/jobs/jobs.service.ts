@@ -41,7 +41,7 @@ export interface DailyJobResult {
   templateNotices?: number;
   /** ML-04 (migration 5070): poor-access weather notices (in-app only) written by this run */
   weatherAlerts?: number;
-  /** ML-05 (migration 5071): data-quality alert notices (in-app only) written by this run */
+  /** ML-05 (migration 9354): data-quality alert notices (in-app only) written by this run */
   dataQualityAlerts?: number;
 }
 
@@ -407,7 +407,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     return n;
   }
 
-  /** ML-05 (migration 5071): the Data quality report is read — one in-app alert per enabled check with findings, to the System Admins. A failure is logged and leaves the other steps alone. */
+  /** ML-05 (migration 9354): the Data quality report is read — one in-app alert per enabled check with findings, to the System Admins. A failure is logged and leaves the other steps alone. */
   private async dataQualityAlerts(): Promise<number> {
     if (!(await this.jobEnabled('data_quality_alert'))) return 0;
     const n = await this.runs.run('data_quality_alert', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT data_quality_daily_check() AS n`)[0]?.n ?? 0));

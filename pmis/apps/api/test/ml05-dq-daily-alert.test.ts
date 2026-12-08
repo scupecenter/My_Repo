@@ -2,7 +2,7 @@ import { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 /**
- * Migration 5071 (ML-05): the Data quality report is now read by something. data_quality_daily_check() runs the enabled checks
+ * Migration 9354 (ML-05): the Data quality report is now read by something. data_quality_daily_check() runs the enabled checks
  * (the same SQL the report uses, system-wide) and sends one in-app alert per check with findings to the System Admins, with a count
  * and a link to the report — one per check per day. Findings are not security events, so they never go through sec_alert_raise.
  *
@@ -17,7 +17,7 @@ afterAll(async () => {
   await db.end();
 });
 
-describe('data quality daily alert (5071)', () => {
+describe('data quality daily alert (9354)', () => {
   it('alerts once per check with findings, then nothing more that day, and nothing while off', async () => {
     await db.query('BEGIN');
     try {

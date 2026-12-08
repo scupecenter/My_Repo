@@ -1,7 +1,7 @@
--- 5071_ml05_dq_daily_alert (ML-05): the Data quality report is now read by something. The engine, settings and page are built
+-- 9354_ml05_dq_daily_alert (ML-05): the Data quality report is now read by something. The engine, settings and page are built
 -- (0476, data-quality.service.ts, DataQuality.tsx), but no job, alert rule or notification ever read it. The daily job now runs the enabled
 -- checks and sends one in-app alert per check with a count and a link to the report.
--- Mirror: db/sql/5071_ml05_dq_daily_alert.sql (kept identical to prisma/migrations/5071_ml05_dq_daily_alert/migration.sql).
+-- Mirror: db/sql/9354_ml05_dq_daily_alert.sql (kept identical to prisma/migrations/9354_ml05_dq_daily_alert/migration.sql).
 --
 -- data_quality_daily_check(): reads data_quality_cfg() (the lenient reader, no actor needed — data_quality_state() requires a signed-in actor
 -- and data_quality_orphans() requires an admin, so neither is callable from a job). Each enabled check is counted with the same SQL the report
