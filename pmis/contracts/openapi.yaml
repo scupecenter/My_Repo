@@ -5310,6 +5310,7 @@ paths:
                 file: { type: string, contentMediaType: application/octet-stream }
                 replaces_file_group_id: { type: string, format: uuid, description: 'Set to upload a new version of an existing file.' }
                 stamp: { type: string, description: 'MB-02: JSON of the photo stamp, for photo slots (see the snag photo upload).' }
+                in_app_camera: { type: boolean, description: 'MB-04: set by the in-app camera; with the stamp it is the camera signature.' }
       responses:
         '201':
           description: Stored.
@@ -37710,6 +37711,7 @@ components:
       properties:
         new_version_inherit: { type: boolean, description: 'Q229: a new version of an approved register record keeps the approval of its unchanged document slots (default false: every approved slot goes back to L2).' }
         exif_tolerance_hours: { type: integer, minimum: 0, maximum: 168, description: 'Q232: tolerance of the EXIF date of a fix photo (default 24).' }
+        web_upload_allowed: { type: boolean, description: 'MB-04: true (default) lets proof photos be uploaded from the web; false (after go-live) refuses a snag fix photo or a camera-only photo slot file without the camera signature (in_app_camera and stamp), 422 file_rejected with reason camera_signature_required.' }
         geofence_radius_m: { type: integer, minimum: 50, maximum: 5000, description: 'MB-03: a snag photo taken farther than this from the registered site point is flagged outside the geofence (default 300 m). Accepted either way.' }
         exif_time_zone: { type: string, readOnly: true, description: 'The time zone the EXIF wall clock is read in.' }
         scan:

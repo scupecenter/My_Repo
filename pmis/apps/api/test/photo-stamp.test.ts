@@ -102,3 +102,31 @@ describe('MB-02 snag photo upload', () => {
     expect(none.body.stamp).toBeNull();
   });
 });
+
+describe('MB-04 camera signature', () => {
+  it('web upload is allowed by default; once switched off a fix photo needs the in-app flag and the stamp', async () => {
+    const r = await e.api.call('post', `/sites/${siteId}/snags`, { snag_type_id: typeId, scope: 'CW', title: 'Signature test', severity: 'minor' });
+    const id = r.body.id as string;
+    const src = await plainJpeg();
+    const send = (fields: Record<string, string>) => {
+      let q = e.api.call('post', `/snags/${id}/photos`);
+      for (const [k, v] of Object.entries(fields)) q = q.field(k, v);
+      return q.attach('file', src, { filename: 'a.jpg', contentType: 'image/jpeg' });
+    };
+    expect((await send({})).status).toBe(201);
+    const cur = await admin.call('get', '/settings/documents-qc');
+    expect(cur.body.web_upload_allowed).toBe(true);
+    const put = await admin.call('put', '/settings/documents-qc', { reason: 'app is live', web_upload_allowed: false }).set('If-Match', `"${cur.body.version}"`);
+    expect(put.status, JSON.stringify(put.body)).toBe(200);
+    expect(put.body.web_upload_allowed).toBe(false);
+    const web = await send({});
+    expect(web.status).toBe(422);
+    expect(JSON.stringify(web.body)).toContain('camera_signature_required');
+    expect((await send({ in_app_camera: 'true' })).status).toBe(422);
+    expect((await send({ stamp: JSON.stringify(STAMP) })).status).toBe(422);
+    expect((await send({ in_app_camera: 'true', stamp: JSON.stringify(STAMP) })).status).toBe(201);
+    const back = await admin.call('put', '/settings/documents-qc', { reason: 'back to web', web_upload_allowed: true }).set('If-Match', `"${put.body.version}"`);
+    expect(back.status).toBe(200);
+    expect((await send({})).status).toBe(201);
+  });
+});

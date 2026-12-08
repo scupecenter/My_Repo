@@ -86,7 +86,7 @@ const SEVERITIES_SEED: SnagSeverity[] = [
 ];
 let severities = { items: SEVERITIES_SEED.map((x) => ({ ...x })), version: 1 };
 const SETTINGS_SEED: DocumentsQcSettings = {
-  new_version_inherit: false, exif_tolerance_hours: 24, geofence_radius_m: 300, exif_time_zone: 'Africa/Tripoli',
+  new_version_inherit: false, exif_tolerance_hours: 24, geofence_radius_m: 300, web_upload_allowed: true, exif_time_zone: 'Africa/Tripoli',
   scan: { mode: 'clamd', on_failure: 'fail_closed', uploads: true, generated_exports: false, zip_leaves_out_unscanned: true }, version: 1, updated_at: null,
 };
 let qcSettings: DocumentsQcSettings = { ...SETTINGS_SEED };
@@ -417,13 +417,13 @@ export const qcHandlers = [
     if (m === 'missing') return problem(428, 'precondition_required', 'If-Match is required');
     if (m !== qcSettings.version) return problem(412, 'precondition_failed', 'The settings changed');
     const b = (await request.json().catch(() => ({}))) as Record<string, unknown>;
-    const unknown = Object.keys(b).filter((k) => !['reason', 'new_version_inherit', 'exif_tolerance_hours', 'geofence_radius_m'].includes(k));
+    const unknown = Object.keys(b).filter((k) => !['reason', 'new_version_inherit', 'exif_tolerance_hours', 'geofence_radius_m', 'web_upload_allowed'].includes(k));
     if (unknown.length) return fields(...unknown.map((k) => ({ path: `/${k}`, code: 'unknown_key' })));
     const h = b.exif_tolerance_hours;
     if (h !== undefined && (typeof h !== 'number' || !Number.isInteger(h) || h < 0 || h > 168)) return fields({ path: '/exif_tolerance_hours', code: 'out_of_range' });
     const gr = b.geofence_radius_m;
     if (gr !== undefined && (typeof gr !== 'number' || !Number.isInteger(gr) || gr < 50 || gr > 5000)) return fields({ path: '/geofence_radius_m', code: 'out_of_range' });
-    qcSettings = { ...qcSettings, ...(typeof gr === 'number' ? { geofence_radius_m: gr } : {}), ...(typeof b.new_version_inherit === 'boolean' ? { new_version_inherit: b.new_version_inherit } : {}), ...(typeof h === 'number' ? { exif_tolerance_hours: h } : {}),
+    qcSettings = { ...qcSettings, ...(typeof gr === 'number' ? { geofence_radius_m: gr } : {}), ...(typeof b.web_upload_allowed === 'boolean' ? { web_upload_allowed: b.web_upload_allowed } : {}), ...(typeof b.new_version_inherit === 'boolean' ? { new_version_inherit: b.new_version_inherit } : {}), ...(typeof h === 'number' ? { exif_tolerance_hours: h } : {}),
       version: qcSettings.version + 1, updated_at: new Date().toISOString() };
     return HttpResponse.json(qcSettings, { headers: { ETag: `"${qcSettings.version}"` } });
   }),

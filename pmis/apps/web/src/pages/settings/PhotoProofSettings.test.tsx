@@ -34,4 +34,27 @@ describe('Settings > Photo proof', () => {
     await waitFor(() => expect(put).not.toBeNull());
     expect(put).toMatchObject({ version: '"4"', body: { geofence_radius_m: 500, reason: 'wider site' } });
   });
+
+  it('shows the web upload switch on by default and saves it off with a reason (MB-04)', async () => {
+    await signIn('pm');
+    let put: Record<string, unknown> | null = null;
+    server.use(
+      http.get(`${API_BASE}/settings/documents-qc`, () => HttpResponse.json({ new_version_inherit: false, exif_tolerance_hours: 24, geofence_radius_m: 300, web_upload_allowed: true, version: 4 }, { headers: { ETag: '"4"' } })),
+      http.put(`${API_BASE}/settings/documents-qc`, async ({ request }) => {
+        put = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ new_version_inherit: false, exif_tolerance_hours: 24, geofence_radius_m: 300, web_upload_allowed: false, version: 5 }, { headers: { ETag: '"5"' } });
+      }),
+    );
+    const u = userEvent.setup();
+    renderApp(<PhotoProofSettingsCard />);
+    const box = await screen.findByTestId('pp-web');
+    expect(box).toBeChecked();
+    expect(screen.getByTestId('pp-save')).toBeDisabled();
+    await u.click(box);
+    await u.click(screen.getByTestId('pp-save'));
+    await u.type(await screen.findByTestId('pp-dialog-reason'), 'app is live');
+    await u.click(screen.getByTestId('pp-dialog-submit'));
+    await waitFor(() => expect(put).not.toBeNull());
+    expect(put).toMatchObject({ web_upload_allowed: false, reason: 'app is live' });
+  });
 });

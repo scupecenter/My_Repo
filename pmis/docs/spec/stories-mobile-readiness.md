@@ -29,6 +29,7 @@ Source: owner-answers-2026-11-04.md, "Mobile app". These stories set API and dat
   **Then** it is refused.
   **And** before the mobile app is live, the web upload is allowed. The switch is an admin setting.
   - ASSUMPTION: this admin setting and the web upload until go-live.
+- **Built (migration 7222):** the admin setting `qc.web_upload_allowed` (`web_upload_allowed` in `/settings/documents-qc`, default true = web upload allowed until go-live; Settings > Documents > Media > Photo proof; a change needs a reason and is audited). When it is false, a snag fix photo and a file of a camera-only photo slot (`photo_rules.camera_only`) are refused with 422 `file_rejected`, reason `camera_signature_required`, unless the upload carries the camera signature: the `in_app_camera` flag together with a valid `stamp` (MB-02). Limit: the signature is made by the client, so it keeps the web form out and does not stop someone who scripts the request.
 
 ## MB-05 Offline capture
 - **Given** a photo captured offline
@@ -39,3 +40,4 @@ Source: owner-answers-2026-11-04.md, "Mobile app". These stories set API and dat
 
 ## MB-06 Deferred features
 - HSE incidents and clock-in are deferred to the mobile app. No v1 screens are built for them (owner-answers-2026-11-04.md).
+- **MB-04 audit note:** the server always writes the site fields and the engineer from the database (the client's values are dropped), and stores `received_at` (server time) beside the client's `captured_at`, so a late upload shows both. `qc.web_upload_allowed` is read through `calc_setting` with a default of true and saved only by `admin_save_documents_qc`; like `qc.geofence_radius_m` it is not a guarded settings key and needs no seed.
