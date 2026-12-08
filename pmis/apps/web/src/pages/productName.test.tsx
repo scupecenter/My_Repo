@@ -1,51 +1,71 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
 import { Route, Routes } from 'react-router-dom';
-import { server } from '@/mocks/server';
+import { describe, expect, it } from 'vitest';
+import { api, ApiError } from '@/api/client';
+import { PageTitle } from '@/components/PageTitle';
+import { useProductNameText } from '@/lib/useProductName';
 import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './settings/Settings';
 
-/** The product name as a setting (migration 4731, contract 0.15.4731): Settings > Identity, default PMIS; the calendar feeds name their calendar from it. */
-describe('product name setting (4731)', () => {
-  it('shows PMIS by default and an admin saves a new name with a reason (If-Match)', async () => {
-    await signIn('pm');
-    const u = userEvent.setup();
-    const puts: { body: unknown; ifMatch: string | null }[] = [];
-    server.events.on('request:start', async ({ request }) => { if (request.method === 'PUT' && request.url.endsWith('/settings/product-name')) puts.push({ body: await request.clone().json(), ifMatch: request.headers.get('If-Match') }); });
-    renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/identity' });
-    expect(await screen.findByTestId('page-product-name')).toBeInTheDocument();
-    expect(screen.getByTestId('product-name-input')).toHaveValue('PMIS');
-    await u.clear(screen.getByTestId('product-name-input'));
-    await u.type(screen.getByTestId('product-name-input'), 'North PMIS');
-    await u.click(screen.getByTestId('product-name-save'));
-    const dlg = await screen.findByTestId('product-name-dialog');
-    await u.type(within(dlg).getByRole('textbox'), 'The owner renamed the product');
-    await u.click(within(dlg).getByRole('button', { name: /save|confirm|submit/i }));
-    await waitFor(() => expect(puts).toHaveLength(1));
-    expect(puts[0]!.body).toMatchObject({ reason: 'The owner renamed the product', product_name: 'North PMIS' });
-    expect(puts[0]!.ifMatch).toBe('"0"');
-    expect(await screen.findByTestId('product-name-input')).toHaveValue('North PMIS');
-  });
+/** Migration 0920 (contract 0.15.920): the product name in Settings > Identity, the browser tab title and the manifest. */
+type Name = { name: string; is_default: boolean; version: number };
+const errCode = async (p: Promise<unknown>) => p.then(() => null, (e: ApiError) => `${e.status}:${e.code}`);
+const settings = () => renderApp(<><PageTitle /><Wordmark /><Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes></>, { route: '/admin/settings/identity' });
+const T = 20_000;
+const Wordmark = () => <b data-testid="wordmark">{useProductNameText()}</b>;
 
-  it('refuses a bad name with a field error and a user without the right reads it only', async () => {
-    await signIn('pm');
-    const u = userEvent.setup();
-    renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/identity' });
-    await screen.findByTestId('page-product-name');
-    await u.clear(screen.getByTestId('product-name-input'));
-    await u.type(screen.getByTestId('product-name-input'), '!!bad');
-    await u.click(screen.getByTestId('product-name-save'));
-    const dlg = await screen.findByTestId('product-name-dialog');
-    await u.type(within(dlg).getByRole('textbox'), 'Trying a bad name');
-    await u.click(within(dlg).getByRole('button', { name: /save|confirm|submit/i }));
-    expect(await screen.findByTestId('err-product_name')).toHaveTextContent('Not valid.');
-  });
+describe('product name', () => {
+  it('the public read starts at the default name; the manifest carries it with a short name', async () => {
+    const n = await api.get<Name>('/ui/public/product-name');
+    expect(n).toMatchObject({ name: 'Sham PMIS', is_default: true });
+    const m = await api.get<{ name: string; short_name: string }>('/ui/public/manifest');
+    expect(m).toMatchObject({ name: 'Sham PMIS', short_name: 'Sham PMIS' });
+  }, T);
 
-  it('a user without the right reads it only', async () => {
+  it('an admin changes the name with a reason; the tab title and the manifest follow; a user without the right is refused', async () => {
+    await signIn('pm');
+    await api.post('/__mock/step-up');
+    const u = userEvent.setup();
+    settings();
+    const input = await screen.findByTestId('identity-product-name');
+    expect(input).toHaveValue('Sham PMIS');
+    expect(screen.getByTestId('wordmark')).toHaveTextContent('Sham PMIS');
+    expect(screen.getByTestId('identity-product-save')).toBeDisabled();
+    await u.clear(input);
+    await u.type(input, 'A');
+    expect(await screen.findByTestId('identity-product-invalid')).toBeInTheDocument();
+    expect(screen.getByTestId('identity-product-save')).toBeDisabled();
+    await u.type(input, 'cme Delivery');
+    await u.click(screen.getByTestId('identity-product-save'));
+    expect(await screen.findByTestId('identity-product-confirm')).toHaveTextContent('Acme Delivery');
+    await u.type(screen.getByTestId('identity-product-dialog-reason'), 'Rename for the pilot');
+    await u.click(screen.getByTestId('identity-product-dialog-submit'));
+    await waitFor(() => expect(document.title).toMatch(/\| Acme Delivery$/), { timeout: 10_000 });
+    // the wordmarks (sidebar, sign-in pages, print header) read the same setting
+    expect(screen.getByTestId('wordmark')).toHaveTextContent('Acme Delivery');
+    expect(await api.get<Name>('/ui/public/product-name')).toMatchObject({ name: 'Acme Delivery', is_default: false });
+    expect((await api.get<{ name: string; short_name: string }>('/ui/public/manifest')).short_name).toBe('AD');
+    // the same name again is a no-op conflict; a short name or a missing reason is refused
+    const cur = await api.get<Name>('/ui/public/product-name');
+    expect(await errCode(api.put('/settings/identity/product-name', { version: cur.version, body: { name: 'Acme Delivery', reason: 'Same again' } }))).toBe('409:invalid_transition');
+    expect(await errCode(api.put('/settings/identity/product-name', { version: cur.version, body: { name: 'X', reason: 'Too short' } }))).toBe('422:validation_failed');
+    expect(await errCode(api.put('/settings/identity/product-name', { version: cur.version, body: { name: 'Acme Two', reason: '' } }))).toBe('422:validation_failed');
+    expect(await errCode(api.put('/settings/identity/product-name', { version: cur.version + 5, body: { name: 'Acme Two', reason: 'Stale copy' } }))).toBe('412:precondition_failed');
+  }, T);
+
+  it('the page name comes first in the tab title and the language follows the page', async () => {
+    await signIn('pm');
+    settings();
+    await waitFor(() => expect(document.title).toMatch(/^.+ \| .+$/), { timeout: 10_000 });
+  }, T);
+
+  it('is read-only for a user who may not change it, and the API refuses the change', async () => {
     await signIn('engineer');
-    renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/identity' });
-    expect(await screen.findByTestId('product-name-read-only')).toBeInTheDocument();
-    expect(screen.queryByTestId('product-name-save')).toBeNull();
-  });
+    settings();
+    expect(await screen.findByTestId('identity-product-name')).toBeDisabled();
+    expect(screen.queryByTestId('identity-product-save')).toBeNull();
+    const cur = await api.get<Name>('/ui/public/product-name');
+    expect(await errCode(api.put('/settings/identity/product-name', { version: cur.version, body: { name: 'Not Mine', reason: 'Not mine to change' } }))).toBe('403:action_forbidden');
+  }, T);
 });

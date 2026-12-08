@@ -107,7 +107,7 @@ async function fixture(): Promise<Fixture> {
 }
 
 describe('legacy Master import: identification, preview and the comparison report (Q1, Q211)', () => {
-  it('identifies the file by its sheets and headers, compares every cell with PMIS, writes nothing, keeps the original and logs the use', async () => {
+  it('identifies the file by its sheets and headers, compares every cell with Sham PMIS, writes nothing, keeps the original and logs the use', async () => {
     const admin = await plainAdmin(app, db);
     const f = await fixture();
     const buf = await masterFile([
@@ -204,7 +204,7 @@ describe('legacy Master import: identification, preview and the comparison repor
     expect(done).toMatchObject({ status: 'done' });
     const dl = await getBinary(admin.api, `/exports/master/${start.body.id}/download`);
     expect(dl.status).toBe(200);
-    expect(dl.headers['content-disposition']).toMatch(/GSDN_Site_Master_\d{8}\.xlsx/);
+    expect(dl.headers['content-disposition']).toMatch(/PMIS_Site_Master_\d{8}\.xlsx/);
     const res = await uploadMaster(admin.api, dl.buffer);
     expect(res.status).toBe(201);
     expect(res.body.structure).toMatchObject({ identified: true, columns_found: 187, missing: [], moved: [] });
@@ -273,7 +273,7 @@ describe('legacy Master import: refusals', () => {
     const deleg = await actor(app, db, { grants: [...G('templates', 'view', 'administer')], regions: null, modules: null });
     expect((await deleg.api.call('get', '/master-import/runs')).status).toBe(200);
 
-    const macro = await uploadMaster(admin.api, good, 'GSDN_Site_Master.xlsm');
+    const macro = await uploadMaster(admin.api, good, 'PMIS_Site_Master.xlsm');
     expect(macro.status).toBe(422);
     expect(macro.body).toMatchObject({ code: 'template_rejected', reason: 'macros_not_allowed' });
     const none = await uploadMaster(admin.api, await masterFile([], { noMaster: true }));

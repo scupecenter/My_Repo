@@ -126,6 +126,6 @@ export class WeeklyPackService {
       `<h2>Delay attribution</h2>${table(['party', 'late tasks', 'late working days', 'share %'], delay.map((i) => [i.party as string, i.late_tasks as number, i.late_working_days as number, (i.share_pct ?? null) as number | null]))}`,
       ...tables.map((x) => `<h2>${escapeHtml(x.name)}</h2>${x.note ? `<p class="n">${escapeHtml(x.note)}</p>` : ''}${x.rows.length ? table(x.head, x.rows) : ''}`),
     ];
-    return `<style>body{font-family:sans-serif;font-size:10pt}h1{font-size:15pt}h2{font-size:12pt;margin:14px 0 4px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:2px 5px;text-align:start}th{background:#eee}.n{margin:2px 0 4px;color:#555}</style><h1>PMIS, executive weekly pack, ${escapeHtml(p.asOf)}</h1>${sections.join('')}`;
+    return `<style>body{font-family:sans-serif;font-size:10pt}h1{font-size:15pt}h2{font-size:12pt;margin:14px 0 4px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:2px 5px;text-align:start}th{background:#eee}.n{margin:2px 0 4px;color:#555}</style><h1>Sham PMIS, executive weekly pack, ${escapeHtml(p.asOf)}</h1>${sections.join('')}`;
   }
 }

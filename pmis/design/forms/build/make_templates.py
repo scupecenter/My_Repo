@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds templates/GSDN_CW_*.tpl.html from the owner's approved forms in source/.
+"""Builds templates/PMIS_CW_*.tpl.html from the owner's approved forms in source/.
 Head (CSS, fonts, logo) is copied verbatim; the body inputs are replaced in document order
 by placeholders; item tables become repeating blocks. Re-run after any change to a source form.
 Usage: python3 -I build/make_templates.py   (from pmis/design/forms)"""
@@ -95,7 +95,7 @@ REG_PAC = ['Tripoli', 'Middle', 'Zawia', 'WM', 'Sebha', 'Benghazi', 'GM']      #
 region_cbs = [CB('site.region_is.' + c) for c in REG]
 
 def split_src(name):
-    s = (SRC / ('GSDN_CW_%s.html' % name)).read_text(encoding='utf-8')
+    s = (SRC / ('PMIS_CW_%s.html' % name)).read_text(encoding='utf-8')
     head, body = s.split('</head>', 1)
     body = body.split('<body>', 1)[1].rsplit('</body>', 1)[0]
     return head, body
@@ -103,7 +103,7 @@ def split_src(name):
 def write(name, head, body):
     html = head + OVERRIDES.replace('%%LABEL%%', LABELS[name]) + '</head>\n<body>\n' + body.strip() + '\n</body>\n</html>\n'
     html = html.replace('<title>', '<title>', 1)
-    (OUT / ('GSDN_CW_%s.tpl.html' % name)).write_text(html, encoding='utf-8')
+    (OUT / ('PMIS_CW_%s.tpl.html' % name)).write_text(html, encoding='utf-8')
     print(name, len(html))
 
 def cut(s, a, b=None):
