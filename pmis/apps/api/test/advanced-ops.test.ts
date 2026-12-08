@@ -77,6 +77,11 @@ describe('advanced operations GAP2-06..09', () => {
       });
       expect(assessed.status).toBe(200);
       expect(Number(assessed.body.deductions[0].amount)).toBe(25);
+      // 9420: client measured values are limited to the metrics of the party's active rules, 0..1000000
+      const assessBody = { party_id: partyId, period_start: '2026-11-01', period_end: '2026-11-30' };
+      expect((await api.call('post', '/vendor-sla/assess', { ...assessBody, measured: { response_hours: 9, not_a_rule_metric: 1 } })).status).toBeGreaterThanOrEqual(400);
+      expect((await api.call('post', '/vendor-sla/assess', { ...assessBody, measured: { response_hours: 1e9 } })).status).toBeGreaterThanOrEqual(400);
+      expect((await api.call('post', '/vendor-sla/assess', { ...assessBody, measured: { response_hours: -1 } })).status).toBeGreaterThanOrEqual(400);
       const card = await api.call('post', '/vendor-sla/scorecards/generate', {
         party_id: partyId, period_start: '2026-11-01', period_end: '2026-11-30',
       });
@@ -111,6 +116,14 @@ describe('advanced operations GAP2-06..09', () => {
       });
       expect(closed.status).toBe(200);
       expect(closed.body.status).toBe('closed');
+      // 9344: a closed investigation is frozen, the save door refuses it and the row cannot be changed by any writer
+      const reopen = await api.call('post', '/incident-investigations', {
+        incident_entity_id: rec.rows[0].entity_id, method: 'fishbone', root_cause: 'Rewritten after closure',
+      });
+      expect(reopen.status).toBeGreaterThanOrEqual(400);
+      const frozen = await db.query('SELECT method, root_cause FROM incident_investigations WHERE id = $1', [inv.body.id]);
+      expect(frozen.rows[0]).toEqual({ method: 'five_whys', root_cause: 'No permit check before work' });
+      await expect(db.query(`UPDATE incident_investigations SET root_cause = 'x' WHERE id = $1`, [inv.body.id])).rejects.toThrow(/closed/);
       const ind = await api.call('get', '/incident-investigations/indicators');
       expect(ind.status).toBe(200);
       expect(ind.body.investigations_closed).toBeGreaterThanOrEqual(1);
@@ -126,6 +139,12 @@ describe('advanced operations GAP2-06..09', () => {
           file_id: files.rows[0].id, stamp_type: 'reviewed', note: 'checked',
         });
         expect(stamp.status).toBe(200);
+        // 9420: the view right alone does not allow a stamp
+        const viewer = await actor(app, db, { level: 'view', grants: G('sites.documents', 'view'), regions: null, modules: null });
+        const viewStamp = await viewer.api.call('post', '/document-review/stamps', { file_id: files.rows[0].id, stamp_type: 'reviewed', note: 'view only' });
+        expect(viewStamp.status).toBeGreaterThanOrEqual(400);
+        const viewerRows = await db.query(`SELECT 1 FROM document_review_stamps WHERE file_id = $1 AND reviewer_id = $2`, [files.rows[0].id, viewer.user.id]);
+        expect(viewerRows.rows.length).toBe(0);
       }
     } finally {
       const cur = await api.call('get', '/settings/advanced-ops');
