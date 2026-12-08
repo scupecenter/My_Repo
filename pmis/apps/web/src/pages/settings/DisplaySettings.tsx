@@ -1,3 +1,4 @@
+import { useSettingsPageBar } from './SettingsShell';
 import { useState } from 'react';
 import { QueryFallback } from '@/components/States';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
@@ -10,7 +11,6 @@ import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { DENSITIES, DISPLAY_SEED } from '@/lib/tablePrefs';
 import { FieldErr } from './Calendar';
-import { useSettingsPageBar } from './SettingsShell';
 
 /**
  * Administration > Settings > Display (W8 item 4, migration 0148): the defaults of the Display menu of every site-data table (text size, alignment of
@@ -36,8 +36,8 @@ export function DisplaySettings() {
       <FieldErr errs={errs} path={`/defaults/${name}`} />
     </fieldset>
   );
-  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own Save button
-  const inShell = useSettingsPageBar({ enabled: canEditDisplayDefaults(me), dirty: !!f, saving: save.isPending, saveTestId: 'display-save', onSave: () => setOpen(true), onDiscard: () => setF(null) });
+  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the card keeps its own Save button
+  const inShell = useSettingsPageBar({ id: 'display', dirty: f !== null, saving: save.isPending, saveDisabled: false, enabled: can, saveTestId: 'display-save', onSave: () => setOpen(true), onDiscard: () => setF(null) });
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="display-settings-error">{errText(q.error, t)}</p>;
   if (!q.data) return <QueryFallback queries={[q]} />;
   return (
@@ -72,8 +72,8 @@ export function DisplaySettings() {
       {q.data.updated_by && <p className="text-xs text-mute" data-testid="display-updated">{t('tstd.settings_updated', { name: q.data.updated_by.display_name, at: q.data.updated_at ?? '' })}</p>}
       {can ? (inShell ? null : (
         <div className="flex gap-2">
-          <button type="button" className="btn btn-accent" data-testid="display-save" disabled={!f} onClick={() => setOpen(true)}>{t('common.save')}</button>
-          <button type="button" className="btn" data-testid="display-discard" disabled={!f} onClick={() => setF(null)}>{t('common.cancel')}</button>
+          {inShell ? null : <button type="button" className="btn btn-accent" data-testid="display-save" disabled={!f} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+          {inShell ? null : <button type="button" className="btn" data-testid="display-discard" disabled={!f} onClick={() => setF(null)}>{t('common.cancel')}</button>}
         </div>
       )) : <p className="text-sm text-mute" data-testid="display-read-only">{t('tstd.settings_read_only')}</p>}
       <UnsavedGuard scope="settings" dirty={!!f} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ defaults: v, reason, version: q.data.version }, { onSuccess: () => res(true), onError: () => res(false) }))} />
