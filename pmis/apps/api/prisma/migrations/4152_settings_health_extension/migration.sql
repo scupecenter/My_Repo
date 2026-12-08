@@ -18,8 +18,10 @@ $$;
 COMMENT ON FUNCTION public.sla_end_ref_valid(text) IS '0052 grammar plus 4152: each register-backed end event must resolve to an active register_fields row.';
 
 CREATE OR REPLACE FUNCTION public.settings_reference_health() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-WITH mods AS (
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN (WITH mods AS (
   SELECT module_key AS k FROM public.register_definitions WHERE module_key IS NOT NULL
   UNION SELECT split_part(module_key, '.', 1) FROM public.permission_grants
   UNION SELECT module_key FROM public.role_default_modules
@@ -132,8 +134,8 @@ WITH mods AS (
           UNION SELECT start_ref FROM public.sla_rule_set_items WHERE start_ref LIKE 'PR:%') x
     WHERE NOT EXISTS (SELECT 1 FROM public.register_fields rf WHERE rf.register_key = 'procurement' AND rf.code = 'scope' AND rf.is_active AND jsonb_typeof(rf.options) = 'array' AND rf.options ? substr(x.start_ref, 4))
 )
-SELECT coalesce(jsonb_agg(jsonb_build_object('area', area, 'ref', ref, 'problem', problem) ORDER BY area, ref, problem), '[]'::jsonb) FROM probs
-$$;
+SELECT coalesce(jsonb_agg(jsonb_build_object('area', area, 'ref', ref, 'problem', problem) ORDER BY area, ref, problem), '[]'::jsonb) FROM probs);
+END $$;
 ALTER FUNCTION public.settings_reference_health() OWNER TO pmis_definer;
 REVOKE ALL ON FUNCTION public.settings_reference_health() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.settings_reference_health() TO pmis_definer, pmis_app;

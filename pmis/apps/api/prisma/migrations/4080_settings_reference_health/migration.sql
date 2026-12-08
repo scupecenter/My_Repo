@@ -7,8 +7,10 @@
 -- visibility entries (user, role, group). Not checkable in the database: the route of an alert rule link (routes live in the web app), the notification
 -- policy and mail kinds (read from their own screens).
 CREATE OR REPLACE FUNCTION public.settings_reference_health() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-WITH mods AS (
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN (WITH mods AS (
   SELECT module_key AS k FROM public.register_definitions WHERE module_key IS NOT NULL
   UNION SELECT split_part(module_key, '.', 1) FROM public.permission_grants
   UNION SELECT module_key FROM public.role_default_modules
@@ -89,8 +91,8 @@ WITH mods AS (
        OR (e.kind = 'role' AND NOT EXISTS (SELECT 1 FROM public.roles r WHERE r.id = e.ref_id))
        OR (e.kind = 'group' AND NOT EXISTS (SELECT 1 FROM public.groups g WHERE g.id = e.ref_id))
 )
-SELECT coalesce(jsonb_agg(jsonb_build_object('area', area, 'ref', ref, 'problem', problem) ORDER BY area, ref, problem), '[]'::jsonb) FROM probs
-$$;
+SELECT coalesce(jsonb_agg(jsonb_build_object('area', area, 'ref', ref, 'problem', problem) ORDER BY area, ref, problem), '[]'::jsonb) FROM probs);
+END $$;
 ALTER FUNCTION public.settings_reference_health() OWNER TO pmis_definer;
 REVOKE ALL ON FUNCTION public.settings_reference_health() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.settings_reference_health() TO pmis_definer, pmis_app;
