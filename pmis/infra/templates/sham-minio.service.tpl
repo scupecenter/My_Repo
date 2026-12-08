@@ -1,5 +1,5 @@
 [Unit]
-Description=GSDN Workspace MinIO object storage
+Description=Sham PMIS MinIO object storage
 After=network.target
 
 [Service]
