@@ -124,3 +124,26 @@ SELECT CASE WHEN p.prosecdef THEN 'definer' WHEN has_function_privilege('public'
             WHEN NOT has_function_privilege('pmis_app', p.oid, 'EXECUTE') THEN 'door' ELSE 'ok' END
 FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.proname = 'wh_asn_variance';
 -- @end
+
+-- @case WAS-14
+-- @title No signed-in actor: wh_asn_cfg is refused
+-- @category wh-asn
+-- @expect error 42501 no signed-in actor
+SELECT wh_asn_cfg();
+-- @end
+
+-- @case WAS-15
+-- @title No signed-in actor: wh_asn_variance is refused
+-- @category wh-asn
+-- @expect error 42501 no signed-in actor
+SELECT wh_asn_variance('SHIP-1');
+-- @end
+
+-- @case WAS-16
+-- @title A signed-in person reads the setting through wh_asn_cfg (positive control)
+-- @category wh-asn
+-- @actor ALICE
+-- @region 1
+-- @expect output ok
+SELECT CASE WHEN wh_asn_cfg() ? 'tolerance_pct' THEN 'ok' ELSE 'no' END;
+-- @end
