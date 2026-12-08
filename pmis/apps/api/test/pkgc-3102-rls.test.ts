@@ -30,4 +30,21 @@ describe('pr3102 tables are closed to the application role', () => {
   it('a direct read by the application role is refused', async () => {
     await expect(app.query(`SELECT 1 FROM github_repos LIMIT 1`)).rejects.toMatchObject({ code: '42501' });
   });
+
+  // Migration 9398: the four webhook writers refuse the application role without the signed 'github_webhook' job context.
+  it.each([
+    [`SELECT github_event_seen('gate-1', gen_random_uuid(), 'ping', NULL, NULL)`],
+    [`SELECT github_event_mark('gate-1', true, 'x')`],
+    [`SELECT github_link_upsert('{"repo_id":"00000000-0000-0000-0000-000000000000","pr_number":1}'::jsonb)`],
+    [`SELECT github_link_ci(gen_random_uuid(), 1, 'success')`],
+  ])('%s: refused for the application role without a verified webhook context', async (sql) => {
+    await expect(app.query(sql)).rejects.toMatchObject({ code: '42501' });
+    // a plain setting does not stand in for the signed context
+    await app.query(`SELECT set_config('app.job_name', 'github_webhook', false)`);
+    try {
+      await expect(app.query(sql)).rejects.toMatchObject({ code: '42501' });
+    } finally {
+      await app.query(`SELECT set_config('app.job_name', '', false)`);
+    }
+  });
 });

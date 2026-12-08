@@ -10,6 +10,7 @@ import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
+import { applyContext, jobContext } from '../logs/context';
 
 type Json = Record<string, unknown>;
 
@@ -199,15 +200,36 @@ export class GithubService {
     const pr = (body.pull_request ?? body.check_run ?? body.check_suite ?? body.workflow_run) as Record<string, unknown> | undefined;
     const prNumber = typeof pr?.number === 'number' ? pr.number : typeof (body as Record<string, unknown>).number === 'number' ? ((body as Record<string, unknown>).number as number) : null;
     const action = typeof body.action === 'string' ? body.action : null;
-    const seenRows = await this.db.tx.$queryRaw<{ github_event_seen: boolean }[]>(Prisma.sql`SELECT github_event_seen(${delivery}::text, ${repo.id}::uuid, ${event}::text, ${action}::text, ${prNumber}::integer) AS github_event_seen`);
-    if (seenRows[0]?.github_event_seen) return { ok: true, note: 'duplicate delivery' };
-    // The dispatch below is idempotent (upsert + CI update), so a redelivery that arrives while this one is still
-    // running can only repeat the same writes. A failure mid-dispatch is recorded on the delivery row, not hidden.
+    // The writers (github_event_seen / _mark / github_link_upsert / github_link_ci) refuse a caller without the signed job context
+    // 'github_webhook' (migration 9398). It is opened only here, after the delivery signature was verified, and the whole delivery runs in it.
+    const ctx = jobContext('github_webhook');
+    const asWebhook = <T>(fn: () => Promise<T>): Promise<T> =>
+      this.db.client.$transaction(
+        async (tx) => {
+          await applyContext(tx, ctx);
+          return this.db.runIn(tx, fn, ctx);
+        },
+        { maxWait: 10_000, timeout: 30_000 },
+      );
     try {
-      return await this.dispatch(event, delivery, repo, body, pr);
+      return await asWebhook(async () => {
+        const seenRows = await this.db.tx.$queryRaw<{ github_event_seen: boolean }[]>(Prisma.sql`SELECT github_event_seen(${delivery}::text, ${repo.id}::uuid, ${event}::text, ${action}::text, ${prNumber}::integer) AS github_event_seen`);
+        if (seenRows[0]?.github_event_seen) return { ok: true, note: 'duplicate delivery' };
+        // The dispatch below is idempotent (upsert + CI update), so a redelivery that arrives while this one is still
+        // running can only repeat the same writes.
+        return this.dispatch(event, delivery, repo, body, pr);
+      });
     } catch (e) {
+      // A failure rolls the delivery back; it is recorded on the delivery row (unprocessed, with the error) in a transaction of its own, not hidden.
       const detail = e instanceof Error ? e.message : 'unknown error';
-      await this.db.tx.$executeRaw`SELECT github_event_mark(${delivery}::text, false, ${`error: ${detail}`}::text)`;
+      try {
+        await asWebhook(async () => {
+          await this.db.tx.$queryRaw(Prisma.sql`SELECT github_event_seen(${delivery}::text, ${repo.id}::uuid, ${event}::text, ${action}::text, ${prNumber}::integer)`);
+          await this.db.tx.$executeRaw`SELECT github_event_mark(${delivery}::text, false, ${`error: ${detail}`}::text)`;
+        });
+      } catch {
+        this.log.warn('github webhook failure could not be recorded');
+      }
       throw e;
     }
   }
