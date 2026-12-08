@@ -38,6 +38,7 @@
 | [approver-standin-prompt.md](approver-standin-prompt.md) | A note on Approvals asking to name a stand-in when approvals are waiting |
 | [acquisition-site-location.md](acquisition-site-location.md) | Proposing a site location from the selected acquisition candidate |
 | [shortage-draft-purchase-request.md](shortage-draft-purchase-request.md) | Draft purchase request from a material shortage line |
+| [field-register-entry.md](field-register-entry.md) | Register entry without a connection in Field mode |
 | [automation-centre.md](automation-centre.md) | Automation centre: when/then view of the alert rules, templates and runs |
 | [assignment-rules.md](assignment-rules.md) | Assignment rules: auto-assign by region, task or register on top of the Responsibility Matrix |
 | [triage-assignee.md](triage-assignee.md) | Who the assignment rules offered a new record to at intake review |
@@ -63,6 +64,7 @@
 | [dash_keyboard.md](dash_keyboard.md) | Keyboard and still dashboard |
 | [dash_print.md](dash_print.md) | Print and export of the dashboard |
 | [inbox-triage.md](inbox-triage.md) | Clear the Inbox fast: Done, Later, grouping, bulk actions and keys |
+| [my-work-bulk.md](my-work-bulk.md) | Change several tasks at once on My Work |
 | [dash_screen.md](dash_screen.md) | Dashboard screen settings, preview and reset |
 | [phone-layout.md](phone-layout.md) | Bottom tab bar, pull to refresh and one-hand shortcuts on a phone |
 | [pinned-rows.md](pinned-rows.md) | Pinned tasks and sites on My Work and the Daily Plan |
