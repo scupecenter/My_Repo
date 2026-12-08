@@ -364,11 +364,14 @@ export const orgHandlers = [
   http.get(`${B}/meetings/presence`, ({ request }) => {
     const g = guard(); if (g) return g;
     const ids = (new URL(request.url).searchParams.get('users') ?? '').split(',').filter(Boolean).slice(0, 200);
-    const out: Record<string, { status: string; message: string | null }> = {};
+    const out: Record<string, { status: string; message: string | null; until: string | null; auto: boolean }> = {};
     for (const id of ids) {
       const p = O().presence[id];
       const expired = p?.until && new Date(p.until).getTime() <= Date.now();
-      out[id] = { status: p && !expired ? p.status : 'available', message: p && !expired ? p.message : null };
+      const st = p && !expired ? p.status : 'available';
+      const pr = O().presencePrefs[id];
+      const idle = pr?.auto_away === true && st === 'available' && Date.now() - pr.last_active > pr.auto_away_minutes * 60000;
+      out[id] = { status: idle ? 'away' : st, message: p && !expired ? p.message : null, until: p && !expired ? p.until : null, auto: idle };
     }
     return HttpResponse.json(out);
   }),
@@ -377,7 +380,29 @@ export const orgHandlers = [
     const b = (await request.json()) as { status?: string; message?: string | null; until?: string | null };
     if (!b.status || !['available', 'busy', 'away', 'dnd'].includes(b.status)) return bad('/status', 'invalid');
     if (b.message != null && b.message.length > 140) return bad('/message', 'too_long');
+    if (b.until && new Date(b.until).getTime() <= Date.now()) return bad('/until', 'must_be_future');
     O().presence[meId()] = { status: b.status, message: b.message ?? null, until: b.until ?? null }; save();
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.get(`${B}/me/presence`, () => {
+    const g = guard(); if (g) return g;
+    const p = O().presence[meId()]; const pr = O().presencePrefs[meId()];
+    const expired = p?.until && new Date(p.until).getTime() <= Date.now();
+    return HttpResponse.json({ status: p && !expired ? p.status : 'available', message: p && !expired ? p.message : null, until: p && !expired ? p.until : null, auto_away: pr?.auto_away === true, auto_away_minutes: pr?.auto_away_minutes ?? 10 });
+  }),
+  http.put(`${B}/me/presence/settings`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as { auto_away?: boolean; auto_away_minutes?: number };
+    if (typeof b.auto_away !== 'boolean') return bad('/auto_away', 'invalid');
+    if (b.auto_away_minutes != null && (!Number.isInteger(b.auto_away_minutes) || b.auto_away_minutes < 1 || b.auto_away_minutes > 240)) return bad('/auto_away_minutes', 'out_of_range');
+    const all = O().presencePrefs; const cur = all[meId()] ?? { auto_away: false, auto_away_minutes: 10, last_active: Date.now() };
+    all[meId()] = { ...cur, auto_away: b.auto_away, auto_away_minutes: b.auto_away_minutes ?? cur.auto_away_minutes, last_active: Date.now() }; save();
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.post(`${B}/me/presence/touch`, () => {
+    const g = guard(); if (g) return g;
+    const all = O().presencePrefs; const cur = all[meId()] ?? { auto_away: false, auto_away_minutes: 10, last_active: 0 };
+    all[meId()] = { ...cur, last_active: Date.now() }; save();
     return new HttpResponse(null, { status: 204 });
   }),
   // 2121: the site-level minutes reads. The mock shows any signed-in user the meetings of a site; the real doors check the

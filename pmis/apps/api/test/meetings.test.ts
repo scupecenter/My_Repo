@@ -188,7 +188,10 @@ describe('the meetings.features switch (M3)', () => {
     expect(read.body[t.a.id].status).toBe('dnd');
     expect(read.body[t.a.id].message).toBe('In the field');
     expect(read.body[t.c.id].status).toBe('available');
-    await t.aApi.call('put', '/me/presence', { status: 'busy', until: '2020-01-01T00:00:00Z' });
+    const past = await t.aApi.call('put', '/me/presence', { status: 'busy', until: '2020-01-01T00:00:00Z' });
+    expect(past.status).toBe(422);
+    await t.aApi.call('put', '/me/presence', { status: 'busy', until: '2027-01-01T00:00:00Z' });
+    await db.query(`UPDATE user_presence SET until = now() - interval '1 minute' WHERE user_id = $1`, [t.a.id]);
     const expired = await t.bApi.call('get', `/meetings/presence?users=${t.a.id}`);
     expect(expired.body[t.a.id].status).toBe('available');
     const bad = await t.aApi.call('put', '/me/presence', { status: 'sleeping' });

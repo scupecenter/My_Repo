@@ -86,6 +86,6 @@ export function initOrg() {
     channelsFeaturesUpdated: undefined as { by: string; at: string } | undefined,
     meetingsFeatures: undefined as Record<string, unknown> | undefined, meetingsFeaturesVersion: undefined as number | undefined,
     meetingsFeaturesUpdated: undefined as { by: string; at: string } | undefined,
-    meetings: [] as MockMeetingRow[], presence: {} as Record<string, { status: string; message: string | null; until: string | null }> };
+    meetings: [] as MockMeetingRow[], presence: {} as Record<string, { status: string; message: string | null; until: string | null }>, presencePrefs: {} as Record<string, { auto_away: boolean; auto_away_minutes: number; last_active: number }> };
 }
 export type OrgDb = ReturnType<typeof initOrg>;

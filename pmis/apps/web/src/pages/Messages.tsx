@@ -9,6 +9,7 @@ import {
   useArchiveChannel, useChannelAddMember, useChannelRemoveMember, useChannelsFeatures, useDeleteMessage, useEditMessage, useForwardMessage, useLeaveChannel, useMarkRead, useMessageContacts, useMessageFeatures, useMessageSearch, useMessageThreads, useRenameChannel, useReply, useSetThreadPrefs, useStartChannel, useStartThread, useThread, useUploadAttachment,
   type MessageExtras,
 } from '@/api/msg';
+import { usePresenceOf } from '@/api/mt';
 import { useSites } from '@/api/sites';
 import { useRegisterDefs } from '@/api/registers';
 import type { MessageItem, MessageLink, MessageLinkInput, MessageThread, MessageThreadSummary, MessagingFeaturesState, UserPickerItem } from '@/api/types';
@@ -16,6 +17,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { PeoplePicker } from '@/components/PeoplePicker';
 import { SavedViews } from '@/components/SavedViews';
 import { PersonTag } from '@/components/PersonTag';
+import { PresenceDot } from '@/components/PresenceDot';
 import { fmtDateTime, fmtTime } from '@/lib/time';
 
 const SUBJECT_MAX = 200, BODY_MAX = 5000;
@@ -165,7 +167,7 @@ function ComposerExtras({ extras, setExtras, testid, features }: {
   );
 }
 
-function ThreadRow({ th, active }: { th: MessageThreadSummary; active: boolean }) {
+function ThreadRow({ th, active, presence }: { th: MessageThreadSummary; active: boolean; presence?: { status: string; message: string | null } }) {
   const { t, i18n } = useTranslation();
   return (
     <li>
@@ -179,7 +181,7 @@ function ThreadRow({ th, active }: { th: MessageThreadSummary; active: boolean }
         <div className="mt-0.5 flex items-center gap-1 text-sm text-mute">
           {th.kind === 'channel'
             ? <span className="flex min-w-0 items-center gap-1" data-testid={`thread-kind-${th.id}`}><Hash size={12} aria-hidden /><span className="truncate">{t('channels.members_count', { count: th.member_count ?? 0 })}</span>{th.archived && <span className="shrink-0 rounded bg-waitBg px-1 text-xs text-waitInk" data-testid={`thread-archived-${th.id}`}>{t('channels.archived')}</span>}</span>
-            : <><span className="truncate">{th.other.display_name}</span><IdChip id={th.other.employee_id} /></>}
+            : <><PresenceDot status={presence?.status} message={presence?.message} /><span className="truncate">{th.other.display_name}</span><IdChip id={th.other.employee_id} /></>}
         </div>
         {th.last_deleted
           ? <p className="mt-0.5 truncate text-sm italic text-mute" data-testid={`thread-deleted-${th.id}`}>{t('messages.deleted')}</p>
@@ -512,6 +514,7 @@ export function Messages() {
   const [channeling, setChanneling] = useState(false);
   const list = useMessageThreads(unreadOnly);
   const items = list.data?.items ?? [];
+  const presence = usePresenceOf(items.filter((th) => th.kind !== 'channel').map((th) => th.other.id));
   return (
     <div data-testid="page-messages">
       <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -531,7 +534,7 @@ export function Messages() {
             <SearchBox />
           </div>
           <ul data-testid="thread-list" aria-label={t('connect.chat')}>
-            {items.map((th) => <ThreadRow key={th.id} th={th} active={th.id === threadId} />)}
+            {items.map((th) => <ThreadRow key={th.id} th={th} active={th.id === threadId} presence={th.kind === 'channel' ? undefined : presence.data?.[th.other.id]} />)}
           </ul>
           {list.isSuccess && !items.length && <p className="p-6 text-center text-mute" data-testid="threads-empty">{t(unreadOnly ? 'messages.empty_unread' : 'messages.empty')}</p>}
         </div>

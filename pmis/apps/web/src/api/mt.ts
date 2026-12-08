@@ -1,7 +1,7 @@
 // Meetings in Connect (M3 of the 2026-12-02 communication program, migration 2120, contract 0.15.2120) and the availability status (the M7 picker).
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './client';
-import type { Meeting, MeetingFeatures, MeetingFeaturesState, MeetingSummary, Page, PresenceEntry } from './types';
+import type { MyPresence, Meeting, MeetingFeatures, MeetingFeaturesState, MeetingSummary, Page, PresenceEntry } from './types';
 
 export type MeetingUpsert = {
   title: string; body?: string; site_id?: string | null; starts_at: string; ends_at: string;
@@ -69,7 +69,17 @@ export function useLinkDecisionTask() {
 }
 
 // The availability status (the M7 picker, shipped with M3).
-export const useSetMyPresence = () => useMutation<void, ApiError, PresenceInput>({ mutationFn: (body) => api.put<void>('/me/presence', { body }) });
+export const useSetMyPresence = () => {
+  const qc = useQueryClient();
+  return useMutation<void, ApiError, PresenceInput>({ mutationFn: (body) => api.put<void>('/me/presence', { body }), onSettled: () => { void qc.invalidateQueries({ queryKey: ['presence'] }); void qc.invalidateQueries({ queryKey: ['my-presence'] }); } });
+};
+// M7 (9414): my own status with the auto-Away setting, the setting itself, and the activity heartbeat.
+export const useMyPresence = () => useQuery({ queryKey: ['my-presence'], staleTime: 30_000, queryFn: () => api.get<MyPresence>('/me/presence') });
+export const useSetMyPresenceSettings = () => {
+  const qc = useQueryClient();
+  return useMutation<void, ApiError, { auto_away: boolean; auto_away_minutes?: number }>({ mutationFn: (body) => api.put<void>('/me/presence/settings', { body }), onSettled: () => { void qc.invalidateQueries({ queryKey: ['presence'] }); void qc.invalidateQueries({ queryKey: ['my-presence'] }); } });
+};
+export const touchMyPresence = () => api.post<void>('/me/presence/touch', {});
 
 export const usePresenceOf = (ids: string[]) =>
   useQuery({ queryKey: ['presence', ids.slice().sort().join(',')], enabled: ids.length > 0, staleTime: 30_000, queryFn: () => api.get<Record<string, PresenceEntry>>('/meetings/presence', { query: { users: ids.join(',') } }) });
