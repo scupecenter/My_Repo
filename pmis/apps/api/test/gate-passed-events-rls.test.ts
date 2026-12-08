@@ -3,7 +3,7 @@ import type { Client as PgClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startApp, superDb } from "./helpers";
 
-/** P-M8 (migration 9153): gate_passed_events (8108) has row-level security by the site's region, and pmis_app
+/** P-M8 (migration 9156): gate_passed_events (8108) has row-level security by the site's region, and pmis_app
  * loses direct writes (REVOKE in app_grants.sql). The only writer stays gate_passed_scan (owner pmis_definer). */
 let app: NestExpressApplication;
 let db: PgClient;
