@@ -2714,7 +2714,7 @@ export const settingsHandlers = [
         }
       } else if (name === 'field_checkin') {
         const bools = ['checkin_enabled', 'require_inside_geofence', 'allow_outside_override_with_reason', 'signoff_required', 'require_customer_company', 'require_customer_role', 'require_typed_signature', 'require_consent', 'completion_requires_checkin', 'completion_requires_signoff'];
-        const nums: Record<string, [number, number]> = { geofence_radius_m: [50, 5000], max_gps_accuracy_m: [5, 1000], max_gps_age_seconds: [30, 3600] };
+        const nums: Record<string, [number, number]> = { geofence_radius_m: [50, 5000], max_gps_accuracy_m: [5, 1000], max_gps_age_seconds: [30, 3600], max_event_age_days: [1, 30] };
         for (const k of Object.keys(o)) {
           if (bools.includes(k)) { if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' }); }
           else if (nums[k]) { const n = o[k]; if (typeof n !== 'number' || !Number.isInteger(n) || n < nums[k][0] || n > nums[k][1]) errs.push({ path: `${path}/${k}`, code: 'out_of_range' }); }
