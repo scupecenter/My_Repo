@@ -177,7 +177,7 @@ export class WarehouseConfigService {
     );
   }
 
-  // ------------------------------------------------------------------ stock summary window (RG-WH, migration 2908)
+  // ------------------------------------------------------------------ stock summary window (RG-WH, migration 7611)
   /** The window of the Need and Shortfall columns of the stock summary: need_days (1 to 365, default 90) with its version. */
   async getSummarySettings(auth: AuthContext): Promise<Record<string, unknown>> {
     await this.access.requireModuleView(auth, "warehouse");
