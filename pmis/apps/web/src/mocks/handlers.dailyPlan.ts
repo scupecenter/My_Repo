@@ -24,6 +24,7 @@ function seeds(): SiteSeed[] {
     { id: '7d1a0000-0000-4000-8000-000000000001', code: 'TR101', name: 'Harbour Site (synthetic)', region: 1, auto: base('TR101', 1, 'Tower Co One (synthetic)', 'North Build Co (synthetic)', 'Demo User 06'),
       planned: ['B5 CW start', 'CW (PO-1001)'], actual: ['B5 CW start'] },
     { id: '7d1a0000-0000-4000-8000-000000000002', code: 'TR102', name: 'Market Site (synthetic)', region: 1, auto: base('TR102', 1, 'Owner One (synthetic)', 'North Build Co (synthetic)', 'Demo User 02'),
+    { id: '7d1a0000-0000-4000-8000-000000000002', code: 'TR102', name: 'Souq Al Juma (synthetic)', region: 1, auto: base('TR102', 1, 'Sham (synthetic)', 'North Build Co (synthetic)', 'Demo User 02'),
       planned: ['B9 MOS'], actual: [] },
     { id: '7d1a0000-0000-4000-8000-000000000003', code: 'BG009', name: 'Centre Site (synthetic)', region: 5, auto: { ...base('BG009', 5, 'Owner Two (synthetic)', 'East Works (synthetic)', 'Demo User 03'), access_valid: 'No' },
       planned: ['D2 TE installation'], actual: ['D2 TE installation'] },

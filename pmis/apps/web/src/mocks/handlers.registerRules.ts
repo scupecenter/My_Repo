@@ -72,6 +72,7 @@ export const registerRulesHandlers = [
     const g = guard();
     if (g) return g;
     return HttpResponse.json({ items: [{ id: '11111111-1111-4111-8111-111111111111', name: 'Sample Contracting', type: 'cw_contractor' }] });
+    return HttpResponse.json({ items: [{ id: '11111111-1111-4111-8111-111111111111', name: 'Sham Contracting', type: 'cw_contractor' }] });
   }),
   http.get(`${B}/settings/register-rules`, () => {
     const g = guard();
