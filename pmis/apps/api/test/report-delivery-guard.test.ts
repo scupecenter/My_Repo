@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, startApp, superDb } from './helpers';
 import { actor, plainAdmin } from './wf-helpers';
 
-/** Migration 9312 (audit P-M19, P-L9): the snapshot is the sender's; a sender is limited and capped; the purge really deletes. */
+/** Migration 8633 (audit P-M19, P-L9): the snapshot is the sender's; a sender is limited and capped; the purge really deletes. */
 let app: NestExpressApplication;
 let db: PgClient;
 
@@ -69,5 +69,12 @@ describe('report_delivery_purge: real deletion', () => {
     expect(left.rows.map((x) => x.id)).toEqual([fresh]);
     const p = await db.query(`SELECT has_function_privilege('public', 'report_delivery_purge()', 'EXECUTE') AS pub, has_function_privilege('pmis_app', 'report_delivery_purge()', 'EXECUTE') AS app`);
     expect(p.rows[0]).toEqual({ pub: false, app: false });
+  });
+});
+
+describe('report_company_prepare: the sender right', () => {
+  it('is refused for a signed-in user without view and edit of Contractors', async () => {
+    const u = await actor(app, db, { grants: [['contractors', 'view']] });
+    await expect(asApp(u.user.id, () => db.query(`SELECT report_company_prepare(ARRAY[gen_random_uuid()])`))).rejects.toThrow(/action_forbidden|Contractors|switch|off/i);
   });
 });
