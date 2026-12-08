@@ -5,9 +5,10 @@
  * What it proves:
  *   - the migration and its mirror are identical, and the lock list names the security-guarding keys;
  *   - settings_effective returns exactly the global row when no scoped value exists, and the default when no layer holds the key;
- *   - with a device and a project in the session: device beats project beats global beats system; the system layer only fills a gap;
+ *   - with an explicit project and device (trusted code): device beats project beats global beats system; the system layer only fills a gap;
  *   - a user or device row for a locked key is refused (any writer), a system or project row for the same key is accepted, and the
  *     locked key ignores nothing it should read: the project layer still answers, the device layer never does;
+ *   - a forged session value (app.device_id, app.project) changes nothing: the project and the device are arguments, never session values;
  *   - the info call reports the layer the value came from and whether the key is locked.
  */
 import { readFileSync } from 'node:fs';
@@ -35,18 +36,9 @@ describe('settings effective reader (P-18 wiring)', () => {
     await db.end();
   });
 
-  /** Runs one query inside a transaction with the session context the API would set. */
-  const inCtx = async (ctx: { device?: string; project?: string }, sql: string, args: unknown[] = []) => {
-    await db.query('BEGIN');
-    try {
-      await db.query(`SELECT set_config('app.device_id', $1, true), set_config('app.project', $2, true)`, [ctx.device ?? '', ctx.project ?? '']);
-      return (await db.query(sql, args)).rows[0];
-    } finally {
-      await db.query('ROLLBACK');
-    }
-  };
-  const eff = (ctx: { device?: string; project?: string }, key = KEY) =>
-    inCtx(ctx, `SELECT settings_effective($1, '"dflt"'::jsonb) AS v, settings_effective_info($1) AS i`, [key]);
+  /** The reader with an explicit project and device (trusted code). A session value is never read: see the forgery test. */
+  const eff = async (ctx: { device?: string; project?: string }, key = KEY) =>
+    (await db.query(`SELECT settings_effective_at($1, '"dflt"'::jsonb, $2, $3) AS v, settings_effective_info($1, $2, $3) AS i`, [key, ctx.project ?? null, ctx.device ?? null])).rows[0];
 
   it('the migration and its mirror are identical; the lock list names the security-guarding keys', async () => {
     expect(mig).toBe(mirror);
@@ -87,5 +79,18 @@ describe('settings effective reader (P-18 wiring)', () => {
     const r = await eff({ device: 'dev-w2', project: 'PW2' }, LOCKED);
     expect(r.i).toMatchObject({ value: false, scope: 'project', locked: true });
     expect((await eff({ device: 'dev-w2' }, LOCKED)).i).toMatchObject({ value: true, scope: 'system', locked: true });
+  });
+
+  it('a forged session value changes nothing: the implicit reader answers with the global value', async () => {
+    await db.query(`INSERT INTO settings (key, value, updated_at) VALUES ($1, '"glob"'::jsonb, now()) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [KEY]);
+    await db.query(`INSERT INTO settings_scoped (key, scope, scope_project, value) VALUES ($1, 'project', 'PF1', '"proj"'::jsonb) ON CONFLICT DO NOTHING`, [KEY]);
+    await db.query(`INSERT INTO settings_scoped (key, scope, scope_device, value) VALUES ($1, 'device', 'dev-f1', '"dev"'::jsonb) ON CONFLICT DO NOTHING`, [KEY]);
+    await db.query('BEGIN');
+    try {
+      await db.query(`SELECT set_config('app.device_id', 'dev-f1', true), set_config('app.project', 'PF1', true)`);
+      expect((await db.query(`SELECT settings_effective($1, '"dflt"'::jsonb) AS v`, [KEY])).rows[0].v).toBe('glob');
+    } finally {
+      await db.query('ROLLBACK');
+    }
   });
 });

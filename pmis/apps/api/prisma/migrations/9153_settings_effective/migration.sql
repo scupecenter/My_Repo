@@ -8,14 +8,17 @@
 --      device must not loosen a gate); the system and project layers still can. Locked: security.*, logs.audit.*,
 --      logs.integrity.*, logs.retention, *.retention_days, data_reset.*, ui.training_mode, workflow.structural_freeze.
 --   2. A trigger on settings_scoped refuses a user or device row for a locked key (every writer, not only the admin door).
---   3. settings_effective_info(key): {found, value, scope, locked} for the caller, no admin right needed because it answers
---      only for the caller's own context. Context: the user is the verified actor (app_actor()); the device and the project
---      come from the optional session values app.device_id and app.project (empty when a job runs without one). Order as in
---      the 9152 resolver: user, device, project, global (the settings table), system. A locked key skips user and device.
---   4. settings_effective(key, default): the value only, or the default when no layer holds the key. With no actor, device or
---      project it is exactly the global row, so background jobs and every existing reader keep today's value.
+--   3. settings_effective_info(key, project, device): {found, value, scope, locked}. The user is always the verified actor
+--      (app_actor(), from the signed session context). The project and the device are NEVER read from a session value, because
+--      any connection can set one (the P-M11 class); they are arguments that trusted code passes after deriving them from data
+--      (a record's project, the verified device). Order as in the 9152 resolver: user, device, project, global (the settings
+--      table), system. A locked key skips user and device. Executable by the definer role only.
+--   4. settings_effective(key, default): the value only, for the actor, no project and no device: with no actor it is exactly
+--      the global row, so background jobs and every existing reader keep today's value. SECURITY DEFINER, executable by pmis_app.
+--   5. settings_effective_at(key, default, project, device): the same with an explicit project and device, for trusted code.
+--      Executable by the definer role only.
 -- No new table, role, permission key or grant on a table. The functions are owned by pmis_definer and executable by pmis_app
--- (they only read, and settings_scoped stays closed to pmis_app).
+-- (it only reads, and settings_scoped stays closed to pmis_app; the explicit project and device variants are definer only).
 
 CREATE OR REPLACE FUNCTION settings_layer_locked(p_key text) RETURNS boolean
 LANGUAGE sql IMMUTABLE PARALLEL SAFE SET search_path = pg_catalog, public AS $$
@@ -36,14 +39,14 @@ DROP TRIGGER IF EXISTS settings_scoped_lock_check ON settings_scoped;
 CREATE TRIGGER settings_scoped_lock_check BEFORE INSERT OR UPDATE ON settings_scoped
   FOR EACH ROW EXECUTE FUNCTION settings_scoped_lock_check();
 
-CREATE OR REPLACE FUNCTION settings_effective_info(p_key text) RETURNS jsonb
+CREATE OR REPLACE FUNCTION settings_effective_info(p_key text, p_project text DEFAULT NULL, p_device text DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE
   v jsonb;
   locked_ boolean := public.settings_layer_locked(p_key);
   u uuid := public.app_actor();
-  d text := nullif(current_setting('app.device_id', true), '');
-  p text := nullif(current_setting('app.project', true), '');
+  d text := nullif(btrim(coalesce(p_device, '')), '');
+  p text := nullif(btrim(coalesce(p_project, '')), '');
 BEGIN
   IF NOT locked_ THEN
     IF u IS NOT NULL THEN
@@ -67,21 +70,26 @@ BEGIN
 END
 $$;
 
+CREATE OR REPLACE FUNCTION settings_effective_at(p_key text, p_default jsonb, p_project text, p_device text) RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT CASE WHEN (i ->> 'found')::boolean THEN i -> 'value' ELSE p_default END FROM (SELECT public.settings_effective_info(p_key, p_project, p_device) AS i) s
+$$;
+
 CREATE OR REPLACE FUNCTION settings_effective(p_key text, p_default jsonb DEFAULT NULL) RETURNS jsonb
-LANGUAGE sql STABLE SET search_path = pg_catalog, public AS $$
-  SELECT CASE WHEN (i ->> 'found')::boolean THEN i -> 'value' ELSE p_default END FROM (SELECT public.settings_effective_info(p_key) AS i) s
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT public.settings_effective_at(p_key, p_default, NULL, NULL)
 $$;
 
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['settings_layer_locked(text)', 'settings_scoped_lock_check()', 'settings_effective_info(text)', 'settings_effective(text,jsonb)'] LOOP
+  FOREACH f IN ARRAY ARRAY['settings_layer_locked(text)', 'settings_scoped_lock_check()', 'settings_effective_info(text,text,text)', 'settings_effective_at(text,jsonb,text,text)', 'settings_effective(text,jsonb)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    FOREACH f IN ARRAY ARRAY['settings_layer_locked(text)', 'settings_effective_info(text)', 'settings_effective(text,jsonb)'] LOOP
+    FOREACH f IN ARRAY ARRAY['settings_layer_locked(text)', 'settings_effective(text,jsonb)'] LOOP
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
     END LOOP;
   END IF;

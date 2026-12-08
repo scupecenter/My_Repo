@@ -4,7 +4,7 @@
  * What it proves:
  *   - the migration and its mirror are identical;
  *   - with no context the view settings_eff equals the settings table, column by column, for every key;
- *   - with a device or project in the session the view returns that layer's value, and a locked key ignores the device layer;
+ *   - a device or project forged in the session changes nothing (the project and the device are never read from a session value);
  *   - readers are rewired (calc_setting reads settings_eff), writers are not (a function that updates settings keeps reading it);
  *   - settings_rewire_readers is idempotent and leaves no pure reader on the table once it has run.
  */
@@ -52,12 +52,11 @@ describe('settings readers wired (P-18 wiring)', () => {
     expect(missing.rows[0].n).toBe(0);
   });
 
-  it('a device or project layer shows through the view, and the global value comes back without one', async () => {
+  it('a forged session value does not change what the view returns', async () => {
     await db.query(`INSERT INTO settings_scoped (key, scope, scope_project, value) VALUES ($1, 'project', 'PR1', '{"a":2}'::jsonb)`, [KEY]);
     await db.query(`INSERT INTO settings_scoped (key, scope, scope_device, value) VALUES ($1, 'device', 'dev-r1', '{"a":3}'::jsonb)`, [KEY]);
     const q = `SELECT value FROM settings_eff WHERE key = $1`;
-    expect((await inCtx({ device: 'dev-r1', project: 'PR1' }, q, [KEY]))[0].value).toEqual({ a: 3 });
-    expect((await inCtx({ project: 'PR1' }, q, [KEY]))[0].value).toEqual({ a: 2 });
+    expect((await inCtx({ device: 'dev-r1', project: 'PR1' }, q, [KEY]))[0].value).toEqual({ a: 1 });
     expect((await inCtx({}, q, [KEY]))[0].value).toEqual({ a: 1 });
   });
 
