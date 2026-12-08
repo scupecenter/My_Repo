@@ -2,7 +2,7 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 import type { Client as PgClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { HandoverService } from "../src/library/handover.service";
-import { startApp, superDb } from "./helpers";
+import { startApp, superDbDocs } from "./helpers";
 import { Actor, makeSite, makeTask, plainAdmin } from "./wf-helpers";
 
 /** G-14 (3620/3621): the hourly runner. Off does nothing, an approved template and a closed task generate once, a manual edit is kept, a voided copy is not rebuilt. */
@@ -28,14 +28,14 @@ const docs = async () => (await db.query(`SELECT id, status, origin, edit_count,
 const run = () => app.get(HandoverService).runAutogen();
 
 beforeAll(async () => {
-  app = await startApp();
-  db = await superDb();
+  app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_DOCS as string });
+  db = await superDbDocs();
   admin = await plainAdmin(app, db);
   site = await makeSite(db, 5);
   const task = await makeTask(db, site, "A2", "approved", { level: 0, actualDate: new Date().toISOString().slice(0, 10) });
   await db.query(`UPDATE task_instances SET approved_date = current_date WHERE id = $1`, [task]);
   const c = await saveTpl(admin);
-  expect(c.status).toBe(201);
+  expect(c.status, JSON.stringify(c.body.errors ?? c.body.code ?? "")).toBe(201);
   tplId = c.body.id;
 });
 afterAll(async () => {
