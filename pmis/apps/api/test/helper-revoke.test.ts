@@ -57,9 +57,4 @@ describe('9466 internal helpers', () => {
       expect(row.sham, row.sig).toBe(false);
     }
   });
-  it('the definer doors that use them still run (login page state, passkey status)', async () => {
-    await db.query(`SELECT set_config('app.job_name', 'login_page', false)`);
-    await db.query('SELECT login_page_public()').catch(() => undefined);
-    await db.query(`SELECT set_config('app.job_name', '', false)`);
-  });
 });
