@@ -76,7 +76,7 @@ END $$;
 CREATE OR REPLACE FUNCTION public.audit_log_block_mutation() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
-  IF TG_OP = 'DELETE' AND TG_LEVEL = 'ROW' AND current_user = 'pmis_definer' AND current_setting('pmis.log_purge', true) = 'audit_log'
+  IF TG_OP = 'DELETE' AND TG_LEVEL = 'ROW' AND current_user = 'pmis_definer' AND public.app_ctx_get('job_name') = 'log_purge'
      AND OLD."at" < now() - interval '365 days' THEN RETURN OLD; END IF;
   RAISE EXCEPTION 'audit_log is append-only (% blocked)', TG_OP USING ERRCODE = 'insufficient_privilege';
 END;
@@ -151,10 +151,8 @@ BEGIN
   SELECT a.id, a."at", a.actor_id, a.on_behalf_of, a.action, a.entity_type, a.entity_id, a.site_id, a.region_id, a."before", a."after", a.reason,
     a.is_admin_override, a.ip, a.user_agent, a.request_id, a.module_key, a.session_id, a.auth_method, a.mfa, a.stepup_verified, a.via, a.batch_id, a.batch_row, a.device, a.job_name
   FROM public.audit_log a JOIN public.audit_log_chain c ON c.audit_id = a.id WHERE c.seq <= upto;
-  PERFORM set_config('pmis.log_purge', 'audit_log', true);
   DELETE FROM public.audit_log a USING public.audit_log_chain c WHERE c.audit_id = a.id AND c.seq <= upto;
   GET DIAGNOSTICS n = ROW_COUNT;
-  PERFORM set_config('pmis.log_purge', '', true);
   UPDATE public.log_chain_heads SET purged_through = upto, updated_at = clock_timestamp() WHERE log = 'audit';
   PERFORM public.log_audit_write('audit_log.purge', 'audit_log', NULL, NULL,
     jsonb_build_object('purged_through', upto, 'rows', n, 'retention_days', days), NULL);
