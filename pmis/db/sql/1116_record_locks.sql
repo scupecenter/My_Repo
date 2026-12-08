@@ -205,6 +205,7 @@ BEGIN
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     REVOKE ALL ON public.record_locks FROM pmis_app;  -- no direct right: the lock table is reached only through the definer functions above
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN REVOKE ALL ON public.record_locks FROM sham_app; END IF;
     GRANT EXECUTE ON FUNCTION record_lock_kinds(), record_locks_json(), admin_save_record_locks(jsonb, text, integer), record_lock_set(text, uuid, boolean, text),
       record_lock_state(text, uuid), record_lock_events(text, uuid) TO pmis_app;
   END IF;

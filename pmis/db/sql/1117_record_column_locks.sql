@@ -112,6 +112,7 @@ BEGIN
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     REVOKE ALL ON public.record_column_locks FROM pmis_app;  -- no direct right: reached only through the definer functions
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN REVOKE ALL ON public.record_column_locks FROM sham_app; END IF;
     GRANT EXECUTE ON FUNCTION record_column_locks_json(), record_column_lock_set(text, text, boolean, text) TO pmis_app;
   END IF;
 END $$;
