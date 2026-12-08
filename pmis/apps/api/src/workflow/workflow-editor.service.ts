@@ -51,7 +51,7 @@ const taskCreateBody = z.object({
 }).strict();
 const taskPatchBody = z.object({
   name_en: z.string().trim().max(400).optional(), name_ar: z.string().trim().max(400).nullable().optional(), counts_toward_milestone: z.boolean().optional(),
-  is_active: z.boolean().optional(), stage_code: code.optional(), reason, confirm_master_impact: confirmImpact,
+  is_active: z.boolean().optional(), claim_pool: z.boolean().optional(), stage_code: code.optional(), reason, confirm_master_impact: confirmImpact,
 }).strict().refine((b) => Object.keys(b).some((k) => !['reason', 'confirm_master_impact'].includes(k)), { message: 'send at least one field to change', path: ['name_en'] });
 const insertFields = {
   stage_code: code, code: z.string().trim().max(40), name_en: z.string().trim().max(400), name_ar: z.string().trim().max(400).nullable().optional(),
