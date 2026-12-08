@@ -14,20 +14,20 @@ HTTP_PORT=${HTTP_PORT:-80}
 if [[ $HTTPS_PORT == 443 ]]; then APP_URL_PORT=''; else APP_URL_PORT=":$HTTPS_PORT"; fi
 umask 077
 cat > "$ENV_FILE" <<EOT
-# GSDN Workspace (Docker). Written by setup.sh. Keep this file private; back it up with the data volumes.
+# Sham PMIS (Docker). Written by setup.sh. Keep this file private; back it up with the data volumes.
 SERVER_NAME=$SERVER_NAME
 HTTPS_PORT=$HTTPS_PORT
 HTTP_PORT=$HTTP_PORT
 APP_URL_PORT=$APP_URL_PORT
 CSP_MODE=report-only
-DB_NAME=pmis
+DB_NAME=sham
 DB_SUPER_PASSWORD=$(openssl rand -hex 24)
 DB_APP_PASSWORD=$(openssl rand -hex 24)
 LOG_HMAC_KEY=$(openssl rand -hex 32)
 TOTP_ENC_KEY=$(openssl rand -hex 32)
 FILE_ENC_KEY=$(openssl rand -hex 32)
 FILE_ENC_KEY_ID=k1
-PMIS_CONTEXT_KEY=$(openssl rand -hex 32)
+SHAM_CONTEXT_KEY=$(openssl rand -hex 32)
 # Optional: outbound mail (empty SMTP_HOST means mail is recorded, not sent), virus scan (off until a scanner is added).
 SMTP_HOST=
 SMTP_PORT=587

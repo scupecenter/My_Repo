@@ -1,4 +1,4 @@
-# GSDN Workspace with Docker Compose
+# Sham PMIS with Docker Compose
 
 A second way to run the same system on any server that has Docker with the Compose plugin. The Ubuntu installer
 (`tools/install/install-ubuntu.sh`) stays the main path and is the one with backups, virus scan and certificates from Let's Encrypt.
@@ -22,7 +22,7 @@ Open `https://<SERVER_NAME>:<HTTPS_PORT>/` and sign in with the admin email and 
 ## Certificate
 
 The web container makes a self-signed certificate on its first start. To use your own, put `fullchain.pem` and `privkey.pem` in the `certs` volume
-(`docker run --rm -v gsdn-pmis_certs:/c -v "$PWD":/in alpine cp /in/fullchain.pem /in/privkey.pem /c/`) and restart `web`. Or put your own reverse proxy in front.
+(`docker run --rm -v sham_certs:/c -v "$PWD":/in alpine cp /in/fullchain.pem /in/privkey.pem /c/`) and restart `web`. Or put your own reverse proxy in front.
 
 ## Data and updates
 
@@ -30,7 +30,7 @@ Everything that must be kept is in `infra/docker/.env` (keys) and four volumes: 
 anchors), `certs`. Never change a key in `.env` once the system is in use. Update: `git pull`, then `docker compose -f infra/docker/docker-compose.yml up -d --build`;
 new migrations are applied by the `migrate` step first.
 
-Back up the database with `docker compose -f infra/docker/docker-compose.yml exec db pg_dump -U postgres -Fc pmis > pmis.dump` and copy the `storage` volume and `.env`.
+Back up the database with `docker compose -f infra/docker/docker-compose.yml exec db pg_dump -U postgres -Fc sham > sham.dump` and copy the `storage` volume and `.env`.
 
 ## What this option does not include
 
