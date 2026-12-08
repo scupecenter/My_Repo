@@ -23,7 +23,7 @@ describe('register link catalogue (0713)', () => {
     expect(screen.getByTestId('link-row-issues-risk_entity_id')).toBeInTheDocument();
   });
 
-  it('edits the picker labels and filters of a link (4102)', async () => {
+  it('edits the picker labels and filters of a link (9441)', async () => {
     await signIn('pm');
     page();
     await userEvent.click(await screen.findByTestId('link-edit-warehouse-procurement_order_id'));

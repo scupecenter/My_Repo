@@ -1,4 +1,4 @@
-# Register link catalogue: picker labels and filters in Settings (contract 0.15.4103, migration 4102)
+# Register link catalogue: picker labels and filters in Settings (contract 0.15.4103, migration 9441)
 Status: built in this PR, stacked on `link-rule-editor.md` (0.15.4102). Additive. No new table, column, role, policy, permission key or grant. Audit follow-up: backend params (0410) had no Settings UI.
 
 ## What

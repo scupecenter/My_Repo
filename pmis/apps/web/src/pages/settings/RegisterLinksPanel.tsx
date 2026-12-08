@@ -9,7 +9,7 @@ import { useToast } from '@/components/Toast';
 type Flag = 'enabled' | 'enforce' | 'same_site';
 type Dlg = { k: 'flag'; i: number; flag: Flag } | { k: 'add' } | { k: 'edit'; i: number } | null;
 
-// 4102: the picker labels and filters of a link (0410), edited here; the database checks them again.
+// 9441: the picker labels and filters of a link (0410), edited here; the database checks them again.
 const LABEL_RE = /^(@party|[a-z][a-z0-9_]{0,63}([>|][a-z][a-z0-9_]{0,63})*)$/;
 const parseLabels = (s: string) => s.split(/[,;]/).map((x) => x.trim()).filter((x) => x !== '');
 const parseFilter = (s: string): Record<string, string[]> | null => {
@@ -43,7 +43,7 @@ export function RegisterLinksPanel() {
   const [add, setAdd] = useState({ from: '', field: '', to: '' });
   const [edit, setEdit] = useState({ labels: '', din: '', dnl: '' });
   const ar = i18n.language === 'ar';
-  const links = q.data?.links ?? [];
+  const links: RegisterLinkEntry[] = q.data?.links ?? [];
   const regs = defs.data ?? [];
   const nameOf = (k: string) => { const d = regs.find((x) => x.register_key === k); return d ? (ar && d.name_ar) || d.name_en : k; };
   const textFields = regs.find((d) => d.register_key === add.from)?.fields.filter((f) => f.type === 'text') ?? [];
