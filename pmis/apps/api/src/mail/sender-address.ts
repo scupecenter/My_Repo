@@ -5,7 +5,7 @@ export function parseSenderAddress(raw: string): { address: string; domain: stri
   const angle = /^[^<>]*<([^<>]+)>\s*$/.exec(v);
   if (angle) v = angle[1]!.trim();
   v = v.toLowerCase();
-  const m = /^([^\s<>@",;:()\[\]\\]+)@([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+)$/.exec(v);
+  const m = /^([^\s<>@",;:()[\]\\]+)@([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+)$/.exec(v);
   if (!m) return null;
   return { address: `${m[1]}@${m[2]}`, domain: m[2]! };
 }
