@@ -27,8 +27,8 @@ describe('InboxGroups (FT-11, 0.15.4257)', () => {
     expect(screen.getByTestId('inbox-bucket-today')).toBeTruthy();
     expect(screen.getByTestId('inbox-bucket-older')).toBeTruthy();
     expect(screen.queryByTestId('inbox-bucket-yesterday')).toBeNull();
-    expect(screen.getByTestId(`inbox-group-${TASK}-count`)).toHaveTextContent('2 notice(s)');
-    expect(screen.getByTestId('inbox-group-personal-count')).toHaveTextContent('1 notice(s)');
+    expect(screen.getByTestId(`inbox-group-${TASK}-count`)).toHaveTextContent('2 notifications');
+    expect(screen.getByTestId('inbox-group-personal-count')).toHaveTextContent('1 notifications');
   });
 
   it('keeps the members hidden until the group is expanded, then shows them with the row actions', async () => {
