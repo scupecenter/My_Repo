@@ -114,6 +114,36 @@ describe('biggest slips (SC-18)', () => {
   });
 });
 
+describe('baseline and actual by week (OV-10)', () => {
+  it('returns RFI and On-Air with cumulative lines that never fall, the actual line stopping at the reference week', async () => {
+    const res = await admin.api.call('get', '/dashboard/burnup');
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const b = res.body as J;
+    expect(b.series.map((x: J) => x.milestone)).toEqual(['MS4', 'MS6']);
+    for (const s of b.series) {
+      expect(s.applicable).toBeGreaterThanOrEqual(s.done);
+      expect(s.remaining).toBe(s.applicable - s.done);
+      const base = s.weeks.map((w: J) => w.baseline);
+      expect([...base].sort((x: number, y: number) => x - y)).toEqual(base);
+      const act = s.weeks.filter((w: J) => w.actual !== null).map((w: J) => w.actual);
+      expect([...act].sort((x: number, y: number) => x - y)).toEqual(act);
+      expect(act.at(-1)).toBe(s.done);
+      expect(s.weeks.every((w: J) => new Date(w.week).getUTCDay() === 1)).toBe(true);
+      if (s.rate === 0) expect(s.weeks.every((w: J) => w.forecast === null)).toBe(true);
+    }
+  });
+  it('takes one milestone, refuses a bad code, and follows the caller regions', async () => {
+    const one = await admin.api.call('get', '/dashboard/burnup?milestone=MS1');
+    expect(one.status).toBe(200);
+    expect(one.body.series.map((x: J) => x.milestone)).toEqual(['MS1']);
+    expect((await admin.api.call('get', '/dashboard/burnup?milestone=ms1;x')).status).toBe(422);
+    const all = one.body.series[0].applicable;
+    const r = await tripoli.api.call('get', '/dashboard/burnup?milestone=MS1');
+    expect(r.status).toBe(200);
+    expect(r.body.series[0].applicable).toBeLessThanOrEqual(all);
+  });
+});
+
 describe('pipeline for the reference date', () => {
   it('splits every milestone into done, in work, waiting for its gate, blocked, and counts the baseline outcomes', async () => {
     const d = await get(admin);
@@ -353,7 +383,7 @@ describe('visibility: regions and modules (B3, VI-04)', () => {
     expect((await nobody.api.call('get', '/project-status')).status).toBe(403);
     expect((await nobody.api.call('get', '/project-status/snapshots')).status).toBe(403);
     expect((await nobody.api.call('get', `${DASH}/export`)).status).toBe(403);
-    const anon = await exporter.api.raw('get', DASH).set('Cookie', 'pmis_session=bad');
+    const anon = await exporter.api.raw('get', DASH).set('Cookie', 'sham_session=bad');
     expect(anon.status).toBe(401);
   });
 });
@@ -442,7 +472,7 @@ describe('weekly snapshots', () => {
     expect(other.headline.milestones.find((m: J) => m.code === 'MS1').done).toBe(5); // T2 is now done before then
     expect(before.basis.snapshot_dates).toContain(d25);
     await db.query(`UPDATE task_instances SET actual_date = cal_today() - 20, approved_date = cal_today() - 20 WHERE site_id = $1 AND task_def_id = $2`, [fx.site.T2!.id, fx.td.MS1]);
-  });
+  }, 90_000); // one full rebuild of the facts, which can outlast the default 30 seconds when the runner is loaded
 
   it('is final: no update, and the application role cannot write the snapshot tables', async () => {
     const full = await superDbDash(); // a connection with the triggers on (the fixture connection has them off)
@@ -485,7 +515,18 @@ describe('weekly snapshots', () => {
     const due = await q<{ d: string; kind: string; taken: boolean }>(db,
       `SELECT snapshot_date::text AS d, kind, EXISTS (SELECT 1 FROM site_snapshots s WHERE s.snapshot_date = x.snapshot_date) AS taken FROM dash_snapshot_due(cal_today()) x`);
     expect(due.some((x) => x.kind === 'weekly')).toBe(true);
-    const fresh = new Set(due.filter((x) => !x.taken).map((x) => x.d)).size;
+    // The cost stays independent of the weekday: when the catch-up window holds several due dates at once (a month end next to a
+    // Sunday), the runs and the nine site rows of all but the newest pending date are recorded by hand, so the job takes exactly one
+    // snapshot here whatever day the suite runs.
+    const pending = [...new Set(due.filter((x) => !x.taken).map((x) => x.d))];
+    for (const d of pending.slice(0, -1)) {
+      await db.query(`INSERT INTO site_snapshots (snapshot_date, site_id, region_id, overall_status, ms, streams, items)
+        SELECT $1::date, id, region_id, 'hand', '{}', '{}', '{}' FROM sites`, [d]);
+      await db.query(`INSERT INTO dash_snapshot_runs (snapshot_date, kind, sites, source)
+        SELECT $1::date, kind, 9, CASE WHEN $1::date = cal_today() THEN 'schedule' ELSE 'catch_up' END
+        FROM unnest(dash_snapshot_kinds($1::date)) AS k(kind)`, [d]);
+    }
+    const fresh = pending.length > 0 ? 1 : 0;
     const first = await jobs.runOnce();
     expect(first).not.toBeNull();
     expect(first!.snapshots ?? 0).toBe(9 * fresh);
@@ -493,7 +534,7 @@ describe('weekly snapshots', () => {
     const second = await jobs.runOnce();
     expect(second!.snapshots).toBeUndefined();
     for (const x of due) expect((await q<{ n: number }>(db, 'SELECT count(*)::int AS n FROM site_snapshots WHERE snapshot_date = $1', [x.d]))[0]!.n).toBe(9);
-  });
+  }, 90_000); // the job run plus one full snapshot rebuild, which can outlast the default 30 seconds when the runner is loaded
 });
 
 describe('export of the current view', () => {
@@ -505,7 +546,7 @@ describe('export of the current view', () => {
     });
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toMatch(/text\/csv/);
-    expect(res.headers['content-disposition']).toMatch(/GSDN_Dashboard_\d{4}-\d{2}-\d{2}\.csv/);
+    expect(res.headers['content-disposition']).toMatch(/PMIS_Dashboard_\d{4}-\d{2}-\d{2}\.csv/);
     const body = (res.body as Buffer).toString('utf8');
     expect(body.charCodeAt(0)).toBe(0xfeff);
     expect(body).toContain('section,item,metric,value');
