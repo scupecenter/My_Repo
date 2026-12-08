@@ -34,9 +34,11 @@ GRANT INSERT ON public.notifications, public.audit_log TO pmis_definer;
 
 -- is the feature on? (ui.features, section comment_refs, key enabled; absent means off)
 CREATE OR REPLACE FUNCTION comment_refs_on() RETURNS boolean
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT coalesce(((SELECT s.value -> 'sections' -> 'comment_refs' FROM public.settings s WHERE s.key = 'ui.features') ->> 'enabled')::boolean, false)
-$$;
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: a signed-in person or a signed job
+  RETURN (SELECT coalesce(((SELECT s.value -> 'sections' -> 'comment_refs' FROM public.settings s WHERE s.key = 'ui.features') ->> 'enabled')::boolean, false));
+END $$;
 
 -- the label, site, region, global flag and read module of one target (no row when it does not exist)
 CREATE OR REPLACE FUNCTION comment_ref_target(p_kind text, p_id uuid) RETURNS TABLE (label text, site_id uuid, region_id integer, is_global boolean, module text)
