@@ -15,7 +15,7 @@ const BASE_ENV = {
 };
 const OUTLOOK_ENV = {
   MAIL_PROVIDER: 'outlook', OUTLOOK_TENANT_ID: 'tenant-1234', OUTLOOK_CLIENT_ID: 'client-5678', OUTLOOK_CLIENT_SECRET: SECRET,
-  OUTLOOK_SENDER: 'GSDN Workspace <pmis@aljeel.test>',
+  OUTLOOK_SENDER: 'Sham PMIS <pmis@sham.test>',
 };
 
 interface SeenSend { auth: string | undefined; body: Record<string, unknown> }
@@ -65,7 +65,7 @@ afterAll(async () => {
 });
 
 const client = () => new OutlookMail(
-  { tenantId: 'tenant-1234', clientId: 'client-5678', clientSecret: SECRET, sender: 'pmis@aljeel.test', timeoutMs: 5000 },
+  { tenantId: 'tenant-1234', clientId: 'client-5678', clientSecret: SECRET, sender: 'pmis@sham.test', timeoutMs: 5000 },
   fetch,
   { loginBase: base, graphBase: base },
 );
@@ -73,8 +73,8 @@ const client = () => new OutlookMail(
 describe('Outlook settings from the environment', () => {
   it('reads the tenant, client, sender and provider with MAIL_PROVIDER=outlook', () => {
     const c = loadConfig({ ...BASE_ENV, ...OUTLOOK_ENV });
-    expect(c.mail).toMatchObject({ enabled: true, provider: 'outlook', fromAddress: 'pmis@aljeel.test', fromHeader: 'GSDN Workspace <pmis@aljeel.test>' });
-    expect(c.mail?.outlook).toMatchObject({ tenantId: 'tenant-1234', clientId: 'client-5678', sender: 'pmis@aljeel.test' });
+    expect(c.mail).toMatchObject({ enabled: true, provider: 'outlook', fromAddress: 'pmis@sham.test', fromHeader: 'Sham PMIS <pmis@sham.test>' });
+    expect(c.mail?.outlook).toMatchObject({ tenantId: 'tenant-1234', clientId: 'client-5678', sender: 'pmis@sham.test' });
   });
 
   it('refuses a half configuration with one readable error naming the missing setting', () => {
@@ -151,7 +151,7 @@ describe('the Graph sendMail client', () => {
 
   it('an unreachable Graph is transient, never a raw fetch error', async () => {
     const down = new OutlookMail(
-      { tenantId: 't', clientId: 'c', clientSecret: SECRET, sender: 'pmis@aljeel.test', timeoutMs: 1000 },
+      { tenantId: 't', clientId: 'c', clientSecret: SECRET, sender: 'pmis@sham.test', timeoutMs: 1000 },
       fetch,
       { loginBase: 'http://127.0.0.1:1', graphBase: 'http://127.0.0.1:1' },
     );
