@@ -5,7 +5,7 @@ import { login } from './helpers';
 // option, the pasted-list search and the Display menu, in en and ar. Synthetic data of the mocks only.
 for (const locale of ['en', 'ar'] as const) {
   test(`W8 table standard: wide headers, task list, pasted search, Display (${locale})`, async ({ page }) => {
-    await page.addInitScript((l) => { localStorage.setItem('pmis.locale', l); localStorage.removeItem('pmis.site.layout'); }, locale);
+    await page.addInitScript((l) => { localStorage.setItem('sham.locale', l); localStorage.removeItem('sham.site.layout'); }, locale);
     await login(page, 'pm');
     // wide table: section, group and column rows; the # cell spans the three
     await page.goto('/sites?section=master&layout=wide');
