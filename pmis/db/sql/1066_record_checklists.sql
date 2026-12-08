@@ -69,9 +69,14 @@ END $$;
 CREATE OR REPLACE FUNCTION public.checklist_can_edit(p_kind text, p_id uuid) RETURNS boolean
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
+  -- Door rule (pure reader): a signed-in person, or a signed background job (no person, via job, with a job name). Anyone else is refused.
+  IF public.app_actor() IS NULL AND NOT (public.app_ctx_user() IS NULL AND coalesce(public.app_ctx_via(), '') = 'job' AND nullif(public.app_ctx_get('job_name'), '') IS NOT NULL) THEN
+    RAISE EXCEPTION 'checklist_can_edit: a signed-in user or a signed job is required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.checklist_parent(p_kind, p_id, true);
   RETURN true;
-EXCEPTION WHEN OTHERS THEN
+EXCEPTION WHEN insufficient_privilege THEN RAISE;
+WHEN OTHERS THEN
   RETURN false;
 END $$;
 
