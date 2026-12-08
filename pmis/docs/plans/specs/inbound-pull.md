@@ -1,4 +1,4 @@
-# Inbound pull (REG-PROP-6, contract 0.15.4093, migration 4093)
+# Inbound pull (REG-PROP-6, contract 0.15.4093, migration 9432)
 
 Stacked on the inbound integrations PR (4084). The signed push (receiver + map + draft, off by default) is built there; this adds the
 scheduled pull half of the gap: the API asks a configured URL on an interval and feeds the body through the same map-and-draft path.

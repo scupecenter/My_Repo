@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, makeAdmin, superDb } from './helpers';
 
 /**
- * Migration 4093 (REG-PROP-6, inbound pull). A source pulls on an interval only while on and with a URL; the save door validates,
+ * Migration 9432 (REG-PROP-6, inbound pull). A source pulls on an interval only while on and with a URL; the save door validates,
  * audits and never returns the token; due selection respects the interval and the mark; off by default. Everything runs in a
  * rolled-back transaction.
  */
@@ -15,7 +15,7 @@ type J = Record<string, any>;
 beforeAll(async () => { db = await superDb(); adminId = (await makeAdmin(db)).id; });
 afterAll(async () => { await db.end(); });
 
-describe('inbound pull (migration 4093)', () => {
+describe('inbound pull (migration 9432)', () => {
   it('is off by default, saves a validated and audited pull, and the due selection respects the interval and the mark', async () => {
     const reg = (await db.query(`SELECT register_key FROM register_definitions WHERE record_types = ARRAY[]::text[] ORDER BY register_key LIMIT 1`)).rows[0] as { register_key: string };
     await db.query('BEGIN');

@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../generated/prisma/client";
 import { randomBytes, randomUUID } from "node:crypto";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
@@ -77,8 +77,8 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
 
   // ------------------------------------------------------------------ admin doors
   /** GET /settings/integrations/inbound */
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   async overview(_auth: AuthContext) {
+    void _auth; // the request context already carries the caller; kept for a uniform service signature
     await this.access.requireAdmin("admin.settings", "view");
     const r = await this.db.tx.$queryRaw<{ j: J }[]>`SELECT admin_inbound_overview() AS j`;
     return r[0]!.j;
@@ -154,8 +154,9 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
     return r[0]!.j;
   }
 
-  /** PUT /settings/integrations/inbound/sources/:id/pull: the scheduled pull of a source (4093). The URL passes the webhook guard (https, public addresses). */
+  /** PUT /settings/integrations/inbound/sources/:id/pull: the scheduled pull of a source (9432). The URL passes the webhook guard (https, public addresses). */
   async savePull(_auth: AuthContext, id: string, raw: unknown) {
+    void _auth;
     await this.access.requireAdmin("admin.settings", "edit");
     const sid = parse(uuidSchema, id);
     const b = parse(inboundPullSchema, raw);
@@ -176,17 +177,18 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
    */
   async receive(code: string, ip: string | null, headers: Record<string, string | string[] | undefined>, rawBody: Buffer | undefined): Promise<InboundResult> {
     const unauthorised: InboundResult = { http: 401, body: { code: "unauthenticated", detail: "Not accepted." } };
-    const wait = this.limiter.hit(`inbound:${ip ?? "unknown"}`, PER_IP_PER_MINUTE);
+    const wait = await this.limiter.hit(`inbound:${ip ?? "unknown"}`, PER_IP_PER_MINUTE);
     if (wait) return { http: 429, body: { code: "rate_limited", retry_after: wait } };
     if (!/^[a-z][a-z0-9_-]{2,39}$/.test(code) || !rawBody || rawBody.length === 0) return unauthorised;
     const h = (n: string): string | undefined => {
       const v = headers[n];
       return Array.isArray(v) ? v[0] : v;
     };
-    const keyId = h("x-gsdn-key");
-    const ts = h("x-gsdn-timestamp");
-    const nonce = h("x-gsdn-nonce");
-    const sig = h("x-gsdn-signature");
+    // The `x-sham-*` headers are read first; when one is missing, the alternate header of the same name is read.
+    const keyId = h("x-sham-key") ?? h("x-gsdn-key");
+    const ts = h("x-sham-timestamp") ?? h("x-gsdn-timestamp");
+    const nonce = h("x-sham-nonce") ?? h("x-gsdn-nonce");
+    const sig = h("x-sham-signature") ?? h("x-gsdn-signature");
     const src = await this.lookup(code);
     if (!src || !src.enabled) return unauthorised;
     if (!(await this.ipAllowed(src.ip_allowlist, ip))) {
@@ -272,7 +274,7 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
 
   // ------------------------------------------------------------------ the pull job
   /**
-   * Pulls the due sources once each (4093): GET the configured https URL and feed the JSON body through inbound_receive, the same
+   * Pulls the due sources once each (9432): GET the configured https URL and feed the JSON body through inbound_receive, the same
    * map, type checks, daily cap, dry run and request log as a signed push. A fetch, redirect, non-2xx or JSON failure is logged as a
    * rejected request (reason pull_failed). pull_last_at is marked on every attempt, so the interval is the only throttle. Never throws.
    */
