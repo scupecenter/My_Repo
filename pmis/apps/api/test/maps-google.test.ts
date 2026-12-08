@@ -129,4 +129,19 @@ describe('Google Maps provider', () => {
     expect((await save({ ...GOOG, cap_geocoding: 0, hard_stop: false })).status).toBe(200);
     expect((await plain.api.call('get', `/maps/google/geocode?q=c`)).status).toBe(200);
   });
+
+  it('one person is limited per minute and feature (30 geocoding calls), and another person is not affected', async () => {
+    expect((await save({ ...GOOG, cap_geocoding: 0, hard_stop: false })).status).toBe(200);
+    const statuses: number[] = [];
+    let retry = '';
+    for (let i = 0; i < 40; i++) {
+      const r = await plain.api.call('get', `/maps/google/geocode?q=limit${i}`);
+      statuses.push(r.status);
+      if (r.status === 429) retry = String(r.headers['retry-after'] ?? '');
+    }
+    expect(statuses.filter((x) => x === 200).length).toBeLessThanOrEqual(30);
+    expect(statuses.at(-1)).toBe(429);
+    expect(Number(retry)).toBeGreaterThan(0);
+    expect((await admin.api.call('get', `/maps/google/geocode?q=other`)).status).toBe(200);
+  });
 });

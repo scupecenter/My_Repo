@@ -1,6 +1,8 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client";
 import { AccessService } from "../access/access.service";
+import type { AuthContext } from "../auth/auth.types";
+import { RateLimiter } from "../auth/rate-limiter";
 import { parse } from "../common/zod";
 import { ProblemException, problems } from "../common/problem";
 import { APP_CONFIG, AppConfig } from "../config/config";
@@ -19,6 +21,8 @@ const DEFAULT: GoogleCfg = {
   cap_geocoding: 10000, cap_places: 10000, cap_routes: 10000, cap_tiles: 100000, alert_percent: 80, hard_stop: true, region: "",
 };
 const TIMEOUT_MS = 8000;
+/** Calls per signed-in person per minute and feature, kept in the shared database limiter (rate_limit_events), so one person cannot use up the monthly cap and a restart forgets nothing. Tiles come in bursts of many per view. */
+const PER_USER_PER_MINUTE: Record<Feature, number> = { geocoding: 30, places: 60, routes: 20, tiles: 600 };
 const HOSTS = new Set(["maps.googleapis.com", "places.googleapis.com", "routes.googleapis.com", "tile.googleapis.com"]);
 const CAP_KEY: Record<Feature, "cap_geocoding" | "cap_places" | "cap_routes" | "cap_tiles"> = { geocoding: "cap_geocoding", places: "cap_places", routes: "cap_routes", tiles: "cap_tiles" };
 /** The API key shape of Google (letters, digits, dash, underscore). Anything else is treated as "no key" and never used. */
@@ -42,6 +46,7 @@ export class MapsGoogleService {
   constructor(
     private readonly db: DbService,
     private readonly access: AccessService,
+    private readonly limiter: RateLimiter,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -83,11 +88,13 @@ export class MapsGoogleService {
   }
 
   /** Gate and count one call. 404 when off or the feature is off, 503 when the key is missing, 429 at a cap with hard stop. */
-  private async gate(sw: Switch, f: Feature, n = 1): Promise<{ cfg: GoogleCfg; key: string }> {
+  private async gate(auth: AuthContext, sw: Switch, f: Feature, n = 1): Promise<{ cfg: GoogleCfg; key: string }> {
     const c = await this.cfg();
     if (!c.enabled || !c[sw]) throw problems.notFound("Google Maps is not switched on for this feature (Settings > Screens > Map).");
     const key = this.key();
     if (!key) throw new ProblemException(503, "internal_error", { detail: "Google Maps has no key on the server (GOOGLE_MAPS_API_KEY)." });
+    const wait = await this.limiter.hit(`maps-google:${f}:${auth.user.id}`, PER_USER_PER_MINUTE[f]);
+    if (wait > 0) throw new ProblemException(429, "rate_limited", { detail: "Too many Google Maps calls from this account. Try again shortly.", headers: { "Retry-After": String(wait) } });
     const id = `${this.month()}:${f}`, used = this.used.get(id) ?? 0, cap = c[CAP_KEY[f]];
     if (cap > 0 && used + n > cap && c.hard_stop) throw new ProblemException(429, "rate_limited", { detail: "The monthly Google Maps cap for this feature is reached.", headers: { "Retry-After": "3600" } });
     this.used.set(id, used + n);
@@ -122,26 +129,26 @@ export class MapsGoogleService {
   }
 
   /** GET /maps/google/geocode */
-  async geocode(raw: unknown, language?: string) {
+  async geocode(auth: AuthContext, raw: unknown, language?: string) {
     const q = parse(geocodeQuerySchema, raw);
-    const { cfg, key } = await this.gate("geocoding", "geocoding");
+    const { cfg, key } = await this.gate(auth, "geocoding", "geocoding");
     const p = new URLSearchParams({ address: q.q, key, language: this.lang(language) });
     if (cfg.region) p.set("region", cfg.region.toLowerCase());
     return { results: this.geoResults(await this.json(await this.call(`https://maps.googleapis.com/maps/api/geocode/json?${p}`), "geocode")) };
   }
 
   /** GET /maps/google/reverse */
-  async reverse(raw: unknown, language?: string) {
+  async reverse(auth: AuthContext, raw: unknown, language?: string) {
     const q = parse(reverseQuerySchema, raw);
-    const { key } = await this.gate("geocoding", "geocoding");
+    const { key } = await this.gate(auth, "geocoding", "geocoding");
     const p = new URLSearchParams({ latlng: `${q.lat},${q.lon}`, key, language: this.lang(language) });
     return { results: this.geoResults(await this.json(await this.call(`https://maps.googleapis.com/maps/api/geocode/json?${p}`), "reverse")).slice(0, 1) };
   }
 
   /** GET /maps/google/places/autocomplete (Places API New; the session token ties the keystrokes to the one details call) */
-  async autocomplete(raw: unknown, language?: string) {
+  async autocomplete(auth: AuthContext, raw: unknown, language?: string) {
     const q = parse(autocompleteQuerySchema, raw);
-    const { cfg, key } = await this.gate("places", "places");
+    const { cfg, key } = await this.gate(auth, "places", "places");
     const body: Record<string, unknown> = { input: q.q, languageCode: this.lang(language) };
     if (q.session) body.sessionToken = q.session;
     if (cfg.region) body.regionCode = cfg.region.toUpperCase();
@@ -159,10 +166,10 @@ export class MapsGoogleService {
   }
 
   /** GET /maps/google/places/:placeId (minimal field mask: id, name, address, location) */
-  async place(rawParam: unknown, rawQuery: unknown, language?: string) {
+  async place(auth: AuthContext, rawParam: unknown, rawQuery: unknown, language?: string) {
     const { placeId } = parse(placeParamSchema, rawParam);
     const q = parse(placeQuerySchema, rawQuery);
-    const { key } = await this.gate("places", "places");
+    const { key } = await this.gate(auth, "places", "places");
     const p = new URLSearchParams({ languageCode: this.lang(language) });
     if (q.session) p.set("sessionToken", q.session);
     const res = await this.call(`https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}?${p}`, { headers: { "x-goog-api-key": key, "x-goog-fieldmask": "id,displayName.text,formattedAddress,location" } });
@@ -174,9 +181,9 @@ export class MapsGoogleService {
   }
 
   /** GET /maps/google/route (Routes API, not the legacy Directions; no traffic = the lowest tier; field mask: distance, duration, polyline) */
-  async route(raw: unknown, language?: string) {
+  async route(auth: AuthContext, raw: unknown, language?: string) {
     const { points } = parse(routeQuerySchema, raw);
-    const { key } = await this.gate("routing", "routes");
+    const { key } = await this.gate(auth, "routing", "routes");
     const loc = (p: { lat: number; lon: number }) => ({ location: { latLng: { latitude: p.lat, longitude: p.lon } } });
     const body = {
       origin: loc(points[0]!), destination: loc(points[points.length - 1]!), intermediates: points.slice(1, -1).map(loc),
@@ -207,9 +214,9 @@ export class MapsGoogleService {
   private sessionRegion(): string { return "US"; }
 
   /** GET /maps/google/tiles/:layer/:z/:x/:y: one picture, passed through with its type; never cached on the server (the terms of the tiles). */
-  async tile(rawParam: unknown, language?: string): Promise<{ type: string; data: Buffer }> {
+  async tile(auth: AuthContext, rawParam: unknown, language?: string): Promise<{ type: string; data: Buffer }> {
     const t = parse(tileParamSchema, rawParam);
-    const { key } = await this.gate(t.layer === "satellite" ? "satellite" : "road_tiles", "tiles");
+    const { key } = await this.gate(auth, t.layer === "satellite" ? "satellite" : "road_tiles", "tiles");
     const lang = this.lang(language);
     for (let attempt = 0; attempt < 2; attempt++) {
       const token = await this.session(t.layer, key, lang);
