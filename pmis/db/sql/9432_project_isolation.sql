@@ -17,7 +17,9 @@
 
 CREATE OR REPLACE FUNCTION public.app_project_isolation_on() RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT coalesce((SELECT (value ->> 'enabled')::boolean AND (value ->> 'isolation')::boolean
+  -- Safe cast: a value that is not a boolean (a bad manual edit) means off and never raises inside a query.
+  SELECT coalesce((SELECT CASE WHEN jsonb_typeof(value -> 'enabled') = 'boolean' AND jsonb_typeof(value -> 'isolation') = 'boolean'
+                               THEN (value ->> 'enabled')::boolean AND (value ->> 'isolation')::boolean ELSE false END
                    FROM public.settings WHERE key = 'multi_project.config'), false)
 $$;
 

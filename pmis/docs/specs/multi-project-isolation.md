@@ -20,7 +20,12 @@ Restrictive policies named `project_isolation` (FOR ALL, USING and WITH CHECK), 
 
 The three helpers (`app_project_isolation_on`, `app_project_visible`, `app_site_project_visible`) are owned by `pmis_definer` (BYPASSRLS, no recursion) and do not call
 `app_is_seeding()`: inside a definer function that test is always true. The seed path is tested in the policy expression, where `current_user` is the caller.
-EXECUTE stays with PUBLIC like `app_actor()`. No role, grant, existing policy or function signature changes.
+EXECUTE stays with PUBLIC like `app_actor()`. The helper reads `multi_project.config` with a safe cast: a value that is not a boolean means off and never raises inside a query.
+Migrations 9432 and 9433 change no role, grant, existing policy or function signature.
+
+The stacked 9183 commit of the same pull request does revoke INSERT, UPDATE, DELETE and TRUNCATE on `projects` and `project_members` from `pmis_app` (migration and `app_grants.sql`).
+While the database role rename (#3490) is open, that line names `pmis_app` only; the sweep that lands with #3490 makes it `sham_app, pmis_app`, as for the marketplace tables.
+The role guards in 9432 (`pmis_definer`) use the old name, which #3490 keeps as an alias.
 
 Isolation follows membership (all projects a person belongs to), not the project chosen in the switcher; the switcher stays a convenience (`project_members.is_default`),
 so the signed session context (`app_begin`) is untouched.
