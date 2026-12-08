@@ -71,6 +71,9 @@ describe('stored roll-ups', () => {
       // a plain setting does not stand in for the signed context
       await db.query(`SELECT set_config('app.job_name', 'notification_policy', false)`);
       await expect(db.query(`SELECT rollup_refresh(NULL, 10)`)).rejects.toThrow(/notification_policy job context/);
+      // the read path (rollup_values_for -> rollup_refresh_run) needs no job context
+      await db.query(`SELECT set_config('app.job_name', '', false)`);
+      expect((await db.query(`SELECT rollup_values_for('{}'::uuid[]) AS j`)).rows[0].j).toEqual({});
     } finally {
       await db.query(`SELECT set_config('app.job_name', '', false)`);
       await db.query('RESET ROLE');

@@ -133,11 +133,12 @@ BEGIN
 END $$;
 
 -- Drain the queue (p_hosts NULL = every host). Returns how many values were written.
-CREATE OR REPLACE FUNCTION rollup_refresh(p_hosts uuid[], p_limit integer) RETURNS integer
+-- The drain itself, called by the gated door and by rollup_values_for (the read path recomputes what is queued). No grant to pmis_app:
+-- the two callers reach it as the definer owner.
+CREATE OR REPLACE FUNCTION rollup_refresh_run(p_hosts uuid[], p_limit integer) RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE e record; r record; n integer := 0;
 BEGIN
-  PERFORM public.rollup_require_refresh();
   FOR e IN SELECT q.def_code, q.host_entity FROM public.rollup_events q
             WHERE p_hosts IS NULL OR q.host_entity = ANY (p_hosts)
             ORDER BY q.queued_at LIMIT greatest(coalesce(p_limit, 500), 1) FOR UPDATE SKIP LOCKED LOOP
@@ -154,6 +155,13 @@ BEGIN
   RETURN n;
 END $$;
 
+CREATE OR REPLACE FUNCTION rollup_refresh(p_hosts uuid[], p_limit integer) RETURNS integer
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  PERFORM public.rollup_require_refresh();
+  RETURN public.rollup_refresh_run(p_hosts, p_limit);
+END $$;
+
 -- What a record shows: {record id: {code: {value, computed_at, source_count}}} for the hosts the caller may read.
 CREATE OR REPLACE FUNCTION rollup_values_for(p_ids uuid[]) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
@@ -162,7 +170,7 @@ BEGIN
   IF p_ids IS NULL OR coalesce(array_length(p_ids, 1), 0) = 0 THEN RETURN res; END IF;
   SELECT array_agg(r.entity_id) INTO ents FROM public.register_records r WHERE r.id = ANY (p_ids) AND public.app_region_read(r.is_global, r.region_id);
   IF ents IS NULL THEN RETURN res; END IF;
-  PERFORM public.rollup_refresh(ents, 500);
+  PERFORM public.rollup_refresh_run(ents, 500);
   FOR rec IN SELECT r.id, r.entity_id, r.register_key FROM public.register_records r WHERE r.id = ANY (p_ids) AND public.app_region_read(r.is_global, r.region_id) LOOP
     FOR v IN SELECT d.code, d.name_en, d.name_ar, d.source_register, x.value, x.source_count, x.computed_at
                FROM public.rollup_defs d LEFT JOIN public.rollup_values x ON x.def_code = d.code AND x.host_entity = rec.entity_id
@@ -253,7 +261,7 @@ BEGIN
   ALTER TABLE rollup_defs OWNER TO pmis_definer;
   ALTER TABLE rollup_values OWNER TO pmis_definer;
   ALTER TABLE rollup_events OWNER TO pmis_definer;
-  FOREACH f IN ARRAY ARRAY['rollup_enqueue_trg()', 'rollup_compute(text,uuid)', 'rollup_refresh(uuid[],integer)', 'rollup_values_for(uuid[])', 'rollup_defs_json()', 'admin_save_rollup_def(text,jsonb,text,integer)'] LOOP
+  FOREACH f IN ARRAY ARRAY['rollup_enqueue_trg()', 'rollup_compute(text,uuid)', 'rollup_refresh(uuid[],integer)', 'rollup_refresh_run(uuid[],integer)', 'rollup_values_for(uuid[])', 'rollup_defs_json()', 'admin_save_rollup_def(text,jsonb,text,integer)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
   END LOOP;
