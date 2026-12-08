@@ -1,12 +1,12 @@
--- 9439_link_rule_state_event: Q6, the link rule event "target state changed" (contract 0.15.3906). Additive. Stacked on 9438 (the same columns).
+-- 9439_link_rule_state_event: Q6, the link rule event "target state changed" (contract 0.15.3906). Additive. Stacked on 4922 (the same columns).
 -- Mirror: db/sql/9439_link_rule_state_event.sql (kept identical to prisma/migrations/9439_link_rule_state_event/migration.sql).
 --
--- Choice: the draft rule of 9438 fires when a record of the linked register is approved. This adds the second event: when that record MOVES to a chosen state
+-- Choice: the draft rule of 4922 fires when a record of the linked register is approved. This adds the second event: when that record MOVES to a chosen state
 -- (entry = returned for correction, in_review, in_approval or voided), the same action opens the same kind of entry draft in the register that holds the link.
 --   1. link_triggers.event_kind accepts 'target_state_changed' (its CHECK is re-created); params.to_state names the state. No new column, table, role, policy or key.
 --   2. link_rule_save is re-created (same signature) to take event_kind and to_state in params; link_rule_preview samples the records in that state.
 --   3. link_rule_state_event(record, old state) is called from doc_record_state_moved, the existing generic AFTER UPDATE OF state trigger on register_records
---      (patched in place from its live text, idempotent): no new row trigger, the budget is unchanged. Same guards as 9438: one draft per rule and record, daily
+--      (patched in place from its live text, idempotent): no new row trigger, the budget is unchanged. Same guards as 4922: one draft per rule and record, daily
 --      cap, depth 3, 5 rules, its own block so a failure never blocks the change of state, off by default.
 -- One draft rule per link still holds: a link has the approved event or the state event, not both. Rollback: switch the rule off.
 

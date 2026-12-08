@@ -13,7 +13,7 @@ The draft-rule form on the Link triggers screen (Settings, Alerts, Link triggers
 English and Arabic wording.
 
 ## Reuse and host
-The same screen, form, save hook (`useSaveLinkRule`, POST/PUT), SQL door `link_rule_save` (accepts every key since migrations 9438/9439/9440), audit, dry run and guards. `LinkRuleInput` in the contract gains `require_upload` (the API accepts it since 0.15.4100). The web schema type is extended by a manual `LinkRuleBody` type; the generated schema file is not edited. No new permission key or role: the existing settings admin guard.
+The same screen, form, save hook (`useSaveLinkRule`, POST/PUT), SQL door `link_rule_save` (accepts every key since migrations 4922/9439/9440), audit, dry run and guards. `LinkRuleInput` in the contract gains `require_upload` (the API accepts it since 0.15.4100). The web schema type is extended by a manual `LinkRuleBody` type; the generated schema file is not edited. No new permission key or role: the existing settings admin guard.
 
 ## Guards (unchanged, in the database)
 Entry drafts only; once per rule and record; daily cap per rule (default 50, max 200); chain depth 3; at most 5 enabled rules per register; static loop check at save; every save asks for a reason and writes an audit row. Rollback: switch the rule off.
