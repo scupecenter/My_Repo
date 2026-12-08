@@ -7,7 +7,7 @@ import { applyContext, jobContext } from '../logs/context';
  * (migration 9336). A public callback has no signed-in person, so it starts its own short transaction with a user-less job context.
  */
 /** saml_login: the public sign-in reads (provider list, SP metadata, the login redirect); local_sign_in: the SAML-enforcement check of a local sign-in (4264). */
-export type SsoCallbackJob = 'oidc_start' | 'oidc_callback' | 'saml_callback' | 'saml_login' | 'local_sign_in';
+export type SsoCallbackJob = 'oidc_start' | 'oidc_callback' | 'saml_callback' | 'saml_login' | 'local_sign_in' | 'sso_login';
 
 export function inSsoDoor<T>(db: DbService, job: SsoCallbackJob, fn: (tx: Tx) => Promise<T>): Promise<T> {
   return db.client.$transaction(async (tx) => {
