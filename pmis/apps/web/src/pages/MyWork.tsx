@@ -56,7 +56,7 @@ const SLA_TONE: Record<string, string> = { red: 'bg-lateInk', amber: 'bg-waitInk
 const slaOf = (x: TaskSummary): string => (x.sla?.colour && SLA_KEYS.includes(x.sla.colour as (typeof SLA_KEYS)[number]) ? x.sla.colour : 'none');
 const BUCKETS = [['late', AlertTriangle], ['do_now', Pencil], ['waiting', Clock], ['pool', HandMetal]] as const;
 
-function Row({ task, n, tbl, onOpen, fmt }: { task: TaskSummary; n: number; tbl: TableApi; onOpen: (id: string) => void; fmt: FormatApi<TaskSummary> }) {, checked, onCheck }: { task: TaskSummary; n: number; tbl: TableApi; onOpen: (id: string) => void; checked: boolean; onCheck: () => void }) {
+function Row({ task, n, tbl, onOpen, fmt, checked, onCheck }: { task: TaskSummary; n: number; tbl: TableApi; onOpen: (id: string) => void; fmt: FormatApi<TaskSummary>; checked: boolean; onCheck: () => void }) {
   const { t, i18n } = useTranslation();
   const name = i18n.language === 'ar' && task.name_ar ? task.name_ar : task.name_en;
   const claimed = task.ball_in_court?.claimed_by;
