@@ -103,6 +103,7 @@ BEGIN
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     REVOKE ALL ON public.order_lines FROM pmis_app;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN REVOKE ALL ON public.order_lines FROM sham_app; END IF;
     GRANT EXECUTE ON FUNCTION order_lines_list(uuid), order_lines_save(uuid,jsonb,text) TO pmis_app;
   END IF;
 END $$;

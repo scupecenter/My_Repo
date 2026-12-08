@@ -385,5 +385,6 @@ BEGIN
     GRANT EXECUTE ON FUNCTION wh_lots_state(), admin_set_wh_lots(boolean, text, integer) TO pmis_app;
     GRANT SELECT ON wh_movement_lots TO pmis_app;
     REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON wh_movement_lots FROM pmis_app;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON wh_movement_lots FROM sham_app; END IF;
   END IF;
 END $$;
