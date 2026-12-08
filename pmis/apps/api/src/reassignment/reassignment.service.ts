@@ -176,21 +176,32 @@ export class ReassignmentService {
     if (!b.training_ack) throw new ProblemException(409, 'training_warning', { detail: `${detail} Send it again to go on.`, errors });
   }
 
+  /** One ops_reassign_tasks pass with the error mapping shared by the dry (permission) pass and the real pass. */
+  private async reassignPass(b: z.infer<typeof reassignSchema>): Promise<ReassignResultDto> {
+    let r: ReassignResultDto | undefined;
+    try {
+      [r] = (await this.db.tx.$queryRaw<{ r: ReassignResultDto }[]>(Prisma.sql`SELECT ops_reassign_tasks(${JSON.stringify(b)}::jsonb) AS r`)).map((x) => x.r);
+    } catch (e) {
+      const p = mapDbError(e);
+      if (!p) throw e;
+      // the person named to receive the tasks cannot hold any (inactive, absent today, the same person): the request itself is refused
+      if (p.code === 'not_eligible_holder') throw new ProblemException(422, 'not_eligible_holder', { detail: p.opts.detail, errors: [{ path: '/to_user_id', code: 'not_eligible_holder' }] });
+      throw p;
+    }
+    if (!r) throw new ProblemException(500, 'internal_error', {});
+    return r;
+  }
+
   async reassign(auth: AuthContext, raw: unknown, key: string | undefined): Promise<ReassignResultDto> {
     const b = parse(reassignSchema, raw);
-    await this.trainingCheck(b);
     return this.idem.run(auth.user.id, 'tasks.reassign', key, b, async () => {
-      let r: ReassignResultDto | undefined;
-      try {
-        [r] = (await this.db.tx.$queryRaw<{ r: ReassignResultDto }[]>(Prisma.sql`SELECT ops_reassign_tasks(${JSON.stringify(b)}::jsonb) AS r`)).map((x) => x.r);
-      } catch (e) {
-        const p = mapDbError(e);
-        if (!p) throw e;
-        // the person named to receive the tasks cannot hold any (inactive, absent today, the same person): the request itself is refused
-        if (p.code === 'not_eligible_holder') throw new ProblemException(422, 'not_eligible_holder', { detail: p.opts.detail, errors: [{ path: '/to_user_id', code: 'not_eligible_holder' }] });
-        throw p;
-      }
-      if (!r) throw new ProblemException(500, 'internal_error', {});
+      // 9341 (#1874): the permission decision comes first. ops_reassign_tasks checks the lead grant and the target's
+      // eligibility inside, so a dry pass makes that decision without writes; only then does the training check ask
+      // its question. Before this order a caller without the reassign grant could probe a person's training through
+      // the 409 training_warning / 422 training_missing answers.
+      if (!b.dry_run) await this.reassignPass({ ...b, dry_run: true });
+      await this.trainingCheck(b);
+      const r = await this.reassignPass(b);
       // one task: its refusal is the answer (the screen shows it), as for the single transitions
       const only = r.failed[0];
       if (b.scope === 'task' && only && r.done.length === 0) {

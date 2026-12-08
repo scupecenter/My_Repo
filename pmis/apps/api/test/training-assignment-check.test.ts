@@ -1,6 +1,6 @@
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { superDb } from './helpers';
+import { beginAs, makeAdmin, makeUser, superDb } from './helpers';
 
 /** Migration 1147 (G-8): the check before a task is handed to a person without valid training. */
 let db: PgClient;
@@ -15,9 +15,28 @@ describe('training assignment check', () => {
     expect(c.required_types).toContain('Induction');
   });
 
-  it('a person with no record has a gap for every required type', async () => {
-    const r = (await db.query(`SELECT training_gaps(gen_random_uuid()) AS g`)).rows[0].g as string[];
-    expect(r).toEqual(['Induction']);
+  it('a person with no record has a gap for every required type, and only a lead or an administrator may ask (9341)', async () => {
+    // no signed-in actor: refused
+    await expect(db.query(`SELECT training_gaps(gen_random_uuid()) AS g`)).rejects.toThrow();
+    await db.query('BEGIN');
+    try {
+      // a plain user (no lead grant anywhere): refused with action_forbidden
+      const plain = await makeUser(db, { assigned: true });
+      await beginAs(db, plain.id);
+      await expect(db.query(`SELECT training_gaps(gen_random_uuid()) AS g`)).rejects.toThrow();
+    } finally {
+      await db.query('ROLLBACK');
+    }
+    // a System Admin: the gaps
+    await db.query('BEGIN');
+    try {
+      const admin = await makeAdmin(db);
+      await beginAs(db, admin.id);
+      const r = (await db.query(`SELECT training_gaps(gen_random_uuid()) AS g`)).rows[0].g as string[];
+      expect(r).toEqual(['Induction']);
+    } finally {
+      await db.query('ROLLBACK');
+    }
   });
 
   it('the Settings writer (2001) validates the types, needs a reason and an administrator, keeps block off by default and audits the change', async () => {
