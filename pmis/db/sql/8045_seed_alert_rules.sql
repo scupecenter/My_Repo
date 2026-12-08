@@ -3,10 +3,10 @@
 -- Notifications only, no record is written, no table, grant or permission change. Additive and idempotent: ON CONFLICT (code) DO NOTHING, so a rule an admin
 -- already created under a seed code, and a later run of the 8011 seed (same codes), change nothing. Re-running never switches a rule on or resets an edit.
 -- Mirror: db/sql/8045_seed_alert_rules.sql (kept byte-identical to prisma/migrations/8045_seed_alert_rules/migration.sql).
--- KINDS: the brief said 18; the closed catalogue as built on main has 17 (the kind list of alert-rules.service.ts, the table check and the alert_rules_run
---   branches agree: weekly_status_missing, record_idle, kpi_threshold, advance_unsettled, invoice_due_soon, link_orphans, sla_breach, link_empty, dlp_ending,
---   result_failed, date_approaching, stock_below_reorder, region_progress_drop, stuck_site, contractor_rejection_spike, link_conflict, company_doc_expiry).
---   This seeds those 17. A new kind added later needs its own seed row.
+-- KINDS: the closed catalogue on main has 18 kinds (the kind list of alert-rules.service.ts, the table check and the alert_rules_run branches agree): weekly_status_missing,
+--   record_idle, kpi_threshold, advance_unsettled, invoice_due_soon, link_orphans, sla_breach, link_empty, dlp_ending, result_failed, date_approaching, stock_below_reorder,
+--   region_progress_drop, stuck_site, contractor_rejection_spike, link_conflict, company_doc_expiry and wiki_verification_due (added by 4250, which this runs after).
+--   A new kind added later needs its own seed row.
 -- created_by/updated_by is the System actor (fixed id of 1368, no sign-in), re-inserted idempotently so this migration does not depend on 1368 having run.
 -- The params are the narrowest safe example where the kind needs one, and {} where the kind documents defaults. Nothing fires until an admin enables a rule in Settings.
 
@@ -87,7 +87,11 @@ VALUES
   ('seed-company-doc-expiry', 'company_doc_expiry', '{}'::jsonb, '{"type":"system_admin"}'::jsonb,
    'Company document expiring: {{company}}', 'مستند شركة يقترب انتهاؤه: {{company}}',
    '{{type}} of {{company}} expires on {{date}} ({{days}} days left).', 'ينتهي {{type}} للشركة {{company}} في {{date}} (متبقي {{days}} أيام).',
-   NULL, false, false, '00000000-0000-4000-a000-000000000001'::uuid, '00000000-0000-4000-a000-000000000001'::uuid)
+   NULL, false, false, '00000000-0000-4000-a000-000000000001'::uuid, '00000000-0000-4000-a000-000000000001'::uuid),
+  ('seed-wiki-verification-due', 'wiki_verification_due', '{"days_before":14}'::jsonb, '{"type":"system_admin"}'::jsonb,
+   'Wiki page to re-verify: {{page}}', 'صفحة ويكي تحتاج إعادة تحقق: {{page}}',
+   'The wiki page {{page}} is due for re-verification on {{due}} ({{days}} days left).', 'صفحة الويكي {{page}} تستحق إعادة التحقق في {{due}} (متبقي {{days}} أيام).',
+   '/wiki', false, false, '00000000-0000-4000-a000-000000000001'::uuid, '00000000-0000-4000-a000-000000000001'::uuid)
 ON CONFLICT (code) DO NOTHING;
 
 -- The seeds must pass the same params check the admin save applies; fail loudly here, not in the daily job.

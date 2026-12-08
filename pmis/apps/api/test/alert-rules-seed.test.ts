@@ -12,7 +12,7 @@ const SQL = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '8045_see
 const KINDS = [
   'weekly_status_missing', 'record_idle', 'kpi_threshold', 'advance_unsettled', 'invoice_due_soon', 'link_orphans', 'sla_breach', 'link_empty',
   'dlp_ending', 'result_failed', 'date_approaching', 'stock_below_reorder', 'region_progress_drop', 'stuck_site', 'contractor_rejection_spike',
-  'link_conflict', 'company_doc_expiry',
+  'link_conflict', 'company_doc_expiry', 'wiki_verification_due',
 ];
 let db: PgClient;
 type Seed = { code: string; kind: string; enabled: boolean; locked: boolean; params: unknown; audience: unknown; title_en: string; title_ar: string; body_en: string; body_ar: string };
