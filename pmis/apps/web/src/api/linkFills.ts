@@ -20,8 +20,8 @@ export const useSaveLinkFills = () => {
   });
 };
 
-/** 9403 (C3-01): picking a linked record in a record form applies the active fills at once; the approval trigger (0772) keeps covering approvals. */
+/** 9403 (C3-01): picking a linked record in a record form applies the active fills at once; the approval trigger (0772) keeps covering approvals. The door re-reads the stored source record, so a record not yet saved fills nothing. */
 export const useApplyLinkFillPick = () =>
-  useMutation<{ filled: { field: string; value: unknown }[] }, ApiError, { key: string; body: { link_field: string; target: string; values: Record<string, unknown> } }>({
+  useMutation<{ filled: { field: string; value: unknown }[] }, ApiError, { key: string; body: { link_field: string; target: string; source_id: string } }>({
     mutationFn: ({ key, body }) => api.post(`/registers/${key}/link-fills/apply`, { body }),
   });

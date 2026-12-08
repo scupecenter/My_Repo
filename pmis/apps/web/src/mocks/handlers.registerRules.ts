@@ -127,15 +127,17 @@ export const registerRulesHandlers = [
   http.post(`${B}/registers/:key/link-fills/apply`, async ({ params, request }) => {
     const g = guard();
     if (g) return g;
-    const b = (await request.json()) as { link_field?: string; target?: string; values?: Record<string, unknown> };
+    const b = (await request.json()) as { link_field?: string; target?: string; source_id?: string };
     const link = LF_LINKS.find((l) => l.register_key === params.key && l.link_field === b.link_field);
     if (!link) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/link_field', code: 'invalid' }] });
     const filled: { field: string; value: unknown }[] = [];
     const rec = db().reg.records.find((r) => (r.id === b.target || r.entity_id === b.target) && r.register_key === link.target_register);
-    if (rec && rec.state === 'entry') {
+    // like the door: the values come only from the stored source record, never from the caller
+    const srcRec = db().reg.records.find((r) => (r.id === b.source_id || r.entity_id === b.source_id) && r.register_key === params.key);
+    if (rec && rec.state === 'entry' && srcRec) {
       const data = rec.data as Record<string, unknown>;
       for (const r of lf.filter((x) => x.register_key === params.key && x.link_field === b.link_field && x.is_active)) {
-        const v = b.values?.[r.source_field];
+        const v = srcRec.data[r.source_field];
         if (v === undefined || v === null || v === '') continue;
         const cur = data[r.target_field];
         if (cur !== undefined && cur !== null && cur !== '') continue;

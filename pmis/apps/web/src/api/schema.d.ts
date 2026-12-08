@@ -10205,7 +10205,7 @@ export interface paths {
         put?: never;
         /**
          * Apply the link fills when the entry form picks the linked record (C3-01, migration 9403)
-         * @description C3-01 (migration 9403, mirror `db/sql/9403_link_fills_apply_pick.sql`). The record-entry consumer of the fill rules of 0772: when the form picks the linked record, each active rule of the link field copies the draft's source value into the empty target field of the linked record, the same rules as the approval trigger (linked record still in entry, empty fields only, each fill audited `register_link_fill`). Needs create on the register for the region of the linked record. An unknown or replaced target fills nothing (no error). Inactive rules never fire.
+         * @description C3-01 (migration 9403, mirror `db/sql/9403_link_fills_apply_pick.sql`). The record-entry consumer of the fill rules of 0772: when the form picks the linked record, each active rule of the link field copies the value it re-reads from the stored source record (`source_id`) into the empty target field of the linked record, the same rules as the approval trigger (linked record still in entry, empty fields only, each fill audited `register_link_fill`). Caller-supplied values are never trusted. Needs create on the register for the region of the linked record. An unknown or replaced target or source fills nothing (no error). Inactive rules never fire.
          */
         post: operations["applyRegisterLinkFillPick"];
         delete?: never;
@@ -51453,9 +51453,8 @@ export interface operations {
                     link_field: string;
                     /** Format: uuid */
                     target_id: string;
-                    values?: {
-                        [key: string]: unknown;
-                    };
+                    /** Format: uuid */
+                    source_id: string;
                 };
             };
         };

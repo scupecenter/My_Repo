@@ -272,11 +272,12 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
   const sections = sectionsFor(def, data);
   const set = (code: string, v: unknown) => { setPrefilled((p) => { if (!p.has(code)) return p; const n = new Set(p); n.delete(code); return n; }); setData((d) => ({ ...d, [code]: v })); setDirty(true); setServer((s) => { const n = { ...s }; delete n[code]; return n; }); };
   // 9403 (C3-01): picking a linked record applies the active link fills at once (entry targets, empty fields only); silent when nothing fills.
+  // The door re-reads the stored source record (caller values are never trusted), so a record not yet saved fills nothing and is not asked.
   const applyPick = useApplyLinkFillPick();
   const pickLink = (code: string, v: unknown) => {
     set(code, v);
-    if (typeof v !== 'string' || !v) return;
-    applyPick.mutate({ key, body: { link_field: code, target: v, values: { ...data, [code]: v } } }, {
+    if (typeof v !== 'string' || !v || !record) return;
+    applyPick.mutate({ key, body: { link_field: code, target: v, source_id: record.entity_id } }, {
       onSuccess: (r) => { if (r.filled.length) toast(t('linkFills.applied', { count: r.filled.length })); },
     });
   };
