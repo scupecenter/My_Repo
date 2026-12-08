@@ -395,6 +395,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | weight_items | KEEP | Weights per item. |
 | list_catalogues | KEEP | Dropdown lists. |
 | entity_kinds | KEEP | The entity kinds catalogue (Settings > Records). |
+| link_types | KEEP | The kinds of link kept between records (configuration; Settings > Registers > Link types). |
+| rollup_defs | KEEP | Stored roll-up definitions (configuration; Settings > Registers > Roll-ups). |
 | list_values | KEEP | List values. |
 | field_definitions | KEEP | Custom field definitions. |
 | field_list_values | KEEP | Custom field list values. |
@@ -573,6 +575,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | wh_movements | Warehouse movements (DN, RN, PL, adjustments). |
 | wh_movement_lines | Movement lines. |
 | wh_movement_lots | Movement lots (lot number, expiry and quantity per line; FEFO option, off by default). |
+| record_links | Derived mirror of the links between records (rebuilt from the records). |
+| rollup_values | Stored roll-up values per definition and host record (derived). |
+| rollup_events | The queue of hosts whose roll-up needs a recompute. |
 | vehicle_reservations | Car Dispatcher bookings (the vehicles stay). |
 | assignment_readiness | Ready to mobilize per assignment. |
 | snags | QC snags. |
