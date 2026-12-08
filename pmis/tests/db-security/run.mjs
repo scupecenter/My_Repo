@@ -8,15 +8,15 @@
 // Exit:    0 = every case PASS, 1 = at least one case FAIL, 2 = setup failed (no verdict on the cases)
 //
 // Connection settings come from environment variables; the defaults are container-only test credentials:
-//   PMIS_SECSUITE_PSQL            psql binary                       (psql)
-//   PMIS_SECSUITE_PGHOST          host                              (127.0.0.1)
-//   PMIS_SECSUITE_PGPORT          port                              (5432)
-//   PMIS_SECSUITE_SUPER_USER      superuser that builds the DB      (postgres)
-//   PMIS_SECSUITE_SUPER_PASSWORD  its password                      (localtest)
-//   PMIS_SECSUITE_APP_USER        application role under test       (pmis_app)
-//   PMIS_SECSUITE_APP_PASSWORD    its password                      (testpass-123456)
-//   PMIS_SECSUITE_DB              scratch database name             (pmis_secsuite)
-//   PMIS_SECSUITE_CONTEXT_KEY     test session-context key, hex     (a fixed test key; loaded into pmis_context_keys, used by sign-context.mjs)
+//   SHAM_SECSUITE_PSQL            psql binary                       (psql)
+//   SHAM_SECSUITE_PGHOST          host                              (127.0.0.1)
+//   SHAM_SECSUITE_PGPORT          port                              (5432)
+//   SHAM_SECSUITE_SUPER_USER      superuser that builds the DB      (postgres)
+//   SHAM_SECSUITE_SUPER_PASSWORD  its password                      (localtest)
+//   SHAM_SECSUITE_APP_USER        application role under test       (pmis_app)
+//   SHAM_SECSUITE_APP_PASSWORD    its password                      (testpass-123456)
+//   SHAM_SECSUITE_DB              scratch database name             (pmis_secsuite)
+//   SHAM_SECSUITE_CONTEXT_KEY     test session-context key, hex     (a fixed test key; loaded into pmis_context_keys, used by sign-context.mjs)
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -24,27 +24,27 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const pmisRoot = resolve(here, '..', '..');
-const migrationsDir = join(pmisRoot, 'apps', 'api', 'prisma', 'migrations');
-const grantsFile = join(pmisRoot, 'db', 'sql', 'app_grants.sql');
+const shamRoot = resolve(here, '..', '..');
+const migrationsDir = join(shamRoot, 'apps', 'api', 'prisma', 'migrations');
+const grantsFile = join(shamRoot, 'db', 'sql', 'app_grants.sql');
 const sqlDir = join(here, 'sql');
 const casesDir = join(here, 'cases');
 const resultsDir = join(here, 'results');
 
-const env = (name, fallback) => process.env[name] ?? fallback;
+const env = (name, fallback) => process.env[name] ?? process.env[name.replace(/^SHAM_/, 'PMIS_')] ?? fallback;
 const cfg = {
-  psql: env('PMIS_SECSUITE_PSQL', 'psql'),
-  host: env('PMIS_SECSUITE_PGHOST', '127.0.0.1'),
-  port: env('PMIS_SECSUITE_PGPORT', '5432'),
-  superUser: env('PMIS_SECSUITE_SUPER_USER', 'postgres'),
-  superPassword: env('PMIS_SECSUITE_SUPER_PASSWORD', 'localtest'),
-  appUser: env('PMIS_SECSUITE_APP_USER', 'pmis_app'),
-  appPassword: env('PMIS_SECSUITE_APP_PASSWORD', 'testpass-123456'),
-  db: env('PMIS_SECSUITE_DB', 'pmis_secsuite'),
+  psql: env('SHAM_SECSUITE_PSQL', 'psql'),
+  host: env('SHAM_SECSUITE_PGHOST', '127.0.0.1'),
+  port: env('SHAM_SECSUITE_PGPORT', '5432'),
+  superUser: env('SHAM_SECSUITE_SUPER_USER', 'postgres'),
+  superPassword: env('SHAM_SECSUITE_SUPER_PASSWORD', 'localtest'),
+  appUser: env('SHAM_SECSUITE_APP_USER', 'pmis_app'),
+  appPassword: env('SHAM_SECSUITE_APP_PASSWORD', 'testpass-123456'),
+  db: env('SHAM_SECSUITE_DB', 'pmis_secsuite'),
   // Test key of the verified session context (migration 0069). Never a production key; the child processes (psql, sign-context.mjs) inherit it.
-  contextKey: env('PMIS_SECSUITE_CONTEXT_KEY', '5ec5a17e'.repeat(8)),
+  contextKey: env('SHAM_SECSUITE_CONTEXT_KEY', '5ec5a17e'.repeat(8)),
 };
-process.env.PMIS_SECSUITE_CONTEXT_KEY = cfg.contextKey;
+process.env.SHAM_SECSUITE_CONTEXT_KEY = cfg.contextKey;
 const signScript = join(here, 'sign-context.mjs');
 
 const args = process.argv.slice(2);
