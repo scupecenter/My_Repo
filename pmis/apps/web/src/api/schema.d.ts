@@ -821,30 +821,6 @@ export interface paths {
         patch: operations["updateDepartment"];
         trace?: never;
     };
-    "/settings/product-name": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The product name shown in user-visible text (0.15.4731)
-         * @description 0.15.4731 (migration 4731). The setting `ui.product_name`, default `PMIS`. Every signed-in user reads it; the public calendar feeds name their calendar from it. `version` is 0 until the first save.
-         */
-        get: operations["getUiProductName"];
-        /**
-         * Save the product name (reason, If-Match, audited)
-         * @description 0.15.4731. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field errors (422 `validation_failed`): `invalid` (1 to 60 characters: letters, digits, spaces and . & ( ) -), `unknown_key`. One audit row `ui_product_name_update` with before and after values and the reason.
-         */
-        put: operations["setUiProductName"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/users/{user_id}/org": {
         parameters: {
             query?: never;
@@ -35107,61 +35083,6 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
-        };
-    };
-    getUiProductName: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The name and its version. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UiProductName"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    setUiProductName: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UiProductNameInput"];
-            };
-        };
-        responses: {
-            /** @description The saved name and its new version. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UiProductName"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
         };
     };
     setUserOrg: {

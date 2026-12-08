@@ -198,7 +198,7 @@ export class MeService {
     const r = await this.db.tx.$queryRaw<{ r: FeedEvent[] | null }[]>(Prisma.sql`SELECT calendar_feed_events(${hash}::text) AS r`);
     const events = r[0]?.r;
     if (!events) return null;
-    const nm = await this.db.tx.$queryRaw<{ r: string }[]>`SELECT ui_product_name() AS r`;
-    return buildFeedIcs(events, new Date(), nm[0]?.r ?? 'PMIS');
+    const nm = await this.db.tx.$queryRaw<{ r: string }[]>`SELECT ui_product_name_public() ->> 'name' AS r`;
+    return buildFeedIcs(events, new Date(), nm[0]?.r ?? 'Sham PMIS');
   }
 }

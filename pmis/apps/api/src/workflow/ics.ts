@@ -38,7 +38,14 @@ function nextDay(iso: string): string {
   return d.toISOString().slice(0, 10);
 }
 
-export function buildIcs(tasks: IcsTask[], stamp: Date, productName = 'PMIS'): string {
+/** The product name goes into iCalendar header lines: control characters would start a new line, so they are removed. */
+function icsName(n: string): string {
+  const c = n.replace(/[\u0000-\u001f\u007f]/g, ' ').trim();
+  return c === '' ? 'Sham PMIS' : c;
+}
+
+export function buildIcs(tasks: IcsTask[], stamp: Date, rawName = 'Sham PMIS'): string {
+  const productName = icsName(rawName);
   const dtstamp = stamp.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', `PRODID:-//${productName}//My Work//EN`, 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${productName} My Work`];
   for (const t of tasks) {
@@ -71,7 +78,8 @@ export interface FeedEvent {
 }
 
 /** The personal feed as an iCalendar body: all-day events, no attendees, no links, no record text beyond site code, title and code. */
-export function buildFeedIcs(events: FeedEvent[], stamp: Date, productName = 'PMIS'): string {
+export function buildFeedIcs(events: FeedEvent[], stamp: Date, rawName = 'Sham PMIS'): string {
+  const productName = icsName(rawName);
   const dtstamp = stamp.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', `PRODID:-//${productName}//Personal feed//EN`, 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${productName} My dates`, 'REFRESH-INTERVAL;VALUE=DURATION:PT6H'];
   for (const e of events) {
