@@ -1,7 +1,6 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
 import { decryptSecret, encryptSecret, parseEncKey } from '../auth/totp';
 import { ProblemException, problems } from '../common/problem';
@@ -13,19 +12,12 @@ import { JobRunsService } from '../logs/job-runs.service';
 import { WorkflowService } from '../workflow/workflow.service';
 import {
   GoogleCalendarClient, OutlookCalendarClient, planPull, planPush, signState, verifyState,
-  type ExternalEvent, type ProviderClient, type SyncLink, type SyncTask,
+  type ProviderClient, type SyncLink, type SyncTask,
 } from './calendar-providers';
 
 const EVERY_MS = 60 * 60 * 1000;
 const PROVIDERS = ['google', 'outlook'] as const;
 type Provider = (typeof PROVIDERS)[number];
-
-const saveSchema = z.object({
-  provider: z.enum(PROVIDERS),
-  calendar_id: z.string().trim().min(1).max(200),
-  display_name: z.string().trim().max(200).optional(),
-  enabled: z.boolean().optional(),
-}).strict();
 
 interface ConnectionTokens {
   id: string; user_id: string; provider: Provider; calendar_id: string;

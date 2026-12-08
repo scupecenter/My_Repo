@@ -304,7 +304,7 @@ describe('hybrid mode list', () => {
       // contract 0.9.2: the self-service profile (details, email change and its decision, password, two-factor self-service, enforced mark)
       'POST /link-proposals/:id/apply', 'POST /link-proposals/:id/dismiss', 'GET /me/profile', 'GET /me/sessions', 'POST /me/sessions/revoke-others',
       'POST /me/sessions/:id/revoke', 'PATCH /me/profile', 'GET /admin/document-search-index', 'PUT /admin/document-search-index/ocr-enabled', 'GET /me/push', 'GET /me/calendar-feed',
-      'POST /me/calendar-feed', 'DELETE /me/calendar-feed', 'GET /me/calendar-feed/:file', 'POST /me/push/subscribe', 'POST /me/push/unsubscribe',
+      'POST /me/calendar-feed', 'DELETE /me/calendar-feed', 'GET /me/calendar-feed/:file', 'GET /me/calendar-sync', 'DELETE /me/calendar-sync/:id', 'GET /me/calendar-sync/callback', 'POST /me/calendar-sync/:id/sync', 'POST /me/calendar-sync/auth/:provider', 'POST /me/push/subscribe', 'POST /me/push/unsubscribe',
       'GET /me/notification-prefs', 'PUT /me/notification-prefs', 'POST /me/notification-prefs/snooze', 'POST /me/notification-prefs/test', 'GET /me/notification-prefs/decisions',
       'GET /admin/notification-personal', 'PUT /admin/notification-personal', 'GET /admin/notification-escalation', 'PUT /admin/notification-escalation', 'GET /admin/web-push',
       'PATCH /me/preferences', 'POST /me/password', 'POST /me/email-change', 'DELETE /me/email-change', 'POST /me/two-factor/enrol/start',
@@ -328,7 +328,6 @@ describe('hybrid mode list', () => {
       'PUT /settings/scenario-rules', 'GET /settings/sla-master-columns', 'GET /warehouse/dispatch-status', 'GET /warehouse/materials-flow', 'GET /warehouse/dispatch-status/:id',
       'GET /warehouse/pac-settings',
       // FT-17 (0.15.4252): calendar sync
-      'GET /me/calendar-sync', 'DELETE /me/calendar-sync/:id', 'GET /me/calendar-sync/callback', 'POST /me/calendar-sync/:id/sync', 'POST /me/calendar-sync/auth/:provider',
       'PUT /warehouse/pac-settings',
       'GET /warehouse/region-vendors', 'PUT /warehouse/region-vendors/:id',
       'GET /warehouse/items/:id/suppliers',
