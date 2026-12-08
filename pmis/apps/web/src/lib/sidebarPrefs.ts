@@ -15,7 +15,7 @@ export const BADGE_STYLES: BadgeStyle[] = ['full', 'dot', 'none'];
 export const NEVER_HIDDEN: readonly string[] = ['dashboard'];
 export const isHideable = (key: string) => !NEVER_HIDDEN.includes(key);
 /** Device-local choice (Profile, My sidebar): whether the search box (Ctrl+K) also finds the screens hidden from the menu. Off by default. */
-export const PALETTE_HIDDEN_KEY = 'pmis.palette.include_hidden';
+export const PALETTE_HIDDEN_KEY = 'sham.palette.include_hidden';
 
 const KEY = /^[a-z0-9_.]{1,60}$/;
 /** 0926 (SL-8): a Settings page key, `tab` or `tab/section`. */
