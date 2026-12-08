@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
@@ -176,7 +176,7 @@ export class ApprovalsService {
     const out: number[] = [];
     for (const x of arr) {
       const n = typeof x === 'string' && /^[0-9]+$/.test(x) ? Number(x) : NaN;
-      if (!Number.isInteger(n) || n < 1 || n > 7) throw problems.validation([{ path: `/${key}`, code: 'invalid', message: `${key} is a region id from 1 to 7.` }]);
+      if (!Number.isInteger(n) || n < 1 || n > 99) throw problems.validation([{ path: `/${key}`, code: 'invalid', message: `${key} is a region id from 1 to 99.` }]);
       out.push(n);
     }
     return out;
