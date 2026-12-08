@@ -665,6 +665,7 @@ DECLARE a jsonb; applied jsonb := '[]'::jsonb; skipped jsonb := '[]'::jsonb; u u
   rendered jsonb; loc text; kind text; pend record; sched jsonb; nxt date; step interval; cur jsonb; out jsonb := '[]'::jsonb;
   e jsonb; new_id uuid; n int; lt_id uuid; prop_id uuid;
 BEGIN
+  -- grant-gate: internal. Not granted to pmis_app or PUBLIC; only automation_recipe_fire() (row trigger, checks the editor) and automation_recipes_run() (signed job context) call it, so there is no caller to check here.
   o_record := p_record;
   mutable := p_record.state IN ('entry', 'in_review');
   SELECT d.module_key INTO mk FROM public.register_definitions d WHERE d.register_key = p_record.register_key;
