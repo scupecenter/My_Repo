@@ -90,6 +90,16 @@ describe('settings effective reader (P-18 wiring)', () => {
     expect((await eff({ device: 'dev-w2' }, LOCKED)).i).toMatchObject({ value: true, scope: 'system', locked: true });
   });
 
+  it('an unsigned pmis_app session without an actor is refused', async () => {
+    const app = new PgClient({ connectionString: process.env.TEST_DATABASE_URL }); // connects as pmis_app, no signed context
+    await app.connect();
+    try {
+      await expect(app.query(`SELECT settings_effective($1, '"dflt"'::jsonb) AS v`, [KEY])).rejects.toMatchObject({ code: '42501' });
+    } finally {
+      await app.end();
+    }
+  });
+
   it('a forged session value changes nothing: the implicit reader answers with the global value', async () => {
     await db.query(`INSERT INTO settings (key, value, updated_at) VALUES ($1, '"glob"'::jsonb, now()) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [KEY]);
     await db.query(`INSERT INTO settings_scoped (key, scope, scope_project, value) VALUES ($1, 'project', 'PF1', '"proj"'::jsonb) ON CONFLICT DO NOTHING`, [KEY]);
