@@ -174,11 +174,20 @@ describe("project isolation", () => {
     });
   });
 
-  it("a value that is not a boolean never errors a query and never turns isolation on", async () => {
-    await withConfig({ enabled: "yes", isolation: true }, async () => {
-      expect(await seen(outsider)).toEqual(["A", "B", "N"]);
+  it("fails closed: a present non-boolean isolation value counts as on, an absent key as off, and nothing errors", async () => {
+    await withConfig({ enabled: true, isolation: "yes" }, async () => {
+      expect(await seen(outsider)).toEqual(["N"]);
     });
     await withConfig({ enabled: true, isolation: { on: 1 } }, async () => {
+      expect(await seen(outsider)).toEqual(["N"]);
+    });
+    await withConfig({ enabled: true, isolation: null }, async () => {
+      expect(await seen(outsider)).toEqual(["N"]);
+    });
+    await withConfig({ enabled: true }, async () => {
+      expect(await seen(outsider)).toEqual(["A", "B", "N"]);
+    });
+    await withConfig({ enabled: "yes", isolation: true }, async () => {
       expect(await seen(outsider)).toEqual(["A", "B", "N"]);
     });
   });

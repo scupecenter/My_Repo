@@ -1,7 +1,7 @@
 -- 9433_project_isolation_setting (Multi Project, the isolation slice): the isolation switch in multi_project.config.
 -- Mirror: db/sql/9433_project_isolation_setting.sql (kept identical to prisma/migrations/9433_project_isolation_setting/migration.sql).
 -- Adds the boolean key `isolation` (off by default) to the existing Multi Project settings. It is read by app_project_isolation_on()
--- (migration 9432) and only takes effect while `enabled` is on too. Saving without the key keeps the current value. No grant changes.
+-- (migration 9432, which fails closed: a present non-boolean value reads as on, here too) and only takes effect while `enabled` is on too. Saving without the key keeps the current value. No grant changes.
 
 CREATE OR REPLACE FUNCTION multi_project_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
@@ -16,7 +16,7 @@ BEGIN
     'default_project_code', coalesce(v ->> 'default_project_code', 'program'),
     'allow_cross_project_links', coalesce((v ->> 'allow_cross_project_links')::boolean, false),
     'portfolio_readonly', coalesce((v ->> 'portfolio_readonly')::boolean, true),
-    'isolation', coalesce((v ->> 'isolation')::boolean, false),
+    'isolation', CASE WHEN NOT (v ? 'isolation') THEN false WHEN jsonb_typeof(v -> 'isolation') = 'boolean' THEN (v ->> 'isolation')::boolean ELSE true END,
     'version', CASE WHEN s.updated_by IS NULL THEN 0 ELSE floor(extract(epoch FROM s.updated_at))::int END,
     'updated_at', CASE WHEN s.updated_by IS NULL THEN NULL ELSE s.updated_at END,
     'updated_by', s.updated_by);
