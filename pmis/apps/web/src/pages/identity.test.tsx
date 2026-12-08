@@ -164,7 +164,7 @@ describe('Settings > Identity > the logo outside the app (0243: sign-in pages an
   const png = () => new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'logo.png', { type: 'image/png' });
   const uploadApi = async () => { const f = new FormData(); f.append('file', png()); f.append('reason', 'The first logo'); await api.put('/settings/identity/logo', { body: f }); };
   const display = (version: number, show_on_login: boolean, use_as_favicon: boolean) => api.patch<{ version: number }>('/settings/identity/logo/display', { version, body: { show_on_login, use_as_favicon, reason: 'Owner decision 2026-11-27, logo' } });
-  const favicon = () => document.getElementById('pmis-logo-favicon') as HTMLLinkElement | null;
+  const favicon = () => document.getElementById('sham-logo-favicon') as HTMLLinkElement | null;
 
   it('is closed by default: an uploaded logo is not public until an admin switches a place on', async () => {
     await signIn('pm');
