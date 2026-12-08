@@ -76,7 +76,7 @@ declare const __CONTRACT_VERSION__: string | undefined;
 /** The system (contract) version this build was made from; stamped into every exported file. */
 export const SYSTEM_VERSION: string = typeof __CONTRACT_VERSION__ === 'undefined' ? 'unknown' : __CONTRACT_VERSION__;
 
-export const BUNDLE_FORMAT = 'gsdn-settings-bundle';
+export const BUNDLE_FORMAT = 'sham-settings-bundle';
 
 export interface BundleFile {
   format: typeof BUNDLE_FORMAT;
