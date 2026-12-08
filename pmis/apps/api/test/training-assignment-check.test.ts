@@ -67,6 +67,12 @@ describe('training assignment check', () => {
     await db.query('BEGIN');
     try {
       await db.query(`SELECT set_config('app.region_ids', '*', true)`);
+      // door rule: no signed-in actor, or a plain user, is refused
+      await db.query('SAVEPOINT d0');
+      await expect(db.query(`SELECT training_assignment_json() AS j`)).rejects.toThrow();
+      await db.query('ROLLBACK TO d0');
+      const admin = await makeAdmin(db);
+      await beginAs(db, admin.id);
       const j = (await db.query(`SELECT training_assignment_json() AS j`)).rows[0].j as { block: boolean; available_types: { code: string }[]; version: number };
       expect(j.block).toBe(false);
       expect(j.available_types.map((t) => t.code)).toContain('Induction');

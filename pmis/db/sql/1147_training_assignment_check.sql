@@ -12,14 +12,19 @@ VALUES ('training.assignment', '{"warn": true, "block": false, "required_types":
         'G-8: reassigning a task to a person without valid training (required_types are TrainingType codes). warn shows a warning first; block refuses it. block is OFF by default.', now())
 ON CONFLICT (key) DO NOTHING;
 
+-- Door rule: answers only for a signed-in actor (app_actor()) or a migrator session (app_ctx_legacy(), migrations and tests).
 CREATE OR REPLACE FUNCTION training_assignment_settings() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT jsonb_build_object(
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_ctx_legacy() THEN
+    RAISE EXCEPTION 'training settings: a signed-in actor is required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN (SELECT jsonb_build_object(
     'warn', coalesce(CASE WHEN jsonb_typeof(s.value -> 'warn') = 'boolean' THEN (s.value ->> 'warn')::boolean END, true),
     'block', coalesce(CASE WHEN jsonb_typeof(s.value -> 'block') = 'boolean' THEN (s.value ->> 'block')::boolean END, false),
     'required_types', CASE WHEN jsonb_typeof(s.value -> 'required_types') = 'array' THEN s.value -> 'required_types' ELSE '[]'::jsonb END)
-  FROM (SELECT (SELECT value FROM public.settings WHERE key = 'training.assignment') AS value) s
-$$;
+  FROM (SELECT (SELECT value FROM public.settings WHERE key = 'training.assignment') AS value) s);
+END $$;
 
 CREATE OR REPLACE FUNCTION training_gaps(p_user uuid) RETURNS text[]
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
