@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } f
 import { Prisma } from "../generated/prisma/client";
 import { createHmac, randomUUID } from "node:crypto";
 import { lookup } from "node:dns/promises";
+import { request as httpsRequest } from "node:https";
 import { isIP } from "node:net";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
@@ -36,26 +37,71 @@ export function isBlockedAddress(addr: string): boolean {
   return l === "::" || l === "::1" || l.startsWith("fc") || l.startsWith("fd") || l.startsWith("fe8") || l.startsWith("fe9") || l.startsWith("fea") || l.startsWith("feb") || l.startsWith("ff");
 }
 
-/** The URL is https and every address its host resolves to is public. Returns an error text, or null when it may be called. */
-export async function checkWebhookUrl(raw: string): Promise<string | null> {
+export interface WebhookTarget { url: URL; address: string; family: 4 | 6 }
+
+/**
+ * The URL is https and every address its host resolves to is public. Resolves ONCE and returns the address the request must connect to (P-L DNS pinning:
+ * a second lookup at connect time could answer a private address). Returns an error text, or the pinned target.
+ */
+export async function resolveWebhookTarget(raw: string): Promise<{ error: string } | { target: WebhookTarget }> {
   let u: URL;
   try {
     u = new URL(raw);
   } catch {
-    return "not a URL";
+    return { error: "not a URL" };
   }
-  if (u.protocol !== "https:") return "https only";
-  if (u.username || u.password) return "no credentials in the URL";
+  if (u.protocol !== "https:") return { error: "https only" };
+  if (u.username || u.password) return { error: "no credentials in the URL" };
   const host = u.hostname.replace(/^\[|\]$/g, "");
-  if (isIP(host)) return isBlockedAddress(host) ? "address not allowed" : null;
-  if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) return "address not allowed";
+  const ipv = isIP(host);
+  if (ipv) return isBlockedAddress(host) ? { error: "address not allowed" } : { target: { url: u, address: host, family: ipv === 6 ? 6 : 4 } };
+  if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) return { error: "address not allowed" };
   try {
     const all = await lookup(host, { all: true });
-    if (all.length === 0 || all.some((a) => isBlockedAddress(a.address))) return "address not allowed";
+    if (all.length === 0 || all.some((a) => isBlockedAddress(a.address))) return { error: "address not allowed" };
+    const first = all[0]!;
+    return { target: { url: u, address: first.address, family: first.family === 6 ? 6 : 4 } };
   } catch {
-    return "host not found";
+    return { error: "host not found" };
   }
-  return null;
+}
+
+/** The URL is https and every address its host resolves to is public. Returns an error text, or null when it may be called. */
+export async function checkWebhookUrl(raw: string): Promise<string | null> {
+  const r = await resolveWebhookTarget(raw);
+  return "error" in r ? r.error : null;
+}
+
+/**
+ * POST to a pinned address: the socket connects to the address already checked (no second DNS answer), while the Host header and the TLS server name
+ * (SNI and certificate check) stay the original host. Redirects are never followed. Rejects with TimeoutError after TIMEOUT_MS.
+ */
+export function postPinned(t: WebhookTarget, headers: Record<string, string>, body: string, timeoutMs = TIMEOUT_MS): Promise<{ status: number }> {
+  return new Promise((resolve, reject) => {
+    const host = t.url.hostname.replace(/^\[|\]$/g, "");
+    const req = httpsRequest(
+      {
+        host,
+        port: t.url.port ? Number(t.url.port) : 443,
+        path: `${t.url.pathname}${t.url.search}`,
+        method: "POST",
+        servername: isIP(host) ? undefined : host,
+        headers: { ...headers, "content-length": String(Buffer.byteLength(body)) },
+        lookup: (_h, _o, cb) => (_o as { all?: boolean } | undefined)?.all ? (cb as unknown as (e: null, a: { address: string; family: number }[]) => void)(null, [{ address: t.address, family: t.family }]) : cb(null, t.address, t.family),
+      },
+      (res) => {
+        res.resume();
+        resolve({ status: res.statusCode ?? 0 });
+      },
+    );
+    req.setTimeout(timeoutMs, () => {
+      const e = new Error("timeout");
+      e.name = "TimeoutError";
+      req.destroy(e);
+    });
+    req.on("error", reject);
+    req.end(body);
+  });
 }
 
 /** HMAC-SHA256 over `<timestamp>.<body>`, hex. The receiver recomputes it with the shared secret. */
@@ -212,22 +258,16 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     return out;
   }
 
-  /** One attempt. Never throws. The URL is checked again here (the DNS answer may have changed); redirects are not followed. */
+  /** One attempt. Never throws. The URL is resolved again here and the request connects to that checked address (DNS pinning); redirects are not followed. */
   private async post(d: { destination_id: string; url: string; secret_enc: string; payload: unknown; kind?: string }): Promise<{ ok: boolean; http: number | null; error: string | null }> {
     try {
       if (d.kind === "chat") return await this.postChat(d);
-      const bad = await checkWebhookUrl(d.url);
-      if (bad) return { ok: false, http: null, error: bad };
+      const r0 = await resolveWebhookTarget(d.url);
+      if ("error" in r0) return { ok: false, http: null, error: r0.error };
       const secret = decryptSecret(this.key(), d.destination_id, d.secret_enc).toString("utf8");
       const body = JSON.stringify(d.payload);
       const ts = String(Math.floor(Date.now() / 1000));
-      const res = await fetch(d.url, {
-        method: "POST",
-        redirect: "manual",
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-        headers: { "content-type": "application/json", "x-gsdn-timestamp": ts, "x-gsdn-signature": `sha256=${signPayload(secret, ts, body)}` },
-        body,
-      });
+      const res = await postPinned(r0.target, { "content-type": "application/json", "x-gsdn-timestamp": ts, "x-gsdn-signature": `sha256=${signPayload(secret, ts, body)}` }, body);
       return res.status >= 200 && res.status < 300 ? { ok: true, http: res.status, error: null } : { ok: false, http: res.status, error: `HTTP ${res.status}` };
     } catch (e) {
       return { ok: false, http: null, error: e instanceof Error ? e.name === "TimeoutError" ? "timeout" : "request failed" : "request failed" };
@@ -237,16 +277,12 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
   /** Slack or Teams incoming webhook: the message is the in-app notice title only. The URL is the decrypted secret; it is checked again and never logged. */
   private async postChat(d: { destination_id: string; secret_enc: string; payload: unknown }): Promise<{ ok: boolean; http: number | null; error: string | null }> {
     const url = decryptSecret(this.key(), d.destination_id, d.secret_enc).toString("utf8");
-    const bad = chatUrlProblem(url) ?? (await checkWebhookUrl(url));
-    if (bad) return { ok: false, http: null, error: bad };
+    const bad0 = chatUrlProblem(url);
+    if (bad0) return { ok: false, http: null, error: bad0 };
+    const r0 = await resolveWebhookTarget(url);
+    if ("error" in r0) return { ok: false, http: null, error: r0.error };
     const title = String((d.payload as { title?: unknown } | null)?.title ?? "").slice(0, 300);
-    const res = await fetch(url, {
-      method: "POST",
-      redirect: "manual",
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ text: title }),
-    });
+    const res = await postPinned(r0.target, { "content-type": "application/json" }, JSON.stringify({ text: title }));
     return res.status >= 200 && res.status < 300 ? { ok: true, http: res.status, error: null } : { ok: false, http: res.status, error: `HTTP ${res.status}` };
   }
 }
