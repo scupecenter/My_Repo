@@ -2,7 +2,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, makeAdmin, makeUser, superDb } from './helpers';
 
-/** 9349 (review batch 4): the OIDC state doors need a signed job context; no OIDC door signs a System Admin in; binding by (issuer, subject) and the admin consent. */
+/** 9351 (review batch 4): the OIDC state doors need a signed job context; no OIDC door signs a System Admin in; binding by (issuer, subject) and the admin consent. */
 let db: PgClient;
 beforeAll(async () => {
   db = await superDb();
