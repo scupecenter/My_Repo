@@ -58,7 +58,7 @@ CREATE POLICY rls_select ON record_links FOR SELECT USING (
 CREATE POLICY rls_seed_write ON record_links FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 
 -- 3. The sync: rebuild the register_field links of one entity, of one register, or of all (NULL, NULL).
-CREATE OR REPLACE FUNCTION record_links_sync_worker(p_register text, p_entity uuid) RETURNS void
+CREATE OR REPLACE FUNCTION record_links_sync(p_register text, p_entity uuid) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
   DELETE FROM public.record_links l
@@ -75,22 +75,13 @@ BEGIN
   ON CONFLICT DO NOTHING;
 END $$;
 
--- grant-gate: internal worker, called only from the two definer triggers and the door
-
-CREATE OR REPLACE FUNCTION record_links_sync(p_register text, p_entity uuid) RETURNS void
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-BEGIN
-  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'record_links_sync' THEN RAISE EXCEPTION 'insufficient_privilege' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: only the record_links_sync job
-  PERFORM public.record_links_sync_worker(p_register, p_entity);
-END $$;
-
 CREATE OR REPLACE FUNCTION record_links_sync_trg() RETURNS trigger
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
   IF TG_TABLE_NAME = 'register_links' THEN
-    PERFORM public.record_links_sync_worker(coalesce(NEW.register_key, OLD.register_key), NULL);
+    PERFORM public.record_links_sync(coalesce(NEW.register_key, OLD.register_key), NULL);
   ELSE
-    PERFORM public.record_links_sync_worker(NULL, NEW.entity_id);
+    PERFORM public.record_links_sync(NULL, NEW.entity_id);
   END IF;
   RETURN NULL;
 END $$;
@@ -100,7 +91,7 @@ CREATE TRIGGER z_record_links_sync AFTER INSERT OR UPDATE OF data, state, is_cur
 CREATE OR REPLACE FUNCTION record_links_gone_trg() RETURNS trigger
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
-  PERFORM public.record_links_sync_worker(NULL, OLD.entity_id);
+  PERFORM public.record_links_sync(NULL, OLD.entity_id);
   RETURN NULL;
 END $$;
 DROP TRIGGER IF EXISTS z_record_links_gone ON register_records;
@@ -185,7 +176,6 @@ BEGIN
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
   END LOOP;
   REVOKE ALL ON FUNCTION record_links_of(text, uuid) FROM PUBLIC;
-  REVOKE ALL ON FUNCTION record_links_sync_worker(text, uuid) FROM PUBLIC;
   REVOKE ALL ON link_types, record_links FROM PUBLIC;
   GRANT SELECT ON link_types, record_links TO pmis_definer;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
@@ -193,7 +183,6 @@ BEGIN
     GRANT EXECUTE ON FUNCTION public.link_types_json() TO pmis_app;
     GRANT EXECUTE ON FUNCTION public.admin_save_link_type(text, jsonb, text, integer) TO pmis_app;
     GRANT EXECUTE ON FUNCTION public.record_links_of(text, uuid) TO pmis_app;
-    GRANT EXECUTE ON FUNCTION public.record_links_sync(text, uuid) TO pmis_app;
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN GRANT SELECT, UPDATE ON public.link_types, public.record_links TO pmis_reset_owner; END IF;
 END $$;
