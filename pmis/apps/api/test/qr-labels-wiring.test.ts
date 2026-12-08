@@ -32,3 +32,13 @@ describe("ENG-5 QR labels", () => {
     for (const c of ["QrLabelsController", "QrLabelsService"]) expect(appModule, `${c} is not in app.module.ts`).toContain(c);
   });
 });
+
+describe('qr labels door', () => {
+  it('qr_labels_json requires a signed actor or a signed job, mirror identical', () => {
+    const sql = readFileSync(join(__dirname, '../../db/sql/1449_qr_labels.sql'), 'utf8');
+    const dir = readdirSync(join(__dirname, '../prisma/migrations')).find((d) => d.endsWith('_qr_labels'));
+    expect(readFileSync(join(__dirname, '../prisma/migrations', dir as string, 'migration.sql'), 'utf8')).toBe(sql);
+    const fn = sql.slice(sql.indexOf('FUNCTION qr_labels_json'), sql.indexOf('END $$;', sql.indexOf('FUNCTION qr_labels_json')));
+    expect(fn).toContain("IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL");
+  });
+});
