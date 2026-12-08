@@ -37,7 +37,7 @@ LANGUAGE plpgsql STABLE SET search_path = pg_catalog, public AS $$
 DECLARE k text; o jsonb := '{}'::jsonb; bools text[] := ARRAY['celebrate', 'swipe', 'nav_icons', 'nav_auto'];
 BEGIN
   IF p IS NULL OR jsonb_typeof(p) <> 'object' THEN PERFORM public.sv_fail('validation_failed', 'The values must be an object.'); END IF;
-  IF p_personal THEN bools := bools || ARRAY['copy_link', 'skip_link', 'peek_keys', 'filter_folders', 'table_options', 'remember_scroll']; END IF;
+  IF p_personal THEN bools := bools || ARRAY['copy_link', 'skip_link', 'peek_keys', 'filter_folders', 'table_options', 'remember_scroll', 'totals_row', 'chart_png']; END IF;
   FOR k IN SELECT jsonb_object_keys(p) LOOP
     IF k = ANY (bools) THEN
       IF jsonb_typeof(p -> k) <> 'boolean' THEN PERFORM public.sv_fail('validation_failed', k || ' must be true or false.'); END IF;
@@ -63,6 +63,7 @@ CREATE OR REPLACE FUNCTION ui_profile_list() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE a uuid := public.sv_actor();
 BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   RETURN coalesce((SELECT jsonb_agg(public.ui_profile_json(t) ORDER BY t.is_favourite DESC, lower(t.name)) FROM public.user_ui_profiles t WHERE t.user_id = a AND t.is_active), '[]'::jsonb);
 END $$;
 
@@ -70,6 +71,7 @@ CREATE OR REPLACE FUNCTION ui_profile_save(p_name text, p_values jsonb, p_favour
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE a uuid := public.sv_actor(); n text := btrim(coalesce(p_name, '')); t public.user_ui_profiles%ROWTYPE; v jsonb;
 BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF n = '' OR char_length(n) > 60 THEN PERFORM public.sv_fail('validation_failed', 'A profile name has 1 to 60 characters.'); END IF;
   v := public.ui_profile_values_clean(p_values, true);
   IF (SELECT count(*) FROM public.user_ui_profiles x WHERE x.user_id = a AND x.is_active) >= 20 THEN PERFORM public.sv_fail('validation_failed', 'At most 20 profiles per person.'); END IF;
@@ -83,6 +85,7 @@ CREATE OR REPLACE FUNCTION ui_profile_update(p_id uuid, p_name text, p_values js
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE a uuid := public.sv_actor(); t public.user_ui_profiles%ROWTYPE; n text; v jsonb;
 BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT * INTO t FROM public.user_ui_profiles x WHERE x.id = p_id AND x.user_id = a AND x.is_active FOR UPDATE;
   IF t.id IS NULL THEN PERFORM public.sv_fail('not_found', 'The profile does not exist.'); END IF;
   n := CASE WHEN p_name IS NULL THEN t.name ELSE btrim(p_name) END;
@@ -98,6 +101,7 @@ CREATE OR REPLACE FUNCTION ui_profile_archive(p_id uuid) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE a uuid := public.sv_actor(); t public.user_ui_profiles%ROWTYPE;
 BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   UPDATE public.user_ui_profiles x SET is_active = false, is_favourite = false, updated_at = now() WHERE x.id = p_id AND x.user_id = a AND x.is_active RETURNING * INTO t;
   IF t.id IS NULL THEN PERFORM public.sv_fail('not_found', 'The profile does not exist.'); END IF;
   RETURN public.ui_profile_json(t);
@@ -189,6 +193,7 @@ BEGIN
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT SELECT ON user_ui_profiles TO pmis_app;
+    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON user_ui_profiles FROM pmis_app;
     GRANT EXECUTE ON FUNCTION ui_profile_list(), ui_profile_save(text, jsonb, boolean), ui_profile_update(uuid, text, jsonb, boolean), ui_profile_archive(uuid),
       ui_profile_default_state(), admin_set_ui_profile_default(jsonb, text, integer) TO pmis_app;
   END IF;

@@ -468,6 +468,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | announcement_recipients | KEEP | Announcement recipients. |
 | announcement_responses | KEEP | Answers (append-only). |
 | saved_views | KEEP | Saved views (user preferences). |
+| user_ui_profiles | KEEP | Personal screen profiles of a person (migration 0881), kept with saved views. |
 | intake_forms | KEEP | Public intake forms (configuration, token stored as a hash; 0730). |
 | intake_submissions | KEEP | Public intake submissions log (sender hash, reporter name and contact; 0730). |
 | home_view_pins | KEEP | Saved views pinned as home dashboard cards (personal display preference, 0344). |
