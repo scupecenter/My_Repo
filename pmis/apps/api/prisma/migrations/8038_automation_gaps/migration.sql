@@ -666,6 +666,10 @@ DECLARE a jsonb; applied jsonb := '[]'::jsonb; skipped jsonb := '[]'::jsonb; u u
   e jsonb; new_id uuid; n int; lt_id uuid; prop_id uuid;
 BEGIN
   -- grant-gate: internal. Not granted to pmis_app or PUBLIC; only automation_recipe_fire() (row trigger, checks the editor) and automation_recipes_run() (signed job context) call it, so there is no caller to check here.
+  -- In-DB proof as well (tighten only): a trigger context (the row trigger) or the signed job context; a plain call from a session is refused.
+  IF pg_trigger_depth() = 0 AND NOT (public.app_ctx_get('via') IS NOT DISTINCT FROM 'job' AND public.app_ctx_get('job_name') IS NOT DISTINCT FROM 'automation_recipes') AND coalesce(current_setting('is_superuser', true), 'off') <> 'on' THEN
+    RAISE EXCEPTION 'automation_apply_actions: trigger or job context required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   o_record := p_record;
   mutable := p_record.state IN ('entry', 'in_review');
   SELECT d.module_key INTO mk FROM public.register_definitions d WHERE d.register_key = p_record.register_key;
@@ -783,7 +787,8 @@ DECLARE r public.automation_recipes%ROWTYPE; events text[] := ARRAY[]::text[]; c
   ev text; applied jsonb; skipped jsonb; rec public.register_records%ROWTYPE; k text;
 BEGIN
   IF public.app_is_seeding() THEN RETURN NEW; END IF;
-  IF coalesce(current_setting('app.automation_runner', true), '') = '1' THEN RETURN NEW; END IF;
+  -- The runner flag only bypasses the trigger inside the signed job context (a plain session GUC alone no longer does; a superuser session is the same exception the runner itself allows).
+  IF coalesce(current_setting('app.automation_runner', true), '') = '1' AND ((public.app_ctx_get('via') = 'job' AND public.app_ctx_get('job_name') = 'automation_recipes') OR coalesce(current_setting('is_superuser', true), 'off') = 'on') THEN RETURN NEW; END IF;
   IF TG_OP = 'UPDATE' AND OLD.data IS NOT DISTINCT FROM NEW.data AND OLD.state IS NOT DISTINCT FROM NEW.state THEN RETURN NEW; END IF;
   IF TG_OP = 'INSERT' THEN events := ARRAY['record_created'];
   ELSE
@@ -835,6 +840,10 @@ BEGIN
     n := 0;
     FOR rec IN SELECT * FROM public.register_records WHERE register_key = r.register_key AND is_current AND state <> 'voided' ORDER BY created_at LOOP
       IF NOT public.automation_recipe_matches(r, rec) THEN CONTINUE; END IF;
+      -- Lock the row and re-read it: the loop snapshot may be stale (a user may have saved or approved the record meanwhile).
+      SELECT * INTO rec FROM public.register_records WHERE id = rec.id AND is_current AND state <> 'voided' FOR UPDATE SKIP LOCKED;
+      IF NOT FOUND THEN CONTINUE; END IF;
+      IF NOT public.automation_recipe_matches(r, rec) THEN CONTINUE; END IF;
       IF EXISTS (SELECT 1 FROM jsonb_array_elements(r.actions) a WHERE a ->> 'kind' = 'create_record') THEN
         FOR a IN SELECT value FROM jsonb_array_elements(r.actions) WHERE value ->> 'kind' = 'create_record' LOOP
           INSERT INTO public.register_records (entity_id, version_no, register_key, site_id, region_id, state, is_current, data, source)
@@ -846,7 +855,7 @@ BEGIN
       IF rec.state IN ('entry', 'in_review') OR EXISTS (SELECT 1 FROM jsonb_array_elements(r.actions) a WHERE a ->> 'kind' IN ('notify', 'comment', 'propose_link_copy', 'create_pm_draft')) THEN
         SELECT * INTO out_rec, applied, skipped FROM public.automation_apply_actions(r, rec, true);
         IF out_rec.data IS DISTINCT FROM rec.data OR out_rec.ball_in_court_user_id IS DISTINCT FROM rec.ball_in_court_user_id THEN
-          UPDATE public.register_records SET data = out_rec.data, ball_in_court_user_id = out_rec.ball_in_court_user_id WHERE id = rec.id;
+          UPDATE public.register_records SET data = out_rec.data, ball_in_court_user_id = out_rec.ball_in_court_user_id WHERE id = rec.id AND is_current AND state IN ('entry', 'in_review');
         END IF;
         IF jsonb_array_length(applied) > 0 THEN
           n := n + jsonb_array_length(applied);
@@ -868,12 +877,16 @@ BEGIN
     n := 0;
     FOR rec IN SELECT * FROM public.register_records WHERE register_key = r.register_key AND is_current AND state <> 'voided' ORDER BY created_at LOOP
       IF NOT public.automation_recipe_matches(r, rec) THEN CONTINUE; END IF;
+      -- Lock the row and re-read it: the loop snapshot may be stale (a user may have saved or approved the record meanwhile).
+      SELECT * INTO rec FROM public.register_records WHERE id = rec.id AND is_current AND state <> 'voided' FOR UPDATE SKIP LOCKED;
+      IF NOT FOUND THEN CONTINUE; END IF;
+      IF NOT public.automation_recipe_matches(r, rec) THEN CONTINUE; END IF;
       IF EXISTS (SELECT 1 FROM public.automation_runs x WHERE x.recipe_id = r.id AND x.record_id = rec.id AND x.event = r.trigger_event
                   AND x.created_at >= today AND x.created_at < today + 1) THEN CONTINUE; END IF;
       IF rec.state IN ('entry', 'in_review') OR EXISTS (SELECT 1 FROM jsonb_array_elements(r.actions) a WHERE a ->> 'kind' IN ('notify', 'comment', 'propose_link_copy', 'create_pm_draft')) THEN
         SELECT * INTO out_rec, applied, skipped FROM public.automation_apply_actions(r, rec, true);
         IF out_rec.data IS DISTINCT FROM rec.data OR out_rec.ball_in_court_user_id IS DISTINCT FROM rec.ball_in_court_user_id THEN
-          UPDATE public.register_records SET data = out_rec.data, ball_in_court_user_id = out_rec.ball_in_court_user_id WHERE id = rec.id;
+          UPDATE public.register_records SET data = out_rec.data, ball_in_court_user_id = out_rec.ball_in_court_user_id WHERE id = rec.id AND is_current AND state IN ('entry', 'in_review');
         END IF;
         INSERT INTO public.automation_runs (recipe_id, record_id, event, status, detail)
         VALUES (r.id, rec.id, r.trigger_event, CASE WHEN jsonb_array_length(applied) > 0 THEN 'fired' ELSE 'skipped' END,
