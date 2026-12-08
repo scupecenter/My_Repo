@@ -31,7 +31,7 @@ beforeAll(async () => {
   });
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`;
-  const cfg = { ...OFF_CFG, access: 'read', features: { ...OFF_CFG.features, draft_text: true }, providers: { ...OFF_CFG.providers, local: { endpoint_url: url, models: ['test-model'], default_model: 'test-model', timeout_ms: 30000 } } };
+  const cfg = { ...OFF_CFG, access: 'read', features: { ...OFF_CFG.features, draft_text: true, summarize: true }, providers: { ...OFF_CFG.providers, local: { endpoint_url: url, models: ['test-model'], default_model: 'test-model', timeout_ms: 30000 } } };
   await db.query(`UPDATE settings SET value = $1::jsonb WHERE key = 'ai.config'`, [JSON.stringify(cfg)]);
   const rows = await q<{ id: string; site_code: string; name: string }>(db, `SELECT id, site_code, name FROM sites WHERE region_id = 5 ORDER BY site_code LIMIT 1`);
   site = rows[0]!;
@@ -69,5 +69,19 @@ describe('POST /ai/draft-text', () => {
   it('the body is validated', async () => {
     const bad = await draft(aiUser, { site_id: 'not-a-uuid' });
     expect(bad.status).toBe(400);
+  });
+});
+
+describe('POST /ai/summarize', () => {
+  it('answers with the site and its tasks as sources', async () => {
+    const r = await aiUser.api.call('post', '/ai/summarize', { site_id: site.id });
+    expect(r.status).toBe(200);
+    const b = r.body as { text: string; sources: { entity: string; id: string }[] };
+    expect(b.text).toBe('generated draft');
+    expect(b.sources[0]).toMatchObject({ entity: 'site', id: site.id });
+    const missing = await aiUser.api.call('post', '/ai/summarize', { site_id: '00000000-0000-4000-8000-000000000000' });
+    expect(missing.status).toBe(404);
+    const noRight = await viewer.api.call('post', '/ai/summarize', { site_id: site.id });
+    expect(noRight.status).toBe(403);
   });
 });

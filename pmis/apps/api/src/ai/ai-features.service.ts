@@ -20,6 +20,19 @@ const draftBody = z
   })
   .strict();
 
+const siteBody = z.object({ site_id: z.string().uuid() }).strict();
+
+interface TaskStatRow {
+  state: string;
+  n: number;
+}
+
+interface RecentTaskRow {
+  id: string;
+  name: string;
+  approved_date: Date | null;
+}
+
 interface SiteRow {
   id: string;
   site_code: string;
@@ -48,13 +61,7 @@ export class AiFeaturesService {
   /** POST /ai/draft-text: drafts report text for one site from its own fields. */
   async draftText(body: unknown): Promise<{ id: string; text: string; sources: AiSource[] }> {
     const b = parse(draftBody, body);
-    const rows = await this.db.tx.$queryRaw<SiteRow[]>(Prisma.sql`
-      SELECT s.id::text, s.site_code, s.name, s.name_ar, s.overall_status::text,
-             s.current_milestone, s.next_milestone, s.updated_at, r.name_en AS region
-      FROM sites s LEFT JOIN "Region" r ON r.id = s.region_id
-      WHERE s.id = ${b.site_id}::uuid`);
-    const site = rows[0];
-    if (!site) throw problems.notFound("The site does not exist or is not visible to you.");
+    const site = await this.readSite(b.site_id);
     const prompt = [
       "You draft short site report text for a telecoms project management system. Use only the fields below; do not invent facts.",
       `Site code: ${site.site_code}`,
@@ -68,5 +75,44 @@ export class AiFeaturesService {
     ].join("\n");
     const r = await this.ai.runFeature("draft_text", prompt);
     return { id: r.id, text: r.text, sources: [{ entity: "site", id: site.id, display: `${site.site_code} ${site.name}` }] };
+  }
+
+  /** POST /ai/summarize: summarizes the task status of one site the caller can see. */
+  async summarize(body: unknown): Promise<{ id: string; text: string; sources: AiSource[] }> {
+    const b = parse(siteBody, body);
+    const site = await this.readSite(b.site_id);
+    const stats = await this.db.tx.$queryRaw<TaskStatRow[]>(Prisma.sql`
+      SELECT state::text, count(*)::int AS n FROM task_instances WHERE site_id = ${b.site_id}::uuid GROUP BY state`);
+    const recent = await this.db.tx.$queryRaw<RecentTaskRow[]>(Prisma.sql`
+      SELECT t.id::text, d.name_en AS name, t.approved_date
+      FROM task_instances t JOIN task_definitions d ON d.id = t.task_def_id
+      WHERE t.site_id = ${b.site_id}::uuid AND t.state = 'approved'
+      ORDER BY t.approved_date DESC NULLS LAST LIMIT 5`);
+    const overdue = await this.db.tx.$queryRaw<{ n: number }[]>(Prisma.sql`
+      SELECT count(*)::int AS n FROM task_instances
+      WHERE site_id = ${b.site_id}::uuid AND planned_date < current_date AND state IN ('open','entry','in_review','in_approval')`);
+    const byState = Object.fromEntries(stats.map((r) => [r.state, r.n]));
+    const prompt = [
+      "Summarize the task status of one site in at most three short sentences. Use only the numbers below; do not invent facts.",
+      `Site: ${site.site_code} ${site.name}`,
+      `Tasks by state: ${Object.entries(byState).map(([k, v]) => `${k} ${v}`).join(", ") || "none"}`,
+      `Overdue open tasks (planned date passed): ${overdue[0]?.n ?? 0}`,
+      recent.length ? `Recently approved: ${recent.map((r2) => r2.name).join("; ")}` : "Recently approved: none",
+    ].join("\n");
+    const r = await this.ai.runFeature("summarize", prompt);
+    const sources: AiSource[] = [{ entity: "site", id: site.id, display: `${site.site_code} ${site.name}` },
+      ...recent.map((t) => ({ entity: "task", id: t.id, display: t.name }))];
+    return { id: r.id, text: r.text, sources };
+  }
+
+  /** One site row as the caller (RLS); a hidden or missing site is a 404. */
+  private async readSite(siteId: string): Promise<SiteRow> {
+    const rows = await this.db.tx.$queryRaw<SiteRow[]>(Prisma.sql`
+      SELECT s.id::text, s.site_code, s.name, s.name_ar, s.overall_status::text,
+             s.current_milestone, s.next_milestone, s.updated_at, r.name_en AS region
+      FROM sites s LEFT JOIN "Region" r ON r.id = s.region_id
+      WHERE s.id = ${siteId}::uuid`);
+    if (!rows[0]) throw problems.notFound("The site does not exist or is not visible to you.");
+    return rows[0];
   }
 }

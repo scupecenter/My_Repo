@@ -10,4 +10,9 @@ export class AiFeaturesController {
   async draftText(@Body() body: unknown) {
     return this.svc.draftText(body);
   }
+
+  @Post("ai/summarize")
+  async summarize(@Body() body: unknown) {
+    return this.svc.summarize(body);
+  }
 }

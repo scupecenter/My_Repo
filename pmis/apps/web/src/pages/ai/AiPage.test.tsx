@@ -26,8 +26,8 @@ describe('AI screen', () => {
     save();
     renderAi();
     const m = siteMeta(0);
-    await u.type(await screen.findByTestId('ai-draft-search'), m.code);
-    const pick = await screen.findByTestId(`ai-draft-site-${m.id}`);
+    await u.type(await screen.findByTestId('ai-site-search'), m.code);
+    const pick = await screen.findByTestId(`ai-site-${m.id}`);
     await u.click(pick);
     expect(screen.getByTestId('ai-draft-picked')).toHaveTextContent(m.code);
     await u.type(screen.getByTestId('ai-draft-instruction'), 'Weekly report tone');
@@ -35,10 +35,27 @@ describe('AI screen', () => {
     const answer = await screen.findByTestId('ai-draft-answer');
     expect(answer).toHaveTextContent(m.code);
     expect(answer).toHaveTextContent('Weekly report tone');
-    const source = screen.getByTestId('ai-draft-source-0');
+    const source = screen.getByTestId('ai-draft-answer-source-0');
     expect(source).toHaveTextContent(`${m.code} ${m.name}`);
     expect(source).toHaveAttribute('href', `/sites/${m.id}`);
-    await waitFor(() => expect(screen.getByTestId('ai-draft-answer')).toBeInTheDocument());
+  });
+
+  it('the summarize tab answers with its sources', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    aiConfig().access = 'read';
+    aiConfig().features.draft_text = true;
+    aiConfig().features.summarize = true;
+    save();
+    renderAi();
+    await u.click(await screen.findByTestId('ai-tab-summarize'));
+    const m = siteMeta(0);
+    await u.type(await screen.findByTestId('ai-site-search'), m.code);
+    await u.click(await screen.findByTestId(`ai-site-${m.id}`));
+    await u.click(screen.getByTestId('ai-summarize-run'));
+    const answer = await screen.findByTestId('ai-summarize-answer');
+    expect(answer).toHaveTextContent(m.code);
+    expect(screen.getByTestId('ai-summarize-answer-source-0')).toHaveTextContent(m.code);
   });
 
   it('feature switch off: the door refuses', async () => {
@@ -49,8 +66,8 @@ describe('AI screen', () => {
     save();
     renderAi();
     const m = siteMeta(0);
-    await u.type(await screen.findByTestId('ai-draft-search'), m.code);
-    await u.click(await screen.findByTestId(`ai-draft-site-${m.id}`));
+    await u.type(await screen.findByTestId('ai-site-search'), m.code);
+    await u.click(await screen.findByTestId(`ai-site-${m.id}`));
     await u.click(screen.getByTestId('ai-draft-run'));
     expect(screen.queryByTestId('ai-draft-answer')).not.toBeInTheDocument();
   });
