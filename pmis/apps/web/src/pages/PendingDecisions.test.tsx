@@ -18,6 +18,16 @@ describe('Requests (U-02)', () => {
     expect(screen.getByTestId('request-open-00000000-0000-4000-8000-0000000007a1')).toHaveAttribute('href', '/admin/profiles');
   });
 
+  it('lists task approvals and register approvals with their own doors', async () => {
+    await signIn('pm');
+    page();
+    await screen.findByTestId('request-task_approval');
+    expect(screen.getByTestId('request-open-00000000-0000-4000-8000-0000000007a4')).toHaveAttribute('href', '/approvals');
+    expect(screen.getByTestId('request-open-00000000-0000-4000-8000-0000000007a5')).toHaveAttribute('href', '/registers/hlc/records/00000000-0000-4000-8000-0000000007a5');
+    await userEvent.click(screen.getByTestId('requests-kind-register_approval'));
+    await waitFor(() => expect(screen.queryByTestId('request-task_approval')).toBeNull());
+  });
+
   it('a viewer with no right sees an empty list', async () => {
     await signIn('engineer');
     page();
