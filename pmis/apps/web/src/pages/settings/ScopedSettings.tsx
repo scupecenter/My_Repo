@@ -53,7 +53,7 @@ export function ScopedSettings() {
         ) : eff.data ? (
           <p className="text-sm" data-testid="scoped-eff-result">
             <span dir="ltr" className="font-mono break-all">{show(eff.data.value)}</span>{" "}
-            <span className="chip bg-card2 font-semibold" data-testid="scoped-eff-layer">{t("scopedSettings.eff_from", { layer: t(`scopedSettings.scope_${eff.data.scope}`) })}</span>
+            <span className="chip bg-card2 font-semibold" data-testid="scoped-eff-layer">{t("scopedSettings.eff_from", { layer: t(`scopedSettings.scope_${eff.data.scope}`) })}</span>{eff.data.locked && <>{" "}<span className="chip border border-line text-xs" data-testid="scoped-eff-locked" title={t("scopedSettings.locked_hint")}>{t("scopedSettings.locked")}</span></>}
           </p>
         ) : (
           <p className="text-sm text-mute" data-testid="scoped-eff-none">{t("scopedSettings.eff_none")}</p>
@@ -92,7 +92,7 @@ export function ScopedSettings() {
               <tbody>
                 {q.data.items.map((it) => (
                   <tr key={it.key} data-testid={`scoped-row-${it.key}`}>
-                    <td dir="ltr" className="font-mono">{it.key}</td>
+                    <td dir="ltr" className="font-mono">{it.key}{it.locked && <span className="chip border border-line ms-2 font-sans text-xs" data-testid={`scoped-locked-${it.key}`} title={t("scopedSettings.locked_hint")}>{t("scopedSettings.locked")}</span>}</td>
                     <td dir="ltr" className="font-mono break-all">{show(it.value)}</td>
                     <td dir="ltr" className="text-xs text-mute">{it.updated_at ?? ""}</td>
                     <td className="space-x-2 text-end">

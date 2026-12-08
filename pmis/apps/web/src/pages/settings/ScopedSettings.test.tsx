@@ -70,4 +70,30 @@ describe('Settings lists (Settings > Data)', () => {
     await u.type(screen.getByTestId('scoped-eff-key'), 'ui.no_such_key');
     expect(await screen.findByTestId('scoped-eff-none')).toBeInTheDocument();
   }, T);
+
+  it('marks a security-guarding key as locked, and refuses it for a user', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    open();
+    await screen.findByTestId('scoped-add');
+    await u.click(screen.getByTestId('scoped-add'));
+    await u.type(await screen.findByTestId('scoped-key'), 'security.signin_block');
+    await u.type(screen.getByTestId('scoped-value'), 'true');
+    await u.type(screen.getByTestId('scoped-dialog-reason'), 'System default');
+    await u.click(screen.getByTestId('scoped-dialog-submit'));
+    await screen.findByTestId('scoped-row-security.signin_block');
+    expect(screen.getByTestId('scoped-locked-security.signin_block')).toBeInTheDocument();
+    await u.type(screen.getByTestId('scoped-eff-key'), 'security.signin_block');
+    expect(await screen.findByTestId('scoped-eff-locked')).toBeInTheDocument();
+    await u.click(screen.getByTestId('scoped-tab-user'));
+    await u.type(screen.getByTestId('scoped-owner'), '00000000-0000-4000-8000-000000000001');
+    await screen.findByTestId('scoped-empty');
+    await u.click(screen.getByTestId('scoped-add'));
+    await u.type(await screen.findByTestId('scoped-key'), 'security.signin_block');
+    await u.type(screen.getByTestId('scoped-value'), 'false');
+    await u.type(screen.getByTestId('scoped-dialog-reason'), 'Try a user value');
+    await u.click(screen.getByTestId('scoped-dialog-submit'));
+    await waitFor(() => expect(screen.queryByTestId('scoped-row-security.signin_block')).not.toBeInTheDocument());
+    expect(screen.getByTestId('scoped-dialog')).toBeInTheDocument();
+  }, T);
 });

@@ -148,6 +148,8 @@ const svOut = (group: string) => {
 };
 const ver = (req: Request, v: number) => { const h = req.headers.get('If-Match'); return h && Number(h.replace(/"/g, '')) !== v ? problem(412, 'precondition_failed', 'Changed by someone else; reload') : null; };
 const SC_SCOPES = ['system', 'global', 'project', 'user', 'device'];
+/** Mirror of settings_layer_locked (migration 9153): the keys that guard security or retention take no user or device layer. */
+const scLocked = (k: string) => /^(security\.|logs\.audit\.|logs\.integrity\.|data_reset\.)/.test(k) || /\.retention_days$/.test(k) || ['logs.retention', 'ui.training_mode', 'workflow.structural_freeze'].includes(k);
 const scRows: { key: string; scope: string; owner: string | null; value: unknown; updated_at: string }[] = [];
 const scOwner = (scope: string, project?: string | null, user?: string | null, device?: string | null) => (scope === 'project' ? project || null : scope === 'user' ? user || null : scope === 'device' ? device || null : null);
 const ref = (e: string) => ({ id: uid(e), display_name: byId(e).name_en, employee_id: e });
@@ -2147,10 +2149,10 @@ export const settingsHandlers = [
     const g = needAdmin(); if (g) return g;
     const u = new URL(request.url); const scope = u.searchParams.get('scope') ?? '';
     if (!SC_SCOPES.includes(scope)) return fields({ path: '/scope', code: 'invalid' });
-    if (scope === 'global') return HttpResponse.json({ scope, items: [{ key: 'files.limits', value: { company_file_max_mb: flState.company_file_max_mb }, updated_at: null }] });
+    if (scope === 'global') return HttpResponse.json({ scope, items: [{ key: 'files.limits', value: { company_file_max_mb: flState.company_file_max_mb }, locked: false, updated_at: null }] });
     const own = scOwner(scope, u.searchParams.get('project'), u.searchParams.get('user'), u.searchParams.get('device'));
     if (scope !== 'system' && !own) return fields({ path: `/${scope}`, code: 'required' });
-    return HttpResponse.json({ scope, items: scRows.filter((r) => r.scope === scope && r.owner === own).map(({ key, value, owner, updated_at }) => ({ key, value, scope_project: scope === 'project' ? owner : null, scope_user: scope === 'user' ? owner : null, scope_device: scope === 'device' ? owner : null, updated_at })) });
+    return HttpResponse.json({ scope, items: scRows.filter((r) => r.scope === scope && r.owner === own).map(({ key, value, owner, updated_at }) => ({ key, value, locked: scLocked(key), scope_project: scope === 'project' ? owner : null, scope_user: scope === 'user' ? owner : null, scope_device: scope === 'device' ? owner : null, updated_at })) });
   }),
   http.put(`${B}/settings/scoped`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
@@ -2162,6 +2164,7 @@ export const settingsHandlers = [
     if (b.value === undefined) errs.push({ path: '/value', code: 'required' });
     const own = scOwner(b.scope ?? '', b.project, b.user, b.device);
     if (b.scope && b.scope !== 'system' && b.scope !== 'global' && !own) errs.push({ path: `/${b.scope}`, code: 'required' });
+    if (b.key && (b.scope === 'user' || b.scope === 'device') && scLocked(b.key.trim())) errs.push({ path: '/key', code: 'locked' });
     if (errs.length) return fields(...errs);
     const i = scRows.findIndex((r) => r.scope === b.scope && r.owner === own && r.key === b.key);
     const row = { key: b.key as string, scope: b.scope as string, owner: own, value: b.value, updated_at: new Date().toISOString() };
@@ -2183,7 +2186,7 @@ export const settingsHandlers = [
     const v = viewer(); const me = v ? uid(v.employee_id ?? '9999') : null; // the session user id (sessionBody)
     const pick = (scope: string, own: string | null) => scRows.find((r) => r.scope === scope && r.owner === own && r.key === key);
     const hit = (me && pick('user', me)) || pick('device', u.searchParams.get('device')) || pick('project', u.searchParams.get('project')) || pick('system', null);
-    return HttpResponse.json(hit ? { key, found: true, value: hit.value, scope: hit.scope } : { key, found: false, value: null, scope: null });
+    return HttpResponse.json(hit ? { key, found: true, locked: scLocked(key), value: hit.value, scope: hit.scope } : { key, found: false, locked: scLocked(key), value: null, scope: null });
   }),
   // ------------------------------------------------------------------ system values (contract 0.15.2785)
   http.get(`${B}/settings/system-values/:group`, ({ params }) => { const g = needAdmin(); if (g) return g; const j = svOut(String(params.group)); return j ? HttpResponse.json(j, tag(svState.version)) : problem(404, 'not_found', 'Unknown group'); }),
