@@ -348,6 +348,9 @@ GRANT EXECUTE ON FUNCTION pm_plans_list(uuid), pm_plan_create(uuid,text,jsonb,te
   pm_pin_set(uuid,uuid,numeric,numeric,integer,text,text), pm_pin_move(uuid,numeric,numeric,integer,text), pm_pin_remove(uuid,text),
   pm_markup_add(uuid,text,jsonb,text,integer,text), pm_markup_remove(uuid,text) TO pmis_app;
 
+-- The tables are written only through the pm_* doors (owner pmis_definer): the app role keeps row-scoped reads and loses direct writes.
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON plan_sheets, plan_pins, plan_markups FROM pmis_app;
+
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('plan_markup_applied', 'workflow', NULL,
         jsonb_build_object('tables', jsonb_build_array('plan_sheets', 'plan_pins', 'plan_markups'), 'ui_features', 'section plan_markup added to ui.features'),
