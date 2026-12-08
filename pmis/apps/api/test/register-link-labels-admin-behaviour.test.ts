@@ -36,6 +36,7 @@ const refused = async (run: () => Promise<unknown>, match?: RegExp): Promise<voi
 describe('register link labels admin against the database (4332)', () => {
   it('register_link_label_fields_ok checks the syntax against the fields of the target register', async () => {
     await db.query('BEGIN');
+    await beginAs(db, adminId);  // door rule: the checker proves a signed person or job inside the database
     expect((await ok('procurement', ['po_wo_no'])).rows[0].b).toBe(true);
     expect((await ok('procurement', ['po_wo_no|pr_no', 'remark'])).rows[0].b).toBe(true);
     expect((await ok('procurement', ['@party'])).rows[0].b).toBe(true);
