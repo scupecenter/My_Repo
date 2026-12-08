@@ -279,7 +279,7 @@ To prove the mail path after install, run `sudo -u postgres psql -d <db> -c "SEL
    (`restic restore latest --tag db-dump --target <dir>`, then `pg_restore`).
 5. Record the drill in `infra/restore-drill.md` (section "Database"). A pass needs matching rows at the target and a time within the RTO.
 6. A quick check that the dump route round-trips, on a scratch database and with no repository needed: `infra/backup/drill-logical.sh <database>` (set `PG_BIN` to the PostgreSQL client directory of the server version). It is a supplement, not the drill above.
-7. Between drills, the monthly automated restore test (`gsdn-pmis-db-restore-test.timer`, installed when the restore-test questions of
+7. Between drills, the monthly automated restore test (`sham-db-restore-test.timer`, installed when the restore-test questions of
    `install-db-backup.sh` are answered) restores the latest backup into a scratch cluster and verifies the row count of every user table
    and the audit and security hash chains. It fails loudly (failed unit) and complements the quarterly drill; it does not replace it.
 
