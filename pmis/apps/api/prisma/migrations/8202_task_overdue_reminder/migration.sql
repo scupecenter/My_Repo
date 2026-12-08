@@ -65,6 +65,13 @@ CREATE OR REPLACE FUNCTION alert_rule_notify(p_rule_id uuid, p_period text, p_ta
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE r public.alert_rules; n integer := 0; u record;
 BEGIN
+  -- door: the application role may run this only inside the signed alert_rules job (the same proof as client_error_purge, 9364). app_ctx_legacy() is true
+  -- for migrations, seeds and a superuser session, never for a login role that is a member of pmis_app. Every caller (alert_rules_run, alert_rules_kpi_run
+  -- and the task_overdue branch inside alert_rules_run) runs inside that one job.
+  IF NOT public.app_ctx_legacy()
+     AND (public.app_ctx() ->> 'via' IS DISTINCT FROM 'job' OR public.app_ctx() ->> 'job' IS DISTINCT FROM 'alert_rules') THEN
+    RAISE EXCEPTION 'wf:action_forbidden:{"detail":"Alert rule notifications run only inside the alert rules job."}';
+  END IF;
   SELECT * INTO r FROM public.alert_rules x WHERE x.id = p_rule_id AND x.enabled;
   IF NOT FOUND THEN RETURN 0; END IF;
   INSERT INTO public.alert_rule_fires (rule_id, period_key, target) VALUES (p_rule_id, p_period, p_target) ON CONFLICT DO NOTHING;
