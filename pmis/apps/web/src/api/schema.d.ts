@@ -11415,6 +11415,158 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/marketplace/approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The approval settings of the App Marketplace (0.15.5073)
+         * @description 0.15.5073. `admin.settings` view.
+         */
+        get: operations["getMarketplaceApprovals"];
+        /**
+         * Save the approval settings (System Admin; reason, If-Match, audited)
+         * @description 0.15.5073. System Admin only. Audited as `marketplace_approvals_update`.
+         */
+        put: operations["putMarketplaceApprovals"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/marketplace/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The change requests of the App Marketplace (0.15.5073)
+         * @description 0.15.5073. `admin.settings` view. Open requests past their lifetime are marked `expired` when read. `status` filters.
+         */
+        get: operations["listMarketplaceRequests"];
+        put?: never;
+        /**
+         * Ask for a part to be installed, removed, suspended, resumed or rolled back
+         * @description 0.15.5073. Any signed-in user. One open request per person, part and action (a repeat returns the open one). Approvers are told through the existing notice kind; audited as `marketplace_requested`.
+         */
+        post: operations["createMarketplaceRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/marketplace/requests/{id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The requester withdraws an open request
+         * @description 0.15.5073. Only the requester, only while open. Audited as `marketplace_withdrawn`.
+         */
+        post: operations["withdrawMarketplaceRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/marketplace/requests/{id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Approve or decline an open request (System Admin, not the requester; reason, If-Match, audited)
+         * @description 0.15.5073. Audited as `marketplace_decided`. The requester is told through the existing notice kind.
+         */
+        put: operations["decideMarketplaceRequest"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/marketplace/requests/{id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply an approved request (System Admin, not the requester; If-Match, audited)
+         * @description 0.15.5073. The flip of the part stays with the owning route's own door. A rollback restores the target release's settings snapshot by update only and needs the compatibility check to pass. Audited as `marketplace_applied`.
+         */
+        post: operations["applyMarketplaceRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/marketplace/releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The release records of the App Marketplace parts (0.15.5073)
+         * @description 0.15.5073. `admin.settings` view. Each row carries the scan record and the live compatibility check. `card` filters by part key.
+         */
+        get: operations["listMarketplaceReleases"];
+        put?: never;
+        /**
+         * Record a release with its fingerprint and scan result (System Admin; reason, audited)
+         * @description 0.15.5073. Audited as `marketplace_release_recorded`. A new release is not enabled.
+         */
+        post: operations["recordMarketplaceRelease"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/marketplace/releases/{id}/enabled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Enable or disable a release (System Admin; reason, If-Match, compatibility-checked, audited)
+         * @description 0.15.5073. Enabling needs the compatibility check to pass (contract range, dependencies, conflicts); a release whose scan failed can never be enabled. Audited as `marketplace_release_enabled`.
+         */
+        put: operations["setMarketplaceReleaseEnabled"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/integrations/outbound/enabled": {
         parameters: {
             query?: never;
@@ -19940,7 +20092,7 @@ export interface components {
         Problem: {
             /**
              * Format: uri-reference
-             * @example https://pmis.aljeel.internal/problems/note_required
+             * @example https://pmis.sham.internal/problems/note_required
              */
             type: string;
             title: string;
@@ -20040,16 +20192,6 @@ export interface components {
             equipment_interval_months?: number;
             template_tokens?: boolean;
         };
-        /** @description 0.15.8903 (GAP2-03): the critical path method of the site timeline (Settings > Screens > Interface). */
-        UiCpm: {
-            enabled?: boolean;
-            show_float?: boolean;
-            near_days?: number;
-            /** @enum {string} */
-            deadline?: "baseline" | "none";
-            deadline_offset_days?: number;
-            min_duration_days?: number;
-        };
         /** @description 0.15.945 (UX-2): the Inbox triage (Settings > Screens > Interface). */
         UiTriage: {
             /** @description Triage keys on the Inbox (D, L, U, X, J, K). */
@@ -20066,6 +20208,24 @@ export interface components {
             group?: "none" | "record" | "kind";
             /** @description A bulk action on more items than this asks for a confirmation first (default 20). */
             bulk_confirm?: number;
+        };
+        /** @description 0.15.8903 (GAP2-03): the critical path method of the site timeline (Settings > Screens > Interface). */
+        UiCpm: {
+            /** @description Compute float and mark near critical stages (default true). */
+            enabled?: boolean;
+            /** @description Show the float in days on each open stage (default true). */
+            show_float?: boolean;
+            /** @description A stage with this many days of float or less is near critical (default 5). */
+            near_days?: number;
+            /**
+             * @description Float is measured against the finish the baselines give (baseline) or against the site own finish (none, default baseline).
+             * @enum {string}
+             */
+            deadline?: "baseline" | "none";
+            /** @description Days added to the baseline finish (default 0). */
+            deadline_offset_days?: number;
+            /** @description No stage counts as shorter than this many days (default 0). */
+            min_duration_days?: number;
         };
         /** @description GAP2-07: the contractor watchlist (Settings > Screens > Interface). */
         UiContractorWatch: {
@@ -23439,7 +23599,7 @@ export interface components {
             version: number;
         };
         StaffFieldVisibility: {
-            /** @description true = every signed-in Aljeel employee sees the field (default). */
+            /** @description true = every signed-in Sham employee sees the field (default). */
             default_visible: boolean;
             /** @description Roles, groups or persons who see it when `default_visible` is false. */
             allow: components["schemas"]["MatrixAssignee"][];
@@ -24447,7 +24607,7 @@ export interface components {
             recipient_roles: string[];
             /** @description Q147: the order scopes of the CW Delivery Model (default CW, Tower Erection, Site Adaption, CW Dismantle). */
             cw_delivery_scopes: string[];
-            /** @description Q147: the Team Type values of an internal (Aljeel) team for an In-House order (default Internal, In-House). */
+            /** @description Q147: the Team Type values of an internal (Sham) team for an In-House order (default Internal, In-House). */
             internal_team_types: string[];
             /** @description Q145: the order statuses that end an order (default Closed, Cancelled, Completed). */
             closed_order_statuses: string[];
@@ -29228,6 +29388,121 @@ export interface components {
             /** @description 0.15.29 (migration 0113): the working days a task may stay idle before the stale-task counter counts it (default 2). Optional on a save; absent keeps the stored value. */
             stale_idle_days?: number;
         };
+        MarketplaceApprovals: {
+            /** @description 0.15.5073. Days an open request stays open before it expires. */
+            request_ttl_days: number;
+            /** @description 0.15.5073. Approvers are told when a request arrives. */
+            alerts: boolean;
+            /** @description 0.15.5073. How long request records are kept (informational: records are never deleted). */
+            retention_days: number;
+            /** @description 0.15.5073. The If-Match counter. */
+            version: number;
+        };
+        MarketplaceApprovalsInput: components["schemas"]["WithReason"] & {
+            request_ttl_days: number;
+            alerts: boolean;
+            retention_days: number;
+        };
+        MarketplaceRequestInput: {
+            /** @description 0.15.5073. A catalogue key such as switch:weather. */
+            card_key: string;
+            /** @enum {string} */
+            action: "install" | "remove" | "suspend" | "resume" | "rollback";
+            note?: string | null;
+            /**
+             * Format: uuid
+             * @description 0.15.5073. Required for a rollback: the release to return to.
+             */
+            release_id?: string | null;
+        };
+        MarketplaceRequest: {
+            /** Format: uuid */
+            id: string;
+            card_key: string;
+            /** @enum {string} */
+            action: "install" | "remove" | "suspend" | "resume" | "rollback";
+            /** Format: uuid */
+            release_id: string | null;
+            /** Format: uuid */
+            requested_by: string;
+            requester_name: string;
+            note: string | null;
+            /** @enum {string} */
+            status: "open" | "approved" | "declined" | "withdrawn" | "expired" | "applied";
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            expires_at: string;
+            /** Format: uuid */
+            decided_by: string | null;
+            decider_name: string | null;
+            /** Format: date-time */
+            decided_at: string | null;
+            decision_reason: string | null;
+            /** Format: uuid */
+            applied_by: string | null;
+            applier_name: string | null;
+            /** Format: date-time */
+            applied_at: string | null;
+            row_version: number;
+        };
+        MarketplaceRequestResult: {
+            /** Format: uuid */
+            id: string;
+            status?: string;
+            enabled?: boolean;
+            row_version: number;
+        } & {
+            [key: string]: unknown;
+        };
+        MarketplaceReleaseInput: components["schemas"]["WithReason"] & {
+            card_key: string;
+            version: string;
+            /** @description 0.15.5073. The release fingerprint (a content hash). */
+            fingerprint?: string | null;
+            compat_min?: string | null;
+            compat_max?: string | null;
+            changelog_en?: string | null;
+            changelog_ar?: string | null;
+            /** @enum {string} */
+            scan_status: "scan_pending" | "scan_pass" | "scan_fail";
+            scan_result?: string | null;
+            /** Format: date-time */
+            scanned_at?: string | null;
+            depends_on?: string[] | null;
+            conflicts?: string[] | null;
+            /** @description 0.15.5073. Settings keys and values a rollback to this release restores (update only). */
+            settings_snapshot?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        MarketplaceRelease: {
+            /** Format: uuid */
+            id: string;
+            card_key: string;
+            version: string;
+            fingerprint: string | null;
+            compat_min: string | null;
+            compat_max: string | null;
+            changelog_en: string | null;
+            changelog_ar: string | null;
+            /** @enum {string} */
+            scan_status: "scan_pending" | "scan_pass" | "scan_fail";
+            scan_result: string | null;
+            /** Format: date-time */
+            scanned_at: string | null;
+            depends_on: string[];
+            conflicts: string[];
+            enabled: boolean;
+            released_by_name: string | null;
+            /** Format: date-time */
+            released_at: string;
+            row_version: number;
+            /** @description 0.15.5073. The live compatibility check passes. */
+            compatible: boolean;
+            /** @description 0.15.5073. Why the check fails or is unverified; empty when compatible. */
+            compat_reasons: string[];
+        };
         /** @description 0.15.475. The outbound switch and the destinations. `locked` is true while the disable_export lock is on. */
         OutboundOverview: {
             enabled: boolean;
@@ -29533,30 +29808,23 @@ export interface components {
                 days: components["schemas"]["WeatherDay"][];
             }[];
         };
+        /** @description 0.15.9152 (P-18). The effective value of one setting key, with the scope it won at. */
         ResolvedSetting: {
-            /** @description 0.15.9152 (P-18). The effective value of one setting key, with the scope it won at. */
             key: string;
             found: boolean;
-            value?: unknown;
+            value: unknown;
             /** @enum {string|null} */
             scope: "user" | "device" | "project" | "global" | "system" | null;
         };
-        ScopedSettingDeleteInput: {
-            reason: string;
-            key: string;
-            scope: "system" | "project" | "user" | "device";
-            project?: string;
-            user?: string;
-            device?: string;
-        };
-        ScopedSettingDeleteResult: {
-            key: string;
-            scope: "system" | "project" | "user" | "device";
-            deleted: boolean;
+        /** @description 0.15.9152 (P-18). The rows of one settings list. */
+        ScopedSettingsList: {
+            /** @enum {string} */
+            scope: "system" | "global" | "project" | "user" | "device";
+            items: components["schemas"]["ScopedSettingItem"][];
         };
         ScopedSettingItem: {
             key: string;
-            value?: unknown;
+            value: unknown;
             scope_project?: string | null;
             /** Format: uuid */
             scope_user?: string | null;
@@ -29569,21 +29837,35 @@ export interface components {
         ScopedSettingSaveInput: {
             reason: string;
             key: string;
+            /** @enum {string} */
             scope: "system" | "project" | "user" | "device";
             project?: string;
+            /** Format: uuid */
             user?: string;
             device?: string;
-            value?: unknown;
+            value: unknown;
         };
         ScopedSettingSaveResult: {
             key: string;
+            /** @enum {string} */
             scope: "system" | "project" | "user" | "device";
-            value?: unknown;
+            value: unknown;
         };
-        ScopedSettingsList: {
-            /** @description 0.15.9152 (P-18). The rows of one settings list. */
-            scope: "system" | "global" | "project" | "user" | "device";
-            items: components["schemas"]["ScopedSettingItem"][];
+        ScopedSettingDeleteInput: {
+            reason: string;
+            key: string;
+            /** @enum {string} */
+            scope: "system" | "project" | "user" | "device";
+            project?: string;
+            /** Format: uuid */
+            user?: string;
+            device?: string;
+        };
+        ScopedSettingDeleteResult: {
+            key: string;
+            /** @enum {string} */
+            scope: "system" | "project" | "user" | "device";
+            deleted: boolean;
         };
         SystemValuesInput: {
             values: {
@@ -32796,7 +33078,7 @@ export interface components {
             items: components["schemas"]["RegionKpi"][];
         };
         DelayAttributionRow: {
-            /** @description Responsible party (for example A&T Global, GECOL, HLC, Aljeel CW). */
+            /** @description Responsible party (for example A&T Global, GECOL, HLC, Sham CW). */
             party: string;
             external_party?: components["schemas"]["ExternalPartyRef"];
             late_tasks: number;
@@ -54739,6 +55021,312 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getMarketplaceApprovals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketplaceApprovals"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putMarketplaceApprovals: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarketplaceApprovalsInput"];
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketplaceApprovals"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listMarketplaceRequests: {
+        parameters: {
+            query?: {
+                status?: "open" | "approved" | "declined" | "withdrawn" | "expired" | "applied";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketplaceRequest"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createMarketplaceRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarketplaceRequestInput"];
+            };
+        };
+        responses: {
+            /** @description The request id. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    withdrawMarketplaceRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    reason?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ok: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    decideMarketplaceRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    approve: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketplaceRequestResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    applyMarketplaceRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketplaceRequestResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listMarketplaceReleases: {
+        parameters: {
+            query?: {
+                card?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketplaceRelease"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    recordMarketplaceRelease: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarketplaceReleaseInput"];
+            };
+        };
+        responses: {
+            /** @description The release id. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setMarketplaceReleaseEnabled: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketplaceRequestResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     setOutboundEnabled: {
