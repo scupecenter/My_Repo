@@ -146,6 +146,8 @@ import { CalendarSyncController } from './calendar/calendar-sync.controller';
 import { CalendarSyncService } from './calendar/calendar-sync.service';
 import { InboundAdminController, InboundReceiveController } from './integrations/inbound.controller';
 import { InboundService } from './integrations/inbound.service';
+import { MarketplaceRequestsController } from './settings/marketplace-requests.controller'; // 0.15.5073 (own line)
+import { MarketplaceRequestsService } from './settings/marketplace-requests.service'; // 0.15.5073 (own line)
 import { CalendarSyncController } from './calendar/calendar-sync.controller';
 import { CalendarSyncService } from './calendar/calendar-sync.service';
 import { CurveSourceController } from './dashboard/curve-source.controller';
@@ -216,6 +218,8 @@ import { TrainingModeController } from './ops/training-mode.controller';
 import { TrainingModeService } from './ops/training-mode.service';
 import { FileLimitsController } from './file-limits/file-limits.controller';
 import { FileLimitsService } from './file-limits/file-limits.service';
+import { MeetingCarryController } from './meeting-carry/meeting-carry.controller';
+import { MeetingCarryService } from './meeting-carry/meeting-carry.service';
 import { OpsLimitsController } from './ops/ops-limits.controller';
 import { OpsLimitsService } from './ops/ops-limits.service';
 import { SigninBlockController } from './settings/signin-block.controller';
@@ -385,6 +389,7 @@ export function appModuleFor(config: AppConfig) {
       PublicIntakeController,
       WarehouseLotsController, // 3822 (own line)
       FileLimitsController, // 0.15.2771 (own line)
+      MeetingCarryController, // 0.15.6021 (own line)
       InvitationsController, PublicInvitationsController, // 0091: before UsersController, so /users/invitations is not read as /users/{user_id}
       AuthController, MeController, EmailChangeRequestsController, PhoneChangeRequestsController, UsersController, GroupsController, DepartmentsController, MessagesController,
       AnnouncementsController, MeAnnouncementsController, RegionsController, RolesController, PermissionsController, AssignmentsController,
@@ -420,6 +425,7 @@ GuestAccessController,
       CalendarSyncController, // 0.15.4252 (own line: FT-17 two-way calendar sync)
       InboundAdminController, // 0.15.4084 (own line)
       InboundReceiveController, // 0.15.4084 (own line)
+      MarketplaceRequestsController, // 0.15.5073 (own line)
       CalendarSyncController, // 0.15.4252 (own line: FT-17 two-way calendar sync)
       ForecastMethodController, // 0.15.474 (own line)
       CurveSourceController, // 0.15.1190 (own line)
@@ -504,6 +510,7 @@ GuestAccessService,
       OutboundService, // 0.15.475 (own line)
       CalendarSyncService, // 0.15.4252 (own line: FT-17 two-way calendar sync)
       InboundService, // 0.15.4084 (own line)
+      MarketplaceRequestsService, // 0.15.5073 (own line)
       CalendarSyncService, // 0.15.4252 (own line: FT-17 two-way calendar sync)
       ForecastMethodService, // 0.15.474 (own line)
       CurveSourceService, // 0.15.1190 (own line)
@@ -517,6 +524,7 @@ GuestAccessService,
       WeatherService, // 0.15.2770 (own line)
       SchedulesService, // 0.15.2772 (own line)
       FileLimitsService, // 0.15.2771 (own line)
+      MeetingCarryService, // 0.15.6021 (own line)
       PasskeyService, // S4
       DuplicateRowsSettingsService,
       TemplateNoticeSettingsService,
