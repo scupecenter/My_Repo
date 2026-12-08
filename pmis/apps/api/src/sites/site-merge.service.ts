@@ -25,6 +25,7 @@ function queryResolutions(raw: string | undefined): z.infer<typeof resolutions> 
 /**
  * Extra item 6 (migration 0823): merge a duplicate site into the site that stays. The preview is read only (counts of what moves and what stays, and the conflicts that
  * make the merge refuse); the merge moves the records, hides the duplicate with merged_into_site_id and audits the counts. Nothing is deleted. System Admin, or a holder of templates edit while imports.merge allows it (3994).
+ * make the merge refuse); the merge moves the records, hides the duplicate with merged_into_site_id and audits the counts. Nothing is deleted. System Admin, or a holder of templates edit while imports.merge allows it (0935).
  */
 @Injectable()
 export class SiteMergeService {
@@ -56,6 +57,8 @@ export class SiteMergeService {
     return this.door(Prisma.sql`SELECT site_merge_log(50) AS r`);
   }
 
+  /** 0935: the System Admin, or a holder of templates edit while the setting imports.merge allows it (merge_allowed). */
+  /** GET /settings/site-merge/log (0935): who merged which duplicate into which site, and when. */
   async preview(_auth: AuthContext, q: unknown): Promise<Json> {
     await this.allow();
     const b = parse(pair, q);
@@ -64,7 +67,16 @@ export class SiteMergeService {
 
   async merge(raw: unknown): Promise<Json> {
     await this.allow();
+  /** 9342 (#3463): the merge needs step-up; the DB raises step_up_required, answered with the session's own method. */
+  async merge(auth: AuthContext, raw: unknown): Promise<Json> {
     const b = parse(body, raw);
-    return this.door(Prisma.sql`SELECT admin_merge_sites(${b.keep}::uuid, ${b.duplicate}::uuid, ${b.reason}::text, ${JSON.stringify(b.resolutions ?? [])}::jsonb) AS r`);
+    try {
+      return await this.door(Prisma.sql`SELECT admin_merge_sites(${b.keep}::uuid, ${b.duplicate}::uuid, ${b.reason}::text, ${JSON.stringify(b.resolutions ?? [])}::jsonb) AS r`);
+    } catch (e) {
+      if (e instanceof ProblemException && e.code === 'step_up_required') {
+        throw new ProblemException(401, 'step_up_required', { detail: 'Confirm your password to continue.', step_up_method: auth.session.authMethod === 'local' ? 'password' : 'm365' });
+      }
+      throw e;
+    }
   }
 }

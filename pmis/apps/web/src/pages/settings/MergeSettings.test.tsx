@@ -20,3 +20,7 @@ describe('who may merge duplicate sites (mock API)', () => {
     await waitFor(() => expect(screen.getByTestId('merge-templates-owner')).not.toBeChecked());
   });
 });
+  it('is off by default, is changed with a reason, and shows the merge log', async () => {
+    expect(box).not.toBeChecked();
+    await u.type(screen.getByRole('textbox'), 'let templates owners merge');
+    await waitFor(() => expect(screen.getByTestId('merge-templates-owner')).toBeChecked());
