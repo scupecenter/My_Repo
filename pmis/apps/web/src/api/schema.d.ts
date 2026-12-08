@@ -10652,14 +10652,14 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The lines of a Procurement order (0.15.4985)
-         * @description 0.15.4985. The lines of an approved, active order (item, quantity, unit cost), oldest first. Needs the Procurement module (view); an order the caller
+         * The lines of a Procurement order (0.15.9489)
+         * @description 0.15.9489. The lines of an approved, active order (item, quantity, unit cost), oldest first. Needs the Procurement module (view); an order the caller
          *     cannot see answers 422 `order_not_active`.
          */
         get: operations["listProcurementOrderLines"];
         /**
-         * Replace the lines of a Procurement order (0.15.4985)
-         * @description 0.15.4985. Replaces the whole line set of an approved, active order: one line per item, a positive quantity, a zero-or-more unit cost. Kept rows bump
+         * Replace the lines of a Procurement order (0.15.9489)
+         * @description 0.15.9489. Replaces the whole line set of an approved, active order: one line per item, a positive quantity, a zero-or-more unit cost. Kept rows bump
          *     their `version`. Needs the Procurement module (edit); a `reason` is required and the change is audited.
          */
         put: operations["saveProcurementOrderLines"];
@@ -15461,13 +15461,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Whether unit costs and the stock value are on (0.15.1497)
-         * @description 0.15.1497. Needs `warehouse.view`. Off until a System Admin turns it on.
+         * Whether unit costs and the stock value are on (0.15.9488)
+         * @description 0.15.9488. Needs `warehouse.view`. Off until a System Admin turns it on.
          */
         get: operations["getWarehouseValuation"];
         /**
-         * Turn the warehouse valuation on or off (System Admin, reason, If-Match, audited) (0.15.1497)
-         * @description 0.15.1497. System Admin only (403 `action_forbidden`), a reason of at least 3 characters, step-up (401 `step_up_required`) and If-Match. 409 `invalid_transition` when it already is the value in force.
+         * Turn the warehouse valuation on or off (System Admin, reason, If-Match, audited) (0.15.9488)
+         * @description 0.15.9488. System Admin only (403 `action_forbidden`), a reason of at least 3 characters, step-up (401 `step_up_required`) and If-Match. 409 `invalid_transition` when it already is the value in force.
          */
         put: operations["setWarehouseValuation"];
         post?: never;
@@ -15485,8 +15485,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * One serial with its status, history and Tools & Equipment record (0.15.1497)
-         * @description 0.15.1497. Needs `warehouse.view`; the serial is found whatever its letter case. 404 when unknown or not visible. `equipment` needs `tools_equipment.view` as well, otherwise null.
+         * One serial with its status, history and Tools & Equipment record (0.15.9488)
+         * @description 0.15.9488. Needs `warehouse.view`; the serial is found whatever its letter case. 404 when unknown or not visible. `equipment` needs `tools_equipment.view` as well, otherwise null.
          */
         get: operations["getWarehouseSerial"];
         put?: never;
@@ -15562,6 +15562,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/warehouse/pac-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where the CW PAC form takes its quantities (RG-ASB, migration 2912) */
+        get: operations["getWarehousePacSettings"];
+        /**
+         * Set where the CW PAC form takes its quantities (System Admin or a delegate of warehouse.items.edit for all regions)
+         * @description `If-Match` is optional; when it is sent, a stale version answers 412. A reason is required; the change is audited (`pac_qty_source_update`) with before and after.
+         */
+        put: operations["putWarehousePacSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/warehouse/movements/{id}/pick-list": {
         parameters: {
             query?: never;
@@ -15589,27 +15610,6 @@ export interface paths {
         /** Stock per item and store (contract 0.15.1594) */
         get: operations["listStoreStock"];
         put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/warehouse/pac-settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Where the CW PAC form takes its quantities (RG-ASB, migration 2912) */
-        get: operations["getWarehousePacSettings"];
-        /**
-         * Set where the CW PAC form takes its quantities (System Admin or a delegate of warehouse.items.edit for all regions)
-         * @description `If-Match` is optional; when it is sent, a stale version answers 412. A reason is required; the change is audited (`pac_qty_source_update`) with before and after.
-         */
-        put: operations["putWarehousePacSettings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -27747,7 +27747,7 @@ export interface components {
             lines: number;
             qty: number;
         };
-        /** @description 0.15.4985. One line of a Procurement order: the item, the quantity and the price of one unit. */
+        /** @description 0.15.9489. One line of a Procurement order: the item, the quantity and the price of one unit. */
         OrderLine: {
             /** Format: uuid */
             id: string;
@@ -29188,7 +29188,7 @@ export interface components {
             version: number;
             can_edit: boolean;
         };
-        /** @description 0.15.1497. The warehouse valuation setting (`warehouse.valuation`, migration 1497). */
+        /** @description 0.15.9488. The warehouse valuation setting (`warehouse.valuation`, migration 9488). */
         WarehouseValuation: {
             /** @description false until a System Admin turns it on. */
             enabled: boolean;
@@ -29202,7 +29202,7 @@ export interface components {
         WarehouseValuationInput: components["schemas"]["WithReason"] & {
             enabled: boolean;
         };
-        /** @description 0.15.1497. One serial: its status, its history and its Tools & Equipment record. */
+        /** @description 0.15.9488. One serial: its status, its history and its Tools & Equipment record. */
         SerialLookup: {
             serial_no: string;
             /**
@@ -30293,7 +30293,7 @@ export interface components {
             on_hand: number;
             reserved: number;
             available: number;
-            /** @description 0.15.1497. Only with `warehouse.valuation` on: average unit cost times on hand, costed items only; null when none is costed. */
+            /** @description 0.15.9488. Only with `warehouse.valuation` on: average unit cost times on hand, costed items only; null when none is costed. */
             stock_value?: number | null;
         };
         DashboardWarehouseStock: {
@@ -31321,9 +31321,9 @@ export interface components {
             quarantine?: number;
             /** @description 0.13.1 (Q270): the quantity held by pending quarantine exits; it can no longer be taken by another exit. Always 0 for a site. */
             quarantine_pending?: number;
-            /** @description 0.15.1497. Only with `warehouse.valuation` on and no site filter: the weighted average unit cost of the posted costed receipt lines; null when none is costed. */
+            /** @description 0.15.9488. Only with `warehouse.valuation` on and no site filter: the weighted average unit cost of the posted costed receipt lines; null when none is costed. */
             avg_unit_cost?: number | null;
-            /** @description 0.15.1497. Same condition: `on_hand` times `avg_unit_cost`; null when the item has no costed receipt (it is not counted as zero). */
+            /** @description 0.15.9488. Same condition: `on_hand` times `avg_unit_cost`; null when the item has no costed receipt (it is not counted as zero). */
             stock_value?: number | null;
         };
         /**
@@ -31385,6 +31385,14 @@ export interface components {
             /** @description Only on GET /warehouse/dispatch-status/{site_id}. */
             lines?: components["schemas"]["SiteDispatchLine"][];
         };
+        /** @description 0.15.1541. A supplier of a warehouse item. */
+        WarehouseItemSupplier: {
+            /** Format: uuid */
+            supplier_party_id: string;
+            supplier: string;
+            is_preferred: boolean;
+            is_active: boolean;
+        };
         /** @description 0.15.1540. A store of a region. Configuration; never deleted, only switched off. */
         WarehouseStore: {
             /** Format: uuid */
@@ -31402,14 +31410,6 @@ export interface components {
             name_ar?: string | null;
             region_id: number;
             is_active?: boolean;
-        };
-        /** @description 0.15.1541. A supplier of a warehouse item. */
-        WarehouseItemSupplier: {
-            /** Format: uuid */
-            supplier_party_id: string;
-            supplier: string;
-            is_preferred: boolean;
-            is_active: boolean;
         };
         /** @description 0.15.342. The reorder limit of an item and the available stock against it. */
         ReorderLimit: {
@@ -31502,7 +31502,7 @@ export interface components {
             condition?: "Good" | "Faulty" | "Damaged" | null;
             /** @description One serial per unit for a serial-tracked item on PL, DN and RN lines. */
             serials?: string[];
-            /** @description 0.15.1497. The price of one unit. Receipt lines (PL, OPEN) only, and only while `warehouse.valuation` is on: 422 `not_a_receipt` or `valuation_off` otherwise. Null or absent = no cost. */
+            /** @description 0.15.9488. The price of one unit. Receipt lines (PL, OPEN) only, and only while `warehouse.valuation` is on: 422 `not_a_receipt` or `valuation_off` otherwise. Null or absent = no cost. */
             unit_cost?: number | null;
             /** @description 0.15.3822: optional lots of a PL, OPEN or DN line, only while the option `warehouse.lots` is on (422 `lots_off` otherwise). They add up to at most `qty`; the rest stays unlotted. A DN names only lots a posted receipt brought, and not more than the lot holds (422 `insufficient_lot`). */
             lots?: components["schemas"]["StockMovementLot"][];
@@ -63509,6 +63509,78 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getWarehousePacSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The source, as_built (default) or net, with its version (seconds of the last change, 0 when never changed). */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        qty_source: "as_built" | "net";
+                        version: number;
+                        /** Format: date-time */
+                        updated_at?: string | null;
+                        /** Format: uuid */
+                        updated_by?: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putWarehousePacSettings: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & {
+                    /** @enum {string} */
+                    qty_source: "as_built" | "net";
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        qty_source: "as_built" | "net";
+                        version: number;
+                        /** Format: date-time */
+                        updated_at?: string | null;
+                        /** Format: uuid */
+                        updated_by?: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+        };
+    };
     getPickList: {
         parameters: {
             query?: never;
@@ -63588,79 +63660,6 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    getWarehousePacSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The source, as_built (default) or net, with its version (seconds of the last change, 0 when never changed). */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {string} */
-                        qty_source: "as_built" | "net";
-                        version: number;
-                        /** Format: date-time */
-                        updated_at?: string | null;
-                        /** Format: uuid */
-                        updated_by?: string | null;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    putWarehousePacSettings: {
-        parameters: {
-            query?: never;
-            header?: {
-                "If-Match"?: string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WithReason"] & {
-                    /** @enum {string} */
-                    qty_source: "as_built" | "net";
-                };
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {string} */
-                        qty_source: "as_built" | "net";
-                        version: number;
-                        /** Format: date-time */
-                        updated_at?: string | null;
-                        /** Format: uuid */
-                        updated_by?: string | null;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
     listStockLevels: {
         parameters: {
             query?: {
@@ -63686,7 +63685,7 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PageEnvelope"] & {
                         items?: components["schemas"]["StockLevel"][];
-                        /** @description 0.15.1497. `enabled` is the setting `warehouse.valuation`; `total_value` the value of the whole central stock (costed items only), null when off, with a site filter, or when nothing is costed. */
+                        /** @description 0.15.9488. `enabled` is the setting `warehouse.valuation`; `total_value` the value of the whole central stock (costed items only), null when off, with a site filter, or when nothing is costed. */
                         valuation?: {
                             enabled: boolean;
                             total_value: number | null;

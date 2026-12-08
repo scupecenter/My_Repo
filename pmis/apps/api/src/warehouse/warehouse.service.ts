@@ -182,9 +182,8 @@ const line = z
     qty_approved: z.number().positive().nullable().optional(),
     condition: z.enum(["Good", "Faulty", "Damaged"]).nullable().optional(),
     serials: z.array(z.string().trim().min(1).max(80)).max(5000).optional(),
-    // 1497: the price of one unit, receipt lines (PL, OPEN) only and only while the valuation setting is on; the database refuses it otherwise
+    // 9488: the price of one unit, receipt lines (PL, OPEN) only and only while the valuation setting is on; the database refuses it otherwise
     unit_cost: z.number().min(0).max(999999999).nullable().optional(),
-    /** 1510: optional lots of the line (only while the warehouse lots option is on; the database refuses them otherwise). */
     /** 3822: optional lots of the line (only while the warehouse lots option is on; the database refuses them otherwise). */
     lots: z
       .array(
@@ -321,7 +320,6 @@ const MOVEMENT_SELECT = Prisma.sql`
     coalesce((SELECT jsonb_agg(jsonb_build_object('item_id', l.item_id, 'item_code', w.item_code, 'description', w.name, 'uom', w.unit, 'qty', l.qty::float8,
                 'qty_approved', l.qty_approved::float8, 'condition', l.condition, 'serials', to_jsonb(l.serials), 'unit_cost', l.unit_cost::float8,
 
-                'qty_approved', l.qty_approved::float8, 'condition', l.condition, 'serials', to_jsonb(l.serials),
                 'lots', coalesce((SELECT jsonb_agg(jsonb_build_object('lot_no', o.lot_no, 'expiry_date', o.expiry_date, 'qty', o.qty::float8) ORDER BY o.expiry_date NULLS LAST, o.lot_no)
                                   FROM wh_movement_lots o WHERE o.line_id = l.id), '[]'::jsonb)) ORDER BY l.sort_order)
               FROM wh_movement_lines l JOIN warehouse_items w ON w.id = l.item_id WHERE l.movement_id = m.id), '[]'::jsonb) AS lines,
@@ -622,7 +620,7 @@ export class WarehouseService {
       WHERE ${Prisma.join(conds, " AND ")} ORDER BY i.item_code COLLATE "C" LIMIT ${limit + 1}`);
     const page = rows.slice(0, limit);
     const last = page[page.length - 1];
-    // 1497: with the valuation on, each item carries its average unit cost and its stock value (null when no costed receipt); the central stock has a total
+    // 9488: with the valuation on, each item carries its average unit cost and its stock value (null when no costed receipt); the central stock has a total
     const val = await valuationState(this.db);
     const costs = val.enabled && !site ? await averageCosts(this.db, page.map((r) => r.item_id)) : new Map<string, number>();
     const totals = val.enabled && !site ? await stockValueTotals(this.db) : null;
@@ -641,7 +639,7 @@ export class WarehouseService {
     };
   }
 
-  // ------------------------------------------------------------------ valuation (1497)
+  // ------------------------------------------------------------------ valuation (9488)
   /** GET /warehouse/valuation: whether unit costs and the stock value are on (any user of the Warehouse module). */
   async getValuation(auth: AuthContext): Promise<ValuationState> {
     await this.access.requireModuleView(auth, "warehouse");
@@ -663,7 +661,7 @@ export class WarehouseService {
     );
   }
 
-  // ------------------------------------------------------------------ serial lookup (1497)
+  // ------------------------------------------------------------------ serial lookup (9488)
   /**
    * GET /warehouse/serials/{serial}: one serial with its status, its per-serial history (every non-cancelled document that names it, from the movement lines
    * themselves: no second history table) and the Tools & Equipment record with the same serial number, when the caller may see that register.

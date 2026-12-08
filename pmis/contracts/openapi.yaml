@@ -15,6 +15,8 @@ info:
     - 0.15.8603 (2026-12-06, FT2-16): the knowledge base (migration 8603, mirror `db/sql/8603_knowledge_values.sql`). Additive, read only, no table: the Lessons Learned register read as a library. `GET /knowledge/lessons?q=&category=&site_id=&offset=&limit=` answers the lessons (title, category, what happened, the lesson, recommendation, where applied, site, link to the record) with a count per category. Needs `view` on the module `lessons_learned` and shows only its regions (plus global records). New System values group `knowledge` (`page_size` 5 to 50, `only_approved`). No grant, role or permission change.
     - 0.15.5073 (2026-12-06): FT-32 PART 2, App Marketplace approval workflow and release records (migrations 9401 and 9402, mirrors `db/sql/9401_marketplace_releases.sql` and `db/sql/9402_marketplace_requests.sql`; spec `docs/specs/ft32-app-marketplace.md`). Additive. New tables `marketplace_releases` (version, fingerprint, compatibility window, changelog, scan record, settings snapshot) and `marketplace_requests` (requester, approver, installer, expiry), both with row-level security and no policy (only SECURITY DEFINER doors), classified KEEP in the data reset. No new permission key. New paths under `/settings/marketplace`: `GET`/`PUT approvals` (`getMarketplaceApprovals`/`putMarketplaceApprovals`; request lifetime, alerts, retention; System Admin writes, reason, If-Match, audited), `GET`/`POST requests` (`listMarketplaceRequests`/`createMarketplaceRequest`), `POST requests/{id}/withdraw`, `PUT requests/{id}/decision`, `POST requests/{id}/apply`, `GET`/`POST releases` and `PUT releases/{id}/enabled`. Role separation is enforced in the database: the requester cannot decide or apply an own request, the approver cannot apply an own decision, and deciding and applying are System Admin only; a request names only a part of the catalogue (module, custom register, interface feature or switch); an open request expires after `request_ttl_days` (default 30) and the requester may withdraw it. A release records the fingerprint, the scan result (`scan_pending`, `scan_pass`, `scan_fail`) and its date; enabling a release runs the compatibility check (the system contract range, dependencies with an enabled scanned release, conflicts) and a failed scan can never be enabled. A rollback request names a target release and restores its settings snapshot by update only (nothing is deleted).
     - 0.15.8073 (2026-12-05): Media gallery thumbnail rate override (AH-1, migration 8073, mirror `db/sql/8073_media_thumb_rate_override.sql`). Additive. `GET`/`PUT /media/settings` thumbnails take `rate_per_min` (0 to 2000, default 0): 0 keeps the system limit `media.thumbnails_per_minute`, 1 to 2000 replaces it for this gallery. No new settings key.
+    - 0.15.9489 (2026-12-03): Procurement order lines (migration 9489, mirror `db/sql/9489_order_lines.sql`). Additive. New table `order_lines` (one row per item: quantity and unit cost). New `GET /registers/procurement/{entity_id}/lines` (Procurement view) and `PUT /registers/procurement/{entity_id}/lines` (Procurement edit, reason, audited; replaces the set, kept rows bump their version). The Receive dialog pre-fills a receipt line's unit cost from these rows (editable). New 422 codes on the lines path: `order_not_active`, `unknown_item`, `duplicate`, `not_positive`, `invalid`.
+    - 0.15.9488 (2026-12-01): warehouse valuation and serial lookup (migration 9488, mirror `db/sql/9488_warehouse_valuation.sql`; spec `docs/plans/specs/warehouse-serial-valuation.md`). Additive and off by default. `StockMovementLine` gains an optional `unit_cost` (receipt lines PL and OPEN only; 422 `valuation_off` or `not_a_receipt` otherwise). New `GET` and `PUT /warehouse/valuation` (the setting `warehouse.valuation`, System Admin to change, reason, If-Match, audited). With the setting on, `GET /warehouse/stock` items carry `avg_unit_cost` and `stock_value` and the answer a `valuation` object, and `GET /dashboard/warehouse-stock` totals and groups carry `stock_value`. New `GET /warehouse/serials/{serial}`: status, per-serial history and the Tools & Equipment record with the same Serial No. No new table, role or permission.
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
     - 0.15.4819 (2026-12-03): U-09 first slice and fold step 1 (migrations 4814 and 4819, mirrors `db/sql/4814_locks_one_view.sql`, `db/sql/4819_register_locks_mirror.sql`). Additive, database only: view `locks_open`, functions `lock_set`, `lock_parity`, kind `register_record` in `entity_locks`. No route or key.
     - 0.15.6204 (2026-12-05, AT-01): the weekly status draft carries the ids its links need (no migration). Additive. `SiteWeeklyDraftIssue.register_entity_id` and `SiteWeeklyDraftStopped.task_id`; the Site page draft shows the milestone, progress, open issues and the stopped-at task as links above the editable text. Still read only; nothing is stored or sent. No grant, role or permission change.
@@ -78,10 +80,6 @@ info:
 
     - 0.15.1601 (2026-12-01): R7 add-on (migration 1601, mirror `db/sql/1601_outbound_more_kinds_2.sql`). Additive. A webhook or email destination may also list the notification kinds team_safety_cert, alert_rule, snag_raised, snag_closed, risk_raised, risk_changed. Nothing is sent until a destination lists one. No other operation changes.
     - 0.15.1575 (2026-12-01): R7 outbound event kinds (migration 1575, mirror `db/sql/1575_outbound_more_kinds.sql`). Additive. A webhook or email destination may also list the notification kinds sla_not_started, sla_missing_attachment, sla_escalation, sla_near_max, sla_exceeded, sla_record_breach, sla_record_warning, sla_record_overdue, sla_task_warning, sla_task_overdue, due_date, expiry_radar. Nothing is sent until a destination lists one. No other operation changes.
-    - 0.15.1602 (2026-12-01): bin per store (WH-10; migration 1602, mirror `db/sql/1602_wh_item_store_bins.sql`). Additive. New `PUT /warehouse/store-bins/{item_id}/{store_id}` (`saveWarehouseStoreBin`); the pick list reads the bin of the document's store first. New writer `warehouse_item_store_bin_save` (EXECUTE for the app role).
-    - 0.15.1595 (2026-12-01): pick list (WH-10). New read-only `GET /warehouse/movements/{id}/pick-list` (`getPickList`): the lines of an issue (or an adjustment that takes stock out) in walking order, by the bin text of the item (bins setting on; items without a bin last), with the store of the document. No migration, no grant, writes nothing.
-    - 0.15.1594 (2026-12-01): per-store stock (WH-10, step 2; migration 1594, mirror `db/sql/1594_wh_store_stock.sql`). Additive. `POST /warehouse/movements` takes an optional `store_id` (the store the document moves stock in or out of; the database refuses an unknown, switched-off or not visible store); `StockMovement` gains `store_id` and `store_code` (null = no store named). A line that takes stock out (issue, or a negative adjustment) of a document with a store cannot exceed the available stock of that store (422 `insufficient_stock`). New `GET /warehouse/stock/stores` (`listStoreStock`): on hand, reserved and available per item and store; a row with `store_id` null is the movements that name no store. Stock without a store is unchanged. New read function `wh_store_stock_levels` (EXECUTE for the app role).
-    - 0.15.1540 (2026-12-01): warehouse stores, part 1 (WH-10; migration 1540, mirror `db/sql/1540_wh_stores.sql`). Additive. `GET /warehouse/stores` (optional `include_inactive=true`), `POST /warehouse/stores` and `PUT /warehouse/stores/{store_id}` (System Admin or a delegate of warehouse.items.edit for all regions, a reason, If-Match optional on PUT, audited). New schema `WarehouseStore`. Configuration only: no stock moves through a store yet. New admin function `admin_save_store` (same door and role as the reorder limit).
     - 0.15.1541 (2026-12-01): suppliers per warehouse item (WH-10; migration 1541, mirror `db/sql/1541_wh_item_suppliers.sql`). Additive. `GET /warehouse/items/{item_id}/suppliers` (preferred first) and `PUT /warehouse/items/{item_id}/suppliers/{party_id}` (`state` listed, preferred or removed; System Admin or a delegate of warehouse.items.edit for all regions, a reason, audited; at most one preferred per item). New schema `WarehouseItemSupplier`. New admin function `admin_save_item_supplier` (same door and role as the reorder limit).
     - 0.15.1494 (2026-12-01): compare two sites side by side (migration 1494, mirror `db/sql/1494_site_compare.sql`; spec `docs/plans/2026-11-28-spec-compare-sites.md`). Additive, read only, no table. `GET /reports/site-compare?a=&b=` (needs `view` on `sites`, caller's regions; a site outside them answers 404 for the pair, the same site twice is 422). Per site the identity, the task counts that apply, approved, open and overdue with the worst delay in calendar days, and the stages of `getSiteStageTimes` merged by code with the days of each side and the difference (b minus a). No grant, role or permission change.
     - 0.15.1462 (2026-12-01): pin proposal item 6, pinned dashboard cards (migration 1462, mirror `db/sql/1462_dash_pinned_cards_card.sql`). Additive. The dashboard card catalogue gains the card `pinned_cards` (the caller's pinned dashboard cards, ordered and unpinned on the dashboard home; the pins themselves are the caller's own nav pins). No operation changes.
@@ -92,6 +90,10 @@ info:
     - 0.15.1009 (2026-12-01): personal digest choice (FINAL-T5 (a), migration 1007, mirror `db/sql/1007_notification_digest_frequency.sql`). Additive. `NotificationPrefs.digest_frequency` (default, daily, weekly, off) and the same optional field on `PUT /me/notification-prefs`. No new endpoint, no permission change.
     - 0.15.1876 (2026-12-03): DAY1-50 phase 1, the dependency report of a register column (migration 1876, mirror `db/sql/1876_column_delete_dependencies.sql`). Additive. `getRegisterColumnImpact` answers `dependencies`: the computed columns of the register whose formula names the column, the derive rules that read it (the target's link field or the named source value), the link triggers that watch it, and whether the current register template carries it. Shown in the delete dialog before the reason; a delete or a deactivation is unchanged.
     - 0.15.1501 (2026-12-01): the team of a weekly status update is a code of the new critical list `StatusUpdateTeam` (audit B7; migration 1501, mirror `db/sql/1501_status_update_teams_list.sql`). The `team` query parameter and `StatusUpdateInput.team` lose the fixed enum `cw` / `te` and take any code of the list (seeded cw and te; admins manage the teams in Settings > Registers > Lists, a new team needs no deploy); the filter accepts an inactive code (a deactivated team keeps its updates). `x_status_post` validates against the list (`not_in_list`); the column CHECK is gone. Health, calendar kinds and label colours stay fixed.
+    - 0.15.1602 (2026-12-01): bin per store (WH-10; migration 1602, mirror `db/sql/1602_wh_item_store_bins.sql`). Additive. New `PUT /warehouse/store-bins/{item_id}/{store_id}` (`saveWarehouseStoreBin`); the pick list reads the bin of the document's store first. New writer `warehouse_item_store_bin_save` (EXECUTE for the app role).
+    - 0.15.1595 (2026-12-01): pick list (WH-10). New read-only `GET /warehouse/movements/{id}/pick-list` (`getPickList`): the lines of an issue (or an adjustment that takes stock out) in walking order, by the bin text of the item (bins setting on; items without a bin last), with the store of the document. No migration, no grant, writes nothing.
+    - 0.15.1594 (2026-12-01): per-store stock (WH-10, step 2; migration 1594, mirror `db/sql/1594_wh_store_stock.sql`). Additive. `POST /warehouse/movements` takes an optional `store_id` (the store the document moves stock in or out of; the database refuses an unknown, switched-off or not visible store); `StockMovement` gains `store_id` and `store_code` (null = no store named). A line that takes stock out (issue, or a negative adjustment) of a document with a store cannot exceed the available stock of that store (422 `insufficient_stock`). New `GET /warehouse/stock/stores` (`listStoreStock`): on hand, reserved and available per item and store; a row with `store_id` null is the movements that name no store. Stock without a store is unchanged. New read function `wh_store_stock_levels` (EXECUTE for the app role).
+    - 0.15.1540 (2026-12-01): warehouse stores, part 1 (WH-10; migration 1540, mirror `db/sql/1540_wh_stores.sql`). Additive. `GET /warehouse/stores` (optional `include_inactive=true`), `POST /warehouse/stores` and `PUT /warehouse/stores/{store_id}` (System Admin or a delegate of warehouse.items.edit for all regions, a reason, If-Match optional on PUT, audited). New schema `WarehouseStore`. Configuration only: no stock moves through a store yet. New admin function `admin_save_store` (same door and role as the reorder limit).
     - 0.15.1076 (2026-11-30): DB-P15, dashboard print and export (migration 1076, mirror `db/sql/1076_dash_print.sql`). Additive. The interface features setting gains the section `dash_print`. No other operation changes.
     - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
 
@@ -543,8 +545,6 @@ info:
     - 0.15.1360 (2026-12-01): the dashboard calculation reads the setting partial credit once per call (migration 1360, mirror `db/sql/1360_dash_overview_perf.sql`). Additive and internal: no path, no schema change, same figures.
     - 0.15.1368 (2026-12-01): the alert kind `result_failed` can raise the snag itself (FINAL-T4 part 2; migration 1368, mirror `db/sql/1368_alert_auto_snag.sql`; spec `docs/plans/specs/final-t4-auto-snag.md`). Additive and off by default. `params.auto_snag` {snag_type (an active snag type code), severity (an active severity), scope CW|TE} on `PUT /settings/alert-rules/{id}` and `POST /settings/alert-rules`: with it the daily run raises one snag per rule and record for the records the rule already selects, authored by the internal System actor (`users` row `00000000-0000-4000-a000-000000000001`, a purged tombstone: disabled, deleted, no sign-in, no role, group or grant, listed nowhere), audit reason `automatic, rule <code>`. No new endpoint, grant or permission.
     - 0.15.3822 (2026-12-01): lots with expiry per lot and first-expiry-first for the warehouse, an option off by default (migration 3822, mirror `db/sql/3822_warehouse_lots.sql`; spec `docs/spec/warehouse-lots-fefo.md`). Additive. New paths `GET` and `PUT /settings/warehouse-lots` (the option; System Admin, reason, step-up, If-Match, audited `wh_lots_update`), `GET /warehouse/stock/lots` (stock per lot, oldest expiry first) and `GET /warehouse/lots/suggest` (a first-expiry-first suggestion, nothing reserved). `StockMovementLine` gains optional `lots` [{lot_no, expiry_date, qty}] on receipt (PL, OPEN) and delivery note lines; refused with 422 `lots_off` while the option is off. New table `wh_movement_lots` (row security, written only by `wh_create_movement`). `wh_stock_levels` and the item totals are unchanged.
-    - 0.15.1497 (2026-12-01): warehouse valuation and serial lookup (migration 1497, mirror `db/sql/1497_warehouse_valuation.sql`; spec `docs/plans/specs/warehouse-serial-valuation.md`). Additive and off by default. `StockMovementLine` gains an optional `unit_cost` (receipt lines PL and OPEN only; 422 `valuation_off` or `not_a_receipt` otherwise). New `GET` and `PUT /warehouse/valuation` (the setting `warehouse.valuation`, System Admin to change, reason, If-Match, audited). With the setting on, `GET /warehouse/stock` items carry `avg_unit_cost` and `stock_value` and the answer a `valuation` object, and `GET /dashboard/warehouse-stock` totals and groups carry `stock_value`. New `GET /warehouse/serials/{serial}`: status, per-serial history and the Tools & Equipment record with the same Serial No. No new table, role or permission.
-    - 0.15.1510 (2026-12-01): lots with expiry per lot and first-expiry-first for the warehouse, an option off by default (migration 1510, mirror `db/sql/1510_warehouse_lots.sql`; spec `docs/spec/warehouse-lots-fefo.md`). Additive. New paths `GET` and `PUT /settings/warehouse-lots` (the option; System Admin, reason, step-up, If-Match, audited `wh_lots_update`), `GET /warehouse/stock/lots` (stock per lot, oldest expiry first) and `GET /warehouse/lots/suggest` (a first-expiry-first suggestion, nothing reserved). `StockMovementLine` gains optional `lots` [{lot_no, expiry_date, qty}] on receipt (PL, OPEN) and delivery note lines; refused with 422 `lots_off` while the option is off. New table `wh_movement_lots` (row security, written only by `wh_create_movement`). `wh_stock_levels` and the item totals are unchanged.
     - 0.15.1367 (2026-12-01): the warehouse item has an optional expiry date, and the expiry radar reads it (FINAL-T4, decision 4 item 4; migration 1367, mirror `db/sql/1367_warehouse_item_expiry.sql`; spec `docs/plans/specs/final-t4-expiry-and-auto-snag.md`). Additive. `WarehouseItemFields` and the item answer gain `expiry_date` (date or null; `POST` and `PATCH /warehouse/items`). The setting `expiry.radar` gains the entry `warehouse` (field `expiry_date`, 30, 14 and 7 days). No path, permission or table change.
     - 0.15.1470 (2026-12-01): ENG-10, locks for sites and documents (migration 1470). Additive, OFF by default. The `entity-locks` routes take the kinds `site` (a site, and a column of the site identity or custom fields for every site) and `document` (one document slot, record lock only). The right is the existing administer right: on sites in the site's region, or on the slot's task region or register region (a slot of no region needs administer in all regions); a reason, step-up and an audit entry as before. When on, a locked site or document refuses the site writers (custom fields, change proposals, identity proposals, admin edits) and the document writers (upload, withdraw, signed/stamped mark, move) with 403 `register_locked` for everyone except a System Admin. `GET /settings/entity-locks` and `PUT /settings/entity-locks/{kind}` (System Admin, a reason, If-Match) switch each kind on or off; while a kind is off nothing is enforced and no new lock is taken, and locks already recorded apply again when it is switched on. No new table, no grant or role change.
     - 0.15.1493 (2026-12-01): item 10, `GET /warehouse/reorder-limits` returns `max_level` (optional top level, null when not set). Additive; the web shows the suggested order quantity (max_level minus available) and takes it into the draft purchase request as a suggestion only.
@@ -16515,9 +16515,9 @@ paths:
     get:
       tags: [registers]
       operationId: listProcurementOrderLines
-      summary: The lines of a Procurement order (0.15.4985)
+      summary: The lines of a Procurement order (0.15.9489)
       description: |
-        0.15.4985. The lines of an approved, active order (item, quantity, unit cost), oldest first. Needs the Procurement module (view); an order the caller
+        0.15.9489. The lines of an approved, active order (item, quantity, unit cost), oldest first. Needs the Procurement module (view); an order the caller
         cannot see answers 422 `order_not_active`.
       parameters:
       - {name: entity_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -16537,9 +16537,9 @@ paths:
     put:
       tags: [registers]
       operationId: saveProcurementOrderLines
-      summary: Replace the lines of a Procurement order (0.15.4985)
+      summary: Replace the lines of a Procurement order (0.15.9489)
       description: |
-        0.15.4985. Replaces the whole line set of an approved, active order: one line per item, a positive quantity, a zero-or-more unit cost. Kept rows bump
+        0.15.9489. Replaces the whole line set of an approved, active order: one line per item, a positive quantity, a zero-or-more unit cost. Kept rows bump
         their `version`. Needs the Procurement module (edit); a `reason` is required and the change is audited.
       parameters:
       - {name: entity_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -23792,8 +23792,8 @@ paths:
     get:
       tags: [warehouse]
       operationId: getWarehouseValuation
-      summary: Whether unit costs and the stock value are on (0.15.1497)
-      description: '0.15.1497. Needs `warehouse.view`. Off until a System Admin turns it on.'
+      summary: Whether unit costs and the stock value are on (0.15.9488)
+      description: '0.15.9488. Needs `warehouse.view`. Off until a System Admin turns it on.'
       x-db-path: wh_valuation_state
       responses:
         '200':
@@ -23808,8 +23808,8 @@ paths:
     put:
       tags: [warehouse]
       operationId: setWarehouseValuation
-      summary: Turn the warehouse valuation on or off (System Admin, reason, If-Match, audited) (0.15.1497)
-      description: '0.15.1497. System Admin only (403 `action_forbidden`), a reason of at least 3 characters, step-up (401 `step_up_required`) and If-Match. 409 `invalid_transition` when it already is the value in force.'
+      summary: Turn the warehouse valuation on or off (System Admin, reason, If-Match, audited) (0.15.9488)
+      description: '0.15.9488. System Admin only (403 `action_forbidden`), a reason of at least 3 characters, step-up (401 `step_up_required`) and If-Match. 409 `invalid_transition` when it already is the value in force.'
       x-db-path: admin_set_wh_valuation
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}
@@ -23835,8 +23835,8 @@ paths:
     get:
       tags: [warehouse]
       operationId: getWarehouseSerial
-      summary: One serial with its status, history and Tools & Equipment record (0.15.1497)
-      description: '0.15.1497. Needs `warehouse.view`; the serial is found whatever its letter case. 404 when unknown or not visible. `equipment` needs `tools_equipment.view` as well, otherwise null.'
+      summary: One serial with its status, history and Tools & Equipment record (0.15.9488)
+      description: '0.15.9488. Needs `warehouse.view`; the serial is found whatever its letter case. 404 when unknown or not visible. `equipment` needs `tools_equipment.view` as well, otherwise null.'
       parameters:
       - {name: serial, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 80}}
       responses:
@@ -23951,6 +23951,68 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/pac-settings:
+    get:
+      tags: [warehouse]
+      operationId: getWarehousePacSettings
+      summary: Where the CW PAC form takes its quantities (RG-ASB, migration 2912)
+      responses:
+        '200':
+          description: The source, as_built (default) or net, with its version (seconds of the last change, 0 when never changed).
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [qty_source, version]
+                properties:
+                  qty_source: {type: string, enum: [as_built, net]}
+                  version: {type: integer}
+                  updated_at: {type: [string, 'null'], format: date-time}
+                  updated_by: {type: [string, 'null'], format: uuid}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [warehouse]
+      operationId: putWarehousePacSettings
+      summary: Set where the CW PAC form takes its quantities (System Admin or a delegate of warehouse.items.edit for all regions)
+      description: '`If-Match` is optional; when it is sent, a stale version answers 412. A reason is required; the change is audited (`pac_qty_source_update`) with before and after.'
+      x-db-path: admin_save_pac_qty_source
+      parameters:
+      - name: If-Match
+        in: header
+        required: false
+        schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - type: object
+                required: [qty_source]
+                properties:
+                  qty_source: {type: string, enum: [as_built, net]}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [qty_source, version]
+                properties:
+                  qty_source: {type: string, enum: [as_built, net]}
+                  version: {type: integer}
+                  updated_at: {type: [string, 'null'], format: date-time}
+                  updated_by: {type: [string, 'null'], format: uuid}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
   /warehouse/movements/{id}/pick-list:
     get:
       tags: [warehouse]
@@ -24023,69 +24085,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-  /warehouse/pac-settings:
-    get:
-      tags: [warehouse]
-      operationId: getWarehousePacSettings
-      summary: Where the CW PAC form takes its quantities (RG-ASB, migration 2912)
-      responses:
-        '200':
-          description: The source, as_built (default) or net, with its version (seconds of the last change, 0 when never changed).
-          headers:
-            ETag: {$ref: '#/components/headers/ETag'}
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [qty_source, version]
-                properties:
-                  qty_source: {type: string, enum: [as_built, net]}
-                  version: {type: integer}
-                  updated_at: {type: [string, 'null'], format: date-time}
-                  updated_by: {type: [string, 'null'], format: uuid}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-    put:
-      tags: [warehouse]
-      operationId: putWarehousePacSettings
-      summary: Set where the CW PAC form takes its quantities (System Admin or a delegate of warehouse.items.edit for all regions)
-      description: '`If-Match` is optional; when it is sent, a stale version answers 412. A reason is required; the change is audited (`pac_qty_source_update`) with before and after.'
-      x-db-path: admin_save_pac_qty_source
-      parameters:
-      - name: If-Match
-        in: header
-        required: false
-        schema: {type: string}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              allOf:
-              - {$ref: '#/components/schemas/WithReason'}
-              - type: object
-                required: [qty_source]
-                properties:
-                  qty_source: {type: string, enum: [as_built, net]}
-      responses:
-        '200':
-          description: Saved.
-          headers:
-            ETag: {$ref: '#/components/headers/ETag'}
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [qty_source, version]
-                properties:
-                  qty_source: {type: string, enum: [as_built, net]}
-                  version: {type: integer}
-                  updated_at: {type: [string, 'null'], format: date-time}
-                  updated_by: {type: [string, 'null'], format: uuid}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '412': {$ref: '#/components/responses/PreconditionFailed'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
   /warehouse/stock:
     get:
       tags: [warehouse]
@@ -24120,7 +24119,7 @@ paths:
                     valuation:
                       type: object
                       required: [enabled, total_value]
-                      description: '0.15.1497. `enabled` is the setting `warehouse.valuation`; `total_value` the value of the whole central stock (costed items only), null when off, with a site filter, or when nothing is costed.'
+                      description: '0.15.9488. `enabled` is the setting `warehouse.valuation`; `total_value` the value of the whole central stock (costed items only), null when off, with a site filter, or when nothing is costed.'
                       properties:
                         enabled: { type: boolean }
                         total_value: { type: [number, 'null'] }
@@ -37729,7 +37728,7 @@ components:
         qty: { type: number }
     OrderLine:
       type: object
-      description: '0.15.4985. One line of a Procurement order: the item, the quantity and the price of one unit.'
+      description: '0.15.9489. One line of a Procurement order: the item, the quantity and the price of one unit.'
       required: [id, order_id, item_id, qty, unit_cost, version]
       properties:
         id: { type: string, format: uuid }
@@ -39203,7 +39202,7 @@ components:
         can_edit: { type: boolean }
     WarehouseValuation:
       type: object
-      description: '0.15.1497. The warehouse valuation setting (`warehouse.valuation`, migration 1497).'
+      description: '0.15.9488. The warehouse valuation setting (`warehouse.valuation`, migration 9488).'
       required: [enabled, version, can_edit]
       properties:
         enabled: { type: boolean, description: 'false until a System Admin turns it on.' }
@@ -39220,7 +39219,7 @@ components:
             enabled: { type: boolean }
     SerialLookup:
       type: object
-      description: '0.15.1497. One serial: its status, its history and its Tools & Equipment record.'
+      description: '0.15.9488. One serial: its status, its history and its Tools & Equipment record.'
       required: [serial_no, state, item, history]
       properties:
         serial_no: { type: string }
@@ -40457,7 +40456,7 @@ components:
         on_hand: { type: number }
         reserved: { type: number }
         available: { type: number }
-        stock_value: { type: [number, 'null'], description: '0.15.1497. Only with `warehouse.valuation` on: average unit cost times on hand, costed items only; null when none is costed.' }
+        stock_value: { type: [number, 'null'], description: '0.15.9488. Only with `warehouse.valuation` on: average unit cost times on hand, costed items only; null when none is costed.' }
     DashboardWarehouseStock:
       type: object
       required: [from, to, totals, groups]
@@ -41571,8 +41570,8 @@ components:
         available: { type: number, description: 'on_hand minus reserved.' }
         quarantine: { type: number, description: 'Q105: returned Faulty or Damaged, held outside on_hand and available. 0.13.1 (Q270): what is still in quarantine, after the posted quarantine exits. Always 0 for a site.' }
         quarantine_pending: { type: number, description: '0.13.1 (Q270): the quantity held by pending quarantine exits; it can no longer be taken by another exit. Always 0 for a site.' }
-        avg_unit_cost: { type: [number, 'null'], description: '0.15.1497. Only with `warehouse.valuation` on and no site filter: the weighted average unit cost of the posted costed receipt lines; null when none is costed.' }
-        stock_value: { type: [number, 'null'], description: '0.15.1497. Same condition: `on_hand` times `avg_unit_cost`; null when the item has no costed receipt (it is not counted as zero).' }
+        avg_unit_cost: { type: [number, 'null'], description: '0.15.9488. Only with `warehouse.valuation` on and no site filter: the weighted average unit cost of the posted costed receipt lines; null when none is costed.' }
+        stock_value: { type: [number, 'null'], description: '0.15.9488. Same condition: `on_hand` times `avg_unit_cost`; null when the item has no costed receipt (it is not counted as zero).' }
     DispatchNeedStatus:
       type: string
       enum: [complete, short, pending_configuration, not_applicable]
@@ -41617,6 +41616,15 @@ components:
         short_lines: { type: integer }
         pending_lines: { type: integer }
         lines: { type: array, items: { $ref: '#/components/schemas/SiteDispatchLine' }, description: 'Only on GET /warehouse/dispatch-status/{site_id}.' }
+    WarehouseItemSupplier:
+      type: object
+      description: '0.15.1541. A supplier of a warehouse item.'
+      required: [supplier_party_id, supplier, is_preferred, is_active]
+      properties:
+        supplier_party_id: {type: string, format: uuid}
+        supplier: {type: string}
+        is_preferred: {type: boolean}
+        is_active: {type: boolean}
     WarehouseStore:
       type: object
       description: '0.15.1540. A store of a region. Configuration; never deleted, only switched off.'
@@ -41640,15 +41648,6 @@ components:
           name_ar: {type: [string, 'null'], minLength: 1, maxLength: 120}
           region_id: {type: integer}
           is_active: {type: boolean}
-    WarehouseItemSupplier:
-      type: object
-      description: '0.15.1541. A supplier of a warehouse item.'
-      required: [supplier_party_id, supplier, is_preferred, is_active]
-      properties:
-        supplier_party_id: {type: string, format: uuid}
-        supplier: {type: string}
-        is_preferred: {type: boolean}
-        is_active: {type: boolean}
     ReorderLimit:
       type: object
       description: '0.15.342. The reorder limit of an item and the available stock against it.'
@@ -41736,7 +41735,7 @@ components:
         qty_approved: { type: [number, 'null'], exclusiveMinimum: 0, description: 'DN form: Qty Approved, not below the dispatched quantity.' }
         condition: { type: [string, 'null'], enum: [Good, Faulty, Damaged, null], description: 'RN form: the condition of the returned item.' }
         serials: { type: array, items: { type: string }, description: 'One serial per unit for a serial-tracked item on PL, DN and RN lines.' }
-        unit_cost: { type: [number, 'null'], minimum: 0, maximum: 999999999, description: '0.15.1497. The price of one unit. Receipt lines (PL, OPEN) only, and only while `warehouse.valuation` is on: 422 `not_a_receipt` or `valuation_off` otherwise. Null or absent = no cost.' }
+        unit_cost: { type: [number, 'null'], minimum: 0, maximum: 999999999, description: '0.15.9488. The price of one unit. Receipt lines (PL, OPEN) only, and only while `warehouse.valuation` is on: 422 `not_a_receipt` or `valuation_off` otherwise. Null or absent = no cost.' }
         lots: { type: array, minItems: 1, maxItems: 200, items: { $ref: '#/components/schemas/StockMovementLot' }, description: '0.15.3822: optional lots of a PL, OPEN or DN line, only while the option `warehouse.lots` is on (422 `lots_off` otherwise). They add up to at most `qty`; the rest stays unlotted. A DN names only lots a posted receipt brought, and not more than the lot holds (422 `insufficient_lot`).' }
     StockMovementLot:
       type: object
