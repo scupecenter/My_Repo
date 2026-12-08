@@ -25,6 +25,7 @@ CREATE OR REPLACE FUNCTION public.ask_features() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v jsonb;
 BEGIN
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: a signed-in person or a signed job
   SELECT s.value INTO v FROM public.settings s WHERE s.key = 'ask.features';
   IF jsonb_typeof(v) <> 'object' THEN v := '{}'::jsonb; END IF;
   RETURN jsonb_build_object(
@@ -37,9 +38,11 @@ BEGIN
 END $$;
 
 CREATE OR REPLACE FUNCTION public.ask_open() RETURNS boolean
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT coalesce((public.ask_features() ->> 'enabled')::boolean, false)
-$$;
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: a signed-in person or a signed job
+  RETURN (SELECT coalesce((public.ask_features() ->> 'enabled')::boolean, false));
+END $$;
 
 CREATE OR REPLACE FUNCTION public.ask_features_state() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
