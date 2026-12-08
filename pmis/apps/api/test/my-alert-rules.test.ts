@@ -52,6 +52,9 @@ describe('personal alert rules', () => {
       `INSERT INTO register_records (entity_id, register_key, is_global, state, data, created_by, created_at, updated_at) VALUES (gen_random_uuid(), $1, true, 'entry', '{"code":"X"}'::jsonb, $2, now() - interval '5 days', now() - interval '5 days') RETURNING id`, [def, by])).rows[0].id as string;
     await mk(a.user.id);
     await mk(b.user.id);
+    // door rule: without the signed job name the run is refused; as the job it runs
+    await expect(db.query('SELECT my_alert_rules_run() AS n')).rejects.toMatchObject({ code: '42501' });
+    await db.query(`SELECT set_config('app.job_name', 'my_alert_rules', false)`);
     const n1 = (await db.query('SELECT my_alert_rules_run() AS n')).rows[0].n as number;
     expect(n1).toBeGreaterThanOrEqual(1);
     const mine = (await db.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND kind = 'alert_rule' AND title = 'A record of yours has been idle'`, [a.user.id])).rows[0].n as number;
@@ -59,6 +62,7 @@ describe('personal alert rules', () => {
     const theirs = (await db.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND title = 'A record of yours has been idle'`, [b.user.id])).rows[0].n as number;
     expect(theirs).toBe(0);
     await db.query('SELECT my_alert_rules_run()');
+    await db.query(`SELECT set_config('app.job_name', '', false)`);
     expect((await db.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND title = 'A record of yours has been idle'`, [a.user.id])).rows[0].n).toBe(1);
   });
 

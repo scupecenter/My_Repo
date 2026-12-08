@@ -111,6 +111,10 @@ CREATE OR REPLACE FUNCTION my_alert_rules_run(p_day date DEFAULT NULL) RETURNS i
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE d date := coalesce(p_day, public.cal_today()); r record; c record; n integer := 0; k integer;
 BEGIN
+  -- Door rule: a writer for every user's rules. Only the signed job 'my_alert_rules' (jobs.service runs it through runs.run, which signs job_name) may run it.
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'my_alert_rules' THEN
+    RAISE EXCEPTION 'my_alert_rules_run: only the my_alert_rules job may run it' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   IF coalesce((public.notif_personal_cfg() ->> 'allow_personal')::boolean, true) IS NOT TRUE THEN RETURN 0; END IF;
   FOR r IN SELECT x.*, ux.locale FROM public.user_alert_rules x
              JOIN public.users ux ON ux.id = x.user_id AND ux.status = 'active' AND ux.deleted_at IS NULL AND NOT ux.is_break_glass
