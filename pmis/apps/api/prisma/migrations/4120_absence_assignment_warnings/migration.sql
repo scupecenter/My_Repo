@@ -24,8 +24,8 @@ DECLARE
   def text;
   seed_marker text := '"calendar_feed": {';
   seed_add text := '"assignment_warnings": {"absence": false}, ';
-  list_marker text := '''field_pwa'', ''calendar_feed'', ';
-  list_add text := '''field_pwa'', ''calendar_feed'', ''assignment_warnings'', ';
+  list_marker text := '''calendar_feed'', ';
+  list_add text := '''calendar_feed'', ''assignment_warnings'', ';
   block_marker text := E'  s := p_sections -> ''calendar_feed'';';
   block_add text := $blk$  s := p_sections -> 'assignment_warnings';
   IF s IS NOT NULL THEN
