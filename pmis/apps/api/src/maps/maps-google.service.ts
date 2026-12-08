@@ -87,7 +87,7 @@ export class MapsGoogleService {
   }
 
   /** Gate and count one call. 404 when off or the feature is off, 503 when the key is missing, 429 at a cap with hard stop. */
-  private async gate(auth: AuthContext, sw: Switch, f: Feature, n = 1): Promise<{ cfg: GoogleCfg; key: string }> {
+  private async gate(auth: AuthContext, sw: Switch, f: Feature): Promise<{ cfg: GoogleCfg; key: string }> {
     const c = await this.cfg();
     if (!c.enabled || !c[sw]) throw problems.notFound("Google Maps is not switched on for this feature (Settings > Screens > Map).");
     const key = this.key();
@@ -95,7 +95,7 @@ export class MapsGoogleService {
     const wait = await this.limiter.hit(`maps-google:${f}:${auth.user.id}`, PER_USER_PER_MINUTE[f]);
     if (wait > 0) throw new ProblemException(429, "rate_limited", { detail: "Too many Google Maps calls from this account. Try again shortly.", headers: { "Retry-After": String(wait) } });
     // The count lives in the database and is written on the plain client, outside the request transaction (like the rate limiter): a request that fails afterwards still counts, and the row lock is not held while Google answers. The cap, the hard stop and the alert percent are read by the door from the stored setting.
-    const rows = await this.db.client.$queryRaw<{ j: { allowed: boolean; used: number; cap: number; alert: boolean } }[]>(Prisma.sql`SELECT maps_google_usage_hit(${f}::text, ${n}::int) AS j`);
+    const rows = await this.db.client.$queryRaw<{ j: { allowed: boolean; used: number; cap: number; alert: boolean } }[]>(Prisma.sql`SELECT maps_google_usage_hit(${f}::text) AS j`);
     const hit = rows[0]?.j;
     if (!hit) throw new ProblemException(503, "internal_error", { detail: "The Google Maps usage count could not be read." });
     if (!hit.allowed) throw new ProblemException(429, "rate_limited", { detail: "The monthly Google Maps cap for this feature is reached.", headers: { "Retry-After": "3600" } });

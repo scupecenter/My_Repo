@@ -38,7 +38,7 @@ describe('Google Maps monthly counters in the database (9374)', () => {
       await db.query('ROLLBACK');
     }
   };
-  const hit = async (f: string, n = 1) => (await db.query(`SELECT maps_google_usage_hit($1::text, $2::int) AS j`, [f, n])).rows[0].j as { allowed: boolean; used: number; cap: number; month: string; alert: boolean };
+  const hit = async (f: string) => (await db.query(`SELECT maps_google_usage_hit($1::text) AS j`, [f])).rows[0].j as { allowed: boolean; used: number; cap: number; month: string; alert: boolean };
 
   it('the migration and its mirror are identical; the table is behind forced row-level security and closed to pmis_app', async () => {
     expect(mig).toBe(mirror);
@@ -50,7 +50,7 @@ describe('Google Maps monthly counters in the database (9374)', () => {
       for (const p of ['SELECT', 'INSERT', 'UPDATE', 'DELETE']) {
         expect((await db.query(`SELECT has_table_privilege('pmis_app', 'public.maps_google_usage', $1) AS r`, [p])).rows[0].r, p).toBe(false);
       }
-      for (const f of ['maps_google_usage_hit(text,integer)', 'maps_google_usage_state()']) {
+      for (const f of ['maps_google_usage_hit(text)', 'maps_google_usage_state()']) {
         expect((await db.query(`SELECT has_function_privilege('pmis_app', $1::regprocedure, 'EXECUTE') AS r`, [f])).rows[0].r, f).toBe(true);
         expect((await db.query(`SELECT prosecdef, pg_get_userbyid(proowner) AS o FROM pg_proc WHERE oid = $1::regprocedure`, [f])).rows[0]).toEqual({ prosecdef: true, o: 'pmis_definer' });
       }
@@ -90,12 +90,15 @@ describe('Google Maps monthly counters in the database (9374)', () => {
     });
   });
 
-  it('refuses a bad feature or a bad count', async () => {
-    for (const [f, n] of [['bogus', 1], ['tiles', 0], ['tiles', -1], ['tiles', 1001]] as [string, number][]) {
+  it('refuses a bad feature, and has no way to count more than one call', async () => {
+    for (const f of ['bogus', '', 'Tiles']) {
       await db.query('BEGIN');
-      await expect(db.query(`SELECT maps_google_usage_hit($1::text, $2::int)`, [f, n])).rejects.toMatchObject({ code: '22023' });
+      await expect(db.query(`SELECT maps_google_usage_hit($1::text)`, [f])).rejects.toMatchObject({ code: '22023' });
       await db.query('ROLLBACK');
     }
+    await db.query('BEGIN');
+    await expect(db.query(`SELECT maps_google_usage_hit('tiles'::text, 5::int)`)).rejects.toMatchObject({ code: '42883' });
+    await db.query('ROLLBACK');
   });
 
   it('the usage state door needs admin.settings', async () => {
