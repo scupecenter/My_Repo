@@ -4,9 +4,9 @@
 -- the sender and the body stored on the record, and the attachments stored through the same object-storage pipeline as an upload
 -- (sniff + ClamAV scan + encryption; storage.service `put`). Mail is outbound-only today (mail.port `send` only); this is the inbound side.
 -- HOW. The mail relay (or a Gmail push) POSTs the parsed mail as JSON to POST /mail/inbound/:localPart with the per-address token in the
--- `X-Inbound-Token` header. The token is a random secret, stored only as its SHA-256 hash (token_hash, D4: the #838
--- inbound-email decision — a stolen database row cannot be used to post mail); it is shown once, at creation or rotation.
--- The address is disabled by default until a System Admin enables it.
+-- `X-Inbound-Token` header. Only the SHA-256 of the token (a random 192-bit secret) is stored, as token_hash; a
+-- received token is hashed and compared, and the token is shown once, at creation or rotation (a rotation issues a new one). The address is disabled by default
+-- until a System Admin enables it.
 -- SAFETY. (1) Sender allow-listing: an address with an allow-list accepts only those senders; an address without one accepts only the
 -- address of an active user of the system, so a stranger cannot file records. (2) Dedupe: a Message-ID already seen for the address is
 -- answered `duplicate` and creates nothing twice. (3) The record is created as the address owner, through the normal register write
@@ -73,7 +73,7 @@ BEGIN
       ORDER BY a.local_part) FROM public.mail_inbound_addresses a), '[]'::jsonb));
 END $$;
 
--- The address row the receive endpoint authenticates against (token hash included: only the API calls this, as outbound_claim does).
+-- The address row the receive endpoint authenticates against (token hash included: only the API calls this).
 CREATE OR REPLACE FUNCTION mail_inbound_lookup(p_local_part text) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE a public.mail_inbound_addresses%ROWTYPE;
@@ -87,7 +87,7 @@ END $$;
 
 CREATE OR REPLACE FUNCTION mail_inbound_address_save(p_item jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE me uuid := public.app_actor(); k text; v_id uuid; old public.mail_inbound_addresses%ROWTYPE; nw public.mail_inbound_addresses%ROWTYPE; s text;
+DECLARE me uuid := public.app_actor(); k text; aid uuid; old public.mail_inbound_addresses%ROWTYPE; nw public.mail_inbound_addresses%ROWTYPE; s text;
   en boolean; als text[]; sid uuid; sec text;
 BEGIN
   IF me IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
@@ -123,16 +123,16 @@ BEGIN
   IF p_item ->> 'site_id' IS NOT NULL AND (p_item ->> 'site_id') !~ '^[0-9a-fA-F-]{36}$' THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/site_id', 'invalid', 'An existing site.')));
   END IF;
-  IF p_item ->> 'site_id' IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.sites WHERE public.sites.id = (p_item ->> 'site_id')::uuid) THEN
+  IF p_item ->> 'site_id' IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.sites s WHERE s.id = (p_item ->> 'site_id')::uuid) THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/site_id', 'invalid', 'An existing site.')));
   END IF;
   IF p_item ->> 'id' IS NOT NULL THEN
     IF (p_item ->> 'id') !~ '^[0-9a-fA-F-]{36}$' THEN PERFORM public.wf_err('not_found'); END IF;
-    v_id := (p_item ->> 'id')::uuid;
-    SELECT * INTO old FROM public.mail_inbound_addresses WHERE public.mail_inbound_addresses.id = v_id FOR UPDATE;
+    aid := (p_item ->> 'id')::uuid;
+    SELECT * INTO old FROM public.mail_inbound_addresses a WHERE a.id = aid FOR UPDATE;
     IF old.id IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
   ELSE
-    v_id := gen_random_uuid();
+    aid := gen_random_uuid();
   END IF;
   -- An edit that omits a key keeps the stored value; only an insert requires a token.
   en := CASE WHEN p_item ? 'enabled' THEN coalesce((p_item ->> 'enabled')::boolean, false) WHEN old.id IS NOT NULL THEN old.enabled ELSE false END;
@@ -142,16 +142,16 @@ BEGIN
   sec := CASE WHEN p_item ? 'token_hash' AND btrim(coalesce(p_item ->> 'token_hash', '')) <> '' THEN p_item ->> 'token_hash'
     WHEN old.id IS NOT NULL THEN old.token_hash ELSE NULL END;
   IF sec IS NULL THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/token_hash', 'required', 'The token is required.')));
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/token_hash', 'required', 'The token hash is required.')));
   END IF;
   INSERT INTO public.mail_inbound_addresses (id, register_key, local_part, title_column, body_column, site_id, allowed_senders, token_hash, enabled, owner_id)
-  VALUES (v_id, p_item ->> 'register_key', lower(p_item ->> 'local_part'), p_item ->> 'title_column', p_item ->> 'body_column',
+  VALUES (aid, p_item ->> 'register_key', lower(p_item ->> 'local_part'), p_item ->> 'title_column', p_item ->> 'body_column',
     sid, als, sec, en, coalesce(old.owner_id, me))
   ON CONFLICT (id) DO UPDATE SET register_key = EXCLUDED.register_key, local_part = EXCLUDED.local_part, title_column = EXCLUDED.title_column,
     body_column = EXCLUDED.body_column, site_id = EXCLUDED.site_id, allowed_senders = EXCLUDED.allowed_senders, token_hash = EXCLUDED.token_hash,
     enabled = EXCLUDED.enabled, updated_at = clock_timestamp()
   RETURNING * INTO nw;
-  PERFORM public.log_audit_write('mail_inbound_address_save', 'mail_inbound_address', v_id::text,
+  PERFORM public.log_audit_write('mail_inbound_address_save', 'mail_inbound_address', aid::text,
     CASE WHEN old.id IS NULL THEN NULL ELSE jsonb_build_object('register_key', old.register_key, 'local_part', old.local_part, 'enabled', old.enabled) END,
     jsonb_build_object('register_key', nw.register_key, 'local_part', nw.local_part, 'enabled', nw.enabled), NULL);
   RETURN jsonb_build_object('id', nw.id, 'register_key', nw.register_key, 'local_part', nw.local_part, 'title_column', nw.title_column,

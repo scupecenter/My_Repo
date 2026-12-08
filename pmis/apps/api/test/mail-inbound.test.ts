@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -64,6 +65,9 @@ describe('mail inbound addresses', () => {
     expect(typeof token).toBe('string');
     expect(created.body).not.toHaveProperty('secret_enc');
     expect(created.body).not.toHaveProperty('token_hash');
+    // only the SHA-256 of the token is stored, never the token
+    const stored = await db.query('SELECT token_hash FROM mail_inbound_addresses WHERE id = $1', [addressId]);
+    expect(stored.rows[0].token_hash).toBe(createHash('sha256').update(token, 'utf8').digest('hex'));
     // the record is created as the address owner, who must hold create on the register (reg_save_record refuses a create without it)
     await db.query('UPDATE mail_inbound_addresses SET owner_id = $1 WHERE id = $2', [entry.user.id, addressId]);
     // Q56: the owner must also be an entry holder of the register's Matrix row for the site's region.
