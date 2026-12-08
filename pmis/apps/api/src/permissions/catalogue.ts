@@ -28,6 +28,8 @@ export const MODULES: ModuleDef[] = [
   { key: 'time', name_en: 'Time tracking', actions: ['view'] },
   // 0149 (W7): My Work > Daily Plan; who edits and who locks is the Matrix row daily_plan (L1, L2), the unlock is the override overrides.unlock
   { key: 'daily_plan', name_en: 'Daily Plan', actions: ['view', 'export'] },
+  // 2200 (M5): the per-employee company mailbox; the owner alone, granted per role
+  { key: 'mail.self', name_en: 'Mail (own mailbox)', actions: ['view'] },
   { key: 'dashboard', name_en: 'Dashboard', actions: READ_ONLY },
   { key: 'reports', name_en: 'Reports', actions: READ_ONLY },
   { key: 'templates', name_en: 'Templates', actions: ['view', 'create', 'edit', 'import', 'download_documents'] },
