@@ -7,7 +7,7 @@ import type {
   Page, PendingAnnouncement, UserDetail, UserRef,
 } from './types';
 
-const LIVE = { 'X-PMIS-Live': '1' };
+const LIVE = { 'X-Sham-Live': '1' };
 type Snap = { rollback: () => void };
 
 // ------------------------------------------------------------------ messages
@@ -23,7 +23,7 @@ export const useMessageThreads = (unread: boolean) => {
   });
 };
 
-/** Unread badge of the sidebar. A timer-driven call, so it sends X-PMIS-Live. */
+/** Unread badge of the sidebar. A timer-driven call, so it sends X-Sham-Live. */
 export const useUnreadTotal = (enabled: boolean) => {
   const poll = usePollMs().menu;
   return useQuery({
