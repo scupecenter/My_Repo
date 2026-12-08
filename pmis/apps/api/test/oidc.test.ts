@@ -54,6 +54,10 @@ describe('OIDC identity token', () => {
   it('refuses an unverified or unstated email at a generic issuer', async () => {
     stubJwks();
     await expect(verifyIdToken(token({ email_verified: false }), DISC, 'cid', 'n1')).rejects.toThrow('email not verified');
+    // P-L3: preferred_username is never a linking identifier, verified or not
+    await expect(verifyIdToken(token({ email: undefined, preferred_username: 'b@corp.example' }), DISC, 'cid', 'n1')).rejects.toThrow('identity');
+    await expect(verifyIdToken(token({ email: undefined, preferred_username: 'b@corp.example', email_verified: true }), DISC, 'cid', 'n1')).rejects.toThrow('identity');
+    expect((await verifyIdToken(token({ preferred_username: 'b@corp.example' }), DISC, 'cid', 'n1')).email).toBe('a@corp.example');
     await expect(verifyIdToken(token({ email_verified: undefined }), DISC, 'cid', 'n1')).rejects.toThrow('email not verified');
   });
   it('accepts a missing claim only for a tenant-specific Entra issuer', async () => {

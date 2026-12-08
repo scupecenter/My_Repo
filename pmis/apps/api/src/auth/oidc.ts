@@ -241,9 +241,8 @@ export async function verifyIdToken(idToken: string, discovery: OidcDiscovery, c
   if (payload.email_verified === false || (payload.email_verified !== true && !(entraTenant && payload.email_verified === undefined))) throw new Error('oidc id_token: email not verified');
   const amr = Array.isArray(payload.amr) ? payload.amr.filter((x): x is string => typeof x === 'string') : [];
   const mfa = amr.some((x) => ['mfa', 'otp', 'hwk', 'fido'].includes(x.toLowerCase()));
-  // preferred_username is not an email claim: it is used only when email_verified is explicitly true for this token.
-  const email = typeof payload.email === 'string' ? payload.email.trim().toLowerCase()
-    : payload.email_verified === true && typeof payload.preferred_username === 'string' && payload.preferred_username.includes('@') ? payload.preferred_username.trim().toLowerCase() : '';
+  // The linking identifier is the `email` claim only (P-L3). preferred_username is a display handle, not a verified address: never used, even when email_verified is true.
+  const email = typeof payload.email === 'string' ? payload.email.trim().toLowerCase() : '';
   const sub = typeof payload.sub === 'string' ? payload.sub : '';
   if (!sub || !email || email.length > 254) throw new Error('oidc id_token: identity');
   const name = typeof payload.name === 'string' && payload.name.trim() ? payload.name.trim().slice(0, 120) : email.split('@')[0]!;
