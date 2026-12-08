@@ -66,6 +66,9 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.mail_inbound_addresses, public.ma
 CREATE OR REPLACE FUNCTION mail_inbound_addresses_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
+  -- Review audit batch 6: the door checks its caller itself (a System Admin with admin.settings), not only the API route.
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  PERFORM public.calc_require_admin('admin.settings', true);
   RETURN jsonb_build_object('items', coalesce((SELECT jsonb_agg(jsonb_build_object(
       'id', a.id, 'register_key', a.register_key, 'local_part', a.local_part, 'title_column', a.title_column, 'body_column', a.body_column,
       'site_id', a.site_id, 'allowed_senders', a.allowed_senders, 'enabled', a.enabled, 'owner_id', a.owner_id,
@@ -180,7 +183,8 @@ CREATE OR REPLACE FUNCTION mail_inbound_claim(p_address_id uuid, p_message_id te
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE m public.mail_inbound_messages%ROWTYPE;
 BEGIN
-  -- grant-gate: reached only after the token-checked mail_inbound_lookup flow of the public receive door (no signed-in caller exists there); the body below limits it to an enabled address / its own pending row, and ids are unguessable uuids.
+  -- Review audit batch 6: a pre-auth door of the public receive flow. It opens only inside the signed mail_inbound job context (app_begin; pmis_app cannot forge it), which the API starts after the token check.
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'mail_inbound' THEN RAISE EXCEPTION 'mail inbound context required' USING ERRCODE = 'insufficient_privilege'; END IF;
   -- Only a mail for an address that exists and is switched on can be claimed (the door has no signed-in caller; the API has checked the token).
   IF NOT EXISTS (SELECT 1 FROM public.mail_inbound_addresses a WHERE a.id = p_address_id AND a.enabled) THEN
     RAISE EXCEPTION 'mail inbound address is not enabled' USING ERRCODE = 'insufficient_privilege'; END IF;
@@ -194,7 +198,8 @@ END $$;
 CREATE OR REPLACE FUNCTION mail_inbound_mark(p_id uuid, p_status text, p_record_id uuid, p_error text) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
-  -- grant-gate: reached only after the token-checked mail_inbound_lookup flow of the public receive door (no signed-in caller exists there); the body below limits it to an enabled address / its own pending row, and ids are unguessable uuids.
+  -- Review audit batch 6: a pre-auth door of the public receive flow. It opens only inside the signed mail_inbound job context (app_begin; pmis_app cannot forge it), which the API starts after the token check.
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'mail_inbound' THEN RAISE EXCEPTION 'mail inbound context required' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF p_status NOT IN ('created', 'failed', 'rejected', 'duplicate') THEN RAISE EXCEPTION 'unknown mail inbound status' USING ERRCODE = 'check_violation'; END IF;
   UPDATE public.mail_inbound_messages SET status = p_status, record_id = p_record_id,
     record_key = CASE WHEN p_record_id IS NULL THEN NULL ELSE (SELECT register_key FROM public.mail_inbound_addresses a WHERE a.id = address_id) END,
@@ -207,7 +212,8 @@ CREATE OR REPLACE FUNCTION mail_inbound_attachment_add(p_message_id uuid, p_file
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE id uuid;
 BEGIN
-  -- grant-gate: reached only after the token-checked mail_inbound_lookup flow of the public receive door (no signed-in caller exists there); the body below limits it to an enabled address / its own pending row, and ids are unguessable uuids.
+  -- Review audit batch 6: a pre-auth door of the public receive flow. It opens only inside the signed mail_inbound job context (app_begin; pmis_app cannot forge it), which the API starts after the token check.
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'mail_inbound' THEN RAISE EXCEPTION 'mail inbound context required' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF NOT EXISTS (SELECT 1 FROM public.mail_inbound_messages m WHERE m.id = p_message_id AND m.status = 'received') THEN
     RAISE EXCEPTION 'mail inbound message is not pending' USING ERRCODE = 'check_violation'; END IF;
   INSERT INTO public.mail_inbound_attachments (message_id, filename, content_type, size_bytes, sha256, storage_key)
@@ -220,6 +226,9 @@ END $$;
 CREATE OR REPLACE FUNCTION mail_inbound_messages_json(p_address_id uuid, p_limit int) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
+  -- Review audit batch 6: the door checks its caller itself (a System Admin with admin.settings), not only the API route.
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  PERFORM public.calc_require_admin('admin.settings', true);
   RETURN jsonb_build_object('items', coalesce((SELECT jsonb_agg(jsonb_build_object(
       'id', m.id, 'message_id', m.message_id, 'from_address', m.from_address, 'subject', m.subject, 'status', m.status,
       'record_id', m.record_id, 'record_key', m.record_key, 'error', m.error, 'created_at', m.created_at,

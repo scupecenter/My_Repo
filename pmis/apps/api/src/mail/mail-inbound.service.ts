@@ -8,7 +8,7 @@ import { RateLimiter } from '../auth/rate-limiter';
 import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { applyContext } from '../logs/context';
+import { applyContext, jobContext } from '../logs/context';
 import { sniff } from '../documents/sniff';
 import { StorageService, newObjectKey } from '../documents/storage.service';
 import { RegistersService } from '../registers/registers.service';
@@ -236,8 +236,8 @@ export class MailInboundService {
     if (!EMAIL_RE.test(b.from)) throw problems.validation([{ path: '/from', code: 'invalid', message: 'A valid sender address.' }]);
     const messageId = b.message_id ?? `generated-${randomBytes(12).toString('hex')}`;
     // The claim commits immediately, so a retried Message-ID is a duplicate even when the first attempt failed.
-    const claimed = await this.db.tx.$queryRaw<{ j: { id: string; duplicate: boolean; status: string } }[]>(
-      Prisma.sql`SELECT mail_inbound_claim(${addr.id}::uuid, ${messageId}::text, ${b.from}::text, ${b.subject ?? ''}::text) AS j`);
+    const claimed = await this.inDoor((tx) => tx.$queryRaw<{ j: { id: string; duplicate: boolean; status: string } }[]>(
+      Prisma.sql`SELECT mail_inbound_claim(${addr.id}::uuid, ${messageId}::text, ${b.from}::text, ${b.subject ?? ''}::text) AS j`));
     const claim = claimed[0]!.j;
     if (claim.duplicate) return { status: 'duplicate', message_id: messageId, record_id: null, attachments: 0 };
     const mid = claim.id;
@@ -250,33 +250,33 @@ export class MailInboundService {
         return this.db.runIn(tx, async () => {
           // The record is made as the address owner: the owner must still be an active person now, not only when the address was made.
           if (!(await this.ownerActive(addr.owner_id))) {
-            await this.mark(mid, 'rejected', null, 'The owner of this address is not an active user.');
+            await this.mark(tx, addr.owner_id, mid, 'rejected', null, 'The owner of this address is not an active user.');
             return { status: 'rejected', message_id: messageId, record_id: null, attachments: 0 };
           }
-          if (b.spf !== undefined || b.dkim !== undefined) await this.db.tx.$queryRaw(Prisma.sql`SELECT mail_inbound_set_auth(${mid}::uuid, ${b.spf ?? ''}::text, ${b.dkim ?? ''}::text)`);
+          if (b.spf !== undefined || b.dkim !== undefined) await this.inDoor((t) => t.$queryRaw(Prisma.sql`SELECT mail_inbound_set_auth(${mid}::uuid, ${b.spf ?? ''}::text, ${b.dkim ?? ''}::text)`), tx, addr.owner_id);
           // SEC-PL-3443: a DKIM pass only counts when the domain that signed (d=) is the sender's own domain (or its parent / subdomain).
           // Always required, whatever the address options say: the From of a mail is only a claim, and a sender list or require_auth can no longer weaken this gate.
           if (!(b.spf === 'pass' && b.dkim === 'pass' && dkimAligned(parseSenderAddress(b.from)?.domain, b.dkim_domain))) {
-            await this.mark(mid, 'rejected', null, 'Sender authentication (SPF and DKIM aligned with the sender domain) did not pass.');
+            await this.mark(tx, addr.owner_id, mid, 'rejected', null, 'Sender authentication (SPF and DKIM aligned with the sender domain) did not pass.');
             return { status: 'rejected', message_id: messageId, record_id: null, attachments: 0 };
           }
           if (!(await this.senderAllowed(addr, b.from))) {
-            await this.mark(mid, 'rejected', null, `Sender ${b.from} is not allowed for this address.`);
+            await this.mark(tx, addr.owner_id, mid, 'rejected', null, `Sender ${b.from} is not allowed for this address.`);
             return { status: 'rejected', message_id: messageId, record_id: null, attachments: 0 };
           }
-          const files = await this.storeAttachments(mid, b.attachments ?? []);
+          const files = await this.storeAttachments(tx, addr.owner_id, mid, b.attachments ?? []);
           if (addr.review_drafts) {
-            await this.db.tx.$queryRaw(Prisma.sql`SELECT mail_inbound_draft_add(${mid}::uuid, ${mailBody(b)}::text)`);
+            await this.inDoor((t) => t.$queryRaw(Prisma.sql`SELECT mail_inbound_draft_add(${mid}::uuid, ${mailBody(b)}::text)`), tx, addr.owner_id);
             return { status: 'draft', message_id: messageId, record_id: null, attachments: files };
           }
           const recordId = await this.createRecord(addr, b);
-          await this.mark(mid, 'created', recordId, null);
+          await this.mark(tx, addr.owner_id, mid, 'created', recordId, null);
           return { status: 'created', message_id: messageId, record_id: recordId, attachments: files };
         });
       }, { maxWait: 10_000, timeout: 30_000 });
     } catch (e) {
       const msg = (e instanceof Error ? e.message.split('\n')[0] : undefined) ?? 'failed';
-      await this.mark(mid, 'failed', null, msg.slice(0, 500)).catch(() => undefined);
+      await this.mark(undefined, undefined, mid, 'failed', null, msg.slice(0, 500)).catch(() => undefined);
       if (e instanceof ProblemException) throw e;
       this.log.warn(`mail-inbound ${localPart}: ${msg}`);
       throw new ProblemException(422, 'mail_inbound_failed', { detail: msg.slice(0, 300) });
@@ -308,7 +308,7 @@ export class MailInboundService {
   }
 
   /** Sniff + virus scan + encrypted store, the same pipeline as an upload (storage `put` scans). Runs before the record is created, so a refused file leaves no orphan record. */
-  private async storeAttachments(messageId: string, files: { filename: string; content_type?: string; content_base64: string }[]): Promise<number> {
+  private async storeAttachments(tx: Prisma.TransactionClient, ownerId: string, messageId: string, files: { filename: string; content_type?: string; content_base64: string }[]): Promise<number> {
     let total = 0;
     for (const f of files) {
       const buf = Buffer.from(f.content_base64, 'base64');
@@ -321,7 +321,7 @@ export class MailInboundService {
       const key = newObjectKey('docs');
       await this.storage.store.put(key, buf);
       // $executeRaw: the function returns a value the caller discards, and a bare SELECT would make Prisma deserialize the result column.
-      await this.db.tx.$executeRaw(Prisma.sql`SELECT mail_inbound_attachment_add(${messageId}::uuid, ${f.filename}::text, ${sn.mime}::text, ${buf.length}::bigint, ${sha256}::text, ${key}::text)`);
+      await this.inDoor((t) => t.$executeRaw(Prisma.sql`SELECT mail_inbound_attachment_add(${messageId}::uuid, ${f.filename}::text, ${sn.mime}::text, ${buf.length}::bigint, ${sha256}::text, ${key}::text)`), tx, ownerId);
     }
     return files.length;
   }
@@ -342,8 +342,28 @@ export class MailInboundService {
     return id;
   }
 
-  private async mark(id: string, status: 'created' | 'failed' | 'rejected' | 'duplicate', recordId: string | null, error: string | null): Promise<void> {
+  private async mark(tx: Prisma.TransactionClient | undefined, ownerId: string | undefined, id: string, status: 'created' | 'failed' | 'rejected' | 'duplicate', recordId: string | null, error: string | null): Promise<void> {
     // $executeRaw, not $queryRaw: mail_inbound_mark RETURNS void, and Prisma cannot deserialize a void column.
-    await this.db.tx.$executeRaw(Prisma.sql`SELECT mail_inbound_mark(${id}::uuid, ${status}::text, ${recordId}::uuid, ${error}::text)`);
+    await this.inDoor((t) => t.$executeRaw(Prisma.sql`SELECT mail_inbound_mark(${id}::uuid, ${status}::text, ${recordId}::uuid, ${error}::text)`), tx, ownerId);
+  }
+
+  /**
+   * The claim, mark and attachment doors open only inside the signed mail_inbound job context (migration 4267, review audit batch 6): the public receive flow
+   * has no signed-in caller, and the token has been checked before any of them runs. With an open transaction (the processing one, in the owner's context)
+   * the job context is applied for the one call and the owner's context is put back after it; without one, a short transaction of its own commits at once.
+   */
+  private async inDoor<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>, outer?: Prisma.TransactionClient, ownerId?: string): Promise<T> {
+    if (!outer) {
+      return this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext('mail_inbound'));
+        return fn(tx);
+      });
+    }
+    await applyContext(outer, jobContext('mail_inbound'));
+    try {
+      return await fn(outer);
+    } finally {
+      await applyContext(outer, { userId: ownerId, via: 'api', ip: null, userAgent: null, requestId: null });
+    }
   }
 }
