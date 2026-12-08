@@ -1,5 +1,7 @@
 # Accessibility fixes found by the screen gate
 
+Status (checked against main 2026-12-04): built, code found: `apps/web/e2e/a11y.spec.ts`.
+
 No behavior change; structure and colour only.
 
 1. Home (My Work): the outer `role="list"` held `section` elements, not list items. The outer wrapper is now plain, and each bucket wraps its task rows in its own `role="list"` (the rows are already `listitem`).
