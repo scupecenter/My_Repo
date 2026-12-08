@@ -47,7 +47,7 @@ export function withFrozen(defs: ColDef[], p: Pick<Prefs, 'frozen' | 'unpinned'>
 }
 
 export const EMPTY_PREFS: Prefs = { order: [], hidden: [], width: {} };
-export const prefsKey = (screen: string, user: string) => `pmis.table.${screen}.${user}`;
+export const prefsKey = (screen: string, user: string) => `sham.table.${screen}.${user}`;
 
 /** Merge stored prefs with the current column list: unknown ids are dropped, new ones appended, forbidden ones removed. */
 export function reconcile(p: Prefs, defs: ColDef[]): Prefs {
