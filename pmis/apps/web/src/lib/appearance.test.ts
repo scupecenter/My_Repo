@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
-import { APPEARANCE_DEFAULTS, APPEARANCE_PRESETS, applyAppearance, paint, sanitizeAppearance, savedAppearance } from './appearance';
+import { APPEARANCE_DEFAULTS, APPEARANCE_PRESETS, applyAppearance, paint, sanitizeAppearance, savedAppearance, TOGGLE_KEYS } from './appearance';
 
 describe('appearance profiles (0241)', () => {
   beforeEach(() => {
@@ -34,7 +34,7 @@ describe('appearance profiles (0241)', () => {
   it('every preset fills all seven dimensions', () => {
     for (const p of Object.values(APPEARANCE_PRESETS)) {
       // the look dimensions only: where the notification panel sits (inbox_*) is a working choice, not part of a look
-      for (const k of Object.keys(APPEARANCE_DEFAULTS).filter((x) => !x.startsWith('inbox_') && x !== 'more_menu' && x !== 'settings_mode')) expect(p.prefs).toHaveProperty(k);
+      for (const k of Object.keys(APPEARANCE_DEFAULTS).filter((x) => !x.startsWith('inbox_') && x !== 'more_menu' && x !== 'settings_mode' && !(TOGGLE_KEYS as readonly string[]).includes(x))) expect(p.prefs).toHaveProperty(k);
     }
     expect(APPEARANCE_PRESETS.night.theme).toBe('dark');
   });

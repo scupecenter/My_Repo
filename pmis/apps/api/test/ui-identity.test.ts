@@ -406,6 +406,21 @@ describe('the appearance profile: PATCH /me/profile ui_prefs and the identity de
     expect((await patchPrefs(api, { settings_mode: 'expert' })).status).toBe(422);
   });
 
+  // 1403 (UX-13 phase 4): the small display toggles are on/off dimensions of the same framework.
+  it('display toggles: in the options, on by default, chosen personally, validated', async () => {
+    const u = await makeUser(db, { assigned: true });
+    const api = await loggedIn(app, u);
+    const p = await api.call('get', '/me/profile');
+    for (const k of ['celebrate', 'swipe', 'availability', 'role_meaning', 'profile_preview', 'copy_link', 'skip_link', 'peek_keys', 'filter_folders', 'table_options']) {
+      expect(p.body.identity.pref_options[k]).toEqual(['on', 'off']);
+      expect(p.body.appearance).toMatchObject({ [k]: 'on' });
+    }
+    const r = await patchPrefs(api, { swipe: 'off', copy_link: 'off' });
+    expect(r.status).toBe(200);
+    expect(r.body.appearance).toMatchObject({ swipe: 'off', copy_link: 'off', celebrate: 'on' });
+    expect((await patchPrefs(api, { swipe: 'maybe' })).status).toBe(422);
+  });
+
   // 0347 (item 19 of the 2026-11-27 batch): `contrast` is an appearance dimension of the same framework - personal choice,
   // organization default and the admin lock all reach it through the same doors, with no parallel path.
   it('contrast: in the options, chosen personally, defaulted by the organization and locked with the rest', async () => {
