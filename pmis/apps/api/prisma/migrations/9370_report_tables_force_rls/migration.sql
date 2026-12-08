@@ -21,7 +21,7 @@ REVOKE ALL ON public.report_delivery_contacts, public.report_shares FROM PUBLIC;
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    REVOKE ALL ON public.report_deliveries, public.report_delivery_recipients, public.report_schedules, public.report_delivery_contacts, public.report_shares FROM pmis_app;
+    REVOKE ALL ON public.report_deliveries, public.report_delivery_recipients, public.report_schedules, public.report_delivery_contacts, public.report_shares FROM sham_app, pmis_app;
   END IF;
 END $$;
 
