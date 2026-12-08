@@ -44,6 +44,9 @@ BEGIN
     WHERE c.oid = 'public.settings'::regclass AND a.privilege_type = 'SELECT'
   LOOP
     EXECUTE format('GRANT SELECT ON public.settings_eff TO %s', r.rolname);
+    -- A view checks function privileges as the CALLER, not the view owner: every role that reads the view also needs to run the
+    -- (definer) function it calls. Same roles as the SELECT grant above, so nobody gains a read they did not have.
+    IF r.rolname <> 'PUBLIC' THEN EXECUTE format('GRANT EXECUTE ON FUNCTION public.settings_effective(text, jsonb) TO %s', r.rolname); END IF;
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT SELECT ON public.settings_eff TO pmis_app;
