@@ -169,6 +169,10 @@ CREATE OR REPLACE FUNCTION gecol_pr_view(p_record uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE r public.register_records%ROWTYPE; links uuid[]; s record; req jsonb; cand jsonb;
 BEGIN
+  -- grant-gate: a signed-in actor, or a signed job context (via = job with a job_name); nothing else.
+  IF public.app_actor() IS NULL AND (public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'gecol_pr_view: sign in or job context required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   SELECT * INTO r FROM public.register_records x WHERE x.id = p_record AND x.register_key = 'gecol' AND public.app_region_read(x.is_global, x.region_id);
   IF NOT FOUND OR r.site_id IS NULL THEN RETURN NULL; END IF;
   links := public.gecol_links_of(r.id);
