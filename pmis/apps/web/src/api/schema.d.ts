@@ -29645,7 +29645,7 @@ export interface components {
             site_id: string | null;
             allowed_senders: string[];
             enabled: boolean;
-            /** @description 0.15.8083. Accept only mail the relay reports SPF pass and DKIM pass for. Off by default. */
+            /** @description 0.15.8083. Kept for compatibility: the receive door always accepts only mail the relay reports SPF pass and DKIM pass for (the DKIM signer aligned with the sender domain), whatever this option says. */
             require_auth?: boolean;
             /** @description 0.15.8083. Hold an accepted mail as a pending review draft instead of creating the record. Off by default. */
             review_drafts?: boolean;
@@ -55408,10 +55408,10 @@ export interface operations {
                     subject?: string;
                     text?: string;
                     html?: string;
-                    /** @description The SPF result the relay saw (pass, fail, neutral, none ...). Needed unless the address has a list of exact sender addresses and require_auth off. */
+                    /** @description The SPF result the relay saw (pass, fail, neutral, none ...). Always needed: the mail is accepted only when it is pass. */
                     spf?: string;
                     dkim?: string;
-                    /** The domain that signed the mail (the d= of the DKIM signature). Needed unless the address has a list of exact sender addresses and require_auth off: the DKIM pass counts only when this domain is the sender domain, a parent or a subdomain of it. */
+                    /** The domain that signed the mail (the d= of the DKIM signature). Always needed: the DKIM pass counts only when this domain is the sender domain, a parent or a subdomain of it. */
                     dkim_domain?: string;
                     attachments?: {
                         filename: string;
