@@ -225,7 +225,8 @@ describe('Settings > Screens > Interface (ui.features)', () => {
       '/sections/acceptance/gate_codes:invalid', '/sections/acceptance/pass_rate_amber:out_of_range', '/sections/acceptance/pass_rate_red:invalid', '/sections/acceptance/extra:unknown_key']));
     const crossed = await putUiFeatures(admin, { sections: { acceptance: { ...ACCEPTANCE_SEED, pass_rate_amber: 70, pass_rate_red: 80 } }, reason: 'Red above amber' });
     expect(crossed.status).toBe(422);
-    const ON = { ...ACCEPTANCE_SEED, gate_requires_pass: true, gate_codes: ['G3'], pass_rate_in_report: true, pass_rate_amber: 85, pass_rate_red: 60 };
+    // A gate code no workflow has: the setting is global, so naming G3 here would block the CW Readiness gate of calc-gates.test.ts while it runs at the same time (CI flake).
+    const ON = { ...ACCEPTANCE_SEED, gate_requires_pass: true, gate_codes: ['ZZ_UIF_TEST'], pass_rate_in_report: true, pass_rate_amber: 85, pass_rate_red: 60 };
     const ok = await putUiFeatures(admin, { sections: { acceptance: ON }, reason: 'Turn on the gate and the rate' });
     expect(ok.status).toBe(200);
     expect(ok.body.sections.acceptance).toEqual(ON);
