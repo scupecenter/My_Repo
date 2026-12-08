@@ -28,6 +28,18 @@ afterAll(async () => {
   await app.close();
 });
 
+/** Door rule: the reader proves a signed job inside the database, so this test signs one (beginAs) in a transaction that is committed (the test reads the rows back and cleans up). */
+const asJob = async <T>(run: () => Promise<T>): Promise<T> => {
+  await db.query('BEGIN');
+  try {
+    await beginAs(db, null, { jobName: 'bi_feed' });
+    return await run();
+  } finally {
+    await db.query('COMMIT');
+  }
+};
+
+
 /** Reads the tombstones of DS as the given user, on a raw pmis_app connection inside a transaction. */
 async function readAs(userId: string, since: string | null = null): Promise<{ row_key: string; deleted_at: string }[]> {
   const c = new (await import('pg')).Client({ connectionString: process.env.TEST_DATABASE_URL });
@@ -44,13 +56,13 @@ async function readAs(userId: string, since: string | null = null): Promise<{ ro
 
 describe('BI tombstones (migration 1842)', () => {
   it('records one row per (dataset, row_key) and freshens it on a re-delete', async () => {
-    await q(db, 'SELECT bi_tombstone_record($1, $2, $3)', [DS, 'S-1', 5]);
-    await q(db, 'SELECT bi_tombstone_record($1, $2, $3)', [DS, 'S-2', 6]);
-    await q(db, 'SELECT bi_tombstone_record($1, $2, $3)', [DS, 'G-1', null]);
+    await asJob(() => q(db, 'SELECT bi_tombstone_record($1, $2, $3)', [DS, 'S-1', 5]));
+    await asJob(() => q(db, 'SELECT bi_tombstone_record($1, $2, $3)', [DS, 'S-2', 6]));
+    await asJob(() => q(db, 'SELECT bi_tombstone_record($1, $2, $3)', [DS, 'G-1', null]));
     let rows = await q<{ row_key: string; deleted_at: string }>(db, 'SELECT row_key, deleted_at::text FROM bi_tombstones WHERE dataset = $1 ORDER BY row_key', [DS]);
     expect(rows.map((r) => r.row_key)).toEqual(['G-1', 'S-1', 'S-2']);
     const first = rows.find((r) => r.row_key === 'S-1')!.deleted_at;
-    await q(db, 'SELECT bi_tombstone_record($1, $2, $3)', [DS, 'S-1', 5]);
+    await asJob(() => q(db, 'SELECT bi_tombstone_record($1, $2, $3)', [DS, 'S-1', 5]));
     rows = await q(db, 'SELECT row_key, deleted_at::text FROM bi_tombstones WHERE dataset = $1 ORDER BY row_key', [DS]);
     expect(rows.length).toBe(3);
     expect(rows.find((r) => r.row_key === 'S-1')!.deleted_at >= first).toBe(true);
@@ -71,8 +83,8 @@ describe('BI tombstones (migration 1842)', () => {
   });
 
   it('refuses a malformed dataset key on write and read', async () => {
-    await expect(db.query('SELECT bi_tombstone_record($1, $2, $3)', ['Bad Key', 'S-9', 5])).rejects.toThrow();
-    await expect(db.query('SELECT bi_tombstone_record($1, $2, $3)', [DS, '', 5])).rejects.toThrow();
+    await expect(asJob(() => db.query('SELECT bi_tombstone_record($1, $2, $3)', ['Bad Key', 'S-9', 5]))).rejects.toThrow();
+    await expect(asJob(() => db.query('SELECT bi_tombstone_record($1, $2, $3)', [DS, '', 5]))).rejects.toThrow();
     await expect(db.query('SELECT * FROM bi_tombstones_read($1)', ['Bad Key'])).rejects.toThrow();
   });
 });
