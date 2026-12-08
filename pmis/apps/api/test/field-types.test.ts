@@ -114,8 +114,8 @@ describe('Q104: the list catalogue', () => {
     const audit = await q<{ action: string; reason: string; before: unknown }>(db, `SELECT action, reason, before FROM audit_log WHERE entity_type = 'list_catalogue' AND entity_id LIKE $1 ORDER BY id`, [`${code}%`]);
     expect(audit.map((x) => x.action)).toEqual(['list_catalogue_create', 'list_value_create', 'list_value_update', 'list_catalogue_update']);
     expect(audit[2]!.before).toMatchObject({ label_en: 'Alpha' });
-    // pmis_app cannot write the tables
-    await expect(db.query('SET ROLE pmis_app; UPDATE list_values SET is_active = false; RESET ROLE')).rejects.toMatchObject({ code: '42501' });
+    // sham_app cannot write the tables
+    await expect(db.query('SET ROLE sham_app; UPDATE list_values SET is_active = false; RESET ROLE')).rejects.toMatchObject({ code: '42501' });
     await db.query('RESET ROLE');
   });
 
