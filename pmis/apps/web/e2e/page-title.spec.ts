@@ -2,9 +2,9 @@ import { expect, test } from '@playwright/test';
 import { login } from './helpers';
 
 // Tab title per screen: "<page or record> | <product>", EN and AR, updated on navigation and on a record deep link.
-for (const c of [{ locale: 'en', product: 'Telecom Site Delivery Workspace' }, { locale: 'ar', product: 'مساحة عمل تسليم مواقع الاتصالات' }] as const) {
+for (const c of [{ locale: 'en', product: 'Sham PMIS' }, { locale: 'ar', product: 'مساحة عمل تسليم مواقع الاتصالات' }] as const) {
   test(`tab title follows the screen (${c.locale})`, async ({ page }) => {
-    await page.addInitScript((l) => { localStorage.setItem('pmis.locale', l); }, c.locale);
+    await page.addInitScript((l) => { localStorage.setItem('sham.locale', l); }, c.locale);
     await login(page, 'pm');
     await page.goto('/dashboard');
     await expect.poll(() => page.title()).toMatch(new RegExp(` \\| ${c.product}$`));
