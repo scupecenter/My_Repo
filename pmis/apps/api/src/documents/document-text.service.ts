@@ -8,6 +8,7 @@ import { APP_CONFIG, AppConfig } from '../config/config';
 import { SyslogService } from '../auth/syslog.service';
 import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../logs/context';
+import { DbService, Tx } from '../db/db.service';
 import { JobRunsService } from '../logs/job-runs.service';
 import { RegistersService } from '../registers/registers.service';
 import { extractText } from './text-extract';
@@ -83,6 +84,9 @@ export class DocumentTextService implements OnApplicationBootstrap, OnModuleDest
   private inJob<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
     return this.db.client.$transaction(async (tx) => {
       await applyContext(tx, jobContext('document_ocr'));
+  /** The OCR doors (9428) run only in a signed job context: one short transaction per call, with via = job and the job name. */
+  private asJob<T>(name: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
+      await this.runs.context(tx, name);
       return fn(tx);
     });
   }
@@ -101,6 +105,10 @@ export class DocumentTextService implements OnApplicationBootstrap, OnModuleDest
     const cfg = cfgRows[0]?.c;
     if (!cfg?.enabled) return { done: 0, failed: 0 };
     const rows = await this.inJob((tx) => tx.$queryRaw<Pending[]>(Prisma.sql`SELECT * FROM document_ocr_pending(${limit ?? cfg.batch}::int)`));
+  async ocrBatch(limit = TEXT_INDEX_BATCH): Promise<{ done: number; failed: number }> {
+    const on = await this.asJob('document_text', (tx) => tx.$queryRaw<{ v: boolean }[]>`SELECT coalesce((SELECT (s.value ->> 'enabled')::boolean FROM public.settings s WHERE s.key = 'documents.ocr_enabled'), false) AS v`);
+    if (!on[0]?.v) return { done: 0, failed: 0 };
+    const rows = await this.asJob('document_text', (tx) => tx.$queryRaw<Pending[]>(Prisma.sql`SELECT * FROM document_ocr_pending(${limit}::int)`));
     if (rows.length === 0) return { done: 0, failed: 0 };
     const id = await this.runs.start('document_ocr');
     const langs = ocrLangsFrom(cfg.langs);
@@ -145,7 +153,7 @@ export class DocumentTextService implements OnApplicationBootstrap, OnModuleDest
             try { worker = await ocrWorkerFactory(langs); } catch { res = { status: 'empty', text: '' }; await this.db.client.$executeRaw(Prisma.sql`SELECT document_ocr_put(${r.file_id}::uuid, ${res.status}::text, ${res.text}::text)`); break; }
           }
         }
-        await this.db.client.$executeRaw(Prisma.sql`SELECT document_ocr_put(${r.file_id}::uuid, ${res.status}::text, ${res.text}::text)`);
+        await this.asJob('document_text', (tx) => tx.$executeRaw(Prisma.sql`SELECT document_ocr_put(${r.file_id}::uuid, ${res.status}::text, ${res.text}::text)`));
         if (res.status === 'done') done++;
       }
     } finally {

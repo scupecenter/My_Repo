@@ -10,7 +10,7 @@ No separate spec document covers this slice; this note is its spec.
 - Base branch: `main`
 - Size: 41 files changed, 1803 insertions(+), 49 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
-- Migration: 1470_entity_locks_site_document.sql, 1471_document_text_ocr.sql
+- Migration: 1470_entity_locks_site_document.sql, 1471_document_ocr_options.sql
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 
@@ -81,7 +81,7 @@ No separate spec document covers this slice; this note is its spec.
 Code:
 - `HANDOVER.md`
 - `apps/api/prisma/migrations/1470_entity_locks_site_document/migration.sql`
-- `apps/api/prisma/migrations/1471_document_text_ocr/migration.sql`
+- `apps/api/prisma/migrations/1471_document_ocr_options/migration.sql`
 - `apps/api/src/app.module.ts`
 - `apps/api/src/documents/document-text.controller.ts`
 - `apps/api/src/documents/document-text.service.ts`
@@ -107,7 +107,7 @@ Code:
 - `apps/web/src/pages/settings/settingsWhereUsed.ts`
 - `contracts/openapi.yaml`
 - `db/sql/1470_entity_locks_site_document.sql`
-- `db/sql/1471_document_text_ocr.sql`
+- `db/sql/1471_document_ocr_options.sql`
 - `design/screens/app/settings-notifications-ar-dark.png`
 - `design/screens/latest/17-registry-visibility.png`
 Tests:
