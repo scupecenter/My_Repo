@@ -20,6 +20,10 @@ DECLARE
   flds text[] := ARRAY['name_ar', 'latitude', 'longitude', 'address', 'site_type', 'site_scenario', 'sub_region', 'cluster_id', 'rf_survey_date', 'acquisition_date', 'project_phase'];
   req text[]; f text; cond text;
 BEGIN
+  -- In-DB proof: only the signed job context named data_quality_alert (app_begin HMAC) may run this; any other caller is refused.
+  IF public.app_ctx_via() IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS DISTINCT FROM 'data_quality_alert' THEN
+    RAISE EXCEPTION 'data_quality_daily_check: job context required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   IF NOT coalesce((cfg ->> 'enabled')::boolean, false) THEN RETURN 0; END IF;
   FOR chk IN SELECT value FROM jsonb_array_elements_text(cfg -> 'checks') LOOP
     cnt := NULL;

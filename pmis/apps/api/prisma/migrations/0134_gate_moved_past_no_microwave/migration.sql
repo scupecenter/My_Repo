@@ -4,7 +4,7 @@
 -- decisions 2026-11-22; CHANGELOG 176; contract 0.15.43).
 -- Mirror: db/sql/133_gate_moved_past_no_microwave.sql (kept byte-identical).
 --
--- WHY (production, read-only diagnosis 2026-11-22): the Master counts 282 sites On-Air (task D10 approved with the On-Air date), GSDN Workspace 273 (milestone
+-- WHY (production, read-only diagnosis 2026-11-22): the Master counts 282 sites On-Air (task D10 approved with the On-Air date), Sham PMIS 273 (milestone
 -- MS6 approved); 51 sites have D10 approved but MS6 locked. MS6 waits for D7, D8, D9 and D10. On 58 sites the TE installation D6 is approved with an actual date
 -- through the normal approve step, yet TE Completion (MS5, calculated) is locked with lock_reason gate_closed:G5: the gate G5 (MS4 -> MS5, TE Installation
 -- Readiness) waits for the permits "Access - TE" and "PTW - TE", which were never recorded in Permits & HSE for these sites, although the site clearly moved past
@@ -27,7 +27,7 @@
 -- task of the site right now (a task locked with lock_reason 'gate_closed:<gate>') and that gate_eval reports blocked by its conditions; never a gate blocked by a
 -- Change Control suspension or by a stop work in force; never a gate already open by an override (0127 or this one); never a gate whose override of either kind
 -- (historical_gate_open, gate_moved_past_open) a System Admin reverted. It writes, as 0127 does: one admin_overrides row (entity site, kind
--- gate_moved_past_open, before {gate, status blocked, reasons}, after {gate, status open, evidence_task, evidence_date}, acted_by NULL: the rule of GSDN
+-- gate_moved_past_open, before {gate, status blocked, reasons}, after {gate, status open, evidence_task, evidence_date}, acted_by NULL: the rule of PMIS
 -- Workspace, no person), site_gate_state.historical_open_override (+ time) of the gate (the column of 0127 that gate_eval reads; its guard hgd_guard_gate:
 -- current user pmis_definer AND the definer-only marker hgd_gate of the row), one workflow step admin_override on the milestone task of stage T, one audit row
 -- site_gate_moved_past_open (is_admin_override).

@@ -41,6 +41,10 @@ CREATE OR REPLACE FUNCTION weather_poor_access_notify() RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE n integer := 0; rows_n integer; v record; u record; v_title text; v_body text;
 BEGIN
+  -- In-DB proof: only the signed job context named weather_poor_access (app_begin HMAC) may run this; any other caller is refused.
+  IF public.app_ctx_via() IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS DISTINCT FROM 'weather_poor_access' THEN
+    RAISE EXCEPTION 'weather_poor_access_notify: job context required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   FOR v IN SELECT * FROM public.weather_poor_access_days(NULL) LOOP
     v_title := 'Poor site access: ' || v.site_code || ' — ' || to_char(v.day, 'YYYY-MM-DD');
     v_body := 'Forecast for ' || v.site_code || ' on ' || to_char(v.day, 'YYYY-MM-DD') || ' blocks access: ' || array_to_string(v.risks, ', ')
