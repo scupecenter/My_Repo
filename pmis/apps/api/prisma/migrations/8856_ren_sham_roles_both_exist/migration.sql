@@ -25,8 +25,6 @@
 --      sham_app keeps its copies from step 1, and the installer re-runs
 --      db/sql/app_grants.sql after the migrations, which grants everything
 --      to sham_app again.
---   4. ALTER ROLE pmis_app NOLOGIN leaves pmis_app as the NOLOGIN role
---      that 8853 creates on the normal path.
 --   4. ALTER ROLE pmis_app NOLOGIN PASSWORD NULL leaves pmis_app as the
 --      NOLOGIN role that 8853 creates on the normal path, and removes the
 --      stored password (a NOLOGIN role must not keep a usable credential).
@@ -42,13 +40,6 @@
 --      inherited through membership). 8853 sets this on the normal
 --      path; repeat it here so the both-roles repair state also ends
 --      with the attribute set (idempotent).
---
---   7. REASSIGN OWNED for the four OWNER-role pairs (definer, migrator,
---      reset_owner, identity_owner): on the both-roles path the alias
---      owns the tables, sequences and views its migrations created while
---      8853 moved only the functions, so the definer doors tripped 42501
---      on their own sequences (the alert_rule_runs CI failure). Ownership
---      follows the role, as in 8853 step 1.
 --
 --   7. REASSIGN OWNED for the four OWNER-role pairs (definer, migrator,
 --      reset_owner, identity_owner): on the both-roles path the alias
@@ -184,7 +175,6 @@ BEGIN
   -- 3. revoke what pmis_app itself still holds (sham_app keeps its copies).
   EXECUTE 'DROP OWNED BY pmis_app';
   -- 4. pmis_app stays only as a NOLOGIN role.
-  EXECUTE 'ALTER ROLE pmis_app NOLOGIN';
   EXECUTE 'ALTER ROLE pmis_app NOLOGIN PASSWORD NULL';
   -- 5. membership direction matches 8853's app direction (pmis_app ->
   -- sham_app, so later grants to pmis_app flow to the login role).
