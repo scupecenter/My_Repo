@@ -228,7 +228,7 @@ export class AuthService {
       return this.db.runIn(tx, async () => {
         const tf = ok ? await this.twoFactor.state(row.user_id) : null;
         // Two-factor on: the password alone gives no session. A pending sign-in (5 minutes, single use) waits for the code or the enrolment.
-        // 0143 (ADR 0002 item 3): require_mfa on and no MFA exemption in force: a password alone gives no session (a TOTP code is the workspace's MFA)
+        // 0143 (ADR 0002 item 3): require_mfa on and no MFA exemption in force: a password alone gives no session (a TOTP code is Sham PMIS's MFA)
         if (ok && !tf?.required && (await this.mfaRequired(row.user_id))) {
           await this.syslog.write('warn', 'local_sign_in_mfa_required', { identifier_hmac: masked, ip }, row.user_id, requestId);
           return { mfaRequired: true as const };
