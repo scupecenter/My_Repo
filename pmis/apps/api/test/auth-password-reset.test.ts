@@ -3,6 +3,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { PasswordResetService } from '../src/auth/password-reset.service';
 import { API, Api, makeAdmin, makeUser, startApp, superDb } from './helpers';
 
 let app: NestExpressApplication;
@@ -28,13 +29,14 @@ const strip = (b: Record<string, unknown>) => ({ ...b, request_id: undefined });
 
 /** The mail text queued for the user, and the token inside its link. */
 async function resetMail(userId: string): Promise<{ token: string; body: string; sensitive: boolean } | null> {
+  await app.get(PasswordResetService).idle(); // L-3: the mail is queued after the answer
   const r = await db.query(`SELECT body_text, sensitive FROM mail_outbox WHERE to_user_id = $1 AND kind = 'identity.password_reset' ORDER BY created_at DESC LIMIT 1`, [userId]);
   if (r.rowCount === 0) return null;
   const body = r.rows[0].body_text as string;
   const m = /\/reset-password#token=([A-Za-z0-9_-]{43})/.exec(body);
   return { token: m![1]!, body, sensitive: r.rows[0].sensitive as boolean };
 }
-const mailCount = async (userId: string): Promise<number> => (await db.query(`SELECT count(*)::int AS n FROM mail_outbox WHERE to_user_id = $1 AND kind = 'identity.password_reset'`, [userId])).rows[0].n as number;
+const mailCount = async (userId: string): Promise<number> => (await app.get(PasswordResetService).idle(), await db.query(`SELECT count(*)::int AS n FROM mail_outbox WHERE to_user_id = $1 AND kind = 'identity.password_reset'`, [userId])).rows[0].n as number;
 
 describe('POST /auth/local/password-reset/request', () => {
   it('answers the same 202 for a known account and an unknown one, and queues a mail only for the known one', async () => {
@@ -202,5 +204,17 @@ describe('POST /auth/local/password-reset/confirm', () => {
     let last = 0;
     for (let i = 0; i < 21; i++) last = (await confirm(randomBytes(32).toString('base64url'), NEW, ip)).status;
     expect(last).toBe(429);
+  });
+});
+
+describe('L-3: the lookup and the mail run after the answer', () => {
+  it('answers a known and an unknown identifier alike, and the mail is queued by the background step', async () => {
+    const u = await makeUser(db, { assigned: true });
+    const known = await ask(u.email);
+    const unknown = await ask(`nobody-${Date.now()}@example.test`);
+    expect(known.status).toBe(unknown.status);
+    expect(strip(known.body)).toEqual(strip(unknown.body));
+    await app.get(PasswordResetService).idle();
+    expect(await mailCount(u.id)).toBe(1);
   });
 });
