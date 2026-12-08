@@ -1,5 +1,5 @@
--- 8408_report_public_share (R2-12): an expiring, read-only link to a saved report snapshot, behind a switch that is OFF by default.
--- Mirror: db/sql/8408_report_public_share.sql (byte-identical). Needs 8401-8403 (Report Center).
+-- 9313_report_public_share (R2-12): an expiring, read-only link to a saved report snapshot, behind a switch that is OFF by default.
+-- Mirror: db/sql/9313_report_public_share.sql (byte-identical). Needs 8401-8403 (Report Center).
 --
 -- A signed-in user who may run a report can turn that run into a link. The link opens the SAVED figures of that run (a snapshot, as of the time it was made) and
 -- nothing else: no live data, no other report, no sign-in, no edit. The link is a random secret shown once; only its hash is stored. It stops working at its expiry

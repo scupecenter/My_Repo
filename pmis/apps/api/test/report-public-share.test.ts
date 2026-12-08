@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { API, startApp, superDb } from './helpers';
 import { actor, plainAdmin } from './wf-helpers';
 
-/** Contract 0.15.614 (migration 8408): an expiring read-only link to a saved report, behind a switch that is OFF by default. */
+/** Contract 0.15.614 (migration 9313): an expiring read-only link to a saved report, behind a switch that is OFF by default. */
 let app: NestExpressApplication;
 let db: PgClient;
 
