@@ -155,5 +155,8 @@ function:wf_open_locked
 function:wf_unlock_successors
 function:wfe_bump
 function:wh_sync_site_installed
+table:inbound_keys
+table:inbound_requests
+table:inbound_sources
 table:register_column_locks
 table:register_record_locks
