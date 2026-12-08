@@ -331,7 +331,7 @@ BEGIN
     SELECT path, dates, first_d, cur_d, (cur_d::date - first_d::date) AS span_days FROM chains
      WHERE first_d ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' AND cur_d ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
   )
-  SELECT jsonb_build_object('path', (SELECT jsonb_agg(jsonb_build_object('entity_id', e, 'code', (SELECT r.data ->> 'code' FROM public.register_records r WHERE r.entity_id = e AND r.is_current), 'date', s.dates ->> e::text) FROM unnest(s.path) WITH ORDINALITY AS u(e, o) ORDER BY u.o),
+  SELECT jsonb_build_object('path', (SELECT jsonb_agg(jsonb_build_object('entity_id', e, 'code', (SELECT r.data ->> 'code' FROM public.register_records r WHERE r.entity_id = e AND r.is_current), 'date', s.dates ->> e::text) ORDER BY u.o) FROM unnest(s.path) WITH ORDINALITY AS u(e, o)),
          'total_days', s.span_days)
     INTO best FROM scored s ORDER BY s.span_days DESC, array_length(s.path, 1) DESC LIMIT 1;
   IF best IS NULL THEN RETURN jsonb_build_object('path', '[]'::jsonb, 'total_days', 0); END IF;
