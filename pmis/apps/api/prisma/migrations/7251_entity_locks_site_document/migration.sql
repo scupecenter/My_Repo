@@ -29,8 +29,11 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
 $$;
 
 CREATE OR REPLACE FUNCTION ent_lock_settings_json() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT jsonb_build_object(
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL AND pg_trigger_depth() = 0 AND coalesce(current_setting('is_superuser', true), 'off') <> 'on' AND public.app_ctx_get('via') IS DISTINCT FROM 'job' THEN
+    RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN (SELECT jsonb_build_object(
     'site', jsonb_build_object('enabled', public.ent_lock_enabled('site'),
       'version', coalesce((SELECT (s.value ->> 'version')::int FROM public.settings s WHERE s.key = 'locks.site.enabled'), 0),
       'updated_at', (SELECT s.updated_at FROM public.settings s WHERE s.key = 'locks.site.enabled'),
@@ -38,8 +41,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
     'document', jsonb_build_object('enabled', public.ent_lock_enabled('document'),
       'version', coalesce((SELECT (s.value ->> 'version')::int FROM public.settings s WHERE s.key = 'locks.document.enabled'), 0),
       'updated_at', (SELECT s.updated_at FROM public.settings s WHERE s.key = 'locks.document.enabled'),
-      'updated_by', (SELECT s.updated_by FROM public.settings s WHERE s.key = 'locks.document.enabled')))
-$$;
+      'updated_by', (SELECT s.updated_by FROM public.settings s WHERE s.key = 'locks.document.enabled'))));
+END $$;
 
 CREATE OR REPLACE FUNCTION admin_save_entity_lock_setting(p_kind text, p_enabled boolean, p_reason text, p_version integer) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
