@@ -22,3 +22,7 @@ Registry code `burnup`, rendered by `pages/dashboardBurnup.tsx` from `GET /dashb
 ## Card `checkpoints` (detailed checkpoints, SC-13)
 
 Registry code `checkpoints`, rendered by `pages/dashboardCheckpoints.tsx` from the pipeline the dashboard already loads (no endpoint). One row per applicable pipeline milestone: Applicable, Done, In work, Waiting, Blocked, % done, each header with a hover hint, the step name linking to the sites at it. Applicable = Done + In work + Waiting + Blocked (DB-01). Mapping to the spec words: Done = approved; Pending (due) and Not due are shown as In work and Waiting (the pipeline splits a step by its gate); Blocked shows "n/a" where blocked history was not kept. The CW 12 / TE 22 / Post-HOTO 3 step lists of D67 follow the workspace's pipeline milestones. Catalogue entry in migration 7206, OFF by default. No new setting, role or grant.
+
+## Card `throughput` (weekly throughput, SC-09)
+
+Registry code `throughput`, rendered by `pages/dashboardThroughput.tsx` from `GET /dashboard/throughput` (migration 7207, function `dash_throughput`; `?weeks=` 2 to 26, default 12). One small bar chart per milestone except Site Release: sites that achieved the milestone in each Monday-start week, the current week drawn paler (partial), with the period total and the current-week count. Catalogue entry in migration 7208, OFF by default. No new setting, role or grant.
