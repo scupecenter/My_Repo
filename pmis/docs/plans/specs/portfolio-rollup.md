@@ -63,4 +63,4 @@ setting key `dashboard.portfolio`.
 
 ## Multi Project membership slice (7226)
 
-Membership (`project_members`, forced RLS), full settings (`multi_project.config`, off by default), the permission-filtered directory (`GET /projects`), the post-login picker, the switcher and the own-default door (`PUT /projects/default`) are prepared on this carrier. The default project is PMIS. Signed-context project isolation follows after the link-enforcement carriers merge.
+Membership (`project_members`, forced RLS), full settings (`multi_project.config`, off by default), the permission-filtered directory (`GET /projects`), the post-login picker, the switcher and the own-default door (`PUT /projects/default`) are prepared on this carrier. The default project is program. Signed-context project isolation follows after the link-enforcement carriers merge.
