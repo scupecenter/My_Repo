@@ -123,6 +123,7 @@ export const handlers = [
     const s = siteSearch(u); if (s instanceof Response) return s;
     let all = bucket === 'late' ? (v.key === 'pm' ? db().extra.filter((t) => t.sla?.colour === 'red').map(toSummary) : [])
       : bucket === 'do_now' ? approvalsFor().map(toSummary)
+      : bucket === 'pool' ? db().tasks.filter((t) => t.claim_pool && !t.claimed_by && canAct(t.level_kind)).map(toSummary)
       : db().tasks.filter((t) => (t.state === 'in_review' || t.state === 'in_approval') && t.submitted_by === v.employee_id && !canAct(t.level_kind)).map(toSummary);
     all = all.filter((x) => !x.site_cancelled); // SC-2 (0.15.4070): tasks of a cancelled site drop out of My Work
     return counted(all, all.filter(keep).filter((x) => s.keep(x)), s.search);
