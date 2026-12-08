@@ -1,5 +1,5 @@
--- 3905_link_rule_open_draft: Q7, a link trigger that opens a draft in another register (contract 0.15.3905). Additive.
--- Mirror: db/sql/3905_link_rule_open_draft.sql (kept identical to prisma/migrations/3905_link_rule_open_draft/migration.sql).
+-- 4922_link_rule_open_draft: Q7, a link trigger that opens a draft in another register (contract 0.15.3905). Additive.
+-- Mirror: db/sql/4922_link_rule_open_draft.sql (kept identical to prisma/migrations/4922_link_rule_open_draft/migration.sql).
 --
 -- Choice: the link triggers of 0629 only propose a new version of a linked record. This adds a second action on the same table (no new table, role, policy or
 -- permission key): when a record of register S is APPROVED, a rule on a declared link of register D to S opens ONE entry draft in D (an ordinary entry, made with
@@ -300,6 +300,7 @@ BEGIN
         END IF;
         made := made + 1;
       EXCEPTION WHEN OTHERS THEN
+        PERFORM public.app_ctx_pause(false);  -- the pause is transaction-local: a failure inside the paused call must not leave the actor paused for the next rule
         BEGIN
           INSERT INTO public.audit_log (action, entity_type, entity_id, after, reason, via, job_name)
           VALUES ('link_rule_failed', 'link_trigger', t.id::text, jsonb_build_object('source_record', n.id, 'error', left(SQLERRM, 300)),
@@ -309,6 +310,7 @@ BEGIN
       END;
     END LOOP;
   EXCEPTION WHEN OTHERS THEN
+    PERFORM public.app_ctx_pause(false);
     RETURN made;
   END;
   RETURN made;
