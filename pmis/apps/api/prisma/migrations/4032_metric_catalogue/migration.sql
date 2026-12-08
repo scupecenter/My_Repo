@@ -12,8 +12,10 @@
 -- IMMUTABLE and definer-owned like progress_rag_catalogue(); executable by the application role (a static list, no data).
 
 CREATE OR REPLACE FUNCTION metric_catalogue() RETURNS jsonb
-LANGUAGE sql IMMUTABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT '[
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: a signed-in person or a signed job
+  RETURN (SELECT '[
     {"code":"state_durations","family":"reports","question":"time_in_state","label_en":"Working days per state (median and P85)","label_ar":"أيام العمل في كل حالة (الوسيط و P85)","unit":"working_days",
      "definition":"Completed stays only: a stay runs from one recorded approved transition to the next one of the same entity. Admin-override transitions are left out.",
      "scope":"Per stage (tasks) or per register (records), per region the caller may see.","permission":["reports.view","sites.view","register module view for records"],
@@ -35,8 +37,8 @@ LANGUAGE sql IMMUTABLE SECURITY DEFINER SET search_path = pg_catalog, public AS 
     {"code":"data_quality","family":"reports","question":"data_quality","label_en":"Data quality checks","label_ar":"فحوص جودة البيانات","unit":"rows",
      "definition":"Read-only checks (required site fields empty, dates out of order, site without contractor, orphan ids, missing photos); rows name the site and what is wrong, never a field value.",
      "scope":"The regions of the caller.","permission":["sites.view","settings view for orphan_ids"],"period":["check","region_id"],"consumers":["/reports/data-quality"]}
-  ]'::jsonb
-$$;
+  ]'::jsonb);
+END $$;
 COMMENT ON FUNCTION metric_catalogue() IS 'U-23 (4032): what each built metric means, who may read it, what limits it and which endpoints serve it. Describes the endpoints; changes none.';
 
 DO $$
