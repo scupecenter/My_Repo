@@ -14,24 +14,24 @@ beforeEach(() => { localStorage.clear(); sessionStorage.clear(); });
 
 describe('profile values in this browser', () => {
   it('capture, apply and clear', () => {
-    act(() => { setExtra('skip_link', false); localStorage.setItem('pmis.swipe', 'false'); });
+    act(() => { setExtra('skip_link', false); localStorage.setItem('sham.swipe', 'false'); });
     const v = captureProfile();
     expect(v).toMatchObject({ skip_link: false, swipe: false, copy_link: true, motion: 'auto' });
-    act(() => { UI_EXTRAS.forEach((k) => clearExtra(k)); localStorage.removeItem('pmis.swipe'); });
+    act(() => { UI_EXTRAS.forEach((k) => clearExtra(k)); localStorage.removeItem('sham.swipe'); });
     expect(applyProfile({ skip_link: false, swipe: false, motion: 'reduced', site_layout: 'timeline' })).toBe(true);
     expect(captureProfile()).toMatchObject({ skip_link: false, swipe: false, motion: 'reduced', site_layout: 'timeline' });
     expect(applyProfile({ skip_link: false })).toBe(false);
     act(() => clearOwnChoices());
     expect(captureProfile()).toMatchObject({ skip_link: true, motion: 'auto' });
-    expect(localStorage.getItem('pmis.swipe')).toBeNull();
+    expect(localStorage.getItem('sham.swipe')).toBeNull();
   });
 
   it('the admin default fills only what the device has not set, once per version; the favourite is due once per session', () => {
-    localStorage.setItem('pmis.swipe', 'true');
+    localStorage.setItem('sham.swipe', 'true');
     expect(seedDefaultProfile({ swipe: false, nav_icons: true, motion: 'reduced' }, 3)).toBe(true);
-    expect(localStorage.getItem('pmis.swipe')).toBe('true');
-    expect(localStorage.getItem('pmis.nav.icons')).toBe('true');
-    expect(localStorage.getItem('pmis.motion')).toBe('reduced');
+    expect(localStorage.getItem('sham.swipe')).toBe('true');
+    expect(localStorage.getItem('sham.nav.icons')).toBe('true');
+    expect(localStorage.getItem('sham.motion')).toBe('reduced');
     expect(seedDefaultProfile({ nav_icons: false }, 3)).toBe(false);
     expect(favouriteDue('a', 't1')).toBe(true);
     expect(favouriteDue('a', 't1')).toBe(false);

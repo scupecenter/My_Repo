@@ -9,12 +9,12 @@ import { clearExtra, getExtra, setExtra, UI_EXTRAS, type UiExtra } from '@/lib/u
  */
 export type ProfileValues = Partial<Record<UiExtra | 'celebrate' | 'swipe' | 'nav_icons' | 'nav_auto', boolean>> & { motion?: MotionPref; site_layout?: 'list' | 'row' | 'timeline' };
 
-const BOOL_KEYS = { celebrate: 'pmis.celebrate', swipe: 'pmis.swipe', nav_icons: 'pmis.nav.icons', nav_auto: 'pmis.nav.auto' } as const;
+const BOOL_KEYS = { celebrate: 'sham.celebrate', swipe: 'sham.swipe', nav_icons: 'sham.nav.icons', nav_auto: 'sham.nav.auto' } as const;
 export const PROFILE_BOOLS = Object.keys(BOOL_KEYS) as (keyof typeof BOOL_KEYS)[];
 export const PROFILE_KEYS = [...UI_EXTRAS, ...PROFILE_BOOLS, 'motion', 'site_layout'] as const;
-const LAYOUT_KEY = 'pmis.site.layout';
-const SEEN_DEFAULT = 'pmis.profile.default_seen';
-const SEEN_FAV = 'pmis.profile.fav_applied';
+const LAYOUT_KEY = 'sham.site.layout';
+const SEEN_DEFAULT = 'sham.profile.default_seen';
+const SEEN_FAV = 'sham.profile.fav_applied';
 
 const own = (key: string): boolean | undefined => { const v = loadPref<boolean | null>(key, null); return typeof v === 'boolean' ? v : undefined; };
 
@@ -62,7 +62,7 @@ export function seedDefaultProfile(values: ProfileValues, version: number): bool
   savePref(SEEN_DEFAULT, version);
   let changed = false;
   for (const k of PROFILE_BOOLS) if (typeof values[k] === 'boolean' && own(BOOL_KEYS[k]) === undefined) { savePref(BOOL_KEYS[k], values[k]); changed = true; }
-  if (values.motion && localStorage.getItem('pmis.motion') === null) { applyMotion(values.motion); changed = true; }
+  if (values.motion && localStorage.getItem('sham.motion') === null) { applyMotion(values.motion); changed = true; }
   if (values.site_layout && !loadPref<string>(LAYOUT_KEY, '')) { savePref(LAYOUT_KEY, values.site_layout); changed = true; }
   return changed;
 }

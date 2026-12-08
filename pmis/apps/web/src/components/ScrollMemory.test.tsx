@@ -28,7 +28,7 @@ describe('scroll memory', () => {
     mount();
     act(() => { Object.defineProperty(window, 'scrollY', { value: 1200, configurable: true }); window.dispatchEvent(new Event('scroll')); });
     await flush(200);
-    expect(sessionStorage.getItem('pmis.scroll.page./sites?q=a')).toBe('1200');
+    expect(sessionStorage.getItem('sham.scroll.page./sites?q=a')).toBe('1200');
     act(() => go('/site/1'));
     await flush(50);
     expect(window.scrollTo).not.toHaveBeenCalled();
@@ -39,7 +39,7 @@ describe('scroll memory', () => {
 
   it('does nothing when the person switched it off', async () => {
     act(() => setExtra('remember_scroll', false));
-    sessionStorage.setItem('pmis.scroll.page./sites?q=a', '900');
+    sessionStorage.setItem('sham.scroll.page./sites?q=a', '900');
     mount();
     act(() => go('/site/1'));
     act(() => go(-1));
