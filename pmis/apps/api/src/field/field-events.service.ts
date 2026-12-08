@@ -45,11 +45,7 @@ export class FieldEventsService {
       if (crew.some((id) => !uuidSchema.safeParse(id).success)) {
         throw problems.validation([{ path: '/payload/crew_member_ids', code: 'invalid', message: 'Crew members are user ids.' }]);
       }
-      const found = await this.db.tx.$queryRaw<{ n: number }[]>(Prisma.sql`
-        SELECT count(*)::int AS n FROM users WHERE id = ANY(${crew}::uuid[])`);
-      if ((found[0]?.n ?? 0) !== crew.length) {
-        throw problems.validation([{ path: '/payload/crew_member_ids', code: 'unknown_crew_member', message: 'A crew member does not exist.' }]);
-      }
+      // existence and scope are checked together in the door (field_event_record, 9172): one code for an unknown user and for one out of scope, so the answer is no user id oracle
     }
     const snagId = fieldEventSnagId(kind, payload);
     if (snagId !== null) {

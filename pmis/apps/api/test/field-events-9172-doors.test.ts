@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, grantProfile, makeAdmin, makeUser, superDb } from './helpers';
@@ -58,6 +59,14 @@ describe('field events 9172 doors', () => {
       await db.query('ROLLBACK TO c');
       expect(msg).toMatch(/crew_member_out_of_scope|validation/);
       expect(msg).not.toContain(outsiderId);
+      // no user id oracle: a random id that is no user at all answers exactly like a user out of scope
+      let msg2 = '';
+      await db.query('SAVEPOINT d');
+      try { await call(checkin([randomUUID()])); } catch (e) { msg2 = String((e as Error).message); }
+      await db.query('ROLLBACK TO d');
+      expect(msg2).toMatch(/crew_member_out_of_scope/);
+      expect(msg2).toBe(msg);
+      expect(msg2).not.toMatch(/unknown_crew_member/);
       await fails(() => call(checkin([adminId], { note: 'x'.repeat(140_000) })), /too_large|validation/);
     } finally {
       await db.query('ROLLBACK');
