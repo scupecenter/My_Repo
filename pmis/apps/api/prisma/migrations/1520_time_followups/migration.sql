@@ -22,6 +22,7 @@ DECLARE
   d date := coalesce(p_day, public.cal_today());
   wk date; n integer := 0; m integer := 0;
 BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'time_week_notices' THEN RAISE EXCEPTION 'job context required' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: only the signed time_week_notices job
   IF NOT coalesce((c ->> 'enabled')::boolean, false) THEN RETURN 0; END IF;
   wk := public.time_week_of(d - 7, c ->> 'week_start');
 

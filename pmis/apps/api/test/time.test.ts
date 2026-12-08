@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { startApp, superDb } from './helpers';
+import { beginAs, startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
 import { actor, makeSite, makeTask, plainAdmin } from './wf-helpers';
 import { putUiFeatures } from './ui-features-write';
@@ -26,6 +26,19 @@ afterAll(async () => {
 const setting = async (a: Awaited<ReturnType<typeof actor>>, tt: Record<string, unknown>) =>
   putUiFeatures(a, { sections: { time_tracking: tt }, reason: 'test' });
 
+const notify = async (job: string | null, day: string): Promise<number> => {
+  await db.query('BEGIN');
+  try {
+    if (job) await beginAs(db, null, { via: 'job', jobName: job });
+    const r = Number((await db.query(`SELECT time_week_notify($1::date) AS n`, [day])).rows[0].n);
+    await db.query('COMMIT');
+    return r;
+  } catch (e) {
+    await db.query('ROLLBACK');
+    throw e;
+  }
+};
+
 describe('ENG-12 time tracking', () => {
   it('is off by default: the week and an entry answer 404', async () => {
     const s = await makeSite(db, REGION);
@@ -36,6 +49,8 @@ describe('ENG-12 time tracking', () => {
   });
 
   it('logs minutes, keeps them per task and day, refuses over the daily maximum, and locks a submitted week', async () => {
+    await expect(notify(null, '2026-11-29')).rejects.toThrow(/permission denied|job context required/);
+    await expect(notify('bi_feed', '2026-11-29')).rejects.toThrow(/job context required/);
     const s = await makeSite(db, REGION);
     const tid = await makeTask(db, s, 'A1', 'open');
     const admin = await plainAdmin(app, db);
@@ -136,19 +151,19 @@ describe('ENG-12 follow-ups', () => {
     const approver = await actor(app, db, { level: 'approve', grants: [...G('sites', 'view'), ...G('approvals', 'approve')], regions: [REGION], modules: null });
     await a.api.call('put', '/time/entries', { task_id: tid, day: '2026-11-23', minutes: 60 });
     // the week of 2026-11-21 (Saturday start) just ended: the reminder fires for the caller, the approver gets nothing yet
-    const r1 = await db.query(`SELECT time_week_notify('2026-11-29'::date) AS n`);
-    expect(Number(r1.rows[0].n)).toBeGreaterThanOrEqual(1);
-    const r2 = await db.query(`SELECT time_week_notify('2026-11-29'::date) AS n`);
-    expect(Number(r2.rows[0].n)).toBe(0);
+    const r1 = await notify('time_week_notices', '2026-11-29');
+    expect(r1).toBeGreaterThanOrEqual(1);
+    const r2 = await notify('time_week_notices', '2026-11-29');
+    expect(r2).toBe(0);
     const notes = await db.query(`SELECT kind, title FROM notifications WHERE user_id = $1 AND kind = 'time_submit_reminder'`, [a.user.id]);
     expect(notes.rows).toHaveLength(1);
     // a submitted week alerts the approver, once
     await a.api.call('post', '/time/week/submit', { week_start: '2026-11-21' });
-    const r3 = await db.query(`SELECT time_week_notify('2026-11-29'::date) AS n`);
-    expect(Number(r3.rows[0].n)).toBeGreaterThanOrEqual(1);
+    const r3 = await notify('time_week_notices', '2026-11-29');
+    expect(r3).toBeGreaterThanOrEqual(1);
     const alerts = await db.query(`SELECT title, link FROM notifications WHERE user_id = $1 AND kind = 'time_week_pending' AND title LIKE '%2026-11-21'`, [approver.user.id]);
     expect(alerts.rows).toHaveLength(1);
-    const r4 = await db.query(`SELECT time_week_notify('2026-11-29'::date) AS n`);
-    expect(Number(r4.rows[0].n)).toBe(0);
+    const r4 = await notify('time_week_notices', '2026-11-29');
+    expect(r4).toBe(0);
   });
 });
