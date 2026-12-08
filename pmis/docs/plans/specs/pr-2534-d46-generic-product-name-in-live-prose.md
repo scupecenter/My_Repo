@@ -6,17 +6,11 @@ Spec note for PR #2534, written in the verification pass from the diff against i
 No separate spec document covers this slice; this note is its spec.
 
 ## What the PR changes
-- Title: D46: generic product name in live prose
+- Title: D46: product name in live prose (the current name, Sham PMIS)
 - Base branch: `main`
-- Migration: none
-- Contract (`contracts/openapi.yaml`): changed
-- Strings: no change
+- Migration: none. Contract: no change. Strings: two prose places (`infra/RUNBOOK.md`, the systemd description in `tools/install/install-ubuntu.sh`).
 
 ## Files
-API:
-- `apps/api/src/main.ts`
-Web:
-- `apps/web/src/api/schema.d.ts`
-## Tests
-## Docs
+- `infra/RUNBOOK.md`
+- `tools/install/install-ubuntu.sh`
 - `docs/changelog-fragments/2026-12-03-generic-product-name.md`
