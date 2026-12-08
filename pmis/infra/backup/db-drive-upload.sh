@@ -130,7 +130,7 @@ OUT="$WORK/$NAME"
 need=$(db_psql -c "SELECT pg_database_size(current_database())" 2>/dev/null || echo 0)
 avail=$(df -B1 --output=avail "$WORK" | tail -n 1 | tr -d ' ')
 (( avail > need + need / 5 )) || fail "not enough free space in $WORK"
-pg_dump -p "$PMIS_DB_PORT" -d "$PMIS_DB_NAME" -Fc --no-owner --no-privileges \
+pg_dump -p "$SHAM_DB_PORT" -d "$SHAM_DB_NAME" -Fc --no-owner --no-privileges \
   | age -r "$RCPT" -o "$OUT" \
   || fail "pg_dump or encryption failed"
 STEP=read-back

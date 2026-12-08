@@ -83,7 +83,7 @@ srv = HTTPServer(("127.0.0.1", 0), H)
 open(sys.argv[3], "w").write(str(srv.server_port)); srv.serve_forever()
 PY
 
-export PATH="$T/bin:$PATH" PSQL_LOG="$LOG" DB_BACKUP_ENV=/nonexistent PMIS_DB_PORT=1 DB_DRIVE_TMP="$T/work"
+export PATH="$T/bin:$PATH" PSQL_LOG="$LOG" DB_BACKUP_ENV=/nonexistent SHAM_DB_PORT=1 DB_DRIVE_TMP="$T/work"
 export DB_DRIVE_FOLDER_ID=folderid1234567890 DB_DRIVE_SA_KEY_FILE="$T/sa.json" DB_DRIVE_ENC_KEY_FILE="$T/enc.key"
 fail() { echo "FAIL: $*" >&2; exit 1; }
 run() { bash "$HERE/db-drive-upload.sh" >"$T/out" 2>&1; echo $?; }
