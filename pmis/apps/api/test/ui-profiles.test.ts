@@ -117,4 +117,8 @@ describe('default profile (0881)', () => {
     expect(back.status).toBe(200);
     expect(back.body).toMatchObject({ values: EMPTY });
   });
+
+  it('the ui_profile_default_value door refuses a session with no signed-in actor', async () => {
+    await expect(db.query('SELECT ui_profile_default_value()')).rejects.toThrow(/no signed-in actor/);
+  });
 });

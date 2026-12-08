@@ -124,6 +124,7 @@ CREATE OR REPLACE FUNCTION ui_profile_default_value() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v jsonb; k text; o jsonb := '{}'::jsonb;
 BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT value INTO v FROM public.settings WHERE key = 'ui.profile_default';
   IF v IS NULL OR jsonb_typeof(v) <> 'object' THEN RETURN '{}'::jsonb; END IF;
   FOREACH k IN ARRAY ARRAY['celebrate', 'swipe', 'nav_icons', 'nav_auto'] LOOP

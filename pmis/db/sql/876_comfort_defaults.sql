@@ -30,6 +30,7 @@ CREATE OR REPLACE FUNCTION comfort_defaults_value() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v jsonb; k text; o jsonb := '{}'::jsonb;
 BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT value INTO v FROM public.settings WHERE key = 'ui.comfort_defaults';
   IF v IS NULL OR jsonb_typeof(v) <> 'object' THEN v := '{}'::jsonb; END IF;
   FOREACH k IN ARRAY ARRAY['copy_link', 'skip_link', 'peek_keys', 'filter_folders', 'table_options', 'remember_scroll'] LOOP
