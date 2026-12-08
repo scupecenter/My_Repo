@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, startApp, superDb } from './helpers';
 import { actor, plainAdmin } from './wf-helpers';
 
-/** Migration 0898 (audit P-M19, P-L9): the snapshot is the sender's; a sender is limited and capped; the purge really deletes. */
+/** Migration 8407 (audit P-M19, P-L9): the snapshot is the sender's; a sender is limited and capped; the purge really deletes. */
 let app: NestExpressApplication;
 let db: PgClient;
 

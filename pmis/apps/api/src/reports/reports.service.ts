@@ -4,15 +4,16 @@ import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { parseIfMatch } from '../common/etag';
-import { problems } from '../common/problem';
+import { StepUpService } from '../auth/step-up.service';
+import { PdfService } from '../pdf/pdf.service';
+import { problems, ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { CompanyScoreService } from '../contractors/company-score.service';
 import { MailService } from '../mail/mail.service';
 import { RegistersService } from '../registers/registers.service';
-import { joinRuns, joinSchema } from './report-join';
-import { applyCanvas, applyLayout, layoutShape } from './report-layout';
-import { isSourceKey, REPORT_GROUPS, REPORTS, reportByKey, SOURCE_PREFIX, sourceRegisterOf, type ReportBy, type ReportDef } from './report-catalogue';
+import { reportHtml } from './report-html';
+import { REPORT_GROUPS, REPORTS, reportByKey, type ReportBy, type ReportDef } from './report-catalogue';
 
 /** One report run reads at most this many rows (Settings > Reports sets a lower limit in step 5). */
 export const MAX_ROWS = 5000;
@@ -37,31 +38,39 @@ const runShape = {
   to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   company_id: z.string().uuid().optional(),
   group_by: z.enum(['state', 'region', 'record_type', 'site_code']).optional(),
-  join: joinSchema.optional(),
-  ...layoutShape,
 };
 const runBody = z.object(runShape).strict();
 const sendBody = z.object({ ...runShape, recipients: z.array(z.string().uuid()).min(1).max(20), note: z.string().max(500).optional() }).strict();
 
-/** 0907: a notice to the saved contacts of a company. The same run options as a send, the contacts instead of the system users. */
-const sendContactsBody = z.object({ ...runShape, contact_ids: z.array(z.string().uuid()).min(1).max(20), note: z.string().max(500).optional() }).strict();
-const companySwitchBody = z.object({ reason: z.string().trim().min(3).max(1000), enabled: z.boolean() }).strict();
+/** 8404: a notice to the saved contacts of a company. The same run options as a send, the contacts instead of the system users. */
+const sendContactsBody = z.object({ ...runShape, contact_ids: z.array(z.string().uuid()).min(1).max(20), note: z.string().max(500).optional(), format: z.enum(['text', 'pdf', 'upload']).default('text') }).strict();
+/** 8405: the switch and the file options in one save (System Admin, a reason, step-up). A key that is not sent keeps its value. */
+const companySwitchBody = z.object({
+  reason: z.string().trim().min(3).max(1000), enabled: z.boolean(), text_enabled: z.boolean().optional(), attachments_enabled: z.boolean().optional(), allowed_types: z.array(z.string().max(10)).max(30).optional(),
+  allow_upload: z.boolean().optional(), allow_executables: z.boolean().optional(), max_attachment_kb: z.number().int().min(100).max(10240).optional(),
+}).strict();
+const optionsQuery = z.object({ party_id: z.string().uuid() });
 
-type Col = { code: string; label_en: string; label_ar: string; kind: 'text' | 'number' | 'date'; width?: 'narrow' | 'normal' | 'wide' };
+/** A multipart request carries a single field `payload` (the JSON body as text) and the file. A JSON request passes through unchanged. */
+function fromForm(raw: unknown): unknown {
+  if (!raw || typeof raw !== 'object') return raw;
+  const o = raw as Record<string, unknown>;
+  if (typeof o.payload !== 'string') return raw;
+  try { return JSON.parse(o.payload); } catch { return {}; }
+}
+export interface UploadedBlob { originalname: string; buffer: Buffer; size: number }
+interface ContactFile { filename: string; buffer: Buffer; source: 'generated' | 'upload' }
+interface CompanyContactsCfg { enabled: boolean; text_enabled: boolean; attachments_enabled: boolean; allowed_types: string[]; allow_upload: boolean; allow_executables: boolean; max_attachment_kb: number; file_types: Record<string, string>; updated_at: string | null; updated_by: string | null; version: number; can_edit: boolean }
+
+type Col = { code: string; label_en: string; label_ar: string; kind: 'text' | 'number' | 'date' };
 type Item = Record<string, unknown>;
 export interface ReportRun {
   key: string; title_en: string; title_ar: string; as_of: string; freshness: 'live';
-  /** The register the rows come from, so a row opens its record (drill-down); null when the rows are not register records. */
-  register?: string | null;
   params: { region_id: number | null; from: string | null; to: string | null; company_id: string | null; group_by: ReportBy };
   columns: Col[]; rows: Record<string, unknown>[]; truncated: boolean;
   groups: { key: string; label: string; count: number; sums: Record<string, number> }[];
   totals: { count: number; sums: Record<string, number> };
   chart: { type: 'bar'; series: { label: string; value: number }[] };
-  /** Cells painted by the colour rules of the run (R4): row index into `rows`, column code, colour. Absent when no rule matched or none was given. */
-  /** The full column list when a canvas hides or reorders columns (R3), so the page can offer the ones left out. */
-  available_columns?: Col[];
-  cell_colours?: { row: number; column: string; colour: 'red' | 'amber' | 'green' }[];
   brand: { logo: boolean; header_en: string; header_ar: string };
 }
 
@@ -79,7 +88,7 @@ const BUILT_IN: Col[] = [
  */
 @Injectable()
 export class ReportsService {
-  constructor(private readonly db: DbService, private readonly access: AccessService, private readonly registers: RegistersService, private readonly mail: MailService, private readonly score: CompanyScoreService) {}
+  constructor(private readonly db: DbService, private readonly access: AccessService, private readonly registers: RegistersService, private readonly mail: MailService, private readonly score: CompanyScoreService, private readonly stepUp: StepUpService, private readonly pdf: PdfService) {}
 
   private async configJson(): Promise<ConfigJson> {
     const r = await this.db.tx.$queryRaw<{ j: ConfigJson }[]>(Prisma.sql`SELECT reports_config_json() AS j`);
@@ -129,7 +138,7 @@ export class ReportsService {
     await this.access.requireAdmin('settings', 'edit');
     const version = parseIfMatch(ifMatch);
     const { reason, ...config } = parse(configBody, raw);
-    const unknown = config.hidden.filter((k) => !reportByKey(k) && !isSourceKey(k));
+    const unknown = config.hidden.filter((k) => !reportByKey(k));
     if (unknown.length) throw problems.validation(unknown.map((k) => ({ path: '/hidden', code: 'unknown_report', message: `Not a ready report: ${k.slice(0, 40)}.` })));
     await this.db.tx.$queryRaw(Prisma.sql`SELECT admin_set_reports_config(${JSON.stringify(config)}::jsonb, ${reason}::text, ${version}::int)`);
     return this.getConfig();
@@ -149,14 +158,6 @@ export class ReportsService {
       const { register: _register, source: _source, ...pub } = r;
       void _register; void _source;
       items.push(pub);
-    }
-    const taken = new Set(REPORTS.filter((r) => !r.source).map((r) => r.register));
-    for (const d of await this.sourceDefs()) {
-      if (cfg.hidden.includes(d.key) || taken.has(d.register)) continue;
-      const mod = d.module;
-      const regs = await this.access.regions(mod, 'view');
-      if (regs !== null && regs.length === 0) continue;
-      items.push({ key: d.key, group: 'sources', title_en: d.title_en, title_ar: d.title_ar, group_by: d.group_by, default_view: 'table' });
     }
     const groups = Object.entries(REPORT_GROUPS).map(([key, [label_en, label_ar]]) => ({ key, label_en, label_ar }));
     return { groups, items };
@@ -184,7 +185,7 @@ export class ReportsService {
     for (const uid of recipients) {
       await this.db.tx.$executeRaw`SAVEPOINT pmis_report_mail`;
       try {
-        const mailId = await this.mail.sendToUser(uid, { kind: 'report_ready', subject: `GSDN Workspace: report shared, ${nm}`, text: `${en}\n\n${ar}`, dedupKey: `report_ready:${id}:${uid}` });
+        const mailId = await this.mail.sendToUser(uid, { kind: 'report_ready', subject: `Sham PMIS: report shared, ${nm}`, text: `${en}\n\n${ar}`, dedupKey: `report_ready:${id}:${uid}` });
         await this.db.tx.$executeRaw`RELEASE SAVEPOINT pmis_report_mail`;
         await this.db.tx.$executeRaw(Prisma.sql`SELECT report_delivery_mark(${id}::uuid, ${uid}::uuid, ${mailId ? 'queued' : 'skipped'}::text, ${mailId}::text, ${mailId ? null : 'No valid address on file.'}::text)`);
       } catch (e) {
@@ -196,57 +197,140 @@ export class ReportsService {
   }
 
   /**
-   * 0907: the switch "send to company contacts" (Settings > Data > Reports). OFF by default; while OFF nothing leaves the system for a contact.
+   * 8404: the switch "send to company contacts" (Settings > Data > Reports). OFF by default; while OFF nothing leaves the system for a contact.
    * Read by everyone signed in (the send form shows why it is disabled); changed only by a System Admin or an all-regions settings delegate (a reason, If-Match; audited).
    */
-  async getCompanyContactsSwitch() {
-    const r = await this.db.tx.$queryRaw<{ j: { enabled: boolean; updated_at: string | null; updated_by: string | null; version: number; can_edit: boolean } }[]>(Prisma.sql`SELECT reports_company_contacts_json() AS j`);
+  async getCompanyContactsSwitch(): Promise<CompanyContactsCfg> {
+    const r = await this.db.tx.$queryRaw<{ j: CompanyContactsCfg }[]>(Prisma.sql`SELECT reports_company_contacts_json() AS j`);
     return r[0]!.j;
   }
 
-  async putCompanyContactsSwitch(ifMatch: string | undefined, raw: unknown) {
-    await this.access.requireAdmin('settings', 'edit');
+  /** The switch and the file options (8405): a System Admin only, a reason, step-up and If-Match; audited by the database. */
+  async putCompanyContactsSwitch(auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
+    if (!(await this.access.isSystemAdmin())) throw problems.forbidden('action_forbidden', 'Only a System Admin changes the reports to company contacts.');
+    await this.stepUp.require(auth);
     const version = parseIfMatch(ifMatch);
-    const b = parse(companySwitchBody, raw);
-    await this.db.tx.$queryRaw(Prisma.sql`SELECT admin_set_reports_company_contacts(${b.enabled}::boolean, ${b.reason}::text, ${version}::int)`);
+    const { reason, ...cfg } = parse(companySwitchBody, raw);
+    await this.db.tx.$queryRaw(Prisma.sql`SELECT admin_save_reports_company_contacts(${JSON.stringify(cfg)}::jsonb, ${reason}::text, ${version}::int)`);
     return this.getCompanyContactsSwitch();
   }
 
-  /**
-   * 0907: a notice to the saved contacts of a company (text only: the report name, the as-of time and the note; no figures, no file, no link, because a contact has no sign-in).
-   * The gate is the database: while the switch is OFF this refuses (403 action_forbidden) before the report is even run. The caller needs the Companies view; the contacts must
-   * be active, with an address, of an active company. The run is saved as a snapshot like a send to users and each contact is logged with the address used.
-   */
-  async sendToContacts(auth: AuthContext, key: string, raw: unknown) {
-    const b = parse(sendContactsBody, raw ?? {});
-    const { contact_ids, note, ...params } = b;
-    const regs = await this.access.regions('contractors', 'view');
-    if (regs !== null && regs.length === 0) throw problems.forbidden('action_forbidden', 'You need view on Companies to send to company contacts.');
-    await this.requireFormat('email');
-    await this.db.tx.$queryRaw(Prisma.sql`SELECT report_company_prepare(${contact_ids}::uuid[])`); // refuses while the switch is OFF, before anything is run
-    const run = await this.run(auth, key, params);
-    const sent = await this.db.tx.$queryRaw<{ r: { id: string; contacts: { id: string; name: string; email: string; company: string }[] } }[]>(Prisma.sql`
-      SELECT report_company_delivery_send(${key}::text, ${JSON.stringify(run.params)}::jsonb, ${JSON.stringify(run)}::jsonb, ${run.as_of}::timestamptz, ${run.totals.count}::int, ${contact_ids}::uuid[], ${note ?? null}::text) AS r`);
-    const { id, contacts } = sent[0]!.r;
+  /** GET /reports/company-contacts/options?party_id=...: what the send form offers for one company. Needs the right to send; while the switch is OFF it offers nothing. */
+  async companyContactOptions(q: Record<string, unknown>) {
+    const { party_id } = parse(optionsQuery, q);
+    await this.db.tx.$queryRaw(Prisma.sql`SELECT report_company_require_sender()::text`);
+    const s = await this.getCompanyContactsSwitch();
+    if (!s.enabled) return { enabled: false, text_enabled: s.text_enabled, attachments_enabled: false, allowed_types: [] as string[], allow_upload: false, pdf_available: false, max_attachment_kb: s.max_attachment_kb, contacts: [] as unknown[] };
+    const r = await this.db.tx.$queryRaw<{ j: unknown[] }[]>(Prisma.sql`SELECT report_company_contact_options(${party_id}::uuid) AS j`);
+    return { enabled: true, text_enabled: s.text_enabled, attachments_enabled: s.attachments_enabled, allowed_types: s.allowed_types, allow_upload: s.allow_upload && s.attachments_enabled, pdf_available: this.pdf.available(), max_attachment_kb: s.max_attachment_kb, contacts: r[0]!.j };
+  }
+
+  private bad(path: string, code: string, message: string) { return new ProblemException(422, 'validation_failed', { errors: [{ path, code, message }] }); }
+
+  /** The report as a PDF, made the way the PDF action makes it (the PDF format must be allowed for the caller's role). */
+  private async pdfOf(run: ReportRun): Promise<Buffer> {
+    return this.pdf.renderHtml(reportHtml(run, await this.logoDataUri(run)), { orientation: 'landscape', title: run.title_en });
+  }
+
+  /** The file a send would attach: none for the text form, the PDF of the run, or the sender's own file. The Settings check is made here (the preview shows a refusal) and again by the database. */
+  private async contactFile(run: ReportRun, format: 'text' | 'pdf' | 'upload', upload?: UploadedBlob): Promise<ContactFile | null> {
+    const s = await this.getCompanyContactsSwitch();
+    if (format === 'text') {
+      if (upload) throw this.bad('/file', 'invalid', 'A file is accepted only with the upload form.');
+      if (!s.text_enabled) throw this.bad('/format', 'format_off', 'The text form is switched off in Settings.');
+      return null;
+    }
+    if (!s.attachments_enabled) throw this.bad('/format', 'attachments_off', 'Attachments are switched off in Settings.');
+    let f: ContactFile;
+    if (format === 'upload') {
+      if (!s.allow_upload) throw this.bad('/file', 'upload_off', 'Uploading a file is switched off in Settings.');
+      if (!upload || !upload.buffer?.length) throw this.bad('/file', 'empty_file', 'Choose a file.');
+      f = { filename: upload.originalname, buffer: upload.buffer, source: 'upload' };
+    } else {
+      if (upload) throw this.bad('/file', 'invalid', 'A file is accepted only with the upload form.');
+      if (!this.pdf.available()) throw this.bad('/format', 'pdf_unavailable', 'The PDF engine is not installed on the server.');
+      await this.requireFormat('pdf');
+      f = { filename: `${run.key}.pdf`, buffer: await this.pdfOf(run), source: 'generated' };
+    }
+    const c = await this.db.tx.$queryRaw<{ c: string | null }[]>(Prisma.sql`SELECT report_contact_file_check(${f.filename}::text, ${f.buffer}::bytea, reports_company_contacts_json()) AS c`);
+    if (c[0]!.c) throw this.bad('/file', c[0]!.c, 'The file is not accepted by the Settings.');
+    return f;
+  }
+
+  /** The notice for one contact: no figures, no link. The file, when there is one, is named but its content is never put in the text. */
+  private notice(run: ReportRun, company: string, note: string | undefined, file: ContactFile | null) {
     const flat = (v: string): string => v.replace(/[\r\n]+/g, ' ');
     const nm = flat(run.title_en).slice(0, 80);
     const nmAr = flat(run.title_ar).slice(0, 80);
     const when = run.as_of.slice(0, 16).replace('T', ' ');
+    const co = flat(company).slice(0, 80);
+    const en = file
+      ? `Telecom Site Delivery Workspace: a report for ${co}: "${nm}", as of ${when} UTC. The report is attached as a file.${note ? ` Note: ${flat(note)}` : ''}`
+      : `Telecom Site Delivery Workspace: a report for ${co} is ready: "${nm}", as of ${when} UTC.${note ? ` Note: ${flat(note)}` : ''} This mail is a notice only and holds no figures. Please ask your contact in the project team for the report.`;
+    const ar = file
+      ? `منصة إدارة تسليم مواقع الاتصالات: تقرير ${co}: "${nmAr}"، كما في ${when} بالتوقيت العالمي. التقرير مرفق كملف.${note ? ` ملاحظة: ${flat(note)}` : ''}`
+      : `منصة إدارة تسليم مواقع الاتصالات: تقرير ${co} جاهز: "${nmAr}"، كما في ${when} بالتوقيت العالمي.${note ? ` ملاحظة: ${flat(note)}` : ''} هذه الرسالة إشعار فقط ولا تتضمن أي أرقام. يرجى طلب التقرير من جهة الاتصال في فريق المشروع.`;
+    return { subject: `Telecom Site Delivery Workspace: report notice, ${nm}`, text: `${en}\n\n${ar}` };
+  }
+
+  /** The common start of a preview and a send: the right, the switch and the contacts are checked before anything is run. */
+  private async prepareContacts(auth: AuthContext, key: string, raw: unknown) {
+    const b = parse(sendContactsBody, fromForm(raw) ?? {});
+    const { contact_ids, note, format, ...params } = b;
+    const regs = await this.access.regions('contractors', 'view');
+    if (regs !== null && regs.length === 0) throw problems.forbidden('action_forbidden', 'You need view on Companies to send to company contacts.');
+    await this.db.tx.$queryRaw(Prisma.sql`SELECT report_company_require_sender()::text`);
+    await this.requireFormat('email');
+    const prep = await this.db.tx.$queryRaw<{ j: { id: string; name: string; email: string; company: string }[] }[]>(Prisma.sql`SELECT report_company_prepare(${contact_ids}::uuid[]) AS j`); // refuses while the switch is OFF, before anything is run
+    const run = await this.run(auth, key, params);
+    return { contact_ids, note, format, run, contacts: prep[0]!.j };
+  }
+
+  /** POST /reports/:key/send-contacts/preview: the exact subject, text, addresses and file a send would use. Sends and saves nothing. */
+  async previewContacts(auth: AuthContext, key: string, raw: unknown, upload?: UploadedBlob) {
+    const p = await this.prepareContacts(auth, key, raw);
+    const file = await this.contactFile(p.run, p.format, upload);
+    const first = p.contacts[0]!;
+    const n = this.notice(p.run, first.company, p.note, file);
+    return { subject: n.subject, body: n.text, format: p.format, attachment: file ? { filename: file.filename, size_bytes: file.buffer.length, source: file.source } : null, recipients: p.contacts.map((c) => ({ id: c.id, name: c.name, email: c.email })) };
+  }
+
+  /** POST /reports/:key/send-contacts/preview-file: the generated PDF a send would attach. Sends nothing. */
+  async previewContactsFile(auth: AuthContext, key: string, raw: unknown): Promise<{ filename: string; buffer: Buffer; mime: string }> {
+    const p = await this.prepareContacts(auth, key, raw);
+    if (p.format !== 'pdf') throw this.bad('/format', 'invalid', 'Only a generated form has a file to preview.');
+    const f = await this.contactFile(p.run, 'pdf');
+    return { filename: f!.filename, buffer: f!.buffer, mime: 'application/pdf' };
+  }
+
+  /**
+   * 8404: a notice to the saved contacts of a company. 8405 adds the form: text only (the report name, the as-of time and the note; no figures, no link), or the report as a PDF, or a file the
+   * sender uploads, each only when a System Admin allowed it in Settings. The sender needs the view and edit rights of Contractors (or System Admin). The gate is the database: while the
+   * switch is OFF this refuses (403 action_forbidden) before the report is even run. The contacts must be active, with an address, of an active company. The mail kind is
+   * report_company_contact: it goes to an outside address only when the Mail policy sets that kind to internal_external, otherwise it is held back and the log says skipped.
+   * The run is saved as a snapshot like a send to users and each contact is logged with the address used.
+   */
+  async sendToContacts(auth: AuthContext, key: string, raw: unknown, upload?: UploadedBlob) {
+    const p = await this.prepareContacts(auth, key, raw);
+    const file = await this.contactFile(p.run, p.format, upload);
+    const sent = await this.db.tx.$queryRaw<{ r: { id: string; contacts: { id: string; name: string; email: string; company: string }[] } }[]>(Prisma.sql`
+      SELECT report_company_delivery_send(${key}::text, ${JSON.stringify(p.run.params)}::jsonb, ${JSON.stringify(p.run)}::jsonb, ${p.run.as_of}::timestamptz, ${p.run.totals.count}::int, ${p.contact_ids}::uuid[], ${p.note ?? null}::text) AS r`);
+    const { id, contacts } = sent[0]!.r;
     for (const c of contacts) {
-      const co = flat(c.company).slice(0, 80);
-      const en = `Telecom Site Delivery Workspace: a report for ${co} is ready: "${nm}", as of ${when} UTC.${note ? ` Note: ${flat(note)}` : ''} This mail is a notice only and holds no figures. Please ask your contact in the project team for the report.`;
-      const ar = `منصة إدارة تسليم مواقع الاتصالات: تقرير ${co} جاهز: "${nmAr}"، كما في ${when} بالتوقيت العالمي.${note ? ` ملاحظة: ${flat(note)}` : ''} هذه الرسالة إشعار فقط ولا تتضمن أي أرقام. يرجى طلب التقرير من جهة الاتصال في فريق المشروع.`;
+      const n = this.notice(p.run, c.company, p.note, file);
       await this.db.tx.$executeRaw`SAVEPOINT pmis_report_company_mail`;
       try {
-        const mailId = await this.mail.sendToAddress(c.email, { kind: 'report_ready', subject: `Telecom Site Delivery Workspace: report notice, ${nm}`, text: `${en}\n\n${ar}`, dedupKey: `report_company:${id}:${c.id}` });
+        const mailId = await this.mail.sendToAddress(c.email, { kind: 'report_company_contact', subject: n.subject, text: n.text, dedupKey: `report_company:${id}:${c.id}` });
+        const st = mailId ? (await this.db.tx.$queryRaw<{ s: string }[]>(Prisma.sql`SELECT report_company_mail_result(${id}::uuid, ${c.id}::uuid, ${mailId}::uuid, ${file?.filename ?? null}::text, ${file?.buffer ?? null}::bytea, ${file?.source ?? null}::text) AS s`))[0]!.s : 'not_queued';
         await this.db.tx.$executeRaw`RELEASE SAVEPOINT pmis_report_company_mail`;
-        await this.db.tx.$executeRaw(Prisma.sql`SELECT report_company_delivery_mark(${id}::uuid, ${c.id}::uuid, ${mailId ? 'queued' : 'skipped'}::text, ${mailId}::text, ${mailId ? null : 'The mail was not queued.'}::text)`);
+        const ok = st === 'queued';
+        await this.db.tx.$executeRaw(Prisma.sql`SELECT report_company_delivery_mark(${id}::uuid, ${c.id}::uuid, ${ok ? 'queued' : 'skipped'}::text, ${mailId}::text, ${ok ? null : st === 'suppressed' ? 'Held back by the Mail policy.' : 'The mail was not queued.'}::text)`);
       } catch (e) {
         await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT pmis_report_company_mail`;
         await this.db.tx.$executeRaw(Prisma.sql`SELECT report_company_delivery_mark(${id}::uuid, ${c.id}::uuid, 'failed'::text, NULL::text, ${(e instanceof Error ? e.message : 'failed').slice(0, 200)}::text)`);
       }
     }
-    return { id, as_of: run.as_of, contacts: contacts.length };
+    return { id, as_of: p.run.as_of, contacts: contacts.length };
   }
 
   /** The delivery log: the caller's own sends (all of them for a System Admin with Settings view). */
@@ -263,26 +347,7 @@ export class ReportsService {
   }
 
   async run(auth: AuthContext, key: string, raw: unknown): Promise<ReportRun> {
-    const p = parse(runBody, raw ?? {});
-    let base = await this.runBase(auth, key, raw);
-    if (p.join) base = await this.joinRun(auth, key, base, p);
-    return applyCanvas(applyLayout(base, p.calc, p.colours), p.canvas);
-  }
-
-  /** Join (R3 add-on): the right source is read like any report, under the caller's own access, with the same region and period; then rows are matched in memory. */
-  private async joinRun(auth: AuthContext, key: string, left: ReportRun, p: z.infer<typeof runBody>): Promise<ReportRun> {
-    const j = p.join!;
-    const ld = await this.defOf(key);
-    const rd = await this.defOf(j.source);
-    if (!ld || !rd || ld.source || rd.source || j.source === key) throw problems.validation([{ path: '/join/source', code: 'invalid', message: 'Pick another source that is a register (not the ranking).' }]);
-    const right = await this.runBase(auth, j.source, { ...(p.region_id !== undefined ? { region_id: p.region_id } : {}), ...(p.from ? { from: p.from } : {}), ...(p.to ? { to: p.to } : {}) });
-    const out = joinRuns(left, right, j, (await this.configJson()).config.row_limit);
-    if (!out) throw problems.validation([{ path: '/join', code: 'invalid', message: 'A key column is not in its source.' }]);
-    return out;
-  }
-
-  private async runBase(auth: AuthContext, key: string, raw: unknown): Promise<ReportRun> {
-    const def = await this.defOf(key);
+    const def = reportByKey(key);
     const cfg = (await this.configJson()).config;
     if (!def || cfg.hidden.includes(key)) throw problems.notFound();
     const p = parse(runBody, raw ?? {});
@@ -292,7 +357,7 @@ export class ReportsService {
     const rows: Item[] = [];
     let truncated = false;
     let cursor: string | null = null;
-    const q: Record<string, unknown> = { limit: PAGE };
+    const q: Record<string, unknown> = { limit: String(PAGE) };
     if (p.region_id !== undefined) q.region_id = String(p.region_id);
     for (;;) {
       const page: { items: unknown[]; page: { next_cursor: string | null } } = await this.registers.listRecords(auth, def.register, { ...q, ...(cursor ? { cursor } : {}) });
@@ -323,7 +388,7 @@ export class ReportsService {
     }
     const list = [...groups.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
     return {
-      key: def.key, title_en: def.title_en, title_ar: def.title_ar, as_of: new Date().toISOString(), freshness: 'live', register: def.register,
+      key: def.key, title_en: def.title_en, title_ar: def.title_ar, as_of: new Date().toISOString(), freshness: 'live',
       params: { region_id: p.region_id ?? null, from: p.from ?? null, to: p.to ?? null, company_id: p.company_id ?? null, group_by: by },
       brand: { logo: cfg.logo, header_en: cfg.header_en, header_ar: cfg.header_ar },
       columns, rows, truncated, groups: list, totals,
@@ -394,27 +459,6 @@ export class ReportsService {
     out.record_type = it.record_type ?? null;
     out.id = it.id ?? it.entity_id ?? null;
     return out;
-  }
-
-  /** The source definitions (R2): every enabled, active register with a view module, as a report keyed src_<register>. Grants are applied by the caller (library) or by the list service (run). */
-  private async sourceDefs(only?: string): Promise<(ReportDef & { module: string })[]> {
-    const rows = await this.db.tx.$queryRaw<{ register_key: string; name_en: string; name_ar: string | null; module_key: string }[]>(Prisma.sql`
-      SELECT register_key, name_en, name_ar, module_key FROM register_definitions
-      WHERE is_active AND enabled AND kind = 'register' ${only ? Prisma.sql`AND register_key = ${only}` : Prisma.empty} ORDER BY sort_order, register_key`);
-    return rows.map((r) => ({ key: `${SOURCE_PREFIX}${r.register_key}`, register: r.register_key, module: r.module_key, group: 'sources' as const, title_en: r.name_en, title_ar: r.name_ar ?? r.name_en, group_by: 'state' as const, default_view: 'table' as const }));
-  }
-
-  /** A ready report of the catalogue, or a data source report (src_<register>) when that register is enabled; undefined otherwise. */
-  async defOf(key: string): Promise<ReportDef | undefined> {
-    const ready = reportByKey(key);
-    if (ready) return ready;
-    const reg = sourceRegisterOf(key);
-    if (!reg) return undefined;
-    const d = (await this.sourceDefs(reg))[0];
-    if (!d) return undefined;
-    const { module: _m, ...def } = d;
-    void _m;
-    return def;
   }
 
   private async moduleOf(keys: string[]): Promise<Map<string, string>> {

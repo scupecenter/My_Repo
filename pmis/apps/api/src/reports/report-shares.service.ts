@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '../generated/prisma/client';
+import { Prisma } from '@prisma/client';
 import { createHash, randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
@@ -12,7 +12,7 @@ import { escapeHtml } from '../pdf/pdf.service';
 import { reportHtml } from './report-html';
 import { ReportsService, type ReportRun } from './reports.service';
 
-/** R2-12 (migration 1022): the switch and its default life of a link. */
+/** R2-12 (migration 8408): the switch and its default life of a link. */
 export interface PublicShareSwitch { enabled: boolean; days: number; updated_at: string | null; updated_by: string | null; version: number; can_edit: boolean }
 const switchBody = z.object({ reason: z.string().trim().min(3).max(1000), enabled: z.boolean(), days: z.number().int().min(1).max(14) }).strict();
 const hashOf = (token: string): string => createHash('sha256').update(token).digest('hex');
