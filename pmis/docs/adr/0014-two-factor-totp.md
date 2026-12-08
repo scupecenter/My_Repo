@@ -1,6 +1,6 @@
 # ADR 0014: Two-factor authentication (TOTP) for local accounts
 
-- Status: Accepted, 2026-11-02. Owner decision of 2026-11-02 (CLAUDE.md, CHANGELOG 59). Closes "TOTP is later" of ADR 0012.
+- Status: Accepted, 2026-11-02. Owner decision of 2026-11-02 (owner-answers-2026-11-04.md, CHANGELOG 59). Closes "TOTP is later" of ADR 0012.
 - Amended 2026-11-02 (same day): one-time enrolment code, see "Amendment 1" below. Migration `0034_totp_enrol_code` (`db/sql/033_totp_enrol_code.sql`), contract 0.6.0.
 - Amended 2026-11-02 (later): self-service on, conditional self-service off, "enforced by admin". See "Amendment 2" below. Migration `0044_self_service_profile` (`db/sql/043_self_service_profile.sql`), contract 0.9.2. It replaces the last two sentences of item 2.
 - Related: ADR 0012 (local sign-in), ADR 0002 (authentication, step-up), ADR 0003 (`idm_*` paths), migration `0033_totp_two_factor` (`db/sql/032_totp_two_factor.sql`), contract 0.5.0.

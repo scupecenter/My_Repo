@@ -493,7 +493,7 @@ BEGIN
   FOR u IN SELECT DISTINCT gm.user_id FROM public.group_members gm JOIN public.groups g ON g.id = gm.group_id AND g.is_system_admins AND g.is_active
            JOIN public.users x ON x.id = gm.user_id AND x.status = 'active' LOOP
     INSERT INTO public.notifications (user_id, channel, kind, title, body, link, module_key)
-    VALUES (u, 'in_app', 'security_alert', ttl, p_rule, '/admin/security-alerts?id=' || aid::text, 'admin.security_log');
+    VALUES (u, 'in_app', 'security_alert', ttl, p_rule, '/admin/logs/alerts?id=' || aid::text, 'admin.security_log');
   END LOOP;
   minsev := public.log_setting('security_alerts', '{}'::jsonb) ->> 'email_min_severity';
   IF public.log_severity_rank(minsev) IS NULL THEN minsev := 'low'; END IF;
@@ -502,7 +502,7 @@ BEGIN
       PERFORM public.mail_to_system_admins('security_alert', left('[PMIS] ' || upper(p_severity) || ' security alert: ' || ttl, 200),
         'A security alert was raised in GSDN Workspace.' || E'\n' || 'تنبيه أمني في نظام GSDN Workspace.' || E'\n\n'
         || 'Severity: ' || p_severity || E'\n' || 'Rule: ' || p_rule || E'\n' || 'Alert: ' || ttl || E'\n' || 'Raised at: ' || public.log_ts_text(t_at) || ' (UTC)' || E'\n\n'
-        || 'Open the alert: {{app_url}}/admin/security-alerts?id=' || aid::text || E'\n\n'
+        || 'Open the alert: {{app_url}}/admin/logs/alerts?id=' || aid::text || E'\n\n'
         || 'This mail holds no log details. Sign in to GSDN Workspace to see them and to acknowledge the alert.',
         'security_alert:' || aid::text,
         jsonb_build_object('alert_id', aid, 'rule', p_rule, 'severity', p_severity, 'mandatory', p_rule IN ('retention_reduced', 'audit_integrity_failure', 'break_glass_used')));
