@@ -1,6 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { JobsService } from '../src/jobs/jobs.service';
 import { startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
 import { Actor, actor } from './wf-helpers';
@@ -11,6 +12,8 @@ let db: PgClient;
 let a: Actor;
 let b: Actor;
 let saved: { had: boolean; value: unknown };
+/** The daily run goes through the job path (signed job context); a bare session is refused by the door of my_alert_rules_run. */
+const runMine = async (): Promise<number> => (app.get(JobsService) as unknown as { myAlertRules(): Promise<number> }).myAlertRules();
 
 beforeAll(async () => {
   app = await startApp();
@@ -52,13 +55,13 @@ describe('personal alert rules', () => {
       `INSERT INTO register_records (entity_id, register_key, is_global, state, data, created_by, created_at, updated_at) VALUES (gen_random_uuid(), $1, true, 'entry', '{"code":"X"}'::jsonb, $2, now() - interval '5 days', now() - interval '5 days') RETURNING id`, [def, by])).rows[0].id as string;
     await mk(a.user.id);
     await mk(b.user.id);
-    const n1 = (await db.query('SELECT my_alert_rules_run() AS n')).rows[0].n as number;
+    const n1 = await runMine();
     expect(n1).toBeGreaterThanOrEqual(1);
     const mine = (await db.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND kind = 'alert_rule' AND title = 'A record of yours has been idle'`, [a.user.id])).rows[0].n as number;
     expect(mine).toBe(1);
     const theirs = (await db.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND title = 'A record of yours has been idle'`, [b.user.id])).rows[0].n as number;
     expect(theirs).toBe(0);
-    await db.query('SELECT my_alert_rules_run()');
+    await runMine();
     expect((await db.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND title = 'A record of yours has been idle'`, [a.user.id])).rows[0].n).toBe(1);
   });
 
@@ -66,5 +69,9 @@ describe('personal alert rules', () => {
     await db.query(`INSERT INTO settings (key, value, description, updated_at) VALUES ('notifications.personal', '{"allow_personal": false}'::jsonb, 'test', now()) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`);
     expect((await a.api.call('post', '/me/alert-rules', { states: ['entry'], days: 3 })).status).toBe(403);
     expect((await a.api.call('get', '/me/alert-rules')).body.allowed).toBe(false);
+  });
+
+  it('refuses my_alert_rules_run for a bare session (door rule: a signed-in person or the signed job)', async () => {
+    await expect(db.query('SELECT my_alert_rules_run()')).rejects.toThrow(/sign in or job context required/);
   });
 });

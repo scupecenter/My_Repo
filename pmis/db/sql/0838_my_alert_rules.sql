@@ -111,6 +111,10 @@ CREATE OR REPLACE FUNCTION my_alert_rules_run(p_day date DEFAULT NULL) RETURNS i
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE d date := coalesce(p_day, public.cal_today()); r record; c record; n integer := 0; k integer;
 BEGIN
+  -- door rule (tighten only): a signed-in person, or the signed daily job (via = job with a job_name); a bare session is refused.
+  IF public.app_actor() IS NULL AND (public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'my_alert_rules_run: sign in or job context required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   IF coalesce((public.notif_personal_cfg() ->> 'allow_personal')::boolean, true) IS NOT TRUE THEN RETURN 0; END IF;
   FOR r IN SELECT x.*, ux.locale FROM public.user_alert_rules x
              JOIN public.users ux ON ux.id = x.user_id AND ux.status = 'active' AND ux.deleted_at IS NULL AND NOT ux.is_break_glass
