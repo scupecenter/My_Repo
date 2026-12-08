@@ -38,12 +38,4 @@ VALUES ('field_warehouse_outbox_applied', 'workflow', NULL,
         jsonb_build_object('ui_features', 'key warehouse_outbox added to section field_pwa', 'warehouse_outbox', false),
         'Field mode: warehouse notes through the offline queue, off by default (migration 9381, contract 0.15.9381).');
 
-DO $$
-DECLARE f text;
-BEGIN
-  FOREACH f IN ARRAY ARRAY['ui_features_seed()', 'ui_features_validate(jsonb)'] LOOP
-    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
-    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
-    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
-  END LOOP;
-END $$;
+-- No ownership change: CREATE OR REPLACE keeps the current owner and grants of both functions.
