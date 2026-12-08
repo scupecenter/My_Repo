@@ -69,7 +69,7 @@ describe('personal calendar feed', () => {
     const good = (await a.api.call('post', '/me/calendar-feed', {})).body.path as string;
     const noisy = new Api(app);
     const limiter = app.get(RateLimiter);
-    limiter.reset();
+    await limiter.reset();
     try {
       const wrong = `/me/calendar-feed/${'A'.repeat(43)}.ics`;
       for (let i = 0; i < 20; i++) expect((await noisy.raw('get', wrong)).status).toBe(404);
@@ -79,7 +79,7 @@ describe('personal calendar feed', () => {
       expect((await new Api(app).raw('get', good)).status).toBe(200);   // another address is not affected
       expect((await noisy.raw('get', good)).status).toBe(429);         // the same address waits, even for a right link, while the wait runs
     } finally {
-      limiter.reset();
+      await limiter.reset();
     }
     expect((await noisy.raw('get', good)).status).toBe(200);
     expect((await a.api.call('delete', '/me/calendar-feed')).status).toBe(200);

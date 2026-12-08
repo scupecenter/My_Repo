@@ -1,0 +1,31 @@
+# PR 2802: chore(ci): widen the neutral-name guard to code and db mirrors (C-04)
+
+Status: built in this draft PR (branch `chore/c04-neutral-code-guard`). CI is the gate; the writer of this note ran nothing locally.
+Type: Docs, CI or tooling only.
+
+## What it does
+- fix: neutral-docs guard on the C-04 doc (no place name in the live doc); merge main
+- chore(ci): widen the neutral-name guard to code and db mirrors (C-04)
+
+## Where it changes
+Web screens and components:
+- none
+
+API code:
+- none
+
+Migrations:
+- none
+
+## Contract and settings
+Routes added to the contract: none.
+Setting or catalogue keys seen in the diff: none.
+
+## Language
+New EN keys: 0. New AR keys: 0.
+
+## Tests
+- none
+
+## Not covered
+Owner decisions and defaults are those in the code and the PR description. Nothing here replaces CI.
