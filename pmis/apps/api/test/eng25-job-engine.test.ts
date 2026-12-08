@@ -19,6 +19,18 @@ afterAll(async () => {
   await db.end();
 });
 
+/** Door rule: the reader proves a signed job inside the database, so this test signs one (beginAs) in a transaction that is rolled back. */
+const asJob = async <T>(run: () => Promise<T>): Promise<T> => {
+  await db.query('BEGIN');
+  try {
+    await beginAs(db, null, { jobName: 'door_test' });
+    return await run();
+  } finally {
+    await db.query('ROLLBACK');
+  }
+};
+
+
 const refuse = async (text: string, params?: unknown[]): Promise<void> => {
   await db.query('SAVEPOINT refuse');
   await expect(db.query(text, params)).rejects.toThrow();
@@ -27,7 +39,7 @@ const refuse = async (text: string, params?: unknown[]): Promise<void> => {
 
 describe('job engine (3060)', () => {
   it('is OFF by default and every timer is listed in the registry, default ON', async () => {
-    expect((await db.query(`SELECT job_engine_on() AS on`)).rows[0].on).toBe(false);
+    expect((await asJob(() => db.query(`SELECT job_engine_on() AS on`))).rows[0].on).toBe(false);
     const codes = (await db.query(`SELECT code FROM job_registry WHERE is_active`)).rows.map((x) => x.code as string);
     expect(codes).toEqual(expect.arrayContaining([
       'export_schedules', 'mail_queue', 'import_resume', 'ops_limits', 'integrity_chain', 'security_alerts', 'historical_waiver_expire', 'daily_plan', 'backup_check',
