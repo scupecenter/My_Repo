@@ -235,10 +235,8 @@ export async function verifyIdToken(idToken: string, discovery: OidcDiscovery, c
   if (typeof payload.nbf === 'number' && payload.nbf > nowS + 60) throw new Error('oidc id_token: nbf');
   if (typeof payload.nonce !== 'string' || !safeEq(payload.nonce, nonce)) throw new Error('oidc id_token: nonce');
 
-  // Accounts are linked by a verified email only. A provider that states email_verified=false is refused. One that sends no claim at all is
-  // accepted only for a tenant-specific Microsoft Entra issuer (its emails are the organization's own directory); anything else must say true.
-  const entraTenant = /^https:\/\/login\.microsoftonline\.com\/(?!common\/|organizations\/|consumers\/)[0-9a-f-]{36}\/v2\.0\/?$/i.test(discovery.issuer);
-  if (payload.email_verified === false || (payload.email_verified !== true && !(entraTenant && payload.email_verified === undefined))) throw new Error('oidc id_token: email not verified');
+  // Accounts are linked by a verified email only: the token must say email_verified=true. A missing claim is refused for every issuer (Microsoft Entra included).
+  if (payload.email_verified !== true) throw new Error('oidc id_token: email not verified');
   const amr = Array.isArray(payload.amr) ? payload.amr.filter((x): x is string => typeof x === 'string') : [];
   const mfa = amr.some((x) => ['mfa', 'otp', 'hwk', 'fido'].includes(x.toLowerCase()));
   // preferred_username is not an email claim: it is used only when email_verified is explicitly true for this token.

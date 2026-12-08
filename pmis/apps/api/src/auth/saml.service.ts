@@ -10,6 +10,8 @@ import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { AuthService, SessionBody } from './auth.service';
+import type { AuthContext } from './auth.types';
+import { StepUpService } from './step-up.service';
 import { LogHmacService } from './log-hmac.service';
 import { RateLimiter } from './rate-limiter';
 import { SamlError, buildSpMetadata, escapeXmlAttr, responseIssuer, verifySamlResponse } from './saml-xml';
@@ -84,7 +86,14 @@ export class SamlService {
     private readonly hmac: LogHmacService,
     private readonly syslog: SyslogService,
     private readonly securityLog: SecurityLogService,
+    private readonly stepUp: StepUpService,
   ) {}
+
+  /** Public routes answer 429 past 60 calls a minute per address (the ACS has its own, tighter, limit). */
+  async publicLimit(kind: string, ip: string | null): Promise<void> {
+    const wait = await this.limiter.hit(`saml:pub:${kind}:${ip ?? 'unknown'}`, 60, 60_000);
+    if (wait) throw problems.rateLimited(wait);
+  }
 
   private invalid(): ProblemException {
     return problems.invalidCredentials();
@@ -103,8 +112,9 @@ export class SamlService {
   }
 
   /** PUT /settings/integrations/saml/sp: the service-provider row (admin.settings edit). */
-  async setSp(ifMatch: string | undefined, raw: unknown) {
+  async setSp(auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
     await this.access.requireAdmin('admin.settings', 'edit');
+    await this.stepUp.require(auth);
     const version = parseIfMatch(ifMatch);
     const b = parse(spPutSchema, raw);
     const r = await this.db.tx.$queryRaw<{ j: SpJson }[]>(Prisma.sql`
@@ -113,8 +123,9 @@ export class SamlService {
   }
 
   /** PUT /settings/integrations/saml/idps/:id — an absent id creates the provider (admin.settings edit). */
-  async saveIdp(id: string | undefined, ifMatch: string | undefined, raw: unknown) {
+  async saveIdp(auth: AuthContext, id: string | undefined, ifMatch: string | undefined, raw: unknown) {
     await this.access.requireAdmin('admin.settings', 'edit');
+    await this.stepUp.require(auth);
     const version = parseIfMatch(ifMatch);
     const b = parse(idpPutSchema, raw);
     if (id !== undefined && !/^[0-9a-f-]{36}$/i.test(id)) throw problems.notFound();
@@ -127,8 +138,9 @@ export class SamlService {
   }
 
   /** PUT /settings/integrations/saml/users/:user_id/link: the admin's explicit "this existing account may link to an identity provider at its next SAML sign-in" (or take it back). An account is never linked by email alone. */
-  async allowLink(userId: string, raw: unknown) {
+  async allowLink(auth: AuthContext, userId: string, raw: unknown) {
     await this.access.requireAdmin('admin.settings', 'edit');
+    await this.stepUp.require(auth);
     const b = parse(allowLinkSchema, raw);
     if (!/^[0-9a-f-]{36}$/i.test(userId)) throw problems.notFound();
     const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
@@ -137,8 +149,9 @@ export class SamlService {
   }
 
   /** DELETE /settings/integrations/saml/idps/:id (admin.settings edit; refused while accounts link to it). */
-  async deleteIdp(id: string, raw: unknown) {
+  async deleteIdp(auth: AuthContext, id: string, raw: unknown) {
     await this.access.requireAdmin('admin.settings', 'edit');
+    await this.stepUp.require(auth);
     const b = parse(deleteSchema, raw);
     if (!/^[0-9a-f-]{36}$/i.test(id)) throw problems.notFound();
     const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`

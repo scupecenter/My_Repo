@@ -89,8 +89,8 @@ function decodeEntities(s: string, what: string): string {
 }
 
 function checkNoEntity(s: string, what: string): void {
-  if (/&(#x[0-9a-fA-F]+|#\d+|amp|lt|gt|quot|apos);/.test(s)) return;
-  if (s.includes('&')) fail('invalid_xml', `Unknown entity in ${what}.`);
+  // Every '&' must start one of the five named or a numeric entity; one valid entity does not excuse the rest.
+  if (/&(?!(?:#x[0-9a-fA-F]+|#\d+|amp|lt|gt|quot|apos);)/.test(s)) fail('invalid_xml', `Unknown entity in ${what}.`);
 }
 
 const NAME_RE = /^[A-Za-z_][A-Za-z0-9_.:-]*$/;

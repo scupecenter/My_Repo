@@ -1,6 +1,7 @@
 import { Body, Controller, Delete, Get, Header, HttpCode, Param, Post, Put, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
-import { Public } from './decorators';
+import type { AuthContext } from './auth.types';
+import { Auth, Public } from './decorators';
 import { SamlService } from './saml.service';
 
 /**
@@ -22,33 +23,34 @@ export class SamlController {
 
   /** The service-provider row (entity id, ACS URL, enabled). */
   @Put('settings/integrations/saml/sp')
-  setSp(@Req() req: Request, @Body() body: unknown) {
-    return this.saml.setSp(req.header('if-match'), body);
+  setSp(@Auth() auth: AuthContext, @Req() req: Request, @Body() body: unknown) {
+    return this.saml.setSp(auth, req.header('if-match'), body);
   }
 
   /** Creates an IdP (no id) or saves one (with id). */
   @Put('settings/integrations/saml/idps/:id')
-  saveIdp(@Param('id') id: string, @Req() req: Request, @Body() body: unknown) {
-    return this.saml.saveIdp(id === 'new' ? undefined : id, req.header('if-match'), body);
+  saveIdp(@Auth() auth: AuthContext, @Param('id') id: string, @Req() req: Request, @Body() body: unknown) {
+    return this.saml.saveIdp(auth, id === 'new' ? undefined : id, req.header('if-match'), body);
   }
 
   /** An admin allows (or takes back) the first SAML link of one existing account. */
   @Put('settings/integrations/saml/users/:id/link')
-  allowLink(@Param('id') id: string, @Body() body: unknown) {
-    return this.saml.allowLink(id, body);
+  allowLink(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.saml.allowLink(auth, id, body);
   }
 
   /** Deletes an IdP (refused while accounts link to it). */
   @Delete('settings/integrations/saml/idps/:id')
-  deleteIdp(@Param('id') id: string, @Body() body: unknown) {
-    return this.saml.deleteIdp(id, body);
+  deleteIdp(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.saml.deleteIdp(auth, id, body);
   }
 
   /** The enabled IdPs for the sign-in page (public; labels only). */
   @Public()
   @Get('auth/saml/providers')
   @Header('Cache-Control', 'no-store')
-  providers() {
+  async providers(@Req() req: Request) {
+    await this.saml.publicLimit('providers', req.ip ?? null);
     return this.saml.publicProviders();
   }
 
@@ -57,14 +59,16 @@ export class SamlController {
   @Get('auth/saml/metadata')
   @Header('Cache-Control', 'no-store')
   @Header('Content-Type', 'application/xml; charset=utf-8')
-  async metadata(@Res() res: Response): Promise<void> {
+  async metadata(@Req() req: Request, @Res() res: Response): Promise<void> {
+    await this.saml.publicLimit('metadata', req.ip ?? null);
     res.send(await this.saml.metadata());
   }
 
   /** Starts a SAML sign-in at one IdP (public; 302 to the IdP with the AuthnRequest). */
   @Public()
   @Get('auth/saml/login/:id')
-  async login(@Param('id') id: string, @Res() res: Response): Promise<void> {
+  async login(@Param('id') id: string, @Req() req: Request, @Res() res: Response): Promise<void> {
+    await this.saml.publicLimit('login', req.ip ?? null);
     const r = await this.saml.loginUrl(id);
     // Bind the AuthnRequest to this browser. SameSite=None; Secure because the ACS answer is a cross-site POST
     // from the IdP (a Lax cookie would not be sent); the ACS URL is https-only, so Secure always applies.
