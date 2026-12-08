@@ -193,7 +193,18 @@ export class AuthService {
     // so probing accounts that do not exist costs the same wait as wrong passwords on accounts that do.
     const acctKey = `login:user-ip:${row ? row.user_id : `unknown:${masked}`}:${ip ?? 'unknown'}`;
     const acctWait = await this.limiter.progressiveWait(acctKey, loginLimits().perIdentifier, loginLimits().windowMs, loginLimits().baseSeconds, loginLimits().maxSeconds);
-    const eligible = !!row && !locked && !acctWait && statusOk;
+    // A distributed attack rotates addresses, so every (account, address) pair stays calm while the account takes thousands of
+    // guesses. A second progressive key per account across ALL addresses (Settings > Security > Limits: login.account_attempts free
+    // failures per login.account_window_seconds) slows that down. Same wait as the other throttles, capped at the longest sign-in
+    // wait: the owner is delayed, never locked out, and the answer is the same 401 as any other failure.
+    const globalKey = `login:acct:${row ? row.user_id : `unknown:${masked}`}`;
+    const globalWindowMs = limit('login.account_window_seconds') * 1000;
+    const globalWait = await this.limiter.progressiveWait(globalKey, limit('login.account_attempts'), globalWindowMs, loginLimits().baseSeconds, loginLimits().maxSeconds);
+    if (globalWait && row && (await this.limiter.hit(`login:acct-alert:${row.user_id}`, 1, globalWindowMs)) === 0) {
+      // once per window per account
+      await this.securityLog.write({ event: 'sign_in_rate_limited', outcome: 'failure', userId: row.user_id, identifier, ctx, detail: { by: 'account_all_addresses', window_seconds: limit('login.account_window_seconds') } });
+    }
+    const eligible = !!row && !locked && !acctWait && !globalWait && statusOk;
 
     let ok = false;
     if (eligible && row) ok = await this.passwords.verify(row.password_hash, password);
@@ -202,13 +213,15 @@ export class AuthService {
     if (!row) {
       await failed();
       await this.limiter.progressiveFail(acctKey, loginLimits().windowMs);
+      await this.limiter.progressiveFail(globalKey, globalWindowMs);
       await this.syslog.write('warn', 'local_sign_in_failed', { identifier_hmac: masked, reason: 'no_match', ip }, undefined, requestId);
       await this.securityLog.write({ event: 'sign_in_failed', outcome: 'failure', identifier, ctx, detail: { reason: 'no_match' } });
       throw problems.invalidCredentials();
     }
     if (!eligible) {
       await failed();
-      const reason = locked ? 'locked' : acctWait ? 'account_ip_throttled' : 'status';
+      await this.limiter.progressiveFail(globalKey, globalWindowMs);
+      const reason = locked ? 'locked' : globalWait ? 'account_throttled_all_addresses' : acctWait ? 'account_ip_throttled' : 'status';
       await this.syslog.write('warn', 'local_sign_in_failed', { identifier_hmac: masked, reason, ip }, row.user_id, requestId);
       await this.securityLog.write({ event: 'sign_in_failed', outcome: 'failure', userId: row.user_id, identifier, ctx, detail: { reason } });
       throw problems.invalidCredentials();
@@ -284,6 +297,7 @@ export class AuthService {
     if (!created) {
       await failed();
       await this.limiter.progressiveFail(acctKey, loginLimits().windowMs);
+      await this.limiter.progressiveFail(globalKey, globalWindowMs);
       await this.securityLog.write({ event: 'sign_in_failed', outcome: 'failure', userId: row.user_id, identifier, ctx, detail: { reason: 'bad_password' } });
       throw problems.invalidCredentials();
     }

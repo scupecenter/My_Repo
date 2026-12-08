@@ -121,6 +121,29 @@ describe('POST /auth/local/login', () => {
     }
   });
 
+  it('a distributed attack is capped per account across all addresses: the same 401, one security-log alert per window, never a lock (#3594 batch 3)', async () => {
+    const u = await makeUser(db, { assigned: true });
+    const limiter = app.get(RateLimiter);
+    // 20 failures (the default cap) spread over other addresses are counted on the account key alone.
+    for (let i = 0; i < 20; i++) await limiter.progressiveFail(`login:acct:${u.id}`, 3_600_000);
+    const api = new Api(app);
+    const res = await api.login(u.email, u.password); // even the right password waits, with the usual failure answer
+    expect(res.status).toBe(401);
+    expect(res.body.code).toBe('invalid_credentials');
+    await api.login(u.email, u.password);
+    const alerts = await db.query(`SELECT 1 FROM security_log WHERE user_id = $1 AND event = 'sign_in_rate_limited'`, [u.id]);
+    expect(alerts.rowCount).toBe(1); // once per window, not per attempt
+    const row = await db.query('SELECT locked_until FROM local_credentials WHERE user_id = $1', [u.id]);
+    expect(row.rows[0].locked_until).toBeNull();
+    // the wait is capped (60 s by default): 90 minutes later (past the window) the owner signs in.
+    limiter.setClock({ now: () => Date.now() + 5400_000 });
+    try {
+      expect((await new Api(app).login(u.email, u.password)).status).toBe(200);
+    } finally {
+      limiter.setClock({ now: () => Date.now() });
+    }
+  });
+
   it('a success resets the failure counter', async () => {
     const u = await makeUser(db, { assigned: true });
     const api = new Api(app);
