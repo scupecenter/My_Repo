@@ -105,6 +105,18 @@ describe('Create with the current site (UX-1)', () => {
     expect(screen.getByTestId('palette-sites-type').textContent).toBe('Page');
   });
 
+  it('DS-7: a typed word finds the Settings tabs and sections (the SL-1 index) with the Settings badge', async () => {
+    const { signIn } = await import('@/test/utils');
+    await signIn('pm');
+    renderPalette();
+    await userEvent.type(screen.getByTestId('palette-input'), 'weights');
+    expect(await screen.findByTestId('palette-section-settings')).toBeInTheDocument();
+    const hit = screen.getByTestId('palette-settings-sla-weights');
+    expect(hit.textContent).toContain('Weights');
+    expect(screen.getByTestId('palette-settings-sla-weights-type').textContent).toBe('Settings');
+    expect(hit.querySelector('svg')).not.toBeNull();
+  });
+
   it('UX-1: no claim command off a record page', async () => {
     renderPalette();
     expect(screen.queryByTestId('palette-claim')).toBeNull();

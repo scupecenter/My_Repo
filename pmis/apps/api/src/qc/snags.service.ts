@@ -86,7 +86,7 @@ const severitiesBody = z
   })
   .strict();
 const settingsBody = z
-  .object({ reason: z.string().trim().min(3).max(2000), new_version_inherit: z.boolean().optional(), exif_tolerance_hours: z.number().int().min(0).max(168).optional(), geofence_radius_m: z.number().int().min(50).max(5000).optional() })
+  .object({ reason: z.string().trim().min(3).max(2000), new_version_inherit: z.boolean().optional(), exif_tolerance_hours: z.number().int().min(0).max(168).optional(), geofence_radius_m: z.number().int().min(50).max(5000).optional(), require_in_app_camera: z.boolean().optional() })
   .strict()
   .refine((v) => Object.keys(v).length >= 2, 'send at least one setting besides the reason');
 
@@ -272,6 +272,7 @@ export class SnagsService {
       new_version_inherit: j.new_version_inherit,
       exif_tolerance_hours: j.exif_tolerance_hours,
       geofence_radius_m: j.geofence_radius_m,
+      require_in_app_camera: j.require_in_app_camera,
       exif_time_zone: 'Africa/Tripoli',
       // Q195: what the virus scan covers (read only: MALWARE_SCAN and SCAN_FAILURE are set on the server by the installer)
       scan: {
@@ -502,6 +503,10 @@ export class SnagsService {
     const reject = (reason: string, msg: string, extra: Record<string, unknown> = {}): never => {
       throw new ProblemException(422, 'file_rejected', { detail: msg, extra: { reason, ...extra }, errors: [{ path: '/file', code: reason, message: msg }] });
     };
+    // MB-04: with the switch qc.require_in_app_camera on (Settings > Documents > Media), a photo not marked as taken with the in-app camera is refused (default off)
+    if (!(body?.in_app_camera === 'true' || body?.in_app_camera === true) && (await this.db.tx.$queryRaw<{ r: boolean }[]>`SELECT qc_require_in_app_camera() AS r`)[0]?.r === true) {
+      reject('in_app_camera_required', 'A photo of this fix must be taken with the in-app camera (Settings > Documents > Media).');
+    }
     if (file.buffer.length > rules.max_size_mb * 1024 * 1024) {
       throw new ProblemException(413, 'file_too_large', { detail: `A photo may be ${rules.max_size_mb} MB at most.`, extra: { max_size_mb: rules.max_size_mb } });
     }
