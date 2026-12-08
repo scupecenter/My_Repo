@@ -65,10 +65,15 @@ CREATE TRIGGER a_wf_backstop BEFORE INSERT OR UPDATE OR DELETE ON public.annotat
 
 -- The region of a stored media item: its document slot, or its snag. Null when the item does not exist.
 CREATE OR REPLACE FUNCTION public.media_annotation_region(p_kind text, p_id uuid) RETURNS integer
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT CASE WHEN p_kind = 'document_file' THEN (SELECT s.region_id FROM public.document_files f JOIN public.document_slots s ON s.id = f.slot_id WHERE f.id = p_id)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN
+    RAISE EXCEPTION 'media_annotation_region: a signed-in actor is required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN (SELECT CASE WHEN p_kind = 'document_file' THEN (SELECT s.region_id FROM public.document_files f JOIN public.document_slots s ON s.id = f.slot_id WHERE f.id = p_id)
               WHEN p_kind = 'snag_photo' THEN (SELECT sg.region_id FROM public.snag_photos p JOIN public.snags sg ON sg.id = p.snag_id WHERE p.id = p_id)
-         END
+         END);
+END
 $$;
 
 CREATE OR REPLACE FUNCTION public.media_annotation_json(a media_annotations) RETURNS jsonb
