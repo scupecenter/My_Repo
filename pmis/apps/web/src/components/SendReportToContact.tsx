@@ -35,7 +35,7 @@ export function SendReportToContact({ partyId, report }: { partyId: string; repo
   return (
     <>
       <Tip text={t('reportContacts.send')}>
-        <button className="btn" aria-label={t('reportContacts.send')} data-testid="report-contact-open" onClick={() => { setFormat(o.text_enabled ? 'text' : pdfOk ? 'pdf' : 'upload'); setPicked(o.contacts.filter((c) => c.is_primary).map((c) => c.id)); setOpen(true); }}><Send size={16} /></button>
+        <button className="btn" aria-label={t('reportContacts.send')} data-testid="report-contact-open" onClick={() => { setFormat(o.text_enabled ? 'text' : pdfOk ? 'pdf' : 'upload'); setPicked(o.contacts.filter((c) => c.is_primary).flatMap((c) => (c.id ? [c.id] : []))); setOpen(true); }}><Send size={16} /></button>
       </Tip>
       {open && step === 'pick' && (
         <FormDialog open onClose={reset} testid="report-contact-dialog" title={t('reportContacts.send')} withReason={false} disabled={picked.length === 0 || (!o.text_enabled && !pdfOk && !upOk) || (fmt === 'upload' && !upload)} busy={preview.isPending} error={err} submitLabel={t('reportContacts.preview')}
@@ -55,7 +55,7 @@ export function SendReportToContact({ partyId, report }: { partyId: string; repo
           {!o.text_enabled && !pdfOk && !upOk && <p role="alert" className="text-sm text-lateInk" data-testid="report-contact-no-form">{t('reportContacts.no_form')}</p>}
           <ul className="grid gap-1" data-testid="report-contact-list">
             {o.contacts.map((c) => (
-              <li key={c.id}><label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid={`report-contact-${c.id}`} checked={picked.includes(c.id)} onChange={(e) => setPicked(e.target.checked ? [...picked, c.id] : picked.filter((x) => x !== c.id))} />
+              <li key={c.id ?? c.email}><label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid={`report-contact-${c.id}`} checked={!!c.id && picked.includes(c.id)} onChange={(e) => { const id = c.id; if (id) setPicked(e.target.checked ? [...picked, id] : picked.filter((x) => x !== id)); }} />
                 <span>{c.name}{c.role ? ` (${c.role})` : ''}</span><span className="mono text-xs text-mute" dir="ltr">{c.email}</span></label></li>
             ))}
           </ul>

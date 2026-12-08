@@ -9,10 +9,13 @@ DO $$
 DECLARE def text; n2 text := '''mail_outbox'', ';
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''mail_attachments''' IN def) = 0 THEN
+  IF to_regclass('public.mail_attachments') IS NOT NULL AND position('''mail_attachments''' IN def) = 0 THEN
     IF position(n2 IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the log list was not found'; END IF;
     EXECUTE replace(def, n2, n2 || '''mail_attachments'', ');
   END IF;
 END $$;
 
-GRANT SELECT, UPDATE ON public.mail_attachments TO pmis_reset_owner;
+-- The table comes from 1114 (report contacts, #3265). While that migration is not in the replay the grant is skipped, so the order of merging cannot stop this one.
+DO $$ BEGIN
+  IF to_regclass('public.mail_attachments') IS NOT NULL THEN GRANT SELECT, UPDATE ON public.mail_attachments TO pmis_reset_owner; END IF;
+END $$;
