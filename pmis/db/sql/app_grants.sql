@@ -68,7 +68,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON hlc_pr_links, hlc_legacy_migrations F
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON saved_views, saved_view_targets, saved_view_versions, user_drafts, saved_view_region_targets FROM sham_app;  -- 0115 (F3): the regions of a shared view only through sv_save
 
 -- 0069 (P1-DB-03): the session context keys are readable by sham_definer only; sham_app only calls app_begin (the signed session context)
-REVOKE ALL ON pmis_context_keys FROM sham_app;
+REVOKE ALL ON sham_context_keys FROM sham_app;
 
 -- 0070 (G1, Q460): a site is created only by site_create_apply when L2 approves (owner sham_definer). sham_app can no longer insert, delete or truncate sites, or write the
 -- drafts that hold the proposals (site_draft_*, imp_*_site_batch), or the accepted Master header aliases (G2).
@@ -137,15 +137,6 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON link_triggers, link_trigger_proposals
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON scope_flags, scope_flag_state FROM sham_app;  -- 1093: the workflow scope flags and their version are written only through admin_save_scope_flags (owner sham_definer, audited, with a reason); read through scope_flags_json. SELECT stays (the blanket grant): the scenario_task_rules -> scope_flags foreign key needs it when sham_app writes the rules
 REVOKE ALL ON settings_scoped FROM sham_app;  -- 9152: the scoped settings are read and written only through settings_resolve, settings_scoped_list, admin_save_scoped_setting and admin_delete_scoped_setting (owner sham_definer; each checks the System Admin right)
 REVOKE ALL ON api_tokens FROM sham_app;  -- 0890: personal API tokens only through api_tokens_state, admin_set_api_tokens, api_token_list, api_token_create, api_token_revoke, api_token_lookup and api_token_used (owner sham_definer, audited); the setting security.api_tokens changes only through admin_set_api_tokens (guarded key)
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON push_subscriptions FROM pmis_app;  -- 0256: browsers are written only through the push_* functions
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON notification_user_prefs, notification_decisions FROM pmis_app;  -- 0583: personal notification choices and decisions only through the notif_my_* functions (owner pmis_definer)
-REVOKE ALL ON rate_limit_events FROM pmis_app;  -- 1380 (S-4): the rate-limit windows only through rl_hit, rl_fail_state, rl_fail_add, rl_reset and rl_sweep (owner pmis_definer)
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON wh_gate_log FROM pmis_app;  -- 0851: the gate log is written only through wh_gate_log_add (owner pmis_definer, audited)
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON register_link_fills FROM pmis_app;  -- 0772: the link fill rules are written only through admin_save_register_link_fills (version, reason, audit; owner pmis_definer)
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON job_registry FROM pmis_app;  -- 1097: the scheduler registry is written only through admin_save_job_registry (owner pmis_definer)
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON link_triggers, link_trigger_proposals FROM pmis_app;  -- 0629: the link triggers and their proposals are written only through link_trigger_save and the trigger run functions (owner pmis_definer, audited)
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON scope_flags, scope_flag_state FROM pmis_app;  -- 1093: the workflow scope flags and their version are written only through admin_save_scope_flags (owner pmis_definer, audited, with a reason); read through scope_flags_json. SELECT stays (the blanket grant): the scenario_task_rules -> scope_flags foreign key needs it when pmis_app writes the rules
-REVOKE ALL ON api_tokens FROM pmis_app;  -- 0890: personal API tokens only through api_tokens_state, admin_set_api_tokens, api_token_list, api_token_create, api_token_revoke, api_token_lookup and api_token_used (owner pmis_definer, audited); the setting security.api_tokens changes only through admin_set_api_tokens (guarded key)
 
 -- G15 (RL-INV-05/06, Ahmed's release 2026-12-07): the remaining direct-write tables move behind their definer doors. Class A (no RLS: the
 -- write grant was live) is the first 8 lines; class B (RLS already denies sham_app, so the grant was dead weight; defence in depth against a
