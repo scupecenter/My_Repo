@@ -1,4 +1,4 @@
-// Service worker of GSDN Workspace for Web Push (item 13). It only shows a fixed, generic notice and opens the inbox. The push message carries no
+// Service worker of Sham PMIS for Web Push (item 13). It only shows a fixed, generic notice and opens the inbox. The push message carries no
 // site, task or record text; the detail is read in the app after sign-in. The bell and the e-mail are not affected.
 // Only a same-origin path may be opened: '//evil.example' and '/\\evil.example' start with '/' but leave the site.
 const safeUrl = (value) => {
