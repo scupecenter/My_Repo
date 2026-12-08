@@ -140,7 +140,7 @@ export class ImportsSettingsService {
 
   /** GET /settings/imports/merge (DI-5, migration 0935): whether a holder of templates edit may merge duplicate sites. */
   async getMerge() {
-    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> & { updated_by: string | null } }[]>(Prisma.sql`SELECT imports_merge_json() AS j`);
+    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> & { version: number; updated_by: string | null } }[]>(Prisma.sql`SELECT imports_merge_json() AS j`);
     const j = r[0]!.j;
     return { ...j, updated_by: await this.who(j.updated_by) };
   }
@@ -150,7 +150,7 @@ export class ImportsSettingsService {
     await this.access.requireAdmin('settings', 'edit');
     const version = parseIfMatch(ifMatch);
     const b = parse(mergeSchema, raw);
-    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> & { updated_by: string | null } }[]>(Prisma.sql`
+    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> & { version: number; updated_by: string | null } }[]>(Prisma.sql`
       SELECT admin_set_imports_merge(${b.templates_owner}::boolean, ${b.reason}::text, ${version}::int) AS j`);
     const j = r[0]!.j;
     return { ...j, updated_by: await this.who(j.updated_by) };
