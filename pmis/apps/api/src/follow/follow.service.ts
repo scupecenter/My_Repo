@@ -82,19 +82,19 @@ export class FollowService {
       SELECT w.id::text AS id, w.entity_type, w.entity_id::text AS entity_id, w.register_key, w.site_id::text AS site_id, to_char(w.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_at,
         CASE WHEN w.entity_type = 'site' THEN s.site_code || ' ' || s.name
              WHEN w.entity_type = 'snag' THEN coalesce(sn.title, left(sn.description, 60))
-             WHEN w.entity_type = 'issue' THEN iss.title
-             WHEN w.entity_type = 'risk' THEN left(rk.statement, 60)
+             WHEN w.entity_type = 'issue' THEN iss.data ->> 'pending_issue'
+             WHEN w.entity_type = 'risk' THEN left(rk.data ->> 'risk_statement', 60)
              ELSE coalesce(rs.site_code || ' / ', '') || d.name_en || ' v' || r.version_no END AS label,
         coalesce(r.is_global, rk.is_global) AS is_global, coalesce(s.region_id, sn.region_id, iss.region_id, rk.region_id, r.region_id) AS region_id
       FROM watches w
       LEFT JOIN sites s ON w.entity_type = 'site' AND s.id = w.entity_id
       LEFT JOIN snags sn ON w.entity_type = 'snag' AND sn.id = w.entity_id
-      LEFT JOIN issues iss ON w.entity_type = 'issue' AND iss.id = w.entity_id
-      LEFT JOIN risks rk ON w.entity_type = 'risk' AND rk.id = w.entity_id
+      LEFT JOIN LATERAL (SELECT x.entity_id, x.region_id, x.is_global, x.data FROM register_records x WHERE x.register_key = 'issues' AND x.entity_id = w.entity_id AND x.is_current AND x.voided_at IS NULL ORDER BY x.version_no DESC LIMIT 1) iss ON w.entity_type = 'issue'
+      LEFT JOIN LATERAL (SELECT x.entity_id, x.region_id, x.is_global, x.data FROM register_records x WHERE x.register_key = 'risks' AND x.entity_id = w.entity_id AND x.is_current AND x.voided_at IS NULL ORDER BY x.version_no DESC LIMIT 1) rk ON w.entity_type = 'risk'
       LEFT JOIN LATERAL (SELECT x.* FROM register_records x WHERE w.entity_type = 'register_record' AND x.entity_id = w.entity_id ORDER BY x.version_no DESC LIMIT 1) r ON true
       LEFT JOIN register_definitions d ON d.register_key = r.register_key
       LEFT JOIN sites rs ON rs.id = r.site_id
-      WHERE w.user_id = ${auth.user.id}::uuid AND (s.id IS NOT NULL OR r.id IS NOT NULL OR sn.id IS NOT NULL OR iss.id IS NOT NULL OR rk.id IS NOT NULL)
+      WHERE w.user_id = ${auth.user.id}::uuid AND (s.id IS NOT NULL OR r.id IS NOT NULL OR sn.id IS NOT NULL OR iss.entity_id IS NOT NULL OR rk.entity_id IS NOT NULL)
       ORDER BY w.created_at DESC, w.id`);
     const sitesRegions = await this.access.regions('sites', 'view');
     const cache = new Map<string, number[] | null>();
