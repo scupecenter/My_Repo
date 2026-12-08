@@ -402,6 +402,7 @@ CREATE OR REPLACE FUNCTION public.esign_mark_sent(p_id uuid, p_external_id text,
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE row public.esign_envelopes%ROWTYPE;
 BEGIN
+  PERFORM public.ext_require_write();  -- in-DB proof: the signed-in actor may write integrations (admin check inside the database)
   SELECT * INTO row FROM public.esign_envelopes WHERE id = p_id FOR UPDATE;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
   IF row.status <> 'draft' THEN
@@ -580,6 +581,7 @@ CREATE OR REPLACE FUNCTION public.sync_event_mark(p_event uuid, p_status text, p
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE ev public.sync_events%ROWTYPE;
 BEGIN
+  PERFORM public.ext_require_write();  -- in-DB proof: the signed-in actor may write integrations (admin check inside the database)
   IF p_status NOT IN ('sent', 'failed') THEN PERFORM public.wf_err('validation_failed'); END IF;
   UPDATE public.sync_events SET status = p_status, note = p_note, processed_at = now()
    WHERE id = p_event RETURNING * INTO ev;
