@@ -95,4 +95,17 @@ export class SettingsScreensController {
     res.setHeader('ETag', etagHeader(r.version));
     return r;
   }
+
+  /** ENG-24 (3030): the unified notifications switch, off by default; System Admin only, a reason, a step-up and If-Match. */
+  @Get('notifications-module')
+  notificationsModule() {
+    return this.screens.notificationsModule();
+  }
+
+  @Put('notifications-module')
+  async setNotificationsModule(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.screens.setNotificationsModule(auth, ifMatch, body);
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
 }
