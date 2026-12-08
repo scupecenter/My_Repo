@@ -52,6 +52,56 @@ export function useSetSnapshotSchedule() {
   });
 }
 
+/** 0.15.1220: the Project Status activities the CW and TE dashboard tabs count. Kept in the setting dashboard.tab_activities. */
+export type TabActivities = S["TabActivities"];
+
+export const useTabActivities = () =>
+  useQuery({
+    queryKey: ["tabActivities"],
+    queryFn: () => api.get<TabActivities>("/settings/dashboard/tab-activities"),
+  });
+
+export function useSetTabActivities() {
+  const qc = useQueryClient();
+  return useMutation<
+    TabActivities,
+    ApiError,
+    { version: number; body: { cw: string[]; te: string[]; reason: string } }
+  >({
+    mutationFn: ({ version, body }) =>
+      api.put("/settings/dashboard/tab-activities", { version, body }),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ["tabActivities"] });
+      void qc.invalidateQueries({ queryKey: ["dashboard"] });
+    },
+  });
+}
+
+/** 0.15.4682 (DAY1-16): the site-complexity weighting switch (default on). Kept in the setting dashboard.site_complexity_weighting. */
+export type SiteComplexityWeighting = S["SiteComplexityWeighting"];
+
+export const useSiteComplexityWeighting = () =>
+  useQuery({
+    queryKey: ["siteComplexityWeighting"],
+    queryFn: () => api.get<SiteComplexityWeighting>("/settings/dashboard/site-complexity-weighting"),
+  });
+
+export function useSetSiteComplexityWeighting() {
+  const qc = useQueryClient();
+  return useMutation<
+    SiteComplexityWeighting,
+    ApiError,
+    { version: number; body: { enabled: boolean; reason: string } }
+  >({
+    mutationFn: ({ version, body }) =>
+      api.put("/settings/dashboard/site-complexity-weighting", { version, body }),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ["siteComplexityWeighting"] });
+      void qc.invalidateQueries({ queryKey: ["dashboard"] });
+    },
+  });
+}
+
 /** 0.15.435 (settings review gap 8): the health index bands, green and amber. Kept in the setting dashboard.health_bands. */
 export type HealthBands = S["HealthBands"];
 

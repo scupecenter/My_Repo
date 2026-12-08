@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
@@ -7,7 +7,8 @@ import { parseIfMatch } from '../common/etag';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { problems } from '../common/problem';
-import { emptyFlow, FACTORS, scoreOf, type Flow, type ManualAdjustment, type PerfRow, type ScoreConfig, type Weights } from './company-score.engine';
+import { emptyFlow, FACTORS, MEASURES, scoreOf, type CustomFactor, type Flow, type ManualAdjustment, type PerfRow, type ScoreConfig, type Weights } from './company-score.engine';
+import { monthStart, withTrend, type HistoryRow } from './company-score.history';
 import { ContractorPerformanceService } from './contractor-performance.service';
 
 const uuid = z.string().uuid();
@@ -16,8 +17,18 @@ const configBody = z.object({
   reason: z.string().trim().min(3).max(1000), weights: weightsSchema, adjust_bound: z.union([z.literal(5), z.literal(10), z.literal(20), z.literal(100)]), delay_ceiling: z.number().int().min(1).max(3650),
   grace_days: z.number().int().min(0).max(365), cost_ceiling_pct: z.number().int().min(1).max(100),
 }).strict();
+const customBody = z.object({
+  reason: z.string().trim().min(3).max(1000),
+  factors: z.array(z.object({
+    code: z.string().regex(/^[a-z][a-z0-9_]{1,30}$/), label_en: z.string().trim().min(1).max(80), label_ar: z.string().trim().min(1).max(80),
+    measure: z.enum(MEASURES), good: z.number().min(-100000).max(100000), bad: z.number().min(-100000).max(100000),
+    weight: z.number().int().min(1).max(50), party_types: z.array(z.string().regex(/^[a-z_]{2,30}$/)).max(10), enabled: z.boolean(),
+  }).strict()).max(20),
+}).strict();
+const freezeBody = z.object({ period: z.string().refine((v) => monthStart(v) !== null, 'YYYY-MM'), reason: z.string().trim().min(3).max(1000) }).strict();
 const adjustBody = z.object({ points: z.number().int().min(-100).max(100), reason: z.string().trim().min(3).max(1000) }).strict();
 
+interface CustomJson { factors: CustomFactor[]; version: number; updated_at: string; can_edit: boolean }
 interface ConfigJson { weights: Weights; adjust_bound: number; delay_ceiling: number; grace_days: number; cost_ceiling_pct: number; version: number; updated_at: string; can_edit: boolean }
 
 /**
@@ -121,10 +132,63 @@ export class CompanyScoreService {
     const cfg: ScoreConfig = { weights: cj.weights, adjust_bound: cj.adjust_bound, delay_ceiling: cj.delay_ceiling, grace_days: cj.grace_days, cost_ceiling_pct: cj.cost_ceiling_pct, min_sample: rep.thresholds.min_sample };
     const man = await this.db.tx.$queryRaw<{ j: { adjustments: ManualAdjustment[] } }[]>(Prisma.sql`SELECT company_score_manual_json(${party}::uuid) AS j`);
     const { adjustments } = man[0]!.j;
+    const cu = await this.db.tx.$queryRaw<{ j: { factors: CustomFactor[] } }[]>(Prisma.sql`SELECT company_score_custom_json() AS j`);
+    const custom = cu[0]!.j.factors;
     const flows = await this.flows(party, cfg, rep.thresholds);
     const rows = (rep.items as unknown as PerfRow[]).filter((r) => !party || r.party_id === party);
-    const items = rows.map((r) => scoreOf(r, flows.get(r.party_id) ?? emptyFlow(), cfg, adjustments.find((a) => a.party_id === r.party_id) ?? null));
+    const items = rows.map((r) => scoreOf(r, flows.get(r.party_id) ?? emptyFlow(), cfg, adjustments.find((a) => a.party_id === r.party_id) ?? null, custom));
     return { cfg, items };
+  }
+
+  /** K7: freeze the score of every active company as the month `period` (YYYY-MM). Needs the settings edit right for all regions, a reason; a month already frozen for a company is skipped. */
+  async freeze(raw: unknown) {
+    await this.access.requireAdmin('settings', 'edit');
+    const b = parse(freezeBody, raw);
+    const rows = await this.frozenRows();
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT admin_company_score_freeze(${monthStart(b.period)}::date, ${JSON.stringify(rows)}::jsonb, ${b.reason}::text) AS j`);
+    return r[0]!.j;
+  }
+
+  /** The rows to freeze now: every active company, best first, with its rank. */
+  private async frozenRows() {
+    const { items } = await this.scores(null);
+    items.sort((x, y) => (y.total ?? -1) - (x.total ?? -1) || x.name.localeCompare(y.name));
+    const ranked = items.filter((i) => i.total !== null).length;
+    return items.map((i, n) => ({ party_id: i.party_id, total: i.total, base: i.base, rank: i.total === null ? null : n + 1, rank_of: ranked, factors: i.factors, adjustment: i.adjustment }));
+  }
+
+  /** K7: the frozen months of one company, newest first, each with its change against the month before. */
+  async history(auth: AuthContext, party: string, months?: string) {
+    await this.access.requireModuleView(auth, 'contractors');
+    const id = parse(uuid, party);
+    const limit = Math.max(1, Math.min(60, Number.parseInt(months ?? '24', 10) || 24));
+    const r = await this.db.tx.$queryRaw<{ j: HistoryRow[] }[]>(Prisma.sql`SELECT company_score_history_json(${id}::uuid, NULL::date, ${limit}::int) AS j`);
+    return { items: withTrend(r[0]!.j) };
+  }
+
+  /** K7: the ranking as frozen for one month (YYYY-MM), best first. */
+  async historyOfMonth(auth: AuthContext, period: string) {
+    await this.access.requireModuleView(auth, 'contractors');
+    const start = monthStart(parse(z.string(), period));
+    if (!start) throw problems.badRequest('period must be YYYY-MM.');
+    const r = await this.db.tx.$queryRaw<{ j: HistoryRow[] }[]>(Prisma.sql`SELECT company_score_history_json(NULL::uuid, ${start}::date, 1000::int) AS j`);
+    return { period, items: r[0]!.j };
+  }
+
+  /** K8: the custom factors with their version, and the closed list of measures they may read. */
+  async getCustom(auth: AuthContext) {
+    await this.access.requireModuleView(auth, 'contractors');
+    const r = await this.db.tx.$queryRaw<{ j: CustomJson }[]>(Prisma.sql`SELECT company_score_custom_json() AS j`);
+    return { ...r[0]!.j, measures: MEASURES };
+  }
+
+  async putCustom(ifMatch: string | undefined, raw: unknown) {
+    await this.access.requireAdmin('settings', 'edit');
+    const version = parseIfMatch(ifMatch);
+    const b = parse(customBody, raw);
+    const r = await this.db.tx.$queryRaw<{ j: CustomJson }[]>(Prisma.sql`
+      SELECT admin_set_company_score_custom(${JSON.stringify(b.factors)}::jsonb, ${b.reason}::text, ${version}::int) AS j`);
+    return { ...r[0]!.j, measures: MEASURES };
   }
 
   /** The ranking: best total first, a company without enough data last. */
