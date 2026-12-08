@@ -10,7 +10,7 @@ import { DbService } from '../db/db.service';
 
 type Json = Record<string, unknown>;
 const key = z.string().regex(/^[a-z][a-z0-9_]{0,63}$/);
-// 4102: the picker labels and filters of 0410, editable in Settings. A missing key keeps the value, a null clears it.
+// 9441: the picker labels and filters of 0410, editable in Settings. A missing key keeps the value, a null clears it.
 const labelFields = z.array(z.string().regex(/^(@party|[a-z][a-z0-9_]{0,63}([>|][a-z][a-z0-9_]{0,63})*)$/)).max(8).nullable().optional();
 const linkFilter = z.record(key, z.array(z.string().min(1).max(200)).min(1).max(50)).nullable().optional();
 const linkBody = z.object({

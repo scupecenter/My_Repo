@@ -9,7 +9,7 @@ import { useToast } from '@/components/Toast';
 type Flag = 'enabled' | 'enforce' | 'same_site';
 type Dlg = { k: 'flag'; i: number; flag: Flag } | { k: 'add' } | { k: 'edit'; i: number } | null;
 
-// 4102: the picker labels and filters of a link (0410), edited here; the database checks them again.
+// 9441: the picker labels and filters of a link (0410), edited here; the database checks them again.
 const LABEL_RE = /^(@party|[a-z][a-z0-9_]{0,63}([>|][a-z][a-z0-9_]{0,63})*)$/;
 const parseLabels = (s: string) => s.split(/[,;]/).map((x) => x.trim()).filter((x) => x !== '');
 const parseFilter = (s: string): Record<string, string[]> | null => {

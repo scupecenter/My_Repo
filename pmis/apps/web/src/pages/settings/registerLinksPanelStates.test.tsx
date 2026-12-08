@@ -9,7 +9,7 @@ import { server } from '@/mocks/server';
 import { renderApp, signIn } from '@/test/utils';
 import { RegisterLinksPanel } from './RegisterLinksPanel';
 
-/** Empty, failed and refused states of Settings > Register links (4102 stack). Complements RegisterLinksPanel.test.tsx. */
+/** Empty, failed and refused states of Settings > Register links (9441 stack). Complements RegisterLinksPanel.test.tsx. */
 const page = () => renderApp(<Routes><Route path="/x" element={<RegisterLinksPanel />} /></Routes>, { route: '/x' });
 beforeEach(() => resetRegisterLinks());
 

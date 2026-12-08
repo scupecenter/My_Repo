@@ -71,7 +71,7 @@ describe('link triggers', () => {
   });
 });
 
-describe('link rule that opens a draft (migration 3905, Q7)', () => {
+describe('link rule that opens a draft (migration 9438, Q7)', () => {
   it('is off by default, opens one entry draft per approved record, stops at the cap, refuses a loop and never blocks the approval', async () => {
     const pick = (await db.query(`SELECT k.register_key, k.field_code, k.target_register FROM register_links k
         JOIN register_definitions d ON d.register_key = k.register_key JOIN register_definitions s ON s.register_key = k.target_register
@@ -127,7 +127,7 @@ describe('link rule that opens a draft (migration 3905, Q7)', () => {
   });
 });
 
-describe('link rule on the event "linked record moves to a state" (migration 3906, Q6)', () => {
+describe('link rule on the event "linked record moves to a state" (migration 9439, Q6)', () => {
   it('opens one entry draft when the linked record moves to the chosen state, and only then', async () => {
     const pick = (await db.query(`SELECT k.register_key, k.field_code, k.target_register FROM register_links k
         JOIN register_definitions d ON d.register_key = k.register_key JOIN register_definitions s ON s.register_key = k.target_register
@@ -179,7 +179,7 @@ describe('link rule on the event "linked record moves to a state" (migration 390
     await db.query(`UPDATE register_records SET state = 'entry' WHERE id = $1`, [c.id]);
     await db.query(`UPDATE register_records SET state = 'in_review' WHERE id = $1`, [c.id]);
     expect((await db.query(`SELECT count(*)::int AS n FROM link_trigger_proposals WHERE trigger_id = $1 AND source_record = $2`, [id, c.id])).rows[0].n).toBe(1);   // once per rule and record
-    // require_upload (4100): off by default; only the code of a published, mandatory document type placed on the register is accepted
+    // require_upload (9440): off by default; only the code of a published, mandatory document type placed on the register is accepted
     await fails(() => db.query(`SELECT link_rule_save($1::uuid, NULL, NULL, '{"event_kind":"target_state_changed","to_state":"in_review","require_upload":"NO_SUCH_DOCUMENT"}'::jsonb, true, 'Unknown document') AS j`, [id]), /./);
     await fails(() => db.query(`SELECT link_rule_save($1::uuid, NULL, NULL, '{"event_kind":"target_state_changed","to_state":"in_review","require_upload":true}'::jsonb, true, 'Not a code') AS j`, [id]), /./);
     expect((await db.query(`SELECT params ? 'require_upload' AS has FROM link_triggers WHERE id = $1`, [id])).rows[0].has).toBe(false);   // off unless set

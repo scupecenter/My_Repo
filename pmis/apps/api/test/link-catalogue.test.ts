@@ -77,7 +77,7 @@ describe('register link settings (table register_links)', () => {
     expect(after.rows[0].is_active).toBe(false);
   });
 
-  it('edits the picker labels and filters of a link (migration 4102): kept when missing, cleared by null, checked', async () => {
+  it('edits the picker labels and filters of a link (migration 9441): kept when missing, cleared by null, checked', async () => {
     const admin = await loggedIn(app, await makeAdmin(db));
     const get = async () => (await admin.call('get', '/settings/register-links')).body as { links: (L & { label_fields?: string[] | null; data_in?: Record<string, string[]> | null })[]; version: number };
     const tgt = await db.query(`SELECT code FROM register_fields WHERE register_key = 'procurement' AND is_active ORDER BY sort_order LIMIT 1`);
@@ -98,7 +98,7 @@ describe('register link settings (table register_links)', () => {
     expect(link?.label_fields).toEqual(['po_wo_no|pr_no', '@party']);
     const clear = await admin.call('put', '/settings/register-links', { links: (await get()).links.map((l) => (l.from_register === 'warehouse' && l.field === 'procurement_order_id' ? { ...l, same_site: true, label_fields: null, data_in: null } : l)), reason: 'clear the labels' });
     expect(clear.status).toBe(200);
-    link = (clear.body as { links: (L & { label_fields?: string[] | null; data_in?: unknown })[] }).links.find((l) => l.from_register === 'warehouse' && l.field === 'procurement_order_id');
+    link = (clear.body as { links: (L & { label_fields?: string[] | null; data_in?: Record<string, string[]> | null })[] }).links.find((l) => l.from_register === 'warehouse' && l.field === 'procurement_order_id');
     expect(link?.label_fields ?? null).toBeNull();
     expect(link?.data_in ?? null).toBeNull();
     // refused: a field of another register, and a bad label
