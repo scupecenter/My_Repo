@@ -92,7 +92,7 @@ export function Site() {
   // A-07: a related-records / notification link may name one snag or document (?snag= / ?doc=) without a tab; open its section.
   const snagId = sp.get('snag');
   const docId = sp.get('doc');
-  const section = tabs2.includes(sp.get('tab') ?? '') ? (sp.get('tab') as 'master' | 'documents' | 'snags' | 'scope' | 'activity' | 'stages' | 'linked' | 'compare' | 'lessons' | 'warehouse') : snagId ? 'snags' : docId ? 'documents' : '';
+  const section = tabs2.includes(sp.get('tab') ?? '') ? (sp.get('tab') as 'master' | 'documents' | 'snags' | 'scope' | 'activity' | 'stages' | 'linked' | 'compare' | 'lessons' | 'warehouse' | 'meetings') : snagId ? 'snags' : docId ? 'documents' : '';
   const docsTab = section !== ''; // a section other than the task grid
   const taskId = sp.get('task');
   const [ids, setIds] = useState<string[]>([]);

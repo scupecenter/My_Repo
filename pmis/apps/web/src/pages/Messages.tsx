@@ -174,7 +174,7 @@ function VoiceRecorder({ onRecorded, testid, allowed, disabled }: { onRecorded: 
 }
 
 /** FT-10 (from #3088, the mentions source of truth): the `@` suggestion for the one other person of a 1:1 thread (or the chosen recipient). The server resolves the @1234 tokens at send. */
-function MentionSuggest({ text, other, onPick }: { text: string; other: { id: string; display_name: string; employee_id: string | null } | undefined; onPick: (next: string) => void }) {
+function MentionSuggest({ text, other, onPick }: { text: string; other: { id: string; display_name: string; employee_id?: string | null } | undefined; onPick: (next: string) => void }) {
   const q = mentionQuery(text);
   if (q === null || !other?.employee_id || !other.employee_id.startsWith(q)) return null;
   return (
