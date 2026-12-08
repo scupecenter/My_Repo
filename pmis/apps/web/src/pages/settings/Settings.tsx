@@ -379,7 +379,6 @@ export function SettingsRoutes() {
           <Route path="coverage" element={<MatrixCoverageScreen />} />
           <Route path="simulate" element={<MatrixSimulateScreen />} />
           <Route path="levels" element={<><ApprovalLevelsScreen /><HolderEngineSettingsCard /></>} />
-          <Route path="levels" element={<ApprovalLevelsScreen />} />
           <Route path="advanced-ops" element={<AdvancedOpsScreen />} />
         </Route>
         <Route path="sla" element={<TabFrame tab="sla" />}>
