@@ -563,11 +563,18 @@ export class MessagesService {
   async uploadAttachment(auth: AuthContext, threadId: string | null, file: { buffer: Buffer; originalname: string } | undefined): Promise<MessageAttachmentDto> {
     if (threadId !== null && !(await this.thread(auth, threadId))) throw problems.notFound();
     if (!file) throw problems.validation([{ path: '/file', code: 'required', message: 'Send the file as the multipart field "file".' }]);
-    if (file.buffer.length > CHAT_MAX_FILE_BYTES) {
-      throw new ProblemException(413, 'file_too_large', { detail: 'A chat file may be 25 MB at most.', extra: { max_size_mb: 25 } });
+    // Settings > Messaging (messaging.features): once the switch is on, the size and the type list of the settings apply here as they do
+    // for POST /messages/uploads; the 25 MB of a chat file stays the ceiling, and while the switch is off the default (25 MB, sniff) stands.
+    const fx = (await this.db.tx.$queryRaw<{ f: { enabled?: boolean; max_attachment_size_mb?: number; allowed_attachment_types?: string[] } }[]>`SELECT messaging_features() AS f`)[0]?.f ?? {};
+    const maxMb = fx.enabled === true && typeof fx.max_attachment_size_mb === 'number' ? Math.min(25, fx.max_attachment_size_mb) : 25;
+    if (file.buffer.length > Math.min(CHAT_MAX_FILE_BYTES, maxMb * 1048576)) {
+      throw new ProblemException(413, 'file_too_large', { detail: `A chat file may be ${maxMb} MB at most.`, extra: { max_size_mb: maxMb } });
     }
     const sn = sniff(file.buffer, file.originalname);
     if (!sn.ok) throw new ProblemException(422, 'file_rejected', { detail: sn.detail, extra: { reason: sn.reason }, errors: [{ path: '/file', code: sn.reason, message: sn.detail }] });
+    if (fx.enabled === true && Array.isArray(fx.allowed_attachment_types) && !fx.allowed_attachment_types.includes(sn.ext)) {
+      throw new ProblemException(422, 'file_rejected', { detail: 'Files of this type are not allowed in messages.', extra: { reason: 'type_not_allowed' }, errors: [{ path: '/file', code: 'type_not_allowed', message: 'Files of this type are not allowed in messages.' }] });
+    }
     const sha256 = createHash('sha256').update(file.buffer).digest('hex');
     const key = newObjectKey('chat');
     await this.storage.store.put(key, file.buffer);

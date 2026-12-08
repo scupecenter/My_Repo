@@ -122,6 +122,16 @@ describe('connect chat (M1)', () => {
   });
 });
 
+describe('attachment limits (Settings > Messaging)', () => {
+  it('shows the attachment limits from the messaging settings next to the attach control', async () => {
+    featuresOn();
+    await signIn('reviewer');
+    messagesAt(`/messages/${T1}`);
+    await screen.findByTestId('msg-original');
+    expect(screen.getByTestId('reply-attach-limits')).toHaveTextContent('Up to 5 files, 10 MB each.');
+  });
+});
+
 describe('voice notes (MSG-1 GAP-1)', () => {
   const withAudio = (types: string[]) => server.use(http.get(`${API_BASE}/messages/features`, () => HttpResponse.json({
     enabled: true, allow_edit: true, edit_window_minutes: 15, allow_delete: true, delete_window_minutes: 60, allow_forward: true,

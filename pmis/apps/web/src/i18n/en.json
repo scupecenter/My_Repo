@@ -2692,6 +2692,7 @@
     "voice_stop": "Stop and attach",
     "voice_denied": "The microphone is not available or was refused.",
     "attach_hint": "The file is scanned before anyone can open it.",
+    "attach_limits": "Up to {{count}} files, {{mb}} MB each.",
     "attachments": "Attachments",
     "link_add": "Link a record",
     "link_kind": "Kind of link",
