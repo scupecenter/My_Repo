@@ -61,8 +61,11 @@ BEGIN
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    FOREACH f IN ARRAY ARRAY['msg_mentions(uuid,uuid[])', 'msg_notify_mentions(uuid,text,uuid[])', 'msg_mentions_apply(uuid,uuid[])'] LOOP
+    -- msg_notify_mentions inserts notifications with caller-chosen text and has no caller check of its own: the app role does not get it.
+    -- It is reached only from msg_mentions_apply (definer to definer), which checks that the caller is the author of the message.
+    FOREACH f IN ARRAY ARRAY['msg_mentions(uuid,uuid[])', 'msg_mentions_apply(uuid,uuid[])'] LOOP
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
     END LOOP;
+    REVOKE ALL ON FUNCTION msg_notify_mentions(uuid, text, uuid[]) FROM pmis_app;
   END IF;
 END $$;
