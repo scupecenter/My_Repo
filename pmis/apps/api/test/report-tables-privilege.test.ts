@@ -61,7 +61,7 @@ describe('report tables, least privilege', () => {
     expect((await a.api.call('put', '/settings/reports/company-contacts', { enabled: true, reason: 'Contractors need the notice' }, { 'If-Match': `"${got.body.version}"` })).status).toBe(200);
     const p = await db.query(`INSERT INTO external_parties (name, type) VALUES ($1, 'cw_contractor') RETURNING id`, [`RT ${Date.now()}${Math.random()}`]);
     const c = await db.query(`INSERT INTO company_contacts (party_id, name, email) VALUES ($1, 'Contact T', 'priv-audit@example.test') RETURNING id`, [p.rows[0].id]);
-    const sender = await actor(app, db, { grants: [['procurement', 'view'], ['contractors', 'view']] });
+    const sender = await actor(app, db, { grants: [['procurement', 'view'], ['contractors', 'view'], ['contractors', 'edit']] });
     expect((await sender.api.call('put', '/settings/reports/company-contacts', { enabled: false, reason: 'No right' }, { 'If-Match': `"${got.body.version + 1}"` })).status).toBe(403);
     const sent = await sender.api.call('post', '/reports/procurement_status/send-contacts', { contact_ids: [c.rows[0].id] });
     expect(sent.status).toBe(201);
