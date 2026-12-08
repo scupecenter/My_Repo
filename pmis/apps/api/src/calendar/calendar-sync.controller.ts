@@ -1,12 +1,21 @@
-import { Controller, Delete, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
+import { Controller, Delete, Get, HttpCode, Param, Post, Query, Req } from '@nestjs/common';
+import type { Request } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth, Public } from '../auth/decorators';
+import { RateLimiter } from '../auth/rate-limiter';
+import { problems } from '../common/problem';
 import { CalendarSyncService } from './calendar-sync.service';
+
+/** The public callback is limited per address: a person finishes it once, so this is generous. */
+const CALLBACK_PER_MINUTE = 20;
 
 /** Two-way Google/Outlook calendar sync (contract 0.15.4252, FT-17, migration 4252). */
 @Controller('me/calendar-sync')
 export class CalendarSyncController {
-  constructor(private readonly svc: CalendarSyncService) {}
+  constructor(
+    private readonly svc: CalendarSyncService,
+    private readonly limiter: RateLimiter,
+  ) {}
 
   @Get()
   list(@Auth() auth: AuthContext) {
@@ -19,10 +28,12 @@ export class CalendarSyncController {
     return this.svc.startAuth(auth, provider);
   }
 
-  /** The OAuth callback: public, the HMAC state carries the user. */
+  /** The OAuth callback: public, rate limited per address, the HMAC state carries the user. */
   @Public()
   @Get('callback')
-  callback(@Query('code') code: string | undefined, @Query('state') state: string | undefined) {
+  async callback(@Query('code') code: string | undefined, @Query('state') state: string | undefined, @Req() req: Request) {
+    const wait = await this.limiter.hit(`calendar-callback:${req.ip ?? 'unknown'}`, CALLBACK_PER_MINUTE);
+    if (wait) throw problems.rateLimited(wait);
     return this.svc.callback(code, state);
   }
 

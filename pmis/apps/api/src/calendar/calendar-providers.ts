@@ -265,7 +265,7 @@ export class OutlookCalendarClient implements ProviderClient {
 
   async listEvents(accessToken: string, syncToken: string | null): Promise<{ events: ExternalEvent[]; nextSyncToken: string | null }> {
     const out: ExternalEvent[] = [];
-    let url = syncToken ?? `${this.base()}/events/delta?$select=id,subject,start,end,isAllDay,lastModifiedDateTime,singleValueExtendedProperties`;
+    let url = syncToken && isProviderUrl(syncToken, GRAPH_HOSTS) ? syncToken : `${this.base()}/events/delta?$select=id,subject,start,end,isAllDay,lastModifiedDateTime,singleValueExtendedProperties`;
     let next: string | null = null;
     for (let pages = 0; pages < 20; pages++) {
       const r = await callJson(this.fetchImpl, url, { headers: this.headers(accessToken) }, 'Outlook events delta');
@@ -273,8 +273,8 @@ export class OutlookCalendarClient implements ProviderClient {
         const ev = fromOutlookEvent(item);
         if (ev) out.push(ev);
       }
-      if (typeof r['@odata.deltaLink'] === 'string') { next = r['@odata.deltaLink'] as string; break; }
-      if (typeof r['@odata.nextLink'] === 'string') { url = r['@odata.nextLink'] as string; continue; }
+      if (typeof r['@odata.deltaLink'] === 'string') { next = assertProviderUrl(r['@odata.deltaLink'] as string, GRAPH_HOSTS, 'Outlook events delta'); break; }
+      if (typeof r['@odata.nextLink'] === 'string') { url = assertProviderUrl(r['@odata.nextLink'] as string, GRAPH_HOSTS, 'Outlook events delta'); continue; }
       break;
     }
     return { events: out, nextSyncToken: next };
@@ -378,5 +378,34 @@ export function verifyState(secret: string, state: string): { userId: string; pr
     return { userId: parsed.u, provider: parsed.p };
   } catch {
     return null;
+  }
+}
+
+
+// ------------------------------------------------------------------ links the provider hands back
+
+/** The only host Microsoft Graph pagination and delta links may point to; the Bearer token is never sent anywhere else. */
+export const GRAPH_HOSTS: ReadonlySet<string> = new Set(['graph.microsoft.com']);
+
+/** A link taken from a provider answer (or from the stored delta link) is followed with the Bearer token only if it is https on the provider's own host. */
+export function assertProviderUrl(raw: string, hosts: ReadonlySet<string>, what: string): string {
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
+    throw new ProviderError(`${what}: the provider sent a link that is not a URL`, null, false);
+  }
+  if (u.protocol !== 'https:' || !hosts.has(u.hostname.toLowerCase()) || u.username !== '' || u.password !== '' || (u.port !== '' && u.port !== '443')) {
+    throw new ProviderError(`${what}: the provider sent a link to another host`, null, false);
+  }
+  return u.toString();
+}
+
+export function isProviderUrl(raw: string, hosts: ReadonlySet<string>): boolean {
+  try {
+    assertProviderUrl(raw, hosts, 'check');
+    return true;
+  } catch {
+    return false;
   }
 }

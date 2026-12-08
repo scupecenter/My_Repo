@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Api, startApp, superDb } from './helpers';
 import { actor } from './wf-helpers';
 import {
-  fromGoogleEvent, fromOutlookEvent, planPull, planPush, signState, toGoogleEvent, toOutlookEvent, verifyState,
+  GRAPH_HOSTS, assertProviderUrl, fromGoogleEvent, fromOutlookEvent, planPull, planPush, signState, toGoogleEvent, toOutlookEvent, verifyState,
   type ExternalEvent, type SyncLink, type SyncTask,
 } from '../src/calendar/calendar-providers';
 
@@ -111,5 +111,17 @@ describe('calendar sync endpoints', () => {
     const start = await a.api.call('post', '/me/calendar-sync/auth/google', {});
     expect(start.status).toBe(409);
     expect((await new Api(app).raw('get', '/me/calendar-sync/callback?code=x&state=y')).status).toBe(401);
+  });
+});
+
+describe('provider links followed with the Bearer token', () => {
+  it('accepts https on the provider host only', () => {
+    expect(assertProviderUrl('https://graph.microsoft.com/v1.0/me/calendar/events/delta?$skiptoken=abc', GRAPH_HOSTS, 't')).toContain('graph.microsoft.com');
+    for (const bad of [
+      'http://graph.microsoft.com/v1.0/x', 'https://graph.microsoft.com.evil.example/x', 'https://evil.example/graph.microsoft.com', 'https://graph.microsoft.com@evil.example/x',
+      'https://user:pw@graph.microsoft.com/x', 'https://graph.microsoft.com:8443/x', 'ftp://graph.microsoft.com/x', '//graph.microsoft.com/x', 'not a url', '',
+    ]) {
+      expect(() => assertProviderUrl(bad, GRAPH_HOSTS, 't'), bad).toThrow();
+    }
   });
 });
