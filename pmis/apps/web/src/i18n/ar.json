@@ -4074,7 +4074,6 @@
     "view": "العرض",
     "grouped": "مجمّعة",
     "flat": "قائمة منفصلة",
-    "group_count": "{{count}} إشعارات",
     "group_expand": "عرض الكل ({{count}})",
     "group_collapse": "عرض أقل",
     "grouped_hint": "الإشعارات من المهمة أو السجل نفسه مجمّعة في صف واحد.",
