@@ -357,6 +357,7 @@ say "5/6 First System Admin"
 psql_su() { sudo -u postgres env PGOPTIONS="-c client_min_messages=warning" psql -p "$DB_PORT" -v ON_ERROR_STOP=1 -qAt "$@"; }
 # SQL string literal for a value sent on stdin (standard_conforming_strings is on: only ' needs doubling).
 sql_lit() { local v=${1//\'/\'\'}; printf "'%s'" "$v"; }
+source "$SCRIPT_DIR/migration-checksums.sh"
 ADMINS=0
 if [[ -n $PG16_PORT && $PG16_PORT == "$DB_PORT" ]] && systemctl is-active -q postgresql@16-main 2>/dev/null; then
   ADMINS=$(psql_su -d "$DB_NAME" -c "SELECT count(*) FROM group_members gm JOIN groups g ON g.id = gm.group_id AND g.is_system_admins AND g.is_active" 2>/dev/null || echo 0)
@@ -470,6 +471,7 @@ say "Applying migrations"
 # Applied migrations are recorded in pmis_admin.migrations (outside the public schema, so the app role cannot see it).
 psql_su -d "$DB_NAME" -c "CREATE SCHEMA IF NOT EXISTS pmis_admin" \
   -c "CREATE TABLE IF NOT EXISTS pmis_admin.migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())"
+sham_ensure_table
 RECORDED=$(psql_su -d "$DB_NAME" -c "SELECT count(*) FROM pmis_admin.migrations")
 HAS_USERS=$(psql_su -d "$DB_NAME" -c "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'users'")
 if (( RECORDED == 0 && HAS_USERS == 1 )); then
@@ -479,15 +481,18 @@ if (( RECORDED == 0 && HAS_USERS == 1 )); then
     psql_su -d "$DB_NAME" -c "INSERT INTO pmis_admin.migrations (name) VALUES ('$n') ON CONFLICT DO NOTHING"
   done
 fi
+SHAM_BACKFILL=1 sham_verify
 APPLIED=0
 APPLIED_NAMES=()
 for d in "$MIGRATIONS_DIR"/[0-9]*/; do
   n=$(basename "$d")
   [[ $(psql_su -d "$DB_NAME" -c "SELECT 1 FROM pmis_admin.migrations WHERE name = '$n'") == 1 ]] && continue
   echo "   $n"
-  # Each migration and its record commit together, or neither does.
-  { echo "BEGIN;"; cat "$d/migration.sql"; echo; echo "INSERT INTO pmis_admin.migrations (name) VALUES ('$n');"; echo "COMMIT;"; } \
-    | psql_su -d "$DB_NAME" >/dev/null
+  # Each migration, its name record and its checksum commit together, or none of them does.
+  sum=$(sham_sha "$d/migration.sql")
+  { echo "BEGIN;"; cat "$d/migration.sql"; echo; echo "INSERT INTO pmis_admin.migrations (name) VALUES ('$n');";
+    echo "INSERT INTO pmis_admin.sham_migration_checksums (name, sha256, source) VALUES ('$n', '$sum', 'apply') ON CONFLICT (name) DO NOTHING;";
+    echo "COMMIT;"; } | psql_su -d "$DB_NAME" >/dev/null
   APPLIED=$((APPLIED + 1))
   APPLIED_NAMES+=("$n")
 done
