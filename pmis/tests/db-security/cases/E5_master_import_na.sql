@@ -1,8 +1,8 @@
 -- The Master import reads "Pending" and "N/A" as the owner means them, skips placeholder rows, routes the GECOL requests of PR-PO to GECOL, derives an empty
 -- Order Status and selects the one candidate with a contract sign-off (migration 0144, owner decisions 2026-11-22, contract 0.15.58). The rules live only in
--- definer code: mina_* and the wrapped staging functions are internal (owner pmis_definer, PUBLIC revoked, nothing granted to pmis_app); the flag
+-- definer code: mina_* and the wrapped staging functions are internal (owner sham_definer, PUBLIC revoked, nothing granted to sham_app); the flag
 -- task_instances.master_na is written only under the definer AND its definer-only marker row (guard mina_guard_task; a GUC alone never passes); the batch notes
--- (import_batches.import_notes) and the rule setting (imports.master_order_status_derived, guarded by settings_guarded_keys) are not writable by pmis_app; the
+-- (import_batches.import_notes) and the rule setting (imports.master_order_status_derived, guarded by settings_guarded_keys) are not writable by sham_app; the
 -- override is taken back only through the existing door admin_override_revert. Alice: CW Team Lead in Tripoli, not a System Admin. ADMIN: the System Admin.
 -- Each case is rolled back.
 
@@ -99,12 +99,12 @@ SELECT mina_rights_check((SELECT id FROM task_instances WHERE site_id = '{{SITE_
 -- @end
 
 -- @case MINA-10
--- @title The shape: the new and wrapped functions (SECURITY DEFINER, search_path ending in pg_temp, owner pmis_definer, PUBLIC revoked, nothing for pmis_app), the renamed originals kept internal, the guard (runs as its writer) and its triggers, the revert door kept, the override checks naming master_na, the new columns and the setting guard
+-- @title The shape: the new and wrapped functions (SECURITY DEFINER, search_path ending in pg_temp, owner sham_definer, PUBLIC revoked, nothing for sham_app), the renamed originals kept internal, the guard (runs as its writer) and its triggers, the revert door kept, the override checks naming master_na, the new columns and the setting guard
 -- @category master-import-na
 -- @expect output ok
 WITH f AS (
   SELECT p.proname, p.prosecdef, coalesce(p.proconfig::text, '') AS cfg, pg_get_userbyid(p.proowner) AS owner,
-         has_function_privilege('public', p.oid, 'EXECUTE') AS pub, has_function_privilege('pmis_app', p.oid, 'EXECUTE') AS app
+         has_function_privilege('public', p.oid, 'EXECUTE') AS pub, has_function_privilege('sham_app', p.oid, 'EXECUTE') AS app
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
   WHERE n.nspname = 'public' AND p.proname IN ('mina_token', 'mina_list_has', 'mina_blank', 'mina_cnt', 'mina_clean_row', 'mina_notes_add', 'mina_na_check',
     'mina_reason_text', 'mina_rights_check', 'mina_prep_task_row', 'mina_route_gecol', 'mina_route_regs', 'mina_prep_register_unit', 'mina_mark_task', 'mina_apply_batch',
@@ -112,27 +112,27 @@ WITH f AS (
     'imp_master_plan_pre_0144', 'imp_master_unit_pre_0144', 'imp_stream_eval_pre_0144', 'imp_stream_close_pre_0144', 'imp_submit_stream_finish_pre_0144',
     'hrg_stage_registers')
 ), g AS (
-  SELECT p.prosecdef, coalesce(p.proconfig::text, '') AS cfg, has_function_privilege('pmis_app', p.oid, 'EXECUTE') AS app, pg_get_userbyid(p.proowner) AS owner
+  SELECT p.prosecdef, coalesce(p.proconfig::text, '') AS cfg, has_function_privilege('sham_app', p.oid, 'EXECUTE') AS app, pg_get_userbyid(p.proowner) AS owner
   FROM pg_proc p WHERE p.oid = 'public.mina_guard_task()'::regprocedure
 )
 SELECT CASE
   WHEN (SELECT count(*) FROM f) <> 27 THEN 'functions: ' || (SELECT count(*) FROM f)::text
   WHEN EXISTS (SELECT 1 FROM f WHERE NOT prosecdef) THEN 'not SECURITY DEFINER'
   WHEN EXISTS (SELECT 1 FROM f WHERE cfg NOT ILIKE '%search_path=pg_catalog, public, pg_temp%') THEN 'search_path'
-  WHEN EXISTS (SELECT 1 FROM f WHERE owner <> 'pmis_definer') THEN 'owner'
+  WHEN EXISTS (SELECT 1 FROM f WHERE owner <> 'sham_definer') THEN 'owner'
   WHEN EXISTS (SELECT 1 FROM f WHERE pub) THEN 'PUBLIC'
-  WHEN EXISTS (SELECT 1 FROM f WHERE app) THEN 'granted to pmis_app'
+  WHEN EXISTS (SELECT 1 FROM f WHERE app) THEN 'granted to sham_app'
   WHEN (SELECT count(*) FROM g) <> 1
-    OR EXISTS (SELECT 1 FROM g WHERE prosecdef OR app OR owner <> 'pmis_definer' OR cfg NOT ILIKE '%search_path=pg_catalog, public, pg_temp%') THEN 'guard'
+    OR EXISTS (SELECT 1 FROM g WHERE prosecdef OR app OR owner <> 'sham_definer' OR cfg NOT ILIKE '%search_path=pg_catalog, public, pg_temp%') THEN 'guard'
   WHEN (SELECT count(*) FROM pg_trigger WHERE tgrelid = 'public.task_instances'::regclass AND tgname IN ('mina_guard_task_ins', 'mina_guard_task_upd')) <> 2 THEN 'guard triggers'
   WHEN (SELECT count(*) FROM pg_trigger WHERE tgrelid = 'public.settings'::regclass AND tgname LIKE 'b_settings_mina_status%') <> 3 THEN 'setting guard'
-  WHEN NOT has_function_privilege('pmis_app', 'public.admin_override_revert(uuid,text)', 'EXECUTE') THEN 'revert door'
+  WHEN NOT has_function_privilege('sham_app', 'public.admin_override_revert(uuid,text)', 'EXECUTE') THEN 'revert door'
   WHEN NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'admin_overrides_rule_actor_check' AND conrelid = 'public.admin_overrides'::regclass
                    AND pg_get_constraintdef(oid) LIKE '%master_na%') THEN 'override checks'
-  WHEN has_column_privilege('pmis_app', 'public.task_instances', 'master_na', 'UPDATE')
-    OR has_column_privilege('pmis_app', 'public.task_instances', 'master_na_at', 'UPDATE')
-    OR has_column_privilege('pmis_app', 'public.task_instances', 'master_na', 'INSERT') THEN 'flag writable'
-  WHEN has_column_privilege('pmis_app', 'public.import_batches', 'import_notes', 'UPDATE') OR has_column_privilege('pmis_app', 'public.import_batches', 'import_notes', 'INSERT') THEN 'notes writable'
-  WHEN has_table_privilege('pmis_app', 'public.admin_overrides', 'INSERT') THEN 'overrides writable'
+  WHEN has_column_privilege('sham_app', 'public.task_instances', 'master_na', 'UPDATE')
+    OR has_column_privilege('sham_app', 'public.task_instances', 'master_na_at', 'UPDATE')
+    OR has_column_privilege('sham_app', 'public.task_instances', 'master_na', 'INSERT') THEN 'flag writable'
+  WHEN has_column_privilege('sham_app', 'public.import_batches', 'import_notes', 'UPDATE') OR has_column_privilege('sham_app', 'public.import_batches', 'import_notes', 'INSERT') THEN 'notes writable'
+  WHEN has_table_privilege('sham_app', 'public.admin_overrides', 'INSERT') THEN 'overrides writable'
   ELSE 'ok' END;
 -- @end
