@@ -6,5 +6,5 @@
 -- Mirror: db/sql/8932_wh_need_lines_revoke.sql (kept identical to prisma/migrations/8932_wh_need_lines_revoke/migration.sql).
 
 DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-  REVOKE EXECUTE ON FUNCTION public.wh_site_need_lines(uuid) FROM pmis_app;
+  REVOKE EXECUTE ON FUNCTION public.wh_site_need_lines(uuid) FROM sham_app, pmis_app;
 END IF; END $$;
