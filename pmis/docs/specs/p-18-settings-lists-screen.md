@@ -13,4 +13,7 @@ P-18 (unified list): settings lists (admin, user, device, multi-project) and the
 - English and Arabic strings, "where used" text, MSW mock handlers (`/settings/scoped`, `/settings/resolved`), real-API route list and the sign-in route catalogue.
 
 ## Not changed
-No new table, role, permission key or grant. Nothing changes for any user until an admin saves a scoped value, and no existing reader uses the scoped layers yet.
+No new table, role, permission key or grant. Nothing changes for any user until an admin saves a scoped value, and the readers move onto the scoped layers in #3580.
+
+## Effective value (slice 3 of the wiring)
+The screen has a section that asks `GET /settings/resolved` for one key (and an optional project and device) and shows the value that applies with the layer it came from, or that no layer holds the key. The caller is the user layer, so an admin sees the value as themselves. Read only.

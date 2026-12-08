@@ -51,4 +51,23 @@ describe('Settings lists (Settings > Data)', () => {
     await screen.findByTestId('scoped-table');
     expect(screen.queryByTestId('scoped-add')).not.toBeInTheDocument();
   }, T);
+
+  it('shows the value that applies for a key and the layer it comes from', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    open();
+    await screen.findByTestId('scoped-empty');
+    await u.click(screen.getByTestId('scoped-add'));
+    await u.type(await screen.findByTestId('scoped-key'), 'ui.eff_probe');
+    await u.type(screen.getByTestId('scoped-value'), '"from-system"');
+    await u.type(screen.getByTestId('scoped-dialog-reason'), 'Default for all');
+    await u.click(screen.getByTestId('scoped-dialog-submit'));
+    await screen.findByTestId('scoped-row-ui.eff_probe');
+    await u.type(screen.getByTestId('scoped-eff-key'), 'ui.eff_probe');
+    expect(await screen.findByTestId('scoped-eff-result')).toHaveTextContent('from-system');
+    expect(screen.getByTestId('scoped-eff-layer')).toHaveTextContent(/System|النظام/);
+    await u.clear(screen.getByTestId('scoped-eff-key'));
+    await u.type(screen.getByTestId('scoped-eff-key'), 'ui.no_such_key');
+    expect(await screen.findByTestId('scoped-eff-none')).toBeInTheDocument();
+  }, T);
 });

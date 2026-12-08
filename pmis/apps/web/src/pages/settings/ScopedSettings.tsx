@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useDeleteScopedSetting, useSaveScopedSetting, useScopedSettings, type ScopedOwner, type SettingScope } from "@/api/scopedSettings";
+import { useDeleteScopedSetting, useResolvedSetting, useSaveScopedSetting, useScopedSettings, type ScopedOwner, type SettingScope } from "@/api/scopedSettings";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
@@ -33,8 +33,32 @@ export function ScopedSettings() {
   if (edit) { try { parsed = { ok: true, v: JSON.parse(edit.value) }; } catch { parsed = { ok: false }; } }
   const errs = fieldErrors(save.error);
 
+  const [probe, setProbe] = useState({ key: "", project: "", device: "" });
+  const probeKey = probe.key.trim();
+  const eff = useResolvedSetting(probeKey, { project: probe.project.trim().length >= 2 ? probe.project.trim() : undefined, device: probe.device.trim() || undefined }, probeKey.length > 0);
+
   return (
     <div className="space-y-4" data-testid="page-scoped-settings">
+      <section className="card space-y-2 p-4" data-testid="scoped-effective">
+        <div><h2 className="font-bold">{t("scopedSettings.eff_title")}</h2><p className="text-sm text-mute">{t("scopedSettings.eff_note")}</p></div>
+        <div className="grid gap-2 sm:grid-cols-3">
+          <input dir="ltr" className="input" placeholder={t("scopedSettings.col_key")} aria-label={t("scopedSettings.col_key")} data-testid="scoped-eff-key" value={probe.key} onChange={(e) => setProbe({ ...probe, key: e.target.value })} />
+          <input dir="ltr" className="input" placeholder={t("scopedSettings.owner_project")} aria-label={t("scopedSettings.owner_project")} data-testid="scoped-eff-project" value={probe.project} onChange={(e) => setProbe({ ...probe, project: e.target.value })} />
+          <input dir="ltr" className="input" placeholder={t("scopedSettings.owner_device")} aria-label={t("scopedSettings.owner_device")} data-testid="scoped-eff-device" value={probe.device} onChange={(e) => setProbe({ ...probe, device: e.target.value })} />
+        </div>
+        {probeKey && (eff.isError ? (
+          <p role="alert" className="text-sm text-lateInk" data-testid="scoped-eff-error">{errText(eff.error, t)}</p>
+        ) : eff.isLoading ? (
+          <p className="text-sm text-mute" data-testid="scoped-eff-loading">{t("scopedSettings.eff_loading")}</p>
+        ) : eff.data ? (
+          <p className="text-sm" data-testid="scoped-eff-result">
+            <span dir="ltr" className="font-mono break-all">{show(eff.data.value)}</span>{" "}
+            <span className="chip bg-card2 font-semibold" data-testid="scoped-eff-layer">{t("scopedSettings.eff_from", { layer: t(`scopedSettings.scope_${eff.data.scope}`) })}</span>
+          </p>
+        ) : (
+          <p className="text-sm text-mute" data-testid="scoped-eff-none">{t("scopedSettings.eff_none")}</p>
+        ))}
+      </section>
       <section className="card space-y-3 p-4">
         <div><h2 className="font-bold">{t("scopedSettings.title")}</h2><p className="text-sm text-mute">{t("scopedSettings.note")}</p></div>
         <div role="tablist" className="flex flex-wrap gap-2">

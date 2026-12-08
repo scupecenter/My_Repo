@@ -37,3 +37,21 @@ export function useDeleteScopedSetting() {
     onSettled: () => { void qc.invalidateQueries({ queryKey: ["scopedSettings"] }); },
   });
 }
+
+/** 0.15.9152 (P-18): the effective value of one key for the caller, with the layer it came from. A missing key is a 404, shown as "no layer holds it". */
+export type ResolvedSetting = S["ResolvedSetting"];
+export const useResolvedSetting = (key: string, owner: { project?: string; device?: string }, enabled: boolean) =>
+  useQuery<ResolvedSetting | null, ApiError>({
+    queryKey: ["scopedSettings", "resolved", key, owner.project ?? "", owner.device ?? ""],
+    enabled,
+    retry: false,
+    queryFn: async () => {
+      try {
+        const r = await api.get<ResolvedSetting>("/settings/resolved", { query: { key, project: owner.project || undefined, device: owner.device || undefined } });
+        return r.found ? r : null;
+      } catch (e) {
+        if ((e as ApiError).status === 404) return null;
+        throw e;
+      }
+    },
+  });
