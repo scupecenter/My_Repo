@@ -222,6 +222,8 @@ import { MeetingCarryController } from './meeting-carry/meeting-carry.controller
 import { MeetingCarryService } from './meeting-carry/meeting-carry.service';
 import { OpsLimitsController } from './ops/ops-limits.controller';
 import { OpsLimitsService } from './ops/ops-limits.service';
+import { EmailInController } from './security/email-in.controller';
+import { EmailInService } from './security/email-in.service';
 import { SigninBlockController } from './settings/signin-block.controller';
 import { SigninBlockService } from './settings/signin-block.service';
 import { SecurityLocksController } from './security/security-locks.controller';
@@ -385,7 +387,6 @@ export function appModuleFor(config: AppConfig) {
       CustomWidgetsController, // 0.15.594 (own line)
       MailboxController, // 2200 (0.15.75, M5): the Mail section (own line)
       CustomRegistersController,
-      WarehouseLotsController, // 1510 (own line)
       IntakeFormsController,
       PublicIntakeController,
       WarehouseLotsController, // 3822 (own line)
@@ -405,6 +406,7 @@ LinkTriggersController,
 GuestAccessController,
       CapacityController,
       PartialCreditController, // 0.15.269 progress standards
+      EmailInController, // email-in (own line)
       EntityLockSettingsController, // 0.15.1470 site and document locks
       WarehouseBinsController, // 0.15.1491 bin per item per store
       SigninBlockController, // sign-in block (own line)
@@ -472,7 +474,6 @@ GuestAccessController,
     providers: [
       ...BI_PROVIDERS,
       CustomWidgetsService, // 0.15.594 (own line)
-      WarehouseLotsService, // 1510 (own line)
       MailboxService, // 2200 (0.15.75, M5): the Mail section (own line)
       WarehouseLotsService, // 3822 (own line)
       CustomRegistersService,
@@ -494,6 +495,7 @@ LinkTriggersService,
 GuestAccessService,
       CapacityService, HealthChecks,
       PartialCreditService, // 0.15.269 progress standards
+      EmailInService, // email-in (own line)
       EntityLockSettingsService, // 0.15.1470 site and document locks
       WarehouseBinsService, // 0.15.1491 bin per item per store
       SigninBlockService, // sign-in block (own line)
