@@ -18765,7 +18765,7 @@ paths:
       summary: Switch a scheduled job on or off (System Admin, reason, If-Match, audited)
       description: |
         0.15.1097. Only `is_active` of an existing `code` changes; a tick is never added or deleted (422 `validation_failed` on an unknown code: `/jobs[/i]/code`).
-        Audited as `job_registry_update`.
+        Audited as `job_registry_update`. Pausing a security tick (`malware_rescan`) needs a recent step-up (401 `step_up_required`); every other switch stays a plain settings edit.
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}
       requestBody:

@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
+import { StepUpService } from '../auth/step-up.service';
 import type { AuthContext } from '../auth/auth.types';
 import { mapDbError } from '../common/db-errors';
 import { parseIfMatch } from '../common/etag';
@@ -20,9 +21,13 @@ const saveBody = z.object({
  * FR-8 (migration 1097): the scheduler registry. Every signed-in user reads it; only the System Admin or an all-regions delegate of
  * admin.settings switches a tick on or off, with a reason, the ETag and the audit (the database decides). A tick is never added or deleted.
  */
+/** Ticks whose pause is a security-relevant act: switching one off needs a recent step-up (audit 2026-12-08: malware_rescan could be paused
+ * without one). Switching one on never hurts, so it stays a plain settings edit. Extend the set here when a security tick is added. */
+const SECURITY_TICKS = new Set(['malware_rescan']);
+
 @Injectable()
 export class JobRegistryService {
-  constructor(private readonly db: DbService, private readonly access: AccessService) {}
+  constructor(private readonly db: DbService, private readonly access: AccessService, private readonly stepUp: StepUpService) {}
 
   private async door(sql: Prisma.Sql): Promise<Json> {
     await this.db.tx.$executeRaw`SAVEPOINT job_registry`;
@@ -43,9 +48,10 @@ export class JobRegistryService {
     return this.door(Prisma.sql`SELECT job_registry_json() AS r`);
   }
 
-  async save(ifMatch: string | undefined, raw: unknown): Promise<Json> {
+  async save(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Json> {
     const b = parse(saveBody, raw);
     await this.access.requireAdmin('settings', 'edit');
+    if (b.jobs.some((j) => SECURITY_TICKS.has(j.code) && !j.is_active)) await this.stepUp.require(auth);
     const v = ifMatch === undefined || ifMatch.trim() === '' ? (b.version ?? null) : parseIfMatch(ifMatch);
     return this.door(Prisma.sql`SELECT admin_save_job_registry(${JSON.stringify(b.jobs)}::jsonb, ${b.reason}::text, ${v}::int) AS r`);
   }
