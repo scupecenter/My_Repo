@@ -6,7 +6,7 @@ import { PNG, docFlow, slotOf, upload } from './doc-helpers';
 
 /** A valid one-page PDF without a text layer (a scan): the renderer accepts it, the text extractor finds nothing. */
 const SCANNED_PDF = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 100]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF');
-import { startApp, superDbDocs } from './helpers';
+import { beginAs, startApp, superDbDocs } from './helpers';
 import { G } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 // Loaded after the helpers on purpose: a direct import of the service first changes the module evaluation order and breaks the registers/sites dependency cycle.
@@ -66,6 +66,14 @@ async function seedFiles() {
 describe('document_ocr_pending and document_ocr_put (migration 0892)', () => {
   it('selects only clean-scan image files with an unsupported or empty text row never OCRed, and the writer stamps the attempt', async () => {
     const s = await seedFiles();
+    // 9428: both doors refuse a call outside a background job (signed context via = 'job')
+    await expect(db.query(`SELECT * FROM document_ocr_pending(5)`)).rejects.toMatchObject({ code: '42501' });
+    await expect(db.query(`SELECT document_ocr_put($1::uuid, 'done', 'x')`, [s.imgEmpty])).rejects.toMatchObject({ code: '42501' });
+    // 9428 names the job document_text (the family-G gate of 9464 agrees, so merge order does not matter): document_ocr no longer opens the doors
+    await db.query('BEGIN');
+    await beginAs(db, null, { via: 'job', jobName: 'document_ocr' });
+    await expect(db.query(`SELECT * FROM document_ocr_pending(5)`)).rejects.toMatchObject({ code: '42501' });
+    await db.query('ROLLBACK');
     const pending = await jobQuery('document_text', `SELECT file_id::text AS id FROM document_ocr_pending(200)`);
     const ids = pending.rows.map((r: { id: string }) => r.id);
     expect(ids).toContain(s.imgUnsupported);
