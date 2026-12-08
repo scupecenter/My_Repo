@@ -20,6 +20,20 @@ const set = (body: unknown, reason: string, version: number | null) =>
   db.query('SELECT admin_set_data_quality($1::jsonb, $2, $3::int) AS j', [JSON.stringify(body), reason, version]);
 const body = (over: Record<string, unknown> = {}) => ({ enabled: true, checks: ['site_required_empty', 'missing_photos'], required_site_fields: ['latitude', 'address'], max_rows: 50, ...over });
 
+/** Runs one statement in a signed job context, committed (the shape of the scheduled jobs). */
+async function asJob(c: Pick<PgClient, 'query'>, sql: string, jobName = 'test'): Promise<{ rows: Record<string, unknown>[] }> {
+  await c.query('BEGIN');
+  try {
+    await beginAs(c, null, { via: 'job', jobName });
+    const r = await c.query(sql);
+    await c.query('COMMIT');
+    return r;
+  } catch (e) {
+    await c.query('ROLLBACK');
+    throw e;
+  }
+}
+
 describe('data quality settings (0476)', () => {
   it('reads the defaults, saves a valid change with one audit row, and refuses a stale version, an unknown check and an unknown field', async () => {
     await db.query('BEGIN');
@@ -50,7 +64,7 @@ describe('settings reference health (4083)', () => {
     await db.query('BEGIN');
     await beginAs(db, adminId);
     const before = (await db.query('SELECT count(*)::int AS n FROM audit_log')).rows[0].n;
-    const rows = (await db.query('SELECT settings_reference_health() AS j')).rows[0].j as { area: string; ref: string; problem: string }[];
+    const rows = (await asJob(db, 'SELECT settings_reference_health() AS j', 'test')).rows[0].j as { area: string; ref: string; problem: string }[];
     expect(Array.isArray(rows)).toBe(true);
     for (const r of rows) expect(Object.keys(r).sort()).toEqual(['area', 'problem', 'ref']);
     expect((await db.query('SELECT count(*)::int AS n FROM audit_log')).rows[0].n).toBe(before);
@@ -62,7 +76,7 @@ describe('settings reference health (4083)', () => {
     await beginAs(db, adminId);
     const lnk = (await db.query(`SELECT register_key, field_code FROM register_links WHERE is_active ORDER BY register_key, field_code LIMIT 1`)).rows[0];
     expect(lnk).toBeTruthy();
-    const count = async () => ((await db.query('SELECT settings_reference_health() AS j')).rows[0].j as { area: string; problem: string }[]).filter((r) => r.area === 'link_fill').length;
+    const count = async () => ((await asJob(db, 'SELECT settings_reference_health() AS j', 'test')).rows[0].j as { area: string; problem: string }[]).filter((r) => r.area === 'link_fill').length;
     const before = await count();
     await db.query(`INSERT INTO register_link_fills (register_key, link_field, target_field, source_field, is_active) VALUES ($1, $2, 'no_such_target', 'no_such_source', false)`, [lnk.register_key, lnk.field_code]);
     expect(await count()).toBe(before);                                     // inactive: not checked

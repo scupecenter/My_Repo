@@ -8,7 +8,14 @@
 -- visibility entries (user, role, group). Not checkable in the database: the route of an alert rule link (routes live in the web app), the notification
 -- policy and mail kinds (read from their own screens).
 CREATE OR REPLACE FUNCTION public.settings_reference_health() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+#variable_conflict use_column
+BEGIN
+  -- grant-gate: a signed-in actor, or a signed job context (via = job with a job_name); nothing else.
+  IF public.app_actor() IS NULL AND (public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'settings_reference_health: sign in or job context required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN (
 WITH mods AS (
   SELECT module_key AS k FROM public.register_definitions WHERE module_key IS NOT NULL
   UNION SELECT split_part(module_key, '.', 1) FROM public.permission_grants
@@ -91,7 +98,8 @@ WITH mods AS (
        OR (e.kind = 'group' AND NOT EXISTS (SELECT 1 FROM public.groups g WHERE g.id = e.ref_id))
 )
 SELECT coalesce(jsonb_agg(jsonb_build_object('area', area, 'ref', ref, 'problem', problem) ORDER BY area, ref, problem), '[]'::jsonb) FROM probs
-$$;
+  );
+END $$;
 ALTER FUNCTION public.settings_reference_health() OWNER TO pmis_definer;
 REVOKE ALL ON FUNCTION public.settings_reference_health() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.settings_reference_health() TO pmis_definer, pmis_app;
