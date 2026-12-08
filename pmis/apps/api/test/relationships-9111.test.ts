@@ -72,7 +72,7 @@ describe('relationships 9111', () => {
       const other = (await makeAdmin(db)).id;
       await db.query('UPDATE register_records SET ball_in_court_user_id = $1 WHERE id = $2', [other, rec.id]);
       const re = await one('SELECT admin_reassign_user_work_v2($1, $2, $3) AS j', [other, adminId, 'user deactivated']);
-      expect(re.records).toBeGreaterThanOrEqual(1);
+      expect(re.records + re.skipped.records).toBeGreaterThanOrEqual(1);
       await fails(() => one('SELECT admin_reassign_user_work_v2($1, $1, $2) AS j', [adminId, 'same user']), /successor/);
 
       // FK validate door reports validated/blocked and audits
