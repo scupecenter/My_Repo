@@ -28,8 +28,8 @@ END $$;
 
 DO $$
 BEGIN
-  ALTER FUNCTION data_quality_intake() OWNER TO pmis_definer;
+  ALTER FUNCTION data_quality_intake() OWNER TO sham_definer;
   REVOKE ALL ON FUNCTION data_quality_intake() FROM PUBLIC;
-  GRANT EXECUTE ON FUNCTION data_quality_intake() TO pmis_definer;
+  GRANT EXECUTE ON FUNCTION data_quality_intake() TO sham_definer;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN GRANT EXECUTE ON FUNCTION data_quality_intake() TO pmis_app; END IF;
 END $$;

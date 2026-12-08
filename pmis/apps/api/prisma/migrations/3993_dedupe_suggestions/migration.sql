@@ -31,9 +31,9 @@ END $$;
 
 DO $$
 BEGIN
-  ALTER FUNCTION data_dedupe_suggestions(text,integer) OWNER TO pmis_definer;
+  ALTER FUNCTION data_dedupe_suggestions(text,integer) OWNER TO sham_definer;
   REVOKE ALL ON FUNCTION data_dedupe_suggestions(text,integer) FROM PUBLIC;
-  GRANT EXECUTE ON FUNCTION data_dedupe_suggestions(text,integer) TO pmis_definer;
+  GRANT EXECUTE ON FUNCTION data_dedupe_suggestions(text,integer) TO sham_definer;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION data_dedupe_suggestions(text,integer) TO pmis_app;
   END IF;
