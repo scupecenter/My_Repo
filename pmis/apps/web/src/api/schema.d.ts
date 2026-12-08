@@ -4,6 +4,217 @@
  */
 
 export interface paths {
+    "/entities/{kind}/{id}/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The workflow history of a task or a register record, by kind and id (0.15.927)
+         * @description 0.15.927 (FR-6d). Hands the read to the history reader that owns the kind (`GET /tasks/{id}/history`, `GET /registers/{key}/records/{id}/history`), so visibility, paging and shape are unchanged. 404 for a kind with no active feature or no history reader.
+         */
+        get: operations["listEntityActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/entities/{kind}/{id}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The comment thread of any record whose kind has the comments feature (0.15.4943)
+         * @description 0.15.4943 (FR-6). One reader for the comments of every kind in `entity_features` with the `comments` feature active (today `task` and `register_record`). It hands the read to the reader that already owns that kind, so visibility, region and module checks, paging and the Comment shape are those of `GET /tasks/{task_id}/comments` and `GET /registers/{register_key}/records/{record_id}/comments`. For `register_record` the id is the stable record (entity) id. 404 when the record is not visible, or the kind has no active comments feature; 422 for a malformed kind or id.
+         */
+        get: operations["listEntityComments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/entities/{kind}/{id}/follow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Follow any record whose kind has the follows feature (0.15.927)
+         * @description 0.15.927 (FR-6b). Hands the follow to the existing site or register-record follow (X2), so the view right, regions and idempotence are unchanged. 404 when the kind has no active `follows` feature (Settings > Registers > Entity features).
+         */
+        put: operations["followEntity"];
+        post?: never;
+        /**
+         * Stop following a record by kind and id (0.15.927)
+         * @description Removes only the caller's own follow. Still allowed after the feature is hidden in Settings.
+         */
+        delete: operations["unfollowEntity"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/entities/{kind}/{id}/labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's own labels on a record whose kind has the labels feature (0.15.927)
+         * @description 0.15.927 (FR-6c). Hands the read to the personal labels reader (`GET /labels/links`), so only the caller's own labels are returned. 404 when the kind has no active `labels` feature.
+         */
+        get: operations["listEntityLabels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/entities/{kind}/{id}/lock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Whether a record is locked (0.15.1116)
+         * @description 0.15.1116 (FR-6 step 3). 404 for a kind with no lock here or a record the caller cannot open. `enabled` is false while the switch is off or the kind is excluded.
+         */
+        get: operations["getRecordLock"];
+        /**
+         * Lock or unlock a record (0.15.1116)
+         * @description 0.15.1116. System Admin only (403 `action_forbidden`), reason, step-up; audited as `record_lock` or `record_unlock`. 409 `feature_off` while the switch is off or the kind is excluded; 409 `invalid_transition` when it is already in that state. While a record is locked every writer of its table answers 403 `register_locked` except for a System Admin and system jobs.
+         */
+        put: operations["setRecordLock"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/entity-features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The features (comments, follows, labels) of each kind of record (0.15.924)
+         * @description 0.15.924 (FR-5). One catalogue of which features each kind of record has: per row the kind, the feature, the names, the permission module that governs it, the active flag and the order. Optional `kind` filter. Holds no records. Anyone signed in reads it.
+         */
+        get: operations["listEntityFeatures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/entity-kinds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The kinds of record that other records point at (0.15.4939)
+         * @description 0.15.4939 (FR-1). One catalogue for the polymorphic references: per kind the names, the permission module that governs reading it, where it opens (`href_template`, `{id}` and `{site_id}`), whether the related-records panel supports it, the active flag and the order. Holds no records. Anyone signed in reads it.
+         */
+        get: operations["listEntityKinds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/file-sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The owner tables of stored files (0.15.923)
+         * @description 0.15.923 (FR-4). One catalogue of where files are owned: per source the names, the kind of record that owns the files, the permission module that governs reading them, the active flag and the order. Holds no files. Anyone signed in reads it.
+         */
+        get: operations["listFileSources"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The live files of one record from every file source (0.15.923)
+         * @description 0.15.923 (FR-4). The live (not withdrawn, not rejected, current) stored files owned by the record `kind`/`id`, read from the active file sources of that kind: name, type, size, SHA-256, upload time and scan state (`clean`, `pending_rescan`, `infected`, `legacy`). The storage key is never returned and no download path changes. The owner record must be readable (404 otherwise); files whose source module the caller lacks for the owner's region are counted in `hidden`, never described. 422 for an unknown kind or a bad id.
+         */
+        get: operations["listRecordFiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/link-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The kinds of link kept between records (0.15.922)
+         * @description 0.15.922 (FR-2). The link types of the one link store (`record_links`): names, the kinds at both ends, where the link comes from (`source`), the active flag, the order and how many links exist. Holds no records. Anyone signed in reads it.
+         */
+        get: operations["listLinkTypes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/notification-prefs": {
         parameters: {
             query?: never;
@@ -320,7 +531,7 @@ export interface paths {
          *     unauthenticated caller cannot learn anyone's email. Status, headers and timing are the same whether or not the identifier
          *     matches. The lookup is rate limited per IP and per identifier (429 `rate_limited`). On the callback, when the identifier
          *     resolved to a registry row, the token account must equal that row's email or sign-in is refused and logged (ADR 0002 §9b).
-         *     PMIS never stores passwords; local sign-in is deferred.
+         *     Sham never stores passwords; local sign-in is deferred.
          */
         get: operations["authLogin"];
         put?: never;
@@ -360,7 +571,7 @@ export interface paths {
         };
         /**
          * Current session state and CSRF token
-         * @description A timer-driven call sends `X-PMIS-Live: 1`; it does not extend the idle timeout.
+         * @description A timer-driven call sends `X-Sham-Live: 1`; it does not extend the idle timeout.
          */
         get: operations["getSession"];
         put?: never;
@@ -484,12 +695,12 @@ export interface paths {
          *     same 401 `invalid_credentials` with the same text and similar timing, whether the identifier is unknown, the password is
          *     wrong, the account is locked (5 failures lock it for 15 minutes) or local sign-in is off for it, so the response never
          *     tells who is registered. Rate limited per IP and per identifier (429 `rate_limited`). On success the session cookie
-         *     `pmis_session` is set (`HttpOnly`, `Secure`, `SameSite=Strict`, path `/api`). When the password was set by an admin,
+         *     `sham_session` is set (`HttpOnly`, `Secure`, `SameSite=Strict`, path `/api`). When the password was set by an admin,
          *     `must_change_password` is true and every call except `/auth/*` and `GET /me` answers 403 `password_change_required`
          *     until `POST /auth/local/password` succeeds. A suspended or disabled account gets 401 `invalid_credentials` too.
          *
          *     **Two-factor (0.5.0).** When the user's two-factor is on, a right password does not create a session: the answer is 200 `PendingSignIn`
-         *     and the cookie `pmis_2fa` (HttpOnly, SameSite=Strict, path `/api/v1/auth/local/2fa`, 5 minutes, single use). `next` = `two_factor`
+         *     and the cookie `sham_2fa` (HttpOnly, SameSite=Strict, path `/api/v1/auth/local/2fa`, 5 minutes, single use). `next` = `two_factor`
          *     (call `POST /auth/local/2fa`) or `enrol` (the user has no authenticator yet: call the enrolment endpoints). Nothing else is reachable
          *     with that cookie. The database refuses to create the session until a code success is recorded after the password check.
          */
@@ -577,9 +788,9 @@ export interface paths {
         put?: never;
         /**
          * Second step of sign-in - the code from the authenticator app (or one recovery code)
-         * @description Needs the pending sign-in cookie `pmis_2fa` from `POST /auth/local/login` (kind `two_factor`). Send `code` (6 digits, RFC 6238, SHA-1,
+         * @description Needs the pending sign-in cookie `sham_2fa` from `POST /auth/local/login` (kind `two_factor`). Send `code` (6 digits, RFC 6238, SHA-1,
          *     30 seconds, one step of tolerance either side) or `recovery_code` (one of the 10 codes, each works once), not both. On success the
-         *     pending sign-in is used up, the session cookie `pmis_session` is set and `Session.mfa` is true. A time step is accepted once: the
+         *     pending sign-in is used up, the session cookie `sham_session` is set and `Session.mfa` is true. A time step is accepted once: the
          *     code that signed in cannot be used again (401 `invalid_code`, the detail says it was already used). A wrong code is 401 `invalid_code`
          *     and counts toward the lock: 5 wrong codes in a row lock the account for 15 minutes, the same lock as passwords, and end every pending
          *     sign-in. The code counter is separate from the password counter. A missing, expired, used or wrong-kind pending cookie is 401
@@ -603,9 +814,9 @@ export interface paths {
         put?: never;
         /**
          * Second step of a sign-in from a new browser - the 6-digit code mailed to the account (0.15.192)
-         * @description Needs the pending sign-in cookie `pmis_2fa` from `POST /auth/local/login` when it answered `next` = `device_code`. Only exists while an admin has turned the
+         * @description Needs the pending sign-in cookie `sham_2fa` from `POST /auth/local/login` when it answered `next` = `device_code`. Only exists while an admin has turned the
          *     new-device code on (it is off by default). The code works once and ends after `code_minutes`. A wrong code is 422 `invalid_code`; the fifth wrong code ends the
-         *     challenge (401 `unauthenticated`: sign in again). On success the browser is remembered for this account (a hash of the `pmis_dev` cookie), the session cookie
+         *     challenge (401 `unauthenticated`: sign in again). On success the browser is remembered for this account (a hash of the `sham_dev` cookie), the session cookie
          *     is set. Rate limited (429). Failures are written to the security log.
          */
         post: operations["localDeviceCode"];
@@ -626,7 +837,7 @@ export interface paths {
         put?: never;
         /**
          * The passkey challenge for the pending two-step sign-in (0.15.194)
-         * @description Needs the pending sign-in cookie `pmis_2fa` (`next` = `two_factor`). Answers `available` false and `options` null when passkeys are off or the account has none: the page then shows only the code. Otherwise `options` is the WebAuthn request (challenge valid 5 minutes, single use, user verification required). Rate limited (429).
+         * @description Needs the pending sign-in cookie `sham_2fa` (`next` = `two_factor`). Answers `available` false and `options` null when passkeys are off or the account has none: the page then shows only the code. Otherwise `options` is the WebAuthn request (challenge valid 5 minutes, single use, user verification required). Rate limited (429).
          */
         post: operations["localPasskeyOptions"];
         delete?: never;
@@ -819,6 +1030,154 @@ export interface paths {
          * @description Same rights as create. A department is never deleted; deactivating it keeps its members' link.
          */
         patch: operations["updateDepartment"];
+        trace?: never;
+    };
+    "/record-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Both directions of the links of one record (0.15.922)
+         * @description 0.15.922 (FR-2). The links of the record `kind`/`id` from the one link store, `out` (this record points at it) and `in` (it points at this record). A link is returned only when the caller can read both ends (row-level security of each end) and holds the view right of the module of the other end for its region; links that fail the module or region check are counted in `hidden`, never described. 404 when the record is missing or the caller may not read it; 422 for an unknown kind or a bad id.
+         */
+        get: operations["listRecordLinks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/entity-features/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit the name, active flag or order of an entity feature (reason, If-Match, audited)
+         * @description 0.15.924 (FR-5). System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Only `name_en`, `name_ar`, `is_active` and `sort_order` change; the kind, feature and storage table are code. A row is hidden with `is_active` false, never deleted. 404 for an unknown code. Field errors (422 `validation_failed`): `invalid`, `unknown_field`. One audit row with before and after.
+         */
+        patch: operations["patchEntityFeature"];
+        trace?: never;
+    };
+    "/settings/entity-kinds/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit the name, active flag or order of an entity kind (reason, If-Match, audited)
+         * @description 0.15.4939 (FR-1). System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Only `name_en`, `name_ar`, `is_active` and `sort_order` change; the table, expressions and module are code. A kind is hidden with `is_active` false, never deleted. 404 for an unknown kind. Field errors (422 `validation_failed`): `invalid`, `unknown_field`. One audit row with before and after.
+         */
+        patch: operations["patchEntityKind"];
+        trace?: never;
+    };
+    "/settings/file-sources/{source}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit the name, active flag or order of a file source (reason, If-Match, audited)
+         * @description 0.15.923 (FR-4). System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Only `name_en`, `name_ar`, `is_active` and `sort_order` change; the table, columns and module are code. A source is hidden with `is_active` false, never deleted. 404 for an unknown source. Field errors (422 `validation_failed`): `invalid`, `unknown_field`. One audit row with before and after.
+         */
+        patch: operations["patchFileSource"];
+        trace?: never;
+    };
+    "/settings/link-types/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit the name, active flag or order of a link type (reason, If-Match, audited)
+         * @description 0.15.922 (FR-2). System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Only `name_en`, `name_ar`, `is_active` and `sort_order` change; the kinds and the source are code. A type is hidden with `is_active` false, never deleted. 404 for an unknown type. Field errors (422 `validation_failed`): `invalid`, `unknown_field`. One audit row with before and after.
+         */
+        patch: operations["patchLinkType"];
+        trace?: never;
+    };
+    "/settings/record-locks/columns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The column locks and the lockable columns of each kind (0.15.1117)
+         * @description 0.15.1117 (FR-6 step 3). System Admin only (403 `action_forbidden`). `locks` are the open column locks; `columns` lists, per kind, the real columns of its table that can be locked.
+         */
+        get: operations["getRecordColumnLocks"];
+        /**
+         * Lock or unlock one column of a kind (0.15.1117)
+         * @description 0.15.1117. System Admin only, reason, step-up; audited as `record_column_lock` or `record_column_unlock`. 422 `validation_failed` (`/kind`, `/column` `not_in_list`), 409 `invalid_transition` when it is already in that state. It takes effect only while the switch of `/settings/record-locks` is on.
+         */
+        put: operations["setRecordColumnLock"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/record-locks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The switch and the kinds of the record locks (0.15.1116)
+         * @description 0.15.1116 (FR-6 step 3). System Admin only (403 `action_forbidden`). `enabled` is false until an admin turns it on; nothing is refused while it is off. `kinds` is the closed list that can be locked (site, company, task, snag, document); register records and warehouse items keep their own locks.
+         */
+        get: operations["getRecordLocksSetting"];
+        /**
+         * Change the switch and the excluded kinds (0.15.1116)
+         * @description 0.15.1116. System Admin, reason, step-up, If-Match; audited as `record_locks_update`. 422 `validation_failed` (`/enabled`, `/excluded_kinds[/i]` `unknown_kind` or `duplicate`, `unknown_key`).
+         */
+        put: operations["setRecordLocksSetting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/users/{user_id}/org": {
@@ -1057,7 +1416,7 @@ export interface paths {
         };
         /**
          * Announcements I have not answered yet, oldest first (the web app shows them as a blocking pop-up)
-         * @description Pending and must-change-password accounts may call it too. A timer-driven call sends `X-PMIS-Live: 1`.
+         * @description Pending and must-change-password accounts may call it too. A timer-driven call sends `X-Sham-Live: 1`.
          */
         get: operations["listMyPendingAnnouncements"];
         put?: never;
@@ -1652,6 +2011,120 @@ export interface paths {
          * @description Needs `create` on `users` (all regions). 409 `invalid_transition` unless the invitation is pending.
          */
         post: operations["revokeUserInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intake-forms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The public intake forms the caller manages (all of them for a System Admin)
+         * @description 0.15.600. A form's owner and creator and a System Admin see it. `sharing_locked` is true while the lock `block_public_sharing` is on (links then answer like unknown links). The token is never listed (only its last 4 characters, `token_hint`).
+         */
+        get: operations["listIntakeForms"];
+        put?: never;
+        /**
+         * Make a public intake form and its link
+         * @description 0.15.600. The caller becomes the owner: the records of the form are created as this person, so the caller must hold the create right of the register and be an entry holder of its Matrix row (403 `action_forbidden`, 403 `not_eligible_holder`). Only a register with a triage queue (422 `validation_failed`, code `no_triage`). `field_codes` are the asked fields (active, typed by a person: text, number, date, list, yes/no). `fixed` presets other fields (a date field accepts the word `@today`). Refused with 403 `action_forbidden` (`sharing_locked`) while the admin lock `block_public_sharing` is on. The answer carries `token` once: only its hash is stored, it cannot be shown again (replace the link instead).
+         */
+        post: operations["createIntakeForm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intake-forms/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a form that is switched off
+         * @description 0.15.600. 409 `invalid_transition` while the form is on. The records it created stay.
+         */
+        delete: operations["deleteIntakeForm"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a form, switch it off or on, set its expiry and limits
+         * @description 0.15.600. The register and the site never change (make a new form). Switching a form on is refused while the lock `block_public_sharing` is on. Switching it off ends the link at once.
+         */
+        patch: operations["updateIntakeForm"];
+        trace?: never;
+    };
+    "/intake-forms/{id}/replace-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a new link; the old one stops working at once
+         * @description 0.15.600. The new `token` is in this answer only. Refused while the lock `block_public_sharing` is on.
+         */
+        post: operations["replaceIntakeFormLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intake-forms/{id}/submissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The last 50 submissions of a form
+         * @description 0.15.600. Who sent it (name and contact as typed, both optional), when, the record created and its triage state.
+         */
+        get: operations["listIntakeSubmissions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/intake/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the shared page shows (public, no session)
+         * @description 0.15.600. Answers only the name, the texts and the asked fields; never the site, the register, the owner or any record. An unknown, switched-off, expired or malformed link, an owner who is no longer active, and any link while the lock `block_public_sharing` is on, all answer the same 404 `not_found`. Rate limited per client address (429 `rate_limited`). No cookie is read or set.
+         */
+        get: operations["getPublicIntakeForm"];
+        put?: never;
+        /**
+         * Send the form (public, no session)
+         * @description 0.15.600. Only the asked fields count, each checked by its type (422 `validation_failed` with `errors[]`; plain text only: `<`, `>` and HTML entities are refused). The hidden field `website` is the honeypot: when it is filled the answer is the same 201 and nothing is written. The record is created as the form owner by the register's own create function (so its rules, the owner's live rights, the audit and the triage queue apply); when that fails for any reason about the owner or the register the sender gets the same 404 as an unknown link. Limits: the form's `max_per_hour`, a share of it per sender, and 10 sends an hour per address (429 `rate_limited`, `Retry-After`).
+         */
+        post: operations["submitPublicIntakeForm"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3215,7 +3688,7 @@ export interface paths {
         put?: never;
         /**
          * Add a slot to the task (one more candidate, or a conditional document that applies)
-         * @description For a document type placed on the task: a document that is `conditional` and whose rule GSDN Workspace cannot evaluate yet (declare that it applies), or one more slot of the same type for another candidate
+         * @description For a document type placed on the task: a document that is `conditional` and whose rule Sham PMIS cannot evaluate yet (declare that it applies), or one more slot of the same type for another candidate
          *     (`candidate_label`, for example each SAR candidate of A1). Allowed to Data Entry (L1) while the task is pending or ongoing. 409 `duplicate` when a slot of that type and label exists already.
          */
         post: operations["addTaskSlot"];
@@ -4623,7 +5096,7 @@ export interface paths {
         };
         /**
          * Online now, for the logs screens (device, sign-in method, MFA)
-         * @description Same rights and polling rule as `GET /sessions/active` (System Admin or `manage_users`; `X-PMIS-Live: 1` never extends the idle timeout). The raw `ip` is returned to System Admins only. At most 500 live sessions, most recent activity first.
+         * @description Same rights and polling rule as `GET /sessions/active` (System Admin or `manage_users`; `X-Sham-Live: 1` never extends the idle timeout). The raw `ip` is returned to System Admins only. At most 500 live sessions, most recent activity first.
          */
         get: operations["listAdminSessions"];
         put?: never;
@@ -4841,7 +5314,7 @@ export interface paths {
         };
         /**
          * Health for an external monitor (no session; words only)
-         * @description For a monitor outside GSDN Workspace (owner answer Q167). No counts, names or addresses. 200 with `ok` or `degraded` (mail failing, an integrity break, a failed job in the last 24 hours, the document store not writable, or the database behind the code's migration level); 503 `down` when the database does not answer. The API itself does not limit it; a reverse proxy in front may answer 429.
+         * @description For a monitor outside Sham PMIS (owner answer Q167). No counts, names or addresses. 200 with `ok` or `degraded` (mail failing, an integrity break, a failed job in the last 24 hours, the document store not writable, or the database behind the code's migration level); 503 `down` when the database does not answer. The API itself does not limit it; a reverse proxy in front may answer 429.
          */
         get: operations["getHealth"];
         put?: never;
@@ -4878,7 +5351,7 @@ export interface paths {
         };
         /**
          * Who is online now
-         * @description Needs a System Admin or the grant `manage_users`. The screen polls this with `X-PMIS-Live: 1`; polling never counts as user activity, so it cannot keep a session alive. `status` is `online` when the person had real activity inside the presence window (server setting, default 5 minutes), otherwise `idle`. The raw `ip` is returned to System Admins only; for everyone else it is null.
+         * @description Needs a System Admin or the grant `manage_users`. The screen polls this with `X-Sham-Live: 1`; polling never counts as user activity, so it cannot keep a session alive. `status` is `online` when the person had real activity inside the presence window (server setting, default 5 minutes), otherwise `idle`. The raw `ip` is returned to System Admins only; for everyone else it is null.
          */
         get: operations["listActiveSessions"];
         put?: never;
@@ -5180,6 +5653,50 @@ export interface paths {
         };
         /** Settings visible to the caller (admin sees all keys) */
         get: operations["listSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/imports/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who may merge duplicate sites (imports.merge)
+         * @description 0.15.935. Every signed-in user may read it. `templates_owner` (default false): a holder of `templates` edit for all regions may merge besides the System Admin. `can_merge` tells whether the caller may merge now.
+         */
+        get: operations["getImportsMerge"];
+        /**
+         * Change who may merge duplicate sites (reason, If-Match, audited)
+         * @description 0.15.935. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise).
+         */
+        put: operations["setImportsMerge"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/site-merge/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The log of site merges
+         * @description 0.15.935. For the people who may merge (403 `action_forbidden` otherwise). The reason and the counts of each merge are in its audit row (`site_merge`).
+         */
+        get: operations["getSiteMergeLog"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6554,7 +7071,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The 45 SLA sheet columns D:AV and GSDN Workspace task of each (Q14)
+         * The 45 SLA sheet columns D:AV and Sham PMIS task of each (Q14)
          * @description 0.12.0. Needs `admin.settings` view. B-10a and B-10b are both measured by B10 (flag `rt_or_gf`); B-6 is tagged `inherited` (Q13).
          */
         get: operations["listSlaMasterColumns"];
@@ -7498,8 +8015,8 @@ export interface paths {
          */
         get: operations["getMfaExemption"];
         /**
-         * Exempt a user from GSDN Workspace MFA requirement
-         * @description Removes only GSDN Workspace `amr = mfa` check for sign-in and step-up of that user. MFA enforced by Entra Conditional Access is not affected. Needs a reason and the acting admin's own step-up. Nobody can exempt themselves (403 `self_beneficiary`). The user is emailed and sees an "MFA exempt" badge on Users & Roles.
+         * Exempt a user from Sham PMIS MFA requirement
+         * @description Removes only Sham PMIS `amr = mfa` check for sign-in and step-up of that user. MFA enforced by Entra Conditional Access is not affected. Needs a reason and the acting admin's own step-up. Nobody can exempt themselves (403 `self_beneficiary`). The user is emailed and sees an "MFA exempt" badge on Users & Roles.
          */
         put: operations["setMfaExemption"];
         post?: never;
@@ -8752,6 +9269,76 @@ export interface paths {
          * @description Every signed-in user may read it (the logo is the organization identity, not user data). 404 when the key is unknown or the asset is hidden. Cache with the `version` of `UiIdentity.logo` as the query `v`.
          */
         get: operations["getUiAsset"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/field-forms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The field form kinds (0.15.1496)
+         * @description Every signed-in user may read it (Field mode lists the enabled kinds). `can_edit` is true for a System Admin or a delegate of `settings` edit for all regions.
+         */
+        get: operations["getFieldForms"];
+        /**
+         * Set the field form kinds (reason, step-up, If-Match, audited) (0.15.1496)
+         * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required. Unknown keys and invalid values are 422 (codes and field keys are unique, a choice field has 2 to 20 options); saving the values in force is 409 `invalid_transition`. Audited `field_forms_update`.
+         */
+        put: operations["setFieldForms"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sites/{site_id}/field-forms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The filled field forms of a site, newest first, at most 100 (0.15.1496)
+         * @description Needs the view right on `sites` in the region of the site (403 `action_forbidden`). The signature image is not included; `GET /field-forms/{id}/signature` reads it.
+         */
+        get: operations["listFieldForms"];
+        put?: never;
+        /**
+         * Fill a field form (0.15.1496)
+         * @description Needs the view right on `sites` in the region of the site. `client_id` is the id of the queued action on the device: a replay returns the first row with `replayed` true and writes nothing. The answers are checked against the form kind (unknown key, required, type, option) and a kind with a signature needs `signature` and `signer_name` (422). Answers are never changed afterwards.
+         */
+        post: operations["submitFieldForm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/field-forms/{id}/signature": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The signature image of a filled field form (0.15.1496)
+         * @description Needs the view right on `sites` in the region of the form (404 otherwise).
+         */
+        get: operations["getFieldFormSignature"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10213,365 +10800,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/entity-kinds": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The kinds of record that other records point at (0.15.921)
-         * @description 0.15.921 (FR-1). One catalogue for the polymorphic references: per kind the names, the permission module that governs reading it, where it opens (`href_template`, `{id}` and `{site_id}`), whether the related-records panel supports it, the active flag and the order. Holds no records. Anyone signed in reads it.
-         */
-        get: operations["listEntityKinds"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/entity-kinds/{kind}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * Edit the name, active flag or order of an entity kind (reason, If-Match, audited)
-         * @description 0.15.921 (FR-1). System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Only `name_en`, `name_ar`, `is_active` and `sort_order` change; the table, expressions and module are code. A kind is hidden with `is_active` false, never deleted. 404 for an unknown kind. Field errors (422 `validation_failed`): `invalid`, `unknown_field`. One audit row with before and after.
-         */
-        patch: operations["patchEntityKind"];
-        trace?: never;
-    };
-    "/link-types": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The kinds of link kept between records (0.15.922)
-         * @description 0.15.922 (FR-2). The link types of the one link store (`record_links`): names, the kinds at both ends, where the link comes from (`source`), the active flag, the order and how many links exist. Holds no records. Anyone signed in reads it.
-         */
-        get: operations["listLinkTypes"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/link-types/{code}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * Edit the name, active flag or order of a link type (reason, If-Match, audited)
-         * @description 0.15.922 (FR-2). System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Only `name_en`, `name_ar`, `is_active` and `sort_order` change; the kinds and the source are code. A type is hidden with `is_active` false, never deleted. 404 for an unknown type. Field errors (422 `validation_failed`): `invalid`, `unknown_field`. One audit row with before and after.
-         */
-        patch: operations["patchLinkType"];
-        trace?: never;
-    };
-    "/record-links": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Both directions of the links of one record (0.15.922)
-         * @description 0.15.922 (FR-2). The links of the record `kind`/`id` from the one link store, `out` (this record points at it) and `in` (it points at this record). A link is returned only when the caller can read both ends (row-level security of each end) and holds the view right of the module of the other end for its region; links that fail the module or region check are counted in `hidden`, never described. 404 when the record is missing or the caller may not read it; 422 for an unknown kind or a bad id.
-         */
-        get: operations["listRecordLinks"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/file-sources": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The owner tables of stored files (0.15.923)
-         * @description 0.15.923 (FR-4). One catalogue of where files are owned: per source the names, the kind of record that owns the files, the permission module that governs reading them, the active flag and the order. Holds no files. Anyone signed in reads it.
-         */
-        get: operations["listFileSources"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/file-sources/{source}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * Edit the name, active flag or order of a file source (reason, If-Match, audited)
-         * @description 0.15.923 (FR-4). System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Only `name_en`, `name_ar`, `is_active` and `sort_order` change; the table, columns and module are code. A source is hidden with `is_active` false, never deleted. 404 for an unknown source. Field errors (422 `validation_failed`): `invalid`, `unknown_field`. One audit row with before and after.
-         */
-        patch: operations["patchFileSource"];
-        trace?: never;
-    };
-    "/files": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The live files of one record from every file source (0.15.923)
-         * @description 0.15.923 (FR-4). The live (not withdrawn, not rejected, current) stored files owned by the record `kind`/`id`, read from the active file sources of that kind: name, type, size, SHA-256, upload time and scan state (`clean`, `pending_rescan`, `infected`, `legacy`). The storage key is never returned and no download path changes. The owner record must be readable (404 otherwise); files whose source module the caller lacks for the owner's region are counted in `hidden`, never described. 422 for an unknown kind or a bad id.
-         */
-        get: operations["listRecordFiles"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/entity-features": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The features (comments, follows, labels) of each kind of record (0.15.924)
-         * @description 0.15.924 (FR-5). One catalogue of which features each kind of record has: per row the kind, the feature, the names, the permission module that governs it, the active flag and the order. Optional `kind` filter. Holds no records. Anyone signed in reads it.
-         */
-        get: operations["listEntityFeatures"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/entity-features/{code}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * Edit the name, active flag or order of an entity feature (reason, If-Match, audited)
-         * @description 0.15.924 (FR-5). System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Only `name_en`, `name_ar`, `is_active` and `sort_order` change; the kind, feature and storage table are code. A row is hidden with `is_active` false, never deleted. 404 for an unknown code. Field errors (422 `validation_failed`): `invalid`, `unknown_field`. One audit row with before and after.
-         */
-        patch: operations["patchEntityFeature"];
-        trace?: never;
-    };
-    "/entities/{kind}/{id}/comments": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The comment thread of any record whose kind has the comments feature (0.15.925)
-         * @description 0.15.925 (FR-6). One reader for the comments of every kind in `entity_features` with the `comments` feature active (today `task` and `register_record`). It hands the read to the reader that already owns that kind, so visibility, region and module checks, paging and the Comment shape are those of `GET /tasks/{task_id}/comments` and `GET /registers/{register_key}/records/{record_id}/comments`. For `register_record` the id is the stable record (entity) id. 404 when the record is not visible, or the kind has no active comments feature; 422 for a malformed kind or id.
-         */
-        get: operations["listEntityComments"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/entities/{kind}/{id}/follow": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Follow any record whose kind has the follows feature (0.15.927)
-         * @description 0.15.927 (FR-6b). Hands the follow to the existing site or register-record follow (X2), so the view right, regions and idempotence are unchanged. 404 when the kind has no active `follows` feature (Settings > Registers > Entity features).
-         */
-        put: operations["followEntity"];
-        post?: never;
-        /**
-         * Stop following a record by kind and id (0.15.927)
-         * @description Removes only the caller's own follow. Still allowed after the feature is hidden in Settings.
-         */
-        delete: operations["unfollowEntity"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/entities/{kind}/{id}/labels": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The caller's own labels on a record whose kind has the labels feature (0.15.927)
-         * @description 0.15.927 (FR-6c). Hands the read to the personal labels reader (`GET /labels/links`), so only the caller's own labels are returned. 404 when the kind has no active `labels` feature.
-         */
-        get: operations["listEntityLabels"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/entities/{kind}/{id}/activity": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The workflow history of a task or a register record, by kind and id (0.15.927)
-         * @description 0.15.927 (FR-6d). Hands the read to the history reader that owns the kind (`GET /tasks/{id}/history`, `GET /registers/{key}/records/{id}/history`), so visibility, paging and shape are unchanged. 404 for a kind with no active feature or no history reader.
-         */
-        get: operations["listEntityActivity"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/record-locks": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The switch and the kinds of the record locks (0.15.1116)
-         * @description 0.15.1116 (FR-6 step 3). System Admin only (403 `action_forbidden`). `enabled` is false until an admin turns it on; nothing is refused while it is off. `kinds` is the closed list that can be locked (site, company, task, snag, document); register records and warehouse items keep their own locks.
-         */
-        get: operations["getRecordLocksSetting"];
-        /**
-         * Change the switch and the excluded kinds (0.15.1116)
-         * @description 0.15.1116. System Admin, reason, step-up, If-Match; audited as `record_locks_update`. 422 `validation_failed` (`/enabled`, `/excluded_kinds[/i]` `unknown_kind` or `duplicate`, `unknown_key`).
-         */
-        put: operations["setRecordLocksSetting"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/record-locks/columns": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The column locks and the lockable columns of each kind (0.15.1117)
-         * @description 0.15.1117 (FR-6 step 3). System Admin only (403 `action_forbidden`). `locks` are the open column locks; `columns` lists, per kind, the real columns of its table that can be locked.
-         */
-        get: operations["getRecordColumnLocks"];
-        /**
-         * Lock or unlock one column of a kind (0.15.1117)
-         * @description 0.15.1117. System Admin only, reason, step-up; audited as `record_column_lock` or `record_column_unlock`. 422 `validation_failed` (`/kind`, `/column` `not_in_list`), 409 `invalid_transition` when it is already in that state. It takes effect only while the switch of `/settings/record-locks` is on.
-         */
-        put: operations["setRecordColumnLock"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/entities/{kind}/{id}/lock": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                kind: string;
-                id: string;
-            };
-            cookie?: never;
-        };
-        /**
-         * Whether a record is locked (0.15.1116)
-         * @description 0.15.1116 (FR-6 step 3). 404 for a kind with no lock here or a record the caller cannot open. `enabled` is false while the switch is off or the kind is excluded.
-         */
-        get: operations["getRecordLock"];
-        /**
-         * Lock or unlock a record (0.15.1116)
-         * @description 0.15.1116. System Admin only (403 `action_forbidden`), reason, step-up; audited as `record_lock` or `record_unlock`. 409 `feature_off` while the switch is off or the kind is excluded; 409 `invalid_transition` when it is already in that state. While a record is locked every writer of its table answers 403 `register_locked` except for a System Admin and system jobs.
-         */
-        put: operations["setRecordLock"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/entities/{kind}/{id}/related": {
         parameters: {
             query?: never;
@@ -11249,6 +11477,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/dashboard/site-complexity-weighting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The site-complexity weighting switch (0.15.4682)
+         * @description 0.15.4682. The setting `dashboard.site_complexity_weighting`: whether the cross-site progress figures weigh each site by its derived complexity coefficient (0.15.593). Default on.
+         *     `version` is 0 until the first save and moves on every save (the ETag). Reads need `dashboard.view` (403 `module_forbidden` otherwise).
+         */
+        get: operations["getSiteComplexityWeighting"];
+        /**
+         * Switch the site-complexity weighting on or off (reason, If-Match, audited)
+         * @description 0.15.4682. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field error (422 `validation_failed`): `required`
+         *     on `/enabled`. One audit row with before and after values and the reason. The figures follow from the next read of the dashboard; saved snapshots are not rewritten.
+         */
+        put: operations["setSiteComplexityWeighting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/dashboard/forecast-window": {
         parameters: {
             query?: never;
@@ -11296,6 +11550,61 @@ export interface paths {
         put: operations["setWarrantyDefaultMonths"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/resolved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The effective value of one setting key (P-18, 0.15.9152)
+         * @description 0.15.9152. The effective value of one key for the caller, with the scope it won at: user (the caller), then device, then project,
+         *     then global (the `settings` table), then system. `project` and `device` are query parameters; the user is always the caller. Needs
+         *     `admin.settings` view (403 `action_forbidden`). 404 `not_found` when no layer holds the key. Read only; nothing is stored.
+         */
+        get: operations["getResolvedSetting"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/scoped": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The rows of one settings list (P-18, 0.15.9152)
+         * @description 0.15.9152. The rows of one list: `system` (the platform defaults), `global` (the `settings` table), `project` (one project code),
+         *     `user` (one user id) or `device` (one device id). Needs `admin.settings` view (403 `action_forbidden`). Read only; nothing is stored.
+         */
+        get: operations["listScopedSettings"];
+        /**
+         * Save one scoped setting value (P-18, 0.15.9152)
+         * @description 0.15.9152. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). A scope takes only
+         *     its own owner: system none, project a project code, user a user id, device a device id. Field errors (422 `validation_failed`): `invalid`
+         *     (bad key, scope or owner), `required` (no value), `not_found` (no user with this id). The global layer is not writable here — it stays owned
+         *     by the existing per-setting doors. One audit row `scoped_setting_update` with before and after values and the reason.
+         */
+        put: operations["saveScopedSetting"];
+        post?: never;
+        /**
+         * Delete one scoped setting value (P-18, 0.15.9152)
+         * @description 0.15.9152. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). A missing row is a
+         *     no-op that reports `deleted` false and writes no audit row. One audit row `scoped_setting_delete` with the reason when a row is deleted.
+         */
+        delete: operations["deleteScopedSetting"];
         options?: never;
         head?: never;
         patch?: never;
@@ -13298,7 +13607,7 @@ export interface paths {
          *     The first failure answers 422 `template_rejected` with `reason` = TemplateRejectReason, writes a System Log row (`source = template-check`, the reason, the file name and hash) and creates no batch.
          *     A file that passes is read as values (a formula or a text starting with `=` is a cell error), staged by the database and answered 202 with the batch in status `validated`: each row is resolved inside the caller's regions, matched to a record by `Record ID` or by the register's natural key, validated with the same rules as manual entry, and classified. Rows with errors stay in the batch as `error` and never go on. Nothing reaches the register until the uploader sends the batch and the rows are approved.
          *     **Big files (0.15.3).** A file with more data rows (all its sheets) than 4 times the setting `imports.async_rows` (default 200) passes every check above in the request, then answers 202 with the upload in status `parsing` (`id` = `upload_id`, `progress` of `kind` `upload`, `warnings`); its parts are staged in the background, each in a transaction of its own under the uploader's context, with the same functions and the same result as the synchronous staging. Poll `GET /import-batches/{id}`: once staged it answers the batch the file produced (TPL-MASTER: the first part with `group_id`, `parts`, `warnings`). The same file of the same person while it is parsed answers 409 `upload_processing`.
-         *     **Stream templates and TPL-MASTER (0.11.5).** A stream file is staged as one batch of task rows (`stream` set, `register_key` null): see the 0.11.3 line of the versions list for the checks. A TPL-MASTER file answers the first batch of its parts with `group_id`, `parts` (every batch, in the order Master sheet streams then register sheets) and `warnings`; 422 `validation_failed` when no cell can be entered (the values are only in columns GSDN Workspace does not read), 422 `template_rejected` (`checksum_mismatch`) when a sheet lost an issued header, and `import_not_allowed` only when no part may be imported. A task upload (`task_id`) accepts a stream template of the task's stream only.
+         *     **Stream templates and TPL-MASTER (0.11.5).** A stream file is staged as one batch of task rows (`stream` set, `register_key` null): see the 0.11.3 line of the versions list for the checks. A TPL-MASTER file answers the first batch of its parts with `group_id`, `parts` (every batch, in the order Master sheet streams then register sheets) and `warnings`; 422 `validation_failed` when no cell can be entered (the values are only in columns Sham PMIS does not read), 422 `template_rejected` (`checksum_mismatch`) when a sheet lost an issued header, and `import_not_allowed` only when no part may be imported. A task upload (`task_id`) accepts a stream template of the task's stream only.
          */
         post: operations["uploadImportBatch"];
         delete?: never;
@@ -13519,7 +13828,7 @@ export interface paths {
          * Upload the real Site Master (no _tpl): identify, check, compare; nothing is applied
          * @description Admin-only path for the real Master (Q1): System Admin or a delegate of `administer` on `templates` (403 before the file is read). The package guard of the templates applies (size 5 MB, no macros, embedded objects, external links or zip bomb).
          *     The file is identified by its sheet names (`Master`) and the three Master header rows (group, sub-group, name), and its structure is checked against the 187 Master columns: a missing typed column refuses it (`structure_mismatch`); a moved or extra column is reported. A file with a `_tpl` sheet is a PMIS template (`is_pmis_template`: upload it on the Templates page).
-         *     The original is stored as uploaded with its SHA-256. Every Master row is compared with what GSDN Workspace holds for its site (`MasterImportDiff`); the role and region values go through the alias tables (Q8, Q10). Nothing else changes.
+         *     The original is stored as uploaded with its SHA-256. Every Master row is compared with what Sham PMIS holds for its site (`MasterImportDiff`); the role and region values go through the alias tables (Q8, Q10). Nothing else changes.
          *     Each refusal answers 422 `template_rejected` with `reason` and writes a System Log row (`source = master-import`); each accepted upload is audited and logged.
          *     **Big files (0.15.3).** A Master with more data rows than 4 times `imports.async_rows` (default 200) passes the identification and structure checks in the request, then answers 202 with the run in status `staging` and `staging` (its progress); the rows are compared 100 at a time in the background under the same person, then the run is `previewed` with the same summary and differences as a comparison in the request. The same file of the same person while it is compared answers 409 `upload_processing`.
          */
@@ -13651,7 +13960,7 @@ export interface paths {
          *     **0.15.11:** `historical_load.approve_directly` (owner decision 2026-11-12) approves every submitted task of the historical load at once as an admin override (no L2 step); the batches and their rows read approved; it applies the same way in the background and in a chunked send.
          *     **0.15.11:** `historical_load.registers` (owner decision 2026-11-12) also loads the register sheets of the run's stored file (RF & Design, Acquisition, Permission Log, PR-PO, GECOL, HLC, As-Built, Risk Register) as register batches of the same group, after the Master batches; with `approve_directly` their rows are approved at once too. Personal columns are never read. 409 `invalid_transition` when the original file is not stored or does not match the run.
          *     **0.15.36:** `historical_load.reapply` (owner decision 2026-11-17) applies again a file another run already applied, with `approve_directly` only: the open Master import batches of earlier historical loads and of the same file are discarded first (audited per batch, their unsent rows never applied), then the file is loaded and approved directly. Without it, the 409 of a file already applied carries `already_applied` and `applied_run_id`.
-         *     **0.15.73:** `create_sites` (owner request 2026-11-25) first creates the sites of the file that are not in GSDN Workspace, by the path of an approved New sites row (a System Admin, or the holder of both L1 and L2 of the Matrix row `site_creation`; 403 `action_forbidden` otherwise; see `MasterImportRun.create_sites_offer`), then enters their task columns and register sheets. Existing Site IDs are never touched. The result is in `outcome.create_sites`; in the background the creation is the first phase of `applying`.
+         *     **0.15.73:** `create_sites` (owner request 2026-11-25) first creates the sites of the file that are not in Sham PMIS, by the path of an approved New sites row (a System Admin, or the holder of both L1 and L2 of the Matrix row `site_creation`; 403 `action_forbidden` otherwise; see `MasterImportRun.create_sites_offer`), then enters their task columns and register sheets. Existing Site IDs are never touched. The result is in `outcome.create_sites`; in the background the creation is the first phase of `applying`.
          */
         post: operations["applyMasterImportRun"];
         delete?: never;
@@ -13698,7 +14007,7 @@ export interface paths {
         /**
          * Test (dry run) or save a change of the template mapping
          * @description System Admin or a delegate of `edit` on `templates` for all regions (403 otherwise). A reason is required. `dry_run: true` applies the change in a transaction that is rolled back and answers the impact per template (columns added, removed, changed; the version a save would issue; batches still in preview). A save issues the next versions of the templates whose columns change, with the reason, and is audited with before and after.
-         *     Field-level errors: `calculated_field` (a field the workflow sets, a calculated or register-owned field, or a task a template never writes, cannot become typed), `column_not_owned` (a Master column GSDN Workspace does not own), `unknown_task`.
+         *     Field-level errors: `calculated_field` (a field the workflow sets, a calculated or register-owned field, or a task a template never writes, cannot become typed), `column_not_owned` (a Master column Sham PMIS does not own), `unknown_task`.
          */
         post: operations["saveTemplateMapping"];
         delete?: never;
@@ -15541,7 +15850,7 @@ export interface paths {
         };
         /**
          * My in-app notifications
-         * @description The bell polls this with `X-PMIS-Live: 1`; such a call does not extend the idle timeout. Only the caller's own notifications; one that points at a task or a register record is left out (with its count) once the caller can no longer read that module in that region (0.6.0).
+         * @description The bell polls this with `X-Sham-Live: 1`; such a call does not extend the idle timeout. Only the caller's own notifications; one that points at a task or a register record is left out (with its count) once the caller can no longer read that module in that region (0.6.0).
          */
         get: operations["listNotifications"];
         put?: never;
@@ -16695,7 +17004,7 @@ export interface paths {
         };
         /**
          * The central Project Status items with their manual percentage and its history (0.11.0, Q118)
-         * @description The central items of the Project Status weight set in force (project-wide items GSDN Workspace holds no data for), the value in force today and every entry, newest first. Needs `dashboard.view`. `can_edit` says whether the caller may add a value: the Project Manager (a role of the setting `dashboard.manual_items.roles`, default PM, on an all-regions assignment), a System Admin, or anyone holding `dashboard.project_status` edit for all regions.
+         * @description The central items of the Project Status weight set in force (project-wide items Sham PMIS holds no data for), the value in force today and every entry, newest first. Needs `dashboard.view`. `can_edit` says whether the caller may add a value: the Project Manager (a role of the setting `dashboard.manual_items.roles`, default PM, on an all-regions assignment), a System Admin, or anyone holding `dashboard.project_status` edit for all regions.
          */
         get: operations["listManualProjectStatusItems"];
         put?: never;
@@ -17334,6 +17643,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/wiki": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The wiki pages, by team (0.15.8066) */
+        get: operations["listWikiPages"];
+        put?: never;
+        /**
+         * Create a wiki page (0.15.8066)
+         * @description Writing needs `documents.edit` for all regions; 409 while the section is switched off (0.15.8066).
+         */
+        post: operations["createWikiPage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/wiki/stale": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Wiki pages whose re-verification falls due within 14 days (0.15.4250) */
+        get: operations["listStaleWikiPages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/wiki/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One wiki page (0.15.4250) */
+        get: operations["getWikiPage"];
+        /**
+         * Save a wiki page (0.15.8066)
+         * @description If-Match carries the version read; a stale version is 412. Writing needs `documents.edit` for all regions; 409 while the section is switched off; the site links the caller cannot see survive the save (0.15.8066).
+         */
+        put: operations["saveWikiPage"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/wiki/{id}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stamp a wiki page verified (0.15.4250) */
+        post: operations["verifyWikiPage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/wiki/{id}/hide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hide a wiki page, never delete it (0.15.8066)
+         * @description Needs `documents.edit` for all regions. A hidden page is 404 on every read and keeps its row, its history and its site links.
+         */
+        post: operations["hideWikiPage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/wiki-pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The wiki section switch (0.15.8066, migration 8066)
+         * @description Anyone signed in reads it. The ETag is the settings version. `can_edit` says the caller is a System Admin, `can_write` that they may write pages.
+         */
+        get: operations["getWikiPagesSettings"];
+        /**
+         * Switch the wiki section (reason, If-Match, audited, step-up)
+         * @description 0.15.8066. System Admin with a step-up. Audited as `wiki_pages_update` on `wiki.pages`. `enabled` false stops every write with 409; reading stays.
+         */
+        put: operations["setWikiPagesSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/labels": {
         parameters: {
             query?: never;
@@ -17862,10 +18291,793 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/advanced-ops": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The advanced operations setting (GAP2-06..09, 9120)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
+        get: operations["getAdvancedOpsSettings"];
+        /**
+         * Save the advanced operations setting (reason, If-Match, audited)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
+        put: operations["setAdvancedOpsSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/approval-quorum/policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save an N-of-M approval quorum policy (GAP2-06)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
+        post: operations["saveApprovalQuorumPolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/approval-quorum/evaluate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Evaluate approval quorum state (GAP2-06)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
+        post: operations["evaluateApprovalQuorum"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/approval-quorum/votes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cast an append-only approval quorum vote (GAP2-06)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
+        post: operations["castApprovalQuorumVote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/vendor-sla/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save a contractor/vendor SLA rule (GAP2-07)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
+        post: operations["saveVendorSlaRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/vendor-sla/assess": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Assess vendor SLA penalties/deductions (GAP2-07)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
+        post: operations["assessVendorSla"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/vendor-sla/scorecards/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Generate a periodic vendor scorecard (GAP2-07)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
+        post: operations["generateVendorScorecard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/vendor-sla/scorecards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List vendor scorecards (GAP2-07)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
+        get: operations["listVendorScorecards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/document-review/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Compare document versions / redline (GAP2-08)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
+        post: operations["compareDocumentVersions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/document-review/stamps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a multi-reviewer document stamp (GAP2-08)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
+        post: operations["stampDocumentReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/document-review/files/{file_id}/stamps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List document review stamps for a file (GAP2-08)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
+        get: operations["listDocumentReviewStamps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/incident-investigations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save a structured incident investigation (GAP2-09)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
+        post: operations["saveIncidentInvestigation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/incident-investigations/capa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save an incident CAPA action (GAP2-09)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
+        post: operations["saveIncidentCapa"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/incident-investigations/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close an incident investigation (GAP2-09)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
+        post: operations["closeIncidentInvestigation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/incident-investigations/indicators": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Incident safety indicators (GAP2-09)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
+        get: operations["getIncidentSafetyIndicators"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mailbox/module": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The Mail section switch of the company
+         * @description 0.15.2200 (migration 2200). The `mail.module` setting: whether the Mail section is on, with `version` (the If-Match of changes), `updated_at` and `updated_by`. System Admin only (`admin.settings`); others get 403.
+         */
+        get: operations["getMailModule"];
+        /**
+         * Switch the Mail section on or off (System Admin)
+         * @description 0.15.2200 (migration 2200). Flips the `mail.module` setting; a reason of at least 3 characters is required and the change is audited. Needs `If-Match` with the current version and a step-up. Off by default.
+         */
+        put: operations["setMailModule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mailbox/account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's own mailbox (null when none is connected)
+         * @description 0.15.2200 (migration 2200). The mailbox of the caller (the session user owns exactly one), without any secret. Answers 409 `mail_off` while the section is off; the caller needs the `mail.self` key.
+         */
+        get: operations["getMailAccount"];
+        /**
+         * Connect or replace the caller's mailbox
+         * @description 0.15.2200 (migration 2200). Saves the account row and writes the secret into the definer-only store (API-side AES-256-GCM; the database never sees the plaintext). `secret` is the access token (graph), password (ews) or IMAP password; `smtp_secret` is an optional separate SMTP password for IMAP setups where it differs, carried in the same encrypted envelope. `config` is provider-shaped: graph `tenant_id`/`client_id`, ews `ews_url`/`username`, imap `host`/`port`/`tls`/`username` plus `smtp_host`/`smtp_port`/`smtp_tls`/`smtp_username`; `sync_window_days` (1-365, default 30) picks how far back a sync stores mail.
+         */
+        put: operations["connectMailAccount"];
+        post?: never;
+        /**
+         * Disconnect the caller's mailbox
+         * @description 0.15.2200 (migration 2200). Turns the mailbox off: the account row stays with status `off` and the stored secret is deleted. Stored mail is kept (no auto-delete).
+         */
+        delete: operations["disconnectMailAccount"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mailbox/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fetch new mail from the provider now (on demand)
+         * @description 0.15.2200 (migration 2200). Runs one sync of the caller's mailbox: the API fetches from the provider inside the `sync_window_days` window, sanitizes every HTML body with the Library allow-list and stores through `mail_sync_write`. The result is written to the sync log.
+         */
+        post: operations["syncMailAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mailbox/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's stored mail (list, newest first)
+         * @description 0.15.2200 (migration 2200). The stored messages of the caller's mailbox; `folder` (default `inbox`) picks the folder. Rows only, without bodies.
+         */
+        get: operations["getMailMessages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mailbox/messages/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One stored message with its sanitized body
+         * @description 0.15.2200 (migration 2200). The full row of one message of the caller: text body and the sanitized HTML body (Library allow-list), plus the attachment descriptors (bytes in the document store, same scan pipeline). A message of someone else is a 404.
+         */
+        get: operations["getMailMessage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mailbox/messages/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark one message read or unread
+         * @description 0.15.2200 (migration 2200). Sets `is_read` on one message of the caller.
+         */
+        post: operations["markMailMessageRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mailbox/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a message from the caller's mailbox
+         * @description 0.15.2200 (migration 2200). Sends through the account's provider (graph sendMail, EWS SOAP, or SMTP for IMAP accounts). `mail_send_guard` applies the mail policy of 0364 first: a refused address never reaches the provider. Every send is audited as `mail_send` and written to the sync log.
+         */
+        post: operations["sendMailMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mailbox/sync-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's own sync and send log
+         * @description 0.15.2200 (migration 2200). The last connect, sync and send rows of the caller (own rows only), newest first.
+         */
+        get: operations["getMailSyncLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mailbox/shared": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The shared inboxes the caller belongs to (System Admin: all)
+         * @description 0.15.2200 (migration 2200). The shared inboxes of the company with member lists and open item counts.
+         */
+        get: operations["getMailSharedInboxes"];
+        /**
+         * Create or update a shared inbox (System Admin)
+         * @description 0.15.2200 (migration 2200). Saves one shared inbox with its members; a reason of at least 3 characters is required and the change is audited.
+         */
+        put: operations["saveMailSharedInbox"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mailbox/shared/{id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The queue items of one shared inbox
+         * @description 0.15.2200 (migration 2200). The items of one shared inbox the caller belongs to; `state` (`open`, `claimed`, `done`) narrows the list.
+         */
+        get: operations["getMailSharedItems"];
+        put?: never;
+        /**
+         * Put one message into a shared inbox
+         * @description 0.15.2200 (migration 2200). Adds an item to the queue of a shared inbox the caller belongs to (a message handed to the team). Answers the new item id.
+         */
+        post: operations["postMailSharedItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mailbox/shared/items/{id}/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Claim one queue item
+         * @description 0.15.2200 (migration 2200). Claims an open item for the caller (one claimant; an item already claimed by someone else is a 422).
+         */
+        post: operations["claimMailSharedItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mailbox/shared/items/{id}/done": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close one queue item with a note
+         * @description 0.15.2200 (migration 2200). Marks the caller's claimed item done with a closing note.
+         */
+        post: operations["doneMailSharedItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        EntityFeature: {
+            code: string;
+            kind: string;
+            /** @enum {string} */
+            feature: "comments" | "follows" | "labels";
+            name_en: string;
+            name_ar: string | null;
+            module_key: string;
+            is_active: boolean;
+            sort_order: number;
+            version: number;
+        };
+        EntityFeatureList: {
+            items: components["schemas"]["EntityFeature"][];
+        };
+        EntityFeaturePatch: {
+            name_en?: string;
+            name_ar?: string | null;
+            is_active?: boolean;
+            sort_order?: number;
+        };
+        EntityKind: {
+            kind: string;
+            name_en: string;
+            name_ar: string | null;
+            module_key: string;
+            has_related: boolean;
+            is_active: boolean;
+            sort_order: number;
+            version: number;
+            href_template: string | null;
+        };
+        EntityKindList: {
+            items: components["schemas"]["EntityKind"][];
+        };
+        EntityKindPatch: {
+            name_en?: string;
+            name_ar?: string | null;
+            is_active?: boolean;
+            sort_order?: number;
+        };
+        FileSource: {
+            source: string;
+            name_en: string;
+            name_ar: string | null;
+            owner_kind: string;
+            module_key: string;
+            is_active: boolean;
+            sort_order: number;
+            version: number;
+        };
+        FileSourceList: {
+            items: components["schemas"]["FileSource"][];
+        };
+        FileSourcePatch: {
+            name_en?: string;
+            name_ar?: string | null;
+            is_active?: boolean;
+            sort_order?: number;
+        };
+        LinkType: {
+            code: string;
+            name_en: string;
+            name_ar: string | null;
+            from_kind: string;
+            to_kind: string;
+            /** @enum {string} */
+            source: "register_field" | "foreign_key" | "json_ids" | "feature_table" | "manual";
+            is_active: boolean;
+            sort_order: number;
+            version: number;
+            link_count: number;
+        };
+        LinkTypeList: {
+            items: components["schemas"]["LinkType"][];
+        };
+        LinkTypePatch: {
+            name_en?: string;
+            name_ar?: string | null;
+            is_active?: boolean;
+            sort_order?: number;
+        };
+        MailModule: {
+            enabled: boolean;
+            version: number;
+            /** Format: date-time */
+            updated_at: string | null;
+            /** Format: uuid */
+            updated_by: string | null;
+        };
+        MailModuleInput: {
+            enabled: boolean;
+            reason: string;
+        };
+        MailAccount: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            provider: "graph" | "ews" | "imap";
+            /** Format: email */
+            email_address: string;
+            display_name: string;
+            config: {
+                [key: string]: unknown;
+            };
+            /** @enum {string} */
+            status: "pending" | "active" | "error" | "off";
+            last_error: string | null;
+            /** Format: date-time */
+            last_sync_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        MailConnectInput: {
+            /** @enum {string} */
+            provider: "graph" | "ews" | "imap";
+            /** Format: email */
+            email_address: string;
+            display_name: string;
+            /** @description Provider-shaped; see the operation. Unknown keys are refused (422 at `/config/<key>`). */
+            config: {
+                [key: string]: unknown;
+            };
+            /** @description Write-only; stored in the definer-only encrypted store. */
+            secret: string;
+            /** @description Optional separate SMTP password (IMAP), same encrypted envelope. */
+            smtp_secret?: string;
+        };
+        MailMessageRow: {
+            /** Format: uuid */
+            id: string;
+            folder: string;
+            subject: string;
+            from_address: string;
+            to_addresses: string[];
+            cc_addresses: string[];
+            snippet: string;
+            /** Format: date-time */
+            received_at: string;
+            is_read: boolean;
+            has_attachments: boolean;
+        };
+        MailAttachmentRef: {
+            /** Format: uuid */
+            id: string;
+            filename: string;
+            mime_type: string;
+            size_bytes: number;
+        };
+        MailMessage: components["schemas"]["MailMessageRow"] & {
+            body_text: string;
+            /** @description Sanitized with the Library allow-list (W5). */
+            body_html: string | null;
+            attachments: components["schemas"]["MailAttachmentRef"][];
+        };
+        MailSendInput: {
+            /** Format: email */
+            to: string;
+            subject: string;
+            body_text: string;
+        };
+        MailSyncResult: {
+            stored: number;
+            /** @enum {string} */
+            status: "ok" | "error";
+        };
+        MailSyncLogRow: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "connect" | "sync" | "send";
+            /** @enum {string} */
+            status: "ok" | "error";
+            detail: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        MailSharedInbox: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: email */
+            address: string;
+            members: string[];
+            open_count: number;
+        };
+        MailSharedInboxInput: {
+            /**
+             * Format: uuid
+             * @description Null creates a new inbox.
+             */
+            id: string | null;
+            name: string;
+            /** Format: email */
+            address: string;
+            members: string[];
+            reason: string;
+        };
+        MailSharedItem: {
+            /** Format: uuid */
+            id: string;
+            subject: string;
+            from_address: string;
+            body_text: string;
+            /** Format: date-time */
+            received_at: string;
+            /** @enum {string} */
+            state: "open" | "claimed" | "done";
+            /** Format: uuid */
+            claimed_by: string | null;
+            /** Format: date-time */
+            claimed_at: string | null;
+            note: string;
+        };
+        MailSharedPostInput: {
+            subject: string;
+            from: string;
+            body_text: string;
+        };
         /** @description 0.15.731. The API token setting (`security.api_tokens`, migration 0890). */
         ApiTokenSetting: {
             enabled: boolean;
@@ -17936,6 +19148,87 @@ export interface components {
                 is_active?: boolean;
             }[];
         };
+        RecordColumnLocks: {
+            locks: {
+                kind: string;
+                column: string;
+                reason: string;
+                /** Format: date-time */
+                locked_at?: string;
+                locked_by?: string | null;
+            }[];
+            columns: {
+                [key: string]: string[];
+            };
+        };
+        RecordFile: {
+            source: string;
+            /** Format: uuid */
+            id: string;
+            name: string;
+            mime_type: string;
+            size_bytes: number;
+            sha256: string;
+            /** Format: date-time */
+            uploaded_at: string;
+            /** @enum {string} */
+            scan_status: "clean" | "pending_rescan" | "infected" | "legacy";
+        };
+        RecordFileList: {
+            kind: string;
+            /** Format: uuid */
+            id: string;
+            items: components["schemas"]["RecordFile"][];
+            hidden: number;
+        };
+        RecordLink: {
+            link_type: string;
+            link_name_en: string;
+            link_name_ar?: string | null;
+            /** @enum {string} */
+            direction: "out" | "in";
+            /** @description Where the link is kept, e.g. `invoices.procurement_record_id`. */
+            source_ref: string;
+            /** @description Kind of the record at the other end. */
+            kind: string;
+            /** Format: uuid */
+            id: string;
+            label: string | null;
+            state?: string | null;
+            /** Format: uuid */
+            site_id?: string | null;
+            region_id?: number | null;
+            register_key?: string | null;
+            href?: string | null;
+        };
+        RecordLinkList: {
+            kind: string;
+            /** Format: uuid */
+            id: string;
+            items: components["schemas"]["RecordLink"][];
+            hidden: number;
+        };
+        RecordLockState: {
+            locked: boolean;
+            enabled: boolean;
+            reason?: string;
+            /** Format: date-time */
+            locked_at?: string;
+            locked_by?: string | null;
+        };
+        RecordLocksSetting: {
+            enabled: boolean;
+            excluded_kinds: string[];
+            kinds: string[];
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: {
+                /** Format: uuid */
+                id?: string;
+                display_name?: string;
+            } | null;
+        };
         StartChecklist: {
             done: number;
             total: number;
@@ -17966,7 +19259,8 @@ export interface components {
             colour?: components["schemas"]["LabelColour"];
         };
         LabelLink: {
-            kind: string;
+            /** @enum {string} */
+            kind: "site" | "register_record" | "task" | "document";
             /** Format: uuid */
             ref_id: string;
             /** @description The register key; only for a register_record. */
@@ -18050,6 +19344,99 @@ export interface components {
             data: {
                 [key: string]: components["schemas"]["RecordTemplateValue"];
             };
+        };
+        /** @description One block of the shared rich-doc editor (headings, paragraph, quote, list, checklist). */
+        WikiBlock: {
+            /** @enum {string} */
+            type: "h1" | "h2" | "p" | "quote" | "ul" | "ol" | "check";
+            text?: string;
+            items?: string[];
+            done?: boolean[];
+        };
+        WikiPage: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            parent_id: string | null;
+            team: string;
+            title: string;
+            slug: string;
+            body: components["schemas"]["WikiBlock"][];
+            body_text: string;
+            owner: null | {
+                /** Format: uuid */
+                id?: string;
+                display_name?: string;
+            };
+            /** Format: date-time */
+            last_verified_at: string | null;
+            /** Format: uuid */
+            verified_by: string | null;
+            reverify_days: number;
+            /** @enum {string} */
+            verification_state: "verified" | "due_soon" | "overdue" | "unverified";
+            /** Format: date-time */
+            due_at: string;
+            /** @description The ETag value. */
+            version: number;
+            /** Format: uuid */
+            created_by: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            /** @description The linked sites the caller may see (0.15.8066). */
+            sites: components["schemas"]["WikiSiteRef"][];
+            /** @description Earlier saved texts, newest first; only on GET /wiki/{id} (0.15.8066). */
+            history?: components["schemas"]["WikiHistoryRow"][];
+        };
+        WikiSiteRef: {
+            /** Format: uuid */
+            id: string;
+            site_code: string;
+            name: string;
+        };
+        WikiHistoryRow: {
+            version: number;
+            title: string;
+            /** Format: uuid */
+            changed_by: string | null;
+            /** Format: date-time */
+            changed_at: string;
+        };
+        /** @description The setting `wiki.pages` (0.15.8066). */
+        WikiPagesSettings: {
+            enabled: boolean;
+            max_body: number;
+            /** Format: date-time */
+            updated_at: string | null;
+            updated_by: null | {
+                /** Format: uuid */
+                id?: string;
+                display_name?: string;
+                employee_id?: string | null;
+            };
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+            can_write: boolean;
+        };
+        WikiPagesSettingsInput: {
+            enabled: boolean;
+            max_body: number;
+            reason: string;
+        };
+        WikiPageInput: {
+            /** Format: uuid */
+            parent_id?: string | null;
+            team: string;
+            title: string;
+            slug?: string | null;
+            body: components["schemas"]["WikiBlock"][];
+            /** Format: uuid */
+            owner_id?: string | null;
+            /** @description Sites to link (0.15.8066); the links the caller cannot see survive. */
+            site_ids?: string[];
         };
         /** @description The setting `registers.structure_change` (0.15.403). */
         StructurePolicy: {
@@ -19097,44 +20484,10 @@ export interface components {
             /** @description 0.3.1: null for a local account created without an employee ID. */
             employee_id: string | null;
         };
-        RecordLocksSetting: {
-            enabled: boolean;
-            excluded_kinds: string[];
-            kinds: string[];
-            version: number;
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: {
-                /** Format: uuid */
-                id?: string;
-                display_name?: string;
-            } | null;
-        };
-        RecordColumnLocks: {
-            locks: {
-                kind: string;
-                column: string;
-                reason: string;
-                /** Format: date-time */
-                locked_at?: string;
-                locked_by?: string | null;
-            }[];
-            columns: {
-                [key: string]: string[];
-            };
-        };
-        RecordLockState: {
-            locked: boolean;
-            enabled: boolean;
-            reason?: string;
-            /** Format: date-time */
-            locked_at?: string;
-            locked_by?: string | null;
-        };
         Problem: {
             /**
              * Format: uri-reference
-             * @example https://pmis.aljeel.internal/problems/note_required
+             * @example https://pmis.sham.internal/problems/note_required
              */
             type: string;
             title: string;
@@ -19207,7 +20560,7 @@ export interface components {
             conflicts?: components["schemas"]["ScopeConflict"][];
         };
         /** @enum {string} */
-        ErrorCode: "validation_failed" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "sign_in_paused" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable";
+        ErrorCode: "validation_failed" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "sign_in_paused" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable" | "mail_off";
         PageEnvelope: {
             items: unknown[];
             page: components["schemas"]["PageInfo"];
@@ -19250,6 +20603,38 @@ export interface components {
             group?: "none" | "record" | "kind";
             /** @description A bulk action on more items than this asks for a confirmation first (default 20). */
             bulk_confirm?: number;
+        };
+        /** @description GAP2-07: the contractor watchlist on Contractors Reports (Settings > Screens > Interface). */
+        UiContractorWatch: {
+            enabled?: boolean;
+            /** @description Flag companies with documents that expire soon. */
+            include_expiring?: boolean;
+            /** @description Flag companies with missing documents. */
+            include_missing?: boolean;
+            /** @description A company score below this is flagged (0 turns it off). */
+            min_score?: number;
+            /** @description Late tasks at or above this are flagged (0 turns it off). */
+            min_late_tasks?: number;
+            /** @description Also list companies with no flag. */
+            show_ok?: boolean;
+        };
+        /** @description 0.15.8903 (GAP2-03): the critical path method of the site timeline (Settings > Screens > Interface). */
+        UiCpm: {
+            /** @description Compute float and mark near critical stages (default true). */
+            enabled?: boolean;
+            /** @description Show the float in days on each open stage (default true). */
+            show_float?: boolean;
+            /** @description A stage with this many days of float or less is near critical (default 5). */
+            near_days?: number;
+            /**
+             * @description Float is measured against the finish the baselines give (baseline) or against the site own finish (none, default baseline).
+             * @enum {string}
+             */
+            deadline?: "baseline" | "none";
+            /** @description Days added to the baseline finish (default 0). */
+            deadline_offset_days?: number;
+            /** @description No stage counts as shorter than this many days (default 0). */
+            min_duration_days?: number;
         };
         /** @description 0.15.946 (UX-5): the phone layout (Settings > Screens > Interface). */
         UiFieldFirst: {
@@ -19639,7 +21024,7 @@ export interface components {
             /** Format: date-time */
             expires_at?: string;
         };
-        /** @description 0.5.0. The password was right; no session exists yet. The cookie `pmis_2fa` (5 minutes, single use) says who is signing in. */
+        /** @description 0.5.0. The password was right; no session exists yet. The cookie `sham_2fa` (5 minutes, single use) says who is signing in. */
         PendingSignIn: {
             /** @constant */
             authenticated: false;
@@ -20779,7 +22164,7 @@ export interface components {
             blank_form_file_id?: string | null;
             /** Format: date */
             valid_to?: string | null;
-            /** @description 0.12.4 (Q226): the rule of this conditional document waits for data GSDN Workspace does not have yet (no approved Procurement order with a delivery). Shown as not required; the task cannot be approved until it is decided or Data Entry declares that the document applies. */
+            /** @description 0.12.4 (Q226): the rule of this conditional document waits for data Sham PMIS does not have yet (no approved Procurement order with a delivery). Shown as not required; the task cannot be approved until it is decided or Data Entry declares that the document applies. */
             determination_pending?: boolean;
             /** @description 0.12.4 (Q229): the slot kept the approval of the previous version of its record; a replacement sends it back to L2. */
             inherited_approval?: boolean;
@@ -21084,7 +22469,7 @@ export interface components {
             task_id?: string | null;
             /** Format: uuid */
             site_id?: string;
-            /** @description `edit_date` for a task, `site_edit` for a site. 0.15.38: `historical_no_source_na` for a task made N/A "historical load: no source" by the historical Master load (migration 0126); its revert restores the task. 0.15.39: `historical_gate_open` (entity `site`) for a phase gate opened because the site moved past it, and `historical_inferred_date` (entity `task`) for a milestone approved with the date of the earliest later task ("inferred date — historical load"), both by the historical Master load (migration 0127); their revert closes the gate again or reopens the milestone without a date. 0.15.40: `historical_manual_ms_approved` (entity `task`) for a manual milestone (Site RFI) the site moved past, approved directly with its pre-filled date (or the inferred one, `after.date_source`) by the historical Master load (migration 0129); its revert reopens it with its pre-filled date. 0.15.44: `gate_moved_past_open` (entity `site`) for a phase gate opened because the site moved past it, on any site, and `no_microwave_na` (entity `task`) for MW alignment (D8) made N/A because the approved TE installation (D6) has no MW antenna; both are made by a rule of GSDN Workspace (owner decisions 2026-11-22, migration 0134, no `acted_by`); their revert closes the gate again or restores D8. 0.15.52: `manual_ms_moved_past` (entity `task`) for a manual milestone (Site RFI) the site moved past, approved directly with its pre-filled date (or the inferred one, `after.date_source`) by a rule of GSDN Workspace on any site (owner decision 2026-11-22, migration 0136, no `acted_by`); its revert reopens it with its pre-filled date. 0.15.58: `master_na` (entity `task`) for a task made N/A because its actual date is N/A in the Master file (migration 0144, no `acted_by`); its revert restores the task and the rule never applies again. */
+            /** @description `edit_date` for a task, `site_edit` for a site. 0.15.38: `historical_no_source_na` for a task made N/A "historical load: no source" by the historical Master load (migration 0126); its revert restores the task. 0.15.39: `historical_gate_open` (entity `site`) for a phase gate opened because the site moved past it, and `historical_inferred_date` (entity `task`) for a milestone approved with the date of the earliest later task ("inferred date — historical load"), both by the historical Master load (migration 0127); their revert closes the gate again or reopens the milestone without a date. 0.15.40: `historical_manual_ms_approved` (entity `task`) for a manual milestone (Site RFI) the site moved past, approved directly with its pre-filled date (or the inferred one, `after.date_source`) by the historical Master load (migration 0129); its revert reopens it with its pre-filled date. 0.15.44: `gate_moved_past_open` (entity `site`) for a phase gate opened because the site moved past it, on any site, and `no_microwave_na` (entity `task`) for MW alignment (D8) made N/A because the approved TE installation (D6) has no MW antenna; both are made by a rule of Sham PMIS (owner decisions 2026-11-22, migration 0134, no `acted_by`); their revert closes the gate again or restores D8. 0.15.52: `manual_ms_moved_past` (entity `task`) for a manual milestone (Site RFI) the site moved past, approved directly with its pre-filled date (or the inferred one, `after.date_source`) by a rule of Sham PMIS on any site (owner decision 2026-11-22, migration 0136, no `acted_by`); its revert reopens it with its pre-filled date. 0.15.58: `master_na` (entity `task`) for a task made N/A because its actual date is N/A in the Master file (migration 0144, no `acted_by`); its revert restores the task and the rule never applies again. */
             kind: string;
             reason: string;
             before?: {
@@ -21093,7 +22478,7 @@ export interface components {
             after?: {
                 [key: string]: unknown;
             };
-            /** @description 0.15.44: absent for an override made by a rule of GSDN Workspace (`gate_moved_past_open`, `no_microwave_na`; 0.15.52: `manual_ms_moved_past`; 0.15.58: `master_na`). */
+            /** @description 0.15.44: absent for an override made by a rule of Sham PMIS (`gate_moved_past_open`, `no_microwave_na`; 0.15.52: `manual_ms_moved_past`; 0.15.58: `master_na`). */
             acted_by?: components["schemas"]["UserRef"];
             on_behalf_of?: components["schemas"]["UserRef"];
             /** Format: date-time */
@@ -21654,7 +23039,7 @@ export interface components {
          * @enum {string}
          */
         SlaEndEvent: "gecol.installation_finish" | "hlc.installation_date" | "hlc.in_service_date" | "task.layout_submitted_date";
-        /** @description 0.12.0 (Q14). One of the 45 step columns D:AV of the Master SLA sheet and GSDN Workspace task that measures it. */
+        /** @description 0.12.0 (Q14). One of the 45 step columns D:AV of the Master SLA sheet and Sham PMIS task that measures it. */
         SlaMasterColumn: {
             seq: number;
             /** @description Column letter of the SLA sheet (D to AV). */
@@ -21890,7 +23275,7 @@ export interface components {
             /** @description Percent inside the activity, at most 3 decimals. 0 means not weighted. */
             weight: number;
             unit?: string | null;
-            /** @description How the item is measured, as a JSON object in text (0.7.2): `{"method":"tasks","tasks":["A2"],"plan":"MS1"}` counts the approved and the applicable instances of those task codes (a milestone task has the code of its milestone, MS1 to MS10) and plans against the baseline of the milestone `plan`; `{"method":"none","central":true}` is a project-wide item with no data in GSDN Workspace yet: it is left out and its weight redistributed. Any other text is kept and measures nothing. */
+            /** @description How the item is measured, as a JSON object in text (0.7.2): `{"method":"tasks","tasks":["A2"],"plan":"MS1"}` counts the approved and the applicable instances of those task codes (a milestone task has the code of its milestone, MS1 to MS10) and plans against the baseline of the milestone `plan`; `{"method":"none","central":true}` is a project-wide item with no data in Sham PMIS yet: it is left out and its weight redistributed. Any other text is kept and measures nothing. */
             measure_rule?: string | null;
             source?: string | null;
         };
@@ -22388,6 +23773,130 @@ export interface components {
             revoked_at?: string | null;
             revoke_reason?: string | null;
         };
+        IntakeFormCreate: {
+            name: string;
+            /** @description A register with a triage queue (issues, change_control). */
+            register_key: string;
+            /** Format: uuid */
+            site_id: string;
+            record_type?: string | null;
+            /** @description The asked fields, in this order. */
+            field_codes: string[];
+            /** @description Preset values of other fields; `@today` in a date field. */
+            fixed?: {
+                [key: string]: string | number | boolean;
+            };
+            intro_en?: string | null;
+            intro_ar?: string | null;
+            thanks_en?: string | null;
+            thanks_ar?: string | null;
+            /** Format: date-time */
+            expires_at?: string | null;
+            /** @default 20 */
+            max_per_hour: number;
+            /**
+             * @description Ask the sender for a name and a way to reach them (both optional).
+             * @default true
+             */
+            ask_contact: boolean;
+        };
+        IntakeFormPatch: {
+            name?: string;
+            record_type?: string | null;
+            field_codes?: string[];
+            fixed?: {
+                [key: string]: string | number | boolean;
+            };
+            intro_en?: string | null;
+            intro_ar?: string | null;
+            thanks_en?: string | null;
+            thanks_ar?: string | null;
+            /** Format: date-time */
+            expires_at?: string | null;
+            max_per_hour?: number;
+            ask_contact?: boolean;
+            is_active?: boolean;
+        };
+        IntakeForm: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            register_key: string;
+            register_name_en?: string;
+            register_name_ar?: string | null;
+            /** Format: uuid */
+            site_id: string;
+            site_code: string;
+            record_type?: string | null;
+            field_codes: string[];
+            fixed: {
+                [key: string]: unknown;
+            };
+            intro_en?: string | null;
+            intro_ar?: string | null;
+            thanks_en?: string | null;
+            thanks_ar?: string | null;
+            /** Format: uuid */
+            owner_id: string;
+            owner_name: string;
+            /** @description The last 4 characters of the link token. */
+            token_hint: string;
+            is_active: boolean;
+            /** Format: date-time */
+            expires_at?: string | null;
+            max_per_hour: number;
+            ask_contact: boolean;
+            version: number;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            updated_at?: string;
+            submissions_total: number;
+            submissions_24h: number;
+            /** Format: date-time */
+            last_submission_at?: string | null;
+        };
+        IntakeFormWithToken: components["schemas"]["IntakeForm"] & {
+            /** @description The link token. Present only in the answer of create and replace-link; it is not stored and cannot be shown again. */
+            token?: string;
+        };
+        IntakeSubmission: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            created_at: string;
+            reporter_name?: string | null;
+            reporter_contact?: string | null;
+            /** Format: uuid */
+            record_id?: string | null;
+            /** @enum {string|null} */
+            triage_state?: "pending" | "accepted" | "rejected" | "duplicate" | "deferred" | null;
+            state?: string | null;
+        };
+        PublicIntakeForm: {
+            name: string;
+            intro_en?: string | null;
+            intro_ar?: string | null;
+            ask_contact: boolean;
+            fields: {
+                code: string;
+                label_en: string;
+                label_ar?: string | null;
+                /** @enum {string} */
+                type: "text" | "number" | "date" | "list" | "yes_no";
+                required: boolean;
+                options?: string[] | null;
+            }[];
+        };
+        PublicIntakeSubmit: {
+            values: {
+                [key: string]: string | number | boolean | null;
+            };
+            reporter_name?: string;
+            reporter_contact?: string;
+            /** @description The honeypot. Leave it empty. */
+            website?: string;
+        };
         InvitationPreview: {
             display_name: string;
             email: string;
@@ -22466,7 +23975,7 @@ export interface components {
             version: number;
         };
         StaffFieldVisibility: {
-            /** @description true = every signed-in Aljeel employee sees the field (default). */
+            /** @description true = every signed-in Sham employee sees the field (default). */
             default_visible: boolean;
             /** @description Roles, groups or persons who see it when `default_visible` is false. */
             allow: components["schemas"]["MatrixAssignee"][];
@@ -22553,7 +24062,7 @@ export interface components {
         /** @description A note about a whole TPL-MASTER upload. Never blocking. */
         UploadWarning: {
             /**
-             * @description `column_not_owned`: values were typed in a column GSDN Workspace calculates or another register owns (count given), `extra_column`: a column that is not in the issued template, `unknown_sheet`: a sheet that is not part of the template, `part_skipped`: a sheet or stream the caller may not import (the reason is in `message`).
+             * @description `column_not_owned`: values were typed in a column Sham PMIS calculates or another register owns (count given), `extra_column`: a column that is not in the issued template, `unknown_sheet`: a sheet that is not part of the template, `part_skipped`: a sheet or stream the caller may not import (the reason is in `message`).
              * @enum {string}
              */
             code: "column_not_owned" | "extra_column" | "unknown_sheet" | "part_skipped";
@@ -22919,7 +24428,7 @@ export interface components {
             create_sites_offer?: components["schemas"]["MasterImportCreateSitesOffer"] | null;
             version: number;
         };
-        /** @description 0.15.73: the offer of the option "Create the sites that are not in GSDN Workspace from the Master": a System Admin, or a person who holds both L1 and L2 of the Matrix row `site_creation` (then only in those regions). */
+        /** @description 0.15.73: the offer of the option "Create the sites that are not in Sham PMIS from the Master": a System Admin, or a person who holds both L1 and L2 of the Matrix row `site_creation` (then only in those regions). */
         MasterImportCreateSitesOffer: {
             allowed: boolean;
             /** @description The caller is a System Admin (every region; an admin override unless the admin also holds both levels). */
@@ -22967,7 +24476,7 @@ export interface components {
             job_id: string;
             /** @enum {string} */
             state: "running" | "done" | "failed";
-            /** @description The sites of the file that GSDN Workspace knows. */
+            /** @description The sites of the file that Sham PMIS knows. */
             sites_total: number;
             /** Format: date-time */
             started_at?: string;
@@ -23126,7 +24635,7 @@ export interface components {
             /** @description The Master column letter. */
             master_col?: string | null;
             header?: string | null;
-            /** @description Where GSDN Workspace holds the value (`B4:actual_date`, a site field, the issue projection). */
+            /** @description Where Sham PMIS holds the value (`B4:actual_date`, a site field, the issue projection). */
             field?: string | null;
             /** @description The value of the file (the cached value of a formula cell). */
             master_value?: string | null;
@@ -23168,7 +24677,7 @@ export interface components {
                 reapply: boolean;
             };
             /**
-             * @description 0.15.73 (owner request 2026-11-25): first create the sites of the file that are not in GSDN Workspace (the New sites validation, defaults, applicability, workflow version and audit), then enter their task columns and register sheets. A System Admin, or a person who holds both L1 and L2 of the Matrix row `site_creation` (403 `action_forbidden` otherwise); a step-up. Independent of `historical_load`. An existing Site ID is never touched (skipped with the reason).
+             * @description 0.15.73 (owner request 2026-11-25): first create the sites of the file that are not in Sham PMIS (the New sites validation, defaults, applicability, workflow version and audit), then enter their task columns and register sheets. A System Admin, or a person who holds both L1 and L2 of the Matrix row `site_creation` (403 `action_forbidden` otherwise); a step-up. Independent of `historical_load`. An existing Site ID is never touched (skipped with the reason).
              * @default false
              */
             create_sites: boolean;
@@ -23474,7 +24983,7 @@ export interface components {
             recipient_roles: string[];
             /** @description Q147: the order scopes of the CW Delivery Model (default CW, Tower Erection, Site Adaption, CW Dismantle). */
             cw_delivery_scopes: string[];
-            /** @description Q147: the Team Type values of an internal (Aljeel) team for an In-House order (default Internal, In-House). */
+            /** @description Q147: the Team Type values of an internal (Sham) team for an In-House order (default Internal, In-House). */
             internal_team_types: string[];
             /** @description Q145: the order statuses that end an order (default Closed, Cancelled, Completed). */
             closed_order_statuses: string[];
@@ -24265,6 +25774,10 @@ export interface components {
             width: "narrow" | "medium" | "wide";
             show_tabs: boolean;
         };
+        /** @description 0.15.1502: the registers open for offline entry in Field mode (Settings > Screens > Field mode). Empty by default. */
+        UiFieldRegisters: {
+            keys?: string[];
+        };
         /** @description 0.15.1068: 0.15.1068: hover quick actions on a list row and key C for a new row (Settings > Screens > Interface). */
         UiRowQuick: {
             hover_actions?: boolean;
@@ -24387,6 +25900,7 @@ export interface components {
             derived_dates?: components["schemas"]["UiDerivedDates"];
             acceptance?: components["schemas"]["UiAcceptance"];
             field_pwa: components["schemas"]["UiFieldPwa"];
+            field_registers: components["schemas"]["UiFieldRegisters"];
             map: components["schemas"]["UiMap"];
             finance_hub: components["schemas"]["UiFinanceHub"];
             panel: components["schemas"]["UiPanel"];
@@ -24396,6 +25910,8 @@ export interface components {
             charts: components["schemas"]["UiCharts"];
             my_day: components["schemas"]["UiMyDay"];
             triage: components["schemas"]["UiTriage"];
+            contractor_watch: components["schemas"]["UiContractorWatch"];
+            cpm: components["schemas"]["UiCpm"];
             field_first: components["schemas"]["UiFieldFirst"];
         };
         UiFeaturesPatch: {
@@ -24414,6 +25930,7 @@ export interface components {
             derived_dates?: components["schemas"]["UiDerivedDates"];
             acceptance?: components["schemas"]["UiAcceptance"];
             field_pwa?: components["schemas"]["UiFieldPwa"];
+            field_registers?: components["schemas"]["UiFieldRegisters"];
             map?: components["schemas"]["UiMap"];
             finance_hub?: components["schemas"]["UiFinanceHub"];
             panel?: components["schemas"]["UiPanel"];
@@ -24423,6 +25940,8 @@ export interface components {
             charts?: components["schemas"]["UiCharts"];
             my_day?: components["schemas"]["UiMyDay"];
             triage?: components["schemas"]["UiTriage"];
+            contractor_watch?: components["schemas"]["UiContractorWatch"];
+            cpm?: components["schemas"]["UiCpm"];
             field_first?: components["schemas"]["UiFieldFirst"];
         };
         UiFeaturesSetting: {
@@ -24438,7 +25957,7 @@ export interface components {
             code: string;
             /** @enum {string} */
             kind: "weekly_status_missing" | "record_idle" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans" | "sla_breach" | "link_empty" | "dlp_ending" | "result_failed" | "date_approaching" | "stock_below_reorder" | "region_progress_drop" | "stuck_site" | "contractor_rejection_spike" | "link_conflict" | "company_doc_expiry";
-            /** @description Per kind: sla_breach {party_type?, min_late_days?, min_snags?}, link_empty {register_key?, field_code?, min_rows 1..100000}, dlp_ending {days_before 0..365}, result_failed {register_key, field_code, fail_values[1..20], snag_field?, auto_snag? {snag_type, severity, scope CW|TE} (1368, off when absent)}, weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}, stock_below_reorder {}. 0.15.801: region_progress_drop {points 0.1..100 default 2, days 1..90 default 7}, stuck_site {days 1..365 default 14}, contractor_rejection_spike {days 1..90 default 7, min_rejections 1..1000 default 3, factor 1..100 default 2}, link_conflict {register_key?, field_code?, min_rows 1..100000} (1477), company_doc_expiry {type_code?, days? 0..365} (8035). */
+            /** @description Per kind: sla_breach {party_type?, min_late_days?, min_snags?}, link_empty {register_key?, field_code?, min_rows 1..100000}, dlp_ending {days_before 0..365}, result_failed {register_key, field_code, fail_values[1..20], snag_field?, auto_snag? {snag_type, severity, scope CW|TE} (1368, off when absent)}, weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}, stock_below_reorder {}. 0.15.801: region_progress_drop {points 0.1..100 default 2, days 1..90 default 7}, stuck_site {days 1..365 default 14}, contractor_rejection_spike {days 1..90 default 7, min_rejections 1..1000 default 3, factor 1..100 default 2}, link_conflict {register_key?, field_code?, min_rows 1..100000} (1477), company_doc_expiry {type_code?, days? 0..365, repeat_weekly? boolean} (8035, 8855). */
             params: {
                 [key: string]: unknown;
             };
@@ -26371,6 +27890,37 @@ export interface components {
                 reason: "no_candidate" | "target_not_found" | "target_ambiguous";
             }[];
         };
+        /** @description 0.15.935. The setting `imports.merge`. */
+        ImportsMerge: {
+            templates_owner: boolean;
+            default: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+            can_merge: boolean;
+        };
+        ImportsMergeInput: {
+            templates_owner: boolean;
+            reason: string;
+        };
+        SiteMergeLog: {
+            items: {
+                /** Format: uuid */
+                duplicate_id: string;
+                duplicate_code: string;
+                duplicate_name: string;
+                /** Format: uuid */
+                keep_id: string;
+                keep_code: string;
+                keep_name: string;
+                /** Format: date-time */
+                merged_at?: string | null;
+                merged_by?: string | null;
+            }[];
+        };
         /** @description 0.15.931. The setting `imports.match`: score thresholds of the data intake match engine. */
         ImportsMatch: {
             auto: number;
@@ -26466,10 +28016,10 @@ export interface components {
             children: (string | components["schemas"]["NavSubHeading"])[];
         };
         /**
-         * @description 0.15.81 (0164): `obsidian` (near-black sidebar, gold accent) and `sahara` (sand page, emerald accent) added; visual only. 0.15.41. A UI design: `current` is the look of the system before 0.15.41 (the default); `aljeel` the company brand; `executive` a light sidebar; `field` high contrast with larger type for site teams. A design changes the sidebar, the accent, the page background, lines and type size only, never the status colours.
+         * @description 0.15.81 (0164): `obsidian` (near-black sidebar, gold accent) and `sahara` (sand page, emerald accent) added; visual only. 0.15.41. A UI design: `current` is the look of the system before 0.15.41 (the default); `sham` the company brand; `executive` a light sidebar; `field` high contrast with larger type for site teams. A design changes the sidebar, the accent, the page background, lines and type size only, never the status colours.
          * @enum {string}
          */
-        UiBrand: "current" | "aljeel" | "executive" | "field" | "obsidian" | "sahara";
+        UiBrand: "current" | "sham" | "executive" | "field" | "obsidian" | "sahara";
         /** @description 0.15.230 (0241): the appearance dimensions and their allowed values (the database list `ui_pref_options()` is the source). A subset may be sent; each key holds one of its values. `accent` `default` = the accent of the design. */
         UiPrefs: {
             /** @enum {string} */
@@ -26617,6 +28167,8 @@ export interface components {
             /** @enum {string} */
             format: "webp" | "jpeg";
             max_source_mb: number;
+            /** @description Optional (migration 8073). Thumbnails one person may make per minute in this gallery. 0 (default, also when absent): the system limit media.thumbnails_per_minute applies; 1 to 2000 replaces it. */
+            rate_per_min?: number;
         };
         /** @description 0.15.538. Setting `data_quality.report` (migration 0476). */
         DataQualitySettings: {
@@ -26829,7 +28381,70 @@ export interface components {
         MediaItemPage: {
             enabled: boolean;
             items: components["schemas"]["MediaItem"][];
-            page: {
+        };
+        FieldFormField: {
+            key: string;
+            label_en: string;
+            label_ar: string;
+            /** @enum {string} */
+            type: "text" | "longtext" | "number" | "yesno" | "choice";
+            required: boolean;
+            /** @description The choices of a `choice` field (2 to 20); empty for the other types. */
+            options: string[];
+        };
+        FieldFormKind: {
+            code: string;
+            name_en: string;
+            name_ar: string;
+            enabled: boolean;
+            /** @description The form is signed on the screen. */
+            signature: boolean;
+            fields: components["schemas"]["FieldFormField"][];
+        };
+        /** @description 0.15.1496. Setting `field.forms` (migration 1496). */
+        FieldForms: {
+            forms: components["schemas"]["FieldFormKind"][];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        };
+        FieldFormsInput: components["schemas"]["WithReason"] & {
+            forms: components["schemas"]["FieldFormKind"][];
+        };
+        FieldFormSubmit: {
+            /** Format: uuid */
+            client_id: string;
+            form_code: string;
+            answers: {
+                [key: string]: unknown;
+            };
+            /** @description A PNG data URL (data:image/png;base64,...). */
+            signature?: string | null;
+            signer_name?: string | null;
+            /**
+             * Format: date-time
+             * @description The moment the form was signed or filled on the device.
+             */
+            captured_at: string;
+        };
+        FieldFormSubmission: {
+            /** Format: uuid */
+            id: string;
+            form_code: string;
+            answers: {
+                [key: string]: unknown;
+            };
+            signed: boolean;
+            signer_name?: string | null;
+            /** Format: date-time */
+            captured_at: string;
+            /** Format: date-time */
+            submitted_at: string;
+            submitted_by?: components["schemas"]["UserRef"] | null;
+            page?: {
                 limit: number;
                 next_cursor: string | null;
             };
@@ -28346,90 +29961,16 @@ export interface components {
                 count: number;
             }[];
         };
-        TabActivitiesInput: {
-            /** @description Activity codes the CW tab counts. */
-            cw: string[];
-            /** @description Activity codes the TE tab counts. */
-            te: string[];
+        SiteComplexityWeightingInput: {
+            /** @description True: the cross-site figures weigh each site by its derived complexity coefficient (0.15.593). False: every coefficient is 1, exactly the previous behaviour. */
+            enabled: boolean;
         };
-        /** @description 0.15.1220. The setting dashboard.tab_activities (default CW = A2, A4; TE = A5, A6, A7). */
-        TabActivities: components["schemas"]["TabActivitiesInput"] & {
+        /** @description 0.15.4682. The setting dashboard.site_complexity_weighting (default on). */
+        SiteComplexityWeighting: components["schemas"]["SiteComplexityWeightingInput"] & {
             version: number;
             /** Format: date-time */
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
-        };
-        EntityKind: {
-            kind: string;
-            name_en: string;
-            name_ar: string | null;
-            module_key: string;
-            has_related: boolean;
-            is_active: boolean;
-            sort_order: number;
-            version: number;
-            href_template: string | null;
-        };
-        EntityKindList: {
-            items: components["schemas"]["EntityKind"][];
-        };
-        EntityKindPatch: {
-            name_en?: string;
-            name_ar?: string | null;
-            is_active?: boolean;
-            sort_order?: number;
-        };
-        CustomWidget: {
-            code: string;
-            name_en: string;
-            name_ar?: string;
-            register_key: string;
-            /** @description The saved-views filter tree (AND/OR groups of conditions) of the register screen. */
-            filter?: unknown;
-            /** @enum {string} */
-            measure: "count" | "share" | "avg_days";
-            /** @description A date field of the register (measure avg_days). */
-            date_from?: string | null;
-            /** @description A date field of the register (measure avg_days). */
-            date_to?: string | null;
-            /**
-             * @default none
-             * @enum {string}
-             */
-            chart: "none" | "bar" | "donut";
-        };
-        CustomWidgetsInput: {
-            items: components["schemas"]["CustomWidget"][];
-        };
-        /** @description 0.15.594. The setting dashboard.custom_widgets. */
-        CustomWidgets: {
-            version: number;
-            items: components["schemas"]["CustomWidget"][];
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: components["schemas"]["UserRef"] | null;
-        };
-        CustomWidgetValue: {
-            code: string;
-            name_en: string;
-            name_ar?: string;
-            register_key: string;
-            /** @enum {string} */
-            measure: "count" | "share" | "avg_days";
-            /** @enum {string} */
-            chart: "none" | "bar" | "donut";
-            available: boolean;
-            /** @enum {string|null} */
-            reason?: "register_unavailable" | "no_access" | "field_unavailable" | null;
-            value: number | null;
-            /** @enum {string|null} */
-            unit: "count" | "pct" | "days" | null;
-            matching: number;
-            total: number;
-            by_state: {
-                state: string;
-                count: number;
-            }[];
         };
         TabActivitiesInput: {
             /** @description Activity codes the CW tab counts. */
@@ -28443,115 +29984,6 @@ export interface components {
             /** Format: date-time */
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
-        };
-        LinkType: {
-            code: string;
-            name_en: string;
-            name_ar: string | null;
-            from_kind: string;
-            to_kind: string;
-            /** @enum {string} */
-            source: "register_field" | "foreign_key" | "json_ids" | "feature_table" | "manual";
-            is_active: boolean;
-            sort_order: number;
-            version: number;
-            link_count: number;
-        };
-        LinkTypeList: {
-            items: components["schemas"]["LinkType"][];
-        };
-        LinkTypePatch: {
-            name_en?: string;
-            name_ar?: string | null;
-            is_active?: boolean;
-            sort_order?: number;
-        };
-        RecordLink: {
-            link_type: string;
-            link_name_en: string;
-            link_name_ar?: string | null;
-            /** @enum {string} */
-            direction: "out" | "in";
-            /** @description Where the link is kept, e.g. `invoices.procurement_record_id`. */
-            source_ref: string;
-            /** @description Kind of the record at the other end. */
-            kind: string;
-            /** Format: uuid */
-            id: string;
-            label: string | null;
-            state?: string | null;
-            /** Format: uuid */
-            site_id?: string | null;
-            region_id?: number | null;
-            register_key?: string | null;
-            href?: string | null;
-        };
-        RecordLinkList: {
-            kind: string;
-            /** Format: uuid */
-            id: string;
-            items: components["schemas"]["RecordLink"][];
-            hidden: number;
-        };
-        FileSource: {
-            source: string;
-            name_en: string;
-            name_ar: string | null;
-            owner_kind: string;
-            module_key: string;
-            is_active: boolean;
-            sort_order: number;
-            version: number;
-        };
-        FileSourceList: {
-            items: components["schemas"]["FileSource"][];
-        };
-        FileSourcePatch: {
-            name_en?: string;
-            name_ar?: string | null;
-            is_active?: boolean;
-            sort_order?: number;
-        };
-        RecordFile: {
-            source: string;
-            /** Format: uuid */
-            id: string;
-            name: string;
-            mime_type: string;
-            size_bytes: number;
-            sha256: string;
-            /** Format: date-time */
-            uploaded_at: string;
-            /** @enum {string} */
-            scan_status: "clean" | "pending_rescan" | "infected" | "legacy";
-        };
-        RecordFileList: {
-            kind: string;
-            /** Format: uuid */
-            id: string;
-            items: components["schemas"]["RecordFile"][];
-            hidden: number;
-        };
-        EntityFeature: {
-            code: string;
-            kind: string;
-            /** @enum {string} */
-            feature: "comments" | "follows" | "labels";
-            name_en: string;
-            name_ar: string | null;
-            module_key: string;
-            is_active: boolean;
-            sort_order: number;
-            version: number;
-        };
-        EntityFeatureList: {
-            items: components["schemas"]["EntityFeature"][];
-        };
-        EntityFeaturePatch: {
-            name_en?: string;
-            name_ar?: string | null;
-            is_active?: boolean;
-            sort_order?: number;
         };
         /** @description 0.15.430. The setting dashboard.snapshot_weekday (default 4, Thursday). */
         SnapshotSchedule: components["schemas"]["SnapshotScheduleInput"] & {
@@ -28636,6 +30068,65 @@ export interface components {
                 fetched_at: string;
                 days: components["schemas"]["WeatherDay"][];
             }[];
+        };
+        /** @description 0.15.9152 (P-18). The effective value of one setting key, with the scope it won at. */
+        ResolvedSetting: {
+            key: string;
+            found: boolean;
+            value: unknown;
+            /** @enum {string|null} */
+            scope: "user" | "device" | "project" | "global" | "system" | null;
+        };
+        /** @description 0.15.9152 (P-18). The rows of one settings list. */
+        ScopedSettingsList: {
+            /** @enum {string} */
+            scope: "system" | "global" | "project" | "user" | "device";
+            items: components["schemas"]["ScopedSettingItem"][];
+        };
+        ScopedSettingItem: {
+            key: string;
+            value: unknown;
+            scope_project?: string | null;
+            /** Format: uuid */
+            scope_user?: string | null;
+            scope_device?: string | null;
+            /** Format: date-time */
+            updated_at?: string | null;
+            /** Format: uuid */
+            updated_by?: string | null;
+        };
+        ScopedSettingSaveInput: {
+            reason: string;
+            key: string;
+            /** @enum {string} */
+            scope: "system" | "project" | "user" | "device";
+            project?: string;
+            /** Format: uuid */
+            user?: string;
+            device?: string;
+            value: unknown;
+        };
+        ScopedSettingSaveResult: {
+            key: string;
+            /** @enum {string} */
+            scope: "system" | "project" | "user" | "device";
+            value: unknown;
+        };
+        ScopedSettingDeleteInput: {
+            reason: string;
+            key: string;
+            /** @enum {string} */
+            scope: "system" | "project" | "user" | "device";
+            project?: string;
+            /** Format: uuid */
+            user?: string;
+            device?: string;
+        };
+        ScopedSettingDeleteResult: {
+            key: string;
+            /** @enum {string} */
+            scope: "system" | "project" | "user" | "device";
+            deleted: boolean;
         };
         SystemValuesInput: {
             values: {
@@ -29386,7 +30877,7 @@ export interface components {
             quarantine_pending?: number;
         };
         /**
-         * @description D6: GSDN Workspace status against the approved need of the site. pending_configuration = a need the owner has not given, or a count that cannot be made yet (no WL vendor, no approved RF design): never complete.
+         * @description D6: Sham PMIS status against the approved need of the site. pending_configuration = a need the owner has not given, or a count that cannot be made yet (no WL vendor, no approved RF design): never complete.
          * @enum {string}
          */
         DispatchNeedStatus: "complete" | "short" | "pending_configuration" | "not_applicable";
@@ -31848,7 +33339,7 @@ export interface components {
             items: components["schemas"]["RegionKpi"][];
         };
         DelayAttributionRow: {
-            /** @description Responsible party (for example A&T Global, GECOL, HLC, Aljeel CW). */
+            /** @description Responsible party (for example A&T Global, GECOL, HLC, Sham CW). */
             party: string;
             external_party?: components["schemas"]["ExternalPartyRef"];
             late_tasks: number;
@@ -32176,10 +33667,10 @@ export interface components {
             items: components["schemas"]["ManualItem"][];
         };
         /**
-         * @description 0.11.0 (Q122): GECOL, HLC, the client, the contractor, another external party, or Aljeel. AAT SE is never a party.
+         * @description 0.11.0 (Q122): GECOL, HLC, the client, the contractor, another external party, or Sham. AAT SE is never a party.
          * @enum {string}
          */
-        DelayParty: "gecol" | "hlc" | "client" | "contractor" | "external" | "aljeel";
+        DelayParty: "gecol" | "hlc" | "client" | "contractor" | "external" | "sham";
         DelayPeriod: {
             /**
              * @description 0.12.7 (Q182). Periods recorded before migration 0059 are approved.
@@ -33299,6 +34790,349 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    listEntityActivity: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description Opaque cursor from `page.next_cursor`. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description comments, links or both (comma separated): merge them into the feed (FR-6 step 2). */
+                include?: string;
+            };
+            header?: never;
+            path: {
+                kind: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Steps, oldest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageEnvelope"] & {
+                        items?: {
+                            [key: string]: unknown;
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listEntityComments: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description Opaque cursor from `page.next_cursor`. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                kind: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Comments, oldest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageEnvelope"] & {
+                        items?: components["schemas"]["Comment"][];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    followEntity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Following. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Follow"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    unfollowEntity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Not following. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listEntityLabels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's labels on the record. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            [key: string]: unknown;
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getRecordLock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The lock state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordLockState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setRecordLock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    locked: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The new state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordLockState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description feature_off or invalid_transition. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listEntityFeatures: {
+        parameters: {
+            query?: {
+                kind?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The features, in order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntityFeatureList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listEntityKinds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The kinds, in order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntityKindList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listFileSources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sources, in order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileSourceList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listRecordFiles: {
+        parameters: {
+            query: {
+                kind: string;
+                id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The files. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordFileList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listLinkTypes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The types, in order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkTypeList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     getMyNotificationPrefs: {
         parameters: {
             query?: never;
@@ -33907,7 +35741,7 @@ export interface operations {
             query?: never;
             header?: {
                 /** @description Sent as `1` by timer-driven polling (notification bell, online-now list). The server does not count the request as user activity: it neither extends the idle timeout nor updates `last_activity_at`. Only real user activity does. */
-                "X-PMIS-Live"?: components["parameters"]["LivePoll"];
+                "X-Sham-Live"?: components["parameters"]["LivePoll"];
             };
             path?: never;
             cookie?: never;
@@ -34071,7 +35905,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Signed in (`Session`), or the password was right and a code or an enrolment is still needed (`PendingSignIn`, cookie `pmis_2fa`). */
+            /** @description Signed in (`Session`), or the password was right and a code or an enrolment is still needed (`PendingSignIn`, cookie `sham_2fa`). */
             200: {
                 headers: {
                     "Set-Cookie"?: string;
@@ -34529,6 +36363,299 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    listRecordLinks: {
+        parameters: {
+            query: {
+                kind: string;
+                id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The links. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordLinkList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    patchEntityFeature: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["EntityFeaturePatch"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntityFeature"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    patchEntityKind: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["EntityKindPatch"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntityKind"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    patchFileSource: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                source: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["FileSourcePatch"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileSource"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    patchLinkType: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["LinkTypePatch"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkType"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getRecordColumnLocks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The locks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordColumnLocks"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setRecordColumnLock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    kind: string;
+                    column: string;
+                    locked: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The locks after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordColumnLocks"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description invalid_transition. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getRecordLocksSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordLocksSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setRecordLocksSetting: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    enabled: boolean;
+                    excluded_kinds: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description The saved setting. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordLocksSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     setUserOrg: {
         parameters: {
             query?: never;
@@ -34895,7 +37022,7 @@ export interface operations {
             query?: never;
             header?: {
                 /** @description Sent as `1` by timer-driven polling (notification bell, online-now list). The server does not count the request as user activity: it neither extends the idle timeout nor updates `last_activity_at`. Only real user activity does. */
-                "X-PMIS-Live"?: components["parameters"]["LivePoll"];
+                "X-Sham-Live"?: components["parameters"]["LivePoll"];
             };
             path?: never;
             cookie?: never;
@@ -35780,6 +37907,238 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    listIntakeForms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The forms. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        sharing_locked: boolean;
+                        items: components["schemas"]["IntakeForm"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createIntakeForm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntakeFormCreate"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntakeFormWithToken"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteIntakeForm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateIntakeForm: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntakeFormPatch"];
+            };
+        };
+        responses: {
+            /** @description Updated. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntakeFormWithToken"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    replaceIntakeFormLink: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The form with its new token. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntakeFormWithToken"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listIntakeSubmissions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The submissions, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["IntakeSubmission"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getPublicIntakeForm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The form. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicIntakeForm"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    submitPublicIntakeForm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicIntakeSubmit"];
+            };
+        };
+        responses: {
+            /** @description Received. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        ok: true;
+                        thanks_en?: string | null;
+                        thanks_ar?: string | null;
+                    };
+                };
+            };
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
     getInvitationByToken: {
@@ -39369,7 +41728,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The zip, `GSDN_Documents_<date>.zip`. Only the person who started it (or a System Admin) can download it. */
+            /** @description The zip, `PMIS_Documents_<date>.zip`. Only the person who started it (or a System Admin) can download it. */
             200: {
                 headers: {
                     "Content-Disposition"?: string;
@@ -41199,7 +43558,7 @@ export interface operations {
             };
             header?: {
                 /** @description Sent as `1` by timer-driven polling (notification bell, online-now list). The server does not count the request as user activity: it neither extends the idle timeout nor updates `last_activity_at`. Only real user activity does. */
-                "X-PMIS-Live"?: components["parameters"]["LivePoll"];
+                "X-Sham-Live"?: components["parameters"]["LivePoll"];
             };
             path?: never;
             cookie?: never;
@@ -41322,7 +43681,7 @@ export interface operations {
             };
             header?: {
                 /** @description Sent as `1` by timer-driven polling (notification bell, online-now list). The server does not count the request as user activity: it neither extends the idle timeout nor updates `last_activity_at`. Only real user activity does. */
-                "X-PMIS-Live"?: components["parameters"]["LivePoll"];
+                "X-Sham-Live"?: components["parameters"]["LivePoll"];
             };
             path?: never;
             cookie?: never;
@@ -41617,7 +43976,7 @@ export interface operations {
             };
             header?: {
                 /** @description Sent as `1` by timer-driven polling (notification bell, online-now list). The server does not count the request as user activity: it neither extends the idle timeout nor updates `last_activity_at`. Only real user activity does. */
-                "X-PMIS-Live"?: components["parameters"]["LivePoll"];
+                "X-Sham-Live"?: components["parameters"]["LivePoll"];
             };
             path?: never;
             cookie?: never;
@@ -42027,7 +44386,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The workbook, `GSDN_Site_Master_<date>.xlsx` for a full export, otherwise `GSDN_<part>_<date>.xlsx`. Streamed by the API, as `/files/{file_id}/download`. */
+            /** @description The workbook, `PMIS_Site_Master_<date>.xlsx` for a full export, otherwise `PMIS_<part>_<date>.xlsx`. Streamed by the API, as `/files/{file_id}/download`. */
             200: {
                 headers: {
                     /** @description attachment; filename="..." */
@@ -42067,6 +44426,84 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    getImportsMerge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportsMerge"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setImportsMerge: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportsMergeInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportsMerge"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getSiteMergeLog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The latest 50 merges. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteMergeLog"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     getLinkFills: {
@@ -43270,7 +45707,7 @@ export interface operations {
                     "application/json": components["schemas"]["ImportBatch"] & {
                         /** @description TPL-MASTER only: every batch of the file (a stream batch per stream with a task cell, a register batch per register sheet with rows). */
                         parts?: components["schemas"]["ImportBatch"][];
-                        /** @description TPL-MASTER only: what GSDN Workspace ignored or skipped. */
+                        /** @description TPL-MASTER only: what Sham PMIS ignored or skipped. */
                         warnings?: components["schemas"]["UploadWarning"][];
                     };
                 };
@@ -48689,6 +51126,151 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    getFieldForms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The form kinds. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldForms"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setFieldForms: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldFormsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldForms"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listFieldForms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The forms. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["FieldFormSubmission"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    submitFieldForm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldFormSubmit"];
+            };
+        };
+        responses: {
+            /** @description Saved (or the first answer of a replay). */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        replayed: boolean;
+                        /** Format: date-time */
+                        submitted_at: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getFieldFormSignature: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The image as a PNG data URL. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        signature: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     getCapacityPlan: {
         parameters: {
             query?: {
@@ -51164,642 +53746,6 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    listEntityKinds: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The kinds, in order. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EntityKindList"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    patchEntityKind: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path: {
-                kind: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WithReason"] & components["schemas"]["EntityKindPatch"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EntityKind"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    listLinkTypes: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The types, in order. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LinkTypeList"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    patchLinkType: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path: {
-                code: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WithReason"] & components["schemas"]["LinkTypePatch"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LinkType"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    listRecordLinks: {
-        parameters: {
-            query: {
-                kind: string;
-                id: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The links. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RecordLinkList"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    listFileSources: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The sources, in order. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FileSourceList"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    patchFileSource: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path: {
-                source: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WithReason"] & components["schemas"]["FileSourcePatch"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FileSource"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    listRecordFiles: {
-        parameters: {
-            query: {
-                kind: string;
-                id: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The files. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RecordFileList"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    listEntityFeatures: {
-        parameters: {
-            query?: {
-                kind?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The features, in order. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EntityFeatureList"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    patchEntityFeature: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path: {
-                code: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WithReason"] & components["schemas"]["EntityFeaturePatch"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EntityFeature"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    listEntityComments: {
-        parameters: {
-            query?: {
-                limit?: components["parameters"]["Limit"];
-                /** @description Opaque cursor from `page.next_cursor`. */
-                cursor?: components["parameters"]["Cursor"];
-            };
-            header?: never;
-            path: {
-                kind: string;
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Comments, oldest first. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PageEnvelope"] & {
-                        items?: components["schemas"]["Comment"][];
-                    };
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    followEntity: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                kind: string;
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Following. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Follow"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    unfollowEntity: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                kind: string;
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Not following. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    listEntityLabels: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                kind: string;
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The caller's labels on the record. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        items: {
-                            [key: string]: unknown;
-                        }[];
-                    };
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    listEntityActivity: {
-        parameters: {
-            query?: {
-                limit?: components["parameters"]["Limit"];
-                /** @description Opaque cursor from `page.next_cursor`. */
-                cursor?: components["parameters"]["Cursor"];
-                /** @description comments, links or both (comma separated): merge them into the feed (FR-6 step 2). */
-                include?: string;
-            };
-            header?: never;
-            path: {
-                kind: string;
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Steps, oldest first. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PageEnvelope"] & {
-                        items?: {
-                            [key: string]: unknown;
-                        }[];
-                    };
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getRecordLocksSetting: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The setting. */
-            200: {
-                headers: {
-                    ETag?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RecordLocksSetting"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    setRecordLocksSetting: {
-        parameters: {
-            query?: never;
-            header: {
-                "If-Match": string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    reason: string;
-                    enabled: boolean;
-                    excluded_kinds: string[];
-                };
-            };
-        };
-        responses: {
-            /** @description The saved setting. */
-            200: {
-                headers: {
-                    ETag?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RecordLocksSetting"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    getRecordColumnLocks: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The locks. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RecordColumnLocks"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    setRecordColumnLock: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    kind: string;
-                    column: string;
-                    locked: boolean;
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The locks after the change. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RecordColumnLocks"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            /** @description invalid_transition. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getRecordLock: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                kind: string;
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The lock state. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RecordLockState"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    setRecordLock: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                kind: string;
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    locked: boolean;
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The new state. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RecordLockState"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            /** @description feature_off or invalid_transition. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            422: components["responses"]["Unprocessable"];
-        };
-    };
     listEntityRelated: {
         parameters: {
             query?: never;
@@ -52944,6 +54890,62 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getSiteComplexityWeighting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The switch. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteComplexityWeighting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setSiteComplexityWeighting: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["SiteComplexityWeightingInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteComplexityWeighting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     getForecastWindow: {
         parameters: {
             query?: never;
@@ -53054,6 +55056,116 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getResolvedSetting: {
+        parameters: {
+            query: {
+                key: string;
+                project?: string;
+                device?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The resolved value. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResolvedSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listScopedSettings: {
+        parameters: {
+            query: {
+                scope: "system" | "global" | "project" | "user" | "device";
+                project?: string;
+                user?: string;
+                device?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScopedSettingsList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveScopedSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScopedSettingSaveInput"];
+            };
+        };
+        responses: {
+            /** @description The saved value. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScopedSettingSaveResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteScopedSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScopedSettingDeleteInput"];
+            };
+        };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScopedSettingDeleteResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getSystemValues: {
@@ -61071,7 +63183,7 @@ export interface operations {
             };
             header?: {
                 /** @description Sent as `1` by timer-driven polling (notification bell, online-now list). The server does not count the request as user activity: it neither extends the idle timeout nor updates `last_activity_at`. Only real user activity does. */
-                "X-PMIS-Live"?: components["parameters"]["LivePoll"];
+                "X-Sham-Live"?: components["parameters"]["LivePoll"];
             };
             path?: never;
             cookie?: never;
@@ -62678,7 +64790,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The file `GSDN_Dashboard_<ref_date>.xlsx` (or `.csv`). */
+            /** @description The file `PMIS_Dashboard_<ref_date>.xlsx` (or `.csv`). */
             200: {
                 headers: {
                     "Content-Disposition"?: string;
@@ -63995,6 +66107,262 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    listWikiPages: {
+        parameters: {
+            query?: {
+                /** @description Search the title and the text (0.15.8066; 100 characters at most). */
+                q?: string;
+                /** @description Only the pages linked to this site (0.15.8066). */
+                site_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description All pages with their computed verification state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["WikiPage"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createWikiPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WikiPageInput"];
+            };
+        };
+        responses: {
+            /** @description The page. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WikiPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listStaleWikiPages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Due and overdue pages, soonest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["WikiPage"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getWikiPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WikiPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    saveWikiPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WikiPageInput"];
+            };
+        };
+        responses: {
+            /** @description The page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WikiPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    verifyWikiPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reverify_days?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WikiPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    hideWikiPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page is hidden. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {boolean} */
+                        hidden: true;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWikiPagesSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WikiPagesSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setWikiPagesSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WikiPagesSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WikiPagesSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     listLabels: {
         parameters: {
             query?: never;
@@ -64048,7 +66416,7 @@ export interface operations {
     listLabelLinks: {
         parameters: {
             query: {
-                kind: string;
+                kind: "site" | "register_record" | "task" | "document";
                 ref_id?: string;
             };
             header?: never;
@@ -64158,7 +66526,8 @@ export interface operations {
                         context: string | null;
                         /** Format: uuid */
                         label_id: string;
-                        kind: string;
+                        /** @enum {string} */
+                        kind: "site" | "register_record" | "task" | "document";
                         /** Format: uuid */
                         ref_id: string;
                         on: boolean;
@@ -64195,7 +66564,8 @@ export interface operations {
                         context: string | null;
                         /** Format: uuid */
                         label_id: string;
-                        kind: string;
+                        /** @enum {string} */
+                        kind: "site" | "register_record" | "task" | "document";
                         /** Format: uuid */
                         ref_id: string;
                         on: boolean;
@@ -64918,6 +67288,957 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getAdvancedOpsSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        config?: {
+                            [key: string]: unknown;
+                        };
+                        version?: number;
+                        can_edit?: boolean;
+                        updated_at?: string | null;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setAdvancedOpsSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    config?: {
+                        [key: string]: unknown;
+                    };
+                    reason?: string;
+                } & {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        config?: {
+                            [key: string]: unknown;
+                        };
+                        version?: number;
+                        can_edit?: boolean;
+                        updated_at?: string | null;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    saveApprovalQuorumPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    evaluateApprovalQuorum: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    castApprovalQuorumVote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveVendorSlaRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    assessVendorSla: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    generateVendorScorecard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listVendorScorecards: {
+        parameters: {
+            query?: {
+                party_id?: string;
+                period?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    compareDocumentVersions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    stampDocumentReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listDocumentReviewStamps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    saveIncidentInvestigation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveIncidentCapa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    closeIncidentInvestigation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getIncidentSafetyIndicators: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getMailModule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The switch. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailModule"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setMailModule: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailModuleInput"];
+            };
+        };
+        responses: {
+            /** @description The new switch state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailModule"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getMailAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The mailbox, or null. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailAccount"] | null;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    connectMailAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailConnectInput"];
+            };
+        };
+        responses: {
+            /** @description The saved mailbox. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailAccount"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    disconnectMailAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Disconnected. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    syncMailAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sync outcome. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailSyncResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getMailMessages: {
+        parameters: {
+            query?: {
+                folder?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The messages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailMessageRow"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getMailMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The message, or null. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailMessage"] | null;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    markMailMessageRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    read: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Marked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    sendMailMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailSendInput"];
+            };
+        };
+        responses: {
+            /** @description Sent. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        sent: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getMailSyncLog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The log rows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailSyncLogRow"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getMailSharedInboxes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The inboxes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailSharedInbox"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    saveMailSharedInbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailSharedInboxInput"];
+            };
+        };
+        responses: {
+            /** @description The inboxes after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailSharedInbox"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getMailSharedItems: {
+        parameters: {
+            query?: {
+                state?: "open" | "claimed" | "done";
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The items. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailSharedItem"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    postMailSharedItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailSharedPostInput"];
+            };
+        };
+        responses: {
+            /** @description Posted. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    claimMailSharedItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Claimed (no body). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    doneMailSharedItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    note: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done (no body). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
         };
     };
