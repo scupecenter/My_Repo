@@ -70,7 +70,7 @@ function CompanyContactsSwitch() {
 }
 
 /**
- * The switch "public report links" (contract 0.15.614, migration 8628). OFF by default. While OFF no link can be made and every link answers "not found". ON lets a person make
+ * The switch "public report links" (contract 0.15.614, migration 9456). OFF by default. While OFF no link can be made and every link answers "not found". ON lets a person make
  * an expiring read-only link to the saved figures of a report; `days` is how long a new link lives (1 to 14). Only a System Admin (or an all-regions Settings delegate)
  * changes it, with a reason, and the change is audited.
  */

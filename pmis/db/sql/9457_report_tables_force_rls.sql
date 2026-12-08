@@ -1,10 +1,10 @@
--- 9370_report_tables_force_rls: row security forced on the Report Center door tables (migrations 8621, 8622, 9340 and 8628), the
+-- 9457_report_tables_force_rls: row security forced on the Report Center door tables (migrations 8401, 8402, 9340 and 9456), the
 -- application role holds nothing on them, and a contact row written or changed is audited (RPT-16).
 -- Additive and idempotent. The five tables already have row security ON and one policy for pmis_definer (the owner of the door
 -- functions). FORCE makes the table owner obey the same policies, so only the definer functions reach the rows. report_delivery_contacts
 -- and report_shares also lose any right of PUBLIC and pmis_app (nothing was granted). report_delivery_contact_audit() logs every contact
 -- row queued, skipped or failed with its status before and after. No new permission, role or visibility change; the doors are untouched.
--- Mirror: apps/api/prisma/migrations/9370_report_tables_force_rls/migration.sql (kept identical).
+-- Mirror: apps/api/prisma/migrations/9457_report_tables_force_rls/migration.sql (kept identical).
 
 DO $$
 DECLARE t text;
@@ -46,4 +46,4 @@ CREATE TRIGGER a_report_delivery_contacts_audit AFTER INSERT OR UPDATE OF status
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('report_tables_force_rls_applied', 'workflow', NULL,
         jsonb_build_object('tables', jsonb_build_array('report_deliveries', 'report_delivery_recipients', 'report_schedules', 'report_delivery_contacts', 'report_shares')),
-        'Row security forced on the Report Center door tables, least privilege and a contact audit trigger (migration 9370). Behaviour unchanged for the doors.');
+        'Row security forced on the Report Center door tables, least privilege and a contact audit trigger (migration 9457). Behaviour unchanged for the doors.');

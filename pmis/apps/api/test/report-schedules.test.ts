@@ -71,7 +71,7 @@ describe('report schedules', () => {
   });
 });
 
-/** Contract 0.15.607 (migration 8625): alert me, the schedule sends only when a figure meets a condition. */
+/** Contract 0.15.607 (migration 9454): alert me, the schedule sends only when a figure meets a condition. */
 describe('report alerts', () => {
   it('the condition compares the metric total; an unknown metric never fires', () => {
     const run = { totals: { count: 12, sums: { amount: 40.5 } } };

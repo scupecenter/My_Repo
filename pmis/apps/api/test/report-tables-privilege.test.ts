@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
 import { actor, plainAdmin } from './wf-helpers';
 
-/** RPT-16 (migration 9370): the five Report Center tables are door tables: forced row security, no grant to PUBLIC or the application role, audited. */
+/** RPT-16 (migration 9457): the five Report Center tables are door tables: forced row security, no grant to PUBLIC or the application role, audited. */
 let app: NestExpressApplication;
 let db: PgClient;
 const TABLES = ['report_deliveries', 'report_delivery_contacts', 'report_delivery_recipients', 'report_schedules', 'report_shares'];

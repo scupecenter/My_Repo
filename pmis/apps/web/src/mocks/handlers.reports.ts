@@ -36,7 +36,7 @@ async function readSend(request: Request): Promise<{ b: ReportSendContactsInput;
   }
   return { b: (await request.json().catch(() => ({}))) as ReportSendContactsInput, file: null };
 }
-// 8628: public report links, OFF until a System Admin turns them ON
+// 9456: public report links, OFF until a System Admin turns them ON
 const PS = { enabled: false, days: 3, version: 1, updated_at: null as string | null };
 const psBody = () => ({ enabled: PS.enabled, days: PS.days, updated_at: PS.updated_at, updated_by: null, version: PS.version, can_edit: true });
 const SHARES: { id: string; report_key: string; as_of: string; row_count: number; created_by: string; created_by_name: string; created_at: string; expires_at: string; revoked_at: string | null; open_count: number; last_opened_at: string | null; state: 'live' | 'expired' | 'revoked' }[] = [];
