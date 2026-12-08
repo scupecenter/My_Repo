@@ -1,5 +1,9 @@
 # [DRAFT-SPEC] Item 4 notification policy (3 PRs)
 
+Status (checked against main 2026-12-04): built, code found: `db/sql/529_notification_policy_applied.sql`, `apps/api/test/notification-policy-applied.test.ts`.
+
+Carrier check (2026-12-04, against main and open PR heads): the reserved range 0450 to 0469 is not used by any migration on main or in open PR heads. Read the code for the migrations that exist.
+
 Source: the owner via main (WhatsApp go-ahead 01:24 EET Nov 27 2026: implement the full proposal, settings for everything, professional execution; standing order 7:06 PM: all remaining work as PRs). Approved design relayed by main. Includes Item 7 (event x channel matrix with scheduled do-not-disturb).
 
 ## Agreed requirements
