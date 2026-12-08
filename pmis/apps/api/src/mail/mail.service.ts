@@ -52,7 +52,7 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly cfg: MailConfig;
 
   constructor(private readonly db: DbService, @Inject(APP_CONFIG) private readonly config: AppConfig, private readonly runs: JobRunsService) {
-    this.cfg = config.mail ?? { enabled: false, host: '', port: 587, tls: 'starttls', fromAddress: '', fromHeader: '', rejectUnauthorized: true, timeoutMs: 15_000, heloName: 'pmis.localdomain' };
+    this.cfg = config.mail ?? { enabled: false, host: '', port: 587, tls: 'starttls', fromAddress: '', fromHeader: '', rejectUnauthorized: true, timeoutMs: 15_000, heloName: 'sham.localdomain' };
   }
 
   get enabled(): boolean {
@@ -143,12 +143,23 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy {
     }
     try {
       const text = m.body_text.split('{{app_url}}').join(this.config.appBaseUrl ?? '');
-      const r = await smtpSend(this.cfg, { to: m.to_address, subject: m.subject, text, kind: m.kind, messageId: `${m.id}@${this.cfg.fromAddress.split('@')[1] ?? 'pmis'}` });
+      const attachment = m.kind === 'report_company_contact' ? await this.attachmentOf(m.id) : undefined;
+      const r = await smtpSend(this.cfg, { to: m.to_address, subject: m.subject, text, kind: m.kind, messageId: `${m.id}@${this.cfg.fromAddress.split('@')[1] ?? 'sham'}`, ...(attachment ? { attachment } : {}) });
       return { outcome: 'sent', error: null, messageId: r.messageId };
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'failed';
       return { outcome: e instanceof SmtpError && e.permanent ? 'rejected' : 'failed', error: this.scrub(msg), messageId: null };
     }
+  }
+
+  /** The stored file of a mail (m166, migration 1874), if it has one. */
+  private async attachmentOf(id: string): Promise<{ filename: string; mime: string; content: Buffer } | undefined> {
+    const rows = await this.db.client.$transaction(async (tx) => {
+      await applyContext(tx, jobContext('mail_send'));
+      return tx.$queryRaw<{ filename: string; mime_type: string; content: Buffer }[]>(Prisma.sql`SELECT filename, mime_type, content FROM mail_attachment_of(${id}::uuid)`);
+    });
+    const a = rows[0];
+    return a ? { filename: a.filename, mime: a.mime_type, content: Buffer.from(a.content) } : undefined;
   }
 
   /** No secret in a stored error: the password and user name are blanked if a server ever echoed them. */
@@ -189,7 +200,7 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy {
     if (!auth.state.isAdmin) throw new ProblemException(403, 'action_forbidden', { detail: 'Only a System Admin can send a test mail.' });
     if (!this.cfg.enabled) throw new ProblemException(422, 'mail_not_configured', { detail: 'SMTP is not configured on the server (SMTP_HOST and SMTP_FROM in the env file).' });
     const subject = '[Workspace] Test mail / رسالة اختبار';
-    const text = `This is a test mail of GSDN Workspace, sent by ${auth.user.displayName}.\nهذه رسالة اختبار من نظام GSDN Workspace.\n\nServer: ${this.cfg.host}:${this.cfg.port} (${this.cfg.tls})\nTime: ${new Date().toISOString()}`;
+    const text = `This is a test mail of Sham PMIS, sent by ${auth.user.displayName}.\nهذه رسالة اختبار من نظام Sham PMIS.\n\nServer: ${this.cfg.host}:${this.cfg.port} (${this.cfg.tls})\nTime: ${new Date().toISOString()}`;
     const id = (await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT mail_test_enqueue(${this.fingerprint()}::text, ${subject}::text, ${text}::text)::text AS id`))[0]!.id;
     const claimed = await this.db.tx.$queryRaw<{ id: string; kind: string; to_address: string; subject: string; body_text: string; attempts: number }[]>(Prisma.sql`
       SELECT id::text AS id, kind, to_address, subject, body_text, attempts FROM mail_claim(1, 60, ${id}::uuid)`);

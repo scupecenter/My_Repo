@@ -18,7 +18,7 @@ export interface RequestOptions {
   /** Resource version; sent as `If-Match: "<version>"`. */
   version?: number;
   idempotencyKey?: string;
-  /** Extra request headers, for example `X-PMIS-Live: 1` on timer-driven polling. */
+  /** Extra request headers, for example `X-Sham-Live: 1` on timer-driven polling. */
   headers?: Record<string, string>;
   signal?: AbortSignal;
   /** Called with the response headers of a successful call (for example to read the ETag). */
@@ -148,6 +148,13 @@ export async function fetchText(path: string, query?: RequestOptions['query']): 
 /** Fetch a file as a Blob (an in-page preview of an image or a PDF; the server audits the download). */
 export async function fetchBlob(path: string, query?: RequestOptions['query']): Promise<Blob> {
   const res = await fetch(buildUrl(path, query), { credentials: 'include' });
+  if (!res.ok) throw new ApiError(res.status, await toProblem(res));
+  return res.blob();
+}
+
+/** POST a JSON body and read the answer as a Blob (a PDF preview built from a form). */
+export async function postBlob(path: string, body: unknown): Promise<Blob> {
+  const res = await fetch(buildUrl(path, undefined), { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', ...(csrf ? { 'X-CSRF-Token': csrf } : {}) }, body: JSON.stringify(body) });
   if (!res.ok) throw new ApiError(res.status, await toProblem(res));
   return res.blob();
 }
