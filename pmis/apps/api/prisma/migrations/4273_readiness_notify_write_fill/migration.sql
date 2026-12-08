@@ -44,6 +44,7 @@ CREATE TABLE IF NOT EXISTS public.site_readiness (
   handover_uplink_ready_date date,
   handover_power_safe boolean,
   updated_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT site_readiness_site_region_uq UNIQUE (site_id, region_id),
   CONSTRAINT site_readiness_site_fk FOREIGN KEY (site_id, region_id) REFERENCES public.sites (id, region_id) ON DELETE CASCADE ON UPDATE CASCADE
 );
 CREATE INDEX IF NOT EXISTS site_readiness_region_idx ON public.site_readiness (region_id);

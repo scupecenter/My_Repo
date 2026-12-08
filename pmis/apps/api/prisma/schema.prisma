@@ -2658,6 +2658,7 @@ model SiteReadiness {
   handover_power_safe          Boolean?
   updated_at                   DateTime  @default(now()) @db.Timestamptz(6)
 
+  @@unique([site_id, region_id])
   @@index([region_id])
   @@map("site_readiness")
 }
