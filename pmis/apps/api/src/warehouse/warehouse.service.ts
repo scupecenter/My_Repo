@@ -679,7 +679,10 @@ export class WarehouseService {
 
   /**
    * N-101 (0851): GET /warehouse/demand - the material need of the sites with open planned tasks in the next `days` days,
-   * aggregated per need group from wh_site_need_lines (confirmed lines only count); the central stock sits beside it.
+   * aggregated per need group from the need lines (confirmed lines only count); the central stock sits beside it.
+   * 8932: the lines are read through wh_site_dispatch(site) -> 'lines', the only warehouse door pmis_app may call (P7-12).
+   * The door builds 'lines' with to_jsonb of the need-line rows, and jsonb_to_recordset with the row's own column list
+   * (0053's RETURNS TABLE) restores the same values: text, numeric and jsonb round-trip through jsonb without loss.
    */
   async demand(auth: AuthContext, q: Query): Promise<Record<string, unknown>> {
     const regs = await this.access.requireRegions("warehouse", "view");
@@ -695,7 +698,10 @@ export class WarehouseService {
     interface NeedLine { need_unit: string; need_group: string; rule_status: string; need: number | null; short: number | null; line_status: string; items: { item_id: string; item_code: string; item_name: string }[] }
     const byGroup = new Map<string, { need_unit: string; need_group: string; item: { item_id: string; item_code: string; item_name: string } | null; needed: number; short: number; sites: number; pending: boolean }>();
     for (const site of sites) {
-      const lines = await this.db.tx.$queryRaw<NeedLine[]>(Prisma.sql`SELECT * FROM wh_site_need_lines(${site.id}::uuid)`);
+      const lines = await this.db.tx.$queryRaw<NeedLine[]>(Prisma.sql`
+        SELECT r.* FROM (SELECT wh_site_dispatch(${site.id}::uuid) AS d) x,
+          LATERAL jsonb_to_recordset(x.d -> 'lines') AS r(need_unit text, need_group text, rule_status text, unit_source text,
+            units numeric, quantity numeric, need numeric, delivered numeric, short numeric, line_status text, missing text, items jsonb)`);
       for (const l of lines) {
         const key = `${l.need_unit}|${l.need_group}`;
         const g = byGroup.get(key) ?? { need_unit: l.need_unit, need_group: l.need_group, item: l.items?.[0] ?? null, needed: 0, short: 0, sites: 0, pending: false };
