@@ -1,6 +1,6 @@
--- 9349_oidc_identity_binding (review batch 4, SSO): the OIDC sign-in doors bind an account by (issuer, subject), link an existing account
+-- 9351_oidc_identity_binding (review batch 4, SSO): the OIDC sign-in doors bind an account by (issuer, subject), link an existing account
 -- by email only with an explicit admin consent, never sign a System Admin account in, and every state door opens only inside a signed job context.
--- Mirror: apps/api/prisma/migrations/9349_oidc_identity_binding/migration.sql (kept byte-identical).
+-- Mirror: apps/api/prisma/migrations/9351_oidc_identity_binding/migration.sql (kept byte-identical).
 --   users.oidc_issuer        issuer URL of the OIDC identity the account is bound to (the subject stays in m365_object_id, as 0906 left it).
 --   users.oidc_link_allowed  the admin's consent for the NEXT OIDC sign-in to link this existing account by its email claim (one shot, like saml_link_allowed).
 --   admin_allow_oidc_link    System Admin only (owner pmis_identity_owner, 9202 pattern); refuses a System Admin account as target.

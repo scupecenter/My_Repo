@@ -140,7 +140,7 @@ export class SsoSigninService {
 
       // A new account is created only for an email domain on the SSO_ALLOWED_DOMAINS list; otherwise only an existing account signs in.
       const allowCreate = this.config.ssoAllowedDomains.includes(who.email.split('@')[1] ?? '');
-      // One short transaction under the signed callback context (migrations 9336 and 9349). The state is bound to the verified email first: the upsert door
+      // One short transaction under the signed callback context (migrations 9336 and 9351). The state is bound to the verified email first: the upsert door
       // needs that fresh bound state as its proof.
       const up = await inSsoDoor(this.db, 'oidc_callback', async (tx) => {
         const bound = await tx.$queryRaw<{ ok: boolean }[]>(Prisma.sql`

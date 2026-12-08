@@ -7,7 +7,7 @@
 --                          log_audit_write needs a signed actor and the ACS has none: like the idm doors, the door writes audit_log itself,
 --                          actor = the account that proved itself through the IdP (saml_link, saml_provision).
 --   auth_session_create    learns the 'saml' method (4264 added the enum value but no session branch), with a fresh-assertion proof.
--- The OIDC doors are not touched here (see 9349_oidc_identity_binding).
+-- The OIDC doors are not touched here (see 9351_oidc_identity_binding).
 -- No table, no permission key. Grant change: saml_link_user owner pmis_identity_owner; pmis_identity_owner reads saml_idps and saml_used_assertions.
 
 CREATE OR REPLACE FUNCTION public.saml_idps_public_json() RETURNS jsonb
