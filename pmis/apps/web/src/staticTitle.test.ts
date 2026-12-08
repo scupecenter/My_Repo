@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 // and the push notice title both start at the default product name; a rename in Settings > Identity applies at runtime.
 describe('static shell title', () => {
   it('index.html and the service worker use the default product name', () => {
-    expect(readFileSync('index.html', 'utf8')).toContain('<title>Telecom Site Delivery Workspace</title>');
-    expect(readFileSync('public/sw.js', 'utf8')).toContain("showNotification('Telecom Site Delivery Workspace'");
+    expect(readFileSync('index.html', 'utf8')).toContain('<title>Sham PMIS</title>');
+    expect(readFileSync('public/sw.js', 'utf8')).toContain("showNotification('Sham PMIS'");
   });
 });
