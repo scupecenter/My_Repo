@@ -176,7 +176,6 @@ export function MyWork() {
     ) : undefined}
     cards={layout === 'gallery' ? { value: tbl.display.card, onChange: (v) => tbl.setDisplay({ card: v }) } : undefined}
     table={layout === 'list' ? tbl : undefined} grouped />;
-  const switcher = <LayoutPanel testid="my-work-view" views={{ value: board ? 'board' : 'list', options: myViews, onChange: (id) => setParams({ layout: id === 'board' ? 'board' : '' }) }} table={board ? undefined : tbl} grouped />;
   const everyTask = [late, doNow, waiting, pool].flatMap((x) => x.data?.items ?? []);
   const pickedTasks = everyTask.filter((x) => pick.has(x.id));
   let n = 0;
