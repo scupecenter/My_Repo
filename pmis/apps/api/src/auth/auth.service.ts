@@ -19,6 +19,7 @@ import { SecurityLogService } from '../logs/security-log.service';
 import { applyContext, RequestContext, UA_MAX } from '../logs/context';
 import { deviceCodeBody, NewDeviceService, newDeviceMailText } from '../security/new-device.service';
 import { PasskeyService, passkeySignInBody } from '../security/passkeys.service';
+import { inSsoDoor } from './sso-door';
 
 /** The context of a sign-in request that has no session yet. */
 const signInCtx = (ip: string | null, userAgent: string | undefined, requestId: string, sessionId?: string): RequestContext => ({
@@ -191,7 +192,7 @@ export class AuthService {
     // FT-03 (4264): an account linked to an enforcing SAML IdP must sign in with SSO; the local password is refused
     // with the same 401 (and the same dummy verify) as a wrong password, so nothing leaks which accounts are SAML-only.
     if (row) {
-      const blocked = await this.db.client.$queryRaw<{ b: boolean }[]>(Prisma.sql`SELECT saml_local_blocked(${row.user_id}::uuid) AS b`);
+      const blocked = await inSsoDoor(this.db, 'local_sign_in', (tx) => tx.$queryRaw<{ b: boolean }[]>(Prisma.sql`SELECT saml_local_blocked(${row.user_id}::uuid) AS b`));
       if (blocked[0]?.b) {
         await this.passwords.dummyVerify(password);
         await failed();

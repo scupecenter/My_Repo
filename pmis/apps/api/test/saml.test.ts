@@ -397,7 +397,7 @@ describe('SAML SSO (4264)', () => {
   });
 });
 
-describe('SAML and OIDC hardening (9202, 9348)', () => {
+describe('SAML and OIDC hardening (9202)', () => {
   it('a delegate holding admin.settings edit is refused on every SAML administration door (P-H2)', async () => {
     const { idpId } = await setupSaml('delegate');
     const user = await makeUser(db);

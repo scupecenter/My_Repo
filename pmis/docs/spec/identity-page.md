@@ -1,4 +1,4 @@
-# Settings > Security > Identity (GAP2-05, migrations 8910, 9202, 9348; contract 0.15.9348)
+# Settings > Security > Identity (GAP2-05, migrations 8910, 9202; contract 0.15.9348)
 
 One page for every way people sign in or are provisioned. Panels:
 
@@ -25,7 +25,7 @@ No new table. The setting row lives in `app_settings` (already covered).
 ## Guard
 Before-insert, update and delete triggers `b_settings_m365_sso*` (function `settings_guarded_keys`, as 8066 does for `wiki.pages`) refuse any writer outside the door path. Only `admin_set_m365_sso` (owner `pmis_definer`) changes the row.
 
-## SAML and OIDC hardening (migrations 9202, 9348; review items P-H2, P-L2)
+## SAML and OIDC hardening (migration 9202; review items P-H2, P-L2)
 - The four SAML administration doors (`admin_set_saml_sp`, `saml_idp_save`, `saml_idp_delete`, `admin_allow_saml_link`) took any delegation covering `admin.settings` edit. SAML decides how every account signs in, so the functions now refuse anyone who is not a System Admin (`app_actor_is_system_admin`), the service asks for a fresh step-up on all four routes (401 `step_up_required` without one), and `admin_allow_saml_link` refuses a System Admin account as its target: a System Admin always signs in locally.
 - The public SAML answers are rate-limited per IP (30/minute: providers, metadata, login start; the ACS kept its own limiter).
 - `saml_idps_public_json` answers id and label only; the entity id of a provider is no longer public (the ACS matches the Issuer against `saml_idp_for_issuer` as before).

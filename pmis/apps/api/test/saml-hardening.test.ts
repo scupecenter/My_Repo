@@ -45,7 +45,7 @@ describe('SAML door checks', () => {
     expect(await tryDoor(mod.id, save, IDP)).toMatch(/forbidden|System Admin/i);
   });
 
-  it('saml_idp_save refuses an all-regions delegate of admin.settings edit who is not a System Admin (9348 keeps the 9202 check)', async () => {
+  it('saml_idp_save refuses an all-regions delegate of admin.settings edit who is not a System Admin (the 9202 check holds)', async () => {
     const del = await makeUser(db);
     await delegate(db, del.id, [['admin.settings', 'edit']]);
     const save = 'SELECT saml_idp_save(NULL::uuid,$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)';
@@ -53,8 +53,50 @@ describe('SAML door checks', () => {
   });
 
   it('the public provider list carries no entity id', async () => {
-    const r = await db.query(`SELECT saml_idps_public_json() AS j`);
-    for (const it of (r.rows[0].j.items as Record<string, unknown>[])) expect(Object.keys(it).sort()).toEqual(['id', 'label']);
+    await db.query('BEGIN');
+    try {
+      await beginAs(db, null, { via: 'job', jobName: 'saml_login' });
+      const r = await db.query(`SELECT saml_idps_public_json() AS j`);
+      for (const it of (r.rows[0].j.items as Record<string, unknown>[])) expect(Object.keys(it).sort()).toEqual(['id', 'label']);
+    } finally {
+      await db.query('ROLLBACK');
+    }
+  });
+
+  it('the pre-auth readers prove their caller in the database: a signed job context of their path, a signed-in person where they serve one, nothing else', async () => {
+    const idp = '00000000-0000-0000-0000-000000000000';
+    const readers: [string, unknown[], string[]][] = [
+      ['SELECT saml_sp_json()', [], ['saml_login', 'saml_callback']],
+      ['SELECT saml_idps_public_json()', [], ['saml_login']],
+      ['SELECT saml_idp_login_json($1::uuid)', [idp], ['saml_login']],
+      ['SELECT saml_idp_for_issuer($1)', ['https://idp.example.invalid/none'], ['saml_callback']],
+      ['SELECT saml_local_blocked($1::uuid)', [idp], ['local_sign_in']],
+    ];
+    const run = async (sql: string, args: unknown[], job: string | null): Promise<string> => {
+      await db.query('BEGIN');
+      try {
+        await beginAs(db, null, job ? { via: 'job', jobName: job } : {});
+        await db.query(sql, args);
+        return 'ok';
+      } catch (e) {
+        return (e as Error).message;
+      } finally {
+        await db.query('ROLLBACK');
+      }
+    };
+    for (const [sql, args, jobs] of readers) {
+      expect(await run(sql, args, null), sql).toMatch(/permission denied/);
+      expect(await run(sql, args, 'oidc_callback'), sql).toMatch(/permission denied/);
+      for (const j of jobs) expect(await run(sql, args, j), `${sql} ${j}`).toBe('ok');
+    }
+    const sys = await makeAdmin(db);
+    await db.query('BEGIN');
+    try {
+      await beginAs(db, sys.id);
+      await db.query('SELECT saml_sp_json()');
+    } finally {
+      await db.query('ROLLBACK');
+    }
   });
 });
 

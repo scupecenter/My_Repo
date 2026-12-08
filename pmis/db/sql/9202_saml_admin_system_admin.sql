@@ -1,16 +1,9 @@
 -- 9202_saml_admin_system_admin (P-H2, GAP2-05 follow-up): the SAML administration doors take a System Admin, not a delegation.
 -- Mirror: apps/api/prisma/migrations/9202_saml_admin_system_admin/migration.sql (kept byte-identical).
--- Until now admin_set_saml_sp, saml_idp_save, saml_idp_delete and admin_allow_saml_link asked only
--- calc_require_admin('admin.settings', true), which any delegation covering admin.settings edit passes. SAML decides how every
--- account signs in, so the four doors now refuse anyone who is not themselves a System Admin (the service asks for a step-up
--- too, and the same doors the m365 preset of 8910 sets the pattern for). admin_allow_saml_link also refuses a System Admin
--- account as its target: a System Admin always signs in locally. No table, no permission key.
--- Repair found while testing on this branch: 4264 left admin_allow_saml_link with owner pmis_definer, but the function reads
--- and writes public.users (SELECT ... FOR UPDATE, UPDATE), a table pmis_definer may only read. The door could never run.
--- It moves to pmis_identity_owner, the role that owns every other writer of users (the idm_* doors of 0009), and like them
--- it asks app_actor_is_system_admin() directly instead of calc_require_admin (a System Admin passes both, and only a
--- System Admin may pass now) and checks the reason itself (calc_require_admin and calc_require_reason stay executable by
--- pmis_definer and pmis_app only). EXECUTE is unchanged: pmis_definer and pmis_app, as 4264 granted it.
+-- Until now admin_set_saml_sp, saml_idp_save and saml_idp_delete asked only calc_require_admin('admin.settings', true), which any delegation
+-- covering admin.settings edit passes. SAML decides how every account signs in, so these doors now refuse anyone who is not themselves a System Admin
+-- (the service asks for a step-up too; the m365 preset of 8910 sets the pattern). admin_allow_saml_link (owner move to pmis_identity_owner, System Admin check,
+-- System Admin target refused) is in 9336 of the identity page PR, which this builds on. No table, no permission key.
 
 CREATE OR REPLACE FUNCTION public.admin_set_saml_sp(p_entity_id text, p_acs_url text, p_enabled boolean, p_reason text, p_version integer) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -124,34 +117,7 @@ BEGIN
   RETURN jsonb_build_object('deleted', true, 'id', p_id);
 END $$;
 
-CREATE OR REPLACE FUNCTION public.admin_allow_saml_link(p_user uuid, p_allow boolean, p_reason text) RETURNS jsonb
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE u public.users%ROWTYPE;
-BEGIN
-  -- 9202 (P-H2): a delegation of admin.settings edit does not reach the SAML configuration: the actor itself is a System
-  -- Admin. Like the idm_* doors (0009), this owner asks for the System Admin directly: calc_require_admin is not
-  -- executable by pmis_identity_owner, and only a System Admin may pass either check now.
-  IF NOT coalesce(public.app_actor_is_system_admin(), false) THEN
-    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only a System Admin changes the SAML configuration.'));
-  END IF;
-  IF char_length(btrim(coalesce(p_reason, ''))) < 3 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'A reason of at least 3 characters is required.')); END IF;
-  IF p_allow IS NULL THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'allow is required.')); END IF;
-  SELECT * INTO u FROM public.users WHERE id = p_user FOR UPDATE;
-  IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
-  -- 9202 (P-H2): a System Admin account never links to an identity provider (its sign-in stays local, with its own step-up).
-  IF coalesce(public.app_user_is_system_admin(p_user), false) THEN
-    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'A System Admin account cannot link to an identity provider.'));
-  END IF;
-  IF u.saml_idp_id IS NOT NULL THEN PERFORM public.wf_err('conflict', jsonb_build_object('detail', 'This account is already linked.')); END IF;
-  IF u.saml_link_allowed = p_allow THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'This value is already set.')); END IF;
-  UPDATE public.users SET saml_link_allowed = p_allow, updated_at = clock_timestamp() WHERE id = p_user;
-  PERFORM public.log_audit_write('saml_link_allow', 'user', p_user::text, jsonb_build_object('saml_link_allowed', u.saml_link_allowed),
-    jsonb_build_object('saml_link_allowed', p_allow), btrim(p_reason));
-  RETURN jsonb_build_object('user_id', p_user, 'saml_link_allowed', p_allow);
-END $$;
-
 -- Ownership and grants restated (CREATE OR REPLACE keeps them; said out loud so a fresh apply matches 4264 exactly).
--- The one change: admin_allow_saml_link moves from pmis_definer to pmis_identity_owner (it writes public.users).
 DO $$
 DECLARE f text;
 BEGIN
@@ -162,12 +128,9 @@ BEGIN
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
-  ALTER FUNCTION public.admin_allow_saml_link(uuid, boolean, text) OWNER TO pmis_identity_owner;
-  REVOKE ALL ON FUNCTION public.admin_allow_saml_link(uuid, boolean, text) FROM PUBLIC;
-  GRANT EXECUTE ON FUNCTION public.admin_allow_saml_link(uuid, boolean, text) TO pmis_identity_owner, pmis_definer;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION admin_set_saml_sp(text, text, boolean, text, integer),
       saml_idp_save(uuid, text, text, text, text, text, text, text, text, text, boolean, boolean, boolean, text, integer, text[]),
-      saml_idp_delete(uuid, text), admin_allow_saml_link(uuid, boolean, text) TO pmis_app;
+      saml_idp_delete(uuid, text) TO pmis_app;
   END IF;
 END $$;
