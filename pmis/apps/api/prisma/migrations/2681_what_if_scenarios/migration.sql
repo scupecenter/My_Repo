@@ -328,7 +328,7 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION public.what_if_run(uuid, jsonb, integer), public.what_if_scenarios_json(), public.what_if_scenario_get(uuid),
       public.what_if_scenario_save(uuid, text, text, uuid, integer, jsonb, integer), public.what_if_scenario_hide(uuid) TO pmis_app;
-    REVOKE ALL ON FUNCTION public.what_if_enabled(), public.what_if_scope(boolean), public.what_if_adjust_errors(jsonb) FROM pmis_app;
-    REVOKE ALL ON public.what_if_scenarios, public.what_if_adjustments FROM pmis_app;
+    REVOKE ALL ON FUNCTION public.what_if_enabled(), public.what_if_scope(boolean), public.what_if_adjust_errors(jsonb) FROM sham_app, pmis_app;
+    REVOKE ALL ON public.what_if_scenarios, public.what_if_adjustments FROM sham_app, pmis_app;
   END IF;
 END $$;
