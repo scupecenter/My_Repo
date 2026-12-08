@@ -1,5 +1,4 @@
--- Mirror of apps/api/prisma/migrations/0106_site360_rows_sources/migration.sql (0105 -> 104).
--- 0105 (F15, 2026-11-15): the SITE 360 read model covers the register-owned Master columns (task_field_sources: the current record of
+-- 0106 (F15, 2026-11-15): the SITE 360 read model covers the register-owned Master columns (task_field_sources: the current record of
 -- the site, its external party or field) and the issue columns (GA:GE, the open issue of the site first). The view gains register_key
 -- (the register the value comes from, NULL for the site and task values): the rows endpoint shows a register value only to a user who may
 -- view that register (module grant, B3), as the Master export does. Calc columns owned by the Project Status formulas stay open.
