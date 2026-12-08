@@ -184,6 +184,28 @@ export function InterfaceSettings() {
         <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can} data-testid="ui-settings-help-descriptions" checked={v.settings_help?.descriptions !== false} onChange={(e) => set('settings_help', { ...v.settings_help, descriptions: e.target.checked })} />{t('ui.settings_help_descriptions')}</label>
         <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can} data-testid="ui-settings-help-where-used" checked={v.settings_help?.where_used !== false} onChange={(e) => set('settings_help', { ...v.settings_help, where_used: e.target.checked })} />{t('ui.settings_help_where_used')}</label>
         <FieldErr errs={errs} path="/sections/settings_help" />
+      <section className="card space-y-3 p-4" data-testid="ui-cpm">
+        <div>
+          <h2 className="font-bold">{t('ui.cpm_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.cpm_note')}</p>
+        </div>
+        <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can} data-testid="ui-cpm-enabled" checked={v.cpm?.enabled !== false} onChange={(e) => set('cpm', { ...v.cpm, enabled: e.target.checked })} />{t('ui.cpm_enabled')}</label>
+        <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can} data-testid="ui-cpm-show-float" checked={v.cpm?.show_float !== false} onChange={(e) => set('cpm', { ...v.cpm, show_float: e.target.checked })} />{t('ui.cpm_show_float')}</label>
+        <label className="block text-sm font-semibold">{t('ui.cpm_deadline')}
+          <select className="input mt-1 w-auto font-normal" disabled={!can} data-testid="ui-cpm-deadline" value={v.cpm?.deadline ?? 'baseline'} onChange={(e) => set('cpm', { ...v.cpm, deadline: e.target.value as 'baseline' | 'none' })}>
+            {(['baseline', 'none'] as const).map((w) => <option key={w} value={w}>{t(`ui.cpm_deadline_${w}`)}</option>)}
+          </select>
+        </label>
+        <label className="block text-sm font-semibold">{t('ui.cpm_offset')}
+          <input type="number" min={-365} max={365} className="input mt-1 w-28 font-normal" disabled={!can} data-testid="ui-cpm-offset" value={v.cpm?.deadline_offset_days ?? 0} onChange={(e) => set('cpm', { ...v.cpm, deadline_offset_days: Math.min(365, Math.max(-365, Math.trunc(Number(e.target.value) || 0))) })} />
+        </label>
+        <label className="block text-sm font-semibold">{t('ui.cpm_near')}
+          <input type="number" min={0} max={90} className="input mt-1 w-28 font-normal" disabled={!can} data-testid="ui-cpm-near" value={v.cpm?.near_days ?? 5} onChange={(e) => set('cpm', { ...v.cpm, near_days: Math.min(90, Math.max(0, Math.trunc(Number(e.target.value) || 0))) })} />
+        </label>
+        <label className="block text-sm font-semibold">{t('ui.cpm_min_duration')}
+          <input type="number" min={0} max={30} className="input mt-1 w-28 font-normal" disabled={!can} data-testid="ui-cpm-min-duration" value={v.cpm?.min_duration_days ?? 0} onChange={(e) => set('cpm', { ...v.cpm, min_duration_days: Math.min(30, Math.max(0, Math.trunc(Number(e.target.value) || 0))) })} />
+        </label>
+        <FieldErr errs={errs} path="/sections/cpm" />
       </section>
       <section className="card space-y-3 p-4" data-testid="ui-field-first">
         <div>
