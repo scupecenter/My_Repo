@@ -340,8 +340,8 @@ if [[ $API_PORT != "${PREV_API_PORT:-}" ]] && port_busy "$API_PORT"; then die "P
 say "Document storage (uploaded documents and photos)"
 echo "Files are kept outside the database, under random names, never in a public place; every download goes through the API and is audited."
 echo "  1) A directory on this server's disk (simple; fine for small installations)"
-echo "  2) MinIO, an S3-compatible object store installed on this server (listens on 127.0.0.1 only; needs to download the MinIO program"
-echo "     from dl.min.io, or a copy you place at /usr/local/bin/minio and /usr/local/bin/mc first)"
+echo "  2) MinIO, an S3-compatible object store installed on this server (listens on 127.0.0.1 only; needs a copy"
+echo "     of the MinIO program you place at /usr/local/bin/minio and /usr/local/bin/mc first)"
 case ${PREV_STORAGE_MODE:-} in minio) DEF_STORAGE=2 ;; *) DEF_STORAGE=1 ;; esac
 ask STORAGE_CHOICE "Choose" "$DEF_STORAGE"
 case $STORAGE_CHOICE in
@@ -427,7 +427,13 @@ apt-get install -y -qq curl ca-certificates gnupg lsb-release git python3 nginx 
 
 if ! command -v node >/dev/null || (( $(node -p 'process.versions.node.split(".")[0]') < 22 )); then
   say "Installing Node.js 22 LTS"
-  curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
+  # L-5: no curl|bash. The NodeSource repository is added with its own signing key and apt verifies every
+  # package against it, the same pattern as the PostgreSQL repository below.
+  install -d /usr/share/keyrings
+  curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key | gpg --dearmor -o /usr/share/keyrings/nodesource.gpg
+  echo "deb [signed-by=/usr/share/keyrings/nodesource.gpg] https://deb.nodesource.com/node_22.x nodistro main" \
+    > /etc/apt/sources.list.d/nodesource.list
+  apt-get update -qq
   apt-get install -y -qq nodejs
 fi
 echo "Node $(node -v), npm $(npm -v)"
@@ -571,14 +577,13 @@ install -d -m 750 -o root -g "$SERVICE_USER" "$CONF_DIR"
 S3_LINES=''
 if [[ $STORAGE_MODE == minio ]]; then
   say "Setting up MinIO"
-  MINIO_ARCH=$(uname -m)
-  case $MINIO_ARCH in x86_64) MINIO_ARCH=amd64 ;; aarch64) MINIO_ARCH=arm64 ;; *) die "MinIO is not set up for $MINIO_ARCH: use local disk storage." ;; esac
+  # L-5: MinIO no longer publishes prebuilt community binaries (dl.min.io answers 410 for every file since
+  # upstream went source-only in 2025-10; see the release notes of github.com/minio/minio). The installer never
+  # downloads or runs an unverified binary: place minio and mc at /usr/local/bin/ first (build from the pinned
+  # source tag, or copy from a machine you trust), or choose local disk storage.
   for tool in minio mc; do
     if ! command -v "$tool" >/dev/null && [[ ! -x /usr/local/bin/$tool ]]; then
-      if [[ $tool == minio ]]; then url="https://dl.min.io/server/minio/release/linux-$MINIO_ARCH/minio"; else url="https://dl.min.io/client/mc/release/linux-$MINIO_ARCH/mc"; fi
-      echo "   Downloading $tool from dl.min.io"
-      curl -fsSL -o "/usr/local/bin/$tool.part" "$url" || { rm -f "/usr/local/bin/$tool.part"; die "Could not download $tool. Place the program at /usr/local/bin/$tool yourself (chmod 755) and run the installer again, or choose local disk storage."; }
-      chmod 755 "/usr/local/bin/$tool.part"; mv "/usr/local/bin/$tool.part" "/usr/local/bin/$tool"
+      die "$tool was not found. Upstream no longer ships prebuilt binaries: build the pinned release from source (go install github.com/minio/$tool@<pinned tag>, verify the result) and place it at /usr/local/bin/$tool (chmod 755), then run the installer again - or choose local disk storage."
     fi
   done
   MINIO_BIN=$(command -v minio); MC_BIN=$(command -v mc)
