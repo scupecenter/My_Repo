@@ -216,6 +216,8 @@ import { MeetingCarryController } from './meeting-carry/meeting-carry.controller
 import { MeetingCarryService } from './meeting-carry/meeting-carry.service';
 import { OpsLimitsController } from './ops/ops-limits.controller';
 import { OpsLimitsService } from './ops/ops-limits.service';
+import { EmailInController } from './security/email-in.controller';
+import { EmailInService } from './security/email-in.service';
 import { SigninBlockController } from './settings/signin-block.controller';
 import { SigninBlockService } from './settings/signin-block.service';
 import { SecurityLocksController } from './security/security-locks.controller';
@@ -406,6 +408,7 @@ NewDeviceController, ApiTokensController, AccessTransparencyController, OpsLimit
 LinkFillsController, WeeklyDraftController, LinkTriggersController, GuestAccessController, CapacityController,
 // 0.15.922: entity kinds and link types
       PartialCreditController, // 0.15.269 progress standards
+      EmailInController, // email-in (own line)
       SigninBlockController, // sign-in block (own line)
       DashboardFinanceController, // 0.15.206 (own line: the restricted financial summary)
       IssuesTrendController, // 0.15.869 (own line)
@@ -499,6 +502,7 @@ JobRegistryService, LinkFillsService, WeeklyDraftService, LinkTriggersService, G
 HealthChecks,
 // 0.15.922
       PartialCreditService, // 0.15.269 progress standards
+      EmailInService, // email-in (own line)
       SigninBlockService, // sign-in block (own line)
       TaskChecklistService, // 0.15.887 (own line)
       TimeService, // 0.15.1452 (own line)
