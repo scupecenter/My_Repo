@@ -2,6 +2,7 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 import { randomBytes } from "node:crypto";
 import type { Client as PgClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { JobRunsService } from "../src/logs/job-runs.service";
 import { makeUser, startApp, superDb } from "./helpers";
 import { regCell } from "./reg-helpers";
 import { Actor, addAssignment, newRole, plainAdmin } from "./wf-helpers";
@@ -26,6 +27,7 @@ afterAll(async () => {
   await db?.end();
 });
 
+const radar = async (): Promise<number> => (await app.get(JobRunsService).run('expiry_radar', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT expiry_radar_notify() AS n`)[0]?.n ?? 0))) ?? 0; // door rule: the radar runs as the signed job
 const day = async (n: number): Promise<string> => (await db.query(`SELECT (cal_today() + $1::int)::text AS d`, [n])).rows[0].d as string;
 const notices = async (u: string): Promise<{ title: string; link: string; channel: string }[]> =>
   (await db.query(`SELECT title, link, channel::text AS channel FROM notifications WHERE kind = 'expiry_radar' AND user_id = $1 ORDER BY created_at, title`, [u])).rows;
@@ -70,7 +72,7 @@ describe("warehouse item expiry date (1367)", () => {
     await mk(`RAD-${U}-E`, 10, false);
     await mk(`RAD-${U}-F`, -3);
 
-    await db.query("SELECT expiry_radar_notify()");
+    await radar();
     const first = await notices(holder.id);
     const mine = first.filter((x) => x.title.includes(`RAD-${U}-`));
     expect(mine.map((x) => x.title).sort()).toEqual([
@@ -81,10 +83,10 @@ describe("warehouse item expiry date (1367)", () => {
     expect(await notices(other.id)).toEqual([]);
 
     // once per item, date and step; a date that changed is a new notice
-    await db.query("SELECT expiry_radar_notify()");
+    await radar();
     expect((await notices(holder.id)).filter((x) => x.title.includes(`RAD-${U}-`))).toHaveLength(2);
     await db.query(`UPDATE warehouse_items SET expiry_date = cal_today() + 12 WHERE id = $1`, [a]);
-    await db.query("SELECT expiry_radar_notify()");
+    await radar();
     expect((await notices(holder.id)).filter((x) => x.title.includes(`Expiry in 14 days or less: Warehouse item RAD-${U}-A`))).toHaveLength(1);
 
     // the radar changes no item
