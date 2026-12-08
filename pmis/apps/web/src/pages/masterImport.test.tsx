@@ -26,7 +26,7 @@ describe('Master import and comparison (Q1, Q211)', () => {
     renderApp(<Routed />, { route: '/templates/master-import' });
     const u = userEvent.setup();
     expect(await screen.findByTestId('mi-run-run-0001')).toBeInTheDocument();
-    await u.upload(screen.getByTestId('mi-file'), new File(['Master sheet'], 'GSDN_Site_Master.xlsx'));
+    await u.upload(screen.getByTestId('mi-file'), new File(['Master sheet'], 'PMIS_Site_Master.xlsx'));
     await u.click(screen.getByTestId('mi-upload'));
     const detail = await screen.findByTestId('mi-run-detail');
     expect(within(detail).getByTestId('mi-identified')).toHaveTextContent('187 of 187');
@@ -113,6 +113,12 @@ describe('Template mapping and aliases (Q207, Q8, Q10)', () => {
     await u.type(screen.getByTestId('alias-reason'), 'owner mapping');
     await u.click(screen.getByTestId('alias-save'));
     await waitFor(() => expect(screen.getByTestId('tmap-alias-team lead (cw)')).toHaveAttribute('data-status', 'mapped'));
+    // DI-9: unlink switches the name off (reason, audited, nothing deleted)
+    await u.click(screen.getByTestId('tmap-alias-toggle-team lead (cw)'));
+    expect(await screen.findByTestId('alias-unlink-note')).toBeInTheDocument();
+    await u.type(screen.getByTestId('alias-reason'), 'wrong link');
+    await u.click(screen.getByTestId('alias-save'));
+    await waitFor(() => expect(screen.getByTestId('tmap-alias-team lead (cw)').className).toContain('line-through'));
   });
 
   it('marks an alias the review queue learned with a Learned chip, and leaves a typed alias without one (DI-4)', async () => {
