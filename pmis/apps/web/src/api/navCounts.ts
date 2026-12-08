@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
 import { api } from './client';
 import { usePollMs, useUiFeatures } from './uiFeatures';
 
@@ -12,25 +11,34 @@ export function useNavCountsSetting(): UiNavCounts {
   return { ...NAV_COUNTS_SEED, ...d };
 }
 
-/** Per register the caller may view: how many records changed since the caller last opened it. Read again every minute like the other menu counts. */
-export function useRegisterNewCounts(): Record<string, number> {
+interface NewCountItem { register_key: string; count: number; seen_at: string | null }
+
+function useNewCounts() {
   const on = useNavCountsSetting().enabled;
   const poll = usePollMs().menu;
-  const q = useQuery({
+  return useQuery({
     queryKey: ['register-new-counts'], enabled: on, refetchInterval: poll, refetchIntervalInBackground: false,
-    queryFn: () => api.get<{ items: { register_key: string; count: number }[] }>('/registers/new-counts'),
+    queryFn: () => api.get<{ items: NewCountItem[] }>('/registers/new-counts'),
   });
+}
+
+/** Per register the caller may view: how many records changed since the caller last opened it. Read again every minute like the other menu counts. */
+export function useRegisterNewCounts(): Record<string, number> {
+  const q = useNewCounts();
   return Object.fromEntries((q.data?.items ?? []).map((i) => [i.register_key, i.count]));
 }
 
-/** The caller opened a register: its counter clears. Does nothing while the setting is off. */
-export function useMarkRegisterSeen(key: string): void {
-  const on = useNavCountsSetting().enabled;
+/**
+ * Item 27 (2026-12-01): the register list's new-count info — the count, the seen marker the row highlight compares against, and the
+ * "mark all as seen" action. Opening the register no longer clears the counter; the button does (the caller reviews the changed rows first).
+ */
+export function useRegisterNewInfo(key: string): { count: number; seenAt: string | null; markAllSeen: () => void; pending: boolean } {
+  const q = useNewCounts();
   const qc = useQueryClient();
   const m = useMutation({
-    mutationFn: (k: string) => api.post<{ seen: boolean }>(`/registers/${k}/seen`, {}),
+    mutationFn: () => api.post<{ seen: boolean }>(`/registers/${key}/seen`, {}),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['register-new-counts'] }); },
   });
-  const { mutate } = m;
-  useEffect(() => { if (on && key) mutate(key); }, [on, key, mutate]);
+  const item = (q.data?.items ?? []).find((i) => i.register_key === key);
+  return { count: item?.count ?? 0, seenAt: item?.seen_at ?? null, markAllSeen: () => m.mutate(), pending: m.isPending };
 }
