@@ -1,5 +1,5 @@
--- 9154_settings_readers_wired (contract 0.15.9154): P-18 wiring, every settings read goes through the central reader.
--- Mirror: db/sql/9154_settings_readers_wired.sql (kept byte-identical).
+-- 9155_settings_readers_wired (contract 0.15.9155): P-18 wiring, every settings read goes through the central reader.
+-- Mirror: db/sql/9155_settings_readers_wired.sql (kept byte-identical).
 --
 -- 9153 added settings_effective. Hundreds of SQL functions still read `FROM settings WHERE key = ...` directly. This adds:
 --   1. The view settings_eff: the same columns as `settings` (key, value, description, updated_by, updated_at), one row per key
@@ -12,6 +12,11 @@
 --      JOIN, not followed by FOR UPDATE or FOR SHARE) so that it reads settings_eff instead. Functions that WRITE the table
 --      (INSERT, UPDATE, DELETE, LOCK, TRUNCATE) are left alone, because a door that edits the global layer must read the global
 --      layer, never a user's own override. The settings_* family itself is left alone. Immutable functions are left alone.
+--      The getters that feed the settings EDIT forms (names ending _json, _state or _get) are left on the global table too:
+--      an admin who opens a settings screen must see, and save back, the global value, never an effective override. The runtime
+--      readers (the *_cfg, *_value, *_enabled, *_notify, *_tick and similar functions) read the effective value.
+--      After each rewrite a hard guard fails the migration if the new body still names the table as `settings.<column>`
+--      (a qualified reference the view swap would leave dangling); the same guard runs on every later call.
 --      The rewrite is idempotent and keeps owner, privileges and every function option. It returns the number of functions it
 --      changed. A migration that adds a new settings reader ends with `SELECT settings_rewire_readers();`.
 --   3. The call, once, at the end of this migration.
@@ -63,6 +68,7 @@ BEGIN
       AND p.provolatile <> 'i'
       AND p.proname NOT LIKE 'settings\_%'
       AND p.proname NOT LIKE 'admin\_%scoped\_setting'
+      AND p.proname !~ '(_json|_state|_get)$'
       AND p.prosrc ~* rd
       AND p.prosrc !~* wr
       AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e')
@@ -70,6 +76,9 @@ BEGIN
     def := pg_get_functiondef(r.oid);
     newdef := regexp_replace(def, rd, '\1\2public.settings_eff', 'gi');
     IF newdef <> def THEN
+      IF newdef ~* '\msettings\.[a-z_]' THEN
+        RAISE EXCEPTION 'settings_rewire_readers: % still names the settings table as settings.<column> after the rewrite; give the table an alias in that function first', r.proname;
+      END IF;
       EXECUTE newdef;
       n := n + 1;
     END IF;
@@ -82,5 +91,5 @@ DO $$
 DECLARE n integer;
 BEGIN
   n := public.settings_rewire_readers();
-  RAISE NOTICE '9154: % functions now read settings through settings_eff', n;
+  RAISE NOTICE '9155: % functions now read settings through settings_eff', n;
 END $$;

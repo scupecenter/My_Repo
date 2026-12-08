@@ -1,5 +1,5 @@
 /**
- * Migration 9154 / P-18 wiring (every settings read goes through the central reader). Uses only its own keys (`p18r.*`).
+ * Migration 9155 / P-18 wiring (every settings read goes through the central reader). Uses only its own keys (`p18r.*`).
  *
  * What it proves:
  *   - the migration and its mirror are identical;
@@ -16,8 +16,8 @@ import { superDb } from './helpers';
 
 const KEY = 'p18r.view.test';
 const root = join(__dirname, '..', '..', '..');
-const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '9154_settings_readers_wired', 'migration.sql'), 'utf8');
-const mirror = readFileSync(join(root, 'db', 'sql', '9154_settings_readers_wired.sql'), 'utf8');
+const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '9155_settings_readers_wired', 'migration.sql'), 'utf8');
+const mirror = readFileSync(join(root, 'db', 'sql', '9155_settings_readers_wired.sql'), 'utf8');
 
 describe('settings readers wired (P-18 wiring)', () => {
   let db: PgClient;
@@ -64,12 +64,28 @@ describe('settings readers wired (P-18 wiring)', () => {
   it('readers are rewired and writers keep the global table; the rewrite is idempotent', async () => {
     const def = async (name: string) => (await db.query(`SELECT pg_get_functiondef(p.oid) AS d FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.proname = $1 LIMIT 1`, [name])).rows[0]?.d as string | undefined;
     expect(await def('calc_setting')).toContain('settings_eff');
+    expect(await def('guest_access_cfg')).toContain('settings_eff');
+    // The getters that feed the settings edit forms keep reading the global table.
+    for (const g of ['notifications_module_json', 'ui_features_json', 'notification_policy_json']) {
+      const d = await def(g);
+      if (d) expect(d, g).not.toContain('settings_eff');
+    }
     const writers = (await db.query(`SELECT p.proname FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.prokind = 'f' AND p.prosrc ~* 'UPDATE\\s+(public\\.)?settings\\M' AND p.prosrc ~* 'FROM\\s+(public\\.)?settings\\M' LIMIT 5`)).rows;
     for (const w of writers) expect(await def(w.proname)).not.toContain('settings_eff');
     await db.query(`SELECT settings_rewire_readers()`);
     expect((await db.query(`SELECT settings_rewire_readers() AS n`)).rows[0].n).toBe(0);
-    const left = await db.query(`SELECT p.proname FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.prokind IN ('f','p') AND p.provolatile <> 'i' AND p.proname NOT LIKE 'settings\\_%' AND p.proname NOT LIKE 'admin\\_%scoped\\_setting'
+    const left = await db.query(`SELECT p.proname FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.prokind IN ('f','p') AND p.provolatile <> 'i' AND p.proname NOT LIKE 'settings\\_%' AND p.proname NOT LIKE 'admin\\_%scoped\\_setting' AND p.proname !~ '(_json|_state|_get)$'
       AND p.prosrc ~* '(\\mFROM|\\mJOIN)\\s+(public\\.)?settings\\M(?![^;]*\\mFOR\\s+(UPDATE|SHARE|NO\\s+KEY))' AND p.prosrc !~* '(INSERT\\s+INTO|\\mUPDATE|DELETE\\s+FROM|LOCK\\s+TABLE|TRUNCATE)\\s+(ONLY\\s+)?(public\\.)?settings\\M'`);
     expect(left.rows).toEqual([]);
+  });
+
+  it('the guard fails the rewrite for a body that still names the table as settings.<column>', async () => {
+    await db.query(`CREATE OR REPLACE FUNCTION p18r_bad() RETURNS jsonb LANGUAGE sql STABLE AS $$ SELECT settings.value FROM public.settings WHERE settings.key = 'p18r.none' $$`);
+    try {
+      await expect(db.query(`SELECT settings_rewire_readers()`)).rejects.toThrow(/p18r_bad/);
+    } finally {
+      await db.query(`DROP FUNCTION IF EXISTS p18r_bad()`);
+    }
+    expect((await db.query(`SELECT settings_rewire_readers() AS n`)).rows[0].n).toBe(0);
   });
 });
