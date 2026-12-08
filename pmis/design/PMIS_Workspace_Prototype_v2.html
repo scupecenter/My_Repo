@@ -690,7 +690,7 @@
    current = no override (the look above, the default). A design overrides layer-2 tokens only, and NEVER the status tokens
    (--done --open --wait --late --lock and their Bg/Ink, --state-*). Light values apply when the theme is light; in the dark theme a design changes only the
    sidebar to dark-safe values (or nothing). contrast.test.ts checks every design in both themes. */
-[data-brand=aljeel]:not([data-theme=dark]){
+[data-brand=sham]:not([data-theme=dark]){
   --side:#0F2557;
   --sideInk:#DCE3F3;
   --sideMute:#AAB9DD;
@@ -752,7 +752,7 @@
 [data-brand=field]{
   --text-base:15px;
 }
-[data-theme=dark][data-brand=aljeel]{
+[data-theme=dark][data-brand=sham]{
   --side:#0F2557;
   --sideInk:#DCE3F3;
   --sideMute:#AAB9DD;
@@ -1338,7 +1338,7 @@ function prevAct(site, i) { for (let j = i - 1; j >= 0; j--) { const t = site.ta
 SITES.forEach(recompute);
 /* a few site issues */
 const ISSUE_TXT = ["No team available", "Access refused by owner", "GECOL meter delayed", "Uplink site not On-Air", "Material shortage (cabinet)", "Layout returned with comments", "Permit renewal pending"];
-SITES.forEach(s => { if (R() < .28 && s.stage < 10) s.issues.push({ text: pick(ISSUE_TXT), owner: pick(["A&T Global", s.contractor, "GECOL", "Aljeel"]), raised: addWd("2026-06-01", Math.floor(R() * 90)), status: R() < .8 ? "Open" : "In Progress" }); });
+SITES.forEach(s => { if (R() < .28 && s.stage < 10) s.issues.push({ text: pick(ISSUE_TXT), owner: pick(["A&T Global", s.contractor, "GECOL", "Sham"]), raised: addWd("2026-06-01", Math.floor(R() * 90)), status: R() < .8 ? "Open" : "In Progress" }); });
 /* GECOL register rows */
 const GECOL = SITES.filter(s => s.gecol).map(s => {
   const t = s.tasks[STEPS.find(x => x.code === "C2").i];
@@ -1516,7 +1516,7 @@ function dl(name,blob){const a=document.createElement('a');a.href=URL.createObje
 
 /* ---------- staff registry: employee ID beside a name + hover/focus card (REGISTRY is embedded by build.py from db/seed/staff-registry.draft.csv) */
 const REGI=Object.fromEntries(REGISTRY.map(r=>[r.employee_id,r]));
-S.regVis=S.regVis||{phone:'staff',email:'staff'}; // default: 'staff' (any signed-in Aljeel employee) or 'admin'
+S.regVis=S.regVis||{phone:'staff',email:'staff'}; // default: 'staff' (any signed-in staff member) or 'admin'
 S.regRules=S.regRules||{phone:{allow:[],deny:[]},email:{allow:[],deny:[]}}; // entries 'r:Role', 'g:G1', 'u:1001'
 S.regHide=S.regHide||{}; // per employee: {id:{phone:true,email:true}}
 const emp=u=>{if(typeof u==='string')u=U2[u];if(!u)return'<span class="mute">—</span>';return`<span class="emp" tabindex="0" data-emp="${esc(u.id)}">${esc(u.name)}<span class="eid mono">${esc(u.id)}</span>${absBadge(u.id)}</span>`};
@@ -2088,7 +2088,7 @@ function vDashboard(){const ss=mySites();const n=ss.length;const closed=ss.filte
  ms.forEach(m=>{pipe+=`<button class="st" data-act="gotostage" data-a="${m.k}" aria-label="${esc(stg(m.k))}: ${m.done}"><div class="node">${ring(m.p,cols[m.k])}<b class="num">${m.done}</b><small>${t('done')}</small></div><div class="nm">${esc(stg(m.k))}</div><div class="stats">${Math.round(m.p*100)}% ${t('of')} ${m.app}</div></button>`});
  pipe+=`</div>`;ms.forEach((m,k)=>{if(m.inwork)pipe+=`<span class="flowgap" style="inset-inline-start:${(k+1.5)/11*100+50/11}%">${m.inwork} ${t('in work')}</span>`});pipe+=`</div><div class="legend"><span>${t('Ring = share of applicable sites done')}</span><span>${t('"in work" = sites currently in that stage')}</span></div>`;
  const byReg=REGIONS.map(r=>{const q=ss.filter(s=>s.region===r);return{r,n:q.length,c:q.filter(s=>s.stage>=10).length,avg:q.length?q.reduce((a,s)=>a+Math.min(s.stage,10),0)/q.length/10:0}}).filter(x=>x.n);
- const lateT=[];ss.forEach(s=>{if(s.cur>=0&&isLate(s,s.cur)&&!s.tasks[s.cur].ovr)lateT.push(ext(s,s.cur)||'Aljeel')});const attr={};lateT.forEach(p=>{const k=p.split(' · ')[0];attr[k]=(attr[k]||0)+1});const attrL=Object.entries(attr).sort((a,b)=>b[1]-a[1]);const amax=Math.max(1,...attrL.map(a=>a[1]));
+ const lateT=[];ss.forEach(s=>{if(s.cur>=0&&isLate(s,s.cur)&&!s.tasks[s.cur].ovr)lateT.push(ext(s,s.cur)||'Sham')});const attr={};lateT.forEach(p=>{const k=p.split(' · ')[0];attr[k]=(attr[k]||0)+1});const attrL=Object.entries(attr).sort((a,b)=>b[1]-a[1]);const amax=Math.max(1,...attrL.map(a=>a[1]));
  const fi=STEPS.findIndex(q=>q.code==='B15'),ft=STEPS.findIndex(q=>q.code==='D18'),hm=sIdx('MS9');const pendCW=ss.filter(s=>s.tasks[hm].state==='done'&&s.tasks[fi].state!=='done'&&s.tasks[fi].state!=='na'),pendTE=ss.filter(s=>s.tasks[hm].state==='done'&&s.tasks[ft].state!=='done'&&s.tasks[ft].state!=='na');
  const age=a=>a.length?Math.round(a.reduce((x,s)=>x+Math.max(0,wd(s.tasks[hm].act,TODAY)||0),0)/a.length):0;
  const ov=ss.reduce((a,s)=>a+s.tasks.filter(x=>x.ovr).length,0);
@@ -2425,7 +2425,7 @@ function visTab(){const D=VF(),f=SF();const pv=S.pv=S.pv||{viewer:'1306',emp:'12
  const list=(fl,k)=>`<div class="row wrap" style="margin:4px 0">${(D.rules[fl][k]).map(x=>`<span class="ref ${x[0]}">${ic(visIc(x))}${esc(visName(x))}<button class="chip x" data-act="visrm" data-a="${fl}:${k}:${esc(x)}" aria-label="${t('Remove')} ${esc(visName(x))}">${ic('x')}</button></span>`).join('')||`<span class="hint">—</span>`}</div>`;
  const sel=id=>`<select class="sel" id="${id}" aria-label="${t('Roles, groups or persons')}"><optgroup label="${t('Roles')}">${ROLE_LIST.map(r=>`<option value="r:${esc(r)}">${esc(r)}</option>`).join('')}</optgroup><optgroup label="${t('Groups')}">${GROUPS.map(g=>`<option value="g:${g.id}">${esc(g.name)}</option>`).join('')}</optgroup><optgroup label="${t('Persons')}">${USERS.filter(u=>u.status==='Active').map(u=>`<option value="u:${u.id}">${esc(u.name)} · ${u.id}</option>`).join('')}</optgroup></select>`;
  const hq=(f.hq||'').toLowerCase(),emps=REGISTRY.filter(r=>!hq||(r.employee_id+r.name_en+r.name_ar).toLowerCase().includes(hq)).slice(0,40);
- return`<div class="cb"><div class="banner open">${ic('eye')}<span>${t('By default every signed-in Aljeel employee sees phone and email on the employee card. Choose who sees or does not see each field, or hide a field for one employee. System Admins and the employee always see their own data.')}</span></div>
+ return`<div class="cb"><div class="banner open">${ic('eye')}<span>${t('By default every signed-in staff member sees phone and email on the employee card. Choose who sees or does not see each field, or hide a field for one employee. System Admins and the employee always see their own data.')}</span></div>
  ${S.visD?`<div class="bulk" role="region">${ic('pen')}<span>${t('Unsaved')}</span><button class="btn pri sm" data-act="vissave">${t('Save…')}</button><button class="btn sm" data-act="visdiscard">${t('Discard')}</button></div>`:''}
  <div class="g2">${['phone','email'].map(fl=>`<div class="card"><div class="ch"><h3>${t(fl==='phone'?'Phone':'Email')}</h3><div class="sp"></div><div class="seg" role="group" aria-label="${t('Default')}">${[['staff','All staff'],['admin','Admins only']].map(([v,l])=>`<button class="${D.vis[fl]===v?'on':''}" data-act="visdef" data-a="${fl}:${v}">${t(l)}</button>`).join('')}</div></div><div class="cb">
  <h4 class="hint">${t('Also see (added to the default)')}</h4>${list(fl,'allow')}<h4 class="hint" style="margin-top:8px">${t('Do not see (wins over everything)')}</h4>${list(fl,'deny')}
@@ -2506,7 +2506,7 @@ function dlpTab(){const D=S.dlpD||{cw:DLP.cw,te:DLP.te};const dirty=D.cw!==DLP.c
  <h4 style="margin:12px 0 6px">${t('Issued PACs keep their own value')}</h4><div class="tw"><table class="t"><thead><tr><th>${t('Site')}</th><th>${t('Kind')}</th><th>${t('PAC date')}</th><th>${t('Months')}</th><th>${t('DLP ends')}</th><th>${t('Setting version')}</th></tr></thead><tbody>${DLP_PACS.map(p=>`<tr><td class="mono"><b>${p.site}</b></td><td>${p.kind}</td><td class="mono">${p.pac}</td><td>${p.months}</td><td class="mono">${p.end}</td><td>v${p.ver}</td></tr>`).join('')}</tbody></table></div>
  <h4 style="margin:16px 0 6px">${t('Versions')}</h4><div class="tl">${DLP.hist.slice().reverse().map(h=>`<div class="ev"><b>v${h.ver}</b> CW ${h.cw} · TE ${h.te} · <span class="mono">${h.eff}</span><br>${esc(h.reason)} <span class="hint">${esc((U2[h.by]||{}).name||'')}</span></div>`).join('')}</div></div>`}
 /* ================= forms / templates (CW DN, RN, PAC, FAC) ================= */
-const FSAMPLE={ref_no:'DN-CW-TR-2026-0001',date:TODAY,qr:'[QR]',site_id:'TR101',site_name:'Souq Al Juma',region:'Tripoli',contractor:'Alasema',po_wo:'PO-26-0412',warehouse:'Tripoli Central',sig_1_name:'Site Engineer (CW)',sig_1_position:'Aljeel',sig_2_name:'CW Team Lead',sig_2_position:'Aljeel',pac_ref:'PAC-CW-TR-2026-0001'};
+const FSAMPLE={ref_no:'DN-CW-TR-2026-0001',date:TODAY,qr:'[QR]',site_id:'TR101',site_name:'Souq Al Juma',region:'Tripoli',contractor:'Alasema',po_wo:'PO-26-0412',warehouse:'Tripoli Central',sig_1_name:'Site Engineer (CW)',sig_1_position:'Sham',sig_2_name:'CW Team Lead',sig_2_position:'Sham',pac_ref:'PAC-CW-TR-2026-0001'};
 const FROWS={items:[{n:1,desc:'Cable tray 300 mm',uom:'m',qty:'24',serial:'—'},{n:2,desc:'Grounding bar',uom:'pcs',qty:'6',serial:'—'},{n:3,desc:'Anchor bolt M12',uom:'pcs',qty:'80',serial:'—'}],snags:[{n:1,type:'Grounding',state:'Closed'},{n:2,type:'Painting',state:'Closed'}]};
 const FHTML=(title,body)=>'<!doctype html><html><head><meta charset="utf-8"><style>body{font:13px Cairo,Arial,sans-serif;margin:22px;color:#111}h1{font-size:18px;margin:0}table{border-collapse:collapse;width:100%;margin:10px 0}td,th{border:1px solid #888;padding:4px 6px;text-align:start}.h{display:flex;justify-content:space-between;border-bottom:2px solid #111;padding-bottom:8px}.sig{display:flex;gap:24px;margin-top:36px}.sig div{flex:1;border-top:1px solid #111;padding-top:4px}</style></head><body><div class="h"><div><h1>'+title+'</h1><div>Ref: {{ref_no}}</div></div><div>Date: {{date}}<br>{{qr}}</div></div><p>Site: <b>{{site_id}}</b> {{site_name}} · Region: {{region}} · Contractor: {{contractor}} · PO/WO: {{po_wo}}</p>'+body+'<div class="sig"><div>{{sig_1_name}}<br>{{sig_1_position}}</div><div>{{sig_2_name}}<br>{{sig_2_position}}</div></div></body></html>';
 const ITEMS='<table><tr><th>#</th><th>Description</th><th>UOM</th><th>Qty</th><th>Serial</th></tr>{{#items}}<tr><td>{{n}}</td><td>{{desc}}</td><td>{{uom}}</td><td>{{qty}}</td><td>{{serial}}</td></tr>{{/items}}</table>';
