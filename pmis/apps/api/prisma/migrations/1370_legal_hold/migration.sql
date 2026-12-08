@@ -46,6 +46,7 @@ DO $$ BEGIN
 END $$;
 
 -- The active hold that covers a file (its own group, or its site), or a site: the hold id, else NULL.
+-- Exception to the reader-door rule (accepted): invoker trigger callers (document_files, library_generated_docs, reset owner) need it with no actor; it returns a hold uuid only.
 CREATE OR REPLACE FUNCTION doc_legal_hold_on_file(p_file uuid, p_slot uuid) RETURNS uuid
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT h.id FROM public.legal_holds h
@@ -56,6 +57,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
   ORDER BY h.placed_at LIMIT 1
 $$;
 
+-- Exception to the reader-door rule (accepted): invoker trigger callers (document_files, library_generated_docs, reset owner) need it with no actor; it returns a hold uuid only.
 CREATE OR REPLACE FUNCTION doc_legal_hold_on_site(p_site uuid) RETURNS uuid
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT h.id FROM public.legal_holds h WHERE h.released_at IS NULL AND h.scope = 'site' AND h.site_id = p_site ORDER BY h.placed_at LIMIT 1
