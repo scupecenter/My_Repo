@@ -179,7 +179,7 @@ describe('ending a token', () => {
   });
 
   it('keeps the table closed to direct writes', async () => {
-    await db.query('SET ROLE pmis_app');
+    await db.query('SET ROLE sham_app');
     try {
       await expect(db.query(`UPDATE api_tokens SET expires_at = now() + interval '400 days'`)).rejects.toThrow(/permission denied/);
     } finally {
