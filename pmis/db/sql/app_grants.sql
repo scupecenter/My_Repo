@@ -187,3 +187,4 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON gate_passed_events FROM sham_app, pmi
 REVOKE ALL ON marketplace_releases, marketplace_requests FROM sham_app, pmis_app;  -- 9401/9402: only through the marketplace doors
 REVOKE ALL ON goals, goal_key_results, goal_links, record_pages FROM sham_app, pmis_app;  -- 4245: goals, their key results and links, and record pages only through the goal_* / record_page definer functions (owner pmis_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON order_lines FROM sham_app, pmis_app;  -- 9489: the lines of a Procurement order are written only through order_lines_save (definer)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON wh_stores FROM sham_app, pmis_app;  -- 1540: warehouse stores are written only by their doors (owner sham_definer); SELECT stays
