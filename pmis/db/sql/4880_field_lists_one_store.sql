@@ -167,6 +167,7 @@ BEGIN
   REVOKE ALL ON FUNCTION field_lists_folded(), field_list_values_write(), field_lists_state(), field_lists_fold(text), field_lists_unfold(text), field_lists_drop_retired(text) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION field_lists_folded(), field_list_values_write(), field_lists_state() TO pmis_definer;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT EXECUTE ON FUNCTION field_lists_folded(), field_lists_state(), field_lists_fold(text), field_lists_unfold(text), field_lists_drop_retired(text) TO pmis_app;
+    REVOKE ALL ON FUNCTION field_lists_folded() FROM pmis_app;
+    GRANT EXECUTE ON FUNCTION field_lists_state(), field_lists_fold(text), field_lists_unfold(text), field_lists_drop_retired(text) TO pmis_app;
   END IF;
 END $$;
