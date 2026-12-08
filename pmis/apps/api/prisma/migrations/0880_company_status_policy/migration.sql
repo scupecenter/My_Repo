@@ -21,6 +21,9 @@ GRANT SELECT, UPDATE ON company_status_policy TO pmis_definer;
 GRANT SELECT, UPDATE ON external_parties TO pmis_definer;
 GRANT SELECT ON register_records TO pmis_definer;
 DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    REVOKE ALL ON company_status_policy FROM sham_app;
+  END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     REVOKE ALL ON company_status_policy FROM pmis_app;
   END IF;
