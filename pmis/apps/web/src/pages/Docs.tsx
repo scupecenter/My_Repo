@@ -1,5 +1,5 @@
 import { FileText, Link2, MessageSquare, Plus, Share2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { cleanBlocks, DocBlocksView, RichDocEditor, type DocBlock } from '@/components/RichDocEditor';
@@ -44,7 +44,15 @@ export function Docs() {
   const shareMut = useDocShare(id ?? '');
   const [mintedToken, setMintedToken] = useState<string | null>(null);
   useDocPresencePing(id ?? null, editing);
-  useEffect(() => { setEditing(false); setSelection(''); setCommentBody(''); }, [id]);
+  // A different doc starts with a clean editor, selection, comment box and no minted link (state adjusted during render, not in an effect).
+  const [seenId, setSeenId] = useState(id);
+  if (seenId !== id) {
+    setSeenId(id);
+    setEditing(false);
+    setSelection('');
+    setCommentBody('');
+    setMintedToken(null);
+  }
 
   const startNew = () => {
     setEditing(true);
