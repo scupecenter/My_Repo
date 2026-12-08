@@ -70,7 +70,7 @@ export class PortfolioService {
     const s = await this.db.tx.$queryRaw<{ j: SettingJson }[]>`SELECT portfolio_json() AS j`;
     if (!s[0]!.j.enabled) throw problems.notFound("The portfolio rollup is off.");
     const key = createHash("sha256")
-      .update(JSON.stringify(["portfolio", regions]))
+      .update(JSON.stringify(["portfolio", regions, await this.memberProjectIds()]))
       .digest("hex");
     const { value } = await this.cache.getOrLoad(key, async () => {
       // portfolio_rollup_run builds the dashboard temp tables for the caller's regions, then rolls up (pmis_app cannot call the builders itself)
@@ -85,6 +85,12 @@ export class PortfolioService {
       rag: this.ragFor(p.spi as number | null, rag),
     }));
     return { ...value, projects };
+  }
+
+  /** The projects this caller may see (the projects read policy: members and System Admins). The rollup hides the others, so the cache is keyed by them. */
+  private async memberProjectIds(): Promise<string[]> {
+    const r = await this.db.tx.$queryRaw<{ id: string }[]>`SELECT id::text AS id FROM projects ORDER BY id`;
+    return r.map((x) => x.id);
   }
 
   /** ENG-19: the resolved `progress_spi` context of the unified RAG engine, or null while no admin has turned it on. */
