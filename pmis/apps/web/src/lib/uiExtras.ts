@@ -32,6 +32,10 @@ export const getExtra = (k: UiExtra): boolean => getOwnExtra(k) ?? getAdminDefau
 export function setExtra(k: UiExtra, on: boolean): void { savePref(key(k), on); notify(); }
 /** Gives the choice back to the admin default ("Use the default"). */
 export function clearExtra(k: UiExtra): void { try { localStorage.removeItem(key(k)); } catch { /* ignore */ } notify(); }
+export const UI_EXTRAS = ['copy_link', 'skip_link', 'peek_keys', 'filter_folders', 'table_options', 'chart_png', 'totals_row'] as const;
+const key = (k: UiExtra) => `sham.extra.${k}`;
+export const getExtra = (k: UiExtra): boolean => loadPref<boolean>(key(k), true);
+export function setExtra(k: UiExtra, on: boolean): void { savePref(key(k), on); subs.forEach((f) => f()); }
 export function useExtra(k: UiExtra): boolean {
   return useSyncExternalStore(subscribe, () => getExtra(k), () => true);
 }
