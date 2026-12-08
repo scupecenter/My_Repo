@@ -80,6 +80,13 @@ const cleanRecipe = async (id: string) => {
 };
 
 describe('automation recipes: I-1 gaps (8038)', () => {
+  it('keeps the job runner away from the app role: pmis_app has no EXECUTE on automation_recipes_run()', async () => {
+    const g = await db.query(`SELECT has_function_privilege('pmis_app', 'automation_recipes_run()', 'EXECUTE') AS app,
+      has_function_privilege('public', 'automation_recipes_run()', 'EXECUTE') AS pub`);
+    expect(g.rows[0].app).toBe(false);
+    expect(g.rows[0].pub).toBe(false);
+  });
+
   it('refuses the new triggers, conditions and actions when they are wrong', async () => {
     const lt = '00000000-0000-0000-0000-000000000001';
     await saveFails({ trigger_event: 'date_reached', trigger_days: 7, trigger_direction: 'before', actions: [{ kind: 'notify', target: 'entry_holders', title: 'x' }] });

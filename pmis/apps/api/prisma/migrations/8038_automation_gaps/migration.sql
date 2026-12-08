@@ -824,6 +824,7 @@ DECLARE r public.automation_recipes%ROWTYPE; rec public.register_records%ROWTYPE
   out_rec public.register_records%ROWTYPE; a jsonb; n int := 0; today date := public.cal_today();
   wk date := today - extract(dow FROM today)::int; rg record; u uuid; rendered jsonb; loc text; kind text; mk text; wtitle text; wbody text;
 BEGIN
+  -- grant-gate: job runner only. Not granted to pmis_app (definer/job side only); no API path calls it, so there is no caller to check.
   PERFORM set_config('app.automation_runner', '1', true);
   FOR r IN SELECT * FROM public.automation_recipes WHERE enabled AND trigger_event = 'scheduled'
            AND (last_run_at IS NULL OR now() >= last_run_at + make_interval(hours => schedule_every_hours)) ORDER BY name, id LOOP
@@ -1026,7 +1027,7 @@ BEGIN
     public.automation_record_json(text, uuid), public.automation_overview_json() TO pmis_definer;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION public.automation_recipes_json(), public.automation_recipe_save(uuid, jsonb, text, boolean),
-      public.automation_recipe_preview(uuid), public.automation_recipe_runs_json(uuid), public.automation_recipes_run(),
+      public.automation_recipe_preview(uuid), public.automation_recipe_runs_json(uuid),
       public.automation_record_json(text, uuid), public.automation_overview_json() TO pmis_app;
   END IF;
 END $$;
