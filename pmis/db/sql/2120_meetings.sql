@@ -25,6 +25,7 @@ CREATE OR REPLACE FUNCTION public.meetings_features() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v jsonb;
 BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT s.value INTO v FROM public.settings s WHERE s.key = 'meetings.features';
   IF jsonb_typeof(v) <> 'object' THEN v := '{}'::jsonb; END IF;
   RETURN jsonb_build_object(
@@ -36,9 +37,11 @@ BEGIN
 END $$;
 
 CREATE OR REPLACE FUNCTION public.meetings_open() RETURNS boolean
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT coalesce((public.meetings_features() ->> 'enabled')::boolean, false)
-$$;
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN coalesce((public.meetings_features() ->> 'enabled')::boolean, false);
+END $$;
 
 CREATE OR REPLACE FUNCTION public.meetings_features_state() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -398,16 +401,19 @@ END $$;
 
 -- The status of a list of users, for pickers and chat. An expired until falls back to available.
 CREATE OR REPLACE FUNCTION public.presence_of(p_users uuid[]) RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT coalesce(jsonb_object_agg(u.id::text, jsonb_build_object(
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN (SELECT coalesce(jsonb_object_agg(u.id::text, jsonb_build_object(
            'status', CASE WHEN p.until IS NOT NULL AND p.until <= now() THEN 'available' ELSE coalesce(p.status, 'available') END,
            'message', CASE WHEN p.until IS NOT NULL AND p.until <= now() THEN NULL ELSE p.message END)), '{}'::jsonb)
   FROM unnest(coalesce(p_users, ARRAY[]::uuid[])) u(id)
-  LEFT JOIN public.user_presence p ON p.user_id = u.id
-$$;
+  LEFT JOIN public.user_presence p ON p.user_id = u.id);
+END $$;
 
 -- ---------------------------------------------------------------------------------------------------------------------
--- 5. The personal calendar feed: native meetings join under the existing 'meeting' switch (patched in place, idempotent)
+-- 5. The personal calendar feed: native meetings join under the existing 'meeting' switch (patched in place, idempotent).
+--    The feed is read without a session (token hash), so it reads the meetings switch itself instead of calling meetings_open(), which needs a signed-in actor.
 -- ---------------------------------------------------------------------------------------------------------------------
 DO $$
 DECLARE
@@ -416,7 +422,7 @@ DECLARE
   add_sql text := $blk$    UNION ALL
     SELECT jsonb_build_object('uid', 'mtg-' || mt.id::text, 'kind', 'meeting', 'date', (mt.starts_at AT TIME ZONE 'UTC')::date::text, 'site_code', coalesce(s.site_code, ''), 'title', left(mt.title, 80), 'code', '')
     FROM public.connect_meetings mt LEFT JOIN public.sites s ON s.id = mt.site_id
-    WHERE public.calendar_feed_kind_on('meeting') AND public.meetings_open() AND mt.status = 'scheduled'
+    WHERE public.calendar_feed_kind_on('meeting') AND coalesce((SELECT CASE WHEN jsonb_typeof(sf.value) = 'object' THEN (sf.value ->> 'enabled')::boolean END FROM public.settings sf WHERE sf.key = 'meetings.features'), false) AND mt.status = 'scheduled'
       AND (mt.created_by = v_user OR EXISTS (SELECT 1 FROM public.connect_meeting_participants mp WHERE mp.meeting_id = mt.id AND mp.user_id = v_user))
 $blk$;
 BEGIN
