@@ -46,8 +46,8 @@ describe('rate limiter in the database', () => {
   it('does not record a refused attempt, so a client that keeps trying does not extend its block', async () => {
     for (let i = 0; i < 3; i++) expect(await l.hit('k', 3)).toBe(0);
     for (let i = 0; i < 5; i++) expect(await l.hit('k', 3)).toBeGreaterThan(0);
-    const rows = (await sdb.query(`SELECT count(*)::int AS n FROM rate_limit_events WHERE key = 'k'`)).rows as { n: number }[];
-    expect(rows[0]!.n).toBe(3);
+    const rows = await sdb.query(`SELECT count(*)::int AS n FROM rate_limit_events WHERE key = $1`, ['k']);
+    expect(rows.rows[0].n).toBe(3);
   });
 
   it('survives a restart: a second limiter on the same database sees the first one\'s attempts', async () => {
@@ -92,7 +92,7 @@ describe('rate limiter in the database', () => {
     expect(await l.progressiveWait(k, 10, 900_000, 2, 60)).toBe(0);
   });
 
-  it('is reachable only through the five doors: row security forced, no table right for the application role, EXECUTE on the doors', async () => {
+  it('is reachable only through the five doors: row security forced, no table right for the application role, EXECUTE only on the doors', async () => {
     const t = await sdb.query(`SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE relname = 'rate_limit_events'`);
     expect(t.rows[0]).toEqual({ relrowsecurity: true, relforcerowsecurity: true });
     const has = await sdb.query(`SELECT rolname FROM pg_roles WHERE rolname = 'sham_app'`);
@@ -104,5 +104,10 @@ describe('rate limiter in the database', () => {
         expect((await sdb.query(`SELECT has_function_privilege('sham_app', $1, 'EXECUTE') AS x`, [f])).rows[0].x).toBe(true);
       }
     }
+  });
+
+  it('rl_reset and rl_sweep refuse a bare session (door rule: only the signed job may clear or sweep the windows)', async () => {
+    await expect(sdb.query('SELECT rl_reset()')).rejects.toThrow(/signed job context required/);
+    await expect(sdb.query('SELECT rl_sweep(1)')).rejects.toThrow(/signed job context required/);
   });
 });
