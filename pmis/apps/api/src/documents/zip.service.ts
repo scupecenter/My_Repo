@@ -11,7 +11,7 @@ import { IdempotencyService } from '../common/idempotency.service';
 import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { applyContext } from '../logs/context';
+import { applyContext, jobContext } from '../logs/context';
 import { SyslogService } from '../auth/syslog.service';
 import { DocumentsService, SITE_DOCS } from './documents.service';
 import { archiveName, attachmentHeader, displayName, safePart } from './naming';
@@ -87,7 +87,11 @@ export class ZipService implements OnApplicationBootstrap {
 
   async onApplicationBootstrap(): Promise<void> {
     try {
-      await this.db.client.$queryRaw`SELECT doc_job_fail_stale()`;
+      // 9463: doc_job_fail_stale checks the signed doc_export job context
+      await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext('doc_export'));
+        await tx.$queryRaw`SELECT doc_job_fail_stale()`;
+      });
     } catch {
       /* the migration role runs this; the application role may not: stale jobs then simply stay failed by timeout in the UI */
     }

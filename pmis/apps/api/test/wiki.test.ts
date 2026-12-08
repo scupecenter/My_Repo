@@ -124,12 +124,14 @@ describe('wiki_verification_due alert kind (4250)', () => {
     // The page is due 90 days after creation: run the daily evaluation on that day.
     const dueDay = new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10);
     const due = new Date(p.due_at).toISOString().slice(0, 10);
+    await db.query(`SELECT set_config('app.job_name', 'alert_rules', true)`);
     await db.query(`SELECT alert_rules_run($1::date) AS n`, [dueDay]);
     const fires = Number((await db.query('SELECT count(*)::int AS n FROM alert_rule_fires WHERE rule_id = $1 AND target = $2', [ruleId, p.id])).rows[0].n);
     expect(fires).toBe(1);
     const period = `due:${due}`;
     const notes = Number((await db.query(`SELECT count(*)::int AS n FROM notifications WHERE kind = 'alert_rule' AND link = '/wiki' AND title LIKE $1`, [`%${'Lifting plan'}%`])).rows[0].n);
     expect(notes).toBeGreaterThanOrEqual(1);
+    await db.query(`SELECT set_config('app.job_name', 'alert_rules', true)`);
     await db.query(`SELECT alert_rules_run($1::date) AS n`, [dueDay]);
     const again = Number((await db.query('SELECT count(*)::int AS n FROM alert_rule_fires WHERE rule_id = $1 AND period_key = $2 AND target = $3', [ruleId, period, p.id])).rows[0].n);
     expect(again).toBe(1);

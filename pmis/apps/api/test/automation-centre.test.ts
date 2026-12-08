@@ -3,6 +3,16 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, makeAdmin, makeUser, superDb } from './helpers';
 
+// 9463: the job doors refuse a session without their signed job context; run the call as that job, then clear it.
+const jobQuery = async (job: string, sql: string, params?: unknown[]) => {
+  await db.query(`SELECT set_config('app.job_name', $1, false)`, [job]);
+  try {
+    return await db.query(sql, params);
+  } finally {
+    await db.query(`SELECT set_config('app.job_name', '', false)`);
+  }
+};
+
 /**
  * Migration 0614: the run history of the alert rules (Automation centre). The daily job calls alert_rules_runs_record() right after the rules ran: one run
  * row per enabled rule, and one audit row written by the system (no actor, via job) for a rule that fired. Notifications only; nothing else changes.
@@ -32,8 +42,8 @@ describe('alert rule runs (0614)', () => {
     const made = await save(rule(`${PREFIX}-run`), 'add a rule for the run history');
     const ruleId = made.rows[0].j.id as string;
     await makeUser(db, { status: 'active' });
-    await db.query(`SELECT alert_rules_run('2031-05-02'::date) AS n`);
-    await db.query('SELECT alert_rules_runs_record() AS n');
+    await jobQuery('alert_rules', `SELECT alert_rules_run('2031-05-02'::date) AS n`);
+    await jobQuery('alert_rules', 'SELECT alert_rules_runs_record() AS n');
     const run = await db.query('SELECT fired FROM alert_rule_runs WHERE rule_id = $1', [ruleId]);
     expect(run.rows).toHaveLength(1);
     const targets = Number((await db.query('SELECT count(*)::int AS n FROM alert_rule_fires WHERE rule_id = $1', [ruleId])).rows[0].n);
@@ -56,8 +66,8 @@ describe('alert rule runs (0614)', () => {
     await beginAs(db, adminId);
     const made = await save({ ...rule(`${PREFIX}-idle`), kind: 'record_idle', params: { register_key: 'issues', state: 'no_such_state', days: 5 } }, 'a rule that finds nothing');
     const ruleId = made.rows[0].j.id as string;
-    await db.query('SELECT alert_rules_runs_record() AS n');
-    await db.query('SELECT alert_rules_runs_record() AS n');
+    await jobQuery('alert_rules', 'SELECT alert_rules_runs_record() AS n');
+    await jobQuery('alert_rules', 'SELECT alert_rules_runs_record() AS n');
     const runs = await db.query('SELECT fired FROM alert_rule_runs WHERE rule_id = $1', [ruleId]);
     expect(runs.rows).toEqual([{ fired: 0 }]);
     const aud = await db.query(`SELECT 1 FROM audit_log WHERE action = 'alert_rule_run' AND entity_id = $1`, [ruleId]);
