@@ -82,7 +82,7 @@ describe('document_ocr_pending and document_ocr_put (migration 0892)', () => {
     await db.query('COMMIT');
     for (const [args, re] of [[[s.imgEmpty, 'failed', ''], /bad status/], [[randomUUID(), 'done', 'x'], /unknown file/]] as const) {
       await db.query('BEGIN');
-      await beginAs(db, null, { via: 'job', jobName: 'document_ocr' });
+      await beginAs(db, null, { via: 'job', jobName: 'document_text' });
       await expect(db.query(`SELECT document_ocr_put($1::uuid, $2::text, $3::text)`, [...args])).rejects.toThrow(re);
       await db.query('ROLLBACK');
     }
