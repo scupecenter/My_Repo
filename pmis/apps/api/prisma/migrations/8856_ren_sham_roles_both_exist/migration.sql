@@ -1,54 +1,60 @@
--- 8856: repair the "both roles exist" state (REN-S6-DB-ROLES, stage 6a).
+-- 8856: repair the state where both pmis_app and sham_app exist.
 --
--- The fixed installer brings the login role to sham_app BEFORE the
--- migrations run, so on a normal live update both roles never exist at
--- this point and this migration is a no-op. It only fires on a database
--- where BOTH pmis_app and sham_app already exist: pmis_app still
--- holding the live grants and sham_app empty (created
--- by an earlier installer run, or by hand).
+-- The installer sets up sham_app BEFORE the migrations run, so on a
+-- normal update both roles never exist at this point and this migration
+-- is a no-op. It only fires on a database where BOTH roles already
+-- exist: pmis_app still holding the live grants and sham_app empty
+-- (created by an earlier installer run, or by hand).
 --
--- Why the repair COPIES pmis_app's rights instead of just
--- dropping them: they do not all come from db/sql/app_grants.sql.
--- Migrations also grant rights to the login role directly (e.g.
--- migration 0069 grants EXECUTE on the app_ctx_* session-context
--- functions). A bare DROP OWNED would revoke those and the installer's
--- re-issue of app_grants.sql would not restore them, leaving sham_app
--- unable to work (verified in dry run (c): SELECT FROM sites then fails
--- with "permission denied for function app_ctx_rset"). So this
--- migration, in order:
---   1. Copies every privilege pmis_app holds to sham_app:
---      tables / sequences / views, functions, schemas, types and column
---      privileges (read from the ACLs with aclexplode, re-issued with
---      GRANT, WITH GRANT OPTION where pmis_app had it), plus its
---      role memberships (except sham_app itself, which would be a
---      self-grant).
---   2. REASSIGN OWNED moves every object pmis_app owns to
---      sham_app (ownership follows the role, as in 8853 step 1).
---   3. DROP OWNED revokes every grant pmis_app still holds.
+-- Why the repair COPIES pmis_app's rights instead of just dropping them:
+-- pmis_app's rights do not all come from db/sql/app_grants.sql. Migrations
+-- also grant rights to pmis_app directly (e.g. migration 0069 grants
+-- EXECUTE on the app_ctx_* session-context functions). A bare DROP OWNED
+-- BY pmis_app would revoke those and the installer's re-issue of
+-- app_grants.sql would not restore them, leaving sham_app unable to work
+-- (verified in dry run (c): SELECT FROM sites then fails with "permission
+-- denied for function app_ctx_rset"). So this migration, in order:
+--   1. Copies every privilege pmis_app holds to sham_app: tables /
+--      sequences / views, functions, schemas, types and column privileges
+--      (read from the ACLs with aclexplode, re-issued with GRANT, WITH
+--      GRANT OPTION where pmis_app had it), plus pmis_app's role
+--      memberships (except sham_app itself, which would be a self-grant).
+--   2. REASSIGN OWNED BY pmis_app TO sham_app moves every object pmis_app
+--      owns to sham_app (ownership follows the role, as in 8853 step 1).
+--   3. DROP OWNED BY pmis_app revokes every grant pmis_app still holds.
 --      sham_app keeps its copies from step 1, and the installer re-runs
---      db/sql/app_grants.sql after the migrations, which grants
---      everything to sham_app again.
---   4. pmis_app is left NOLOGIN as the backward-compatible alias
+--      db/sql/app_grants.sql after the migrations, which grants everything
+--      to sham_app again.
+--   4. ALTER ROLE pmis_app NOLOGIN leaves pmis_app as the NOLOGIN role
 --      that 8853 creates on the normal path.
---   5. The app direction of 8853 is kept (pmis_app granted TO
---      sham_app, so later grants to pmis_app flow to the login
---      role; audit 1370). The OWNER roles keep the opposite direction in
---      8853 (audit 1375); this migration only repairs the app role.
---   6. The definer and identity-owner aliases get BYPASSRLS: the
---      OWNER-role aliases need the attribute of their sham counterparts
---      (audit 1375; role attributes are not inherited through
---      membership). 8853 sets this on the normal path; repeat it here so
---      the both-roles repair state also ends with the attribute set
---      (idempotent).
-
+--   5. GRANT pmis_app TO sham_app keeps the app direction of 8853
+--      (pmis_app -> sham_app, so later grants to pmis_app flow to the
+--      login role sham_app; audit 1370). The OWNER roles keep the
+--      opposite direction in 8853 (sham_X -> pmis_X; audit 1375); the
+--      app-role part of this migration repairs the app role, step 7 the
+--      owner roles.
+--   6. ALTER ROLE pmis_definer / pmis_identity_owner BYPASSRLS: the
+--      OWNER-role pmis_* roles need the BYPASSRLS attribute of their
+--      sham_* counterparts (audit 1375; role attributes are not
+--      inherited through membership). 8853 sets this on the normal
+--      path; repeat it here so the both-roles repair state also ends
+--      with the attribute set (idempotent).
+--
+--   7. REASSIGN OWNED for the four OWNER-role pairs (definer, migrator,
+--      reset_owner, identity_owner): on the both-roles path the alias
+--      owns the tables, sequences and views its migrations created while
+--      8853 moved only the functions, so the definer doors tripped 42501
+--      on their own sequences (the alert_rule_runs CI failure). Ownership
+--      follows the role, as in 8853 step 1.
+--
 -- No RLS policy in this database names a role (policies are generated with
 -- USING expressions only, no TO role), and no ALTER DEFAULT PRIVILEGES
--- names the login role, so no policy or default-privilege reference needs
--- moving. The assertions below fail the migration if pmis_app
--- still owns anything, can still log in, or still appears in any
--- ACL. On a fresh install / CI only sham_app exists: no-op. Idempotent: a
--- second run finds pmis_app already NOLOGIN with nothing owned or
--- granted, and the GRANTs in step 1 find nothing to copy.
+-- names pmis_app, so no policy or default-privilege reference needs
+-- moving. The assertions below fail the migration if pmis_app still owns
+-- anything, can still log in, or still appears in any ACL. On a fresh
+-- install / CI only sham_app exists: no-op. Idempotent: a second run
+-- finds pmis_app already NOLOGIN with nothing owned or granted, and the
+-- GRANTs in step 1 find nothing to copy.
 
 DO $$
 DECLARE
@@ -147,14 +153,14 @@ BEGIN
                    CASE WHEN r.admin_option THEN ' WITH ADMIN OPTION' ELSE '' END);
   END LOOP;
 
-  -- 2. ownership moves to sham_app.
+  -- 2. ownership follows the role.
   EXECUTE 'REASSIGN OWNED BY pmis_app TO sham_app';
   -- 3. revoke what pmis_app itself still holds (sham_app keeps its copies).
   EXECUTE 'DROP OWNED BY pmis_app';
-  -- 4. pmis_app remains as a NOLOGIN alias.
+  -- 4. pmis_app stays only as a NOLOGIN role.
   EXECUTE 'ALTER ROLE pmis_app NOLOGIN';
-  -- 5. membership direction matches 8853's app direction (old -> new,
-  -- so later grants to pmis_app flow to the login role sham_app).
+  -- 5. membership direction matches 8853's app direction (pmis_app ->
+  -- sham_app, so later grants to pmis_app flow to the login role).
   -- DROP OWNED BY pmis_app above revokes grants TO pmis_app only, so
   -- this membership (a grant TO sham_app) survives it; the re-grant is
   -- a safety net.
@@ -163,12 +169,12 @@ BEGIN
                    AND member = 'sham_app'::regrole) THEN
     EXECUTE 'GRANT pmis_app TO sham_app';
   END IF;
-  RAISE NOTICE 'ren-sham-roles-both-exist: sham_app privileges complete';
+  RAISE NOTICE 'sham-roles-both-exist: copied pmis_app privileges to sham_app';
 END $$;
 
--- The OWNER-role aliases need the BYPASSRLS attribute of their sham
--- counterparts (audit 1375; role attributes are not inherited through
--- membership).
+-- The OWNER-role pmis_* roles need the BYPASSRLS attribute of their
+-- sham_* counterparts (audit 1375; role attributes are not inherited
+-- through membership).
 -- 8853 sets this on the normal path; repeat it here so the both-roles
 -- repair state also ends with the attribute set (idempotent). This block
 -- runs even when the app repair above early-returns.
@@ -182,15 +188,50 @@ BEGIN
   END IF;
 END $$;
 
--- pmis_app must never be a login role again, must own nothing,
--- and must appear in no ACL (every right it held now lives on sham_app).
+-- 7. Ownership follows the rename for the OWNER roles too (the
+--    alert_rule_runs 42501 in CI). On the both-roles path the pmis_* owner
+--    is a fresh NOLOGIN alias with a different OID; migrations that run
+--    after the alias exists (every per-suite database) assign their
+--    tables, sequences and views to the alias, while 8853 moved only the
+--    functions to the sham_* owner. A SECURITY DEFINER door then runs as
+--    the sham_* owner against an alias-owned table or sequence and gets
+--    42501 (alert_rules_runs_record -> alert_rule_runs_id_seq, reproduced
+--    on PostgreSQL 16). Move every object the alias owns to the sham_*
+--    counterpart, matching the rename path where the OID and its
+--    ownership carry over. REASSIGN OWNED moves tables (with their
+--    indexes and owned sequences), standalone sequences, views,
+--    functions, types and large objects; grants are untouched. On the
+--    normal update path the alias owns nothing (8853 renamed the role,
+--    keeping its OID), so this is a no-op there. Idempotent: a second
+--    run finds nothing to move. Runs even when the app repair above
+--    early-returns.
+DO $$
+DECLARE
+  pair text[];
+BEGIN
+  FOREACH pair SLICE 1 IN ARRAY ARRAY[
+    ARRAY['pmis_definer', 'sham_definer'],
+    ARRAY['pmis_migrator', 'sham_migrator'],
+    ARRAY['pmis_reset_owner', 'sham_reset_owner'],
+    ARRAY['pmis_identity_owner', 'sham_identity_owner']
+  ] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = pair[1])
+       AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = pair[2]) THEN
+      EXECUTE format('REASSIGN OWNED BY %I TO %I', pair[1], pair[2]);
+      RAISE NOTICE 'sham-roles-both-exist: reassigned the objects of % to %', pair[1], pair[2];
+    END IF;
+  END LOOP;
+END $$;
+
+-- pmis_app must never be a login role again, must own nothing, and
+-- must appear in no ACL (every right it held now lives on sham_app).
 DO $$
 DECLARE
   bad text;
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app' AND rolcanlogin) THEN
-      RAISE EXCEPTION 'ren-sham-roles-both-exist: pmis_app is still a LOGIN role';
+      RAISE EXCEPTION 'sham-roles-both-exist: pmis_app is still a LOGIN role';
     END IF;
     SELECT string_agg(kind || ' ' || name, ', ' ORDER BY kind, name) INTO bad FROM (
       SELECT 'table' AS kind, relname::text AS name FROM pg_class WHERE relowner = 'pmis_app'::regrole
@@ -200,7 +241,7 @@ BEGIN
       SELECT 'type', typname::text FROM pg_type WHERE typowner = 'pmis_app'::regrole
     ) s;
     IF bad IS NOT NULL THEN
-      RAISE EXCEPTION 'ren-sham-roles-both-exist: pmis_app still owns %', bad;
+      RAISE EXCEPTION 'sham-roles-both-exist: pmis_app still owns %', bad;
     END IF;
     IF EXISTS (
       SELECT 1 FROM pg_class WHERE relacl::text LIKE '%pmis_app=%'
@@ -213,7 +254,7 @@ BEGIN
       UNION ALL
       SELECT 1 FROM pg_attribute WHERE attacl::text LIKE '%pmis_app=%'
     ) THEN
-      RAISE EXCEPTION 'ren-sham-roles-both-exist: pmis_app still appears in an ACL';
+      RAISE EXCEPTION 'sham-roles-both-exist: pmis_app still appears in an ACL';
     END IF;
   END IF;
 END $$;
