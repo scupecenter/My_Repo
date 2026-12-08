@@ -27938,33 +27938,6 @@ paths:
         required: true
         content:
           application/json:
-  /settings/advanced-ops:
-    get:
-      tags: [settings]
-      operationId: getAdvancedOpsSettings
-      summary: The advanced operations setting (GAP2-06..09, 9120)
-      description: GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
-      responses:
-        '200':
-          description: OK.
-          headers:
-            ETag: {$ref: '#/components/headers/ETag'}
-          content:
-            application/json:
-              schema: {type: object, additionalProperties: true, properties: {config: {type: object, additionalProperties: true}, version: {type: integer}, can_edit: {type: boolean}, updated_at: {type: [string, 'null']}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-    put:
-      tags: [settings]
-      operationId: setAdvancedOpsSettings
-      summary: Save the advanced operations setting (reason, If-Match, audited)
-      description: GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
-      parameters:
-      - {$ref: '#/components/parameters/IfMatch'}
-      requestBody:
-        required: true
-        content:
-          application/json:
             schema: {type: object, additionalProperties: true, properties: {config: {type: object, additionalProperties: true}, reason: {type: string}}}
       responses:
         '200':
