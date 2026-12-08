@@ -28,6 +28,19 @@ export class SitesController {
     return this.sites.proposeDate(id, body);
   }
 
+  /** Contract 0.15.2740 (migration 2740): the stage links of the site, drawn on the Gantt. */
+  @Get(':id/stage-links')
+  stageLinks(@Param('id') id: string): Promise<{ items: Record<string, unknown>[] }> {
+    return this.sites.stageLinks(id);
+  }
+
+  /** Contract 0.15.2740 (migration 2740): propose a link between two stages (a Change Control proposal; the link appears on approval). */
+  @Post(':id/stage-link-proposals')
+  @HttpCode(201)
+  proposeStageLink(@Param('id') id: string, @Body() body: unknown): Promise<Record<string, unknown>> {
+    return this.sites.proposeStageLink(id, body);
+  }
+
   /** Contract 0.15.4 (migration 0085): switch the workflow locks of many sites (a selection, or the sites of a Master import run or of an import batch), one reason. */
   @Post('workflow-locks')
   @HttpCode(200)

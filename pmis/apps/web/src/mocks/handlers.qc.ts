@@ -86,7 +86,7 @@ const SEVERITIES_SEED: SnagSeverity[] = [
 ];
 let severities = { items: SEVERITIES_SEED.map((x) => ({ ...x })), version: 1 };
 const SETTINGS_SEED: DocumentsQcSettings = {
-  new_version_inherit: false, exif_tolerance_hours: 24, geofence_radius_m: 300, exif_time_zone: 'Africa/Tripoli',
+  new_version_inherit: false, exif_tolerance_hours: 24, geofence_radius_m: 300, require_in_app_camera: false, exif_time_zone: 'Africa/Tripoli',
   scan: { mode: 'clamd', on_failure: 'fail_closed', uploads: true, generated_exports: false, zip_leaves_out_unscanned: true }, version: 1, updated_at: null,
 };
 let qcSettings: DocumentsQcSettings = { ...SETTINGS_SEED };
@@ -190,6 +190,28 @@ export const qcHandlers = [
   // ---- Q225 (contract 0.12.10): one Change Control draft per field; the site keeps its value until L2 approves.
   // ---- Q473 (contract 0.14.1): the identity of the site (names, coordinates, region, cluster) is proposed the same way; region and cluster are for a System Admin.
   // ---- Contract 0.15.839: a milestone date moved from the Gantt is one Change Control draft; the site keeps its date until approval.
+  http.get(`${B}/sites/:id/stage-links`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    if (siteIndex(params.id as string) < 0) return problem(404, 'not_found', 'Site not found');
+    return HttpResponse.json({ items: [] });
+  }),
+  http.post(`${B}/sites/:id/stage-link-proposals`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const id = params.id as string;
+    if (siteIndex(id) < 0) return problem(404, 'not_found', 'Site not found');
+    if (viewer()!.key === 'viewer') return problem(403, 'action_forbidden', 'You need the Change Control create right in this region');
+    const b = (await request.json().catch(() => ({}))) as { from_code?: string; to_code?: string; action?: string; reason?: string };
+    const pipe = detail(siteIndex(id)).pipeline;
+    const errs: { path: string; code: string }[] = [];
+    if (!b.reason?.trim()) errs.push({ path: '/reason', code: 'required' });
+    const fi = pipe.findIndex((p) => p.code === b.from_code); const ti = pipe.findIndex((p) => p.code === b.to_code);
+    if (fi < 0) errs.push({ path: '/from_code', code: 'unknown_stage' });
+    if (ti < 0) errs.push({ path: '/to_code', code: 'unknown_stage' });
+    if (fi >= 0 && ti >= 0 && fi >= ti) errs.push({ path: '/to_code', code: 'not_later_stage' });
+    if (b.action !== 'add' && b.action !== 'remove') errs.push({ path: '/action', code: 'invalid' });
+    if (errs.length) return problem(422, 'validation_failed', 'The proposal has errors', { errors: errs });
+    return HttpResponse.json({ record_id: '00000000-0000-4000-8000-0000000000d2', change_id: `GLC-${b.from_code}-${b.to_code}`, from_code: b.from_code, to_code: b.to_code, action: b.action }, { status: 201 });
+  }),
   http.post(`${B}/sites/:id/date-proposals`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     const id = params.id as string;
@@ -431,13 +453,14 @@ export const qcHandlers = [
     if (m === 'missing') return problem(428, 'precondition_required', 'If-Match is required');
     if (m !== qcSettings.version) return problem(412, 'precondition_failed', 'The settings changed');
     const b = (await request.json().catch(() => ({}))) as Record<string, unknown>;
-    const unknown = Object.keys(b).filter((k) => !['reason', 'new_version_inherit', 'exif_tolerance_hours', 'geofence_radius_m'].includes(k));
+    const unknown = Object.keys(b).filter((k) => !['reason', 'new_version_inherit', 'exif_tolerance_hours', 'geofence_radius_m', 'require_in_app_camera'].includes(k));
     if (unknown.length) return fields(...unknown.map((k) => ({ path: `/${k}`, code: 'unknown_key' })));
     const h = b.exif_tolerance_hours;
     if (h !== undefined && (typeof h !== 'number' || !Number.isInteger(h) || h < 0 || h > 168)) return fields({ path: '/exif_tolerance_hours', code: 'out_of_range' });
+    if (b.require_in_app_camera !== undefined && typeof b.require_in_app_camera !== 'boolean') return fields({ path: '/require_in_app_camera', code: 'invalid' });
     const gr = b.geofence_radius_m;
     if (gr !== undefined && (typeof gr !== 'number' || !Number.isInteger(gr) || gr < 50 || gr > 5000)) return fields({ path: '/geofence_radius_m', code: 'out_of_range' });
-    qcSettings = { ...qcSettings, ...(typeof gr === 'number' ? { geofence_radius_m: gr } : {}), ...(typeof b.new_version_inherit === 'boolean' ? { new_version_inherit: b.new_version_inherit } : {}), ...(typeof h === 'number' ? { exif_tolerance_hours: h } : {}),
+    qcSettings = { ...qcSettings, ...(typeof gr === 'number' ? { geofence_radius_m: gr } : {}), ...(typeof b.require_in_app_camera === 'boolean' ? { require_in_app_camera: b.require_in_app_camera } : {}), ...(typeof b.new_version_inherit === 'boolean' ? { new_version_inherit: b.new_version_inherit } : {}), ...(typeof h === 'number' ? { exif_tolerance_hours: h } : {}),
       version: qcSettings.version + 1, updated_at: new Date().toISOString() };
     return HttpResponse.json(qcSettings, { headers: { ETag: `"${qcSettings.version}"` } });
   }),

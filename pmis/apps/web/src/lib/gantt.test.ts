@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildGantt, pos, whatIf } from './gantt';
+import { buildGantt, linkModel, pos, whatIf } from './gantt';
 
 const n = (code: string, state: string, b?: string, p?: string, a?: string) => ({ code, kind: 'milestone', name_en: code, state, baseline_date: b, planned_date: p, actual_date: a }) as never;
 
@@ -95,5 +95,41 @@ describe('what if', () => {
   it('flags a new order conflict when a stage is moved past the one after a finished stage', () => {
     const m3 = buildGantt([n('B', 'planned', undefined, '2026-01-25'), n('C', 'done', undefined, undefined, '2026-02-01')])!;
     expect(whatIf(m3, 'B', 10)!.conflicts).toEqual(['C']);
+  });
+});
+
+
+describe('stageFloats (GAP2-03)', () => {
+  const late = () => buildGantt([n('A', 'done', '2026-01-01', undefined, '2026-01-11'), n('B', 'planned', '2026-01-21', '2026-01-31'), n('C', 'planned', '2026-02-10', '2026-02-20')])!;
+  it('gives negative float to open stages when the plan runs past the baseline finish', async () => {
+    const { stageFloats } = await import('./gantt');
+    const f = stageFloats(late())!;
+    expect(f.A).toBeUndefined();
+    expect(f.B!.totalFloat).toBe(-10);
+    expect(f.C!.totalFloat).toBe(-10);
+    expect(f.C!.state).toBe('critical');
+  });
+  it('marks near critical and ok by the near_days setting, and shifts with the deadline offset', async () => {
+    const { stageFloats, CPM_DEFAULTS } = await import('./gantt');
+    const m = buildGantt([n('A', 'done', '2026-01-01', undefined, '2026-01-11'), n('B', 'planned', '2026-01-21', '2026-01-26'), n('C', 'planned', '2026-02-10', '2026-02-05')])!;
+    expect(stageFloats(m)!.C).toMatchObject({ totalFloat: 5, state: 'near' });
+    expect(stageFloats(m, { ...CPM_DEFAULTS, near_days: 2 })!.C!.state).toBe('ok');
+    expect(stageFloats(m, { ...CPM_DEFAULTS, deadline_offset_days: -5 })!.C).toMatchObject({ totalFloat: 0, state: 'critical' });
+  });
+  it('shows no float against the site own finish, and nothing when switched off', async () => {
+    const { stageFloats, CPM_DEFAULTS } = await import('./gantt');
+    expect(stageFloats(late(), { ...CPM_DEFAULTS, deadline: 'none' })!.C!.totalFloat).toBe(0);
+    expect(stageFloats(late(), { ...CPM_DEFAULTS, enabled: false })).toBeNull();
+  });
+});
+
+describe('linkModel (N-057, stage links)', () => {
+  const m = buildGantt([n('A', 'done', undefined, undefined, '2026-02-10'), n('B', 'planned', undefined, '2026-03-01'), n('C', 'planned', undefined, '2026-02-20'), n('X', 'planned')], '2026-02-25')!;
+  it('keeps the links whose two stages are on the chart and flags a later stage dated before the earlier one', () => {
+    const l = linkModel(m.rows, [{ from_code: 'A', to_code: 'B' }, { from_code: 'B', to_code: 'C' }, { from_code: 'A', to_code: 'GONE' }]);
+    expect(l.map((x) => `${x.from}>${x.to}:${x.conflict}`)).toEqual(['A>B:false', 'B>C:true']);
+  });
+  it('is empty without links', () => {
+    expect(linkModel(m.rows, undefined)).toEqual([]);
   });
 });

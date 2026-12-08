@@ -1,4 +1,5 @@
 import type { components } from '@/api/schema';
+import { computeCpm, type CpmTask } from './cpm';
 
 type Node = components['schemas']['PipelineNode'];
 
@@ -18,6 +19,25 @@ export interface GanttCritical {
   driver: string | null;
 }
 export interface GanttModel { rows: GanttRow[]; min: number; max: number; today: number | null; deps: GanttDep[]; critical: GanttCritical }
+
+export interface StageLinkIn { from_code: string; to_code: string; dep_type?: 'FS' | 'SS' | 'FF' | 'SF'; lag_days?: number }
+export interface GanttLink { from: string; to: string; fromDay: number | null; toDay: number | null; conflict: boolean }
+
+/**
+ * The stage links of the site (N-057, migration 2740) placed on the rows of the chart. A link whose two stages are both on the chart is kept; it is a
+ * conflict when both are dated and the later stage sits before the earlier one. Display only: links change only through an approved Change Control record.
+ */
+export function linkModel(rows: GanttRow[], links: StageLinkIn[] | undefined): GanttLink[] {
+  const by = new Map(rows.map((r) => [r.code, r]));
+  const out: GanttLink[] = [];
+  for (const l of links ?? []) {
+    const a = by.get(l.from_code); const b = by.get(l.to_code);
+    if (!a || !b) continue;
+    const fa = rowDay(a); const fb = rowDay(b);
+    out.push({ from: l.from_code, to: l.to_code, fromDay: fa, toDay: fb, conflict: fa !== null && fb !== null && fb < fa });
+  }
+  return out;
+}
 
 /** The date a row is drawn at for dependency lines: actual, else planned, else baseline. */
 export const rowDay = (r: GanttRow): number | null => r.actual ?? r.planned ?? r.baseline;
@@ -129,4 +149,43 @@ export function whatIf(model: GanttModel, code: string, delta: number): WhatIf |
     varianceDays: finish !== null && base !== null ? finish - base : null,
     conflicts,
   };
+}
+
+/** GAP2-03: the settings of the critical path method (ui.features, section cpm). */
+export interface CpmSettings { enabled: boolean; show_float: boolean; near_days: number; deadline: 'baseline' | 'none'; deadline_offset_days: number; min_duration_days: number }
+export const CPM_DEFAULTS: CpmSettings = { enabled: true, show_float: true, near_days: 5, deadline: 'baseline', deadline_offset_days: 0, min_duration_days: 0 };
+export interface StageFloat { code: string; es: number; ef: number; totalFloat: number; freeFloat: number; state: 'critical' | 'near' | 'ok' }
+
+/**
+ * The float of every open dated stage, by the critical path method. The stages are the chain the site already has (each waits for the one before it).
+ * A stage's duration is the days since the stage before it (at least `min_duration_days`); done stages are fixed in the past. The finish it is measured
+ * against is the last baseline plus the offset (`deadline: baseline`), or the site's own finish (`deadline: none`, so a plain chain shows no float).
+ * Negative float means the stage is already past the date it needed to meet. Display only; nothing is saved.
+ */
+export function stageFloats(model: GanttModel, cfg: CpmSettings = CPM_DEFAULTS, links?: StageLinkIn[]): Record<string, StageFloat> | null {
+  const dated = model.rows.filter((r) => rowDay(r) !== null);
+  if (!cfg.enabled || dated.length === 0) return null;
+  const tasks: CpmTask[] = dated.map((r, i) => {
+    const d = rowDay(r)!;
+    const prev = i > 0 ? rowDay(dated[i - 1]!)! : d;
+    return { id: r.code, duration: Math.max(cfg.min_duration_days, d - prev), preds: i > 0 ? [{ id: dated[i - 1]!.code }] : [], notBefore: i === 0 ? d - Math.max(cfg.min_duration_days, 0) : undefined };
+  });
+  // the drawn stage links (N-057, migration 2740) add their dependency: type FS / SS / FF / SF and a lag in days (negative is a lead); a link to or from an undated stage is ignored
+  const byId = new Map(tasks.map((x) => [x.id, x]));
+  for (const l of links ?? []) {
+    const to = byId.get(l.to_code);
+    if (!to || !byId.has(l.from_code) || l.from_code === l.to_code) continue;
+    to.preds.push({ id: l.from_code, type: l.dep_type ?? 'FS', lag: l.lag_days ?? 0 });
+  }
+  const base = model.critical.baselineFinish;
+  const deadline = cfg.deadline === 'baseline' && base !== null ? base + cfg.deadline_offset_days : undefined;
+  const res = computeCpm(tasks, { deadline, criticalAt: 0 });
+  if (!res.ok) return null;
+  const out: Record<string, StageFloat> = {};
+  for (const r of dated) {
+    const x = res.rows[r.code]!;
+    if (r.actual !== null) continue;
+    out[r.code] = { code: r.code, es: x.es, ef: x.ef, totalFloat: x.totalFloat, freeFloat: x.freeFloat, state: x.totalFloat <= 0 ? 'critical' : x.totalFloat <= cfg.near_days ? 'near' : 'ok' };
+  }
+  return out;
 }
