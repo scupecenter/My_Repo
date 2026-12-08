@@ -58,6 +58,7 @@ const state = (key: string): State | null => {
       in_template: true,
       in_export: true,
       is_active: true,
+      ...((f as { warn_duplicates?: boolean }).warn_duplicates ? { warn_duplicates: true } : {}),
       is_system: PROTECTED.has(f.code),
       system_reason: PROTECTED.has(f.code)
         ? "A natural key of the register template."
@@ -119,6 +120,7 @@ const impactOf = (c: RegisterColumn, to?: string): RegisterColumnImpact => ({
       ? "deactivate"
       : "hard",
   conversion: to ? conversion(c, to) : null,
+  dependencies: { computed_columns: [], derive_rules: [], link_triggers: [], in_template: c.in_template ?? false },
 });
 
 export const registerColumnHandlers = [
@@ -299,6 +301,13 @@ export const registerColumnHandlers = [
     c.version += 1;
     return HttpResponse.json({ code: c.code, version: c.version, list_width: w });
   }),
+  http.put(`${B}/registers/:key/fields/:code/warn-duplicates`, async ({ params, request }) => {
+    const b = (await request.json()) as { enabled?: boolean; reason?: string };
+    if (b.enabled && c.type !== "text") return invalid("/enabled", "invalid");
+    c.warn_duplicates = !!b.enabled;
+    // the form reads the register definition: keep it in step (the real API serves it from the same column)
+    if (rf) (rf as { warn_duplicates?: boolean }).warn_duplicates = !!b.enabled || undefined;
+    return HttpResponse.json({ code: c.code, version: c.version, warn_duplicates: c.warn_duplicates });
   http.delete(
     `${B}/registers/:key/fields/:code`,
     async ({ params, request }) => {

@@ -85,7 +85,7 @@ for (const [look, width] of COMBOS) {
   test(`screen gate ${look} ${width}px`, async ({ page }) => {
     test.setTimeout(150_000);
     await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
-    await page.addInitScript(([l, t]) => { localStorage.setItem('pmis.locale', l); localStorage.setItem('pmis.theme', t); localStorage.setItem('pmis.settingsPreview', 'off'); }, [locale, theme]);
+    await page.addInitScript(([l, t]) => { localStorage.setItem('sham.locale', l); localStorage.setItem('sham.theme', t); localStorage.setItem('sham.settingsPreview', 'off'); }, [locale, theme]);
     await login(page, 'pm');
     await page.getByTestId('my-work-count-do_now').waitFor();
 
