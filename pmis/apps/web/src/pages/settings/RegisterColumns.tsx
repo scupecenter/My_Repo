@@ -1,9 +1,9 @@
-import { ArrowDown, ArrowUp, Eye, EyeOff, GripVertical, History, Pencil, Plus, TextCursorInput, Trash2, Undo2 } from 'lucide-react';
+import { AlertTriangle, ArrowDown, ArrowUp, Eye, EyeOff, GripVertical, History, Pencil, Plus, TextCursorInput, Trash2, Undo2 } from 'lucide-react';
 import { InlineCell } from '@/components/InlineCell';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { useColumnImpact, useDeleteColumn, useColumnRemoval, useDeleteSection, useHideColumn, useRegisterColumns, useRenameRegister, useReorderColumns, useSaveSection, useSetColumnDefault, useSetColumnPrefill, useUpdateColumn } from '@/api/registerColumns';
+import { useColumnImpact, useDeleteColumn, useColumnRemoval, useDeleteSection, useHideColumn, useRegisterColumns, useRenameRegister, useReorderColumns, useSaveSection, useSetColumnDefault, useSetColumnPrefill, useSetColumnWarnDuplicates, useUpdateColumn } from '@/api/registerColumns';
 import { useRegisterDefs } from '@/api/registers';
 import type { RegisterColumn, RegisterColumnPatch, RegisterColumnType, RegisterSection } from '@/api/types';
 import { FieldInput, showValue } from '@/components/RegisterFields';
@@ -22,7 +22,7 @@ import { isStreamKey, STREAM_MENUS, STREAM_PREFIX, StreamColumns, type StreamMen
 
 type Dlg =
   | { k: 'add'; place?: Place } | { k: 'edit'; c: RegisterColumn } | { k: 'delete'; c: RegisterColumn } | { k: 'react'; c: RegisterColumn }
-  | { k: 'section'; s?: RegisterSection } | { k: 'section-del'; s: RegisterSection } | { k: 'rename' } | { k: 'default'; c: RegisterColumn } | { k: 'prefill'; c: RegisterColumn }
+  | { k: 'section'; s?: RegisterSection } | { k: 'section-del'; s: RegisterSection } | { k: 'rename' } | { k: 'default'; c: RegisterColumn } | { k: 'prefill'; c: RegisterColumn } | { k: 'dupwarn'; c: RegisterColumn }
   | { k: 'hide'; c: RegisterColumn } | { k: 'unhide'; c: RegisterColumn }
   | { k: 'rm-schedule'; c: RegisterColumn } | { k: 'rm-cancel'; c: RegisterColumn } | { k: 'rm-finish'; c: RegisterColumn };
 
@@ -128,6 +128,7 @@ function RegisterColumnsOf() {
   const hideCol = useHideColumn(key);
   const removal = useColumnRemoval(key);
   const [grace, setGrace] = useState('14');
+  const setDupWarn = useSetColumnWarnDuplicates(key);
   const [dval, setDval] = useState<unknown>('');
   const [dlg, setDlg] = useState<Dlg | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -156,13 +157,13 @@ function RegisterColumnsOf() {
     setDrag(null);
     order.mutate({ codes, reason: t('regcols.reorder_reason') }, { onError: (e) => toast(errText(e, t), 'err') });
   };
-  /** 8071 (DAY1-50 phase 2): a hide asks for a reason that is stored with who and when; the four switches are remembered and put back on restore. Every value is kept. */
+  /** 9418 (DAY1-50 phase 2): a hide asks for a reason that is stored with who and when; the four switches are remembered and put back on restore. Every value is kept. */
   const isHidden = (c: RegisterColumn) => !!c.hidden_at || (!c.in_list && !c.in_filter && !c.in_export);
   const doHide = (c: RegisterColumn, hide: boolean, reason: string) => run(async () => {
     const r = await hideCol.mutateAsync({ code: c.code, version: c.version, hide, reason });
     toast(t(hide ? (r.kept_in_template ? 'regcols.hidden_kept_template' : 'regcols.hidden_done') : 'regcols.shown_done'));
   }, '');
-  /** 8072 (DAY1-50 phase 3): staged removal. Schedule (grace period), cancel, finish. Finishing retires the column; every value is kept. */
+  /** 9419 (DAY1-50 phase 3): staged removal. Schedule (grace period), cancel, finish. Finishing retires the column; every value is kept. */
   const doRemoval = (c: RegisterColumn, step: 'schedule' | 'cancel' | 'finish', reason: string) => run(async () => {
     const days = Number(grace);
     await removal.mutateAsync({ code: c.code, version: c.version, step, reason, grace_days: step === 'schedule' ? days : undefined });
@@ -209,7 +210,7 @@ function RegisterColumnsOf() {
           <table className="w-full text-sm" data-testid="regcols-table">
             <thead className="text-mute"><tr>
               <th className="p-2 text-start">{t('regcols.code')}</th><th className="p-2 text-start">{t('regcols.label_en')}</th><th className="p-2 text-start">{t('regcols.type')}</th>
-              <th className="p-2 text-start">{t('regcols.section')}</th><th className="p-2 text-start">{t('regcols.import_aliases')}</th><th className="p-2 text-start">{t('regcols.default_value')}</th><th className="p-2 text-start">{t('regcols.prefill_from_last')}</th><th className="p-2 text-start">{t('regcols.usage')}</th><th className="p-2 text-start">{t('lists.status')}</th><th className="p-2" />
+              <th className="p-2 text-start">{t('regcols.section')}</th><th className="p-2 text-start">{t('regcols.import_aliases')}</th><th className="p-2 text-start">{t('regcols.default_value')}</th><th className="p-2 text-start">{t('regcols.prefill_from_last')}</th><th className="p-2 text-start">{t('regcols.warn_duplicates')}</th><th className="p-2 text-start">{t('regcols.usage')}</th><th className="p-2 text-start">{t('lists.status')}</th><th className="p-2" />
             </tr></thead>
             <tbody>
               {fields.map((c, i) => (
@@ -246,6 +247,15 @@ function RegisterColumnsOf() {
                       {c.is_active
                         ? <button type="button" className="btn btn-ghost p-1" data-testid={`regcols-prefill-edit-${c.code}`} aria-pressed={(c as { prefill_from_last?: boolean }).prefill_from_last === true} aria-label={t('regcols.prefill_edit', { code: c.code })} title={t('regcols.prefill_edit', { code: c.code })}
                             onClick={() => setDlg({ k: 'prefill', c })}><History size={14} /></button>
+                        : null}
+                    </span>
+                  </td>
+                  <td className="p-2" data-testid={`regcols-dupwarn-${c.code}`}>
+                    <span className="inline-flex items-center gap-1">
+                      <span className={c.warn_duplicates ? '' : 'text-mute'}>{c.warn_duplicates ? t('regcols.warn_duplicates_on') : '—'}</span>
+                      {c.is_active && c.type === 'text'
+                        ? <button type="button" className="btn btn-ghost p-1" data-testid={`regcols-dupwarn-edit-${c.code}`} aria-pressed={c.warn_duplicates === true} aria-label={t('regcols.warn_duplicates_edit', { code: c.code })} title={t('regcols.warn_duplicates_edit', { code: c.code })}
+                            onClick={() => setDlg({ k: 'dupwarn', c })}><AlertTriangle size={14} /></button>
                         : null}
                     </span>
                   </td>
@@ -337,6 +347,12 @@ function RegisterColumnsOf() {
         submitLabel={dlg?.k === 'prefill' && (dlg.c as { prefill_from_last?: boolean }).prefill_from_last ? t('regcols.prefill_turn_off') : t('regcols.prefill_turn_on')}
         onSubmit={(reason) => dlg?.k === 'prefill' && void run(() => setPrefill.mutateAsync({ code: dlg.c.code, version: dlg.c.version, enabled: !(dlg.c as { prefill_from_last?: boolean }).prefill_from_last, reason }), t('regcols.saved'))}>
         <p className="text-sm text-mute" data-testid="column-prefill-note">{t('regcols.prefill_note')}</p>
+      </FormDialog>
+
+      <FormDialog inline open={dlg?.k === 'dupwarn'} onClose={close} testid="column-dupwarn" title={dlg?.k === 'dupwarn' ? t('regcols.warn_duplicates_title', { code: dlg.c.code }) : ''} error={err} busy={setDupWarn.isPending}
+        submitLabel={dlg?.k === 'dupwarn' && dlg.c.warn_duplicates ? t('regcols.warn_duplicates_turn_off') : t('regcols.warn_duplicates_turn_on')}
+        onSubmit={(reason) => dlg?.k === 'dupwarn' && void run(() => setDupWarn.mutateAsync({ code: dlg.c.code, version: dlg.c.version, enabled: !dlg.c.warn_duplicates, reason }), t('regcols.saved'))}>
+        <p className="text-sm text-mute" data-testid="column-dupwarn-note">{t('regcols.warn_duplicates_note')}</p>
       </FormDialog>
 
       <FormDialog inline open={dlg?.k === 'react'} onClose={close} testid="column-react" title={dlg?.k === 'react' ? t('regcols.reactivate', { code: dlg.c.code }) : ''} error={err} busy={upd.isPending}

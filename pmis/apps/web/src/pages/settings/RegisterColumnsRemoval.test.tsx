@@ -8,7 +8,7 @@ import { endRemovalGrace, resetRegisterColumns } from '@/mocks/handlers.register
 import { renderApp, signIn } from '@/test/utils';
 import { RegisterColumns } from './RegisterColumns';
 
-/** DAY1-50 phase 3 (contract 0.15.8072): staged removal of a deactivated column. Every value is kept; the final step retires the column. */
+/** DAY1-50 phase 3 (contract 0.15.9419): staged removal of a deactivated column. Every value is kept; the final step retires the column. */
 const errCode = async (p: Promise<unknown>) => p.then(() => null, (e: ApiError) => `${e.status}:${e.code}`);
 const field = async (code: string) => (await api.get<RegisterColumnsScreen>('/registers/gecol/fields')).fields.find((f) => f.code === code);
 const F = '/registers/gecol/fields';

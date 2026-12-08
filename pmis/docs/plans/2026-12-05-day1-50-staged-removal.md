@@ -1,6 +1,6 @@
 # DAY1-50 protected columns, phase 3: staged, safe removal of a column
 
-Status: built (migration 8072, contract 0.15.8072). Stacked on phase 2 (migration 8071, hide with a reason).
+Status: built (migration 9419, contract 0.15.9419). Stacked on phase 2 (migration 9418, hide with a reason).
 
 ## The ask
 Removing a column should be a staged decision with a way back. A deactivated column is scheduled for removal with a
@@ -19,7 +19,7 @@ column, the admin finishes it. Finishing retires the column. No value and no rec
     column, derive rule or link trigger (the dependency report of phase 1; presence in the template does not block).
     Marks the column retired (`removed_at`, `removed_by`) and turns every visibility switch off.
     Audit `register_field_removal_finish` with `values_kept: true`.
-  - `admin_reg_field_lifecycle(register)` (created in 8071 by this track) is replaced to return the removal fields too.
+  - `admin_reg_field_lifecycle(register)` (created in 9418 by this track) is replaced to return the removal fields too.
 - Trigger `register_fields_reactivate_clear`: reactivating a column through any path clears its hide and removal
   records, so reactivation is the way back from every stage, including retired.
 - Existing shared column functions are not replaced. No new table, grant, role, row-level rule or permission key.

@@ -61,6 +61,7 @@ const state = (key: string): State | null => {
       in_template: true,
       in_export: true,
       is_active: true,
+      ...((f as { warn_duplicates?: boolean }).warn_duplicates ? { warn_duplicates: true } : {}),
       is_system: PROTECTED.has(f.code),
       system_reason: PROTECTED.has(f.code)
         ? "A natural key of the register template."
@@ -260,7 +261,7 @@ export const registerColumnHandlers = [
         "is_active",
       ] as const)
         if (k in b) (c as Record<string, unknown>)[k] = b[k];
-      // 8071/8072: a reactivated column loses its hide and removal records, as the database trigger does
+      // 9418/9419: a reactivated column loses its hide and removal records, as the database trigger does
       if (b.is_active === true) clearRecords(c);
       c.version += 1;
       return HttpResponse.json({
@@ -289,6 +290,22 @@ export const registerColumnHandlers = [
     c.version += 1;
     return HttpResponse.json({ code: c.code, version: c.version, default_value: value });
   }),
+  http.put(`${B}/registers/:key/fields/:code/warn-duplicates`, async ({ params, request }) => {
+    const g = guard();
+    if (g) return g;
+    if (!isAdmin()) return forbidden();
+    const c = state(String(params.key))?.fields.find((f) => f.code === params.code);
+    if (!c) return problem(404, "not_found", "The column does not exist.");
+    const b = (await request.json()) as { enabled?: boolean; reason?: string };
+    if (!reasonOk(b)) return invalid("/reason", "required");
+    if (b.enabled && c.type !== "text") return invalid("/enabled", "invalid");
+    c.warn_duplicates = !!b.enabled;
+    // the form reads the register definition: keep it in step (the real API serves it from the same column)
+    const rf = REGISTER_DEFS.find((d) => d.register_key === params.key)?.fields.find((f) => f.code === params.code);
+    if (rf) (rf as { warn_duplicates?: boolean }).warn_duplicates = !!b.enabled || undefined;
+    c.version += 1;
+    return HttpResponse.json({ code: c.code, version: c.version, warn_duplicates: c.warn_duplicates });
+  }),
   http.delete(
     `${B}/registers/:key/fields/:code`,
     async ({ params, request }) => {
@@ -314,7 +331,7 @@ export const registerColumnHandlers = [
       return HttpResponse.json({ mode: "deleted", code: c.code });
     },
   ),
-  // 8071 (DAY1-50 phase 2): hide with a recorded reason (the switches are remembered and put back on restore); values stay.
+  // 9418 (DAY1-50 phase 2): hide with a recorded reason (the switches are remembered and put back on restore); values stay.
   ...(["hide", "unhide"] as const).map((verb) =>
     http.post(`${B}/registers/:key/fields/:code/${verb}`, async ({ params, request }) => {
       const g = guard();
@@ -337,7 +354,7 @@ export const registerColumnHandlers = [
       return HttpResponse.json({ code: c.code, version: c.version, hidden: verb === "hide" });
     }),
   ),
-  // 8072 (DAY1-50 phase 3): staged removal of a deactivated column; the values are never touched.
+  // 9419 (DAY1-50 phase 3): staged removal of a deactivated column; the values are never touched.
   http.post(`${B}/registers/:key/fields/:code/removal`, async ({ params, request }) => {
     const g = guard();
     if (g) return g;
