@@ -18,3 +18,10 @@ for (const c of [{ locale: 'en', w: 1280 }, { locale: 'ar', w: 1280 }, { locale:
     await page.screenshot({ path: `test-results/chart-png-${c.locale}-${c.w}.png` });
   });
 }
+    await page.goto('/dashboard');
+    await expect(page.getByTestId('page-dashboard')).toBeVisible();
+    const chart = page.getByTestId('dash-status-chart');
+    await chart.scrollIntoViewIfNeeded();
+    await expect(chart.locator('svg')).toBeVisible();
+    const btn = page.getByTestId('dash-status-chart-png');
+    await expect(btn).toHaveAttribute('aria-label', /.+/);

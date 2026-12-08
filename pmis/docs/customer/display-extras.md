@@ -18,6 +18,7 @@ Settings > Screens > Interface > "On this device" holds personal switches for sm
 - تواريخ الاستحقاق بالكلمات: بجانب تاريخ استحقاق المهمة (في شبكة المهام ولوحة المهمة) شارة ملونة تقول «غدًا» أو «قبل يومين» أو «خلال 3 أسابيع». المتأخر أحمر، من اليوم إلى يومين كهرماني، خلال أسبوع أزرق، وما بعده هادئ. المهمة المنجزة بلا شارة.
 - صف الإجماليات: أسفل شبكة السجل التي فيها أعمدة رقمية رقم واحد لكل عمود رقمي. اختر المجموع أو المتوسط أو العدد أو الأدنى أو الأعلى لكل عمود (يُحفظ اختيارك لكل سجل وعمود). يحسب الصفوف المحمّلة في الشبكة ويتجاهل الخلايا الفارغة.
 
+
 ## On-Air board of the regions (EN)
 Dashboard card that ranks the regions by the sites they took On-Air this month, with the total and the streak (the months in a row with at least one site On-Air). Hide it in Settings > Screens > Motion. You see only the regions you can see.
 
