@@ -1,4 +1,4 @@
-/** Technical Queries & Submittals SLA clock (8104). Pure helpers shared by screens and tests; the database scan is tech_queries_sla_scan(). */
+/** Technical Queries & Submittals SLA clock (9430). Pure helpers shared by screens and tests; the database scan is tech_queries_sla_scan(). */
 export interface TechQueryPolicy {
   enabled: boolean;
   review_sla_days: number;

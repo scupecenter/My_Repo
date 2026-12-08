@@ -12,7 +12,7 @@ const parseDays = (text: string): number[] | null => {
   return parts.map(Number);
 };
 
-/** Settings > Alerts > Policy: the Technical Queries & Submittals SLA policy (migration 8104, setting tech_queries.policy). Off by default; in-app notices only, from the hourly policy tick. */
+/** Settings > Alerts > Policy: the Technical Queries & Submittals SLA policy (migration 9430, setting tech_queries.policy). Off by default; in-app notices only, from the hourly policy tick. */
 export function TechQueriesPolicyPanel() {
   const { t } = useTranslation();
   const toast = useToast();

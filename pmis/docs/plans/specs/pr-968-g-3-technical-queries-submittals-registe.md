@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## What the PR changes
 - Title: G-3: Technical Queries & Submittals register
 - Base branch: `main`
-- Migration: 1132_tech_queries_register 
+- Migration: 9429_tech_queries_register 
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 

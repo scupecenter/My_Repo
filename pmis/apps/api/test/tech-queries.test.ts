@@ -5,7 +5,7 @@ import { loggedIn, makeAdmin, startApp, superDb } from './helpers';
 import { G, Team, approveAll, createRec, recPath, team } from './reg-helpers';
 import { actor } from './wf-helpers';
 
-/** Migration 1132: G-3, the Technical Queries & Submittals register. */
+/** Migration 9429: G-3, the Technical Queries & Submittals register. */
 let app: NestExpressApplication;
 let db: PgClient;
 let t: Team;

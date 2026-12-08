@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
 import { Actor, plainAdmin } from './wf-helpers';
 
-/** Migration 8104: the Technical Queries & Submittals SLA policy door and its hourly tick wiring. Off by default. */
+/** Migration 9430: the Technical Queries & Submittals SLA policy door and its hourly tick wiring. Off by default. */
 let app: NestExpressApplication;
 let db: PgClient;
 let admin: Actor;
@@ -24,7 +24,7 @@ const get = () => admin.api.call('get', '/settings/tech-queries-policy');
 const put = (body: Record<string, unknown>, version: number) =>
   admin.api.call('put', '/settings/tech-queries-policy', { reason: 'Tech queries policy test', ...body }, { 'If-Match': `"${version}"` });
 
-describe('tech queries policy door (8104)', () => {
+describe('tech queries policy door (9430)', () => {
   it('reads the off-by-default policy, saves it with If-Match, and the scan is wired into the hourly tick', async () => {
     const cur = await get();
     expect(cur.status).toBe(200);

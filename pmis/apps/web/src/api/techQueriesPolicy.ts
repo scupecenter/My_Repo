@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
 
-/** Migration 8104: the Technical Queries & Submittals SLA policy (Settings > Alerts > Policy). Off by default. */
+/** Migration 9430: the Technical Queries & Submittals SLA policy (Settings > Alerts > Policy). Off by default. */
 export interface TechQueriesPolicy {
   enabled: boolean;
   review_sla_days: number;

@@ -117,7 +117,7 @@ export class SettingsScreensService {
     return this.one(Prisma.sql`SELECT admin_set_ui_features(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::int) AS j`);
   }
 
-  // ------------------------------------------------------------------ tech queries policy (migration 8104)
+  // ------------------------------------------------------------------ tech queries policy (migration 9430)
   /** GET /settings/tech-queries-policy (view on admin.settings) */
   techQueriesPolicy(): Promise<{ version: number }> {
     return this.one(Prisma.sql`SELECT tech_queries_policy_json() AS j`);

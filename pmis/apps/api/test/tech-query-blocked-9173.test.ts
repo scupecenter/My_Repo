@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, makeAdmin, makeUser, superDb } from './helpers';
 
 /**
- * Migration 9173 (BR3, P-L20): tech_query_task_blocked answers only for a site inside the caller's region scope;
+ * Migration 9431 (BR3, P-L20): tech_query_task_blocked answers only for a site inside the caller's region scope;
  * a caller with no region for the site gets false (same as "not blocked"). Rolled-back transaction.
  */
 let db: PgClient;
