@@ -195,7 +195,7 @@ function mailFrom(v: z.infer<typeof schema>): MailConfig {
     const timeoutMs = v.OUTLOOK_TIMEOUT_MS ?? 15_000;
     return {
       enabled: true, provider: 'outlook', host: '', port: 443, tls: 'tls', fromAddress: (sender as { address: string }).address,
-      fromHeader: (sender as { header: string }).header, rejectUnauthorized: true, timeoutMs, heloName: 'pmis.localdomain',
+      fromHeader: (sender as { header: string }).header, rejectUnauthorized: true, timeoutMs, heloName: 'sham.localdomain',
       outlook: { tenantId: tenantId as string, clientId: clientId as string, clientSecret: clientSecret as string, sender: (sender as { address: string }).address, timeoutMs },
     };
   }
