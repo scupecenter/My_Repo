@@ -12,6 +12,7 @@ import { applyContext } from '../logs/context';
 import { sniff } from '../documents/sniff';
 import { StorageService, newObjectKey } from '../documents/storage.service';
 import { RegistersService } from '../registers/registers.service';
+import { dkimAligned, parseSenderAddress } from './sender-address';
 
 const MAX_FILES = 10;
 const MAX_EACH_BYTES = 10 * 1024 * 1024;
@@ -78,6 +79,10 @@ const receiveSchema = z.object({
   text: z.string().max(20000).optional(),
   html: z.string().max(100000).optional(),
   attachments: z.array(attachmentSchema).max(MAX_FILES).optional(),
+  /** The sender-authentication results the relay saw (pass, fail, neutral, none ...), and the domain that signed the mail (the d= of the DKIM signature). */
+  spf: z.string().trim().toLowerCase().max(20).optional(),
+  dkim: z.string().trim().toLowerCase().max(20).optional(),
+  dkim_domain: z.string().trim().toLowerCase().max(253).optional(),
 }).strict();
 
 interface AddressRow {
@@ -183,6 +188,11 @@ export class MailInboundService {
           // The record is made as the address owner: the owner must still be an active person now, not only when the address was made.
           if (!(await this.ownerActive(addr.owner_id))) {
             await this.mark(mid, 'rejected', null, 'The owner of this address is not an active user.');
+            return { status: 'rejected', message_id: messageId, record_id: null, attachments: 0 };
+          }
+          // SEC-PL-3443: the From of a mail is only a claim. SPF and DKIM must pass, and the DKIM signer (d=) must be the sender's own domain (or its parent / subdomain); anything else is rejected (fails closed).
+          if (!(b.spf === 'pass' && b.dkim === 'pass' && dkimAligned(parseSenderAddress(b.from)?.domain, b.dkim_domain))) {
+            await this.mark(mid, 'rejected', null, 'Sender authentication (SPF and DKIM aligned with the sender domain) did not pass.');
             return { status: 'rejected', message_id: messageId, record_id: null, attachments: 0 };
           }
           if (!(await this.senderAllowed(addr, b.from))) {
