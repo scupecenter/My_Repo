@@ -67,6 +67,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.slack_workspaces, public.slack_us
 CREATE OR REPLACE FUNCTION slack_workspaces_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  PERFORM public.calc_require_admin('admin.settings', false);  -- in-DB admin proof
   RETURN jsonb_build_object('items', coalesce((SELECT jsonb_agg(jsonb_build_object(
       'id', w.id, 'team_id', w.team_id, 'team_name', w.team_name, 'default_register_key', w.default_register_key,
       'title_column', w.title_column, 'body_column', w.body_column, 'enabled', w.enabled, 'created_by', w.created_by,
@@ -192,6 +194,9 @@ CREATE OR REPLACE FUNCTION slack_workspace_lookup(p_team_id text) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE w public.slack_workspaces%ROWTYPE;
 BEGIN
+  IF public.app_ctx_via() IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS DISTINCT FROM 'slack_events' THEN
+    RAISE EXCEPTION 'slack_workspace_lookup: job context required' USING ERRCODE = 'insufficient_privilege';  -- in-DB proof: the signed slack_events job context only
+  END IF;
   SELECT * INTO w FROM public.slack_workspaces WHERE team_id = p_team_id;
   IF w.id IS NULL THEN RETURN NULL; END IF;
   RETURN jsonb_build_object('id', w.id, 'team_id', w.team_id, 'team_name', w.team_name, 'bot_token_enc', w.bot_token_enc,
@@ -232,6 +237,9 @@ END $$;
 CREATE OR REPLACE FUNCTION slack_user_link_lookup(p_team_id text, p_slack_user_id text) RETURNS uuid
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
+  IF public.app_ctx_via() IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS DISTINCT FROM 'slack_events' THEN
+    RAISE EXCEPTION 'slack_user_link_lookup: job context required' USING ERRCODE = 'insufficient_privilege';  -- in-DB proof: the signed slack_events job context only
+  END IF;
   RETURN (SELECT user_id FROM public.slack_user_links WHERE team_id = p_team_id AND slack_user_id = p_slack_user_id);
 END $$;
 
@@ -258,6 +266,9 @@ END $$;
 CREATE OR REPLACE FUNCTION slack_created_record_lookup(p_team_id text, p_channel_id text, p_message_ts text) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
+  IF public.app_ctx_via() IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS DISTINCT FROM 'slack_events' THEN
+    RAISE EXCEPTION 'slack_created_record_lookup: job context required' USING ERRCODE = 'insufficient_privilege';  -- in-DB proof: the signed slack_events job context only
+  END IF;
   RETURN (SELECT jsonb_build_object('id', r.id, 'record_id', r.record_id, 'register_key', r.register_key)
           FROM public.slack_created_records r WHERE r.team_id = p_team_id AND r.channel_id = p_channel_id AND r.message_ts = p_message_ts);
 END $$;

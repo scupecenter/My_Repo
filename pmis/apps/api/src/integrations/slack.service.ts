@@ -10,6 +10,7 @@ import { parse, uuidSchema } from '../common/zod';
 import { checkWebhookUrl } from './outbound.service';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
+import { applyContext, jobContext } from '../logs/context';
 import { RegistersService } from '../registers/registers.service';
 import type { TaskSummaryDto } from '../workflow/task-view.service';
 import { TaskDetailService } from '../workflow/task-detail.service';
@@ -329,9 +330,17 @@ export class SlackService {
   }
 
   // ------------------------------------------------------------------ helpers
+  /** The public Slack paths and the admin post path read the workspace, the user links and the dedupe log under the signed slack_events job context (the database refuses these lookups otherwise). */
+  private inJob<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+    return this.db.client.$transaction(async (tx) => {
+      await applyContext(tx, jobContext('slack_events'));
+      return fn(tx);
+    });
+  }
+
   private async lookup(teamId: string): Promise<WorkspaceRow | null> {
     if (!teamId) return null;
-    const r = await this.db.tx.$queryRaw<{ j: WorkspaceRow | null }[]>(Prisma.sql`SELECT slack_workspace_lookup(${teamId}::text) AS j`);
+    const r = await this.inJob((tx) => tx.$queryRaw<{ j: WorkspaceRow | null }[]>(Prisma.sql`SELECT slack_workspace_lookup(${teamId}::text) AS j`));
     return r[0]?.j ?? null;
   }
 
@@ -347,7 +356,7 @@ export class SlackService {
   }
 
   private async linkedUser(teamId: string, slackUserId: string): Promise<string | null> {
-    const r = await this.db.tx.$queryRaw<{ u: string | null }[]>(Prisma.sql`SELECT slack_user_link_lookup(${teamId}::text, ${slackUserId}::text) AS u`);
+    const r = await this.inJob((tx) => tx.$queryRaw<{ u: string | null }[]>(Prisma.sql`SELECT slack_user_link_lookup(${teamId}::text, ${slackUserId}::text) AS u`));
     return r[0]?.u ?? null;
   }
 
@@ -424,8 +433,8 @@ export class SlackService {
       await this.replyEphemeral(responseUrl, 'This message has no text to file.');
       return;
     }
-    const existing = await this.db.tx.$queryRaw<{ j: { record_id: string; register_key: string } | null }[]>(Prisma.sql`
-      SELECT slack_created_record_lookup(${ws.team_id}::text, ${channelId}::text, ${ts}::text) AS j`);
+    const existing = await this.inJob((tx) => tx.$queryRaw<{ j: { record_id: string; register_key: string } | null }[]>(Prisma.sql`
+      SELECT slack_created_record_lookup(${ws.team_id}::text, ${channelId}::text, ${ts}::text) AS j`));
     if (existing[0]?.j) {
       await this.replyEphemeral(responseUrl, `This message was already filed: ${this.appUrl() ?? ''}/registers/${existing[0].j.register_key}/records/${existing[0].j.record_id}`);
       return;
