@@ -108,4 +108,13 @@ describe('FT-02 portfolios', () => {
     expect((await admin.api.call('post', `/portfolios/${id}/sites`, { site_id: ghost })).status).toBe(404);
     expect((await admin.api.call('get', '/portfolios/nope')).status).toBe(404);
   });
+
+  it('the portfolio_check_owner door refuses a session with no signed-in actor', async () => {
+    const bare = await superDb();
+    try {
+      await expect(bare.query("SELECT public.portfolio_check_owner(NULL)")).rejects.toThrow(/no signed-in actor/);
+    } finally {
+      await bare.end();
+    }
+  });
 });

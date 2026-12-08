@@ -97,6 +97,7 @@ END $$;
 CREATE OR REPLACE FUNCTION public.portfolio_check_owner(p_owner uuid) RETURNS void
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF p_owner IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.users WHERE id = p_owner AND status = 'active') THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/owner_id', 'unknown_user', 'The owner is not an active user.'))));
   END IF;
