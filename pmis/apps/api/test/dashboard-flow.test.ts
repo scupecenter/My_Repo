@@ -14,7 +14,7 @@ afterAll(async () => { await db?.query("DELETE FROM settings WHERE key = 'dashbo
 describe('DB-M Flow real database doors', () => {
   it('limits application execution to the three routine signatures and removes PUBLIC execution', async () => {
     for (const sig of ['dash_flow(date,integer,text,text,text,boolean,text,integer)', 'flow_settings_json()', 'admin_save_flow_settings(boolean,integer,boolean,text,integer)']) {
-      const r = await db.query<{ app: boolean; public_execute: boolean }>(`SELECT has_function_privilege('pmis_app',$1,'EXECUTE') AS app,
+      const r = await db.query<{ app: boolean; public_execute: boolean }>(`SELECT has_function_privilege('sham_app',$1,'EXECUTE') AS app,
         EXISTS (SELECT 1 FROM pg_proc p, LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE p.oid=$1::regprocedure AND a.grantee=0 AND a.privilege_type='EXECUTE') AS public_execute`, [sig]);
       expect(r.rows[0]).toEqual({ app: true, public_execute: false });
     }
