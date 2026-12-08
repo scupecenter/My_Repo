@@ -33,38 +33,12 @@ INSERT INTO entity_features (code, kind, feature, name_en, name_ar, store_table,
   ('register_record_labels',   'register_record', 'labels',   'Register record labels',   'تصنيفات سجل',         'user_label_links', 'registers',  60);
 
 CREATE OR REPLACE FUNCTION entity_features_json() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT coalesce(jsonb_agg(jsonb_build_object('code', s.code, 'kind', s.kind, 'feature', s.feature, 'name_en', s.name_en, 'name_ar', s.name_ar, 'module_key', s.module_key,
-    'is_active', s.is_active, 'sort_order', s.sort_order, 'version', s.version) ORDER BY s.sort_order, s.code), '[]'::jsonb)
-  FROM public.entity_features s
-$$;
-
-CREATE OR REPLACE FUNCTION admin_save_entity_feature(p_code text, p_patch jsonb, p_reason text, p_version integer) RETURNS jsonb
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE cur public.entity_features%ROWTYPE; before jsonb; after jsonb; errs jsonb := '[]'::jsonb; k text; n_en text; n_ar text; act boolean; srt int;
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
-  PERFORM public.calc_require_admin('admin.settings', true);
-  PERFORM public.calc_require_reason(p_reason);
-  SELECT * INTO cur FROM public.entity_features WHERE code = p_code FOR UPDATE;
-  IF NOT FOUND THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'Unknown entity feature.')); END IF;
-  IF p_version IS NOT NULL AND p_version <> cur.version THEN PERFORM public.wf_err('precondition_failed'); END IF;
-  IF jsonb_typeof(p_patch) <> 'object' THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/', 'invalid', 'An object.'))); END IF;
-  FOR k IN SELECT jsonb_object_keys(p_patch) LOOP
-    IF NOT (k = ANY (ARRAY['name_en', 'name_ar', 'is_active', 'sort_order'])) THEN errs := errs || public.reg_err_item('/' || k, 'unknown_field', 'name_en, name_ar, is_active or sort_order.'); END IF;
-  END LOOP;
-  n_en := coalesce(p_patch ->> 'name_en', cur.name_en);
-  n_ar := CASE WHEN p_patch ? 'name_ar' THEN nullif(btrim(p_patch ->> 'name_ar'), '') ELSE cur.name_ar END;
-  IF char_length(btrim(n_en)) NOT BETWEEN 2 AND 100 THEN errs := errs || public.reg_err_item('/name_en', 'invalid', '2 to 100 characters.'); END IF;
-  IF p_patch ? 'is_active' AND jsonb_typeof(p_patch -> 'is_active') <> 'boolean' THEN errs := errs || public.reg_err_item('/is_active', 'invalid', 'true or false.'); END IF;
-  IF p_patch ? 'sort_order' AND (jsonb_typeof(p_patch -> 'sort_order') <> 'number' OR (p_patch ->> 'sort_order') !~ '^[0-9]{1,5}$') THEN errs := errs || public.reg_err_item('/sort_order', 'invalid', 'A whole number 0 to 99999.'); END IF;
-  IF errs <> '[]'::jsonb THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs)); END IF;
-  act := coalesce((p_patch ->> 'is_active')::boolean, cur.is_active);
-  srt := coalesce((p_patch ->> 'sort_order')::int, cur.sort_order);
-  before := jsonb_build_object('code', cur.code, 'name_en', cur.name_en, 'name_ar', cur.name_ar, 'is_active', cur.is_active, 'sort_order', cur.sort_order, 'version', cur.version);
-  UPDATE public.entity_features SET name_en = btrim(n_en), name_ar = n_ar, is_active = act, sort_order = srt, version = version + 1, updated_at = now(), updated_by = public.app_actor() WHERE code = p_code;
-  SELECT jsonb_build_object('code', s.code, 'name_en', s.name_en, 'name_ar', s.name_ar, 'is_active', s.is_active, 'sort_order', s.sort_order, 'version', s.version) INTO after FROM public.entity_features s WHERE s.code = p_code;
-  PERFORM public.log_audit_write('entity_feature_update', 'entity_feature', p_code, before, after, btrim(p_reason));
-  RETURN after || jsonb_build_object('kind', cur.kind, 'feature', cur.feature, 'module_key', cur.module_key);
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: a signed-in person or a signed job
+  RETURN (SELECT coalesce(jsonb_agg(jsonb_build_object('code', s.code, 'kind', s.kind, 'feature', s.feature, 'name_en', s.name_en, 'name_ar', s.name_ar, 'module_key', s.module_key,
+    'is_active', s.is_active, 'sort_order', s.sort_order, 'version', s.version) ORDER BY s.sort_order, s.code), '[]'::jsonb)
+  FROM public.entity_features s);
 END $$;
 
 DO $$
