@@ -237,7 +237,7 @@ export class StaffRegistryService {
   private async disableLinked(auth: AuthContext, envelope: Json, why: string): Promise<number> {
     const linked = envelope.linked_user as { id: string; status: string; deleted_at: string | null } | null;
     if (!linked || linked.deleted_at || (linked.status !== 'active' && linked.status !== 'pending_assignment')) return 0;
-    await this.db.tx.$executeRaw`SELECT idm_set_user_status(${linked.id}::uuid, 'disabled'::"UserStatus", ${why}::text)`;
+    await this.db.tx.$executeRaw`SELECT staff_registry_disable_user(${linked.id}::uuid, ${why}::text)`;
     await this.db.tx.$executeRaw`SET CONSTRAINTS ALL IMMEDIATE`;
     const ended = await this.sessions.revokeAll(linked.id, auth.user.id, 'staff_deactivated');
     await this.syslog.write('info', 'session_revoked_by_admin', { target_user: linked.id, sessions: ended, reason: 'staff_deactivated' }, auth.user.id);
