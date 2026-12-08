@@ -273,6 +273,9 @@ BEGIN
   RETURN jsonb_build_object('id', sid, 'version', ver, 'summary', summ);
 END $$;
 
+-- grant-gate: signed-in actor plus lead/System-Admin scope. The first statement is what_if_scope(true), which raises
+-- on app_actor() IS NULL and returns the caller's overrides.reassign/administer regions; the region check below refuses
+-- scenarios outside them. pmis_app may call this door, but only as a signed-in lead or System Admin.
 CREATE OR REPLACE FUNCTION public.what_if_scenario_hide(p_id uuid) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE wr int[]; s public.what_if_scenarios%ROWTYPE;
