@@ -69,10 +69,11 @@ BEGIN
     RAISE EXCEPTION 'no fresh sign-in attempt for this email' USING ERRCODE = 'insufficient_privilege';
   END IF;
   -- 1) the bound identity: (issuer, subject)
-  SELECT * INTO u FROM public.users WHERE m365_object_id = sb AND deleted_at IS NULL AND (oidc_issuer = iss OR oidc_issuer IS NULL);
+  -- the issuer must match: an account whose subject column came from the Microsoft sync (issuer NULL) is never matched by another provider's sub; it goes to step 2
+  SELECT * INTO u FROM public.users WHERE m365_object_id = sb AND deleted_at IS NULL AND oidc_issuer = iss;
   IF FOUND THEN
     IF coalesce(public.app_user_is_system_admin(u.id), false) THEN RAISE EXCEPTION 'a System Admin account does not sign in through an identity provider' USING ERRCODE = 'insufficient_privilege'; END IF;
-    UPDATE public.users SET oidc_issuer = coalesce(oidc_issuer, iss), last_login_at = now(), updated_at = now() WHERE id = u.id;
+    UPDATE public.users SET last_login_at = now(), updated_at = now() WHERE id = u.id;
     RETURN QUERY SELECT u.id, false; RETURN;
   END IF;
   -- 2) an existing account: link by the email claim only with the admin's consent, and only while it is not bound to another identity
