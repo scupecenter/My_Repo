@@ -11,10 +11,10 @@ import { renderApp, signIn } from '@/test/utils';
 import { ReconciliationPage } from './Reconciliation';
 
 /**
- * Contract 0.15.73 (owner request 2026-11-25, Q350): the option "Create the sites that are not in Telecom Site Delivery Workspace from the Master" of the Master import apply
+ * Contract 0.15.73 (owner request 2026-11-25, Q350): the option "Create the sites that are not in Sham PMIS from the Master" of the Master import apply
  * Contract 0.15.73 (owner request 2026-11-25, Q350): the option "Create the sites that are not in Sham PMIS from the Master" of the Master import apply
  * dialog. Offered by the server (`create_sites_offer`), disabled with its reason otherwise; it sends `create_sites`; the outcome lists the created and skipped
- * sites; the background apply shows the creation phase with its progress; the "Not in Telecom Site Delivery Workspace" rows name the option.
+ * sites; the background apply shows the creation phase with its progress; the "Not in Sham PMIS" rows name the option.
  * sites; the background apply shows the creation phase with its progress; the "Not in Sham PMIS" rows name the option.
  */
 const stepUpDone = () => api.post('/__mock/step-up');
@@ -47,11 +47,11 @@ describe('the Master import apply dialog: create the missing sites (0.15.73)', (
     await u.click(await screen.findByTestId('mi-run-run-0001'));
     await u.click(await screen.findByTestId('mi-apply'));
     const box = await screen.findByTestId('mi-create-sites');
-    expect(screen.getByTestId('mi-create-sites-option')).toHaveTextContent('Create the sites that are not in Telecom Site Delivery Workspace from the Master');
+    expect(screen.getByTestId('mi-create-sites-option')).toHaveTextContent('Create the sites that are not in Sham PMIS from the Master');
     expect(screen.getByTestId('mi-create-sites-option')).toHaveTextContent('Create the sites that are not in Sham PMIS from the Master');
     expect(box).toBeEnabled();
     expect(box).not.toBeChecked();
-    expect(screen.getByTestId('mi-create-sites-note')).toHaveTextContent('1 Site ID of this file is not in Telecom Site Delivery Workspace');
+    expect(screen.getByTestId('mi-create-sites-note')).toHaveTextContent('1 Site ID of this file is not in Sham PMIS');
     expect(screen.getByTestId('mi-create-sites-note')).toHaveTextContent('1 Site ID of this file is not in Sham PMIS');
     expect(screen.queryByTestId('mi-create-sites-who')).not.toBeInTheDocument();
     await u.click(box);
@@ -99,7 +99,7 @@ describe('the Master import apply dialog: create the missing sites (0.15.73)', (
     await u.click(await screen.findByTestId('mi-run-run-0001'));
     await u.click(await screen.findByTestId('mi-apply'));
     expect(await screen.findByTestId('mi-create-sites')).toBeDisabled();
-    expect(screen.getByTestId('mi-create-sites-note')).toHaveTextContent('Every Site ID of this file is already in Telecom Site Delivery Workspace.');
+    expect(screen.getByTestId('mi-create-sites-note')).toHaveTextContent('Every Site ID of this file is already in Sham PMIS.');
     expect(screen.getByTestId('mi-create-sites-note')).toHaveTextContent('Every Site ID of this file is already in Sham PMIS.');
   });
 
@@ -114,7 +114,7 @@ describe('the Master import apply dialog: create the missing sites (0.15.73)', (
     expect(screen.getByTestId('mi-create-sites-who')).toHaveTextContent('You hold both L1 and L2 of Site creation in: Tripoli');
   });
 
-  it('shows the creation phase of a background apply with its progress, and the "Not in Telecom Site Delivery Workspace" rows name the option', async () => {
+  it('shows the creation phase of a background apply with its progress, and the "Not in Sham PMIS" rows name the option', async () => {
   it('shows the creation phase of a background apply with its progress, and the "Not in Sham PMIS" rows name the option', async () => {
     await signIn('pm'); await stepUpDone();
     await withRun({ status: 'applying', applying: { job_id: 'j1', state: 'running', sites_total: 480, started_at: '2026-11-25T08:00:00Z', updated_at: '2026-11-25T08:00:10Z',
@@ -126,7 +126,7 @@ describe('the Master import apply dialog: create the missing sites (0.15.73)', (
     expect(screen.getByTestId('mi-applying-bar')).toHaveAttribute('aria-valuenow', '25');
     const row = await screen.findByTestId('mi-diff-diff-3');
     expect(row).toHaveAttribute('data-reason', 'site_not_in_pmis');
-    expect(within(row).getByTestId('mi-diff-create-hint')).toHaveTextContent('Create the sites that are not in Telecom Site Delivery Workspace from the Master');
+    expect(within(row).getByTestId('mi-diff-create-hint')).toHaveTextContent('Create the sites that are not in Sham PMIS from the Master');
     expect(within(row).getByTestId('mi-diff-create-hint')).toHaveTextContent('Create the sites that are not in Sham PMIS from the Master');
   });
 

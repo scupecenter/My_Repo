@@ -253,7 +253,7 @@ describe('enrolment is forced at the next sign-in', () => {
     const start = await api.pendingCall('/auth/local/2fa/enrol/start', { enrol_code: enrolCode });
     expect(start.status).toBe(200);
     expect(start.headers['cache-control']).toMatch(/no-store/);
-    expect(start.body.issuer).toBe('Telecom Site Delivery Workspace');
+    expect(start.body.issuer).toBe('Sham PMIS');
     expect(start.body.secret).toMatch(/^[A-Z2-7]{32}$/);
     expect(start.body.otpauth_uri).toBe(
       `otpauth://totp/Telecom%20Site%20Delivery%20Workspace:${encodeURIComponent(u.email)}?secret=${start.body.secret}&issuer=Telecom%20Site%20Delivery%20Workspace&algorithm=SHA1&digits=6&period=30`,

@@ -30,7 +30,7 @@ export interface WorkbookInput {
  */
 export async function activityWorkbook(d: WorkbookInput): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'Telecom Site Delivery Workspace';
+  wb.creator = 'Sham PMIS';
   wb.creator = 'Sham PMIS';
   wb.created = d.generatedAt;
   const name = (id: string | null): string => (id ? d.people.get(id)?.display_name ?? id : '');
@@ -41,7 +41,7 @@ export async function activityWorkbook(d: WorkbookInput): Promise<Buffer> {
     const ws = wb.addWorksheet(title, {
       views: [{ state: 'frozen', ySplit: 1 }],
       pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9 },
-      headerFooter: { oddFooter: `Telecom Site Delivery Workspace · ${title} · ${d.month} · &P / &N` },
+      headerFooter: { oddFooter: `Sham PMIS · ${title} · ${d.month} · &P / &N` },
       headerFooter: { oddFooter: `Sham PMIS · ${title} · ${d.month} · &P / &N` },
     });
     ws.columns = widths.map((w) => ({ width: w }));
@@ -82,7 +82,7 @@ export async function activityWorkbook(d: WorkbookInput): Promise<Buffer> {
     [28, 14, 12, 28, 24, 30, 18, 38, 18, 14, 48],
     d.exceptions.map((x) => [x.at, x.kind, emp(x.actor_id), name(x.actor_id), name(x.on_behalf_of), x.action, x.entity_type, x.entity_id ?? '', x.module_key ?? '', region(x.region_id), x.reason ?? '']));
   sheet('About', ['Item', 'Value'], [30, 90], [
-    ['Report', 'Telecom Site Delivery Workspace monthly activity report'],
+    ['Report', 'Sham PMIS monthly activity report'],
     ['Report', 'Sham PMIS monthly activity report'],
     ['Month', d.month],
     ['Period (UTC)', `${d.from} to ${d.to}`],

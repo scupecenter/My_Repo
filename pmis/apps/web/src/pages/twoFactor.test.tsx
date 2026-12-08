@@ -210,7 +210,7 @@ describe('forced enrolment', () => {
     expect(wrong.code).toBe('invalid_enrol_code');
     expect(cred('engineer')!.tf!.pending).toBeNull();
     const started = await api.post<{ secret: string; otpauth_uri: string; issuer: string }>('/auth/local/2fa/enrol/start', { body: { enrol_code: ENROL } });
-    expect(started.issuer).toBe('Telecom Site Delivery Workspace');
+    expect(started.issuer).toBe('Sham PMIS');
     expect(started.otpauth_uri).toMatch(/^otpauth:\/\/totp\/Telecom%20Site%20Delivery%20Workspace:/);
     // the code is checked again at the confirm step, and used up there
     const noCode = await fail(api.post('/auth/local/2fa/enrol/confirm', { body: { code: await codeAt(started.secret) } }));
