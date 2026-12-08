@@ -70,11 +70,13 @@ END $$;
 
 -- 3. Settings read and write (name, Arabic name, active flag, order only).
 CREATE OR REPLACE FUNCTION file_sources_json() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT coalesce(jsonb_agg(jsonb_build_object('source', s.source, 'name_en', s.name_en, 'name_ar', s.name_ar, 'owner_kind', s.owner_kind, 'module_key', s.module_key,
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule
+  RETURN (SELECT coalesce(jsonb_agg(jsonb_build_object('source', s.source, 'name_en', s.name_en, 'name_ar', s.name_ar, 'owner_kind', s.owner_kind, 'module_key', s.module_key,
     'is_active', s.is_active, 'sort_order', s.sort_order, 'version', s.version) ORDER BY s.sort_order, s.source), '[]'::jsonb)
-  FROM public.file_sources s
-$$;
+  FROM public.file_sources s);
+END $$;
 
 CREATE OR REPLACE FUNCTION admin_save_file_source(p_source text, p_patch jsonb, p_reason text, p_version integer) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
