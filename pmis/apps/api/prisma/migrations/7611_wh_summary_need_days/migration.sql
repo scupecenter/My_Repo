@@ -14,6 +14,7 @@ CREATE OR REPLACE FUNCTION wh_summary_need_days_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE s record; d int := 90;
 BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT value, updated_at, updated_by INTO s FROM public.settings WHERE key = 'warehouse.summary_need_days';
   IF s.value IS NOT NULL AND jsonb_typeof(s.value) = 'number' AND (s.value #>> '{}') ~ '^[0-9]+$' AND (s.value #>> '{}')::int BETWEEN 1 AND 365 THEN d := (s.value #>> '{}')::int; END IF;
   RETURN jsonb_build_object('need_days', d,
