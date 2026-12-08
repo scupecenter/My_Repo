@@ -709,7 +709,7 @@ export class FilterCatalogService {
     const ru = await this.db.tx.$queryRaw<{ j: { code: string; name_en: string; name_ar: string | null; type: string }[] | null }[]>(Prisma.sql`SELECT rollup_columns_for(${key}::text) AS j`);
     const rollups = ru[0]?.j ?? [];
     if (rollups.length) {
-      await this.db.tx.$queryRaw`SELECT rollup_refresh(NULL, 5000)`;
+      await this.db.tx.$queryRaw`SELECT rollup_drain(5000)`;
       for (const c of rollups) {
         const val = Prisma.sql`(rollup_value_of(${c.code}::text, r.entity_id) #>> '{}')`;
         const num = c.type === 'number';

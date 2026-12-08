@@ -452,7 +452,7 @@ export class RegistersService {
       const m = /^(-?)rollup:([a-z][a-z0-9_]{1,40})$/.exec(sortParam);
       const col = m ? (await this.rollupColumns(key)).find((c) => c.code === m[2]) : undefined;
       if (!m || !col) throw problems.validation([{ path: '/sort', code: 'invalid', message: 'sort is rollup:<code> of a roll-up of this register that you may read, with a leading - for descending.' }]);
-      await this.db.tx.$queryRaw`SELECT rollup_refresh(NULL, 5000)`; // drain the queue first: the order is never behind a known change
+      await this.db.tx.$queryRaw`SELECT rollup_drain(5000)`; // drain the queue first: the order is never behind a known change
       const val = Prisma.sql`(rollup_value_of(${col.code}::text, r.entity_id) #>> '{}')`;
       rollSort = { expr: col.type === 'number' ? Prisma.sql`(${val})::numeric` : val, dir: m[1] ? Prisma.sql`DESC` : Prisma.sql`ASC` };
     }

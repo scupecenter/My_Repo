@@ -44,6 +44,16 @@ describe("door gate: rollup refresh worker split (1192)", () => {
     ).not.toBe("42501");
   });
 
+  it("rollup_drain is a signed-in person only, never a job", async () => {
+    const sql = "SELECT rollup_drain(10)";
+    expect(await codeOf(null, {}, sql)).toBe("42501");
+    expect(await codeOf(null, { via: "job" }, sql)).toBe("42501");
+    expect(
+      await codeOf(null, { via: "job", jobName: "notification_policy" }, sql),
+    ).toBe("42501");
+    expect(await codeOf(adminId, {}, sql)).not.toBe("42501");
+  });
+
   it("rollup_refresh_worker is not callable by the app role", async () => {
     const sql = "SELECT rollup_refresh_worker(NULL::uuid[], 1)";
     expect(await codeOf(null, {}, sql)).toBe("42501");
