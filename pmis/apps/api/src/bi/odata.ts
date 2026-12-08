@@ -123,7 +123,7 @@ export function applyQuery(rows: Row[], q: ODataQuery): { rows: Row[]; total: nu
   return { rows: keys ? page.map((x) => Object.fromEntries(keys.map((k) => [k, x[k] ?? null]))) : page, total, more };
 }
 
-const NS = 'Gsdn.Bi';
+const NS = 'Sham.Bi';
 const xml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const edm = (k: BiColumn['kind']) => (k === 'number' ? 'Edm.Double' : k === 'date' ? 'Edm.Date' : 'Edm.String');
 

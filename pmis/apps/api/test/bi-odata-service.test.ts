@@ -63,7 +63,7 @@ describe('BI OData service document and metadata', () => {
   it('writes $metadata with sanitised type, set and property names and the row_id key', async () => {
     const { s } = svc(1000);
     const m = await s.metadata(auth);
-    expect(m).toContain('<EntitySet Name="my_sites" EntityType="Gsdn.Bi.my_sites"/>');
+    expect(m).toContain('<EntitySet Name="my_sites" EntityType="Sham.Bi.my_sites"/>');
     expect(m).toContain('<EntityType Name="my_sites">');
     expect(m).toContain('<Property Name="site_code" Type="Edm.String"/>');
     expect(m).toContain('<Property Name="amount" Type="Edm.Double"/>');
