@@ -38,6 +38,14 @@ describe('client error report door (9126)', () => {
     } finally {
       await db.query('ROLLBACK');
     }
+    // 9113: the settings reader refuses a call with no actor too
+    await db.query('BEGIN');
+    try {
+      await beginAs(db, null);
+      await expect(db.query(`SELECT client_error_settings_json()`)).rejects.toMatchObject({ code: '42501' });
+    } finally {
+      await db.query('ROLLBACK');
+    }
   });
 });
 

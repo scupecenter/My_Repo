@@ -59,6 +59,8 @@ CREATE OR REPLACE FUNCTION client_error_settings_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v jsonb;
 BEGIN
+  IF public.app_actor() IS NULL THEN
+    RAISE EXCEPTION 'unauthenticated' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT value INTO v FROM public.settings WHERE key = 'observability.client_errors';
   RETURN jsonb_build_object(
     'enabled', coalesce((v ->> 'enabled')::boolean, true),
