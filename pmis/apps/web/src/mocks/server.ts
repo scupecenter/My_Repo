@@ -19,6 +19,7 @@ import { scenarioHandlers } from './handlers.scenario';
 import { registerHandlers } from './handlers.registers';
 import { registerColumnHandlers } from './handlers.registerColumns';
 import { customRegisterHandlers } from './handlers.customRegisters';
+import { intakeHandlers } from './handlers.intake';
 import { registerStateHandlers } from './handlers.registerState';
 import { registerRulesHandlers } from './handlers.registerRules';
 import { listHandlers } from './handlers.lists';
@@ -46,5 +47,4 @@ import { dailyPlanHandlers } from './handlers.dailyPlan';
 import { timeTrackingHandlers } from './handlers.timeTracking';
 import { libraryHandlers } from './handlers.library';
 import { wikiHandlers } from './handlers.wiki';
-export const server = setupServer(...advancedOpsHandlers, ...siteMasterWideHandlers, ...dailyPlanHandlers, ...timeTrackingHandlers, ...libraryHandlers, ...wikiHandlers, ...invitationHandlers, ...dataResetHandlers, ...structureHandlers, ...registerLinksHandlers, ...companiesHandlers, ...masterImportHandlers, ...workflowLocksHandlers, ...workflowEditorHandlers, ...siteColumnHandlers, ...presenceHandlers, ...viewsHandlers, ...labelsHandlers, ...recordTemplateHandlers, ...boardHandlers, ...logsWebHandlers, ...p9Handlers, ...logsHandlers, ...xHandlers, ...p4cHandlers, ...listHandlers, ...customRegisterHandlers, ...registerColumnHandlers, ...registerStateHandlers, ...registerHandlers, ...warehouseHandlers, ...fleetHandlers, ...authHandlers, ...passwordResetHandlers, ...profileHandlers, ...qcHandlers, ...documentHandlers, ...docsGridHandlers, ...searchHandlers, ...settingsHandlers, ...handlers, ...scenarioHandlers, ...siteCreationHandlers, ...siteHandlers, ...adminHandlers, ...orgHandlers, ...dashboardHandlers, ...siteMasterHandlers, ...registerRulesHandlers);
-
+export const server = setupServer(...advancedOpsHandlers, ...siteMasterWideHandlers, ...dailyPlanHandlers, ...timeTrackingHandlers, ...intakeHandlers, ...libraryHandlers, ...wikiHandlers, ...invitationHandlers, ...dataResetHandlers, ...structureHandlers, ...registerLinksHandlers, ...companiesHandlers, ...masterImportHandlers, ...workflowLocksHandlers, ...workflowEditorHandlers, ...siteColumnHandlers, ...presenceHandlers, ...viewsHandlers, ...labelsHandlers, ...recordTemplateHandlers, ...boardHandlers, ...logsWebHandlers, ...p9Handlers, ...logsHandlers, ...xHandlers, ...p4cHandlers, ...listHandlers, ...customRegisterHandlers, ...registerColumnHandlers, ...registerStateHandlers, ...registerHandlers, ...warehouseHandlers, ...fleetHandlers, ...authHandlers, ...passwordResetHandlers, ...profileHandlers, ...qcHandlers, ...documentHandlers, ...docsGridHandlers, ...searchHandlers, ...settingsHandlers, ...handlers, ...scenarioHandlers, ...siteCreationHandlers, ...siteHandlers, ...adminHandlers, ...orgHandlers, ...dashboardHandlers, ...siteMasterHandlers, ...registerRulesHandlers);

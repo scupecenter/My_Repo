@@ -75,7 +75,7 @@ export class PasswordResetService {
             SELECT user_id::text AS user_id, email FROM auth_pwreset_request(${identifier}::text, ${sha256Hex(token)}::text, ${ip && isIP(ip) ? ip : null}::inet)`);
           const row = rows[0];
           if (!row) return false;
-          await this.db.tx.$executeRaw`SAVEPOINT pmis_reset_mail`;
+          await this.db.tx.$executeRaw`SAVEPOINT sham_reset_mail`;
           try {
             await this.mail.sendToUser(row.user_id, {
               kind: 'identity.password_reset',
@@ -84,10 +84,10 @@ export class PasswordResetService {
                 + 'If you did not ask for this, ignore this message: your password has not changed. The link does not sign you in.',
               sensitive: true,
             });
-            await this.db.tx.$executeRaw`RELEASE SAVEPOINT pmis_reset_mail`;
+            await this.db.tx.$executeRaw`RELEASE SAVEPOINT sham_reset_mail`;
             return true;
           } catch {
-            await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT pmis_reset_mail`;
+            await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT sham_reset_mail`;
             return false;
           }
         });
@@ -131,7 +131,7 @@ export class PasswordResetService {
         const r = await this.db.tx.$queryRaw<{ id: string | null }[]>(Prisma.sql`SELECT auth_pwreset_complete(${hash}::text, ${newHash}::text, ${ipValue}::inet)::text AS id`);
         const id = r[0]?.id ?? null;
         if (!id) return false;
-        await this.db.tx.$executeRaw`SAVEPOINT pmis_reset_mail`;
+        await this.db.tx.$executeRaw`SAVEPOINT sham_reset_mail`;
         try {
           await this.mail.sendToUser(id, {
             kind: 'identity.password_reset_done',
@@ -139,9 +139,9 @@ export class PasswordResetService {
             text: 'The password of your GSDN Workspace account was just changed with a reset link, and every open session ended.\n\n'
               + 'If this was you, no action is needed. If it was not, tell a System Admin at once.',
           });
-          await this.db.tx.$executeRaw`RELEASE SAVEPOINT pmis_reset_mail`;
+          await this.db.tx.$executeRaw`RELEASE SAVEPOINT sham_reset_mail`;
         } catch {
-          await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT pmis_reset_mail`;
+          await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT sham_reset_mail`;
         }
         await this.syslog.write('info', 'password_reset_done', { ip }, id, requestId);
         return true;
