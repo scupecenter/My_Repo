@@ -16,6 +16,7 @@ let admin: Actor;
 let editor: Actor;
 let other: Actor;
 let nobody: Actor;
+let libEdit: Actor;
 let taskId: string;
 
 beforeAll(async () => {
@@ -24,6 +25,7 @@ beforeAll(async () => {
   admin = await plainAdmin(app, db);
   editor = await actor(app, db, { level: 'entry', grants: G('library', 'view'), regions: [5], modules: null });
   other = await actor(app, db, { level: 'entry', grants: G('library', 'view'), regions: [5], modules: null });
+  libEdit = await actor(app, db, { level: 'entry', grants: G('library', 'view', 'edit'), regions: [5], modules: null });
   nobody = await actor(app, db, { level: 'view', grants: G('approvals', 'view'), regions: [5], modules: null });
   const site = await makeSite(db, 5);
   taskId = await makeTask(db, site, 'A1', 'open');
@@ -187,6 +189,32 @@ describe('collab docs (4258)', () => {
     expect(pol.rows[0].q).toContain('app_has_permission');
     expect(pol.rows[0].q).toContain('created_by');
     expect(d.id).toBeTruthy();
+  });
+
+  it('lets only the creator, a System Admin or a Library editor change an existing doc (9338)', async () => {
+    const d = await create();
+    const body = (title: string) => DOC({ title });
+    expect((await other.api.call('put', `${PATH}/${d.id}`, body('Hijacked'), { 'If-Match': `"${d.version}"` })).status).toBe(403);
+    const row = await db.query('SELECT title, version FROM public.doc_pages WHERE id = $1', [d.id]);
+    expect(row.rows[0].title).toBe(d.title);
+    const byEditor = await libEdit.api.call('put', `${PATH}/${d.id}`, body('Edited by a Library editor'), { 'If-Match': `"${d.version}"` });
+    expect(byEditor.status).toBe(200);
+    const byAdmin = await admin.api.call('put', `${PATH}/${d.id}`, body('Edited by an admin'), { 'If-Match': `"${byEditor.body.version}"` });
+    expect(byAdmin.status).toBe(200);
+  });
+
+  it('scopes the comment and editor rows to readable doc pages, and the presence list to a reader (9338)', async () => {
+    for (const t of ['doc_comments', 'doc_editors']) {
+      const pol = await db.query(`SELECT pg_get_expr(polqual, polrelid) AS q FROM pg_policy WHERE polrelid = 'public.${t}'::regclass AND polname = 'rls_select'`);
+      expect(pol.rows[0].q).toContain('doc_pages');
+    }
+    const fn = await db.query(`SELECT pg_get_functiondef('public.doc_presence_list(uuid)'::regprocedure) AS d`);
+    expect(fn.rows[0].d).toContain('app_has_permission');
+    expect(fn.rows[0].d).toContain('created_by');
+    const d = await create();
+    expect((await editor.api.call('post', `${PATH}/${d.id}/presence`, {})).status).toBe(200);
+    expect((await other.api.call('get', `${PATH}/${d.id}`)).body.editors.some((e: { id: string }) => e.id === editor.user.id)).toBe(true);
+    expect((await nobody.api.call('get', `${PATH}/${d.id}`)).status).toBe(403);
   });
 
   it('shows presence while editing', async () => {
