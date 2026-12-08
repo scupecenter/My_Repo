@@ -21,7 +21,7 @@ Setting `warehouse.lots` = `{"enabled": false}`, Settings > Registers > Warehous
 - `wh_stock_levels` and all item totals are unchanged (reuse, no duplicate stock logic). Per-lot figures are derived from `wh_movement_lots` joined to `wh_movements` (posted = on hand, pending DN = reserved).
 
 ## Grants
-New functions: `wh_lots_enabled` (internal, no app grant), `wh_lots_state` and `admin_set_wh_lots` (settings door, EXECUTE to the app role). `wh_create_movement` and `expiry_radar_notify` are replaced with the previous text plus the lot branches; their grants are unchanged. No new permission.
+New functions: `wh_lots_enabled` (internal, no app grant), `wh_lots_state` and `admin_set_wh_lots` (settings door, EXECUTE to the app role). `wh_create_movement` and `expiry_radar_notify` are replaced with the previous text plus the lot branches; their grants are unchanged. No new permission. The data reset role `pmis_reset_owner` is the only grantee on `wh_movement_lots`, with SELECT and DELETE (the privileges of every delete table in the reset plan); the reset is audited by the reset's own request and log rows.
 
 ## Not in this change
 - Returns (RN), adjustments and quarantine exits do not carry lots.

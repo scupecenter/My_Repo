@@ -53,7 +53,7 @@ export function useReverseMovement() {
 }
 /** 10c field note: a quick goods receipt (RN) or issue (DN) from the Warehouse movements tab, through the existing POST /warehouse/movements; it waits for the normal approval. */
 export type FieldNoteBody = { record_type: 'te_dn' | 'te_rn'; site_id: string; reason: string; remark: string; lines: { item_id: string; qty: number }[] };
-export function useCreateMovement() {
+export function useCreateFieldNote() {
   const qc = useQueryClient();
   return useMutation<StockMovement, ApiError, FieldNoteBody>({
     mutationFn: (body) => api.post<StockMovement>('/warehouse/movements', { body }),
@@ -121,5 +121,20 @@ export function useSavePacSettings() {
   return useMutation<unknown, ApiError, { qty_source: 'as_built' | 'net'; version: number; reason: string }>({
     mutationFn: ({ qty_source, version, reason }) => api.put('/warehouse/pac-settings', { body: { qty_source, reason }, ...(version > 0 ? { version } : {}) }),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['wh-pac-settings'] }); },
+  });
+}
+
+/** A new Warehouse document by hand (POST /warehouse/movements): the server checks the type, the site, the quantities and who may create; it waits for the normal approval. */
+export type MovementType = 'te_dn' | 'cw_dn' | 'te_rn' | 'cw_rn' | 'pl' | 'open' | 'adj';
+export type NewMovementBody = {
+  record_type: MovementType; site_id?: string; doc_no?: string; doc_date?: string; condition?: 'Good' | 'Faulty' | 'Damaged';
+  reason?: string; remark?: string; procurement_order_id?: string;
+  lines: { item_id: string; qty: number; qty_approved?: number; condition?: 'Good' | 'Faulty' | 'Damaged'; serials?: string[] }[];
+};
+export function useCreateMovement() {
+  const qc = useQueryClient();
+  return useMutation<StockMovement, ApiError, NewMovementBody>({
+    mutationFn: (body) => api.post<StockMovement>('/warehouse/movements', { body }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['wh-stock'] }); void qc.invalidateQueries({ queryKey: ['wh-movements'] }); },
   });
 }

@@ -393,13 +393,15 @@ END $$;
 -- and wh_movement_lines (Settings reset refuses a table without a decision). The reset role reads every table.
 -- ---------------------------------------------------------------------------------------------------------------------
 DO $$
-DECLARE def text; anchor text := '(''wh_movement_lines'', ''delete'', ''warehouse'', ''ARRAY[''warehouse'']''),'; hits int;
+DECLARE def text; row text; hits int;
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
   IF position('''wh_movement_lots''' IN def) = 0 THEN
-    hits := (length(def) - length(replace(def, anchor, ''))) / length(anchor);
+    -- the row text drifts through the deparse of every in-place patch (casts, spacing); match the row by its table name and verify it is unique.
+    SELECT count(*) INTO hits FROM regexp_matches(def, '\(''wh_movement_lines''[^)]*\)', 'g');
     IF hits <> 1 THEN RAISE EXCEPTION 'data_reset_plan: expected one wh_movement_lines row to patch, found %', hits; END IF;
-    def := replace(def, anchor, anchor || ' (''wh_movement_lots'', ''delete'', ''warehouse'', ''ARRAY[''warehouse'']''),');
+    SELECT (regexp_matches(def, '\(''wh_movement_lines''[^)]*\)'))[1] INTO row;
+    def := replace(def, row, row || $q$, ('wh_movement_lots', 'delete', 'warehouse', 'ARRAY[''warehouse'']')$q$);
     EXECUTE def;
   END IF;
 END $$;
@@ -408,3 +410,21 @@ END $$;
 -- reads it (SELECT) and empties it (DELETE), the same two privileges the reset framework gives every delete table. No UPDATE (that is for keep tables), no other role.
 -- The reset itself is audited (data_reset_requests and the System Log rows of the reset, with the reason and the step-up).
 GRANT SELECT, DELETE ON public.wh_movement_lots TO pmis_reset_owner;
+
+-- The delete order of data_reset_core lists every table once, children before parents. wh_movement_lots points at wh_movement_lines
+-- (line_id, ON DELETE CASCADE), so it goes before wh_movement_lines, like wh_gate_log before it (0851). Patched in place on the stored
+-- function text, idempotent; data_reset_core has two overloads and only the one with the table list carries the anchor.
+DO $$
+DECLARE r record; def text; marker text := '''wh_movement_lines'', ''wh_movements'','; found boolean := false;
+BEGIN
+  FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
+    def := pg_get_functiondef(r.oid);
+    IF position('''wh_movement_lots''' IN def) > 0 THEN
+      found := true;
+    ELSIF position(marker IN def) > 0 THEN
+      EXECUTE replace(def, marker, '''wh_movement_lots'', ' || marker);
+      found := true;
+    END IF;
+  END LOOP;
+  IF NOT found THEN RAISE EXCEPTION 'data_reset_core: the wh_movement_lines delete-order anchor was not found'; END IF;
+END $$;
