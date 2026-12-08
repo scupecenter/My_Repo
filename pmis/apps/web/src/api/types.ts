@@ -132,6 +132,10 @@ export type UiAsset = S['UiAsset'];
 export type UiPublicIdentity = S['UiPublicIdentity'];
 export type DashboardFinanceReaders = S['DashboardFinanceReaders'];
 export type UiBrand = S['UiBrand'];
+export type FieldForms = S['FieldForms'];
+export type FieldFormKind = S['FieldFormKind'];
+export type FieldFormField = S['FieldFormField'];
+export type FieldFormSubmission = S['FieldFormSubmission'];
 export type CapacityPlanSettings = S['CapacityPlanSettings'];
 export type CapacityPlan = S['CapacityPlan'];
 export type CapacityCell = S['CapacityCell'];
@@ -237,6 +241,15 @@ export type MessageRead = S['MessageRead'];
 export type MessageSearchHit = S['MessageSearchHit'];
 export type MessagingFeatures = S['MessagingFeatures'];
 export type MessagingFeaturesState = S['MessagingFeaturesState'];
+export type ChannelFeatures = S['ChannelFeatures'];
+export type ChannelFeaturesState = S['ChannelFeaturesState'];
+export type Meeting = S['Meeting'];
+export type MeetingSummary = S['MeetingSummary'];
+export type MeetingParticipant = S['MeetingParticipant'];
+export type MeetingDecision = S['MeetingDecision'];
+export type MeetingFeatures = S['MeetingFeatures'];
+export type MeetingFeaturesState = S['MeetingFeaturesState'];
+export type PresenceEntry = S['PresenceEntry'];
 export type AnnouncementAudience = S['AnnouncementAudience'];
 export type AnnouncementInput = S['AnnouncementInput'];
 export type AnnouncementSummary = S['AnnouncementSummary'];
@@ -291,7 +304,7 @@ export type ImportBatchOutcome = S['ImportBatchOutcome'];
 /** A batch answered by a send or a decision carries what the call did. */
 export type ImportBatchResult = ImportBatch & { outcome?: ImportBatchOutcome };
 export type UploadWarning = S['UploadWarning'];
-/** The answer of an upload: a TPL-MASTER file answers the first batch plus every batch of the file (`parts`) and what GSDN Workspace ignored or skipped (`warnings`). */
+/** The answer of an upload: a TPL-MASTER file answers the first batch plus every batch of the file (`parts`) and what Sham PMIS ignored or skipped (`warnings`). */
 export type UploadedBatch = ImportBatch & { parts?: ImportBatch[]; warnings?: UploadWarning[] };
 /** The path of the review screen of a batch: a stream batch has no register. */
 /** The page of a batch. 0.15.3: an upload still being checked that has no register (a TPL-MASTER file) opens under Templates. */

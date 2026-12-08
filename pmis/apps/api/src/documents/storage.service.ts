@@ -125,7 +125,7 @@ export function storageFor(cfg: AppConfig['storage']): ObjectStorage {
 }
 
 /** Random object key under a prefix: `docs/2026/11/<uuid>`. Never derived from a file name. */
-export function newObjectKey(prefix: 'docs' | 'forms' | 'exports' | 'imports', now: Date = new Date()): string {
+export function newObjectKey(prefix: 'docs' | 'forms' | 'exports' | 'imports' | 'chat', now: Date = new Date()): string {
   return `${prefix}/${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, '0')}/${randomUUID()}`;
 }
 
@@ -307,7 +307,7 @@ export class ProtectedStorage implements ObjectStorage {
   }
 
   /**
-   * Content GSDN Workspace generated itself, with no user file inside (CSV log exports, owner answer Q195): encrypted like every object but not sent to the
+   * Content Sham PMIS generated itself, with no user file inside (CSV log exports, owner answer Q195): encrypted like every object but not sent to the
    * virus scanner, so a clamd outage does not stop the export. The caller sanitizes the content (CSV cells that could run as a formula are quoted).
    * A zip of uploaded files never comes here: it is built only from files that passed the scan.
    */

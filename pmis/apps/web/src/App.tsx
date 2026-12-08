@@ -32,6 +32,7 @@ import { MockM365, MockStepUp, StepUpDone } from '@/pages/MockM365';
 import { MatrixPage } from '@/pages/Matrix';
 import { MyWork } from '@/pages/MyWork';
 import { DailyPlan } from '@/pages/DailyPlan';
+import { Mail } from '@/pages/mail/MailPage';
 import { Timesheet } from '@/pages/Timesheet';
 import { RegisterPage, RegisterRecordPage } from '@/pages/Register';
 import { Companies } from '@/pages/Companies';
@@ -57,7 +58,6 @@ import { NewSite } from '@/pages/NewSite';
 import { Absence } from '@/pages/Absence';
 import { AnnouncementResults } from '@/pages/AnnouncementResults';
 import { Announcements } from '@/pages/Announcements';
-import { Messages } from '@/pages/Messages';
 import { Connect } from '@/pages/Connect';
 import { Delegation } from '@/pages/Delegation';
 import { Groups } from '@/pages/Groups';
@@ -156,6 +156,7 @@ function staffRoutes() {
         <Route path="wiki/:id" element={<Wiki />} />
         <Route path="my-work" element={<MyWork />} />
         <Route path="my-work/daily-plan" element={<DailyPlan />} />
+        <Route path="mail" element={<Mail />} />
         <Route path="my-work/timesheet" element={<Timesheet />} />
         <Route path="approvals" element={<Approvals />} />
         <Route path="inbox" element={<Inbox />} />
@@ -200,7 +201,9 @@ function staffRoutes() {
         <Route path="connect" element={<Navigate to="/connect/chat" replace />} />
         <Route path="connect/chat" element={<Connect />} />
         <Route path="connect/chat/:threadId" element={<Connect />} />
-        {/* M1 (0.15.2100): the old addresses land on Connect > Chat. */}
+        <Route path="connect/meetings" element={<Connect />} />
+        <Route path="connect/meetings/:meetingId" element={<Connect />} />
+        {/* M1 (0.15.8056): the old addresses land on Connect > Chat. */}
         <Route path="messages" element={<Navigate to="/connect/chat" replace />} />
         <Route path="messages/:threadId" element={<MessagesRedirect />} />
         <Route path="admin/announcements" element={<Announcements />} />
