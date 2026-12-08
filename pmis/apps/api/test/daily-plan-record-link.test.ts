@@ -193,13 +193,19 @@ describe('the 4681 patch anchors against the live definition (fails loud on drif
     const def = d.rows[0].def as string;
     // the anchor was the end of the 0325 link loop (`END LOOP;` then `RETURN out;`); 4681 inserted its block between them.
     // A wrong anchor or a later migration moving the tail would have raised in the DO block; these lines prove the insert landed whole:
-    expect(def).toContain('IF public.dp_link_on() THEN');
+    expect(def).toContain('IF public.dp_link_on_unchecked() THEN');
     expect(def).toContain('items := public.dp_record_links(p_register, p_entity);');
     expect(def).toContain("'register_key', 'daily_plan'");
     // the variable the patch assigns: declared by 0325 (items jsonb), never removed by 0380/0407/0409 (they extend only the link list)
     expect(def).toMatch(/items jsonb/);
     // and the patched function still returns the accumulator: the tail survives after the inserted block
     expect(def).toMatch(/END IF;\s*\n\s*RETURN out;/);
+  });
+
+  it('the link readers need a signed-in actor, the flag worker stays definer-only (strict door scan)', async () => {
+    await expect(db.query(`SELECT dp_link_on()`)).rejects.toMatchObject({ code: '42501' });
+    await expect(db.query(`SELECT dp_record_links('sites', $1)`, ['00000000-0000-0000-0000-000000000000'])).rejects.toMatchObject({ code: '42501' });
+    expect((await db.query(`SELECT has_function_privilege('pmis_app', 'dp_link_on_unchecked()', 'EXECUTE') AS r`)).rows[0].r).toBe(false);
   });
 
   it('dp_row_json carries the link field at the reason/remark anchor', async () => {

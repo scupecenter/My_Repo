@@ -35,10 +35,19 @@ CREATE INDEX daily_plan_rows_link_idx ON public.daily_plan_rows (link_register_k
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 2. The feature switch (ui.features, section daily_plan_links; absent means off)
 -- ---------------------------------------------------------------------------------------------------------------------
-CREATE OR REPLACE FUNCTION dp_link_on() RETURNS boolean
+CREATE OR REPLACE FUNCTION dp_link_on_unchecked() RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT coalesce((SELECT (s.value #>> ARRAY['sections', 'daily_plan_links', 'enabled'])::boolean FROM public.settings s WHERE s.key = 'ui.features'), false)
 $$;
+
+-- The app door of dp_link_on_unchecked: a signed-in actor only. dp_set_row_link and the record_related patch call the
+-- worker directly (record_related runs on the related panel; the row writer is already behind the daily-plan change door).
+CREATE OR REPLACE FUNCTION dp_link_on() RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule
+  RETURN public.dp_link_on_unchecked();
+END $$;
 
 DO $$
 DECLARE
@@ -86,7 +95,7 @@ DECLARE
   p public.daily_plans%ROWTYPE; existed boolean; old public.daily_plan_rows%ROWTYPE; nr public.daily_plan_rows%ROWTYPE;
   regs integer[]; visible boolean; s public.sites%ROWTYPE;
 BEGIN
-  IF NOT public.dp_link_on() THEN
+  IF NOT public.dp_link_on_unchecked() THEN
     PERFORM public.wf_err('feature_off', jsonb_build_object('detail', 'Links from a plan row to a register record are off (Settings > Screens > Interface).'));
   END IF;
   existed := EXISTS (SELECT 1 FROM public.daily_plans WHERE region_id = p_region AND plan_date = p_date);
@@ -159,8 +168,10 @@ END $$;
 -- the plan rows that link to one record (for record_related): definer, because daily_plan_rows is sealed from pmis_app; the region scope and the
 -- Daily Plan view right of the caller are checked row by row
 CREATE OR REPLACE FUNCTION dp_record_links(p_register text, p_entity uuid) RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT coalesce(jsonb_agg(j ORDER BY j ->> 'plan_date' DESC, j ->> 'title'), '[]'::jsonb) FROM (
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule
+  RETURN coalesce(jsonb_agg(j ORDER BY j ->> 'plan_date' DESC, j ->> 'title'), '[]'::jsonb) FROM (
     SELECT jsonb_strip_nulls(jsonb_build_object(
              'entity_id', r.id, 'record_id', r.id, 'site_id', r.site_id,
              'title', s.site_code || ' · ' || to_char(d.plan_date, 'YYYY-MM-DD'),
@@ -171,8 +182,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
     WHERE r.link_register_key = p_register AND r.link_record_id = p_entity AND NOT r.removed
       AND public.app_region_check(r.region_id)
       AND public.dp_right(public.app_actor(), r.region_id, 'view')
-    ORDER BY d.plan_date DESC, s.site_code LIMIT 200) z
-$$;
+    ORDER BY d.plan_date DESC, s.site_code LIMIT 200) z);
+END $$;
 
 -- record_related gains the new source in the closed table-link list (patched in place, idempotent)
 DO $$
@@ -184,7 +195,7 @@ BEGIN
     EXECUTE replace(def, anchor,
 E'  END LOOP;
   -- LNK-16 (4681): the daily-plan rows that link to this record, while the feature is on
-  IF public.dp_link_on() THEN
+  IF public.dp_link_on_unchecked() THEN
     items := public.dp_record_links(p_register, p_entity);
     IF jsonb_array_length(items) > 0 THEN
       out := out || jsonb_build_array(jsonb_build_object(''direction'', ''from'', ''register_key'', ''daily_plan'', ''field'', ''record_link'', ''items'', items));
@@ -200,7 +211,7 @@ END $$;
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['dp_link_on()', 'dp_set_row_link(integer, date, uuid, text, uuid, integer)', 'dp_row_link_json(public.daily_plan_rows)', 'dp_record_links(text, uuid)'] LOOP
+  FOREACH f IN ARRAY ARRAY['dp_link_on()', 'dp_link_on_unchecked()', 'dp_set_row_link(integer, date, uuid, text, uuid, integer)', 'dp_row_link_json(public.daily_plan_rows)', 'dp_record_links(text, uuid)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
