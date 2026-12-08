@@ -11755,7 +11755,7 @@ export interface paths {
         };
         /**
          * Which saved settings differ from what the system shipped with (0.15.1391)
-         * @description 0.15.1391 (migration 8501, mirror `db/sql/8501_settings_defaults.sql`). Read only. For every setting that has been saved at least once and whose first audit row carries a
+         * @description 0.15.1391 (migration 9410, mirror `db/sql/9410_settings_defaults.sql`). Read only. For every setting that has been saved at least once and whose first audit row carries a
          *     value before: `default` (that value, the one the system shipped with) and `changed` (the value now differs from it). A setting never saved is not listed (it is at its default).
          *     The audit rows the saves already write are read; nothing is written. Needs `admin.settings` view (403 `module_forbidden` otherwise), the same right as the screens.
          */
@@ -27093,12 +27093,12 @@ export interface components {
              */
             settings_mode?: "basic" | "advanced";
             /**
-             * @description 8500: the short success messages after an action (on, default). An error and a lock notice always show.
+             * @description 9409: the short success messages after an action (on, default). An error and a lock notice always show.
              * @enum {string}
              */
             show_confirmations?: "on" | "off";
             /**
-             * @description 8500: seconds the OK button waits on a high-risk confirmation (5 by default, 0 = no wait).
+             * @description 9409: seconds the OK button waits on a high-risk confirmation (5 by default, 0 = no wait).
              * @enum {string}
              */
             confirm_countdown?: "0" | "3" | "5" | "8" | "10" | "15" | "30";
