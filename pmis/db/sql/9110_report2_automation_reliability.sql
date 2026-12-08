@@ -44,6 +44,9 @@ RETURNS TABLE (sub_id uuid, endpoint text, p256dh text, auth text, newest timest
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v_token uuid := gen_random_uuid();
 BEGIN
+  -- grant-gate: internal job function. Only the web_push job (signed context, via = job) may call it; any other caller is refused.
+  IF coalesce(public.app_ctx() ->> 'via', '') <> 'job' THEN
+    RAISE EXCEPTION 'action_forbidden' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF NOT public.automation_channel_enabled('push') THEN RETURN; END IF;
   RETURN QUERY
   WITH due AS (
@@ -68,6 +71,9 @@ END $$;
 CREATE OR REPLACE FUNCTION push_mark_claimed(p_sub uuid, p_up_to timestamptz, p_outcome text, p_token uuid) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
+  -- grant-gate: internal job function. Only the web_push job (signed context, via = job) may call it; any other caller is refused.
+  IF coalesce(public.app_ctx() ->> 'via', '') <> 'job' THEN
+    RAISE EXCEPTION 'action_forbidden' USING ERRCODE = 'insufficient_privilege'; END IF;
   PERFORM public.push_mark(p_sub, p_up_to, p_outcome);
   UPDATE public.push_subscriptions SET claimed_until = NULL, claim_token = NULL
    WHERE id = p_sub AND claim_token = p_token;

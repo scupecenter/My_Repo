@@ -99,7 +99,10 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
     try {
       const cfg = await this.db.client.$queryRaw<{ value: unknown }[]>(Prisma.sql`SELECT value FROM settings WHERE key = 'automation.push_claim_seconds'`);
       const claimSeconds = pushClaimSeconds(cfg[0]?.value);
-      const rows = await this.db.client.$queryRaw<Due[]>(Prisma.sql`SELECT sub_id, endpoint, p256dh, auth, newest::text AS newest, n, claim_token::text AS claim_token FROM push_claim_due(${PUSH_BATCH}::int, ${claimSeconds}::int)`);
+      const rows = await this.db.client.$transaction(async (tx) => {
+        await this.runs.context(tx, 'web_push');
+        return tx.$queryRaw<Due[]>(Prisma.sql`SELECT sub_id, endpoint, p256dh, auth, newest::text AS newest, n, claim_token::text AS claim_token FROM push_claim_due(${PUSH_BATCH}::int, ${claimSeconds}::int)`);;
+      });
       if (rows.length === 0) return { sent: 0, failed: 0 };
       const id = await this.runs.start('web_push');
       let sent = 0, failed = 0;
@@ -111,7 +114,10 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
           const code = (e as { statusCode?: number }).statusCode;
           outcome = code === 404 || code === 410 ? 'gone' : 'failed';
         }
-        await this.db.client.$executeRaw(Prisma.sql`SELECT push_mark_claimed(${r.sub_id}::uuid, ${r.newest}::timestamptz, ${outcome}::text, ${r.claim_token}::uuid)`);
+        await this.db.client.$transaction(async (tx) => {
+          await this.runs.context(tx, 'web_push');
+          await tx.$executeRaw(Prisma.sql`SELECT push_mark_claimed(${r.sub_id}::uuid, ${r.newest}::timestamptz, ${outcome}::text, ${r.claim_token}::uuid)`);
+        });
         if (outcome === 'ok') sent++; else failed++;
       }
       await this.runs.finish(id, failed > 0 ? 'failed' : 'ok', sent, failed > 0 ? `${failed} push(es) failed` : null, { sent, failed });
