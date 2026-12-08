@@ -2,7 +2,7 @@
 # GSDN Workspace: interactive installer and upgrader for Ubuntu 22.04 / 24.04.
 #
 # Installs what the repository can run today (see HANDOVER.md §2 and ADR 0012):
-#   - PostgreSQL 16 with GSDN Workspace database, the sham_app role and every migration not applied yet
+#   - PostgreSQL 16 with the Sham PMIS database, the sham_app role and every migration not applied yet
 #   - the API (apps/api, NestJS) as the systemd service sham-api: local sign-in, users and groups
 #   - the first System Admin (asked here, only while none exists)
 #   - document storage: a directory on local disk (default) or, optionally, a MinIO server on this machine (installed here, with its bucket
