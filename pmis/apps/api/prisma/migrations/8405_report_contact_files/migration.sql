@@ -31,9 +31,17 @@ REVOKE ALL ON mail_attachments FROM PUBLIC;
 ALTER TABLE mail_attachments OWNER TO pmis_definer;
 GRANT SELECT, INSERT ON mail_attachments TO pmis_definer;
 
+-- Who may read the stored file: the mail worker (the verified job context 'mail_send', no person), a System Admin, or the person who queued the mail (the outbox row's creator, or the
+-- sender of the report delivery that holds the mail). Anyone else gets no row.
 CREATE OR REPLACE FUNCTION mail_attachment_of(p_outbox uuid) RETURNS TABLE (filename text, mime_type text, content bytea)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT a.filename, a.mime_type, a.content FROM public.mail_attachments a WHERE a.outbox_id = p_outbox
+  SELECT a.filename, a.mime_type, a.content FROM public.mail_attachments a
+  WHERE a.outbox_id = p_outbox
+    AND ((public.app_actor() IS NULL AND public.app_ctx() ->> 'job' = 'mail_send')
+      OR (public.app_actor() IS NOT NULL AND (public.app_actor_is_system_admin()
+          OR EXISTS (SELECT 1 FROM public.mail_outbox m WHERE m.id = a.outbox_id AND m.created_by = public.app_actor())
+          OR EXISTS (SELECT 1 FROM public.report_delivery_contacts dc JOIN public.report_deliveries d ON d.id = dc.delivery_id
+                     WHERE dc.mail_id = a.outbox_id::text AND d.created_by = public.app_actor()))))
 $$;
 
 -- the closed catalogue of file types: extension -> mime type and group

@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { startApp, superDb } from './helpers';
+import { beginAs, startApp, superDb } from './helpers';
 import { actor, plainAdmin } from './wf-helpers';
 
 /**
@@ -174,14 +174,31 @@ describe('report to company contacts', () => {
   });
 
   it('mail_attachments keeps the stored file with its size, and the application role has no direct access', async () => {
-    const m = await db.query(`INSERT INTO mail_outbox (kind, to_address, subject, body_text, status) VALUES ('report_company_contact', 'x@contractor.example', 's', 'b', 'suppressed') RETURNING id`);
+    const sender = await actor(app, db, { grants: SENDER });
+    const m = await db.query(`INSERT INTO mail_outbox (kind, to_address, subject, body_text, status, created_by) VALUES ('report_company_contact', 'x@contractor.example', 's', 'b', 'suppressed', $1) RETURNING id`, [sender.user.id]);
     const id = m.rows[0].id as string;
     const ins = (name: string, buf: Buffer, size = buf.length) => db.query(`INSERT INTO mail_attachments (outbox_id, filename, mime_type, size_bytes, sha256, content) VALUES ($1, $2, 'application/pdf', $3, repeat('a', 64), $4)`, [id, name, size, buf]);
     await expect(ins('x.pdf', PDF, PDF.length + 1)).rejects.toThrow();
     await expect(ins('../x.pdf', PDF)).rejects.toThrow();
     await ins('x.pdf', PDF);
-    const got = await db.query(`SELECT filename, mime_type FROM mail_attachment_of($1::uuid)`, [id]);
-    expect(got.rows[0]).toEqual({ filename: 'x.pdf', mime_type: 'application/pdf' });
+    const stranger = await actor(app, db, { grants: SENDER });
+    const boss = await plainAdmin(app, db);
+    const readAs = async (userId: string | null, over: Record<string, unknown> = {}) => {
+      await db.query('BEGIN');
+      try {
+        await beginAs(db, userId, over);
+        return (await db.query(`SELECT filename, mime_type FROM mail_attachment_of($1::uuid)`, [id])).rows;
+      } finally {
+        await db.query('ROLLBACK');
+      }
+    };
+    const file = [{ filename: 'x.pdf', mime_type: 'application/pdf' }];
+    expect(await readAs(null, { via: 'job', jobName: 'mail_send' })).toEqual(file);
+    expect(await readAs(sender.user.id)).toEqual(file);
+    expect(await readAs(boss.user.id)).toEqual(file);
+    expect(await readAs(stranger.user.id)).toEqual([]);
+    expect(await readAs(null, { via: 'job', jobName: 'other_job' })).toEqual([]);
+    expect(await readAs(null)).toEqual([]);
     const priv = await db.query(`SELECT has_table_privilege('pmis_app', 'mail_attachments', 'SELECT') AS s, has_table_privilege('pmis_app', 'mail_attachments', 'INSERT') AS i`);
     expect(priv.rows[0]).toEqual({ s: false, i: false });
   });
