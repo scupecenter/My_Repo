@@ -9,6 +9,9 @@ const CASES = [
 
 for (const c of CASES) {
   test(`main dashboard: KPIs, charts, pipeline, filters, reference date, drill-down (${c.locale}/${c.theme})`, async ({ page }) => {
+    // Cold start: as the first e2e test of its shard this pays the dev-server compile and the dashboard's first paint, which can pass
+    // the 30 s default (the en/light cold-start reds of 2026-12-07/08). Every assertion below is unchanged.
+    test.setTimeout(90_000);
     await page.addInitScript(([l, t]) => { localStorage.setItem('pmis.locale', l); localStorage.setItem('pmis.theme', t); }, [c.locale, c.theme]);
     await login(page, 'pm');
     await page.getByTestId('nav-dashboard').click();
