@@ -2,6 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { adminApi, startApp, superDb } from './helpers';
+import { makeVideoFile } from './collaboration-media';
 
 /** FT-35/36/37/40/41/44 (migration 8060): collaboration lane; calls + agents off by default, agents proposal-only. */
 let app: NestExpressApplication;
@@ -90,8 +91,8 @@ describe('collaboration lane (8060)', () => {
   });
 
   it('FT-44: timestamped frame-pinned video comment resolves', async () => {
-    const { api } = await adminApi(app, db);
-    const mediaRef = `video-${Date.now()}`;
+    const { api, admin } = await adminApi(app, db);
+    const mediaRef = await makeVideoFile(db, admin.user.id);
     const c = await api.call('post', '/collaboration/video-comments', {
       media_ref: mediaRef, timestamp_ms: 12500, pin_x: 0.25, pin_y: 0.75, body: 'Check this frame',
     });
