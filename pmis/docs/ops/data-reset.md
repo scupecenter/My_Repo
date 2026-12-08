@@ -435,6 +435,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | warehouse_item_need_rules | KEEP | Design-based need rules. |
 | warehouse_region_vendors | KEEP | Setting tblRegionVendor. |
 | warehouse_item_bins | KEEP | Where an item sits in one store, a bin or shelf text per item per site (migration 1491): reference data of the warehouse, written only by the warehouse_item_bin_save definer function (every change has an audit entry). A reset leaves it as it is, like the item list it belongs to. |
+| warehouse_item_store_bins | KEEP | Where an item sits in one store (migration 1602): a bin or shelf text per item per store, reference data of the warehouse; written only by its door. |
 | order_lines | KEEP | The lines of a Procurement order (migration 1630): kept with the orders. |
 | wh_stores | KEEP | The warehouse stores (migration 1540): configuration of the warehouse. |
 | as_built_items | KEEP | As-Built item list. |
