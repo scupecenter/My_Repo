@@ -75,7 +75,7 @@ const exportsDone = new Set<string>();
 /** System Log rows (synthetic), newest first, in the shapes LogsService.systemList answers (details = the stored context). */
 const systemLog = [
   { id: 81, at: '2026-11-09T08:12:44Z', level: 'warn', source: 'template-check', code: null, message: 'template upload rejected: not_xlsx', request_id: 'req-81a', user: ACTOR,
-    route: null, details: { reason: 'not_xlsx', detail: 'The file could not be read as an Excel workbook.', load_error: 'End of data reached (data length = 0, requested read 30)',
+    route: null, details: { reason: 'not_xlsx', detail: 'The file could not be read as a spreadsheet workbook.', load_error: 'End of data reached (data length = 0, requested read 30)',
       file_name: 'GECOL_Tripoli_<b>week45</b>.xlsx', size: 48213, template: { code: 'TPL-GECOL', version: 3 } } },
   { id: 80, at: '2026-11-09T07:58:02Z', level: 'error', source: 'mail', code: null, message: 'mail given up', request_id: null, user: LEAD, route: null,
     details: { kind: 'approval_reminder', to: 'o***@example.com', error: 'connect ECONNREFUSED 10.20.0.25:25', permanent: false } },
