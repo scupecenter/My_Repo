@@ -10,9 +10,7 @@ export type UiExtra = (typeof UI_EXTRAS)[number];
 
 const subs = new Set<() => void>();
 const key = (k: UiExtra) => `sham.extra.${k}`;
-/** Features that stay off until the person switches them on (new options are OFF by default). */
-const OFF_BY_DEFAULT: readonly UiExtra[] = ['view_chips'];
-export const getExtra = (k: UiExtra): boolean => loadPref<boolean>(key(k), !OFF_BY_DEFAULT.includes(k));
+export const getExtra = (k: UiExtra): boolean => loadPref<boolean>(key(k), true);
 export function setExtra(k: UiExtra, on: boolean): void { savePref(key(k), on); subs.forEach((f) => f()); }
 export function useExtra(k: UiExtra): boolean {
   return useSyncExternalStore(

@@ -4,6 +4,7 @@ import type { NotificationsModule, LoginPageInput, CapacityPlan, CapacityPlanSet
   NotificationPolicy, NotificationPolicyInput, NotificationTypeDef, Page, ReassignmentAlert, SecurityLogEntry, SessionRevokeResult, SlaPublishPreview, SlaRuleSet, SlaRuleSetPublishResult, SlaRuleSetSummary, SlaTaskRule, StaffCard, StaffVisibility, StructuralFreeze,
   TaskDefinition, TeamScopeMatch, TeamScopeMatchInput, TransitionResultT, User, UserDetail, WeekendDaysResult, WeightSet, WeightSetCode, WeightSetInput, WeightSetPreview, WeightSetPublishResult, WorkflowVersion, WorkflowVersionSummary,
   AccessExplanation, AccessReview, ViewLogSettings, ViewLog,
+  EmailInSettings, EmailInDrafts,
 } from './types';
 
 import type { DuplicateRowsSettings, SecurityPagesAccess, SecurityRoleAccess, SigninBlock, SigninBlockPublic } from './types';
@@ -810,6 +811,38 @@ export const useRevokeApiToken = () => {
   const qc = useQueryClient();
   return useMutation<ApiToken, ApiError, { id: string; reason: string }>({
     mutationFn: ({ id, reason }) => api.post(`/me/api-tokens/${id}/revoke`, { body: { reason } }), onSettled: () => refresh(qc, 'api-tokens'),
+  });
+};
+
+/** The BI feed (migration 1701, spec docs/spec/bi-feed.md): the switch, the owner accounts and the row cap; System Admin only, a reason and a fresh step-up to change. */
+export interface BiFeedOwner { id: string; display_name: string; employee_id: string | null }
+export interface BiFeedSettingView { enabled: boolean; row_cap: number; owner_ids: string[]; owners: BiFeedOwner[]; updated_at: string | null; updated_by: { id: string; display_name: string } | null; version: number; can_edit: boolean }
+export interface BiDatasetInfo { key: string; group: string; title_en: string; title_ar: string }
+export const useBiFeedSetting = () => useQuery({ queryKey: ['bi-feed-setting'], retry: false, queryFn: () => api.get<BiFeedSettingView>('/settings/bi-feed') });
+export const useSetBiFeedSetting = () => {
+  const qc = useQueryClient();
+  return useMutation<BiFeedSettingView, ApiError, { version: number; enabled: boolean; row_cap: number; owner_ids: string[]; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/bi-feed', { version, body }), onSettled: () => { void refresh(qc, 'bi-feed-setting'); void refresh(qc, 'bi-datasets'); },
+  });
+};
+/** The datasets the feed exposes. The database gate refuses anyone but a named owner while the feed is on, so the page treats an error as information. */
+export const useBiDatasets = (on: boolean) => useQuery({ queryKey: ['bi-datasets'], retry: false, enabled: on, queryFn: () => api.get<{ datasets: BiDatasetInfo[]; row_cap: number }>('/bi/datasets') });
+/** 0.15.901 (N-064; migration 0901): inbound mail staged as review drafts (setting mail.email_in). */
+export const useEmailInSettings = () => useQuery({ queryKey: ['email-in-settings'], queryFn: () => api.get<EmailInSettings>('/settings/email-in-settings') });
+export const useSetEmailInSettings = () => {
+  const qc = useQueryClient();
+  return useMutation<EmailInSettings, ApiError, { version: number; enabled: boolean; token: string | null; allowlist: string[]; require_auth_results: boolean; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/email-in-settings', { version, body }), onSettled: () => refresh(qc, 'email-in-settings'),
+  });
+};
+export const useEmailInDrafts = (status: string | null) => useQuery({
+  queryKey: ['email-in-drafts', status],
+  queryFn: () => api.get<EmailInDrafts>('/settings/email-in-drafts', { query: { status: status ?? undefined } }),
+});
+export const useReviewEmailInDraft = () => {
+  const qc = useQueryClient();
+  return useMutation<{ id: string; status: string }, ApiError, { id: string; action: 'converted' | 'discarded'; note: string; record_id?: string | null }>({
+    mutationFn: ({ id, ...body }) => api.post(`/settings/email-in-drafts/${id}/review`, { body }), onSettled: () => refresh(qc, 'email-in-drafts'),
   });
 };
 
