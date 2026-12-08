@@ -139,17 +139,18 @@ describe('L-7 (9314): settings read doors need an all-regions delegation', () =>
     }
   });
 
-  it('a region-limited right gets 403 and an all-regions right still reads, as a role-holder and as a delegate', async () => {
+  it('a region-limited right gets 403 and an all-regions delegation still reads; a role-holder profile grant never opens the doors', async () => {
     const app2 = await startApp();
     const db2 = await superDb();
     try {
-      // role-holders: the right comes from the assignment's profile
+      // role-holders: admin.settings is System Admin or delegation only (app_actor_is_admin, 0004), so a profile grant never opens
+      // the doors, whatever its regions. The all-regions guard is proved by the delegate pair below.
       const limited = await actor(app2, db2, { regions: [3], grants: [['admin.settings', 'view']] });
       const allRegions = await actor(app2, db2, { regions: null, grants: [['admin.settings', 'view']] });
       expect((await limited.api.call('get', '/settings/resolved?key=p18.l7.test')).status).toBe(403);
       expect((await limited.api.call('get', '/settings/scoped?scope=system')).status).toBe(403);
-      expect((await allRegions.api.call('get', '/settings/resolved?key=p18.l7.test')).status).toBe(200);
-      expect((await allRegions.api.call('get', '/settings/scoped?scope=system')).status).toBe(200);
+      expect((await allRegions.api.call('get', '/settings/resolved?key=p18.l7.test')).status).toBe(403);
+      expect((await allRegions.api.call('get', '/settings/scoped?scope=system')).status).toBe(403);
       // delegates: the same region limit through a delegation answers the same way
       const limitedDel = await actor(app2, db2, { grants: [['sites', 'view']] });
       await delegate(db2, limitedDel.user.id, [['admin.settings', 'view']], [3]);
