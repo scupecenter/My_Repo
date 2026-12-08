@@ -1,4 +1,4 @@
--- 8071_column_hide_reason (DAY1-50 protected columns, phase 2, contract 0.15.8071): hide a register column with a recorded reason.
+-- 9418_column_hide_reason (DAY1-50 protected columns, phase 2, contract 0.15.9418): hide a register column with a recorded reason.
 --
 -- A hidden column leaves the lists, the filters, the template and the export, and keeps every value it ever held (nothing is deleted
 -- and nothing is rewritten). Who hid it, when and why is stored on the column, so the columns screen can show it and the admin who
@@ -13,17 +13,17 @@
 -- unchanged; each also writes its own audit row (register_field_hide, register_field_unhide) with the reason.
 -- A trigger clears the hide record when a visibility switch is turned back on through any other path, so the record never goes stale.
 -- No new table, no grant on a table, no role, no row-level rule, no permission key. The existing functions are not replaced.
--- Mirror: db/sql/8071_column_hide_reason.sql (kept byte-identical).
+-- Mirror: db/sql/9418_column_hide_reason.sql (kept byte-identical).
 
 ALTER TABLE register_fields
   ADD COLUMN hidden_reason text,
   ADD COLUMN hidden_at timestamptz,
   ADD COLUMN hidden_by uuid,
   ADD COLUMN hidden_prev jsonb;
-COMMENT ON COLUMN register_fields.hidden_reason IS '8071 (DAY1-50): why the column was hidden (admin_reg_field_hide); NULL while the column is shown.';
-COMMENT ON COLUMN register_fields.hidden_at IS '8071 (DAY1-50): when the column was hidden; NULL while the column is shown.';
-COMMENT ON COLUMN register_fields.hidden_by IS '8071 (DAY1-50): the user who hid the column.';
-COMMENT ON COLUMN register_fields.hidden_prev IS '8071 (DAY1-50): the four visibility switches (in_list, in_filter, in_template, in_export) before the hide, put back on restore.';
+COMMENT ON COLUMN register_fields.hidden_reason IS '9418 (DAY1-50): why the column was hidden (admin_reg_field_hide); NULL while the column is shown.';
+COMMENT ON COLUMN register_fields.hidden_at IS '9418 (DAY1-50): when the column was hidden; NULL while the column is shown.';
+COMMENT ON COLUMN register_fields.hidden_by IS '9418 (DAY1-50): the user who hid the column.';
+COMMENT ON COLUMN register_fields.hidden_prev IS '9418 (DAY1-50): the four visibility switches (in_list, in_filter, in_template, in_export) before the hide, put back on restore.';
 
 CREATE OR REPLACE FUNCTION reg_field_hidden_clear() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$

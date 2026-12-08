@@ -191,7 +191,10 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/template-mapping'],
   ['get', '/import-aliases'],
   ['put', '/import-aliases'],
-  ['get', '/import-header-aliases'], ['put', '/import-header-aliases'], ['get', '/import-intake'], ['post', '/import-intake/stage'], ['post', '/import-intake/decide'],
+  ['get', '/import-header-aliases'], ['put', '/import-header-aliases'],
+  ['get', '/import-intake'],
+  ['post', '/import-intake/stage'],
+  ['post', '/import-intake/decide'],
   // Contract 0.4.10 and 0.7.1, phase 4b (apps/api: notifications, follow, insights, status-updates; migrations 0031 and 0040).
   ['get', '/notifications'],
   ['post', '/notifications/read-all'],
@@ -774,8 +777,11 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/registers/:key/fields/:code/prefill-from-last'], // 0.15.731 (B3)
   ['put', '/registers/:key/fields/:code/warn-duplicates'], // 8005 (C3-19)
   ['delete', '/registers/:key/fields/:code'],
-  ['post', '/registers/:key/fields/:code/hide'], // 8071 (DAY1-50 phase 2)
+  ['post', '/registers/:key/fields/:code/hide'], // 9418 (DAY1-50 phase 2)
   ['post', '/registers/:key/fields/:code/unhide'],
+  ['post', '/registers/:key/fields/:code/removal'], // 9419 (DAY1-50 phase 3)
+  ['delete', '/registers/:key/fields/:code/removal'],
+  ['post', '/registers/:key/fields/:code/removal/finish'],
   ['post', '/registers/:key/sections'],
   ['patch', '/registers/:key/sections/:id'],
   ['delete', '/registers/:key/sections/:id'],
@@ -1018,6 +1024,23 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.102 (migration 0196): the interface features setting
   ['get', '/settings/ui-features'],
   ['put', '/settings/ui-features'],
+  ['get', '/mailbox/module'],
+  ['put', '/mailbox/module'],
+  ['get', '/mailbox/account'],
+  ['put', '/mailbox/account'],
+  ['delete', '/mailbox/account'],
+  ['post', '/mailbox/sync'],
+  ['get', '/mailbox/messages'],
+  ['get', '/mailbox/messages/:id'],
+  ['post', '/mailbox/messages/:id/read'],
+  ['post', '/mailbox/send'],
+  ['get', '/mailbox/sync-log'],
+  ['get', '/mailbox/shared'],
+  ['put', '/mailbox/shared'],
+  ['get', '/mailbox/shared/:id/items'],
+  ['post', '/mailbox/shared/:id/items'],
+  ['post', '/mailbox/shared/items/:id/claim'],
+  ['post', '/mailbox/shared/items/:id/done'],
   ['get', '/settings/idle-task-alert'],
   ['put', '/settings/idle-task-alert'],
   ['get', '/settings/expiry-radar'],
