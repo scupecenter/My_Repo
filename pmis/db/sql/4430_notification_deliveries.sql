@@ -112,11 +112,33 @@ END $$;
 DROP TRIGGER IF EXISTS zz_notification_deliveries_mail ON mail_outbox;
 CREATE TRIGGER zz_notification_deliveries_mail AFTER UPDATE OF status, attempts ON mail_outbox FOR EACH ROW EXECUTE FUNCTION notification_deliveries_on_mail();
 
+
+-- Claude audit on #2097: notification_delivery_push_mark is a SECURITY DEFINER writer granted to the application role with no owner or job
+-- check: SQL running as the application role could rewrite anyone's push delivery rows (mark sent, burn attempts, skip) for any subscription
+-- id. Only the web_push sender calls it, after the real send; the sender runs under the runner's signed 'web_push' job context
+-- (push.service.ts), which the application role cannot mint itself. REVOKE EXECUTE is not possible: the sender runs as the application role.
+CREATE OR REPLACE FUNCTION notif_delivery_require_push_mark() RETURNS void
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'web_push' THEN
+    RAISE EXCEPTION 'notification deliveries: a verified web_push job context is required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+END;
+$$;
+
+DO $$
+BEGIN
+  ALTER FUNCTION notif_delivery_require_push_mark() OWNER TO pmis_definer;
+  REVOKE ALL ON FUNCTION notif_delivery_require_push_mark() FROM PUBLIC;
+  GRANT EXECUTE ON FUNCTION notif_delivery_require_push_mark() TO pmis_definer;
+END $$;
+
 -- the push sender calls this after push_mark(): the push rows of the person up to the cursor
 CREATE OR REPLACE FUNCTION notification_delivery_push_mark(p_sub uuid, p_up_to timestamptz, p_outcome text) RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE n integer := 0; p_user uuid;
 BEGIN
+  PERFORM public.notif_delivery_require_push_mark();
   SELECT s.user_id INTO p_user FROM public.push_subscriptions s WHERE s.id = p_sub;
   IF p_user IS NULL THEN RETURN 0; END IF;
   IF p_outcome NOT IN ('ok', 'gone', 'failed') THEN RAISE EXCEPTION 'notification_delivery_push_mark: bad outcome'; END IF;

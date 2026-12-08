@@ -48,6 +48,8 @@ describe("notification deliveries (4430)", () => {
   });
 
   it("the push sender marks the rows: ok is sent, failed counts an attempt, gone with no other browser is skipped", async () => {
+    // notification_delivery_push_mark needs the verified 'web_push' job context (Claude-audit gate in 4430); the superuser test session names it with the plain setting (legacy path).
+    await db.query(`SELECT set_config('app.job_name', 'web_push', false)`);
     const ok = await notify(withPush, `Deliveries ${U} ok`);
     expect((await db.query(`SELECT notification_delivery_push_mark($1, clock_timestamp() + interval '1 minute', 'ok') AS n`, [sub])).rows[0].n).toBeGreaterThanOrEqual(1);
     expect(await one(ok, "push")).toMatchObject({ status: "sent", last_error: null });
@@ -58,6 +60,21 @@ describe("notification deliveries (4430)", () => {
     await db.query(`SELECT notification_delivery_push_mark($1, clock_timestamp() + interval '1 minute', 'gone')`, [sub]);
     expect(await one(gone, "push")).toMatchObject({ status: "skipped", last_error: "No registered browser left" });
     await expect(db.query(`SELECT notification_delivery_push_mark($1, clock_timestamp(), 'bad')`, [sub])).rejects.toThrow(/bad outcome/);
+    await db.query(`SELECT set_config('app.job_name', '', false)`);
+  });
+
+  it("the app role cannot call notification_delivery_push_mark without the verified job context (4430 gate)", async () => {
+    await db.query('SET ROLE pmis_app');
+    try {
+      const call = `SELECT notification_delivery_push_mark(gen_random_uuid(), clock_timestamp(), 'ok')`;
+      await expect(db.query(call)).rejects.toThrow(/web_push job context/);
+      // a plain setting does not stand in for the signed context
+      await db.query(`SELECT set_config('app.job_name', 'web_push', false)`);
+      await expect(db.query(call)).rejects.toThrow(/web_push job context/);
+    } finally {
+      await db.query(`SELECT set_config('app.job_name', '', false)`);
+      await db.query('RESET ROLE');
+    }
   });
 
   it("a mail row follows the mail_outbox status", async () => {
