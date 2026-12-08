@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
@@ -16,8 +16,9 @@ const health = z.enum(['on_track', 'at_risk', 'off_track']);
 const postSchema = z
   .object({
     scope: z.enum(['region', 'team']),
-    region_id: z.number().int().min(1).max(7).optional(),
-    team: z.enum(['cw', 'te']).optional(),
+    region_id: z.number().int().min(1).max(99).optional(),
+    // audit B7 (migration 1501): the team is a code of the StatusUpdateTeam list (Settings > Registers > Lists), validated by x_status_post; the list seeds cw and te, so existing codes stay valid
+    team: z.string().min(1).max(50).optional(),
     health,
     summary: z.string().trim().min(1).max(4000),
   })
@@ -102,12 +103,14 @@ export class StatusUpdatesService {
     }
     const region = oneParam(q, 'region_id');
     if (region) {
-      if (!/^[1-7]$/.test(region)) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'region_id is 1 to 7.' }]);
+      if (!/^([1-9]|[1-9][0-9])$/.test(region)) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'region_id is 1 to 99.' }]);
       conds.push(Prisma.sql`u.region_id = ${Number(region)}`);
     }
     const team = oneParam(q, 'team');
     if (team) {
-      if (!['cw', 'te'].includes(team)) throw problems.validation([{ path: '/team', code: 'invalid', message: 'team is cw or te.' }]);
+      // audit B7 (migration 1501): the team filter accepts any code of the StatusUpdateTeam list (active or not: a deactivated team keeps its updates)
+      const known = await this.db.tx.$queryRaw<{ n: number }[]>(Prisma.sql`SELECT count(*)::int AS n FROM list_values WHERE catalogue_code = 'StatusUpdateTeam' AND code = ${team}`);
+      if (!known[0]?.n) throw problems.validation([{ path: '/team', code: 'not_in_list', message: 'Not a team of the Status update teams list.' }]);
       conds.push(Prisma.sql`u.team = ${team}`);
     }
     const week = oneParam(q, 'week_start');
@@ -125,7 +128,7 @@ export class StatusUpdatesService {
   /** GET /status-updates/region-health (contract 0.15.241): the current-week region updates of the Weekly status, one row per visible region. */
   async regionHealth(): Promise<{ week_start: string; items: RegionHealthDto[] }> {
     const regions = await this.access.requireRegions('sites', 'view');
-    const all = [1, 2, 3, 4, 5, 6, 7];
+    const all = (await this.db.tx.region.findMany({ where: { is_active: true }, orderBy: [{ sort_order: 'asc' }, { id: 'asc' }], select: { id: true } })).map((r) => r.id);   // N-109: the active regions of the Lists
     const visible = regions === null ? all : all.filter((r) => regions.includes(r));
     // The week opens on Sunday (the weekend is Friday and Saturday, migration 0031).
     const ws = await this.db.tx.$queryRaw<{ ws: string }[]>`SELECT ((public.cal_today() - extract(dow FROM public.cal_today())::int)::date)::text AS ws`;
