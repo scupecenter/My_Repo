@@ -305,3 +305,29 @@ BEGIN
     GRANT SELECT ON gecol_pr_links TO pmis_app;
   END IF;
 END $$;
+
+-- Data reset coverage (0152): the PR links of a GECOL version are project data, wiped with the GECOL register and the Procurement part (copy of the hlc_pr_links step).
+-- data_reset_plan() is patched in place (0361 pattern), never redefined.
+DO $$
+DECLARE def text; m text[]; step text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('(''gecol_pr_links''' IN def) = 0 THEN
+    m := regexp_match(def, '\(''hlc_pr_links'', ''delete'', ''\*'', ''.*?''\),\n');
+    IF m IS NULL THEN RAISE EXCEPTION 'data_reset_plan: hlc_pr_links anchor was not found'; END IF;
+    step := replace(replace(replace(m[1], 'hlc_pr_links', 'gecol_pr_links'), 't.hlc_record_id', 't.gecol_record_id'), '''''hlc''''', '''''gecol''''');
+    def := replace(def, m[1], m[1] || '    ' || step);
+  END IF;
+  EXECUTE def;
+END $$;
+
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
+    GRANT SELECT, UPDATE ON public.gecol_pr_links TO pmis_reset_owner;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON gecol_pr_links FROM sham_app;
+    GRANT SELECT ON gecol_pr_links TO sham_app;
+  END IF;
+END $$;
