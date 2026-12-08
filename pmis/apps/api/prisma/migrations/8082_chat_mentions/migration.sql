@@ -46,9 +46,7 @@ BEGIN
   END IF;
   ids := public.msg_mentions(m.thread_id, p_mentions);
   IF coalesce(array_length(ids, 1), 0) = 0 THEN RETURN 0; END IF;
-  PERFORM set_config('app.msg_write', '1', true);
   UPDATE public.messages SET mention_user_ids = ids WHERE id = p_message;
-  PERFORM set_config('app.msg_write', '', true);
   PERFORM public.msg_notify_mentions(m.thread_id, m.body, ids);
   RETURN array_length(ids, 1);
 END $$;
