@@ -258,6 +258,10 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.12.9: P4b contractors, contracts and the team / scope match (apps/api: contractors; migration 0061, Q110, Q142 to Q147, D145b).
   ['get', '/settings/contractor-rules'],
   ['put', '/settings/contractor-rules'],
+  ['get', '/settings/resolved'],
+  ['get', '/settings/scoped'],
+  ['put', '/settings/scoped'],
+  ['delete', '/settings/scoped'],
   ['get', '/settings/company-score'],
   ['put', '/settings/company-score'],
   ['get', '/settings/company-score/custom-factors'],
@@ -741,6 +745,7 @@ export const REAL_API_AUTH_USERS = [
   ['patch', '/registers/:key/fields/:code'],
   ['put', '/registers/:key/fields/:code/default'],
   ['put', '/registers/:key/fields/:code/prefill-from-last'], // 0.15.731 (B3)
+  ['put', '/registers/:key/fields/:code/warn-duplicates'], // 8005 (C3-19)
   ['delete', '/registers/:key/fields/:code'],
   ['post', '/registers/:key/sections'],
   ['patch', '/registers/:key/sections/:id'],
