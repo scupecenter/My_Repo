@@ -354,6 +354,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | Table | Decision | Reason |
 |---|---|---|
 | workflow_definitions | KEEP | Workflow versions. |
+| marketplace_releases | KEEP | FT-32 PART 2 (9401): release records (fingerprint, scan, compatibility, snapshot) are audit evidence. |
+| marketplace_requests | KEEP | FT-32 PART 2 (9402): request, decision and apply history is audit evidence. |
 | field_form_submissions | KEEP | Forms filled in Field mode (1496), one row per client_id; kept in the keep list of data_reset_plan() by migration 1496. |
 | mail_accounts | KEEP | Mail accounts (2200): a reset of operational data does not touch mail. |
 | mail_account_secrets | KEEP | Mail account credentials (2200): kept with mail_accounts. |
@@ -493,10 +495,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | security_alert_state | KEEP | Alert state. |
 | job_runs | KEEP | Job runs (append-only). |
 | automation_action_queue | KEEP | Queued automation actions (8105): append-only work log, kept on a reset like the job runs. |
-| user_alert_rules | KEEP | Personal alert rules (0838): a personal preference, kept on a reset like the personal notification choices. |
 | user_alert_rule_fires | KEEP | Fires of the personal alert rules (0838): a log, kept on a reset. |
 | automation_rule_log | KEEP | What an automation rule did, or would do in a dry run (journal, 1170). |
-| user_alert_rule_fires | KEEP | The one notice per record per day each personal rule wrote (fire log, 0838). |
 | deployments | KEEP | Deployment log. |
 | mail_outbox | KEEP | Outgoing mail log with its own retention purge; see Open. |
 | status_transitions | KEEP | Approved state transitions (append-only by design, derived from step ledgers); see Open. |
