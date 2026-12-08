@@ -42,17 +42,26 @@ END $$;
 
 -- The sources due for a pull: on, not archived, with a URL, whose interval has passed (never pulled first).
 CREATE OR REPLACE FUNCTION inbound_pull_due(p_limit integer) RETURNS TABLE (source_id uuid, url text, token_enc text)
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  -- Only the pull job may call this (it returns the encrypted tokens).
+  IF public.app_ctx() ->> 'via' IS DISTINCT FROM 'job' THEN RAISE EXCEPTION 'inbound_pull_due: job only' USING ERRCODE = '42501'; END IF;
+  RETURN QUERY
   SELECT s.id, s.pull_url, s.pull_token_enc FROM public.inbound_sources s
   WHERE s.enabled AND s.archived_at IS NULL AND s.pull_url IS NOT NULL
     AND (s.pull_last_at IS NULL OR s.pull_last_at + make_interval(mins => s.pull_interval_min) <= now())
-  ORDER BY s.pull_last_at NULLS FIRST LIMIT greatest(1, least(p_limit, 20))
+  ORDER BY s.pull_last_at NULLS FIRST LIMIT greatest(1, least(p_limit, 20));
+END
 $$;
 
 -- Marks one pull attempt (success or failure): the interval is the throttle.
 CREATE OR REPLACE FUNCTION inbound_pull_mark(p_source uuid) RETURNS void
-LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  UPDATE public.inbound_sources SET pull_last_at = now() WHERE id = p_source
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  -- Only the pull job may mark an attempt.
+  IF public.app_ctx() ->> 'via' IS DISTINCT FROM 'job' THEN RAISE EXCEPTION 'inbound_pull_mark: job only' USING ERRCODE = '42501'; END IF;
+  UPDATE public.inbound_sources SET pull_last_at = now() WHERE id = p_source;
+END
 $$;
 
 -- The overview shows the pull of each source (never the token), patched in place and idempotent.

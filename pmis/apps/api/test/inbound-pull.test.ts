@@ -22,10 +22,12 @@ describe('inbound pull (migration 9432)', () => {
     await beginAs(db, adminId);
     const fails = async (run: () => Promise<unknown>, re: RegExp) => { await db.query('SAVEPOINT s'); await expect(run()).rejects.toThrow(re); await db.query('ROLLBACK TO s'); };
     const sid = randomUUID();
+    // the pull doors answer only the job (via job); the admin session is restored after each call
+    const job = async (q: string, a: unknown[] = []) => { await beginAs(db, null, { via: 'job' }); try { return await db.query(q, a); } finally { await beginAs(db, adminId); } };
     await db.query(`SELECT admin_save_inbound_source($1::uuid, 'pull-src', 'Pull source', $2, NULL, NULL, '[]'::jsonb, false, true, 200, 60, '{}'::text[], 'Add the test source', NULL) AS j`, [sid, reg.register_key]);
 
     // off by default: no URL, so never due
-    expect(((await db.query(`SELECT count(*)::int AS n FROM inbound_pull_due(10)`)).rows[0].n)).toBe(0);
+    expect(((await job(`SELECT count(*)::int AS n FROM inbound_pull_due(10)`)).rows[0].n)).toBe(0);
 
     // validation: https only, a reason, an existing source
     const save = (url: string | null, interval = 60, token: string | null = null, reason = 'Set the pull') =>
@@ -43,17 +45,19 @@ describe('inbound pull (migration 9432)', () => {
     expect(audit).toBeGreaterThan(0);
 
     // still not due while the source is off; due once enabled
-    expect(((await db.query(`SELECT count(*)::int AS n FROM inbound_pull_due(10)`)).rows[0].n)).toBe(0);
+    expect(((await job(`SELECT count(*)::int AS n FROM inbound_pull_due(10)`)).rows[0].n)).toBe(0);
     await db.query(`UPDATE inbound_sources SET enabled = true WHERE id = $1`, [sid]);
-    const due = (await db.query(`SELECT source_id::text, url, token_enc FROM inbound_pull_due(10)`)).rows;
+    const due = (await job(`SELECT source_id::text, url, token_enc FROM inbound_pull_due(10)`)).rows;
     expect(due).toHaveLength(1);
     expect(due[0]).toMatchObject({ source_id: sid, url: 'https://erp.example.com/feed', token_enc: 'v1:encrypted-token' });
 
     // the mark throttles to the interval
-    await db.query(`SELECT inbound_pull_mark($1::uuid)`, [sid]);
-    expect(((await db.query(`SELECT count(*)::int AS n FROM inbound_pull_due(10)`)).rows[0].n)).toBe(0);
+    await fails(() => db.query(`SELECT inbound_pull_mark($1::uuid)`, [sid]), /job only/);
+    await fails(() => db.query(`SELECT * FROM inbound_pull_due(10)`), /job only/);
+    await job(`SELECT inbound_pull_mark($1::uuid)`, [sid]);
+    expect(((await job(`SELECT count(*)::int AS n FROM inbound_pull_due(10)`)).rows[0].n)).toBe(0);
     await db.query(`UPDATE inbound_sources SET pull_last_at = now() - interval '31 minutes' WHERE id = $1`, [sid]);
-    expect(((await db.query(`SELECT count(*)::int AS n FROM inbound_pull_due(10)`)).rows[0].n)).toBe(1);
+    expect(((await job(`SELECT count(*)::int AS n FROM inbound_pull_due(10)`)).rows[0].n)).toBe(1);
 
     // clearing the URL switches the pull off and resets the clock; the token can be cleared
     await save(null);
