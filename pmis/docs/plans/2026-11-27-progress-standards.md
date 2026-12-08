@@ -2,6 +2,8 @@
 
 Status: in progress. One PR, one branch `feat/progress-standards`, contract label 0.15.269, migrations 0540+ in order, one commit per proposal, tests per proposal, docs EN+AR in the same PR. Owner decisions came from the project owner on 2026-11-27 and were relayed in chat. Merge order, deploy and main stay with the owner: the PR opens as a draft and merges only at a real 8/8 in an owner-granted window. No dependency changes; CHANGELOG.md untouched.
 
+Carrier check (2026-12-04, against main and open PR heads): the pull request this tracked, #458, is merged. Treat this file as the record of that work.
+
 ## Commits (all pushed)
 
 - [DONE] 0540 register / level-of-effort ground work.
