@@ -10,7 +10,7 @@ function Ring({ p, color }: { p: number; color: string }) {
   return (
     <svg className="rg" viewBox="0 0 74 74" aria-hidden="true">
       <circle cx="37" cy="37" r={r} fill="none" stroke="var(--pipe)" strokeWidth="4" />
-      <circle cx="37" cy="37" r={r} fill="none" stroke={color} strokeWidth="4" strokeLinecap="round" strokeDasharray={`${C * p} ${C}`} style={{ transition: 'stroke-dasharray .6s ease' }} />
+      <circle cx="37" cy="37" r={r} fill="none" stroke={color} strokeWidth="4" strokeLinecap="round" strokeDasharray={`${C * p} ${C}`} style={{ transition: 'stroke-dasharray var(--motion-slow) var(--ease-out)' }} />
     </svg>
   );
 }
