@@ -4,7 +4,7 @@ import { superDb } from './helpers';
 import { makeSite } from './wf-helpers';
 
 /**
- * RG-QI (D54, D33), migration 8055: Blocking of a Quality record and ITP Ready of a site are calculated (an unreleased Hold point, an NCR that is not closed, an open
+ * RG-QI (D54, D33), migration 9476: Blocking of a Quality record and ITP Ready of a site are calculated (an unreleased Hold point, an NCR that is not closed, an open
  * Major snag block; a site is ITP ready when every Hold point of it is released). Pure checks on the functions plus one site with real records.
  */
 let db: PgClient;
@@ -28,7 +28,7 @@ beforeAll(async () => {
 });
 afterAll(async () => { await db.end(); });
 
-describe('quality blocking (8055)', () => {
+describe('quality blocking (9476)', () => {
   it('a Hold point blocks until it is released; Witness and Review never block', async () => {
     expect(await blocking('itp', { point_type: 'Hold', result: 'Pending' })).toBe(true);
     expect(await blocking('qc', { point_type: 'hold' })).toBe(true);
@@ -59,7 +59,7 @@ describe('quality blocking (8055)', () => {
   });
 });
 
-describe('door block (8055)', () => {
+describe('door block (9476)', () => {
   it('the three functions belong to pmis_definer, are closed to PUBLIC and open to pmis_app', async () => {
     for (const f of ['quality_is_released(jsonb)', 'quality_is_blocking(text,jsonb,text)', 'quality_site_itp_ready(uuid)']) {
       const r = (await db.query(
@@ -79,7 +79,7 @@ describe('door block (8055)', () => {
   });
 });
 
-describe('site ITP Ready (8055, D33)', () => {
+describe('site ITP Ready (9476, D33)', () => {
   it('is ready with no Hold point, not ready with an unreleased one, ready again once the current version is released', async () => {
     expect(await itpReady()).toBe(true);
     await add('itp', { point_type: 'Witness', result: 'Pending' });

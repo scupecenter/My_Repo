@@ -1,5 +1,5 @@
--- 8055_quality_blocking_itp_ready (AUD-RG-QI-ITP-READY-BLOCKING): the Quality register's calculated Blocking and the site's calculated ITP Ready.
--- Mirror: db/sql/8055_quality_blocking_itp_ready.sql (kept identical to prisma/migrations/8055_quality_blocking_itp_ready/migration.sql).
+-- 9476_quality_blocking_itp_ready (AUD-RG-QI-ITP-READY-BLOCKING): the Quality register's calculated Blocking and the site's calculated ITP Ready.
+-- Mirror: db/sql/9476_quality_blocking_itp_ready.sql (kept identical to prisma/migrations/9476_quality_blocking_itp_ready/migration.sql).
 --
 -- Stories RG-QI (D54, D33): Blocking is calculated, never typed: an unreleased Hold point, an NCR that is not closed, or an open Major snag blocks.
 -- ITP Ready of a site is calculated from Quality Inspections: every Hold point of the site is released.

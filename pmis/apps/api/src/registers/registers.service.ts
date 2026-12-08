@@ -667,7 +667,7 @@ export class RegistersService {
         }
       }
     }
-    // RG-QI (D54, D33; migration 8055): the calculated Blocking of a Quality record and the calculated ITP Ready of its site, read only and never stored. ITP Ready is
+    // RG-QI (D54, D33; migration 9476): the calculated Blocking of a Quality record and the calculated ITP Ready of its site, read only and never stored. ITP Ready is
     // also given on a Readiness & Handover row, but only to a caller who has Quality view for the row's region (the check reads Quality records, so it is never answered from
     // records the caller may not see).
     const qiRows = rows.filter((r) => r.register_key === 'quality');
