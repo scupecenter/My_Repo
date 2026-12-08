@@ -84,7 +84,7 @@ describe('FT-10 chat attachments', () => {
     const attId: string = up.body.id;
     const r1 = await t.empApi.call('post', `/messages/threads/${id}/replies`, { body: 'Attached.', attachment_ids: [attId] });
     expect(r1.status).toBe(201);
-    expect(r1.body.replies[0].attachments).toEqual([{ id: attId, original_name: 'report.pdf', mime_type: 'application/pdf', size_bytes: PDF.length }]);
+    expect(r1.body.replies[0].attachments).toEqual([{ id: attId, original_name: 'report.pdf', ext: 'pdf', mime_type: 'application/pdf', size_bytes: PDF.length }]); // ext rides along on the M1 DTO
     // the other participant downloads it; a stranger gets 404
     const dl = await request(app.getHttpServer()).get(`/api/v1/messages/threads/${id}/attachments/${attId}`)
       .set('Cookie', `pmis_session=${t.bossApi.token}`).set('X-Forwarded-For', t.bossApi.ip);
