@@ -143,4 +143,8 @@ describe('Plan markup (PM-1)', () => {
     expect((await admin.api.call('get', `/plans/${sheet}`)).status).toBe(422);
     expect((await db.query(`SELECT 1 FROM plan_sheets WHERE id = $1 AND archived_at IS NULL`, [sheet])).rows).toHaveLength(1);
   });
+
+  it('the pm_enabled door refuses a session with no signed-in actor', async () => {
+    await expect(db.query('SELECT pm_enabled()')).rejects.toThrow(/no signed-in actor/);
+  });
 });

@@ -84,9 +84,11 @@ END $$;
 
 -- The switch: reads and writes refuse while the plan_markup section of ui.features is disabled (seeded off).
 CREATE OR REPLACE FUNCTION pm_enabled() RETURNS boolean
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT coalesce((public.ui_features_json() #>> '{sections,plan_markup,enabled}')::boolean, false)
-$$;
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN coalesce((public.ui_features_json() #>> '{sections,plan_markup,enabled}')::boolean, false);
+END $$;
 
 -- Sheets of a site, newest first, each with its pin and markup counts.
 CREATE OR REPLACE FUNCTION pm_plans_list(p_site uuid) RETURNS jsonb
