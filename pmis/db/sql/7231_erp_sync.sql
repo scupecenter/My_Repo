@@ -72,6 +72,7 @@ CREATE FUNCTION public.erp_mirror_upsert(p_items jsonb) RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE e jsonb; n int := 0;
 BEGIN
+  -- grant-gate: called only by the ERP sync job with the item rows it just read; the tables are read-only to the app role and the sync is off by default
   IF p_items IS NULL OR jsonb_typeof(p_items) <> 'array' THEN PERFORM public.wf_err('validation_failed'); END IF;
   FOR e IN SELECT * FROM jsonb_array_elements(p_items) LOOP
     INSERT INTO public.erp_items (item_code, name, unit, quantity_on_hand, erp_updated_at)

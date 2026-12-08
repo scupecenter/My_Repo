@@ -11,7 +11,7 @@ import { erpRunSchema } from "./erp-sync.schema";
 
 const TICK_MS = 60_000;
 const TIMEOUT_MS = 10_000;
-const USER_AGENT = "GSDN-Workspace-erp-sync/1.0 (item mirror; non-personal)";
+const USER_AGENT = "sham-erp-sync/1.0 (item mirror; non-personal)";
 
 interface ErpConfig {
   enabled: boolean;
