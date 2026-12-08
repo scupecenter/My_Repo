@@ -37,12 +37,20 @@ CREATE TRIGGER b_settings_po_receipt_check_delete BEFORE DELETE ON settings FOR 
   WHEN (OLD.key = 'warehouse.po_receipt_check') EXECUTE FUNCTION settings_guarded_keys();
 
 CREATE OR REPLACE FUNCTION po_receipt_check_json() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+#variable_conflict use_column
+BEGIN
+  -- grant-gate: a signed-in actor, or a signed job context (via = job with a job_name); nothing else.
+  IF public.app_actor() IS NULL AND (public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'po_receipt_check_json: sign in or job context required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN (
   SELECT jsonb_build_object(
     'enabled', coalesce((s.value ->> 'enabled')::boolean, false),
     'version', coalesce((s.value ->> 'version')::int, 0), 'updated_at', s.updated_at, 'updated_by', s.updated_by)
   FROM public.settings s WHERE s.key = 'warehouse.po_receipt_check'
-$$;
+  );
+END $$;
 
 CREATE OR REPLACE FUNCTION admin_save_po_receipt_check(p_config jsonb, p_reason text, p_version integer) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
