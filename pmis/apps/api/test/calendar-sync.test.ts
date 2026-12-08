@@ -2,7 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
-import { API, Api, makeUser, setCookies, startApp, superDb } from './helpers';
+import { beginAs, API, Api, makeUser, setCookies, startApp, superDb } from './helpers';
 import { actor } from './wf-helpers';
 import {
   GRAPH_HOSTS, OAUTH_SECRET_RE, OutlookCalendarClient, assertProviderUrl, fromGoogleEvent, fromOutlookEvent, newOAuthSecrets, planPull, planPush, sha256Hex, toGoogleEvent, toOutlookEvent,
@@ -320,7 +320,7 @@ describe('calendar sync callback: the state travels with its browser', () => {
   it('hands out a random state and a bound cookie, and refuses a callback without the cookie, with another one, or twice', async () => {
     const a = await actor(app2, db, { level: 'entry', regions: [5] });
     const start = await a.api.call('post', '/me/calendar-sync/auth/google', {});
-    expect(start.status).toBe(200);
+    expect(start.status, JSON.stringify(start.body)).toBe(200);
     const state = new URL(start.body.url).searchParams.get('state') as string;
     expect(state).toMatch(OAUTH_SECRET_RE);
     const sc = setCookies(start).find((x) => x.startsWith('sham_calstate=')) as string;
