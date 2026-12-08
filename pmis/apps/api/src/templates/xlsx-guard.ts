@@ -1,3 +1,4 @@
+import { readEnvWithFallback } from '../config/env-fallback';
 import { inflateRawSync } from 'node:zlib';
 import { strFromU8, strToU8, zipSync } from 'fflate';
 
@@ -23,10 +24,11 @@ interface Entry {
 }
 
 const MAX_ENTRIES = 500;
-/** The default budget of the unzipped workbook; PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES (set by the installer from the server's env file) can raise it. */
+/** The default budget of the unzipped workbook; SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES (set by the installer from the server's env file) can raise it. */
 export const MAX_UNCOMPRESSED_BYTES = 40 * 1024 * 1024;
 export const maxUncompressedBytes = (): number => {
-  const v = Number(process.env.PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES);
+  const raw = readEnvWithFallback('SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES', 'PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES');
+  const v = raw === undefined ? NaN : Number(raw);
   return Number.isFinite(v) && v > 0 ? Math.floor(v) : MAX_UNCOMPRESSED_BYTES;
 };
 const MAX_RATIO = 200;
@@ -99,7 +101,7 @@ const FORBIDDEN_PARTS = [/vbaproject/i, /^xl\/macrosheets\//i, /^xl\/dialogsheet
 export function guardXlsx(fileName: string, buf: Buffer): GuardResult {
   const lower = fileName.toLowerCase();
   if (lower.endsWith('.xlsm') || lower.endsWith('.xlsb') || lower.endsWith('.xls') || lower.endsWith('.xltm')) {
-    return { ok: false, reason: 'macros_not_allowed', detail: 'Only plain .xlsx workbooks made from GSDN Workspace template are accepted (no macros, no .xls, .xlsb or .xlsm).' };
+    return { ok: false, reason: 'macros_not_allowed', detail: 'Only plain .xlsx workbooks made from Sham PMIS template are accepted (no macros, no .xls, .xlsb or .xlsm).' };
   }
   if (!lower.endsWith('.xlsx')) return { ok: false, reason: 'not_xlsx', detail: 'The file must be an .xlsx workbook.' };
   const entries = readDirectory(buf);
