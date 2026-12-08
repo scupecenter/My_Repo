@@ -37,3 +37,13 @@ export function useDeleteScopedSetting() {
     onSettled: () => { void qc.invalidateQueries({ queryKey: ["scopedSettings"] }); },
   });
 }
+
+/** 0.15.9152: the effective value of one key for the caller and the layer it won at (admin.settings view). 404 means no layer holds the key. */
+export type ResolvedSetting = { key: string; found: boolean; value: unknown; scope: SettingScope | null };
+export const useResolvedSetting = (key: string, owner: { project?: string; device?: string }, enabled: boolean) =>
+  useQuery({
+    queryKey: ["resolvedSetting", key, owner.project ?? "", owner.device ?? ""],
+    enabled: enabled && key.length > 0,
+    retry: false,
+    queryFn: () => api.get<ResolvedSetting>("/settings/resolved", { query: { key, project: owner.project || undefined, device: owner.device || undefined } }),
+  });
