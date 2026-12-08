@@ -1,5 +1,5 @@
--- 7222_multi_project_membership (contract 0.15.7222): Multi Project membership, picker and switcher preparation.
--- Mirror: db/sql/7222_multi_project_membership.sql (kept byte-identical).
+-- 7226_multi_project_membership (contract 0.15.7226): Multi Project membership, picker and switcher preparation.
+-- Mirror: db/sql/7226_multi_project_membership.sql (kept byte-identical).
 -- Additive and off by default: project_members, full multi_project.config settings, a permission-filtered project
 -- directory for the post-login picker, and an own-default-project door for the switcher. Project isolation in the
 -- signed RLS context is a later slice; this slice changes no existing answer while the setting is off.
@@ -38,11 +38,12 @@ END $$;
 
 -- Membership is configuration: data reset keeps it, like projects.
 DO $$
-DECLARE def text;
+DECLARE def text; n integer; a text := '''projects''';
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
   IF position('''project_members''' IN def) = 0 THEN
-    IF position('''projects''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the projects keep anchor was not found'; END IF;
+    n := (length(def) - length(replace(def, a, ''))) / length(a);
+    IF n <> 1 THEN RAISE EXCEPTION 'data_reset_plan: the projects keep anchor matched % times, expected exactly 1', n; END IF;
     def := replace(def, '''projects''', '''projects'', ''project_members''');
   END IF;
   EXECUTE def;
@@ -150,3 +151,8 @@ BEGIN
   RETURN public.project_directory_json();
 END
 $$;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
+    GRANT SELECT, UPDATE ON public.project_members TO pmis_reset_owner;
+  END IF;
+END $$;

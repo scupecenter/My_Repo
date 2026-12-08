@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-/** PUT /settings/multi-project body (contract 0.15.7222). The database checks the shape again. */
+/** PUT /settings/multi-project body (contract 0.15.7226). The database checks the shape again. */
 export const multiProjectPutSchema = z
   .object({
     reason: z.string().trim().min(3).max(1000),

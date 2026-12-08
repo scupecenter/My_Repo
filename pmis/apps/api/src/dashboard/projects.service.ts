@@ -10,7 +10,7 @@ import { defaultProjectSchema, multiProjectPutSchema } from "./projects.schema";
 type Json = Record<string, unknown>;
 
 /**
- * Multi Project (contract 0.15.7222, migration 7222): membership, the post-login picker directory, the switcher
+ * Multi Project (contract 0.15.7226, migration 7226): membership, the post-login picker directory, the switcher
  * default door and the full settings. Off by default; project isolation in the signed RLS context is a later slice,
  * so this slice changes no existing answer while disabled.
  */
