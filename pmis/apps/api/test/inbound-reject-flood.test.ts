@@ -15,6 +15,7 @@ describe('inbound_reject flood guard', () => {
       `INSERT INTO inbound_sources (id, code, label, register_key) VALUES (gen_random_uuid(), $1, 'flood', $2) RETURNING id`, [code, reg])).rows[0].id as string;
     await db.query(
       `INSERT INTO inbound_requests (source_id, ip, status, reason) SELECT $1::uuid, '198.51.100.1', 'rejected', 'bad_nonce' FROM generate_series(1, 2000)`, [src]);
+    await db.query(`SELECT set_config('app.job_name', 'inbound_receive', false)`);
     await db.query(`SELECT inbound_reject($1::uuid, 'ik_0123456789abcdef', '203.0.113.9', 'replay')`, [src]);
     await db.query(`SELECT inbound_reject($1::uuid, 'ik_0123456789abcdef', '203.0.113.10', 'rate_limited')`, [src]);
     const rows = (await db.query(`SELECT count(*)::int AS n FROM inbound_requests WHERE source_id = $1 AND reason <> 'flood_aggregate'`, [src])).rows[0].n;

@@ -8,6 +8,8 @@ CREATE OR REPLACE FUNCTION inbound_reject(p_source uuid, p_key text, p_ip text, 
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE n integer; day_start timestamptz := date_trunc('day', now());
 BEGIN
+  -- door rule: the API opens the signed 'inbound_receive' job context before it logs a rejection (inbound.service.ts inJob); inbound_receive keeps it for its own calls
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'inbound_receive' THEN RAISE EXCEPTION 'inbound job context required' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT count(*) INTO n FROM public.inbound_requests x
    WHERE x.source_id = p_source AND x.status = 'rejected' AND x.received_at >= day_start AND x.reason IS DISTINCT FROM 'flood_aggregate';
   IF n >= 2000 THEN
