@@ -10,7 +10,7 @@ import type { ContractorRulesInput, Holiday, NotificationPolicyInput, SecurityLo
 import { tripoliToday } from '@/lib/today';
 import { weightIssues } from '@/lib/weights';
 import { NAV_SIDE } from '@/lib/navLayout';
-import { accountKeyOf, capacityPlan, CARD_KEYS, cred, db, identity, loginBgSlots, loginPage, loginPagePublic, putUiAssetBytes, save, stepUpValid, uiAssetBytesOf, viewer } from './db';
+import { accountKeyOf, capacityPlan, fieldFormRows, fieldForms, CARD_KEYS, cred, db, identity, loginBgSlots, loginPage, loginPagePublic, putUiAssetBytes, save, stepUpValid, uiAssetBytesOf, viewer } from './db';
 import { BRANDS, isBrand } from '@/lib/brands';
 import { APPEARANCE_OPTIONS } from '../lib/appearance';
 import { guard, page, problem, stepUp } from './handlers';
@@ -77,7 +77,7 @@ const scoreOf = () => {
 /** The files and exports limits (contract 0.15.2771): the setting files.limits; the defaults are the former code values. */
 const FL_RANGES = { company_file_max_mb: { default: 25, min: 1, max: 200 }, media_export_max_items: { default: 1000, min: 10, max: 5000 }, presence_minutes: { default: 5, min: 1, max: 60 }, finance_scan_max_rows: { default: 200, min: 50, max: 5000 } };
 let flState = { company_file_max_mb: 25, media_export_max_items: 1000, presence_minutes: 5, finance_scan_max_rows: 200, version: 0, updated_at: null as string | null, updated_by: null };
-const flEnv = [{ key: 'PMIS_IMPORT_MAX_BYTES', value: 5242880, source: 'default' }, { key: 'PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES', value: 52428800, source: 'default' }, { key: 'PMIS_IMPORT_MAX_ROWS', value: 2000, source: 'default' }];
+const flEnv = [{ key: 'SHAM_IMPORT_MAX_BYTES', value: 5242880, source: 'default' }, { key: 'SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES', value: 52428800, source: 'default' }, { key: 'SHAM_IMPORT_MAX_ROWS', value: 2000, source: 'default' }];
 
 /** The schedules (contract 0.15.2772): the setting jobs.hours; the defaults are the former code hours. */
 const SC_DEFAULTS = { daily: 2, storage_purge: 3, malware_rescan: 4, integrity: 3 };
@@ -123,6 +123,10 @@ const isAdmin = () => viewer()?.key === 'pm';
 const targetPolicy: { manual_override: boolean; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
   { manual_override: false, version: 1, updated_at: null, updated_by: null };
 const targetPolicyView = () => ({ ...targetPolicy, can_edit: isAdmin() });
+type FieldFormsBody = { code: string; name_en: string; name_ar: string; enabled: boolean; signature: boolean; fields: { key: string; label_en: string; label_ar: string; type: string; required: boolean; options: string[] }[] }[];
+const formKindOk = (f: FieldFormsBody[number]): boolean => /^[a-z0-9_]{2,30}$/.test(f.code) && !!f.name_en?.trim() && typeof f.enabled === 'boolean' && typeof f.signature === 'boolean' && Array.isArray(f.fields) && f.fields.length <= 30
+  && new Set(f.fields.map((x) => x.key)).size === f.fields.length
+  && f.fields.every((x) => /^[a-z0-9_]{2,30}$/.test(x.key) && !!x.label_en?.trim() && ['text', 'longtext', 'number', 'yesno', 'choice'].includes(x.type) && typeof x.required === 'boolean' && Array.isArray(x.options) && (x.type === 'choice' ? x.options.length >= 2 && x.options.length <= 20 : x.options.length === 0));
 const needAdmin = () => guard() ?? (isAdmin() ? null : problem(403, 'action_forbidden', 'Administrators only'));
 const fields = (...errors: { path: string; code: string }[]) => problem(422, 'validation_failed', 'Validation failed', { errors });
 const reasonErr = (r?: string) => ((r ?? '').trim().length < 3 || (r ?? '').length > 1000 ? fields({ path: '/reason', code: 'required' }) : null);
@@ -135,6 +139,8 @@ const SV_CATALOGUE: SvItem[] = [
   { group: 'timing', key: 'mail.retry_minutes', kind: 'int_list', min: 1, max: 1440, min_items: 1, max_items: 10, default: [1, 5, 15, 60, 240] },
   { group: 'knowledge', key: 'knowledge.page_size', kind: 'int', min: 5, max: 50, default: 20 },
   { group: 'knowledge', key: 'knowledge.only_approved', kind: 'bool', default: true },
+  { group: 'backup', key: 'backup.drive_upload_enabled', kind: 'bool', default: false },
+  { group: 'backup', key: 'backup.drive_keep_copies', kind: 'int', min: 1, max: 60, default: 7 },
 ];
 const svState = { version: 0, values: {} as Record<string, unknown> };
 const svOut = (group: string) => {
@@ -428,7 +434,7 @@ const finReaders: { enabled: boolean; role_codes: string[]; version: number; upd
   { enabled: false, role_codes: ['FIN_OFFICER', 'PM'], version: 1, updated_at: null, updated_by: null };
 const financeReadersView = () => ({ ...finReaders, roles: FIN_ROLES, can_edit: isAdmin() });
 // 0920: the product name (setting ui.product_name): the default until an admin edits it
-const DEFAULT_PRODUCT_NAME = 'Telecom Site Delivery Workspace';
+const DEFAULT_PRODUCT_NAME = 'Sham PMIS';
 const productName = { name: DEFAULT_PRODUCT_NAME, version: 1 };
 const productNameView = () => ({ name: productName.name, is_default: productName.name === DEFAULT_PRODUCT_NAME, version: productName.version });
 const identityView = () => ({ ...identity(), brands: [...BRANDS], can_edit: isAdmin() });
@@ -489,6 +495,8 @@ const importsView = () => {
   return { async_rows: c.async_rows, default_async_rows: 50, min: 10, max: 500, updated_at: c.updated_at, updated_by: c.updated_by ? ref(c.updated_by) : null, version: c.version, can_edit: isAdmin() };
 };
 /** D49 part 3 (0.15.322): imports.upload_policy. */
+const MERGE = { templates_owner: false, version: 1, updated_at: null as string | null };
+const mergeView = () => ({ templates_owner: MERGE.templates_owner, default: false, updated_at: MERGE.updated_at, updated_by: null, version: MERGE.version, can_edit: isAdmin(), can_merge: isAdmin() });
 const MATCH = { auto: 90, review: 60, gap: 10, version: 1, updated_at: null as string | null };
 const matchView = () => ({ auto: MATCH.auto, review: MATCH.review, gap: MATCH.gap, defaults: { auto: 90, review: 60, gap: 10 }, updated_at: MATCH.updated_at, updated_by: null, version: MATCH.version, can_edit: isAdmin() });
 const policyView = () => {
@@ -610,6 +618,9 @@ let snapState = { version: 0, weekday: 4, updated_at: null as string | null, upd
 const snapView = () => ({ ...snapState });
 let tabState = { version: 0, cw: ['A2', 'A4'], te: ['A5', 'A6', 'A7'], updated_at: null as string | null, updated_by: null as null };
 const tabView = () => ({ ...tabState });
+/** The site-complexity weighting switch (contract 0.15.4682): on until saved off. */
+let cxState = { version: 0, enabled: true, updated_at: null as string | null, updated_by: null as null };
+const cxView = () => ({ ...cxState });
 /** The colours of the progress figures (contract 0.15.432): nothing enabled until saved, the suggested numbers shown. */
 const RAG_CAT = [
   { code: 'spi', label_en: 'Progress vs plan index (SPI)', label_ar: 'مؤشر التقدم مقابل الخطة (SPI)', unit: 'index', min: 0, max: 5, default_green: 0.95, default_amber: 0.85 },
@@ -647,7 +658,7 @@ const bandsView = () => ({ ...bandsState });
 /** Outbound notifications (contract 0.15.475): the switch is OFF by default, no destination, version 0 until the first save. */
 type ObDest = { id: string; kind: 'webhook' | 'email' | 'chat'; label: string; target: string; has_secret: boolean; events: string[]; registers: string[]; active: boolean; archived_at: string | null; updated_at: string; queued: number; dead: number };
 let obState = { version: 0, enabled: false, destinations: [] as ObDest[] };
-const obView = () => ({ enabled: obState.enabled, locked: false, version: obState.version, event_kinds: ['task_assigned', 'task_rejected', 'reassigned', 'assignment_request', 'followed_change', 'site_draft_assigned', 'site_draft_approved', 'site_draft_returned', 'absence_alert', 'import_batch', 'record_created', 'record_status_changed', 'record_approved', 'record_deleted', 'approval_due', 'sla_escalation'], register_keys: ['issues', 'risks', 'permits'], destinations: obState.destinations });
+const obView = () => ({ enabled: obState.enabled, locked: false, version: obState.version, event_kinds: ['task_assigned', 'task_rejected', 'reassigned', 'assignment_request', 'followed_change', 'site_draft_assigned', 'site_draft_approved', 'site_draft_returned', 'absence_alert', 'import_batch', 'record_created', 'record_status_changed', 'record_approved', 'record_deleted', 'approval_due', 'sla_escalation', 'record_rejected', 'gate_passed', 'record_cancelled', 'sla_not_started', 'sla_missing_attachment', 'sla_near_max', 'sla_exceeded', 'sla_record_breach', 'sla_record_warning', 'sla_record_overdue', 'sla_task_warning', 'sla_task_overdue', 'due_date', 'expiry_radar', 'team_safety_cert', 'alert_rule', 'snag_raised', 'snag_closed', 'risk_raised', 'risk_changed'], register_keys: ['issues', 'risks', 'permits'], destinations: obState.destinations });
 
 /** Goals (contract 0.15.160): the list in memory; the progress is a fixed demo count against each goal. */
 const GOALS_CATALOGUE = {
@@ -971,6 +982,20 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     tabState = { ...tabState, version: tabState.version + 1, cw: b.cw!, te: b.te!, updated_at: new Date().toISOString() };
     return HttpResponse.json(tabView(), tag(tabState.version));
+  }),
+  // ------------------------------------------------------------------ site-complexity weighting switch (contract 0.15.4682)
+  http.get(`${B}/settings/dashboard/site-complexity-weighting`, () => { const g = guard(); if (g) return g; return HttpResponse.json(cxView(), tag(cxState.version)); }),
+  http.put(`${B}/settings/dashboard/site-complexity-weighting`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, cxState.version); if (p) return p;
+    const b = (await request.json()) as { enabled?: boolean; reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    cxState = { ...cxState, version: cxState.version + 1, enabled: b.enabled!, updated_at: new Date().toISOString() };
+    return HttpResponse.json(cxView(), tag(cxState.version));
   }),
   // ------------------------------------------------------------------ progress figure colours (contract 0.15.432, settings review gap 5)
   // ------------------------------------------------------------------ outbound notifications (contract 0.15.475, D8): off by default
@@ -1379,6 +1404,23 @@ export const settingsHandlers = [
     Object.assign(MATCH, { auto: b.auto!, review: b.review!, gap: b.gap!, version: MATCH.version + 1, updated_at: new Date().toISOString() });
     return HttpResponse.json(matchView(), tag(MATCH.version));
   }),
+  http.get(`${B}/settings/imports/merge`, () => { const g = guard(); if (g) return g; return HttpResponse.json(mergeView(), tag(MERGE.version)); }),
+  http.put(`${B}/settings/imports/merge`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, MERGE.version); if (p) return p;
+    const b = await body<{ templates_owner?: boolean; reason?: string }>(request);
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (typeof b.templates_owner !== 'boolean') errs.push({ path: '/templates_owner', code: 'required' });
+    if (errs.length) return fields(...errs);
+    Object.assign(MERGE, { templates_owner: b.templates_owner!, version: MERGE.version + 1, updated_at: new Date().toISOString() });
+    return HttpResponse.json(mergeView(), tag(MERGE.version));
+  }),
+  http.get(`${B}/settings/site-merge/log`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ items: [{ duplicate_id: '00000000-0000-4000-8000-0000000000a1', duplicate_code: 'TRP-001-DUP', duplicate_name: 'Tripoli Central', keep_id: '00000000-0000-4000-8000-000000000001', keep_code: 'TRP-001', keep_name: 'Tripoli Central', merged_at: '2026-11-20T09:00:00Z', merged_by: 'Project Manager' }] });
+  }),
   http.post(`${B}/settings/imports/match/test`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const b = await body<{ kind?: string; values?: string[] }>(request);
@@ -1491,6 +1533,62 @@ export const settingsHandlers = [
     });
     return HttpResponse.json({ horizon_weeks: c.horizon_weeks, weeks, regions, undated_tasks: 0 });
   }),
+
+  // ------------------------------------------------------------------ 0.15.1496: field forms (kinds, fill, list, signature)
+  http.get(`${B}/settings/field-forms`, () => { const g = guard(); if (g) return g; const j = { ...fieldForms(), can_edit: isAdmin() }; return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/field-forms`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ forms?: FieldFormsBody; reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['forms', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    if (!Array.isArray(b.forms) || b.forms.length > 20 || !b.forms.every(formKindOk) || new Set(b.forms.map((f) => f.code)).size !== b.forms.length) errs.push({ path: '/forms', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, fieldForms().version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    const cur = fieldForms();
+    if (JSON.stringify(b.forms) === JSON.stringify(cur.forms)) return problem(409, 'invalid_transition', 'These are already the field forms.');
+    const v = viewer()!;
+    Object.assign(cur, { forms: b.forms, version: cur.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } }); save();
+    const j = { ...cur, can_edit: isAdmin() };
+    return HttpResponse.json(j, tag(j.version));
+  }),
+  http.post(`${B}/sites/:id/field-forms`, async ({ request, params }) => {
+    const g = guard(); if (g) return g;
+    const b = await body<{ client_id?: string; form_code?: string; answers?: Record<string, unknown>; signature?: string | null; signer_name?: string | null; captured_at?: string }>(request);
+    const first = fieldFormRows().find((r) => r.client_id === b.client_id);
+    if (first) return HttpResponse.json({ id: first.id, replayed: true, submitted_at: first.submitted_at }, { status: 201 });
+    const kind = fieldForms().forms.find((f) => f.code === b.form_code && f.enabled);
+    if (!kind || typeof b.client_id !== 'string' || !b.answers || typeof b.answers !== 'object') return fields({ path: '/form_code', code: 'unknown_form' });
+    const errs: { path: string; code: string }[] = [];
+    for (const k of Object.keys(b.answers)) if (!kind.fields.some((f) => f.key === k)) errs.push({ path: `/answers/${k}`, code: 'unknown_field' });
+    for (const f of kind.fields) {
+      const v = b.answers[f.key];
+      const empty = v === undefined || v === null || (typeof v === 'string' && v.trim() === '');
+      if (empty) { if (f.required) errs.push({ path: `/answers/${f.key}`, code: 'required' }); continue; }
+      if ((f.type === 'number' && typeof v !== 'number') || (f.type === 'yesno' && typeof v !== 'boolean') || (f.type === 'choice' && !f.options.includes(String(v)))) errs.push({ path: `/answers/${f.key}`, code: 'invalid' });
+    }
+    if (kind.signature && (!b.signature || !b.signer_name)) errs.push({ path: '/signature', code: 'required' });
+    if (!kind.signature && b.signature) errs.push({ path: '/signature', code: 'invalid' });
+    if (errs.length) return fields(...errs);
+    const v = viewer()!;
+    const row = { id: crypto.randomUUID(), client_id: b.client_id, site_id: String(params.id), form_code: kind.code, answers: b.answers, signature: b.signature ?? null, signer_name: b.signer_name ?? null,
+      captured_at: b.captured_at ?? new Date().toISOString(), submitted_at: new Date().toISOString(), submitted_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } };
+    fieldFormRows().push(row); save();
+    return HttpResponse.json({ id: row.id, replayed: false, submitted_at: row.submitted_at }, { status: 201 });
+  }),
+  http.get(`${B}/sites/:id/field-forms`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const items = fieldFormRows().filter((r) => r.site_id === String(params.id)).sort((a, b) => (a.submitted_at < b.submitted_at ? 1 : -1))
+      .map((r) => ({ id: r.id, form_code: r.form_code, answers: r.answers, signed: r.signature !== null, signer_name: r.signer_name, captured_at: r.captured_at, submitted_at: r.submitted_at, submitted_by: r.submitted_by }));
+    return HttpResponse.json({ items });
+  }),
+  http.get(`${B}/field-forms/:id/signature`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const r = fieldFormRows().find((x) => x.id === String(params.id));
+    return r?.signature ? HttpResponse.json({ signature: r.signature }) : problem(404, 'not_found', 'Not found');
+  }),
+
 
   // ------------------------------------------------------------------ 0.15.97: Settings, Screens, Login page (the sign-in page settings); the public door answers only what the page renders
   http.get(`${B}/settings/login-page/public`, () => HttpResponse.json(loginPagePublic(), { headers: { 'Cache-Control': 'public, max-age=30' } })),
@@ -2612,12 +2710,22 @@ export const settingsHandlers = [
           else if (k === 'equipment_interval_months') { if (!Number.isInteger(o[k]) || (o[k] as number) < 1 || (o[k] as number) > 120) errs.push({ path: `${path}/${k}`, code: 'out_of_range' }); }
           else if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
         }
+      } else if (name === 'field_registers') {
+        for (const k of Object.keys(o)) if (k !== 'keys') errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        const ks = o.keys;
+        if (ks !== undefined && (!Array.isArray(ks) || ks.length > 20 || ks.some((x) => typeof x !== 'string' || !/^[a-z0-9_]{2,40}$/.test(x)))) errs.push({ path: `${path}/keys`, code: 'invalid' });
       } else if (name === 'triage') {
         for (const key of Object.keys(o)) if (!['keys', 'later', 'group', 'bulk_confirm'].includes(key)) errs.push({ path: `${path}/${key}`, code: 'unknown_key' });
         if (o.keys !== undefined && typeof o.keys !== 'boolean') errs.push({ path: `${path}/keys`, code: 'invalid' });
         if (o.later !== undefined && !['tomorrow', 'next_sunday', 'in_a_week'].includes(o.later as string)) errs.push({ path: `${path}/later`, code: 'invalid' });
         if (o.bulk_confirm !== undefined && (!Number.isInteger(o.bulk_confirm) || (o.bulk_confirm as number) < 2 || (o.bulk_confirm as number) > 500)) errs.push({ path: `${path}/bulk_confirm`, code: 'out_of_range' });
         if (o.group !== undefined && !['none', 'record', 'kind'].includes(o.group as string)) errs.push({ path: `${path}/group`, code: 'invalid' });
+      } else if (name === 'cpm') {
+        for (const key of Object.keys(o)) if (!['enabled', 'show_float', 'near_days', 'deadline', 'deadline_offset_days', 'min_duration_days'].includes(key)) errs.push({ path: `${path}/${key}`, code: 'unknown_key' });
+        for (const key of ['enabled', 'show_float']) if (o[key] !== undefined && typeof o[key] !== 'boolean') errs.push({ path: `${path}/${key}`, code: 'invalid' });
+        if (o.deadline !== undefined && !['baseline', 'none'].includes(o.deadline as string)) errs.push({ path: `${path}/deadline`, code: 'invalid' });
+        const rng: Record<string, [number, number]> = { near_days: [0, 90], min_duration_days: [0, 30], deadline_offset_days: [-365, 365] };
+        for (const [key, [lo, hi]] of Object.entries(rng)) if (o[key] !== undefined && (!Number.isInteger(o[key]) || (o[key] as number) < lo || (o[key] as number) > hi)) errs.push({ path: `${path}/${key}`, code: 'out_of_range' });
       } else if (name === 'field_first') {
         for (const key of Object.keys(o)) if (!['tab_bar', 'pull_refresh', 'one_hand'].includes(key)) errs.push({ path: `${path}/${key}`, code: 'unknown_key' });
         for (const key of ['tab_bar', 'pull_refresh', 'one_hand']) if (o[key] !== undefined && typeof o[key] !== 'boolean') errs.push({ path: `${path}/${key}`, code: 'invalid' });
@@ -2951,7 +3059,7 @@ export const settingsHandlers = [
     return HttpResponse.json({
       rules: ALERT_RULES,
       catalogue: {
-        kinds: [{ kind: 'weekly_status_missing', params: [] }, { kind: 'record_idle', params: ['register_key', 'state', 'days'] }, { kind: 'kpi_threshold', params: ['kpi', 'op', 'value'] }, { kind: 'advance_unsettled', params: ['days'] }, { kind: 'invoice_due_soon', params: ['days'] }, { kind: 'link_orphans', params: ['register_key', 'field_code', 'min_rows'] }, { kind: 'sla_breach', params: ['party_type', 'min_late_days', 'min_snags'] }, { kind: 'link_empty', params: ['register_key', 'field_code', 'min_rows'] }, { kind: 'dlp_ending', params: ['days_before'] }, { kind: 'result_failed', params: ['register_key', 'field_code', 'fail_values', 'snag_field', 'auto_snag'] }, { kind: 'date_approaching', params: ['register_key', 'date_field', 'days_before'] }, { kind: 'stock_below_reorder', params: ['draft_pr'] }, { kind: 'region_progress_drop', params: ['points', 'days'] }, { kind: 'stuck_site', params: ['days'] }, { kind: 'contractor_rejection_spike', params: ['days', 'min_rejections', 'factor'] }, { kind: 'link_conflict', params: ['register_key', 'field_code', 'min_rows'] }, { kind: 'company_doc_expiry', params: ['type_code', 'days'] }],
+        kinds: [{ kind: 'weekly_status_missing', params: [] }, { kind: 'record_idle', params: ['register_key', 'state', 'days'] }, { kind: 'kpi_threshold', params: ['kpi', 'op', 'value'] }, { kind: 'advance_unsettled', params: ['days'] }, { kind: 'invoice_due_soon', params: ['days'] }, { kind: 'link_orphans', params: ['register_key', 'field_code', 'min_rows'] }, { kind: 'sla_breach', params: ['party_type', 'min_late_days', 'min_snags'] }, { kind: 'link_empty', params: ['register_key', 'field_code', 'min_rows'] }, { kind: 'dlp_ending', params: ['days_before'] }, { kind: 'result_failed', params: ['register_key', 'field_code', 'fail_values', 'snag_field', 'auto_snag'] }, { kind: 'date_approaching', params: ['register_key', 'date_field', 'days_before'] }, { kind: 'stock_below_reorder', params: ['draft_pr'] }, { kind: 'region_progress_drop', params: ['points', 'days'] }, { kind: 'stuck_site', params: ['days'] }, { kind: 'contractor_rejection_spike', params: ['days', 'min_rejections', 'factor'] }, { kind: 'link_conflict', params: ['register_key', 'field_code', 'min_rows'] }, { kind: 'company_doc_expiry', params: ['type_code', 'days', 'repeat_weekly'] }],
         kpis: [{ code: 'sla_breach', label_en: 'SLA breaches (open tasks past the maximum)', label_ar: 'تجاوزات SLA', unit: 'pct', direction: 'lower' }, { code: 'stale_tasks', label_en: 'Stale tasks (idle for N working days)', label_ar: 'مهام راكدة', unit: 'pct', direction: 'lower' }],
         audiences: ['system_admin', 'module'],
         templates: [
