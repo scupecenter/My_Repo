@@ -14,3 +14,6 @@ P-18 (unified list): settings lists (admin, user, device, multi-project) and the
 
 ## Not changed
 No new table, role, permission key or grant. Nothing changes for any user until an admin saves a scoped value, and no existing reader uses the scoped layers yet.
+
+## Effective value (slice 3 of the wiring)
+The screen has a section that asks `GET /settings/resolved` for one key (and an optional project and device) and shows the value that applies with the layer it came from, or that no layer holds the key. The caller is the user layer, so an admin sees the value as themselves. Read only.
