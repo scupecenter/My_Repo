@@ -20,7 +20,7 @@ import { API, Api, PASSWORD, adminApi, assign, beginAs, delegate, grantProfile, 
  */
 let app: NestExpressApplication;
 let db: PgClient;
-const anchorDir = mkdtempSync(join(tmpdir(), 'pmis-anchor-'));
+const anchorDir = mkdtempSync(join(tmpdir(), 'sham-anchor-'));
 
 beforeAll(async () => {
   app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_P9 as string, anchorDir });

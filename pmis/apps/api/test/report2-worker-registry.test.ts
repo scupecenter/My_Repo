@@ -21,7 +21,7 @@ const env = (over: Record<string, string> = {}): NodeJS.ProcessEnv => ({
   DATABASE_URL: 'postgresql://pmis_app@127.0.0.1:5432/pmis',
   LOG_HMAC_KEY: 'test-only-hmac-key-0123456789abcdef',
   TOTP_ENC_KEY: 'aa'.repeat(32),
-  PMIS_CONTEXT_KEY: 'bb'.repeat(32),
+  SHAM_CONTEXT_KEY: 'bb'.repeat(32),
   FILE_ENC_KEY: 'cc'.repeat(32),
   ...over,
 });
