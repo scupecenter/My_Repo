@@ -454,6 +454,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | report_deliveries | KEEP | The delivery log of sent reports. A record of what was sent, not project data. |
 | report_delivery_recipients | KEEP | The recipients of each delivery. Kept with the delivery log. |
 | report_schedules | KEEP | The report schedules: configuration, kept. |
+| report_designs | KEEP | The saved report designs: configuration, kept. |
 | report_delivery_contacts | KEEP | The company contacts a notice went to, with the address as it was when sent. Kept with the delivery log. |
 | report_shares | KEEP | The public report links and their life. Configuration of access, kept. |
 
