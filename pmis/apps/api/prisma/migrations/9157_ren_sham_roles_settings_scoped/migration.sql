@@ -57,3 +57,19 @@ DO $$ BEGIN
     REVOKE ALL ON public.settings_scoped FROM pmis_definer;
   END IF;
 END $$;
+
+-- 8903_cpm_settings (merged on main after 8856) names the pmis_definer alias for its two ui_features doors. Re-own them
+-- to sham_definer so they run as the working role. Guarded: no-op where the sham_* role or a function is missing.
+DO $$
+DECLARE f text;
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+    FOREACH f IN ARRAY ARRAY['ui_features_seed()', 'ui_features_validate(jsonb)'] LOOP
+      IF to_regprocedure('public.' || f) IS NOT NULL THEN
+        EXECUTE format('ALTER FUNCTION public.%s OWNER TO sham_definer', f);
+        EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+        EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO sham_definer', f);
+      END IF;
+    END LOOP;
+  END IF;
+END $$;
