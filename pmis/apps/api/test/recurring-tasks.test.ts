@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { adminApi, startApp, superDb, Api } from './helpers';
+import { adminApi, startApp, superDb } from './helpers';
 
 /** FT-04 (migration 4265): recurring tasks — a finished task resets on its schedule, dates shifted, checklist unticked. */
 let app: NestExpressApplication;
