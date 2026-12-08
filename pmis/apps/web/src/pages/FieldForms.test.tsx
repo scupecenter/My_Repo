@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/api/client';
-import { registerFieldFormSender } from '@/api/fieldForms';
 import type { FieldForms } from '@/api/types';
 import { FieldFormsPanel, formProblems } from '@/components/FieldFormsPanel';
 import { SignaturePad } from '@/components/SignaturePad';
@@ -12,8 +11,7 @@ import { apiSender, syncOutbox } from '@/lib/fieldSync';
 import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './settings/Settings';
 
-/** Offline field forms with a signature pad (migration 1660, contract 0.15.1660), sent by the generalised Field outbox. */
-beforeEach(() => { registerFieldFormSender(); });
+/** Offline field forms with a signature pad (migration 1496, contract 0.15.1496). */
 
 const SITE = '11111111-1111-4111-8111-111111111111';
 const KIND = { code: 'handover', name_en: 'Handover', name_ar: 'تسليم', enabled: true, signature: true, fields: [
@@ -124,12 +122,12 @@ describe('Field forms panel and the queue', () => {
     await signIn('pm');
     await seedKind();
     const store = memoryStore();
-    const r = await enqueue(store, { kind: 'form_submit', groupId: 'form:1', label: 'Handover', payload: { siteId: SITE, formCode: 'handover', answers: { note: 'ok' }, signature: PNG, signerName: 'Ali' }, capturedAt: new Date().toISOString() }, { max_queue: 5, max_photo_mb: 1 });
+    const r = await enqueue(store, { kind: 'form_submit', snagId: 'form:1', snagLabel: 'Handover', siteId: SITE, formCode: 'handover', answers: { note: 'ok' }, signature: PNG, signerName: 'Ali', capturedAt: new Date().toISOString() }, { max_queue: 5, max_photo_mb: 1 });
     expect(r.ok).toBe(true);
     expect(await syncOutbox(store, apiSender)).toEqual({ sent: 1, attention: 0, stopped: null });
     const kept = (await store.list())[0]!;
     expect(kept.state).toBe('done');
-    expect(kept.payload).toMatchObject({ signature: null, formCode: 'handover' });
+    expect(kept.signature).toBeUndefined();
     const list = await api.get<{ items: { signed: boolean; signer_name: string }[] }>(`/sites/${SITE}/field-forms`);
     expect(list.items).toMatchObject([{ signed: true, signer_name: 'Ali' }]);
     // the same action sent again (a lost answer): the server returns the first row and writes nothing
@@ -142,7 +140,7 @@ describe('Field forms panel and the queue', () => {
     await signIn('pm');
     await seedKind();
     const store = memoryStore();
-    await enqueue(store, { kind: 'form_submit', groupId: 'form:2', label: 'Handover', payload: { siteId: SITE, formCode: 'handover', answers: { note: 'ok', state: 'weird' }, signature: PNG, signerName: 'Ali' } }, { max_queue: 5, max_photo_mb: 1 });
+    await enqueue(store, { kind: 'form_submit', snagId: 'form:2', snagLabel: 'Handover', siteId: SITE, formCode: 'handover', answers: { note: 'ok', state: 'weird' }, signature: PNG, signerName: 'Ali' }, { max_queue: 5, max_photo_mb: 1 });
     expect(await syncOutbox(store, apiSender)).toMatchObject({ sent: 0, attention: 1 });
     expect((await store.list())[0]).toMatchObject({ state: 'attention', reason: 'validation_failed' });
   });
