@@ -300,7 +300,7 @@ describe('hybrid mode list', () => {
       // contract 0.15.242: the generic alert rules (apps/api: settings; migration 0342)
       'PUT /settings/contractor-performance', 'GET /settings/partial-credit', 'PUT /settings/partial-credit', 'GET /settings/alert-rules', 'GET /settings/alert-rules/link-orphans',
       'GET /settings/alert-rules/runs', 'GET /settings/alert-rules/:id/dry-run', 'GET /settings/alert-rules/:id/log', 'POST /settings/alert-rules', 'PUT /settings/alert-rules/:id',
-      'GET /settings/link-triggers', 'POST /settings/link-triggers', 'PUT /settings/link-triggers/:id', 'POST /settings/link-triggers/:id/preview', 'GET /me/link-proposals',
+      'GET /settings/link-triggers', 'POST /settings/link-triggers', 'PUT /settings/link-triggers/:id', 'POST /settings/link-triggers/:id/preview', 'GET /settings/automation-recipes', 'POST /settings/automation-recipes', 'PUT /settings/automation-recipes/:id', 'POST /settings/automation-recipes/:id/preview', 'GET /settings/automation-recipes/:id/runs', 'GET /me/link-proposals',
       // contract 0.9.2: the self-service profile (details, email change and its decision, password, two-factor self-service, enforced mark)
       'POST /link-proposals/:id/apply', 'POST /link-proposals/:id/dismiss', 'GET /me/profile', 'GET /me/sessions', 'POST /me/sessions/revoke-others',
       'POST /me/sessions/:id/revoke', 'PATCH /me/profile', 'GET /admin/document-search-index', 'PUT /admin/document-search-index/ocr-enabled', 'GET /me/push', 'GET /me/calendar-feed',
@@ -417,17 +417,17 @@ describe('hybrid mode list', () => {
       'DELETE /photo-slots/status-update/:id/files/:fid', 'GET /settings/data-quality', 'PUT /settings/data-quality', 'GET /reports/data-quality', 'GET /media/settings',
       'PUT /media/settings', 'GET /media/items', 'GET /media/facets', 'GET /media/items/:kind/:id/thumbnail',
       // contract 0.15.539: the media geotag
-      'GET /media/geo/settings', 'PUT /media/geo/settings', 'GET /media/geo/status', 'POST /media/geo/scan', 'POST /media/exports',
-      'GET /media/exports/:id', 'GET /media/exports/:id/download', 'GET /settings/dashboard-target-policy', 'PUT /settings/dashboard-target-policy', 'GET /settings/warehouse-lots',
-      'PUT /settings/warehouse-lots', 'GET /warehouse/stock/lots', 'GET /warehouse/lots/suggest', 'GET /settings/security-locks', 'PUT /settings/security-locks',
-      'GET /settings/access-explanation', 'GET /settings/access-review', 'GET /settings/view-log-settings', 'PUT /settings/view-log-settings', 'GET /settings/view-log',
-      'GET /settings/security-pages-access', 'GET /settings/security-role-access', 'PUT /settings/security-role-access', 'GET /settings/download-locks', 'PUT /settings/download-locks',
-      'GET /settings/api-tokens', 'PUT /settings/api-tokens', 'GET /me/api-tokens', 'POST /me/api-tokens', 'POST /me/api-tokens/:id/revoke',
-      'GET /settings/support-access', 'PUT /settings/support-access', 'GET /support-access', 'POST /support-access', 'POST /support-access/revoke-all',
-      'POST /support-access/:id/revoke', 'GET /settings/guest-access', 'PUT /settings/guest-access', 'GET /guests', 'POST /guests',
-      'POST /guests/:user_id/expiry', 'POST /guests/:user_id/end', 'GET /settings/new-device-code', 'PUT /settings/new-device-code', 'POST /settings/new-device-code/bypass',
-      'GET /settings/passkeys', 'PUT /settings/passkeys', 'GET /me/passkeys', 'POST /me/passkeys/register/options', 'POST /me/passkeys/register/verify',
-      'DELETE /me/passkeys/:id', 'POST /users/:id/passkeys/revoke',
+      'GET /media/geo/settings', 'PUT /media/geo/settings', 'GET /media/geo/status', 'POST /media/geo/scan',
+      'POST /media/exports', 'GET /media/exports/:id', 'GET /media/exports/:id/download',
+      'GET /settings/dashboard-target-policy', 'PUT /settings/dashboard-target-policy', 'GET /settings/warehouse-lots', 'PUT /settings/warehouse-lots', 'GET /warehouse/stock/lots', 'GET /warehouse/lots/suggest', 'GET /settings/security-locks', 'PUT /settings/security-locks', 'GET /settings/access-explanation', 'GET /settings/access-review', 'GET /settings/view-log-settings', 'PUT /settings/view-log-settings', 'GET /settings/view-log', 'GET /settings/security-pages-access', 'GET /settings/security-role-access', 'PUT /settings/security-role-access', 'POST /email-in', 'GET /settings/email-in-settings', 'PUT /settings/email-in-settings', 'GET /settings/email-in-drafts', 'POST /settings/email-in-drafts/:id/review', 'GET /settings/download-locks', 'PUT /settings/download-locks', 'GET /settings/api-tokens', 'PUT /settings/api-tokens', 'GET /me/api-tokens', 'POST /me/api-tokens', 'POST /me/api-tokens/:id/revoke',
+      'GET /settings/support-access', 'PUT /settings/support-access', 'GET /support-access', 'POST /support-access', 'POST /support-access/revoke-all', 'POST /support-access/:id/revoke', 'GET /settings/guest-access', 'PUT /settings/guest-access', 'GET /guests', 'POST /guests', 'POST /guests/:user_id/expiry', 'POST /guests/:user_id/end', 'GET /settings/new-device-code', 'PUT /settings/new-device-code', 'POST /settings/new-device-code/bypass', 'GET /settings/passkeys', 'PUT /settings/passkeys', 'GET /me/passkeys', 'POST /me/passkeys/register/options', 'POST /me/passkeys/register/verify', 'DELETE /me/passkeys/:id', 'POST /users/:id/passkeys/revoke',
+      
+      
+      
+      
+      
+      
+      
       // contract 0.15.232 (migration 0243): the workspace logo and where it shows outside the app
       'PUT /settings/identity/logo', 'PATCH /settings/identity/logo', 'PATCH /settings/identity/logo/display', 'PUT /settings/identity/product-name', 'GET /ui/public/product-name',
       'GET /ui/public/manifest', 'GET /ui/public/identity', 'GET /ui/public/logo/:purpose', 'GET /ui/assets/:key',
