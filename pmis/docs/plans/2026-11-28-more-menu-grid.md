@@ -1,5 +1,7 @@
 # Item 10: More menu as an icon grid with search
 
+Status (checked against main 2026-12-04): appears built, 3 of 3 identifiers and paths it names exist in the code.
+
 Spec (this PR started as [DRAFT-SPEC] #493). Built:
 
 - Personal appearance dimension `more_menu` (`list` default, `grid`), through the generic appearance framework (migration 0581, mirror `db/sql/580_more_menu_mode.sql`, contract 0.15.530). Organization default, personal-choice lock, audit and the Profile > Appearance editor come with the framework. Look presets keep the personal `more_menu` choice (a working choice, not a look).
