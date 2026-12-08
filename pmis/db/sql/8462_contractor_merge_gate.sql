@@ -2,7 +2,7 @@
 --
 -- The contractor merge of 8460 is unchanged (references repointed in one transaction, aliases follow, the duplicate is hidden with merged_into_party_id, reason required, audited, nothing
 -- deleted). Only its door changes. contractor_merge_allowed() is true for the System Admin (or a delegate of admin.settings edit for all regions), always and not configurable, or for a
--- holder of templates edit (app_can('templates', 'edit')) while the setting imports.merge_contractors.templates_owner is on. The setting is OFF by default: until a System Admin turns it on in
+-- holder of templates edit for all regions (app_can('templates', 'edit') with no region filter) while the setting imports.merge_contractors.templates_owner is on. The setting is OFF by default: until a System Admin turns it on in
 -- Settings > Imports, only the System Admin may merge, exactly as before. It is a setting of its own, not the site merge setting imports.merge of 3994 (#2159), so the two doors are
 -- switched separately and this migration does not depend on 3994. No new permission key: the rights are only read. No automatic merge.
 -- The four doors of 8460 (contractor_merge_preview, admin_merge_contractors, contractor_merge_pick, contractor_merge_log) are patched in place, once each; each raises when its gate line is
@@ -39,7 +39,7 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, p
 BEGIN
   IF public.app_actor() IS NULL THEN RETURN false; END IF;
   IF public.app_actor_is_admin('admin.settings', 'edit') AND public.app_actor_region_filter('admin.settings', 'edit') IS NULL THEN RETURN true; END IF;
-  RETURN public.contractor_merge_cfg() AND public.app_can('templates', 'edit');
+  RETURN public.contractor_merge_cfg() AND public.app_can('templates', 'edit') AND public.app_actor_region_filter('templates', 'edit') IS NULL;
 END $$;
 
 CREATE OR REPLACE FUNCTION contractor_merge_access_json() RETURNS jsonb

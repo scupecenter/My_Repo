@@ -8296,7 +8296,7 @@ paths:
       tags: [settings]
       operationId: getContractorMergeAccess
       summary: Who may merge duplicate contractors (imports.merge_contractors)
-      description: '0.15.8462. Every signed-in user may read it. `templates_owner` (default false): a holder of `templates` edit may merge besides the System Admin. `can_merge` tells whether the caller may merge now.'
+      description: '0.15.8462. Every signed-in user may read it. `templates_owner` (default false): a holder of `templates` edit for all regions may merge besides the System Admin. `can_merge` tells whether the caller may merge now.'
       responses:
         '200':
           description: The setting.
