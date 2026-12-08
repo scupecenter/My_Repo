@@ -55,6 +55,10 @@ CREATE OR REPLACE FUNCTION derive_refresh(p_entities uuid[], p_limit integer) RE
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE cfg jsonb; e record; rule jsonb; rec public.register_records; val jsonb; n integer := 0;
 BEGIN
+  -- Door rule (writer): a signed-in person, or the signed job 'notification_policy' (no person, via job, this job name). Anyone else is refused.
+  IF public.app_actor() IS NULL AND NOT (public.app_ctx_user() IS NULL AND coalesce(public.app_ctx_via(), '') = 'job' AND nullif(public.app_ctx_get('job_name'), '') = 'notification_policy') THEN
+    RAISE EXCEPTION 'derive_refresh: a signed-in user or the notification_policy job is required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   SELECT value INTO cfg FROM public.settings WHERE key = 'derive.rules';
   FOR e IN SELECT q.rule_key, q.target_entity FROM public.derive_events q WHERE p_entities IS NULL OR q.target_entity = ANY (p_entities)
             ORDER BY q.queued_at LIMIT greatest(coalesce(p_limit, 500), 1) FOR UPDATE SKIP LOCKED LOOP
