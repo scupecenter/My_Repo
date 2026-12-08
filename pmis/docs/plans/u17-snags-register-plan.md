@@ -12,3 +12,6 @@ Three functions; test in `u17-snags-register.test.ts` (DB, CI). Next: photo file
 
 ## Step 7: photo files (migration 4840)
 One view and one function; test in `u17-snags-register.test.ts` (DB, CI). Next: the route and screen switch, off by default.
+
+## Step 8: approval through the snag rules (migration 4841)
+One function and the register service call; test in `u17-snags-register.test.ts` (DB, CI). Switch-on (enabled flag, parity checks of steps 4 to 7 empty) is the owner's call and is not part of this step.
