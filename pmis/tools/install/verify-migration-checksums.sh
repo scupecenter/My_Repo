@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Verify-only: compare the stored SHA-256 of every applied migration (pmis_admin.sham_migration_checksums) with the
+# Verify-only: compare the stored SHA-256 of every applied migration (<tracking schema>.sham_migration_checksums) with the
 # file shipped in this tree, and report. Writes nothing: a recorded migration without a stored checksum is reported
 # (exit 2), the next install run records it (trust on first use). Exit 1 when a stored checksum differs from the
 # shipped file, exit 0 when everything matches.
