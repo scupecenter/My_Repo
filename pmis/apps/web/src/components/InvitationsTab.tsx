@@ -5,8 +5,9 @@ import { type UserInvitation, useInvitationAction, useInvitations } from '@/api/
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
+import { toneFor, type StateKind } from '@/lib/stateKinds';
 
-const TONE: Record<string, string> = { pending: 'bg-waitBg text-waitInk', accepted: 'bg-doneBg text-doneInk', revoked: 'bg-lockBg text-lockInk', expired: 'bg-lateBg text-lateInk' };
+const INVITE_STATUS_KIND: Record<string, StateKind> = { pending: 'waiting', accepted: 'done', revoked: 'neutral', expired: 'late' };
 
 function ActDialog({ act, onClose }: { act: { kind: 'resend' | 'revoke'; inv: UserInvitation }; onClose: () => void }) {
   const { t } = useTranslation();
@@ -49,7 +50,7 @@ export function InvitationsTab() {
                 <td className="p-2">{i.display_name}{i.elevated && <span className="chip ms-1 bg-lateBg text-lateInk">{t('invite.elevated')}</span>}</td>
                 <td className="p-2 text-mute" dir="ltr">{i.email}</td>
                 <td className="p-2 text-mute">{i.assignments.map((a) => (ar && a.role?.name_ar) || a.role?.name_en).filter(Boolean).join(', ') || '-'}</td>
-                <td className="p-2"><span className={`chip ${TONE[i.status]}`} data-testid={`invitation-status-${i.email}`}>{t(`invite.status.${i.status}`)}</span></td>
+                <td className="p-2"><span className={`chip ${toneFor(INVITE_STATUS_KIND, i.status)}`} data-testid={`invitation-status-${i.email}`}>{t(`invite.status.${i.status}`)}</span></td>
                 <td className="mono p-2 text-xs">{fmtDateTime(i.expires_at, i18n.language)}</td>
                 <td className="p-2">{i.invited_by.name}</td>
                 <td className="p-2 text-end"><span className="inline-flex gap-1">

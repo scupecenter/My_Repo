@@ -9,6 +9,7 @@ import { useToast } from './Toast';
 import { DateInput } from '@/components/DateInput';
 import { useCreateRecord } from '@/api/registers';
 import { localToday } from '@/lib/dailyPlan';
+import { KIND_TONE, toneFor, type StateKind } from '@/lib/stateKinds';
 
 export type Member = { user_id: string; member_role: 'supervisor' | 'executor'; is_lead?: boolean };
 
@@ -41,7 +42,7 @@ export function MembersEditor({ value, onChange, disabled, names }: { value: unk
   );
 }
 
-const READY_TONE: Record<string, string> = { ready_to_mobilize: 'bg-doneBg text-doneInk', awaiting_vehicle: 'bg-waitBg text-waitInk', awaiting_advance: 'bg-waitBg text-waitInk', awaiting_both: 'bg-waitBg text-waitInk' };
+const READY_KIND: Record<string, StateKind> = { ready_to_mobilize: 'done', awaiting_vehicle: 'waiting', awaiting_advance: 'waiting', awaiting_both: 'waiting' };
 
 /** Read-only readiness of a Procurement record (not_ready, or a null answer, is shown as not ready). */
 export function ReadinessBadge({ recordId }: { recordId: string }) {
@@ -52,7 +53,7 @@ export function ReadinessBadge({ recordId }: { recordId: string }) {
   return (
     <p className="flex flex-wrap items-center gap-2 text-sm" data-testid="reg-readiness" data-readiness={k}>
       <span className="text-mute">{t('procAssign.readiness')}</span>
-      <span className={`chip ${READY_TONE[k] ?? 'bg-lockBg text-lockInk'}`}>{t(`procAssign.ready.${k}`)}</span>
+      <span className={`chip ${toneFor(READY_KIND, k) ?? KIND_TONE.neutral}`}>{t(`procAssign.ready.${k}`)}</span>
       {k === 'ready_to_mobilize' && q.data.ready_date && <span className="mono" data-testid="reg-ready-date">{q.data.ready_date}</span>}
     </p>
   );

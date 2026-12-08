@@ -1,13 +1,14 @@
 import { Building2, Hourglass, TimerOff } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { TaskSummary } from '@/api/types';
+import { toneFor, type StateKind } from '@/lib/stateKinds';
 
 /**
  * F2 (contract 0.15.30): the timing of a task, read only. Ball in court since when and for how many working days, the SLA overrun in working
  * days ("+N wd late" / "N wd left") in the rule's traffic colour (green up to the minimum, amber up to the maximum, red above), and the stale
  * badge (idle for the stale limit, a setting). Every number comes from the server; nothing here counts days.
  */
-const TONE: Record<string, string> = { green: 'bg-doneBg text-doneInk', amber: 'bg-waitBg text-waitInk', red: 'bg-lateBg text-lateInk', none: 'bg-lockBg text-lockInk' };
+const TIMING_SLA_KIND: Record<string, StateKind> = { green: 'done', amber: 'waiting', red: 'late', none: 'neutral' };
 
 export function SlaOverrun({ task, testid }: { task: TaskSummary; testid?: string }) {
   const { t } = useTranslation();
@@ -17,7 +18,7 @@ export function SlaOverrun({ task, testid }: { task: TaskSummary; testid?: strin
   if (!late && s.left_wd == null) return null; // approved within the SLA: nothing to flag
   const text = late ? t('timing.late', { count: s.late_wd }) : t('timing.left', { count: s.left_wd ?? 0 });
   return (
-    <span className={`chip ${TONE[s.colour ?? 'none']}`} data-testid={testid ?? `overrun-${task.id}`} data-colour={s.colour} title={t('timing.overrun_title', { min: s.min_wd ?? '–', max: s.max_wd ?? '–', elapsed: s.elapsed_wd ?? '–' })}>
+    <span className={`chip ${toneFor(TIMING_SLA_KIND, s.colour ?? 'none')}`} data-testid={testid ?? `overrun-${task.id}`} data-colour={s.colour} title={t('timing.overrun_title', { min: s.min_wd ?? '–', max: s.max_wd ?? '–', elapsed: s.elapsed_wd ?? '–' })}>
       <bdi dir="auto">{text}</bdi>
     </span>
   );

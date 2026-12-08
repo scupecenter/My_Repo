@@ -10,7 +10,7 @@ import { toRecord } from './handlers.registers';
  * and reg_meeting_convert of migration 0057 decide them (synthetic seed: a few lists of the real seed).
  */
 const B = API_BASE;
-const val = (code: string, i: number, o: Partial<ListValue> = {}): ListValue => ({ id: `5b000000-0000-4000-8000-${String(i).padStart(12, '0')}`, code, label_en: code, label_ar: null, aliases: [], groups: [], sort_order: i * 10, is_active: true, version: 1, ...o });
+const val = (code: string, i: number, o: Partial<ListValue> = {}): ListValue => ({ id: `5b000000-0000-4000-8000-${String(i).padStart(12, '0')}`, code, label_en: code, label_ar: null, aliases: [], groups: [], sort_order: i * 10, is_active: true, kind: 'neutral', version: 1, ...o });
 let seq = 0;
 const vals = (codes: string[]) => codes.map((c) => val(c, ++seq));
 const cat = (code: string, name_en: string, name_ar: string, o: Partial<ListCatalogue>, values: ListValue[], used: ListCatalogue['used_by'] = []): ListCatalogue => ({
