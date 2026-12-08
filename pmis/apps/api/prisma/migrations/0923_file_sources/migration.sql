@@ -34,6 +34,11 @@ CREATE TABLE file_sources (
   updated_at    timestamptz(6) NOT NULL DEFAULT now(),
   updated_by    uuid
 );
+-- S-13 coverage (tools/check-rls.mjs): the file-source catalogue is read by every signed-in role; writes go through admin_save_file_source (definer) or seeding.
+ALTER TABLE file_sources ENABLE ROW LEVEL SECURITY;
+ALTER TABLE file_sources FORCE ROW LEVEL SECURITY;
+CREATE POLICY rls_select ON file_sources FOR SELECT USING (true);
+CREATE POLICY rls_seed_write ON file_sources FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 COMMENT ON TABLE file_sources IS '0923 (FR-4): the owner tables of stored files. Seeded by migration; labels, active flag and order are edited in Settings > Registers > File sources through admin_save_file_source.';
 
 INSERT INTO file_sources (source, name_en, name_ar, source_table, id_column, owner_kind, owner_column, key_column, name_column, mime_column, size_column, sha_column, at_column, live_where, module_key, sort_order) VALUES
@@ -63,12 +68,17 @@ BEGIN
 END $$;
 
 -- 3. Settings read and write (name, Arabic name, active flag, order only).
+-- Door: app-granted reader. Caller must be a signed-in user (app_actor) or a signed job context (app_ctx_get 'job_name'). Converted from LANGUAGE sql so it can raise.
 CREATE OR REPLACE FUNCTION file_sources_json() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'file_sources_json: needs a signed-in user or a signed job context' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN (
   SELECT coalesce(jsonb_agg(jsonb_build_object('source', s.source, 'name_en', s.name_en, 'name_ar', s.name_ar, 'owner_kind', s.owner_kind, 'module_key', s.module_key,
     'is_active', s.is_active, 'sort_order', s.sort_order, 'version', s.version) ORDER BY s.sort_order, s.source), '[]'::jsonb)
   FROM public.file_sources s
-$$;
+  );
+END $$;
 
 CREATE OR REPLACE FUNCTION admin_save_file_source(p_source text, p_patch jsonb, p_reason text, p_version integer) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
