@@ -419,9 +419,10 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
       const secret = decryptSecret(this.key(), d.destination_id, d.secret_enc).toString("utf8");
       const body = JSON.stringify(d.payload);
       const ts = String(Math.floor(Date.now() / 1000));
+      const signature = `sha256=${signPayload(secret, ts, body)}`;
       const status = await requestPinnedHttps(resolved.target, {
         method: "POST",
-        headers: { "content-type": "application/json", "x-gsdn-timestamp": ts, "x-gsdn-signature": `sha256=${signPayload(secret, ts, body)}` },
+        headers: { "content-type": "application/json", "x-sham-timestamp": ts, "x-sham-signature": signature, "x-gsdn-timestamp": ts, "x-gsdn-signature": signature },
         body,
       });
       return status >= 200 && status < 300 ? { ok: true, http: status, error: null } : { ok: false, http: status, error: `HTTP ${status}` };

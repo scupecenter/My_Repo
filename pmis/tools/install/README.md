@@ -51,7 +51,7 @@ Only the certificate question is skipped. Every other question is still asked.
 ## Health gate
 
 After the API restarts, the installer (and so `update.sh`) runs `health-gate.sh <api-port>`. It reads `GET /api/v1/health` and stops the install when the database, the
-migrations (the level the installer recorded in the database setting `gsdn.migration_level` against the newest migration folder shipped) or the document storage is
+migrations (the level the installer recorded in the database setting `sham.migration_level` against the newest migration folder shipped) or the document storage is
 not `ok`. Mail, jobs, integrity and the PDF engine are shown, not required. The same endpoint is for an outside monitor.
 
 ## Database backup (pgBackRest, optional, Q196)
@@ -66,6 +66,22 @@ not `ok`. Mail, jobs, integrity and the PDF engine are shown, not required. The 
 - Each run writes job_runs rows (`db_basebackup`, `db_dump`). Restore: `infra/backup/db-restore.sh` (point in time, scratch cluster only).
 
     sudo bash pmis/tools/install/install-db-backup.sh
+
+## Migration checksums
+
+When the installer applies a migration it records the SHA-256 of that migration's SQL next to the name record
+(`pmis_admin.sham_migration_checksums`, beside `pmis_admin.migrations`; the application role cannot read either).
+On every later run each recorded migration is re-hashed and compared with the shipped file, before anything new is
+applied: a match passes quietly, a difference stops the install with both hashes and changes nothing, and a recorded
+migration without a stored checksum gets one once, on the first run, with a log line (trust on first use). A migration
+whose file is no longer shipped cannot be re-hashed and is skipped.
+
+    sudo bash pmis/tools/install/verify-migration-checksums.sh   # verify-only: reports, writes nothing (exit 1 on a difference)
+
+`test-migration-checksums.sh` covers the backfill, the match, the stop on a changed file, the skip of an unshipped
+migration and the verify-only mode against a fixture; nothing is installed or applied:
+
+    bash pmis/tools/install/test-migration-checksums.sh
 
 ## Tests
 
@@ -136,7 +152,7 @@ never the body).
 | `SMTP_PORT` | 587 for STARTTLS, 465 for implicit TLS, 25 for a relay without TLS | `587` |
 | `SMTP_TLS` | `starttls` (required: a relay that does not offer it is refused, never downgraded), `tls` (port 465) or `none` | `starttls` |
 | `SMTP_USER`, `SMTP_PASS` | The account the relay wants, both or neither. Never logged, never shown on screen | `pmis-relay` |
-| `SMTP_FROM` | The sender, an address or `Name <address>` | `PMIS Workspace <pmis@example.invalid>` |
+| `SMTP_FROM` | The sender, an address or `Name <address>` | `Sham PMIS <pmis@example.invalid>` |
 | `SMTP_TLS_REJECT_UNAUTHORIZED` | `true` (default) checks the relay certificate; `false` only for a test relay | `true` |
 | `SMTP_CA_FILE` | The internal CA certificate when the relay uses one (readable by the service user) | `/etc/sham/relay-ca.pem` |
 | `SMTP_ALLOW_PLAIN_AUTH` | `true` allows a password over `SMTP_TLS=none` (a relay on the same host only) | (empty) |
