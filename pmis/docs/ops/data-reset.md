@@ -492,6 +492,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | security_alerts | KEEP | Security alerts. |
 | security_alert_state | KEEP | Alert state. |
 | job_runs | KEEP | Job runs (append-only). |
+| record_dependencies | KEEP | Dependencies between records (migration 4241): configuration of how records wait on each other, written only by the record dependency definer functions. A reset leaves it as it is, with the plan's keep list. |
 | deployments | KEEP | Deployment log. |
 | mail_outbox | KEEP | Outgoing mail log with its own retention purge; see Open. |
 | status_transitions | KEEP | Approved state transitions (append-only by design, derived from step ledgers); see Open. |
