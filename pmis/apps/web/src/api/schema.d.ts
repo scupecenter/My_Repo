@@ -19317,7 +19317,7 @@ export interface components {
             conflicts?: components["schemas"]["ScopeConflict"][];
         };
         /** @enum {string} */
-        ErrorCode: "validation_failed" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "sign_in_paused" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable" | "training_missing" | "training_warning";
+        ErrorCode: "validation_failed" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "sign_in_paused" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable";
         PageEnvelope: {
             items: unknown[];
             page: components["schemas"]["PageInfo"];
@@ -26269,7 +26269,24 @@ export interface components {
             txn_status?: string;
         };
         /** @description 0.12.11 (Q114). An approved, active Procurement order of a Dismantle part. */
-        DismantleOrderOption: Record<string, never>;
+        DismantleOrderOption: {
+            /**
+             * Format: uuid
+             * @description The value of the Dismantle field `procurement_order_id`.
+             */
+            entity_id: string;
+            /** Format: uuid */
+            record_id: string;
+            /** @enum {string} */
+            scope: "CW Dismantle" | "TE Dismantle";
+            delivery?: string;
+            pr_no?: string;
+            po_wo_no?: string;
+            /** Format: date */
+            po_wo_date?: string;
+            order_status?: string;
+            external_party?: components["schemas"]["ExternalPartyRef"];
+        };
         /** @description 0.15.2001. The setting training.assignment (G-8). */
         TrainingAssignment: components["schemas"]["TrainingAssignmentInput"] & {
             version: number;
@@ -26289,22 +26306,6 @@ export interface components {
             block: boolean;
             /** @description TrainingType list codes (default Induction). */
             required_types: string[];
-            /**
-             * Format: uuid
-             * @description The value of the Dismantle field `procurement_order_id`.
-             */
-            entity_id?: string;
-            /** Format: uuid */
-            record_id?: string;
-            /** @enum {string} */
-            scope?: "CW Dismantle" | "TE Dismantle";
-            delivery?: string;
-            pr_no?: string;
-            po_wo_no?: string;
-            /** Format: date */
-            po_wo_date?: string;
-            order_status?: string;
-            external_party?: components["schemas"]["ExternalPartyRef"];
         };
         /** @description 0.15.91. An approved, active Procurement order a warehouse receipt may name. */
         WarehouseOrderOption: {
@@ -28951,26 +28952,6 @@ export interface components {
                 progress_pct: number;
                 planned_pct: number | null;
             }[];
-        };
-        /** @description 0.15.2001. The setting training.assignment (G-8). */
-        TrainingAssignment: components["schemas"]["TrainingAssignmentInput"] & {
-            version: number;
-            available_types: {
-                code: string;
-                label_en: string;
-                label_ar: string;
-            }[];
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: components["schemas"]["UserRef"] | null;
-        };
-        TrainingAssignmentInput: {
-            /** @description Show a warning first when the person has no valid training for a required type. */
-            warn: boolean;
-            /** @description Refuse the hand-over instead. OFF by default. */
-            block: boolean;
-            /** @description TrainingType list codes (default Induction). */
-            required_types: string[];
         };
         /** @description 0.15.474. The setting dashboard.forecast_method (default mean). */
         ForecastMethod: components["schemas"]["ForecastMethodInput"] & {
