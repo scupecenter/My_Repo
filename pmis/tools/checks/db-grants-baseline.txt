@@ -52,6 +52,7 @@ function:dp_freeze
 function:dp_tick
 function:expiry_radar_notify
 function:fleet_sync
+function:gate_passed_scan
 function:gmp_backfill
 function:gmp_open_gates
 function:hda_mark_batches
