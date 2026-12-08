@@ -67,9 +67,12 @@ BEGIN
 END $$;
 
 CREATE OR REPLACE FUNCTION gecol_parity_cfg() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT '{"enabled": false, "guard_approval": false, "version": 0}'::jsonb || coalesce((SELECT s.value FROM public.settings s WHERE s.key = 'registers.gecol_parity'), '{}'::jsonb)
-$$;
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_actor() IS NULL AND pg_trigger_depth() = 0 AND coalesce(current_setting('is_superuser', true), 'off') <> 'on' AND public.app_ctx_get('via') IS DISTINCT FROM 'job' THEN
+    RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN (SELECT '{"enabled": false, "guard_approval": false, "version": 0}'::jsonb || coalesce((SELECT s.value FROM public.settings s WHERE s.key = 'registers.gecol_parity'), '{}'::jsonb));
+END $$;
 
 CREATE OR REPLACE FUNCTION admin_save_gecol_parity(p_config jsonb, p_reason text, p_version integer) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
