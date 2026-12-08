@@ -328,7 +328,7 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 | staff_registry_visibility_state | KEEP | Staff registry visibility settings (0142); kept by the `staff` part too (they name roles, groups and users, never a registry row). |
 | staff_registry_visibility_fields | KEEP | Staff registry per-field defaults (0142). |
 | staff_registry_visibility_entries | KEEP | Staff registry allow/deny entries (0142). |
-| pmis_context_keys | KEEP | Session-context signing keys. |
+| sham_context_keys | KEEP | Session-context signing keys. |
 
 ### Optional parts (KEEP unless chosen)
 
@@ -354,7 +354,17 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | Table | Decision | Reason |
 |---|---|---|
 | workflow_definitions | KEEP | Workflow versions. |
+| marketplace_releases | KEEP | FT-32 PART 2 (9401): release records (fingerprint, scan, compatibility, snapshot) are audit evidence. |
+| marketplace_requests | KEEP | FT-32 PART 2 (9402): request, decision and apply history is audit evidence. |
 | field_form_submissions | KEEP | Forms filled in Field mode (1496), one row per client_id; kept in the keep list of data_reset_plan() by migration 1496. |
+| mail_accounts | KEEP | Mail accounts (2200): a reset of operational data does not touch mail. |
+| mail_account_secrets | KEEP | Mail account credentials (2200): kept with mail_accounts. |
+| mail_messages | KEEP | Synced mail messages (2200): kept with mail_accounts. |
+| mail_message_attachments | KEEP | Attachments of synced mail (2200): kept with mail_accounts. |
+| mail_sync_log | KEEP | Mail sync history (2200): kept with mail_accounts. |
+| mail_shared_inboxes | KEEP | Shared inboxes (2200): kept with mail_accounts. |
+| mail_shared_members | KEEP | Shared inbox membership (2200): kept with mail_accounts. |
+| mail_shared_items | KEEP | Shared mail items (2200): kept with mail_accounts. |
 | workflow_streams | KEEP | Streams of a version. |
 | workflow_views | KEEP | Stream views. |
 | workflow_view_members | KEEP | Stream view members. |
@@ -367,6 +377,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | sla_rules | KEEP | SLA rules. |
 | sla_rule_sets | KEEP | SLA rule set versions. |
 | sla_rule_set_items | KEEP | SLA rule set items. |
+| approval_quorum_policies | KEEP | Approval quorum policies (N-of-M, parallel branches, value bands; migration 9120): configuration, like the SLA rules. |
+| vendor_sla_rules | KEEP | Contractor/vendor SLA rules (migration 9120): configuration; the parties they name are master data and stay. |
 | alert_rules | KEEP | If/then alert rules (configuration, 0342). |
 | register_link_fills | KEEP | Link fill rules (0772): which field of an approved record fills the empty field of the record it links to. Configuration, seeded empty. |
 | job_registry | KEEP | The named ticks of the scheduler loop (1097): configuration, a tick is switched off and never deleted. |
@@ -529,6 +541,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | admin_overrides | Admin overrides of sites and tasks. |
 | site_gate_state | Gate state per site. |
 | site_gate_events | Gate events per site. |
+| gate_passed_events | Stored gate_passed emit events, one per site, gate and gate date (migration 8108); rederived from the gates after a reset. |
 | site_scope_exceptions | Scope exceptions per site. |
 | site_snapshots | Weekly site snapshots (KPI). |
 | site_workflow_migrations | Site moves between workflow versions. |
@@ -586,8 +599,15 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | dash_snapshot_runs | KPI snapshot runs (TRUNCATE, see Guards). |
 | ps_manual_values | Manual Project Status values (TRUNCATE, see Guards). |
 | ps_manual_plans | Manual Project Status plans (TRUNCATE, see Guards). |
+| approval_quorum_votes | Append-only quorum votes (migration 9120), deleted with the sites part; the guard lets only the running reset delete them (`pmis_reset_owner` with the reset marker, like `doc_files_guard`). The policies stay. |
+| vendor_sla_deductions | Vendor SLA penalty/deduction rows (migration 9120), deleted with the kpi part; the rules and the parties stay. |
+| vendor_scorecards | Periodic vendor scorecards (migration 9120), deleted with the kpi part, like the frozen company scores. |
+| document_version_reviews | Document version comparisons/redlines (migration 9120), deleted with the documents part, before the files they point at. |
+| document_review_stamps | Multi-reviewer document stamps (migration 9120), deleted with the documents part, before the reviews and files they point at. |
+| incident_capa_actions | CAPA actions of an incident investigation (migration 9120), deleted with the incidents part, before their investigation. |
+| incident_investigations | Structured incident investigations (migration 9120), deleted with the incidents part. |
 
-Outside the `public` schema nothing is touched (`pmis_admin.migrations`, the installer's record of applied migrations, stays).
+Outside the `public` schema nothing is touched (`sham_admin.migrations`, the installer's record of applied migrations, stays).
 
 ## After a reset: recreating the sites from the Master (0155)
 After a reset of the sites part, the owner's Master cannot be applied as it was ("No typed task column of this file belongs to a site of Workspace"): every Site ID is "Not in Workspace". Upload the Master again and apply it with **"Create the sites that are not in Workspace from the Master"** (a System Admin, or the holder of both levels of `site_creation`): the sites are created first by the New sites path, then their task dates and register rows are entered in the same apply (in the background for a big file). The New sites batch of the run is classified like any batch its site drafts point at (the sites part); `import_batches.master_run_id` and the new columns of `mi_apply_jobs` have no foreign key, so a partial reset that keeps one side never fails on the other. No table was added.

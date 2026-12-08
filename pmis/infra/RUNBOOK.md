@@ -287,6 +287,32 @@ cluster `pmisbk` on port 55440 and the scratch restore on port 55441:
 sudo bash pmis/infra/backup/test-db-backup.sh
 ```
 
+### 8.7b Optional encrypted copy in a private Drive folder (DRIVE-1)
+
+Off by default. It adds one more copy of the database, kept outside the building, and never replaces 8.1 to 8.7.
+The copy is a pg_dump file encrypted with age (authenticated encryption; install it with `apt-get install age`), sent to one Drive folder by `infra/backup/db-drive-upload.sh`. It needs both:
+
+1. The setting. A System Admin turns on Settings > Data > System values > "Backup copy to Drive" > "Send the backup copy to Drive" (a reason is required, the change is audited).
+   "Copies kept in the folder" (1 to 60, default 7) is on the same card.
+2. The server. In `/etc/pgbackrest/db-backup.env` (paths only, no secret): `DB_DRIVE_FOLDER_ID`, `DB_DRIVE_SA_KEY_FILE` (service account key file) and
+   `DB_DRIVE_ENC_KEY_FILE` (an age identity file: `age-keygen -o FILE; chmod 600 FILE`). Both files are owned by postgres, mode 600; the script refuses anything wider. Share the folder with the
+   service account only (editor). The script refuses a folder that is shared with anyone, a whole domain, a group or any user other than the service account and the folder owner, or that is in the bin. The access token reaches curl through a private config file, never on a command line, and the work folder is made with `mktemp -d` and removed at the end.
+
+Run it after the nightly backup, for example with a timer unit that starts after `sham-db-dump.service`, as postgres: `sudo -u postgres bash infra/backup/db-drive-upload.sh`.
+With the setting off it prints "off" and does nothing. With it on, it stops at the first failed step and uploads nothing after it: the repository check, a successful
+backup in the System Log inside the window, the private-folder check, the encrypted file read back, then the upload with a size and checksum comparison.
+Older copies beyond the keep count are moved to the Drive bin (reversible, never deleted for good) only after a good upload, and only the script's own files (marked on upload). Empty the bin yourself when you want the space back.
+Each run writes one job row (Logs > Job runs, `db_drive_upload`) and one System Log row (source `backup_drive`). That row is not a backup row: the data reset still needs a real backup.
+
+Key custody: the identity file is needed to read a copy. Keep a sealed copy of it away from the server and from the Drive folder (8.4). A copy without its identity cannot be opened.
+Restore from a copy, into a scratch database only:
+
+```bash
+age -d -i <IDENTITY FILE> <DATABASE NAME>-<STAMP>.dump.age | pg_restore -d <SCRATCH DATABASE> --no-owner
+```
+
+Test with stand-ins (no database, no network): `bash infra/backup/test-db-drive-upload.sh`.
+
 ### 8.8 Owner checklist (Q196, Q198)
 
 Placeholders only. The owner fills them in before production; the repository does not decide them.
@@ -313,9 +339,11 @@ manual, not scheduled.
 
 ## 9. Session context key rotation (migration 0069, P1-DB-03)
 
+
 The API signs the context of every database transaction with `PMIS_CONTEXT_KEY` (in `/etc/sham/sham.env`); the database holds the same key in
-`pmis_context_keys` and verifies each signature. Several keys can exist at the same time: the API signs with one, the database verifies with every key
+`sham_context_keys` and verifies each signature. Several keys can exist at the same time: the API signs with one, the database verifies with every key
 that has not expired. That lets you rotate without downtime. Rotate once a year, after anybody who could read `sham.env` leaves, and at once if the file
+
 may have leaked. **Never print the key, paste it into a ticket or put it in a log.** All commands read it from a variable.
 
 1. Make the new key and load it (`pmis` is the default database name; use the one you gave the installer). The old key keeps verifying for one hour, enough to restart the API:
@@ -334,5 +362,7 @@ may have leaked. **Never print the key, paste it into a ticket or put it in a lo
 5. If the key leaked: install a new one with `interval '0 seconds'` (the old one stops verifying at once; every request fails until the API restarts with the new
    one), then review the Audit Log and the security log for the period (the chains in Logs → Integrity).
 
-A restore of the database from a backup made before the key existed has an empty `pmis_context_keys`: run `install-ubuntu.sh` again (it loads the key from
+
+A restore of the database from a backup made before the key existed has an empty `sham_context_keys`: run `install-ubuntu.sh` again (it loads the key from
 `sham.env`), or `app_ctx_key_install` by hand as in step 1 with the key from `sham.env`.
+
