@@ -70,8 +70,8 @@ DECLARE def text;
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
   IF position('''entity_kind_catalog''' IN def) = 0 THEN
-    IF position('''link_triggers''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the keep list anchor was not found'; END IF;
-    def := replace(def, '''link_triggers''', '''link_triggers'', ''entity_kind_catalog''');
+    IF position('''access_requests''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: access_requests anchor was not found'; END IF;
+    def := replace(def, '''access_requests''', '''access_requests'', ''entity_kind_catalog''');
     EXECUTE def;
   END IF;
 END $$;
