@@ -63,8 +63,8 @@ describe('mail inbound addresses', () => {
     const addressId = created.body.id as string;
     const token = created.body.token as string;
     expect(typeof token).toBe('string');
-    expect(created.body).not.toHaveProperty('token_hash');
     expect(created.body).not.toHaveProperty('secret_enc');
+    expect(created.body).not.toHaveProperty('token_hash');
     // only the SHA-256 of the token is stored, never the token
     const stored = await db.query('SELECT token_hash FROM mail_inbound_addresses WHERE id = $1', [addressId]);
     expect(stored.rows[0].token_hash).toBe(createHash('sha256').update(token, 'utf8').digest('hex'));
