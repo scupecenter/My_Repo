@@ -39,7 +39,7 @@ export const APPEARANCE_PRESETS: Record<'classic' | 'comfortable' | 'night' | 'c
   compact: { theme: 'light', prefs: { density: 'compact', font_scale: 'small', radius: 'sharp', motion: 'reduced', icon_style: 'light', menu_style: 'rail', accent: 'default', contrast: 'standard' } },
 };
 
-const KEY = 'pmis.appearance';
+const KEY = 'sham.appearance';
 
 export const isAppearanceValue = (k: AppearanceKey, v: unknown): v is string =>
   typeof v === 'string' && (APPEARANCE_OPTIONS[k] as readonly string[]).includes(v);
@@ -68,10 +68,10 @@ export function paint(prefs: Appearance): void {
   for (const k of Object.keys(APPEARANCE_OPTIONS) as AppearanceKey[]) {
     const v = prefs[k];
     // 4581: `language` is not an attribute: it switches the interface language (and the direction). A language chosen in
-    // this browser (localStorage `pmis.locale`, the top-bar button) always wins, so a preview or the organization default
+    // this browser (localStorage `sham.locale`, the top-bar button) always wins, so a preview or the organization default
     // never paints over it; the choice itself writes the dimension, so it still follows the person.
     if (k === 'language') {
-      if ((v === 'ar' || v === 'en') && localStorage.getItem('pmis.locale') === null) paintLocale(v);
+      if ((v === 'ar' || v === 'en') && localStorage.getItem('sham.locale') === null) paintLocale(v);
       continue;
     }
     // `motion` reuses the unified motion system (#274: data-motion + styles/motion.css): the profile's

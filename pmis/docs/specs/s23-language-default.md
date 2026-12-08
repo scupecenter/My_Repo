@@ -15,11 +15,11 @@ One new appearance dimension `language` (`default`, `ar`, `en`; built-in `defaul
   applies to it exactly as to the others). The top-bar language button now writes the dimension too (next to the `locale` column it
   always wrote), so a choice made there wins over the organization default on every device; while the admin locked the personal
   appearance the button keeps working through the column alone.
-- **Precedence.** A language chosen in this browser (the top-bar button, `pmis.locale`) stays first; then a personal Arabic saved
+- **Precedence.** A language chosen in this browser (the top-bar button, `sham.locale`) stays first; then a personal Arabic saved
   before the dimension existed (`users.locale = 'ar'` — the column default is English, so an Arabic there is always a real choice);
   then the dimension (personal, else the organization default); then the saved column, else the code language. A language that comes
   from the dimension paints without becoming a remembered choice of the browser, so a later organization change still reaches it.
-- **No flash.** A browser without a choice starts in the cached appearance language (`pmis.appearance`) instead of the code language.
+- **No flash.** A browser without a choice starts in the cached appearance language (`sham.appearance`) instead of the code language.
 
 ## Reuse, not new machinery
 `ui_prefs_sanitize()`, `idm_update_own_profile()`, `admin_set_ui_identity()` and the audit read the options list, so the dimension is
