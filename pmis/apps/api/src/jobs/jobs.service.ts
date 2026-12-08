@@ -36,6 +36,7 @@ export interface DailyJobResult {
   noGrantNotices?: number;
   /** 0360 (A3): expiry radar notices (in-app only) written by this run */
   expiryNotices?: number;
+  automationRecipes?: number;
   /** 0362 (A9): approval digest notices written by this run */
   approvalDigests?: number;
   templateNotices?: number;
@@ -158,6 +159,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (noGrants > 0) result.noGrantNotices = noGrants;
         const expiring = await this.expiryRadar();
         if (expiring > 0) result.expiryNotices = expiring;
+        const recipes = await this.automationRecipes();
+        if (recipes > 0) result.automationRecipes = recipes;
         const changed = await this.templateChanges();
         if (changed > 0) result.templateNotices = changed;
       }
@@ -358,6 +361,23 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     if (n === null) {
       this.log.warn('link triggers failed');
       await this.syslog.write('error', 'link triggers failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** I-1 (8038): the scheduled automation recipes, once a day. OFF unless the registry row automation_recipes is switched on; the function accepts the signed job context only. */
+  private async automationRecipes(): Promise<number> {
+    try {
+      const r = await this.db.client.$queryRaw<{ on: boolean }[]>`SELECT coalesce((SELECT is_active FROM job_registry WHERE code = 'automation_recipes'), false) AS "on"`;
+      if (r[0]?.on !== true) return 0;
+    } catch {
+      return 0;
+    }
+    const n = await this.runs.run('automation_recipes', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT automation_recipes_run() AS n`)[0]?.n ?? 0));
+    if (n === null) {
+      this.log.warn('automation recipes failed');
+      await this.syslog.write('error', 'automation recipes failed', {});
       return 0;
     }
     return n;

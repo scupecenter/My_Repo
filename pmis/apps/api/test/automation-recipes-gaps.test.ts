@@ -80,11 +80,19 @@ const cleanRecipe = async (id: string) => {
 };
 
 describe('automation recipes: I-1 gaps (8038)', () => {
-  it('keeps the job runner away from the app role: pmis_app has no EXECUTE on automation_recipes_run()', async () => {
+  it('guards the job runner: pmis_app has EXECUTE but the body needs the signed job context; the scheduler tick is off by default', async () => {
     const g = await db.query(`SELECT has_function_privilege('pmis_app', 'automation_recipes_run()', 'EXECUTE') AS app,
       has_function_privilege('public', 'automation_recipes_run()', 'EXECUTE') AS pub`);
-    expect(g.rows[0].app).toBe(false);
+    expect(g.rows[0].app).toBe(true);
     expect(g.rows[0].pub).toBe(false);
+    await db.query('SET ROLE pmis_app');
+    try {
+      await expect(db.query('SELECT automation_recipes_run()')).rejects.toThrow(/job context required/);
+    } finally {
+      await db.query('RESET ROLE');
+    }
+    const reg = await db.query(`SELECT is_active, cadence FROM job_registry WHERE code = 'automation_recipes'`);
+    expect(reg.rows[0]).toEqual({ is_active: false, cadence: 'daily' });
   });
 
   it('refuses the new triggers, conditions and actions when they are wrong', async () => {

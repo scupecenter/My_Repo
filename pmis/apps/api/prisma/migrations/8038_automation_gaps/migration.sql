@@ -824,7 +824,10 @@ DECLARE r public.automation_recipes%ROWTYPE; rec public.register_records%ROWTYPE
   out_rec public.register_records%ROWTYPE; a jsonb; n int := 0; today date := public.cal_today();
   wk date := today - extract(dow FROM today)::int; rg record; u uuid; rendered jsonb; loc text; kind text; mk text; wtitle text; wbody text;
 BEGIN
-  -- grant-gate: job runner only. Not granted to pmis_app (definer/job side only); no API path calls it, so there is no caller to check.
+  -- grant-gate: job runner only. The caller must carry the signed job context (via = job, job_name = automation_recipes, set by JobRunsService) or be a superuser session.
+  IF public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS DISTINCT FROM 'automation_recipes' THEN
+    IF coalesce(current_setting('is_superuser', true), 'off') <> 'on' THEN RAISE EXCEPTION 'automation_recipes_run: job context required' USING ERRCODE = 'insufficient_privilege'; END IF;
+  END IF;
   PERFORM set_config('app.automation_runner', '1', true);
   FOR r IN SELECT * FROM public.automation_recipes WHERE enabled AND trigger_event = 'scheduled'
            AND (last_run_at IS NULL OR now() >= last_run_at + make_interval(hours => schedule_every_hours)) ORDER BY name, id LOOP
@@ -1029,5 +1032,11 @@ BEGIN
     GRANT EXECUTE ON FUNCTION public.automation_recipes_json(), public.automation_recipe_save(uuid, jsonb, text, boolean),
       public.automation_recipe_preview(uuid), public.automation_recipe_runs_json(uuid),
       public.automation_record_json(text, uuid), public.automation_overview_json() TO pmis_app;
+    GRANT EXECUTE ON FUNCTION public.automation_recipes_run() TO pmis_app;   -- guarded in the body: signed job context only
   END IF;
 END $$;
+
+-- The daily runner tick, OFF by default (an admin switches it on in the scheduler registry).
+INSERT INTO job_registry (code, label_en, label_ar, cadence, is_active) VALUES
+  ('automation_recipes', 'Automation recipes runner', 'مشغّل وصفات الأتمتة', 'daily', false)
+ON CONFLICT (code) DO NOTHING;
