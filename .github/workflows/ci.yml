@@ -42,14 +42,14 @@ jobs:
 
       # On a pull request HEAD is the merge commit, so HEAD^1 is main: the diff is exactly what the pull request changes.
       # API is skipped only when every changed file is under pmis/apps/web or pmis/docs (docs/ops stays: a test reads it).
-      # Web is skipped only when every changed file is under pmis/apps/api/test, pmis/db, pmis/infra, pmis/tools or pmis/docs
+      # Web is skipped only when every changed file is under pmis/apps/api/test, pmis/db, pmis/infra or pmis/docs
       # (the web tests read apps/api/src, apps/api/prisma/migrations and the contract, so those always run it).
       - id: scope
         env:
           EVENT: ${{ github.event_name }}
         run: |
           api=true; web=true
-          if [ "$EVENT" = pull_request ] && files=$(git diff --name-only HEAD^1 HEAD 2>/dev/null) && [ -n "$files" ]; then
+          if [ "$EVENT" = pull_request ] && files=$(git diff --name-only --no-renames HEAD^1 HEAD 2>/dev/null) && [ -n "$files" ]; then
             api=false; web=false
             while IFS= read -r f; do
               case "$f" in
@@ -59,7 +59,7 @@ jobs:
                 *) api=true ;;
               esac
               case "$f" in
-                pmis/apps/api/test/*|pmis/db/*|pmis/infra/*|pmis/tools/*|pmis/docs/*) ;;
+                pmis/apps/api/test/*|pmis/db/*|pmis/infra/*|pmis/docs/*) ;;
                 *) web=true ;;
               esac
             done <<< "$files"
