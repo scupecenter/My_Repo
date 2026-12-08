@@ -1,6 +1,6 @@
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { superDb } from './helpers';
+import { beginAs, superDb } from './helpers';
 
 /** Migration 1146: job safety (last, due and missed runs), the notice job_missed, and the retry of failed webhook deliveries. */
 let db: PgClient;
@@ -32,7 +32,13 @@ describe('job safety and the notice path', () => {
   });
 
   it('job_missed_check and outbound_retry run and answer a count', async () => {
-    expect(typeof (await db.query(`SELECT job_missed_check() AS n`)).rows[0].n).toBe('number');
+    await db.query('BEGIN');
+    try {
+      await beginAs(db, null, { via: 'job', jobName: 'job_missed_check' } as never);
+      expect(typeof (await db.query(`SELECT job_missed_check() AS n`)).rows[0].n).toBe('number');
+    } finally {
+      await db.query('ROLLBACK');
+    }
     const g = await db.query(`SELECT has_function_privilege('pmis_app', 'job_health_json()', 'EXECUTE') AS a, has_function_privilege('pmis_app', 'outbound_retry(uuid)', 'EXECUTE') AS b`);
     expect(g.rows[0].a).toBe(true);
     expect(g.rows[0].b).toBe(true);

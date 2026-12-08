@@ -52,6 +52,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp 
 DECLARE c jsonb := coalesce((SELECT s.value FROM public.settings s WHERE s.key = 'jobs.health'), '{}'::jsonb);
         h record; u uuid; n integer := 0; ttl text; today text := to_char(clock_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD');
 BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'job_missed_check' THEN RAISE EXCEPTION 'not the job_missed_check job' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule (writer): the named signed job; its only caller is the job runner
   IF coalesce(CASE WHEN jsonb_typeof(c -> 'enabled') = 'boolean' THEN (c ->> 'enabled')::boolean END, true) IS NOT TRUE THEN RETURN 0; END IF;
   FOR h IN SELECT * FROM public.job_health_rows() r
            WHERE r.last_started IS NOT NULL AND r.last_outcome <> 'running'
