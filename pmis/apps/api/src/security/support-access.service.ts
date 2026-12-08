@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { RateLimiter } from '../auth/rate-limiter';
 import type { AuthContext } from '../auth/auth.types';
@@ -8,6 +8,7 @@ import { DelegationDto, DelegationsService } from '../delegations/delegations.se
 import { parseIfMatch } from '../common/etag';
 import { problems, ProblemException } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
+import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
 import { grantsFromRights } from '../permissions/catalogue';
 
@@ -42,11 +43,14 @@ export class SupportAccessService {
   constructor(
     private readonly db: DbService,
     private readonly stepUp: StepUpService,
+    private readonly access: AccessService,
     private readonly delegations: DelegationsService,
     private readonly limiter: RateLimiter,
   ) {}
 
+  /** GET /settings/support-access (a security settings page: admins and allowed roles only, N-050) */
   async getSetting(): Promise<SupportAccessSettingDto> {
+    await this.access.requireSecuritySettingsView();
     const rows = await this.db.tx.$queryRaw<{ r: SupportAccessSettingDto }[]>(Prisma.sql`SELECT support_access_state() AS r`);
     return rows[0]!.r;
   }
@@ -71,7 +75,7 @@ export class SupportAccessService {
   /** POST /support-access: grant (step-up, reason, rate limited). The expiry is now + hours (default_hours when omitted). */
   async grant(auth: AuthContext, raw: unknown): Promise<DelegationDto> {
     const b = parse(grantBody, raw);
-    const wait = this.limiter.hit(`support-access:${auth.user.id}`, GRANTS_PER_MINUTE);
+    const wait = await this.limiter.hit(`support-access:${auth.user.id}`, GRANTS_PER_MINUTE);
     if (wait) throw problems.rateLimited(wait);
     await this.stepUp.require(auth);
     const hours = b.hours ?? (await this.getSetting()).default_hours;

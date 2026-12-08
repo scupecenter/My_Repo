@@ -13,6 +13,12 @@ export type TemplateMappingChange = S['TemplateMappingChange'];
 export type TemplateMappingResult = S['TemplateMappingResult'];
 export type ImportAlias = S['ImportAlias'];
 export type ImportAliasInput = S['ImportAliasInput'];
+export type IntakeRow = S['IntakeRow'];
+export type IntakeQueue = S['IntakeQueue'];
+export type IntakeStageInput = S['IntakeStageInput'];
+export type IntakeStageResult = S['IntakeStageResult'];
+export type IntakeDecideInput = S['IntakeDecideInput'];
+export type IntakeDecideResult = S['IntakeDecideResult'];
 type Page<T> = { items: T[]; page: { limit: number; next_cursor: string | null } };
 
 export type DiffFilters = { kind: string; reason: string; resolution: string; site_code: string };
@@ -74,7 +80,7 @@ export function useUploadLegacyMaster() {
 /** Apply a previewed run (reason; the step-up dialog opens when the server asks). */
 export function useApplyRun() {
   const qc = useQueryClient();
-  // 0.15.73 (owner request 2026-11-25): create_sites creates the sites of the file that are not in GSDN Workspace first
+  // 0.15.73 (owner request 2026-11-25): create_sites creates the sites of the file that are not in Sham PMIS first
   return useMutation<MasterImportRun & { outcome?: MasterImportOutcome }, ApiError, { run: MasterImportRun; mode: 'submit' | 'draft'; reason: string; historical_load?: { reason: string; approve_directly?: boolean; registers?: boolean; reapply?: boolean }; create_sites?: boolean }>({
     mutationFn: ({ run, mode, reason, historical_load, create_sites }) => api.post(`/master-import/runs/${run.id}/apply`,
       { version: run.version, body: { mode, reason, ...(historical_load ? { historical_load } : {}), ...(create_sites ? { create_sites: true } : {}) } }),
@@ -112,5 +118,23 @@ export function useSaveAlias() {
   return useMutation<ImportAlias, ApiError, ImportAliasInput>({
     mutationFn: (body) => api.put('/import-aliases', { body }),
     onSuccess: (_r, v) => void qc.invalidateQueries({ queryKey: ['import-aliases', v.kind] }),
+  });
+}
+
+/** DI-3: the review queue of the data intake. Staging and deciding both refresh the queue and the alias lists (an accepted row is an alias). */
+export const useIntakeQueue = (status: 'pending' | 'accepted' | 'rejected' | 'conflict') =>
+  useQuery({ queryKey: ['import-intake', status], retry: false, queryFn: () => api.get<IntakeQueue>('/import-intake', { query: { status } }) });
+export function useStageIntake() {
+  const qc = useQueryClient();
+  return useMutation<IntakeStageResult, ApiError, IntakeStageInput>({
+    mutationFn: (body) => api.post('/import-intake/stage', { body }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['import-intake'] }),
+  });
+}
+export function useDecideIntake() {
+  const qc = useQueryClient();
+  return useMutation<IntakeDecideResult, ApiError, IntakeDecideInput>({
+    mutationFn: (body) => api.post('/import-intake/decide', { body }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['import-intake'] }); void qc.invalidateQueries({ queryKey: ['import-aliases'] }); },
   });
 }
