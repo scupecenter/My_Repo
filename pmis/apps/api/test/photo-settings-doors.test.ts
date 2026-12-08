@@ -5,7 +5,7 @@ import { startApp, superDb } from './helpers';
 import { Actor, plainAdmin } from './wf-helpers';
 
 /**
- * The Settings door of the two photo rules (migration 2933): photo_geofence_m (50 to 100000, default 300) and require_in_app_camera (default false) on
+ * The Settings door of the two photo rules (migration 3643): photo_geofence_m (50 to 100000, default 300) and require_in_app_camera (default false) on
  * /settings/documents-qc: defaults, validation, If-Match, and the values reach the settings rows. The values are put back.
  */
 let app: NestExpressApplication;

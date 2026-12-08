@@ -1,5 +1,5 @@
--- 2933_photo_settings_doors: the Settings door of the two photo rules (MB-03 radius, MB-04 switch).
--- Mirror: db/sql/2933_photo_settings_doors.sql (kept identical to prisma/migrations/2933_photo_settings_doors/migration.sql).
+-- 3643_photo_settings_doors: the Settings door of the two photo rules (MB-03 radius, MB-04 switch).
+-- Mirror: db/sql/3643_photo_settings_doors.sql (kept identical to prisma/migrations/3643_photo_settings_doors/migration.sql).
 -- Number: the number of the pull request that carries it.
 --
 -- The existing audited door of the documents and QC settings (0056: documents_qc_settings_json, admin_save_documents_qc) takes two more keys:
