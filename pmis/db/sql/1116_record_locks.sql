@@ -55,12 +55,23 @@ DO $$ BEGIN
 END $$;
 CREATE TRIGGER a_reg_backstop BEFORE INSERT OR UPDATE OR DELETE ON record_locks FOR EACH ROW EXECUTE FUNCTION reg_backstop();
 
-CREATE OR REPLACE FUNCTION record_locks_json() RETURNS jsonb
+-- Internal worker: reads the switch and the excluded kinds. Not granted to app roles.
+CREATE OR REPLACE FUNCTION record_locks_json_worker() RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   SELECT jsonb_build_object('enabled', coalesce((s.value ->> 'enabled')::boolean, false), 'excluded_kinds', coalesce(s.value -> 'excluded_kinds', '[]'::jsonb),
     'kinds', public.record_lock_kinds(), 'version', coalesce((s.value ->> 'version')::int, 0), 'updated_at', s.updated_at, 'updated_by', s.updated_by)
   FROM public.settings s WHERE s.key = 'locks.records'
 $$;
+-- The app-facing door: a signed-in actor or any signed job context. The trigger guard and the definer functions call the internal worker above (not granted to app roles).
+CREATE OR REPLACE FUNCTION record_locks_json() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN
+    RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN public.record_locks_json_worker();
+END $$;
+
 
 CREATE OR REPLACE FUNCTION admin_save_record_locks(p_config jsonb, p_reason text, p_version integer) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -87,12 +98,12 @@ BEGIN
     IF (SELECT count(DISTINCT x) FROM jsonb_array_elements_text(p_config -> 'excluded_kinds') x) <> jsonb_array_length(p_config -> 'excluded_kinds') THEN errs := errs || public.reg_err_item('/excluded_kinds', 'duplicate', 'A kind is listed twice.'); END IF;
   END IF;
   IF jsonb_array_length(errs) > 0 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs)); END IF;
-  before := public.record_locks_json() - 'kinds' - 'updated_at' - 'updated_by';
+  before := public.record_locks_json_worker() - 'kinds' - 'updated_at' - 'updated_by';
   INSERT INTO public.settings (key, value, description, updated_by, updated_at)
   VALUES ('locks.records', jsonb_build_object('version', v + 1, 'enabled', p_config -> 'enabled', 'excluded_kinds', p_config -> 'excluded_kinds'),
           'Locks on records of the catalogue kinds: the switch (off by default) and the kinds left out (see migration 1116).', public.app_actor(), now())
   ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at;
-  after := public.record_locks_json();
+  after := public.record_locks_json_worker();
   PERFORM public.log_audit_write('record_locks_update', 'setting', 'locks.records', before, after - 'kinds' - 'updated_at' - 'updated_by', btrim(p_reason));
   RETURN after;
 END $$;
@@ -168,7 +179,7 @@ DECLARE rid uuid; s jsonb;
 BEGIN
   rid := (to_jsonb(OLD) ->> TG_ARGV[1])::uuid;
   IF EXISTS (SELECT 1 FROM public.record_locks l WHERE l.target_kind = TG_ARGV[0] AND l.target_id = rid AND l.unlocked_at IS NULL) THEN
-    s := public.record_locks_json();
+    s := public.record_locks_json_worker();
     IF coalesce((s ->> 'enabled')::boolean, false) AND NOT (coalesce(s -> 'excluded_kinds', '[]'::jsonb) ? TG_ARGV[0])
        AND public.app_actor() IS NOT NULL AND NOT public.app_actor_is_system_admin() THEN
       PERFORM public.wf_err('register_locked', jsonb_build_object('detail', 'This record is locked. Only a System Admin can change it, or it must be unlocked first.'));
@@ -186,7 +197,7 @@ CREATE TRIGGER record_lock_guard BEFORE UPDATE OR DELETE ON document_slots FOR E
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['record_lock_kinds()', 'record_locks_json()', 'admin_save_record_locks(jsonb, text, integer)', 'record_lock_exists(text, uuid)', 'record_lock_set(text, uuid, boolean, text)',
+  FOREACH f IN ARRAY ARRAY['record_lock_kinds()', 'record_locks_json()', 'record_locks_json_worker()', 'admin_save_record_locks(jsonb, text, integer)', 'record_lock_exists(text, uuid)', 'record_lock_set(text, uuid, boolean, text)',
     'record_lock_state(text, uuid)', 'record_lock_events(text, uuid)', 'record_lock_guard()', 'record_lock_can_read(text, uuid)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
