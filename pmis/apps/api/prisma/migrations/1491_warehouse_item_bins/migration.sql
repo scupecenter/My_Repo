@@ -38,17 +38,23 @@ COMMENT ON COLUMN warehouse_reorder_limits.max_level IS '1491: optional top stoc
 
 -- 2. the setting
 CREATE OR REPLACE FUNCTION wh_bins_enabled() RETURNS boolean
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT coalesce((SELECT (s.value ->> 'enabled')::boolean FROM public.settings s WHERE s.key = 'warehouse.bins.enabled'), false)
-$$;
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN
+    RAISE EXCEPTION 'unauthenticated' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN (SELECT coalesce((SELECT (s.value ->> 'enabled')::boolean FROM public.settings s WHERE s.key = 'warehouse.bins.enabled'), false));
+END $$;
 
 CREATE OR REPLACE FUNCTION wh_bins_settings_json() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT jsonb_build_object('enabled', public.wh_bins_enabled(),
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN
+    RAISE EXCEPTION 'unauthenticated' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN (SELECT jsonb_build_object('enabled', public.wh_bins_enabled(),
     'version', coalesce((SELECT (s.value ->> 'version')::int FROM public.settings s WHERE s.key = 'warehouse.bins.enabled'), 0),
     'updated_at', (SELECT s.updated_at FROM public.settings s WHERE s.key = 'warehouse.bins.enabled'),
-    'updated_by', (SELECT s.updated_by FROM public.settings s WHERE s.key = 'warehouse.bins.enabled'))
-$$;
+    'updated_by', (SELECT s.updated_by FROM public.settings s WHERE s.key = 'warehouse.bins.enabled')));
+END $$;
 
 CREATE OR REPLACE FUNCTION admin_save_wh_bins_setting(p_enabled boolean, p_reason text, p_version integer) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$

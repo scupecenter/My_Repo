@@ -8,7 +8,8 @@ CREATE OR REPLACE FUNCTION ent_lock_check(p_kind text, p_id uuid, p_data jsonb) 
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE hit text; regs integer[]; reg integer; isg boolean; seen boolean := true;
 BEGIN
-  IF p_kind IN ('site', 'document') AND NOT public.ent_lock_enabled(p_kind) THEN RETURN; END IF;
+  -- the switch is read here and not through ent_lock_enabled(): a writer may run with no session (job, import), and that reader needs an actor
+  IF p_kind IN ('site', 'document') AND NOT coalesce((SELECT (v.value ->> 'enabled')::boolean FROM public.settings v WHERE v.key = 'locks.' || p_kind || '.enabled'), false) THEN RETURN; END IF;
   IF public.app_user_is_system_admin(public.app_actor()) THEN RETURN; END IF;
   IF p_id IS NOT NULL AND p_kind = 'site' THEN
     SELECT s.region_id INTO reg FROM public.sites s WHERE s.id = p_id;
