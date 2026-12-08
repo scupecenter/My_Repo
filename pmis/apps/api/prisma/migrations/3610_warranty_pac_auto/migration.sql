@@ -18,13 +18,15 @@ VALUES ('warranty.pac_auto', '{"enabled": false, "lead_days": 30, "tasks": {"Sit
 ON CONFLICT (key) DO NOTHING;
 
 CREATE OR REPLACE FUNCTION warranty_pac_cfg() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT jsonb_build_object(
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: a signed-in person or a signed job
+  RETURN (SELECT jsonb_build_object(
     'enabled', coalesce((SELECT CASE WHEN jsonb_typeof(s.value -> 'enabled') = 'boolean' THEN (s.value ->> 'enabled')::boolean END FROM public.settings s WHERE s.key = 'warranty.pac_auto'), false),
     'lead_days', coalesce((SELECT CASE WHEN jsonb_typeof(s.value -> 'lead_days') = 'number' AND (s.value ->> 'lead_days') ~ '^[0-9]{1,3}$' THEN (s.value ->> 'lead_days')::int END FROM public.settings s WHERE s.key = 'warranty.pac_auto'), 30),
     'tasks', coalesce((SELECT CASE WHEN jsonb_typeof(s.value -> 'tasks') = 'object' THEN s.value -> 'tasks' END FROM public.settings s WHERE s.key = 'warranty.pac_auto'),
-                      '{"SiteDlp": {"pac": "B13", "fac": "B15"}, "Equipment": {"pac": "D16", "fac": "D18"}}'::jsonb))
-$$;
+                      '{"SiteDlp": {"pac": "B13", "fac": "B15"}, "Equipment": {"pac": "D16", "fac": "D18"}}'::jsonb)));
+END $$;
 
 CREATE OR REPLACE FUNCTION warranty_pac_state() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
