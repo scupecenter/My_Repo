@@ -88,8 +88,8 @@ export const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsh
 export const DATA_SHEET = 'Data';
 export const TPL_SHEET = '_tpl';
 export const LISTS_SHEET = '_lists';
-/** Rows below the pre-filled ones that are formatted and validated for typing. */
-const BLANK_ROWS = 300;
+/** Rows below the pre-filled ones that are formatted and validated for typing (Ops limit template.blank_rows, migration 2774; default 300, the number the code used before). */
+const blankRows = (): number => limit('template.blank_rows');
 const maxPrefillRows = (): number => limit('prefill.max_rows');
 /** The most sites a filter-based pre-fill reads (one row per site in a stream template). */
 const maxPrefillSites = (): number => limit('prefill.max_sites');
@@ -685,7 +685,7 @@ export class TemplatesService {
   /** One sheet of the file: locked header row, grey locked columns for what is never read, drop-downs and date and number rules for the cells to type. */
   private fillSheet(ws: ExcelJS.Worksheet, lists: ExcelJS.Worksheet, part: BookPart, state: { listCol: number; prefix: boolean }): void {
     const { cols, rows } = part;
-    const lastRow = 1 + Math.max(rows.length, 0) + BLANK_ROWS;
+    const lastRow = 1 + Math.max(rows.length, 0) + blankRows();
     // exceljs writes a validation per range (sqref) but does not type the collection
     const validations = (ws as unknown as { dataValidations: { add(range: string, v: ExcelJS.DataValidation): void } }).dataValidations;
     const thin = { style: 'thin' as const, color: { argb: 'FFBDC8CC' } };
