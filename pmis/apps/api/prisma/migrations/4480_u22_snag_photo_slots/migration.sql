@@ -140,7 +140,7 @@ CREATE TRIGGER b_settings_u22_snag_photos_delete BEFORE DELETE ON settings FOR E
   WHEN (OLD.key = 'u22.snag_photos') EXECUTE FUNCTION settings_guarded_keys();
 
 -- The source in force; a missing or wrong value reads as 'row'.
-CREATE OR REPLACE FUNCTION u22_snag_photos_file_from() RETURNS text
+CREATE OR REPLACE FUNCTION u22_snag_photos_file_from_unchecked() RETURNS text
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v jsonb;
 BEGIN
@@ -149,13 +149,22 @@ BEGIN
   RETURN 'row';
 END $$;
 
+-- The app door of u22_snag_photos_file_from_unchecked: a signed-in actor only. The slot-sync trigger, qc_snag_snap and the
+-- qc_transition_snag patch below call the worker directly: they also run without a session.
+CREATE OR REPLACE FUNCTION u22_snag_photos_file_from() RETURNS text
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule
+  RETURN public.u22_snag_photos_file_from_unchecked();
+END $$;
+
 CREATE OR REPLACE FUNCTION u22_snag_photos_read_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE s public.settings%ROWTYPE;
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT * INTO s FROM public.settings WHERE key = 'u22.snag_photos';
-  RETURN jsonb_build_object('file_from', public.u22_snag_photos_file_from(),
+  RETURN jsonb_build_object('file_from', public.u22_snag_photos_file_from_unchecked(),
     'defaults', jsonb_build_object('file_from', 'row'),
     'updated_at', s.updated_at, 'updated_by', s.updated_by, 'version', public.settings_etag('u22.snag_photos'),
     'can_edit', (public.app_actor_is_admin('settings', 'edit') AND public.app_actor_region_filter('settings', 'edit') IS NULL));
@@ -194,7 +203,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   SELECT jsonb_build_object('status', s.status, 'scope', s.scope, 'title', s.title, 'description', s.description, 'task_id', s.task_id, 'snag_type_id', s.snag_type_id,
     'severity', s.severity, 'found_by', s.found_by, 'fixed_by', s.fixed_by, 'approved_by', s.approved_by, 'register_entity_id', s.register_entity_id,
     'return_count', s.return_count, 'pinned_to', s.ball_in_court_user_id, 'self_approval', s.self_approval, 'version', s.version, 'level_round', s.level_round,
-    'photos', CASE WHEN public.u22_snag_photos_file_from() = 'slots'
+    'photos', CASE WHEN public.u22_snag_photos_file_from_unchecked() = 'slots'
         THEN (SELECT count(*) FROM public.document_files f JOIN public.document_slots sl ON sl.id = f.slot_id
                WHERE sl.candidate_label LIKE 'snag:' || s.id::text || ':%' AND f.is_current AND f.withdrawn_at IS NULL)
         ELSE (SELECT count(*) FROM public.snag_photos p WHERE p.snag_id = s.id AND p.withdrawn_at IS NULL AND p.rejected_at IS NULL AND p.evidence_status = 'accepted') END,
@@ -205,14 +214,14 @@ $$;
 DO $$
 DECLARE f text; orig text := pg_get_functiondef('qc_transition_snag(uuid,integer,text,text,boolean,jsonb)'::regprocedure);
         old_count text := 'SELECT count(*) INTO n FROM public.snag_photos p WHERE p.snag_id = p_snag AND p.withdrawn_at IS NULL AND p.rejected_at IS NULL AND p.evidence_status = ''accepted'';';
-        new_count text := 'IF public.u22_snag_photos_file_from() = ''slots'' THEN
+        new_count text := 'IF public.u22_snag_photos_file_from_unchecked() = ''slots'' THEN
     SELECT count(*) INTO n FROM public.document_files f JOIN public.document_slots sl ON sl.id = f.slot_id
      WHERE sl.candidate_label LIKE ''snag:'' || p_snag::text || '':%'' AND f.is_current AND f.withdrawn_at IS NULL;
   ELSE
     SELECT count(*) INTO n FROM public.snag_photos p WHERE p.snag_id = p_snag AND p.withdrawn_at IS NULL AND p.rejected_at IS NULL AND p.evidence_status = ''accepted'';
   END IF;';
         old_shot text := 'IF NOT EXISTS (SELECT 1 FROM public.snag_photos p WHERE p.snag_id = p_snag AND p.withdrawn_at IS NULL AND p.rejected_at IS NULL AND p.evidence_status = ''accepted''';
-        new_shot text := 'IF (CASE WHEN public.u22_snag_photos_file_from() = ''slots''
+        new_shot text := 'IF (CASE WHEN public.u22_snag_photos_file_from_unchecked() = ''slots''
           THEN NOT EXISTS (SELECT 1 FROM public.document_files f JOIN public.document_slots sl ON sl.id = f.slot_id
                             WHERE lower(sl.candidate_label) = lower(''snag:'' || p_snag::text || '':'' || shot) AND f.is_current AND f.withdrawn_at IS NULL)
           ELSE NOT EXISTS (SELECT 1 FROM public.snag_photos p WHERE p.snag_id = p_snag AND p.withdrawn_at IS NULL AND p.rejected_at IS NULL AND p.evidence_status = ''accepted''';
@@ -243,7 +252,7 @@ DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY[
     'u22_snag_doc_type_ensure(uuid,text)', 'u22_snag_photo_slot_sync()',
-    'u22_snag_photos_file_from()', 'u22_snag_photos_read_json()', 'admin_set_u22_snag_photos_read(text,text,integer)',
+    'u22_snag_photos_file_from_unchecked()', 'u22_snag_photos_file_from()', 'u22_snag_photos_read_json()', 'admin_set_u22_snag_photos_read(text,text,integer)',
     'qc_snag_snap(uuid)', 'qc_transition_snag(uuid,integer,text,text,boolean,jsonb)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);

@@ -199,4 +199,11 @@ describe('u22 media gallery snag source (4481)', () => {
     expect(rows.length).toBe(8);
     for (const r of rows) expect(r.owner).toBe('pmis_definer');
   });
+
+  it('the switch readers are gated for the app role: the doors need a signed-in actor, the workers stay definer-only (strict door scan)', async () => {
+    await expect(db.query(`SELECT u22_snag_photos_file_from()`)).rejects.toMatchObject({ code: '42501' });
+    await expect(db.query(`SELECT u22_media_gallery_snag_from()`)).rejects.toMatchObject({ code: '42501' });
+    expect((await db.query(`SELECT has_function_privilege('pmis_app', 'u22_snag_photos_file_from_unchecked()', 'EXECUTE') AS r`)).rows[0].r).toBe(false);
+    expect((await db.query(`SELECT has_function_privilege('pmis_app', 'u22_media_gallery_snag_from_unchecked()', 'EXECUTE') AS r`)).rows[0].r).toBe(false);
+  });
 });

@@ -29,7 +29,7 @@ CREATE TRIGGER b_settings_u22_media_gallery_delete BEFORE DELETE ON settings FOR
   WHEN (OLD.key = 'u22.media_gallery') EXECUTE FUNCTION settings_guarded_keys();
 
 -- The source in force; a missing or wrong value reads as 'row'.
-CREATE OR REPLACE FUNCTION u22_media_gallery_snag_from() RETURNS text
+CREATE OR REPLACE FUNCTION u22_media_gallery_snag_from_unchecked() RETURNS text
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v jsonb;
 BEGIN
@@ -38,13 +38,21 @@ BEGIN
   RETURN 'row';
 END $$;
 
+-- The app door of u22_media_gallery_snag_from_unchecked: a signed-in actor only. Internal callers use the worker directly.
+CREATE OR REPLACE FUNCTION u22_media_gallery_snag_from() RETURNS text
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule
+  RETURN public.u22_media_gallery_snag_from_unchecked();
+END $$;
+
 CREATE OR REPLACE FUNCTION u22_media_gallery_read_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE s public.settings%ROWTYPE;
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT * INTO s FROM public.settings WHERE key = 'u22.media_gallery';
-  RETURN jsonb_build_object('snag_photos_from', public.u22_media_gallery_snag_from(),
+  RETURN jsonb_build_object('snag_photos_from', public.u22_media_gallery_snag_from_unchecked(),
     'defaults', jsonb_build_object('snag_photos_from', 'row'),
     'updated_at', s.updated_at, 'updated_by', s.updated_by, 'version', public.settings_etag('u22.media_gallery'),
     'can_edit', (public.app_actor_is_admin('settings', 'edit') AND public.app_actor_region_filter('settings', 'edit') IS NULL));
@@ -82,7 +90,7 @@ END $$;
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['u22_media_gallery_snag_from()', 'u22_media_gallery_read_json()', 'admin_set_u22_media_gallery_read(text,text,integer)'] LOOP
+  FOREACH f IN ARRAY ARRAY['u22_media_gallery_snag_from_unchecked()', 'u22_media_gallery_snag_from()', 'u22_media_gallery_read_json()', 'admin_set_u22_media_gallery_read(text,text,integer)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
