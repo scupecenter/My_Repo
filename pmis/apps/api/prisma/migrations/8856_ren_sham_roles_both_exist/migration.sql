@@ -30,14 +30,22 @@
 --   5. GRANT pmis_app TO sham_app keeps the app direction of 8853
 --      (pmis_app -> sham_app, so later grants to pmis_app flow to the
 --      login role sham_app; audit 1370). The OWNER roles keep the
---      opposite direction in 8853 (sham_X -> pmis_X; audit 1375); this
---      migration only repairs the app role.
+--      opposite direction in 8853 (sham_X -> pmis_X; audit 1375); the
+--      app-role part of this migration repairs the app role, step 7 the
+--      owner roles.
 --   6. ALTER ROLE pmis_definer / pmis_identity_owner BYPASSRLS: the
 --      OWNER-role pmis_* roles need the BYPASSRLS attribute of their
 --      sham_* counterparts (audit 1375; role attributes are not
 --      inherited through membership). 8853 sets this on the normal
 --      path; repeat it here so the both-roles repair state also ends
 --      with the attribute set (idempotent).
+--
+--   7. REASSIGN OWNED for the four OWNER-role pairs (definer, migrator,
+--      reset_owner, identity_owner): on the both-roles path the alias
+--      owns the tables, sequences and views its migrations created while
+--      8853 moved only the functions, so the definer doors tripped 42501
+--      on their own sequences (the alert_rule_runs CI failure). Ownership
+--      follows the role, as in 8853 step 1.
 --
 -- No RLS policy in this database names a role (policies are generated with
 -- USING expressions only, no TO role), and no ALTER DEFAULT PRIVILEGES
@@ -178,6 +186,41 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_identity_owner') THEN
     EXECUTE 'ALTER ROLE pmis_identity_owner BYPASSRLS';
   END IF;
+END $$;
+
+-- 7. Ownership follows the rename for the OWNER roles too (the
+--    alert_rule_runs 42501 in CI). On the both-roles path the pmis_* owner
+--    is a fresh NOLOGIN alias with a different OID; migrations that run
+--    after the alias exists (every per-suite database) assign their
+--    tables, sequences and views to the alias, while 8853 moved only the
+--    functions to the sham_* owner. A SECURITY DEFINER door then runs as
+--    the sham_* owner against an alias-owned table or sequence and gets
+--    42501 (alert_rules_runs_record -> alert_rule_runs_id_seq, reproduced
+--    on PostgreSQL 16). Move every object the alias owns to the sham_*
+--    counterpart, matching the rename path where the OID and its
+--    ownership carry over. REASSIGN OWNED moves tables (with their
+--    indexes and owned sequences), standalone sequences, views,
+--    functions, types and large objects; grants are untouched. On the
+--    normal update path the alias owns nothing (8853 renamed the role,
+--    keeping its OID), so this is a no-op there. Idempotent: a second
+--    run finds nothing to move. Runs even when the app repair above
+--    early-returns.
+DO $$
+DECLARE
+  pair text[];
+BEGIN
+  FOREACH pair SLICE 1 IN ARRAY ARRAY[
+    ARRAY['pmis_definer', 'sham_definer'],
+    ARRAY['pmis_migrator', 'sham_migrator'],
+    ARRAY['pmis_reset_owner', 'sham_reset_owner'],
+    ARRAY['pmis_identity_owner', 'sham_identity_owner']
+  ] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = pair[1])
+       AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = pair[2]) THEN
+      EXECUTE format('REASSIGN OWNED BY %I TO %I', pair[1], pair[2]);
+      RAISE NOTICE 'sham-roles-both-exist: reassigned the objects of % to %', pair[1], pair[2];
+    END IF;
+  END LOOP;
 END $$;
 
 -- pmis_app must never be a login role again, must own nothing, and
