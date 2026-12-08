@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { startApp, superDb } from './helpers';
+import { beginAs, startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
 import { actor, plainAdmin, type Actor } from './wf-helpers';
 
@@ -50,6 +50,16 @@ describe('reports to company contacts', () => {
     const b = { party_id: p, report: 'company_score', contact_ids: ['5f0d2e0e-7d7e-4c0e-9a77-111111111111'] };
     expect((await admin.api.call('post', '/reports/company-contacts/preview', b)).status).toBe(409);
     expect((await admin.api.call('post', '/reports/company-contacts/send', { ...b, confirm: true })).status).toBe(409);
+  });
+
+  it('the setting reader refuses a call with no actor', async () => {
+    await db.query('BEGIN');
+    try {
+      await beginAs(db, null);
+      await expect(db.query(`SELECT report_contacts_json()`)).rejects.toMatchObject({ code: '42501' });
+    } finally {
+      await db.query('ROLLBACK');
+    }
   });
 
   it('only a System Admin reads and saves the setting; the save is audited', async () => {
