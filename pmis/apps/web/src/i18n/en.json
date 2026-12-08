@@ -12314,8 +12314,6 @@
     "open_snags": "Open snags",
     "open_issues": "Open issues",
     "missing_docs": "Missing documents",
-    "none": "—",
-    "footer": "Telecom Site Delivery Workspace · Printed {{date}} · {{code}}",
     "none": "\u2014",
     "footer": "Sham PMIS \u00b7 Printed {{date}} \u00b7 {{code}}"
   },
