@@ -29,6 +29,14 @@ export interface UploadedBlob { originalname: string; buffer: Buffer; size: numb
 
 interface SettingJson { enabled: boolean; reports: string[]; text_enabled: boolean; attachments_enabled: boolean; allowed_types: string[]; allow_upload: boolean; allow_executables: boolean; max_attachment_kb: number; figures_in_body: boolean; file_types: Record<string, string>; catalogue: string[]; version: number; updated_at: string | null; updated_by: string | null }
 interface Option { id: string; name: string; role: string | null; email: string; is_primary: boolean }
+/** P-L25: the type of a preview comes from the bytes of the file, never from its name, and only these two types are allowed. */
+export const PREVIEW_MIME_ALLOWLIST = ['application/pdf', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'] as const;
+export function previewMime(buf: Buffer): (typeof PREVIEW_MIME_ALLOWLIST)[number] | null {
+  if (buf.length >= 5 && buf.subarray(0, 5).toString('latin1') === '%PDF-') return 'application/pdf';
+  if (buf.length >= 4 && buf[0] === 0x50 && buf[1] === 0x4b && buf[2] === 0x03 && buf[3] === 0x04) return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  return null;
+}
+
 interface Built { subject: string; body: string; file?: { filename: string; buffer: Buffer; source: 'generated' | 'upload' } }
 
 /**
@@ -195,6 +203,8 @@ export class ReportContactsService {
     const built = await this.build(auth, b.report, b.party_id, b.format);
     await this.checkFile(built);
     const f = built.file!;
-    return { ...f, mime: f.filename.endsWith('.xlsx') ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : 'application/pdf' };
+    const mime = previewMime(f.buffer);
+    if (!mime) throw new ProblemException(422, 'validation_failed', { errors: [{ path: '/format', code: 'invalid', message: 'The generated file is not a PDF or an Excel workbook.' }] });
+    return { ...f, mime };
   }
 }

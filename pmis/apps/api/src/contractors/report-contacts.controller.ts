@@ -55,7 +55,9 @@ export class ReportContactsController {
   @ExportAction()
   async previewFile(@Auth() auth: AuthContext, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
     const f = await this.svc.previewFile(auth, body);
-    downloadHeaders(res, { name: f.filename, contentType: f.mime, inline: true, cacheControl: 'no-store' });
+    // P-L25: only a PDF opens inline (type from the file's bytes, allowlisted); a workbook downloads. The response is sandboxed and never sniffed.
+    downloadHeaders(res, { name: f.filename, contentType: f.mime, inline: f.mime === 'application/pdf', cacheControl: 'no-store' });
+    res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
     return new StreamableFile(f.buffer);
   }
 }
