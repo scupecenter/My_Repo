@@ -258,7 +258,7 @@ BEGIN
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION record_related(text, uuid) TO pmis_app;
-    GRANT EXECUTE ON FUNCTION register_table_link_pairs() TO pmis_app;
+    REVOKE ALL ON FUNCTION register_table_link_pairs() FROM pmis_app;
     GRANT EXECUTE ON FUNCTION alert_rules_run(date) TO pmis_app;
     GRANT EXECUTE ON FUNCTION link_triggers_json(), link_trigger_save(uuid, text, text, text, text, boolean, text), link_trigger_preview(uuid), link_triggers_run() TO pmis_app;
   END IF;
