@@ -1,4 +1,4 @@
--- Saved views and drafts (migration 0065, P10, owner answers Q115 and Q117). pmis_app only reads its own rows of saved_views,
+-- Saved views and drafts (migration 0065, P10, owner answers Q115 and Q117). sham_app only reads its own rows of saved_views,
 -- saved_view_targets, saved_view_versions and user_drafts (row security) and writes them only through the sv_* and dr_* functions.
 -- Another user's private view is never readable (not even by a System Admin), sharing needs views.share, versions are append-only and
 -- a view is never deleted. Each case runs in a transaction that the runner rolls back.
