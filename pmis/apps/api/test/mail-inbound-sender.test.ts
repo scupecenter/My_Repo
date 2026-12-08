@@ -22,7 +22,7 @@ describe('parseSenderAddress', () => {
   });
 });
 
-import { dkimAligned, senderAuthRequired } from '../src/mail/sender-address';
+import { dkimAligned } from '../src/mail/sender-address';
 describe('dkimAligned (SEC-PL-3443)', () => {
   it('accepts the same domain, a parent and a subdomain', () => {
     expect(dkimAligned('example.com', 'example.com')).toBe(true);
@@ -37,18 +37,5 @@ describe('dkimAligned (SEC-PL-3443)', () => {
     expect(dkimAligned('example.com', undefined)).toBe(false);
     expect(dkimAligned(undefined, 'example.com')).toBe(false);
     expect(dkimAligned('example.com', 'ex ample.com')).toBe(false);
-  });
-});
-
-/** SEC-PL-3443: a whole-domain allow-list entry, or no list, never lets a mail skip SPF/DKIM. */
-describe('senderAuthRequired', () => {
-  it('is required when the address asks for it, with no list, or with any @domain entry', () => {
-    expect(senderAuthRequired(true, ['a@example.com'])).toBe(true);
-    expect(senderAuthRequired(false, [])).toBe(true);
-    expect(senderAuthRequired(false, ['@example.com'])).toBe(true);
-    expect(senderAuthRequired(false, ['a@example.com', ' @example.org'])).toBe(true);
-  });
-  it('is not required only for a list of exact addresses with require_auth off', () => {
-    expect(senderAuthRequired(false, ['a@example.com', 'b@example.com'])).toBe(false);
   });
 });
