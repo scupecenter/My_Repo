@@ -22,6 +22,7 @@ CREATE OR REPLACE FUNCTION bi_dataset_changed_emit(p_dataset text) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE d record; pl jsonb; did uuid; k text := 'bi_dataset_changed';
 BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'bi_feed' THEN RAISE EXCEPTION 'not the bi_feed job' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: the named signed job
   IF p_dataset IS NULL OR p_dataset !~ '^[a-z][a-z0-9_.:-]{0,79}$' THEN RAISE EXCEPTION 'bi feed: not a dataset key' USING ERRCODE = 'check_violation'; END IF;
   IF NOT public.outbound_enabled_now() THEN RETURN; END IF;
   IF NOT coalesce((public.bi_feed_cfg() ->> 'enabled')::boolean, false) THEN RETURN; END IF;

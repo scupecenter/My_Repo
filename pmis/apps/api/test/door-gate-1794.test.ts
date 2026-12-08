@@ -10,9 +10,14 @@ const READER = "IF public.app_actor() IS NULL AND public.app_ctx_get('job_name')
 const ACTOR = 'IF public.app_actor() IS NULL THEN';
 
 describe('door rule gates (PR 1794)', () => {
-  it('bi_tombstone_record (job=bi_feed) is gated in the database, mirror identical', () => {
-    const s = sqlOf('1842_bi_tombstones.sql');
-    expect(mirrorOf('1842_bi_tombstones')).toBe(s);
-    expect(fn(s, 'bi_tombstone_record')).toContain("app_ctx_get('job_name') IS DISTINCT FROM 'bi_feed'");
+  it('bi_feed_audit_read (actor) is gated in the database, mirror identical', () => {
+    const s = sqlOf('1701_bi_feed.sql');
+    expect(mirrorOf('1701_bi_feed')).toBe(s);
+    expect(fn(s, 'bi_feed_audit_read')).toContain(ACTOR);
+  });
+  it('bi_dataset_changed_emit (job=bi_feed) is gated in the database, mirror identical', () => {
+    const s = sqlOf('1841_bi_dataset_changed_event.sql');
+    expect(mirrorOf('1841_bi_dataset_changed_event')).toBe(s);
+    expect(fn(s, 'bi_dataset_changed_emit')).toContain("app_ctx_get('job_name') IS DISTINCT FROM 'bi_feed'");
   });
 });
