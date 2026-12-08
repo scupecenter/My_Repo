@@ -24,68 +24,146 @@ export interface RenderResult {
   missing: string[];
 }
 
+/* L-4: the tags are found with plain indexOf scans, not one lazy-alternation regex
+ * (/\{\{\{(.+?)\}\}\}|\{\{#(each|if) (.+?)\}\}|\{\{(.+?)\}\}/g): a template full of unmatched `{{` made
+ * that regex rescan the whole tail from nearly every position (quadratic time). The scans below keep the
+ * exact same grammar, including its quirks: a tag's text never spans a line break (the regex `.` did not),
+ * `{{{x}}` is read as the escaped placeholder `{x`, `{{}}` is not a tag, and a failed position advances by
+ * one character, the way the regex engine did. */
+
+/** A line terminator ends a tag's text (the old regex used `.`, which never matches one). */
+const LINE_BREAK = (c: number): boolean => c === 10 || c === 13 || c === 0x2028 || c === 0x2029;
+
+/** The index of `needle` at or after `min` (the content of a tag is at least one character, so the search
+ * starts one past `from`), or -1 when a line break (or the end of the string) comes first. A line break
+ * between `from` and the needle ends the tag's text (the old regex used `.`, which never matches one). */
+function closeBeforeLineBreak(src: string, needle: string, from: number, min: number): number {
+  const c = src.indexOf(needle, min);
+  if (c < 0) return -1;
+  for (let k = from; k < c; k++) if (LINE_BREAK(src.charCodeAt(k))) return -1;
+  return c;
+}
+
+/** One block tag at `at` (which holds `{{`): an opener `{{#each…` / `{{#if…` (a word boundary after the word)
+ * or a closer `{{/each` / `{{/if` (no boundary, as before), then anything but `}` up to `}}`. With `withElse`,
+ * `{{else…}}` counts too (the else of one nesting level). Null when the text at `at` is not such a tag. */
+function blockTagAt(src: string, at: number, withElse: boolean): { kind: string; end: number } | null {
+  let kind: string;
+  if (src.startsWith('#each', at + 2)) kind = '#each';
+  else if (src.startsWith('#if', at + 2)) kind = '#if';
+  else if (src.startsWith('/each', at + 2)) kind = '/each';
+  else if (src.startsWith('/if', at + 2)) kind = '/if';
+  else if (withElse && src.startsWith('else', at + 2)) kind = 'else';
+  else return null;
+  const after = at + 2 + kind.length;
+  if (kind[0] === '#' && after < src.length && /\w/.test(src.charAt(after))) return null; // the boundary the old regex required
+  const brace = src.indexOf('}', after);
+  if (brace < 0 || src.charAt(brace + 1) !== '}') return null; // [^}]* up to `}}`
+  return { kind, end: brace + 2 };
+}
+
+/** The next block tag at or after `from`; a failed position advances by one character, as the regex did. */
+function nextBlockTag(src: string, from: number, withElse: boolean): { kind: string; index: number; end: number } | null {
+  let pos = from;
+  for (;;) {
+    const at = src.indexOf('{{', pos);
+    if (at < 0) return null;
+    const t = blockTagAt(src, at, withElse);
+    if (t) return { kind: t.kind, index: at, end: t.end };
+    pos = at + 1;
+  }
+}
+
 export function renderForm(tpl: string, data: Ctx): RenderResult {
   const missing = new Set<string>();
   const block = (src: string, ctx: unknown): string => {
     let out = '';
-    let i = 0;
-    const re = /\{\{\{(.+?)\}\}\}|\{\{#(each|if) (.+?)\}\}|\{\{(.+?)\}\}/g;
-    let m: RegExpExecArray | null;
-    while ((m = re.exec(src))) {
-      out += src.slice(i, m.index);
-      i = re.lastIndex;
-      if (m[1] !== undefined) {
-        const p = m[1].trim();
-        const v = getPath(ctx, p);
-        if (v === undefined || v === null || v === '') missing.add(p);
-        out += RAW_OK.has(p) ? String(v ?? '') : esc(v ?? '');
-      } else if (m[2] !== undefined) {
-        // the matching close, honouring nesting
-        let depth = 1;
-        let j = src.length;
-        let end = src.length;
-        const sc = /\{\{(#(?:each|if)\b|\/(?:each|if))[^}]*\}\}/g;
-        sc.lastIndex = i;
-        let e: RegExpExecArray | null;
-        while ((e = sc.exec(src))) {
-          depth += (e[1] as string)[0] === '#' ? 1 : -1;
-          if (!depth) {
-            j = e.index;
-            end = sc.lastIndex;
-            break;
-          }
+    let i = 0; // the text up to here is copied
+    let pos = 0; // the next start to try
+    for (;;) {
+      const at = src.indexOf('{{', pos);
+      if (at < 0) break;
+      // `{{{path}}}` (raw for the server-built paths): the first `}}}` after at least one char of path.
+      if (src.startsWith('{{{', at)) {
+        const close = closeBeforeLineBreak(src, '}}}', at + 3, at + 4);
+        if (close > at + 3) {
+          const p = src.slice(at + 3, close).trim();
+          out += src.slice(i, at);
+          i = close + 3;
+          pos = i;
+          const v = getPath(ctx, p);
+          if (v === undefined || v === null || v === '') missing.add(p);
+          out += RAW_OK.has(p) ? String(v ?? '') : esc(v ?? '');
+          continue;
         }
-        const inner = src.slice(i, j);
-        i = end;
-        re.lastIndex = i;
-        let a = inner;
-        let b = '';
-        let d = 0;
-        const es = /\{\{(#(?:each|if)\b|\/(?:each|if)|else)[^}]*\}\}/g;
-        let x: RegExpExecArray | null;
-        while ((x = es.exec(inner))) {
-          const tag = x[1] as string;
-          if (tag[0] === '#') d++;
-          else if (tag[0] === '/') d--;
-          else if (!d) {
-            a = inner.slice(0, x.index);
-            b = inner.slice(es.lastIndex);
-            break;
+      }
+      // `{{#each list}}` / `{{#if path}}`: one space after the word, the path up to the first `}}`.
+      const kind = src.startsWith('{{#each ', at) ? 'each' : src.startsWith('{{#if ', at) ? 'if' : null;
+      if (kind !== null) {
+        const pathAt = at + (kind === 'each' ? 8 : 6);
+        const close = closeBeforeLineBreak(src, '}}', pathAt, pathAt + 1);
+        if (close > pathAt) {
+          out += src.slice(i, at);
+          i = close + 2;
+          // the matching close, honouring nesting
+          let depth = 1;
+          let j = src.length;
+          let end = src.length;
+          let scan = i;
+          for (;;) {
+            const e = nextBlockTag(src, scan, false);
+            if (!e) break;
+            depth += e.kind[0] === '#' ? 1 : -1;
+            if (!depth) {
+              j = e.index;
+              end = e.end;
+              break;
+            }
+            scan = e.end;
           }
+          const inner = src.slice(i, j);
+          i = end;
+          let a = inner;
+          let b = '';
+          let d = 0;
+          let split = 0;
+          for (;;) {
+            const x = nextBlockTag(inner, split, true);
+            if (!x) break;
+            if (x.kind[0] === '#') d++;
+            else if (x.kind[0] === '/') d--;
+            else if (!d) {
+              a = inner.slice(0, x.index);
+              b = inner.slice(x.end);
+              break;
+            }
+            split = x.end;
+          }
+          const v = getPath(ctx, src.slice(pathAt, close).trim());
+          if (kind === 'if') out += block(truthy(v) ? a : b, ctx);
+          else
+            out += Array.isArray(v) && v.length
+              ? v.map((it) => block(a, it !== null && typeof it === 'object' ? { ...(ctx as Ctx), ...(it as Ctx) } : it)).join('')
+              : block(b, ctx);
+          pos = i;
+          continue;
         }
-        const v = getPath(ctx, (m[3] as string).trim());
-        if (m[2] === 'if') out += block(truthy(v) ? a : b, ctx);
-        else
-          out += Array.isArray(v) && v.length
-            ? v.map((it) => block(a, it !== null && typeof it === 'object' ? { ...(ctx as Ctx), ...(it as Ctx) } : it)).join('')
-            : block(b, ctx);
-      } else {
-        const p = (m[4] as string).trim();
+      }
+      // `{{path}}` (escaped): the first `}}` after at least one char of path.
+      if (src.indexOf('}}', at + 2) < 0) break; // no `}}` ahead anywhere: no tag can start anywhere later either
+      const close = closeBeforeLineBreak(src, '}}', at + 2, at + 3);
+      if (close > at + 2) {
+        const p = src.slice(at + 2, close).trim();
+        out += src.slice(i, at);
+        i = close + 2;
+        pos = i;
         if (p === 'else' || p.startsWith('/')) continue; // a stray close tag is dropped
         const v = getPath(ctx, p);
         if (v === undefined || v === null || v === '') missing.add(p);
         out += esc(v ?? '');
+        continue;
       }
+      pos = at + 1; // no tag starts here (empty `{{}}` or a line break inside): try the next position
     }
     return out + src.slice(i);
   };

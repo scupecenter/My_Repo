@@ -82,6 +82,24 @@ export function sanitizeCss(css: string, removed: string[], template = false): s
 
 interface Attr { name: string; value: string | null }
 
+/** The next `</name>` (any case, optional whitespace before `>`) at or after `from`. L-4: a plain scan,
+ * not `new RegExp(`</${name}\\s*>`, 'ig')` - one fresh regex per dropped tag, each scanning the tail. */
+function findCloseTag(s: string, name: string, from: number): { index: number; end: number } | null {
+  let pos = from;
+  for (;;) {
+    const at = s.indexOf('</', pos);
+    if (at < 0) return null;
+    let k = at + 2;
+    let c = 0;
+    while (c < name.length && k < s.length && s.charAt(k).toLowerCase() === name.charAt(c)) { k++; c++; } // name is already lowercase (readTag)
+    if (c === name.length) {
+      while (k < s.length && /\s/.test(s.charAt(k))) k++;
+      if (s.charAt(k) === '>') return { index: at, end: k + 1 };
+    }
+    pos = at + 1; // a failed position advances by one character, as the regex did
+  }
+}
+
 /** Reads one tag at `i` (which holds `<`). Null when it is not a well-formed tag: the `<` is then text. */
 function readTag(s: string, i: number): { end: number; close: boolean; name: string; attrs: Attr[]; selfClose: boolean } | null {
   const m = /^<(\/?)([a-zA-Z][a-zA-Z0-9]*)/.exec(s.slice(i, i + 40));
@@ -189,20 +207,16 @@ export function sanitizeHtml(input: string, opts: { template?: boolean } = {}): 
     if (DROP_WITH_CONTENT.has(t.name)) {
       removed.push(`<${t.name}>`);
       if (!t.close && !t.selfClose) {
-        const re = new RegExp(`</${t.name}\\s*>`, 'ig');
-        re.lastIndex = i;
-        const m = re.exec(s);
-        i = m ? m.index + m[0].length : s.length;
+        const m = findCloseTag(s, t.name, i);
+        i = m ? m.end : s.length;
       }
       continue;
     }
     if (t.name === 'style' || t.name === 'title') {
       if (t.close) continue;
-      const re = new RegExp(`</${t.name}\\s*>`, 'ig');
-      re.lastIndex = i;
-      const m = re.exec(s);
+      const m = findCloseTag(s, t.name, i);
       const body = s.slice(i, m ? m.index : s.length);
-      i = m ? m.index + m[0].length : s.length;
+      i = m ? m.end : s.length;
       const okAttr = (a: Attr) => a.name.toLowerCase() === 'id' ? /^[A-Za-z][\w-]{0,60}$/.test(a.value ?? '') : t.name === 'style' && a.name.toLowerCase() === 'media' && /^(print|screen|all)$/i.test(a.value ?? '');
       if (t.attrs.some((a) => !okAttr(a))) removed.push(`${t.name}@attributes`);
       const keep = t.attrs.filter(okAttr).map((a) => ` ${a.name.toLowerCase()}="${escAttr(a.value ?? '')}"`).join('');
