@@ -463,10 +463,15 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | messages | KEEP | Messages between users (append-only). |
 | message_threads | KEEP | Message threads. |
 | message_participants | KEEP | Thread participants. |
-| message_attachments | KEEP | Files attached to a message (2100): kept with the messages. |
-| message_links | KEEP | Links written in a message (2100): kept with the messages. |
-| message_versions | KEEP | Edit history of a message (2100): kept with the messages. |
-| message_reads | KEEP | Read marks of a message (2100): kept with the messages. |
+| message_attachments | KEEP | Message attachment records: name, type, size, uploader (2100, written only through the message doors). |
+| message_links | KEEP | Links from a message to a site, register or record (2100). |
+| message_versions | KEEP | Earlier versions of an edited message (2100). |
+| message_reads | KEEP | Per-user read marks of a message (2100). |
+| message_thread_prefs | KEEP | Per-user thread mute and mute-until (2110). |
+| connect_meetings | KEEP | Meetings: title, time, optional site (the site link is set to null if the site goes), join link, minutes (2120). Communication, kept like messages. |
+| connect_meeting_participants | KEEP | Meeting participants and their answers (2120). |
+| connect_meeting_decisions | KEEP | Decisions recorded on a meeting (2120). |
+| user_presence | KEEP | Per-user status and status message (2120, personal). |
 | message_task_proposals | KEEP | Task proposals made from a message thread (2895): conversation records, kept with the messages. |
 | announcements | KEEP | Announcements. |
 | announcement_targets | KEEP | Announcement targets. |
