@@ -116,7 +116,11 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE pol jsonb := public.automation_actions_policy(); host text;
 BEGIN
   PERFORM public.automation_actions_require('webhook');
-  host := lower(substring(coalesce(p_url, '') FROM '^https://([^/:?#]+)'));
+  -- The host is read from the authority only: no user info (@) and no backslash, an optional numeric port, then compared whole.
+  IF coalesce(p_url, '') ~ '^https://[^/?#]*[@\\]' THEN
+    RAISE EXCEPTION 'webhook url must not carry user info' USING ERRCODE = 'check_violation';
+  END IF;
+  host := lower(substring(coalesce(p_url, '') FROM '^https://([^/:?#@\\]+)(:[0-9]+)?(?:[/?#]|$)'));
   IF host IS NULL OR host = '' OR NOT (coalesce(pol -> 'allowed_webhook_hosts', '[]'::jsonb) ? host) THEN
     RAISE EXCEPTION 'webhook host is not allow-listed in Settings' USING ERRCODE = 'check_violation';
   END IF;
@@ -133,7 +137,7 @@ BEGIN
   UPDATE public.automation_action_queue
      SET attempts = attempts + 1, last_error = left(coalesce(p_error, 'failed'), 1000), updated_at = now(),
          status = CASE WHEN attempts + 1 >= coalesce(nullif(pol ->> 'max_attempts', '')::integer, 3) THEN 'failed' ELSE 'queued' END
-   WHERE idempotency_key = p_key AND status = 'queued'
+   WHERE idempotency_key = p_key AND status = 'queued' AND created_by = public.app_actor()
   RETURNING status INTO st;
   RETURN st;
 END $$;

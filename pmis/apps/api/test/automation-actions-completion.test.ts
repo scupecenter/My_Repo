@@ -30,4 +30,11 @@ describe('automation actions completion (8105)', () => {
     expect(new WebhookAction(db).validate({ url: 'http://example.com/hook' })).toHaveLength(1);
     expect(new WebhookAction(db).validate({ url: 'https://example.com/hook' })).toEqual([]);
   });
+  it('webhook refuses a URL with a user name or password, whatever the host looks like', () => {
+    const w = new WebhookAction(fake().db);
+    expect(w.validate({ url: 'https://allowed.example:x@attacker.test/' })).toHaveLength(1);
+    expect(w.validate({ url: 'https://user:pw@allowed.example/' })).toHaveLength(1);
+    expect(w.validate({ url: 'https://allowed.example\\@attacker.test/' })).toHaveLength(1);
+    expect(w.validate({ url: 'https://allowed.example:8443/hook' })).toEqual([]);
+  });
 });

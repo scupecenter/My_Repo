@@ -165,12 +165,22 @@ export class CreateRecordAction implements AutomationAction {
   }
 }
 
+/** https only, a real host, no user name or password in the URL (the host is read with the URL parser, never by pattern). */
+export function webhookUrlOk(raw: string): boolean {
+  try {
+    const u = new URL(raw);
+    return u.protocol === 'https:' && u.hostname !== '' && u.username === '' && u.password === '' && !/^https:\/\/[^/?#]*[@\\]/.test(raw);
+  } catch {
+    return false;
+  }
+}
+
 export class WebhookAction implements AutomationAction {
   readonly kind: AutomationActionKind = 'webhook';
   constructor(private readonly db: AutomationDb) {}
   validate(p: Params): Err[] {
     // https only; the host must also be allow-listed in Settings (checked in the database). Delivery stays off by default.
-    return str(p.url) && /^https:\/\/[^/:?#]+/.test(p.url) ? [] : [{ path: '/url', code: 'invalid' }];
+    return str(p.url) && webhookUrlOk(p.url) ? [] : [{ path: '/url', code: 'invalid' }];
   }
   async plan(p: Params, ev: AutomationEvent): Promise<PlannedEffect[]> {
     if (this.validate(p).length) throw new Error('invalid_params');
