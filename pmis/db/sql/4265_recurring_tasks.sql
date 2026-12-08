@@ -100,6 +100,7 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.recurring_reset_one(p_id uuid) RETURNS boolean
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  -- grant-gate: internal helper, called only by gated recurring functions
 DECLARE rule public.recurring_tasks%ROWTYPE; t public.task_instances%ROWTYPE; next_run date; shift_days integer;
 BEGIN
   SELECT * INTO rule FROM public.recurring_tasks WHERE id = p_id FOR UPDATE;
