@@ -62,7 +62,14 @@ END $$;
 -- record's link field names this record. Read only; the caller sees only records of regions they may read.
 CREATE OR REPLACE FUNCTION public.record_related_typed(p_register text, p_entity uuid)
 RETURNS TABLE (other_register text, other_entity uuid, other_record uuid, other_code text, field_code text, link_type text, direction text)
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+#variable_conflict use_column
+BEGIN
+  -- grant-gate: a signed-in actor, or a signed job context (via = job with a job_name); nothing else.
+  IF public.app_actor() IS NULL AND (public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'record_related_typed: sign in or job context required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN QUERY
   SELECT k.target_register, t.entity_id, t.id, t.data ->> 'code', k.field_code, k.link_type, 'forward'
     FROM public.register_links k
     JOIN public.register_records s ON s.register_key = p_register AND s.entity_id = p_entity AND s.is_current
@@ -75,8 +82,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
     JOIN public.register_records t ON t.register_key = k.target_register AND t.entity_id = p_entity AND t.is_current
     JOIN public.register_records s ON s.register_key = k.register_key AND s.is_current AND s.state <> 'voided'
          AND (t.entity_id::text = s.data ->> k.field_code OR t.id::text = s.data ->> k.field_code)
-   WHERE k.target_register = p_register AND k.is_active AND public.app_region_read(s.is_global, s.region_id)
-$$;
+   WHERE k.target_register = p_register AND k.is_active AND public.app_region_read(s.is_global, s.region_id);
+END $$;
 
 -- 2. Sub-records ---------------------------------------------------------------
 ALTER TABLE public.register_records ADD COLUMN IF NOT EXISTS parent_entity_id uuid;
@@ -132,15 +139,29 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.record_children(p_entity uuid)
 RETURNS TABLE (entity_id uuid, record_id uuid, register_key text, code text, state text)
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+#variable_conflict use_column
+BEGIN
+  -- grant-gate: a signed-in actor, or a signed job context (via = job with a job_name); nothing else.
+  IF public.app_actor() IS NULL AND (public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'record_children: sign in or job context required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN QUERY
   SELECT r.entity_id, r.id, r.register_key, r.data ->> 'code', r.state FROM public.register_records r
    WHERE r.parent_entity_id = p_entity AND r.is_current AND r.state <> 'voided' AND public.app_region_read(r.is_global, r.region_id)
-   ORDER BY r.created_at
-$$;
+   ORDER BY r.created_at;
+END $$;
 
 CREATE OR REPLACE FUNCTION public.record_ancestors(p_entity uuid)
 RETURNS TABLE (entity_id uuid, record_id uuid, register_key text, code text, depth int)
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+#variable_conflict use_column
+BEGIN
+  -- grant-gate: a signed-in actor, or a signed job context (via = job with a job_name); nothing else.
+  IF public.app_actor() IS NULL AND (public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'record_ancestors: sign in or job context required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN QUERY
   WITH RECURSIVE chain AS (
     SELECT r.parent_entity_id AS e, 1 AS d FROM public.register_records r WHERE r.entity_id = p_entity AND r.is_current
     UNION ALL
@@ -149,12 +170,19 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   )
   SELECT r.entity_id, r.id, r.register_key, r.data ->> 'code', c.d FROM chain c
     JOIN public.register_records r ON r.entity_id = c.e AND r.is_current
-   WHERE c.e IS NOT NULL AND public.app_region_read(r.is_global, r.region_id) ORDER BY c.d
-$$;
+   WHERE c.e IS NOT NULL AND public.app_region_read(r.is_global, r.region_id) ORDER BY c.d;
+END $$;
 
 CREATE OR REPLACE FUNCTION public.record_subtree(p_entity uuid)
 RETURNS TABLE (entity_id uuid, record_id uuid, register_key text, code text, depth int)
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+#variable_conflict use_column
+BEGIN
+  -- grant-gate: a signed-in actor, or a signed job context (via = job with a job_name); nothing else.
+  IF public.app_actor() IS NULL AND (public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'record_subtree: sign in or job context required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN QUERY
   WITH RECURSIVE tree AS (
     SELECT r.entity_id AS e, 0 AS d FROM public.register_records r WHERE r.entity_id = p_entity AND r.is_current
     UNION ALL
@@ -163,8 +191,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   )
   SELECT r.entity_id, r.id, r.register_key, r.data ->> 'code', t.d FROM tree t
     JOIN public.register_records r ON r.entity_id = t.e AND r.is_current
-   WHERE t.d > 0 AND public.app_region_read(r.is_global, r.region_id) ORDER BY t.d, r.created_at
-$$;
+   WHERE t.d > 0 AND public.app_region_read(r.is_global, r.region_id) ORDER BY t.d, r.created_at;
+END $$;
 
 -- 3. Dependencies --------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.record_dependencies (
