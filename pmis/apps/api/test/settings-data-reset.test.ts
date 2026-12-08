@@ -838,4 +838,21 @@ describe('the quarantine move (no database)', () => {
       rmSync(r, { recursive: true, force: true });
     }
   });
+
+  it('door rule: the plan and dangling-link readers are not callable by the app role; the dry-run door is', async () => {
+    const rows = await q<{ fn: string; ok: boolean }>(
+      db,
+      `SELECT f.fn, has_function_privilege(r.oid, f.fn, 'EXECUTE') AS ok
+       FROM pg_roles r, (VALUES ('data_reset_plan_json(text[])'), ('data_reset_dangling_links(text[])'), ('data_reset_dry_run(text[])')) f(fn)
+       WHERE r.rolname = 'pmis_app'`,
+    );
+    for (const r of rows) expect(r.ok, r.fn).toBe(r.fn === 'data_reset_dry_run(text[])');
+    const pub = await q<{ fn: string; n: number }>(
+      db,
+      `SELECT f.fn, (SELECT count(*)::int FROM pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+                      WHERE p.oid = f.fn::regprocedure AND a.grantee = 0) AS n
+       FROM (VALUES ('data_reset_plan_json(text[])'), ('data_reset_dangling_links(text[])')) f(fn)`,
+    );
+    for (const r of pub) expect(r.n, `${r.fn} must not be executable by PUBLIC`).toBe(0);
+  });
 });
