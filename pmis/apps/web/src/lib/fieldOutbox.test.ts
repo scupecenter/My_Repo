@@ -13,7 +13,7 @@ beforeAll(() => {
 });
 afterAll(() => { vi.unstubAllGlobals(); });
 
-const CTX = 'gsdn-field-user-1:actions:action-1:v1';
+const CTX = 'sham-field-user-1:actions:action-1:v1';
 const action = (): FieldAction => ({
   id: 'action-1', kind: 'form_submit', snagId: 'form:action-1', snagLabel: 'Site form', createdAt: '2026-12-06T10:00:00.000Z',
   state: 'waiting', tries: 0, lat: 32.8966, lon: 13.1932, capturedAt: '2026-12-06T09:59:00.000Z',
@@ -68,17 +68,17 @@ describe('field outbox encryption at rest', () => {
     await expect(openFieldAction(key, CTX, 'action-1', tampered)).rejects.toThrow('field_decrypt_failed');
     await expect(openFieldAction(await generateFieldKey(), CTX, 'action-1', sealed)).rejects.toThrow('field_decrypt_failed');
     // the context is authenticated: the same ciphertext under another action id does not open
-    await expect(openFieldAction(key, 'gsdn-field-user-1:actions:action-2:v1', 'action-2', sealed)).rejects.toThrow('field_decrypt_failed');
+    await expect(openFieldAction(key, 'sham-field-user-1:actions:action-2:v1', 'action-2', sealed)).rejects.toThrow('field_decrypt_failed');
     await expect(openFieldAction(key, CTX, 'action-1', { enc: 1, iv: new Uint8Array(3), ct: new ArrayBuffer(32) })).rejects.toThrow('field_record_invalid');
   });
 
   it('seals snapshots and opens them back', async () => {
     const key = await generateFieldKey();
     const snap = { at: '2026-12-06T10:00:00.000Z', data: [{ title: 'secret-task', lat: 32.8966 }] };
-    const sealed = await sealFieldSnapshot(key, 'gsdn-field-user-1:snapshots:my-tasks:v1', snap);
+    const sealed = await sealFieldSnapshot(key, 'sham-field-user-1:snapshots:my-tasks:v1', snap);
     expect(asText(sealed.ct)).not.toContain('secret-task');
-    await expect(openFieldSnapshot(key, 'gsdn-field-user-1:snapshots:my-tasks:v1', sealed)).resolves.toEqual(snap);
-    await expect(openFieldSnapshot(key, 'gsdn-field-user-1:snapshots:snags:v1', sealed)).rejects.toThrow('field_decrypt_failed');
+    await expect(openFieldSnapshot(key, 'sham-field-user-1:snapshots:my-tasks:v1', sealed)).resolves.toEqual(snap);
+    await expect(openFieldSnapshot(key, 'sham-field-user-1:snapshots:snags:v1', sealed)).rejects.toThrow('field_decrypt_failed');
   });
 
   it('tells plaintext records of older versions from sealed and from corrupt ones', () => {
