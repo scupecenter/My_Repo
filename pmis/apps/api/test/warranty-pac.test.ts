@@ -1,15 +1,29 @@
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { superDb } from './helpers';
+import { superDb, beginAs } from './helpers';
 
 /** G-13 (migration 3610): off by default, the writer validates, the derived counters are empty while off and follow the PAC task while on. */
 let db: PgClient;
 beforeAll(async () => { db = await superDb(); });
 afterAll(async () => { await db.end(); });
 
+/** Runs one statement in a signed job context, committed (the shape of the scheduled jobs). */
+async function asJob(c: Pick<PgClient, 'query'>, sql: string, jobName = 'test'): Promise<{ rows: Record<string, unknown>[] }> {
+  await c.query('BEGIN');
+  try {
+    await beginAs(c, null, { via: 'job', jobName });
+    const r = await c.query(sql);
+    await c.query('COMMIT');
+    return r;
+  } catch (e) {
+    await c.query('ROLLBACK');
+    throw e;
+  }
+}
+
 describe('warranty start on PAC', () => {
   it('is off by default with the default task map', async () => {
-    const c = (await db.query(`SELECT warranty_pac_cfg() AS c`)).rows[0].c;
+    const c = (await asJob(db, `SELECT warranty_pac_cfg() AS c`, 'test')).rows[0].c;
     expect(c.enabled).toBe(false);
     expect(c.lead_days).toBe(30);
     expect(c.tasks.SiteDlp).toEqual({ pac: 'B13', fac: 'B15' });
@@ -35,6 +49,7 @@ describe('warranty start on PAC', () => {
     await db.query('BEGIN');
     try {
       await db.query(`SELECT set_config('app.region_ids', '*', true)`);
+      await beginAs(db, null, { via: 'job', jobName: 'test' });
       expect((await db.query(`SELECT warranty_pac_counters(NULL, 10) AS c`)).rows[0].c).toMatchObject({ enabled: false, items: [] });
       await db.query(`UPDATE settings SET value = jsonb_set(value, '{enabled}', 'true') WHERE key = 'warranty.pac_auto'`);
       const c = (await db.query(`SELECT warranty_pac_counters(NULL, 10) AS c`)).rows[0].c;
