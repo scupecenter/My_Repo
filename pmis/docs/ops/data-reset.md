@@ -463,6 +463,10 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | messages | KEEP | Messages between users (append-only). |
 | message_threads | KEEP | Message threads. |
 | message_participants | KEEP | Thread participants. |
+| message_attachments | KEEP | Message attachments, files attached to chat messages (append-only). |
+| message_links | KEEP | Message links (append-only). |
+| message_versions | KEEP | Message versions (append-only). |
+| message_reads | KEEP | Message read markers (append-only). |
 | announcements | KEEP | Announcements. |
 | announcement_targets | KEEP | Announcement targets. |
 | announcement_recipients | KEEP | Announcement recipients. |
