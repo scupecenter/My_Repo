@@ -119,3 +119,16 @@ BEGIN
     END LOOP;
   END IF;
 END $$;
+
+-- Data reset coverage (0152): library_retention is KEEP (the retention classes of the library). data_reset_plan() is patched in place (0361 pattern), never redefined.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''library_retention''' IN def) = 0 THEN
+    IF position('''company_score_config''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the anchor company_score_config was not found'; END IF;
+    def := replace(def, '''company_score_config''', '''company_score_config'', ''library_retention''');
+    EXECUTE def;
+  END IF;
+END $$;
+GRANT SELECT, UPDATE ON public.library_retention TO pmis_reset_owner;
