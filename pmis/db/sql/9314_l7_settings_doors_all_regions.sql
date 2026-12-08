@@ -11,8 +11,8 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS
 DECLARE v jsonb;
 BEGIN
   -- L-7: a region-limited delegate must not read system-wide settings
-  IF NOT ((public.app_actor_is_admin('admin.settings', 'view') AND public.app_actor_region_filter('admin.settings', 'view') IS NULL)
-       OR (public.app_actor_is_admin('admin.settings', 'edit') AND public.app_actor_region_filter('admin.settings', 'edit') IS NULL)) THEN
+  IF NOT ((public.app_actor_is_admin('admin.settings', 'view') AND public.wf_actor_regions('admin.settings', 'view') IS NULL)
+       OR (public.app_actor_is_admin('admin.settings', 'edit') AND public.wf_actor_regions('admin.settings', 'edit') IS NULL)) THEN
     RAISE EXCEPTION 'settings lists: System Admin or an all-regions delegation covering admin.settings required' USING ERRCODE = 'insufficient_privilege';
   END IF;
   IF p_user IS NOT NULL THEN
@@ -40,8 +40,8 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS
 DECLARE out_ jsonb;
 BEGIN
   -- L-7: a region-limited delegate must not read system-wide settings
-  IF NOT ((public.app_actor_is_admin('admin.settings', 'view') AND public.app_actor_region_filter('admin.settings', 'view') IS NULL)
-       OR (public.app_actor_is_admin('admin.settings', 'edit') AND public.app_actor_region_filter('admin.settings', 'edit') IS NULL)) THEN
+  IF NOT ((public.app_actor_is_admin('admin.settings', 'view') AND public.wf_actor_regions('admin.settings', 'view') IS NULL)
+       OR (public.app_actor_is_admin('admin.settings', 'edit') AND public.wf_actor_regions('admin.settings', 'edit') IS NULL)) THEN
     RAISE EXCEPTION 'settings lists: System Admin or an all-regions delegation covering admin.settings required' USING ERRCODE = 'insufficient_privilege';
   END IF;
   IF p_scope = 'global' THEN
