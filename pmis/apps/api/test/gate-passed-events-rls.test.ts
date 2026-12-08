@@ -3,8 +3,8 @@ import type { Client as PgClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startApp, superDb } from "./helpers";
 
-/** P-M8 (migration 9156): gate_passed_events (8108) has row-level security by the site's region, and pmis_app
- * loses direct writes (REVOKE in app_grants.sql). The only writer stays gate_passed_scan (owner pmis_definer). */
+/** P-M8 (migration 9156): gate_passed_events (8108) has row-level security by the site's region, and sham_app
+ * loses direct writes (REVOKE in app_grants.sql). The only writer stays gate_passed_scan (owner sham_definer). */
 let app: NestExpressApplication;
 let db: PgClient;
 let siteId: string;
@@ -25,8 +25,8 @@ afterAll(async () => {
 });
 
 describe("gate_passed_events row security (P-M8)", () => {
-  it("pmis_app cannot insert, update or delete the stored events", async () => {
-    await db.query("SET ROLE pmis_app");
+  it("sham_app cannot insert, update or delete the stored events", async () => {
+    await db.query("SET ROLE sham_app");
     try {
       await expect(
         db.query(`INSERT INTO gate_passed_events (site_id, gate_code, gate_date) VALUES ($1, 'te_gate_2', '2026-12-08')`, [siteId]),
@@ -38,8 +38,8 @@ describe("gate_passed_events row security (P-M8)", () => {
     }
   });
 
-  it("pmis_app reads a row only in the region of its site", async () => {
-    await db.query("SET ROLE pmis_app");
+  it("sham_app reads a row only in the region of its site", async () => {
+    await db.query("SET ROLE sham_app");
     try {
       await db.query(`SELECT set_config('app.region_ids', '1', false)`);
       const seen = await db.query(`SELECT count(*)::int AS n FROM gate_passed_events WHERE site_id = $1`, [siteId]);
