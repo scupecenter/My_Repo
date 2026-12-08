@@ -453,6 +453,15 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | messages | KEEP | Messages between users (append-only). |
 | message_threads | KEEP | Message threads. |
 | message_participants | KEEP | Thread participants. |
+| message_attachments | KEEP | Message attachments (2100); the files themselves stay with the stored objects. |
+| message_links | KEEP | Links from a message to a site, register or record (2100). |
+| message_versions | KEEP | Replaced texts of edited messages (2100, append-only). |
+| message_reads | KEEP | Per-message read state (2100). |
+| message_thread_prefs | KEEP | Personal mute of a thread or channel (2110). |
+| connect_meetings | KEEP | Meetings in Connect (2120); the site link is ON DELETE SET NULL, so a reset that removes sites keeps the meeting. |
+| connect_meeting_participants | KEEP | Meeting participants and their RSVP (2120). |
+| connect_meeting_decisions | KEEP | Decisions noted in a meeting (2120). |
+| user_presence | KEEP | Personal availability status and auto-Away setting (2120, 9414); a personal display preference. |
 | announcements | KEEP | Announcements. |
 | announcement_targets | KEEP | Announcement targets. |
 | announcement_recipients | KEEP | Announcement recipients. |
