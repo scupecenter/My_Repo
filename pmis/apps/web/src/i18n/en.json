@@ -263,6 +263,8 @@
     "letter": "Assignment letter",
     "print_letter": "Print letter",
     "blocked": {
+      "procurement": "Procurement at this site is not approved yet, so a field-trip request is waiting.",
+      "access": "The site has no access request or permit yet, so a field-trip request is waiting."
     },
     "blocked_short": {
       "procurement": "Procurement pending",
@@ -276,8 +278,14 @@
       },
       "holder_unknown": "the register",
       "vehicle": {
+        "green": "Vehicle: issued",
+        "yellow": "Vehicle: waiting for {{holder}}",
+        "red": "Vehicle: late or blocked - {{holder}} holds it"
       },
       "advance": {
+        "green": "Advance: issued",
+        "yellow": "Advance: waiting for {{holder}}",
+        "red": "Advance: late or blocked - {{holder}} holds it"
       },
       "letter": {
         "green": "Assignment letter: the signed copy is filed",
@@ -676,7 +684,8 @@
     "invalid": "Enter exactly 4 digits.",
     "not_in_registry": "This ID is not in the staff registry.",
     "duplicate": "This ID is already linked to another account.",
-    "unavailable": "Linking an employee ID is part of the Microsoft 365 sign-in, which is not available yet. An administrator sets your employee ID in Users & Roles."
+    "unavailable": "Linking an employee ID is part of the Microsoft 365 sign-in, which is not available yet. An administrator sets your employee ID in Users & Roles.",
+    "rate_limited": "Too many attempts. Wait a minute and try again."
   },
   "pending": {
     "title": "Waiting for assignment",
@@ -1323,6 +1332,7 @@
     "grant_title": "Grant View on {{module}}",
     "grant_note": "Adds View on \"{{module}}\" to the profile \"{{profile}}\". Everyone who holds that profile gets it. Nothing else changes.",
     "granted": "View added to the profile.",
+    "title": "{{n}} modules have no profile with View yet, so only a System Admin can open them.",
     "suggest": "profile \"{{name}}\" already has other rights here.",
     "open": "Open profiles"
   },
@@ -2418,7 +2428,9 @@
   },
   "resetPw": {
     "open": "Reset password",
+    "title": "Reset password for {{name}}",
     "submit": "Reset password",
+    "note": "The user gets a new temporary password, is signed out everywhere, and must change it at the next sign-in. Your password is asked once.",
     "done_title": "Password reset",
     "self": "Use Change password for your own account."
   },
@@ -3150,10 +3162,14 @@
     "label": "Quick actions"
   },
   "dnf": {
+    "title": "Dashboard number format",
+    "note": "One format for every figure on the dashboard: cards, tables, charts and exports of the screen. Saved with a reason and recorded in the settings history.",
     "grouping": "Thousands separator (12,345)",
     "arabic_digits": "Arabic-Indic digits (١٢٣) instead of Western digits"
   },
   "des": {
+    "title": "Dashboard empty state",
+    "note": "How the dashboard says that nothing is there. Both options are off by default. Saved with a reason and recorded in the settings history.",
     "na_label": "Show \"n/a\" for a figure that is not available (so it is never read as 0)",
     "empty_actions": "When the filters leave no sites, say so and offer Clear filters"
   },
@@ -3170,14 +3186,20 @@
     "remove_hint": "Stop opening the dashboard with a saved filter"
   },
   "dca": {
+    "title": "Dashboard Compare with",
+    "note": "The Compare with choice of the dashboard filter bar is one period for the whole page. Both options are off by default. Saved with a reason and recorded in the settings history.",
     "all_cards": "Show the change against that period on every headline card (milestones, On-Air, Final Closure, sites total, blocked gates)",
     "remember": "Remember each person's chosen period for the next visit"
   },
   "dkb": {
+    "title": "Dashboard keyboard and motion",
+    "note": "Keyboard use and motion on the dashboard. Reduced motion (your device or Settings > Screens > Motion) is always respected, whatever is chosen here. Both options are off by default. Saved with a reason and recorded in the settings history.",
     "card_keys": "J and K move between the cards of the dashboard (the focused card is outlined and scrolled into view)",
     "still": "A still dashboard: no transitions, counters or chart animation while the dashboard is open"
   },
   "dpr": {
+    "title": "Dashboard print and export",
+    "note": "Printing and exporting follow the filter of the dashboard. Both options are off by default. Saved with a reason and recorded in the settings history.",
     "filter_header": "Write the filter (tab, date, region, cluster, scenario, phase, stream, view) at the top of a printed dashboard and above a printed card",
     "card_csv": "Add a CSV button to cards that hold a table (exports what the card shows now, so it follows the filter)"
   },
@@ -4175,6 +4197,7 @@
     "no_reassign_hint": "Reassigning needs the reassign right for the region."
   },
   "photoField": {
+    "title": "Photos",
     "none": "No photos yet.",
     "site": "Site",
     "add": "Add photo",
@@ -4411,6 +4434,9 @@
     "snapshots": "Saved snapshots:",
     "central_hidden": "{{n}} project-wide Project Status items have no manual value yet and are left out because these figures are not for the whole project.",
     "basis": {
+      "live": "Live, today {{date}}",
+      "snapshot": "Saved snapshot of {{date}}",
+      "as_of_computed": "Computed as of {{date}}"
     },
     "basis_note": {
       "snapshot": "Sites, milestones, streams and Project Status come from the weekly snapshot of {{date}}. SLA, issues, delay attribution and the health index are computed as of that date from dated facts.",
@@ -4980,6 +5006,7 @@
       "velocity": "Velocity",
       "per_week": "%/week",
       "forecast": "100% forecast",
+      "empty": "No saved snapshots yet: the curve appears after the first weekly snapshot.",
       "chart_label": "Progress curve: {{list}}",
       "basis": "{{n}} saved weekly snapshots, values frozen at their dates."
     },
@@ -5332,10 +5359,12 @@
     "opt": {
       "density": {
         "comfortable": "Comfortable",
+        "standard": "Standard",
         "compact": "Compact"
       },
       "font_scale": {
         "small": "Small",
+        "standard": "Standard",
         "large": "Large"
       },
       "radius": {
@@ -5353,6 +5382,7 @@
         "bold": "Bold"
       },
       "menu_style": {
+        "default": "Default",
         "rail": "Icons only",
         "autohide": "Hide until the edge"
       },
@@ -5766,7 +5796,8 @@
     "col_worst": "Worst",
     "col_open": "Open",
     "avg_age": "avg {{days}} d",
-    "slow_sites": "Slowest site stages"
+    "slow_sites": "Slowest site stages",
+    "tab": "Stage times"
   },
   "tchk": {
     "tab": "Checklist",
@@ -6959,11 +6990,15 @@
     "red": "Red"
   },
   "scopeFlags": {
+    "title": "Scope flags",
+    "note": "The workflow scope flags a scenario rule can read. The engine flags keep their code and definition; only labels are editable. A new flag is an OR over the site scope columns and works in the Scenario rules at once. A flag is hidden, never deleted.",
     "code": "Code", "reads": "Reads", "add": "Add a flag", "engine": "(engine)",
     "cols": { "scope_tower_erection": "Tower erection", "scope_site_adaption": "Site adaption", "scope_gecol_power": "GECOL power", "scope_hlc_fiber": "HLC fiber", "scope_te_full": "TE full", "scope_te_ip_router_only": "TE IP router only" },
     "sysdef": { "cw": "Tower erection or site adaption", "tower": "Tower erection", "adaption_only": "Site adaption without tower", "gecol": "GECOL power", "hlc": "HLC fiber", "rfi": "Any site work", "te": "TE full or IP router", "hub_terminal": "Site type HUB or Terminal" }
   },
   "partyTypeMap": {
+    "title": "Party type map",
+    "note": "Which Company Type of the register list becomes which type of the external party. The party types themselves are fixed engine codes; a new Company Type of the list gets its mapping here. A mapping is never removed: point it at Other instead.",
     "company_type": "Company Type",
     "party_type": "Party type",
     "types": { "cw_contractor": "CW contractor", "te_vendor": "TE vendor", "gecol": "GECOL", "hlc": "HLC", "supplier": "Supplier", "landlord": "Landlord", "other": "Other" }
@@ -7179,6 +7214,7 @@
     "tasks_reports": "Task data and daily reports"
   },
   "forecastMethod": {
+    "title": "Forecast method",
     "note": "How the progress curve forecast takes the weekly pace from the saved weekly snapshots: the mean weekly gain of the last weeks (default), or the slope of a straight line fitted through the actual points of the same weeks, which is steadier when one week jumped. The forecast date and the dashed forecast line are drawn when the card opens, so nothing stored is recomputed or rewritten.",
     "method": "Method",
     "mean": "Mean weekly gain",
@@ -7196,6 +7232,7 @@
       "partly": "Partly cloudy",
       "cloudy": "Cloudy",
       "fog": "Fog",
+      "rain": "Rain",
       "storm": "Thunderstorm",
       "snow": "Snow",
       "dust": "Dust"
@@ -7270,13 +7307,19 @@
     "deleted": "Version deleted; its snapshot is archived."
   },
   "snapshotSchedule": {
+    "title": "Weekly snapshot day",
+    "note": "The weekday on which the nightly job takes the weekly dashboard snapshot (Tripoli dates). The month-end snapshot is taken on the last day of each month and has no setting. A change applies from the next snapshot; stored snapshots are never moved or rewritten. Own save, reason and audit row.",
     "weekday": "Day of the week"
   },
   "tabActivities": {
+    "title": "Dashboard tab activities",
+    "note": "The Project Status activities the CW and TE dashboard tabs count, as codes separated by commas (for example A2, A4). The PMO tab always counts every activity. A tab figure is the weighted mean of its activities that could be measured. A change applies from the next read of the dashboard; stored snapshots are not rewritten. Own save, reason and audit row.",
     "cw": "CW tab activities",
     "te": "TE tab activities"
   },
   "siteComplexity": {
+    "title": "Site-complexity weighting",
+    "note": "The cross-site progress figures weigh each site by a coefficient derived from the work that applies to it (a heavier site counts more, a lighter one less). On by default. Off pins every coefficient to 1, exactly the previous behaviour. Own save, reason and audit row; a change applies from the next read of the dashboard and stored snapshots are not rewritten.",
     "enabled": "Weigh the cross-site figures by site complexity"
   },
   "healthBands": {
@@ -7315,6 +7358,9 @@
     "filter": "Filter (optional)",
     "measure_label": "Measure",
     "measure": {
+      "count": "Count",
+      "share": "Share of all records",
+      "avg_days": "Average days between two dates"
     },
     "measure_hint": {
       "count": "How many records match the filter.",
@@ -7331,6 +7377,7 @@
   "settingsSearch": {
     "label": "Search settings",
     "placeholder": "Search settings...",
+    "hint": "Type a setting name or what it does, then pick a result.",
     "none": "Nothing found."
   },
   "settingsUse": {
@@ -8230,6 +8277,7 @@
       "hint": "Lock or open the sequencing of the sites of a region and/or a stream together.",
       "region": "Region",
       "stream": "Stream",
+      "all": "All",
       "action": "Switch to",
       "find": "Find the sites",
       "none": "No sites match."
@@ -8940,6 +8988,7 @@
     "bulk_row": "Select task {{code}}"
   },
   "handoverWarn": {
+    "title": "Open items on this site",
     "counts": "Open snags: {{snags}}. Open issues: {{issues}}. Quality records not yet approved: {{quality}}.",
     "ask": "You can still submit the handover. Do you want to continue?",
     "cancel": "Go back",
@@ -9339,6 +9388,8 @@
     "exists": "You already have a template with this name."
   },
   "homeScreen": {
+    "title": "Home screen",
+    "note": "The page opened after you sign in. A personal choice; it applies on every device you sign in from. Only screens you can open are listed.",
     "default": "Default for my role"
   },
   "openrec": {
@@ -10203,6 +10254,7 @@
     "no_cards": "No document type has a file yet; cards appear here once they do."
   },
   "tplmenu": {
+    "title": "Templates & export"
   },
   "layout": {
     "title": "Layout",
@@ -10408,6 +10460,7 @@
     "more": "Load more"
   },
   "myWorkCal": {
+    "title": "Calendar (my tasks by due date)",
     "prev": "Previous month",
     "next": "Next month",
     "undated": "{{n}} tasks have no date"
@@ -10790,6 +10843,8 @@
     "pin_full": "You can pin up to {{max}} records. Unpin one first."
   },
   "postLogin": {
+    "title": "Signing you in…",
+    "note": "Preparing your workspace",
     "version": "Version {{v}}"
   },
   "capset": {
@@ -11249,6 +11304,7 @@
     "off_word": "off"
   },
   "devicecode": {
+    "title": "Check it is you",
     "body": "This browser is new for your account. We sent a 6-digit code to your email. Enter it to finish signing in.",
     "label": "Code from your email",
     "hint": "6 digits. It works once and expires soon.",
@@ -11302,6 +11358,7 @@
     "add_help": "Only date and list fields of the same type, never a calculated field. A new trigger is off until you switch it on."
   },
   "linkProposals": {
+    "title": "Proposed updates",
     "intro": "A linked record changed. Make the new version of the record below, or dismiss the proposal. The approved version stays in force until the new version is approved.",
     "empty": "No proposed updates.",
     "apply": "Make the new version",
@@ -11588,6 +11645,8 @@
       "confirm": "The new radius applies to photos uploaded from now on. Photos already stored keep their result."
   },
   "photoRules": {
+    "title": "Snag photo camera rule",
+    "note": "The in-app camera rule for the fix photos of a QC snag. Every change is audited with a reason.",
     "in_app": "Require the in-app camera",
     "in_app_note": "When on, a fix photo that is not marked as taken with the in-app camera is refused. Off by default, so the web upload stays allowed until the mobile app is live.",
     "confirm": "Save this photo rule?"
@@ -11712,6 +11771,7 @@
     "confirm": "The change is audited with your reason."
   },
   "screenSettings": {
+    "title": "Settings for this screen"
   },
   "unsaved": {
     "title": "Unsaved changes",
@@ -11921,6 +11981,7 @@
     "defer": "Defer",
     "claimed_by": "Claimed by {{name}}",
     "note": "Note",
+    "title": "Review of the plan, {{region}}, {{date}}",
     "done": "Saved."
   },
   "dashshare": {
@@ -12118,16 +12179,28 @@
     "title": "Short guide",
     "note": "What each part of the Sham PMIS is for and where to find it.",
     "start": {
+      "title": "Signing in",
+      "text": "Sign in with your work account. The menu on the side shows only the screens your role may open. Your name at the top has your profile, appearance, this guide and the release notes."
     },
     "work": {
+      "title": "My work",
+      "text": "The inbox and the dashboard show what waits for you: tasks to enter, review or approve, with the site and the date. Open an item, fill the fields, attach the required documents and send it on."
     },
     "registers": {
+      "title": "Registers",
+      "text": "A register is a list of records of one kind, such as orders, permits or issues. Add a record, open it for its details and history, change a status on the board, and filter or save a view. A record that was approved is locked: ask the person with the right to open it again."
     },
     "templates": {
+      "title": "Templates and import",
+      "text": "Download the blank template of a screen, fill it in Excel and upload it. One refused row refuses the whole file and tells you which row and why. A blank cell changes nothing."
     },
     "alerts": {
+      "title": "Notifications and alerts",
+      "text": "The bell lists what needs your attention. Alert rules in Settings decide who is told, and when, about dates that are close and records that stand still."
     },
     "settings": {
+      "title": "Settings",
+      "text": "Administrators set the lists, the rules, the people and the permissions in Settings. Every change needs a reason and is recorded in the audit log. Nothing is deleted: an item that is no longer needed is hidden."
     },
     "help": {
       "title": "Help",
@@ -12293,6 +12366,7 @@
     "legend": "Solid: completed. Light: in progress. Red: on hold. Grey: not started."
   },
   "myDay": {
+    "title": "My day",
     "late": "Late",
     "due_today": "Due today",
     "awaiting": "Awaiting my approval",
