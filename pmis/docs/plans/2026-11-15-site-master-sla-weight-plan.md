@@ -1,5 +1,7 @@
 # Site Master restructure, SLA and weight in the workflow editor, dropdown lists (F14 to F18)
 
+Status (checked against main 2026-12-04): mostly not in the code, 0 of 1 identifiers and paths it names exist in the code. Treat as superseded or not built until checked.
+
 Owner request of 2026-11-15, based on the Master workbook (sheet Master: 187 columns, 3 header rows, frozen at column Z, SUBTOTAL row 4, 26 list validations, 24 conditional-format rules).
 Missing data in the workbook does not block work; it will be filled later.
 
@@ -9,7 +11,7 @@ Every view below reads and writes the same records (site register, workflow step
 
 Every Site Master list and register gets the same toolbar: Grid (Excel-like) / Vertical (current) toggle, multi Site ID paste search, multi-value filters (same set as the dashboard: region, sub region, phase, batch, scenario, delivery model, contractor, owner, status, milestone), lock/unlock, download, template upload, add column, saved views.
 
-## F14 SLA and project weight inside the workflow editor (branch from claude/wf-gaps)
+## F14 SLA and project weight inside the workflow editor (branch from agent/wf-gaps)
 
 - Creating or editing a task, gate or milestone in the three-column editor shows an SLA section: none / working days / calendar days, duration, start event (previous task done, gate passed, date column, record created), warning threshold %, breach owner and escalation role, pause on "waiting for client". Edit and delete follow the delete rule (hard delete if unused, else deactivate with a reason).
 - Same section: "Counts in project weight" yes/no, weight value, weight group (CW, TE, HOTO...), and a live check that the weights of the group still total 100%.
@@ -36,7 +38,7 @@ Column ranges are the default mapping; admins can move a column between menus (c
 
 The grid matches the Master sheet look: phase band row, group row, field row, Phase Gate columns highlighted, frozen identity columns (# to Site Name by default, user can change), a totals row of visible rows (count, sum for numbers), conditional colours.
 
-This replaces the Site Master navigation of 2026-11-05 in `CLAUDE.md`; F15 updates that rule and adds a decision entry to `CHANGELOG.md`.
+This replaces the Site Master navigation of 2026-11-05 in `owner-answers-2026-11-04.md`; F15 updates that rule and adds a decision entry to `CHANGELOG.md`.
 
 CHANGELOG 146, contract 0.15.21, migration 0101 (section metadata).
 
@@ -48,7 +50,7 @@ CHANGELOG 146, contract 0.15.21, migration 0101 (section metadata).
 - Car Dispatcher and Financial Advances can be placed in the workflow with dependencies on tasks and milestones; this uses the #134/F14 editor (register steps), no new engine.
 - CHANGELOG 147, contract 0.15.22.
 
-## F17 Dropdown lists (branch from claude/register-columns-admin, #132)
+## F17 Dropdown lists (branch from agent/register-columns-admin, #132)
 
 - List admin: create, rename, edit values, reorder, colour, deactivate a value with a reason (hard delete only if unused), import values from Excel.
 - Value types: text, date, number, person (staff registry), site, contractor/vendor.
