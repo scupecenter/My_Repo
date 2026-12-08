@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useSetTrainingAssignment, useTrainingAssignment } from "@/api/trainingAssignment";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
+import { UnsavedGuard } from "@/lib/unsavedGuard";
 import { useToast } from "@/components/Toast";
 
 interface Draft {
@@ -46,6 +47,20 @@ export function TrainingAssignment() {
         {t("trainingAssignment.block")}
       </label>
       <p className="text-xs text-mute">{t("trainingAssignment.block_note")}</p>
+      <UnsavedGuard
+        scope="settings"
+        dirty={draft !== null && changed}
+        needsReason
+        label={t("ui.guard_settings")}
+        onSave={(reason) =>
+          new Promise<boolean>((res) =>
+            set.mutate(
+              { version: s.version, body: { warn: cur.warn, block: cur.block, required_types: cur.types, reason } },
+              { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) },
+            ),
+          )
+        }
+      />
       <fieldset className="space-y-1" data-testid="training-assignment-types">
         <legend className="text-sm font-semibold">{t("trainingAssignment.types")}</legend>
         {s.available_types.map((v) => (
