@@ -266,6 +266,7 @@ BEGIN
     warehouse_locations_list(uuid), warehouse_pick_order(uuid, uuid[]) TO pmis_definer;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON warehouse_locations FROM pmis_app;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON warehouse_locations FROM sham_app; END IF;
     GRANT SELECT ON warehouse_locations TO pmis_app;
     GRANT EXECUTE ON FUNCTION wh_locations_settings_json(), admin_save_wh_locations_setting(boolean, text, integer), warehouse_location_save(uuid, uuid, uuid, text, text, text, boolean, text, integer),
       warehouse_location_delete(uuid, text), warehouse_item_bin_location_set(uuid, uuid, uuid, text), warehouse_locations_list(uuid), warehouse_pick_order(uuid, uuid[]) TO pmis_app;

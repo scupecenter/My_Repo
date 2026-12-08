@@ -175,3 +175,4 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON warehouse_item_suppliers, warehouse_r
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON gate_passed_events FROM sham_app, pmis_app;  -- 8108 / 9156: stored gate-passed events are written only by gate_passed_scan (owner sham_definer); reads stay row-scoped to the site's region (RLS)
 REVOKE ALL ON marketplace_releases, marketplace_requests FROM sham_app, pmis_app;  -- 9401/9402: only through the marketplace doors
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON warehouse_item_bins FROM sham_app, pmis_app;  -- 1491 (item 10): the bin of an item in a store only through warehouse_item_bin_save (audited, with a reason) and the reorder maximum only through admin_save_reorder_max
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON warehouse_locations FROM sham_app, pmis_app;  -- 3490 (WH-LOC): the store locations only through warehouse_location_save and the settings doors
