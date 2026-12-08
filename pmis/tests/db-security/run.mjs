@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// GSDN Workspace: database security suite (P1-QA-02).
+// Sham PMIS: database security suite (P1-QA-02).
 //
 // Builds a scratch database, applies the migrations and the grants, loads synthetic fixtures, then runs every negative
 // case as the application role pmis_app and checks the outcome. Zero dependencies: it drives the psql client.
@@ -8,15 +8,15 @@
 // Exit:    0 = every case PASS, 1 = at least one case FAIL, 2 = setup failed (no verdict on the cases)
 //
 // Connection settings come from environment variables; the defaults are container-only test credentials:
-//   PMIS_SECSUITE_PSQL            psql binary                       (psql)
-//   PMIS_SECSUITE_PGHOST          host                              (127.0.0.1)
-//   PMIS_SECSUITE_PGPORT          port                              (5432)
-//   PMIS_SECSUITE_SUPER_USER      superuser that builds the DB      (postgres)
-//   PMIS_SECSUITE_SUPER_PASSWORD  its password                      (localtest)
-//   PMIS_SECSUITE_APP_USER        application role under test       (pmis_app)
-//   PMIS_SECSUITE_APP_PASSWORD    its password                      (testpass-123456)
-//   PMIS_SECSUITE_DB              scratch database name             (pmis_secsuite)
-//   PMIS_SECSUITE_CONTEXT_KEY     test session-context key, hex     (a fixed test key; loaded into pmis_context_keys, used by sign-context.mjs)
+//   SHAM_SECSUITE_PSQL            psql binary                       (psql)
+//   SHAM_SECSUITE_PGHOST          host                              (127.0.0.1)
+//   SHAM_SECSUITE_PGPORT          port                              (5432)
+//   SHAM_SECSUITE_SUPER_USER      superuser that builds the DB      (postgres)
+//   SHAM_SECSUITE_SUPER_PASSWORD  its password                      (localtest)
+//   SHAM_SECSUITE_APP_USER        application role under test       (pmis_app)
+//   SHAM_SECSUITE_APP_PASSWORD    its password                      (testpass-123456)
+//   SHAM_SECSUITE_DB              scratch database name             (pmis_secsuite)
+//   SHAM_SECSUITE_CONTEXT_KEY     test session-context key, hex     (a fixed test key; loaded into pmis_context_keys, used by sign-context.mjs)
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -24,27 +24,27 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const pmisRoot = resolve(here, '..', '..');
-const migrationsDir = join(pmisRoot, 'apps', 'api', 'prisma', 'migrations');
-const grantsFile = join(pmisRoot, 'db', 'sql', 'app_grants.sql');
+const shamRoot = resolve(here, '..', '..');
+const migrationsDir = join(shamRoot, 'apps', 'api', 'prisma', 'migrations');
+const grantsFile = join(shamRoot, 'db', 'sql', 'app_grants.sql');
 const sqlDir = join(here, 'sql');
 const casesDir = join(here, 'cases');
 const resultsDir = join(here, 'results');
 
-const env = (name, fallback) => process.env[name] ?? fallback;
+const env = (name, fallback) => process.env[name] ?? process.env[name.replace(/^SHAM_/, 'PMIS_')] ?? fallback;
 const cfg = {
-  psql: env('PMIS_SECSUITE_PSQL', 'psql'),
-  host: env('PMIS_SECSUITE_PGHOST', '127.0.0.1'),
-  port: env('PMIS_SECSUITE_PGPORT', '5432'),
-  superUser: env('PMIS_SECSUITE_SUPER_USER', 'postgres'),
-  superPassword: env('PMIS_SECSUITE_SUPER_PASSWORD', 'localtest'),
-  appUser: env('PMIS_SECSUITE_APP_USER', 'pmis_app'),
-  appPassword: env('PMIS_SECSUITE_APP_PASSWORD', 'testpass-123456'),
-  db: env('PMIS_SECSUITE_DB', 'pmis_secsuite'),
+  psql: env('SHAM_SECSUITE_PSQL', 'psql'),
+  host: env('SHAM_SECSUITE_PGHOST', '127.0.0.1'),
+  port: env('SHAM_SECSUITE_PGPORT', '5432'),
+  superUser: env('SHAM_SECSUITE_SUPER_USER', 'postgres'),
+  superPassword: env('SHAM_SECSUITE_SUPER_PASSWORD', 'localtest'),
+  appUser: env('SHAM_SECSUITE_APP_USER', 'pmis_app'),
+  appPassword: env('SHAM_SECSUITE_APP_PASSWORD', 'testpass-123456'),
+  db: env('SHAM_SECSUITE_DB', 'pmis_secsuite'),
   // Test key of the verified session context (migration 0069). Never a production key; the child processes (psql, sign-context.mjs) inherit it.
-  contextKey: env('PMIS_SECSUITE_CONTEXT_KEY', '5ec5a17e'.repeat(8)),
+  contextKey: env('SHAM_SECSUITE_CONTEXT_KEY', '5ec5a17e'.repeat(8)),
 };
-process.env.PMIS_SECSUITE_CONTEXT_KEY = cfg.contextKey;
+process.env.SHAM_SECSUITE_CONTEXT_KEY = cfg.contextKey;
 const signScript = join(here, 'sign-context.mjs');
 
 const args = process.argv.slice(2);
@@ -56,7 +56,7 @@ const onlyCategory = onlyIdx >= 0 ? args[onlyIdx + 1] : null;
 function psql({ role, password, database, input, file, tuples = false }) {
   const a = ['-X', '-q', '-v', 'ON_ERROR_STOP=1', '-h', cfg.host, '-p', cfg.port, '-U', role, '-d', database];
   if (tuples) a.push('-A', '-t');
-  if (file) a.push('-f', file);
+  if (file) { if (file.includes('/migrations/')) a.push('-1'); a.push('-f', file); }
   const r = spawnSync(cfg.psql, a, {
     input: file ? undefined : input ?? '',
     encoding: 'utf8',
@@ -290,12 +290,17 @@ function buildDatabase() {
   let r = q(`DROP DATABASE IF EXISTS ${cfg.db} WITH (FORCE); CREATE DATABASE ${cfg.db};`);
   if (r.status !== 0) setupFail('create database', r);
 
+  // On a fresh server the role does not exist yet (migration 0003 creates pmis_migrator);
+  // create it first so the grant below can proceed (ports the run-local.mjs pre-creation).
+  r = q(`DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_migrator') THEN CREATE ROLE pmis_migrator NOLOGIN; END IF; END $$;`);
+  if (r.status !== 0) setupFail('create pmis_migrator', r);
+
   // The migrations run as a member of pmis_migrator, the documented deployment role (0003). The superuser gets the
   // membership here, as a deployment would with GRANT pmis_migrator TO <deploy_login>.
   r = q(`GRANT pmis_migrator TO ${cfg.superUser};`);
   if (r.status !== 0) setupFail('grant pmis_migrator', r);
 
-  const dirs = readdirSync(migrationsDir).filter((d) => /^0\d+_/.test(d)).sort();
+  const dirs = readdirSync(migrationsDir).filter((d) => /^\d+_/.test(d)).sort();
   if (!dirs.length) setupFail('migrations', { stderr: `no migrations in ${migrationsDir}`, status: 1 });
   for (const d of dirs) {
     const file = join(migrationsDir, d, 'migration.sql');
