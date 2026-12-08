@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
@@ -583,7 +583,7 @@ export class AssignmentsService {
   }
 
   /**
-   * A person created in GSDN Workspace or at first sign-in is `pending_assignment`. The first assignment makes the account usable:
+   * A person created in Sham PMIS or at first sign-in is `pending_assignment`. The first assignment makes the account usable:
    * the status becomes `active` through idm_set_user_status (it needs users.edit, which a System Admin holds). Someone who
    * may assign but not edit users leaves the status as it is; the person is then still "pending" and an admin finishes it.
    */
