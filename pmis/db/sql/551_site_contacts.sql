@@ -153,11 +153,13 @@ BEGIN
 END $$;
 
 DO $$
-DECLARE def text; marker text := ', ''invoices'') THEN p_key';
+-- Order-tolerant: the key goes in BEFORE 'lessons_learned', so the tail of the list (', ''lessons_learned'', ''invoices'') THEN p_key', which
+-- 0597 and later migrations anchor on) is left exactly as it was. It works whether or not those migrations ran first.
+DECLARE def text; marker text := ', ''lessons_learned'', ''invoices''';
 BEGIN
   def := pg_get_functiondef('public.data_reset_register_part(text)'::regprocedure);
-  IF position('site_contacts' IN def) = 0 THEN
-    IF position(marker IN def) = 0 THEN RAISE EXCEPTION 'data_reset_register_part() has no invoices key to patch'; END IF;
-    EXECUTE replace(def, marker, ', ''invoices'', ''site_contacts'') THEN p_key');
+  IF position('''site_contacts''' IN def) = 0 THEN
+    IF position(marker IN def) = 0 THEN RAISE EXCEPTION 'data_reset_register_part() has no lessons_learned, invoices keys to patch'; END IF;
+    EXECUTE replace(def, marker, ', ''site_contacts''' || marker);
   END IF;
 END $$;
