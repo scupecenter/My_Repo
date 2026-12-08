@@ -1,13 +1,13 @@
 -- 9341_training_gaps_caller_check (contract 0.15.9341): #1874, training gaps are HR-sensitive - only a lead asks.
 -- Mirror: db/sql/9341_training_gaps_caller_check.sql (kept byte-identical).
--- Depends on 1147 (training_gaps, replaced here) and 0139 (rsn_lead_regions, the gate it copies).
+-- Depends on 1147 (training_gaps, replaced here) and 0140 (rsn_lead_regions, the gate it copies).
 --
 -- WHY. 1147 granted training_gaps(uuid) to pmis_app with no caller check: any signed-in session could ask which
 -- required training types any person lacks. And the API asked it before ops_reassign_tasks made its permission
 -- decision, so a caller without the reassign grant could probe a person's training through the 409/422 answers
 -- (fixed in reassignment.service.ts: a dry pass of ops_reassign_tasks decides permission first).
 --
--- WHAT THIS CHANGES. training_gaps gains the same first gate as a reassignment decision (139): a signed-in actor
+-- WHAT THIS CHANGES. training_gaps gains the same first gate as a reassignment decision (0140): a signed-in actor
 -- who is a System Admin or a lead (rsn_lead_regions not empty). Everyone else gets action_forbidden. The gap
 -- computation itself is the verified 1147 body, unchanged. No table, no data written, no grant change.
 
@@ -17,7 +17,7 @@ DECLARE c jsonb := public.training_assignment_settings(); t text; gaps text[] :=
   a uuid := public.app_actor(); lr integer[];
 BEGIN
   -- 9341 (#1874): the gaps of a person are HR-sensitive. Only a System Admin or a lead (the reassign grant for at
-  -- least one region) may ask, the same first gate as the reassignment decision itself (ops_reassign_tasks, 139).
+  -- least one region) may ask, the same first gate as the reassignment decision itself (ops_reassign_tasks, 0140).
   IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   lr := public.rsn_lead_regions(a);
   IF lr IS NOT NULL AND cardinality(lr) = 0 THEN
