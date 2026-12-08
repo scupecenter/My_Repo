@@ -80,8 +80,8 @@ describe('existing rows of an upload: skip / update / create', () => {
       const up = await uploadFile(t.entry.api, filled, 'upd.xlsx');
       expect(up.status).toBe(202);
       const ru = (await rowsOf(t.entry.api, up.body.id))[0];
-      expect(ru.action).toBe('update');
-      expect(ru.diff.pr_no).toMatchObject({ old: 'GP-A', new: 'GP-B' });
+      expect(ru!.action).toBe('update');
+      expect(ru!.diff.pr_no).toMatchObject({ old: 'GP-A', new: 'GP-B' });
 
       // skip: the row is set aside, listed with its code and its cells, never staged for approval
       expect((await admin.api.call('put', '/settings/existing-rows', { reason: 'skip duplicates', default: 'skip', registers: {} }, { 'If-Match': `"${(await admin.api.call('get', '/settings/existing-rows')).body.version}"` })).status).toBe(200);
@@ -90,17 +90,17 @@ describe('existing rows of an upload: skip / update / create', () => {
       expect(sk.status).toBe(202);
       expect(sk.body.counts).toMatchObject({ error: 1, skipped: 1 });
       const rs = (await rowsOf(t.entry.api, sk.body.id))[0];
-      expect(rs.action).toBe('error');
-      expect(rs.errors[0]).toMatchObject({ code: 'duplicate_skipped' });
+      expect(rs!.action).toBe('error');
+      expect(rs!.errors[0]).toMatchObject({ code: 'duplicate_skipped' });
 
       // create: a new record is staged, the key gets the " (2)" suffix, the diff is a creation (old null)
       expect((await admin.api.call('put', '/settings/existing-rows', { reason: 'create copies', default: 'create', registers: {} }, { 'If-Match': `"${(await admin.api.call('get', '/settings/existing-rows')).body.version}"` })).status).toBe(200);
       const cr = await uploadFile(t.entry.api, filled, 'create.xlsx');
       expect(cr.status).toBe(202);
       const rc = (await rowsOf(t.entry.api, cr.body.id))[0];
-      expect(rc.action).toBe('create');
-      expect(rc.diff.pr_no).toMatchObject({ old: null, new: 'GP-B' });
-      expect(String(rc.key)).toContain(' (2)');
+      expect(rc!.action).toBe('create');
+      expect(rc!.diff.pr_no).toMatchObject({ old: null, new: 'GP-B' });
+      expect(String(rc!.key)).toContain(' (2)');
 
       // a per-register override wins over the default
       expect((await admin.api.call('put', '/settings/existing-rows', { reason: 'per register', default: 'update', registers: { gecol: 'skip' } }, { 'If-Match': `"${(await admin.api.call('get', '/settings/existing-rows')).body.version}"` })).status).toBe(200);
@@ -132,17 +132,17 @@ describe('existing rows of an upload: skip / update / create', () => {
     expect(sk.status).toBe(200);
     expect(sk.body).toMatchObject({ c_skipped: 1 });
     const rs = (await rowsOf(t.entry.api, up.body.id))[0];
-    expect(rs.action).toBe('error');
-    expect(rs.errors[0]).toMatchObject({ code: 'duplicate_skipped' });
+    expect(rs!.action).toBe('error');
+    expect(rs!.errors[0]).toMatchObject({ code: 'duplicate_skipped' });
     expect(rs.policy_override).toBe('skip');
 
     // skip -> create: a new record with the suffixed key, the diff rebuilt as a creation
     const cr = await t.entry.api.call('post', `/import-batches/${up.body.id}/rows/${row.id}/action`, { action: 'create', reason: 'add it as a new record' });
     expect(cr.status).toBe(200);
     const rc = (await rowsOf(t.entry.api, up.body.id))[0];
-    expect(rc.action).toBe('create');
-    expect(rc.diff.pr_no).toMatchObject({ old: null, new: 'GP-D' });
-    expect(String(rc.key)).toContain(' (2)');
+    expect(rc!.action).toBe('create');
+    expect(rc!.diff.pr_no).toMatchObject({ old: null, new: 'GP-D' });
+    expect(String(rc!.key)).toContain(' (2)');
     expect(rc.policy_override).toBe('create');
 
     // create -> update: everything the override changed is restored
