@@ -1,5 +1,5 @@
--- 3905_link_rule_open_draft: Q7, a link trigger that opens a draft in another register (contract 0.15.3905). Additive.
--- Mirror: db/sql/3905_link_rule_open_draft.sql (kept identical to prisma/migrations/3905_link_rule_open_draft/migration.sql).
+-- 4922_link_rule_open_draft: Q7, a link trigger that opens a draft in another register (contract 0.15.3905). Additive.
+-- Mirror: db/sql/4922_link_rule_open_draft.sql (kept identical to prisma/migrations/4922_link_rule_open_draft/migration.sql).
 --
 -- Choice: the link triggers of 0629 only propose a new version of a linked record. This adds a second action on the same table (no new table, role, policy or
 -- permission key): when a record of register S is APPROVED, a rule on a declared link of register D to S opens ONE entry draft in D (an ordinary entry, made with
@@ -289,12 +289,18 @@ BEGIN
                  (SELECT x.module_key FROM public.register_definitions x WHERE x.register_key = t.register_key)
             FROM public.reg_entry_holders(t.register_key, n.region_id) h;
         ELSE
+          -- the draft is opened by the rule, not typed by the approver: the approver need not hold the entry level of the draft's register, so the actor is paused
+          -- for this one call (app_ctx_pause, 0069; the same way the legacy HLC migration opens its drafts) and the entry guard of the scope rows is not asked.
+          -- The guard and every grant are unchanged; the draft goes to the entry holders as before.
+          PERFORM public.app_ctx_pause(true);
           draft := public.fa_new_draft(t.register_key, nullif(t.params ->> 'record_type', ''), n.site_id, n.region_id, public.link_rule_draft_data(t.id, n.id));
+          PERFORM public.app_ctx_pause(false);
           INSERT INTO public.link_trigger_proposals (trigger_id, source_record, target_entity, target_record, target_register, target_field, before_value, after_value, status, new_record, closed_at)
           VALUES (t.id, n.id, (SELECT r.entity_id FROM public.register_records r WHERE r.id = draft), draft, t.register_key, t.field_code, NULL, n.entity_id::text, 'applied', draft, now());
         END IF;
         made := made + 1;
       EXCEPTION WHEN OTHERS THEN
+        PERFORM public.app_ctx_pause(false);  -- the pause is transaction-local: a failure inside the paused call must not leave the actor paused for the next rule
         BEGIN
           INSERT INTO public.audit_log (action, entity_type, entity_id, after, reason, via, job_name)
           VALUES ('link_rule_failed', 'link_trigger', t.id::text, jsonb_build_object('source_record', n.id, 'error', left(SQLERRM, 300)),
@@ -304,6 +310,7 @@ BEGIN
       END;
     END LOOP;
   EXCEPTION WHEN OTHERS THEN
+    PERFORM public.app_ctx_pause(false);
     RETURN made;
   END;
   RETURN made;

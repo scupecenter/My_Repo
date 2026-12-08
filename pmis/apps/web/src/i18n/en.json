@@ -1889,6 +1889,14 @@
     "no_columns": "No date field is defined for this screen."
   },
   "cal": {
+    "engine_title": "Shared calendar engine",
+    "engine_on": "On. Working days are counted by the one shared engine.",
+    "engine_off": "Off. Every screen counts as it did before.",
+    "engine_note": "When on, the escalation of the notification policy counts working days with the default calendar, holidays taken out, and the dashboard calendar flag is read from the same engine.",
+    "engine_turn_on": "Turn the shared engine on",
+    "engine_turn_off": "Turn the shared engine off",
+    "engine_confirm_on": "Escalation will count holidays as non-working days. Write the reason.",
+    "engine_confirm_off": "Every screen goes back to the earlier counting. Write the reason.",
     "reminder_title": "Tentative holiday reminder",
     "reminder_note_one": "The System Admins are reminded {{count}} day before a tentative holiday.",
     "reminder_note_other": "The System Admins are reminded {{count}} days before a tentative holiday.",
@@ -3875,6 +3883,7 @@
     "t_new_photo_on_a_followed_site": "New photo on a followed site",
     "t_your_photo_export_is_ready": "Your photo export is ready",
     "t_a_followed_record_changed": "A followed record changed",
+    "t_a_linked_record_needs_your_attention": "A linked record needs your attention",
     "t_a_snag_waits_for_photos_of_the_fix": "A snag waits for photos of the fix",
     "t_photos_of_a_snag_fix_wait_for_your_approval": "Photos of a snag fix wait for your approval",
     "t_a_snag_you_fixed_was_approved_and_closed": "A snag you fixed was approved and closed",
