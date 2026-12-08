@@ -40,14 +40,17 @@ CREATE TRIGGER b_settings_video_link_delete BEFORE DELETE ON settings FOR EACH R
   WHEN (OLD.key = 'meetings.video_link') EXECUTE FUNCTION settings_guarded_keys();
 
 CREATE OR REPLACE FUNCTION video_link_json() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT jsonb_build_object(
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_actor() IS NULL AND pg_trigger_depth() = 0 AND coalesce(current_setting('is_superuser', true), 'off') <> 'on' AND public.app_ctx_get('via') IS DISTINCT FROM 'job' THEN
+    RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN (SELECT jsonb_build_object(
     'enabled', coalesce((SELECT (s.value ->> 'enabled')::boolean FROM public.settings s WHERE s.key = 'meetings.video_link'), false),
     'url', coalesce((SELECT s.value ->> 'url' FROM public.settings s WHERE s.key = 'meetings.video_link'), ''),
     'version', coalesce((SELECT (s.value ->> 'version')::int FROM public.settings s WHERE s.key = 'meetings.video_link'), 0),
     'updated_at', (SELECT s.updated_at FROM public.settings s WHERE s.key = 'meetings.video_link'),
-    'updated_by', (SELECT s.updated_by FROM public.settings s WHERE s.key = 'meetings.video_link'))
-$$;
+    'updated_by', (SELECT s.updated_by FROM public.settings s WHERE s.key = 'meetings.video_link')));
+END $$;
 
 -- The link for one meeting record: null when the feature is off, the url is empty, or the record is not a current meeting the caller can see (RLS of register_records applies through the caller's row check below).
 CREATE OR REPLACE FUNCTION meeting_video_link(p_record uuid) RETURNS text
