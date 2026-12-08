@@ -55,7 +55,7 @@ describe('data quality register checks (4127)', () => {
     await expect(set(body({ required_register_fields: ['procurement.supplier_party_id', 'procurement.supplier_party_id'] }), 'twice', saved.version)).rejects.toThrow();
     await db.query('ROLLBACK TO a');
     // a writer from before 4127 omits required_register_fields: the stored designations survive
-    const old = body();
+    const old = body({ max_rows: 60 }); // a changed value: saving settings identical to the stored ones is refused (wf:invalid_transition)
     delete (old as Record<string, unknown>).required_register_fields;
     const kept = (await set(old, 'old writer save', saved.version)).rows[0].j;
     expect(kept.required_register_fields).toEqual(['procurement.supplier_party_id', 'contractors.insurance_expiry']);
