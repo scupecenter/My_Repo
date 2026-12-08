@@ -117,7 +117,7 @@ const exportSecBody = z.object({
   user_id: z.string().optional(), ip: z.string().optional(),
 }).strict();
 const reasonSchema = z.string().trim().min(3).max(1000);
-const retentionInput = z.object({ reason: reasonSchema, system_log_days: z.number().int().min(90).max(3650), security_log_days: z.number().int().min(365).max(3650) }).strict();
+const retentionInput = z.object({ reason: reasonSchema, system_log_days: z.number().int().min(90).max(3650), security_log_days: z.number().int().min(365).max(3650), audit_log_months: z.number().int().min(12).max(120).optional() }).strict();
 const alertInput = z.object({
   reason: reasonSchema,
   failed_sign_ins: z.object({ count: z.number().int(), minutes: z.number().int() }).strict(),
@@ -574,11 +574,16 @@ export class LogsService {
   async setRetention(auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
     const version = parseIfMatch(ifMatch);
     const b = parse(retentionInput, raw);
-    const cur = await this.db.tx.$queryRaw<{ j: { system_log_days: number; security_log_days: number } }[]>`SELECT log_retention_json() AS j`;
+    const cur = await this.db.tx.$queryRaw<{ j: { system_log_days: number; security_log_days: number; audit_log_months: number } }[]>`SELECT log_retention_json() AS j`;
     const c = cur[0]!.j;
-    if (b.system_log_days < c.system_log_days || b.security_log_days < c.security_log_days) await this.stepUp.require(auth);
-    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
+    if (b.system_log_days < c.system_log_days || b.security_log_days < c.security_log_days || (b.audit_log_months !== undefined && b.audit_log_months < c.audit_log_months)) await this.stepUp.require(auth);
+    let r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
       SELECT log_set_retention(${b.system_log_days}::int, ${b.security_log_days}::int, ${b.reason}::text, ${version}::int) AS j`);
+    // migration 9184: how many months the Audit Log stays in the live table (older rows move to the archive, never deleted)
+    if (b.audit_log_months !== undefined) {
+      await this.db.tx.$queryRaw(Prisma.sql`SELECT log_set_audit_retention(${b.audit_log_months}::int, ${b.reason}::text)`);
+      r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`SELECT log_retention_json() AS j`;
+    }
     return this.settingsDto(r[0]!.j);
   }
 

@@ -40042,7 +40042,8 @@ components:
       properties:
         system_log_days: { type: integer, minimum: 90, maximum: 3650, default: 365 }
         security_log_days: { type: integer, minimum: 365, maximum: 3650, default: 730 }
-        audit_log_years: { type: integer, const: 10, readOnly: true, description: 'Fixed at 10 years; the Audit Log is never purged and this is not settable.' }
+        audit_log_years: { type: integer, const: 10, readOnly: true, description: 'Fixed at 10 years: the Audit Log (live table plus archive) is never deleted and this is not settable.' }
+        audit_log_months: { type: integer, minimum: 12, maximum: 120, default: 12, description: 'Months the Audit Log stays in the live table. Older rows move to the archive table, never deleted.' }
         version: { type: integer }
         updated_at: { type: string, format: date-time }
         updated_by: { $ref: '#/components/schemas/UserRef' }
@@ -40054,6 +40055,7 @@ components:
         reason: { $ref: '#/components/schemas/Reason' }
         system_log_days: { type: integer, minimum: 90, maximum: 3650 }
         security_log_days: { type: integer, minimum: 365, maximum: 3650 }
+        audit_log_months: { type: integer, minimum: 12, maximum: 120, description: 'Optional. Shortening it needs a recent step-up.' }
     SecurityEvent:
       type: string
       enum: [sign_in_started, sign_in_succeeded, callback_account_mismatch, sign_in_failed, sign_in_locked, sign_in_rate_limited, signed_out, session_expired, session_ended, session_revoked_by_admin, mfa_exemption_granted, mfa_exemption_revoked, step_up_passed, step_up_failed, break_glass_used, two_factor_passed, two_factor_failed, recovery_code_used, two_factor_enrolled, password_changed, password_reset, project_data_reset]
