@@ -14,6 +14,7 @@ export function LibraryTabs() {
     { to: '/library/archive', key: 'archive', show: true },
     { to: '/library/media', key: 'media', show: true },
     { to: '/library/timelapse', key: 'timelapse', show: tl.data?.enabled === true },
+    { to: '/library/knowledge', key: 'knowledge', show: true },
   ].filter((x) => x.show);
   return (
     <nav className="mb-3 flex flex-wrap gap-1 border-b border-line" aria-label={t('lib.tabs')} data-testid="lib-tabs">
