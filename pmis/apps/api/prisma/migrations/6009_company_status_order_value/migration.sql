@@ -46,6 +46,7 @@ CREATE OR REPLACE FUNCTION company_status_json(p_party uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE nm text; ent uuid; cur jsonb; hist jsonb;
 BEGIN
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule
   SELECT p.name INTO nm FROM public.external_parties p WHERE p.id = p_party;
   IF nm IS NULL THEN RETURN NULL; END IF;
   SELECT r.entity_id INTO ent FROM public.register_records r
