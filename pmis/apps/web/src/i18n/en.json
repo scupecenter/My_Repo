@@ -7119,6 +7119,8 @@
     }
   },
   "portfolio": {
+    "partial": "Some sites are not in these figures: {{sites}} site(s) in {{regions}} region(s) you cannot view, or in projects you are not a member of.",
+    "partial_hint": "The rollup counts only the sites of your regions and projects. Only the counts of what is left out are shown.",
     "title": "Portfolio",
     "subtitle": "Every project side by side: progress against plan, SPI, regions, and the best and worst site of each.",
     "off": "The portfolio rollup is off",

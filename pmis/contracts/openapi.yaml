@@ -39340,6 +39340,13 @@ components:
       properties:
         ref_date: { type: string, format: date }
         weight_set_id: { type: [string, 'null'], format: uuid }
+        partial: { type: boolean, description: 'P-03 (9395). True when at least one active, not cancelled site is left out of the figures (a region the caller may not view, or a project the caller is not a member of).' }
+        excluded:
+          type: object
+          description: 'P-03 (9395). Counts only of what is left out; no names, codes or figures.'
+          properties:
+            sites: { type: integer, minimum: 0 }
+            regions: { type: integer, minimum: 0 }
         projects:
           type: array
           items: { $ref: '#/components/schemas/PortfolioProject' }

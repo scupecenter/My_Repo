@@ -43,11 +43,18 @@ export function Portfolio() {
     const d = q.data;
     if (!d.projects.length) return <EmptyState title={t("portfolio.empty")} hint={t("portfolio.empty_hint")} testid="portfolio-empty" />;
     return (
-      <div className="grid gap-4 lg:grid-cols-2" data-testid="portfolio-grid">
-        {d.projects.map((p, i) => (
-          <ProjectCard key={p.project?.id ?? "unassigned"} p={p} lang={lang} testid={`portfolio-project-${p.project?.code ?? "unassigned"}-${i}`} />
-        ))}
-      </div>
+      <>
+        {d.partial ? (
+          <p className="mb-3 rounded border border-line p-2 text-sm text-mute" title={t("portfolio.partial_hint")} data-testid="portfolio-partial">
+            {t("portfolio.partial", { sites: d.excluded?.sites ?? 0, regions: d.excluded?.regions ?? 0 })}
+          </p>
+        ) : null}
+        <div className="grid gap-4 lg:grid-cols-2" data-testid="portfolio-grid">
+          {d.projects.map((p, i) => (
+            <ProjectCard key={p.project?.id ?? "unassigned"} p={p} lang={lang} testid={`portfolio-project-${p.project?.code ?? "unassigned"}-${i}`} />
+          ))}
+        </div>
+      </>
     );
   };
 
