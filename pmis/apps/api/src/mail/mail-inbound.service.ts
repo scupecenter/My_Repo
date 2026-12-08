@@ -12,7 +12,7 @@ import { applyContext } from '../logs/context';
 import { sniff } from '../documents/sniff';
 import { StorageService, newObjectKey } from '../documents/storage.service';
 import { RegistersService } from '../registers/registers.service';
-import { dkimAligned, parseSenderAddress } from './sender-address';
+import { dkimAligned, parseSenderAddress, senderAuthRequired } from './sender-address';
 
 const MAX_FILES = 10;
 const MAX_EACH_BYTES = 10 * 1024 * 1024;
@@ -255,8 +255,8 @@ export class MailInboundService {
           }
           if (b.spf !== undefined || b.dkim !== undefined) await this.db.tx.$queryRaw(Prisma.sql`SELECT mail_inbound_set_auth(${mid}::uuid, ${b.spf ?? ''}::text, ${b.dkim ?? ''}::text)`);
           // SEC-PL-3443: a DKIM pass only counts when the domain that signed (d=) is the sender's own domain (or its parent / subdomain).
-          // Without a sender list the only rule is "the From is an active user", which any sender can claim: sender authentication is then always required.
-          if ((addr.require_auth || addr.allowed_senders.length === 0) && !(b.spf === 'pass' && b.dkim === 'pass' && dkimAligned(parseSenderAddress(b.from)?.domain, b.dkim_domain))) {
+          // Required too when there is no sender list (the From is then only "an active user") and when the list has a whole-domain entry (@example.com): anyone can forge such a From.
+          if (senderAuthRequired(addr.require_auth, addr.allowed_senders) && !(b.spf === 'pass' && b.dkim === 'pass' && dkimAligned(parseSenderAddress(b.from)?.domain, b.dkim_domain))) {
             await this.mark(mid, 'rejected', null, 'Sender authentication (SPF and DKIM aligned with the sender domain) did not pass.');
             return { status: 'rejected', message_id: messageId, record_id: null, attachments: 0 };
           }
