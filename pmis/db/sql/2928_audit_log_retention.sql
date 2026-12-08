@@ -59,6 +59,9 @@ CREATE TRIGGER audit_archive_no_truncate
 
 DO $$
 BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    REVOKE ALL ON public.audit_log_archive FROM sham_app;
+  END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     REVOKE ALL ON public.audit_log_archive FROM pmis_app;
   END IF;

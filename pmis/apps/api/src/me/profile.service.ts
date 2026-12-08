@@ -200,7 +200,7 @@ export async function notifyByMail(mail: MailPort, syslog: SyslogService, to: (s
 
 /**
  * The self-service "My profile" page (contract 0.9.2, migration 0044). Every write goes through an idm_* / auth_totp_self_* function
- * (SECURITY DEFINER, owner pmis_identity_owner) that re-checks who acts; the API checks first so the answers are precise.
+ * (SECURITY DEFINER, owner sham_identity_owner) that re-checks who acts; the API checks first so the answers are precise.
  */
 @Injectable()
 export class ProfileService {
