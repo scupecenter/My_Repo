@@ -3,7 +3,7 @@ import { PINNED_RECORDS_MAX, RECENT_RECORDS_MAX, clearRecentRecords, recordChang
 
 const rec = (n: number): RecRef => ({ kind: 'site', id: `id-${n}`, code: `TR${n}`, name: `Site ${n}`, path: `/sites/id-${n}` });
 let latest: ReturnType<typeof snapshot>;
-function snapshot() { return { pins: JSON.parse(localStorage.getItem('pmis.records.pins') ?? '[]') as RecRef[], recent: JSON.parse(localStorage.getItem('pmis.records.recent') ?? '[]') as RecRef[], seen: JSON.parse(localStorage.getItem('pmis.records.seen') ?? '{}') as Record<string, string> }; }
+function snapshot() { return { pins: JSON.parse(localStorage.getItem('sham.records.pins') ?? '[]') as RecRef[], recent: JSON.parse(localStorage.getItem('sham.records.recent') ?? '[]') as RecRef[], seen: JSON.parse(localStorage.getItem('sham.records.seen') ?? '{}') as Record<string, string> }; }
 
 describe('pins, recents and the changed dot', () => {
   beforeEach(() => resetRecordMemory());
