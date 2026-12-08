@@ -1,6 +1,6 @@
 # pmis: the application
 
-This folder holds the whole application. The product overview is in the root [`README.md`](../README.md) and the system map in [`ARCHITECTURE.md`](../ARCHITECTURE.md). The Arabic note [`README_AR.md`](README_AR.md) describes the agent working files of the project.
+This folder holds the whole application. The product overview is in the root [`README.md`](../README.md) and the system map in [`ARCHITECTURE.md`](../ARCHITECTURE.md). The Arabic note [`README_AR.md`](README_AR.md) gives a short project note in Arabic.
 
 ## Folders
 
@@ -19,13 +19,13 @@ This folder holds the whole application. The product overview is in the root [`R
 ## Read first
 
 1. [`HANDOVER.md`](HANDOVER.md): current state and reading order.
-2. [`CLAUDE.md`](CLAUDE.md): binding rules and owner decisions.
+2. [`../CONTRIBUTING.md`](../CONTRIBUTING.md) and [`docs/adr/0018-delivery-process.md`](docs/adr/0018-delivery-process.md): binding rules, with the owner decisions in [`docs/spec/owner-answers-2026-11-04.md`](docs/spec/owner-answers-2026-11-04.md).
 3. [`docs/adr`](docs/adr): decisions behind the architecture.
 4. [`CHANGELOG.md`](CHANGELOG.md): what was built, newest first.
 
 ## Run it
 
-Requirements: Node.js 22 and PostgreSQL 16. The commands for the API tests and the web app (typecheck, lint, tests, build, end-to-end) are in the root README and in [`infra/README.md`](infra/README.md). Scripted server install: [`tools/install/README.md`](tools/install/README.md).
+Requirements: Node.js 24 (the CI version; the API accepts Node 22 or newer) and PostgreSQL 16. The commands for the API tests and the web app (typecheck, lint, tests, build, end-to-end) are in the root README and in [`infra/README.md`](infra/README.md). Scripted server install: [`tools/install/README.md`](tools/install/README.md).
 
 ## API documentation
 
