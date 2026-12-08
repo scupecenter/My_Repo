@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GSDN Workspace: check a finished installation (used by CI after a fresh install; also safe to run by hand on a server).
+# Sham PMIS: check a finished installation (used by CI after a fresh install; also safe to run by hand on a server).
 #   sudo bash pmis/tools/install/check-install.sh [https-port]
 # Checks: services running, API answers behind nginx, web app served, every migration in the repository applied.
 set -euo pipefail
