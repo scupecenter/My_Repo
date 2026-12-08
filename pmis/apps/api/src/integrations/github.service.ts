@@ -10,6 +10,7 @@ import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
+import { applyContext, jobContext } from '../logs/context';
 
 type Json = Record<string, unknown>;
 
@@ -185,12 +186,27 @@ export class GithubService {
     if (!event || !delivery) throw new ProblemException(400, 'validation_failed', { detail: 'A GitHub event needs its event and delivery ids.' });
     const fullName = (body.repository as Record<string, unknown> | undefined)?.full_name;
     if (typeof fullName !== 'string') return { ok: true, note: 'ignored: no repository' };
-    const repoRows = await this.db.tx.$queryRaw<{ r: Json | null }[]>(Prisma.sql`SELECT github_repo_for_full_name(${fullName}::text) AS r`);
-    const repo = repoRows[0]?.r as { id: string; full_name: string; active: boolean; webhook_secret_enc: string } | null;
-    if (!repo || !repo.active) return { ok: true, note: 'ignored' };
+    // The repository row and its encrypted secret are read in one signed context ('github_webhook_lookup', migration 9399); the writers' context
+    // ('github_webhook') is opened only after the signature below is valid.
+    const lookupCtx = jobContext('github_webhook_lookup');
+    const found = await this.db.client.$transaction(
+      async (tx) => {
+        await applyContext(tx, lookupCtx);
+        const repoRows = await tx.$queryRaw<{ r: Json | null }[]>(Prisma.sql`SELECT github_repo_for_full_name(${fullName}::text) AS r`);
+        const r = repoRows[0]?.r as { id: string; full_name: string; active: boolean } | null;
+        if (!r || !r.active) return null;
+        const rows = await tx.$queryRaw<{ s: string | null }[]>(Prisma.sql`SELECT github_repo_secret(${r.id}::uuid) AS s`);
+        return { repo: r, enc: rows[0]?.s ?? null };
+      },
+      { maxWait: 10_000, timeout: 30_000 },
+    );
+    if (!found) return { ok: true, note: 'ignored' };
+    const repo = found.repo;
+    const enc = found.enc;
+    if (!enc) return { ok: true, note: 'ignored' };
     let secret: Buffer;
     try {
-      secret = decryptSecret(this.encKey(), repo.full_name, repo.webhook_secret_enc);
+      secret = decryptSecret(this.encKey(), repo.full_name, enc);
     } catch {
       throw new ProblemException(500, 'internal_error', { detail: 'The stored webhook secret cannot be read.' });
     }
@@ -203,20 +219,41 @@ export class GithubService {
     const pr = (body.pull_request ?? body.check_run ?? body.check_suite ?? body.workflow_run) as Record<string, unknown> | undefined;
     const prNumber = typeof pr?.number === 'number' ? pr.number : typeof (body as Record<string, unknown>).number === 'number' ? ((body as Record<string, unknown>).number as number) : null;
     const action = typeof body.action === 'string' ? body.action : null;
-    const seenRows = await this.db.tx.$queryRaw<{ github_event_seen: boolean }[]>(Prisma.sql`SELECT github_event_seen(${delivery}::text, ${repo.id}::uuid, ${event}::text, ${action}::text, ${prNumber}::integer) AS github_event_seen`);
-    if (seenRows[0]?.github_event_seen) return { ok: true, note: 'duplicate delivery' };
-    // The dispatch below is idempotent (upsert + CI update), so a redelivery that arrives while this one is still
-    // running can only repeat the same writes. A failure mid-dispatch is recorded on the delivery row, not hidden.
+    // The writers (github_event_seen / _mark / github_link_upsert / github_link_ci) refuse a caller without the signed job context
+    // 'github_webhook' (migration 9398). It is opened only here, after the delivery signature was verified, and the whole delivery runs in it.
+    const ctx = jobContext('github_webhook');
+    const asWebhook = <T>(fn: () => Promise<T>): Promise<T> =>
+      this.db.client.$transaction(
+        async (tx) => {
+          await applyContext(tx, ctx);
+          return this.db.runIn(tx, fn, ctx);
+        },
+        { maxWait: 10_000, timeout: 30_000 },
+      );
     try {
-      return await this.dispatch(event, delivery, repo, body, pr);
+      return await asWebhook(async () => {
+        const seenRows = await this.db.tx.$queryRaw<{ github_event_seen: boolean }[]>(Prisma.sql`SELECT github_event_seen(${delivery}::text, ${repo.id}::uuid, ${event}::text, ${action}::text, ${prNumber}::integer) AS github_event_seen`);
+        if (seenRows[0]?.github_event_seen) return { ok: true, note: 'duplicate delivery' };
+        // The dispatch below is idempotent (upsert + CI update), so a redelivery that arrives while this one is still
+        // running can only repeat the same writes.
+        return this.dispatch(event, delivery, repo, body, pr);
+      });
     } catch (e) {
+      // A failure rolls the delivery back; it is recorded on the delivery row (unprocessed, with the error) in a transaction of its own, not hidden.
       const detail = e instanceof Error ? e.message : 'unknown error';
-      await this.db.tx.$executeRaw`SELECT github_event_mark(${delivery}::text, false, ${`error: ${detail}`}::text)`;
+      try {
+        await asWebhook(async () => {
+          await this.db.tx.$queryRaw(Prisma.sql`SELECT github_event_seen(${delivery}::text, ${repo.id}::uuid, ${event}::text, ${action}::text, ${prNumber}::integer)`);
+          await this.db.tx.$executeRaw`SELECT github_event_mark(${delivery}::text, false, ${`error: ${detail}`}::text)`;
+        });
+      } catch {
+        this.log.warn('github webhook failure could not be recorded');
+      }
       throw e;
     }
   }
 
-  private async dispatch(event: string, delivery: string, repo: { id: string; full_name: string; active: boolean; webhook_secret_enc: string }, body: Record<string, unknown>, pr: Record<string, unknown> | undefined): Promise<Json> {
+  private async dispatch(event: string, delivery: string, repo: { id: string; full_name: string; active: boolean }, body: Record<string, unknown>, pr: Record<string, unknown> | undefined): Promise<Json> {
     let note = `ignored event ${event}`;
     if (event === 'ping') {
       note = 'ping';
