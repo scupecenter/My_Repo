@@ -295,6 +295,9 @@ export class MessagesService {
     if (!sn.ok) throw new ProblemException(422, 'file_rejected', { detail: sn.detail, extra: { reason: sn.reason } });
     const sha256 = createHash('sha256').update(file.buffer).digest('hex');
     const key = newObjectKey('docs');
+    // P-L11: the caller's own unsent uploads older than a day go first, bytes included, so the pending quota frees up
+    const stale = (await this.db.tx.$queryRaw<{ k: string[] }[]>`SELECT msg_pending_purge() AS k`)[0]?.k ?? [];
+    for (const k of stale) await this.storage.store.remove(k).catch(() => undefined);
     await this.storage.store.put(key, file.buffer);
     try {
       const rows = await this.db.tx.$queryRaw<{ id: string }[]>(

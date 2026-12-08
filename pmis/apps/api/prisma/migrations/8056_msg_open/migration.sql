@@ -223,15 +223,39 @@ BEGIN
     RAISE EXCEPTION 'the file is too large for messages' USING ERRCODE = 'check_violation'; END IF;
   IF p_sha IS NULL OR NOT (p_sha ~ '^[0-9a-f]{64}$') OR p_key IS NULL OR NOT (p_key ~ '^[A-Za-z0-9/_-]{6,200}$') THEN
     RAISE EXCEPTION 'the stored file is not valid' USING ERRCODE = 'check_violation'; END IF;
+  -- P-L11: pending uploads of one person are capped (25 MB in total, 20 files); a sent or cleaned-up upload frees the room.
+  IF (SELECT coalesce(sum(size_bytes), 0) FROM public.message_attachments WHERE uploaded_by = a AND message_id IS NULL) + p_size > 26214400
+     OR (SELECT count(*) FROM public.message_attachments WHERE uploaded_by = a AND message_id IS NULL) >= 20 THEN
+    RAISE EXCEPTION 'too many unsent files: send or remove them first' USING ERRCODE = 'check_violation'; END IF;
   INSERT INTO public.message_attachments (uploaded_by, original_name, ext, mime_type, size_bytes, sha256, storage_key)
   VALUES (a, btrim(p_name), p_ext, coalesce(p_mime, 'application/octet-stream'), p_size, p_sha, p_key) RETURNING id INTO aid;
   RETURN aid;
 END $$;
 
+-- P-L11: a link target must be one the sender may view (the grid right of its module, in the target's region). Internal; no door.
+CREATE OR REPLACE FUNCTION msg_link_require_view(p_module text, p_region int) RETURNS void
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE regs int[] := public.wf_actor_regions(p_module, 'view');
+BEGIN
+  IF regs IS NOT NULL AND (cardinality(regs) = 0 OR (p_region IS NOT NULL AND NOT (p_region = ANY (regs)))) THEN
+    RAISE EXCEPTION 'you cannot link a record you cannot view' USING ERRCODE = 'insufficient_privilege'; END IF;
+END $$;
+
+-- P-L11: the caller's own unsent uploads older than a day are dropped; the storage keys come back so the API removes the stored bytes.
+CREATE OR REPLACE FUNCTION msg_pending_purge() RETURNS text[]
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE a uuid := public.app_actor(); keys text[];
+BEGIN
+  IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  WITH d AS (DELETE FROM public.message_attachments WHERE uploaded_by = a AND message_id IS NULL AND created_at < now() - interval '1 day' RETURNING storage_key)
+  SELECT coalesce(array_agg(storage_key), ARRAY[]::text[]) INTO keys FROM d;
+  RETURN keys;
+END $$;
+
 -- The record chips of one message, validated and labelled at send time (labels are snapshots, not live joins).
 CREATE OR REPLACE FUNCTION msg_links_write(p_message uuid, p_links jsonb) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE f jsonb := public.messaging_features(); e jsonb; n int := 0; lbl text; sid uuid; rkey text; eid text;
+DECLARE f jsonb := public.messaging_features(); e jsonb; n int := 0; lbl text; sid uuid; rkey text; eid text; rreg int;
 BEGIN
   IF p_links IS NULL OR jsonb_typeof(p_links) <> 'array' OR jsonb_array_length(p_links) = 0 THEN RETURN; END IF;
   IF jsonb_array_length(p_links) > (f ->> 'max_record_links')::int THEN
@@ -243,16 +267,21 @@ BEGIN
         sid := (e ->> 'site_id')::uuid;
         SELECT site_code INTO lbl FROM public.sites WHERE id = sid;
         IF lbl IS NULL THEN RAISE EXCEPTION 'unknown site for a message link' USING ERRCODE = 'check_violation'; END IF;
+        PERFORM public.msg_link_require_view('sites', (SELECT region_id FROM public.sites WHERE id = sid));
         INSERT INTO public.message_links (message_id, position, link_kind, site_id, label) VALUES (p_message, n, 'site', sid, lbl);
       WHEN 'register' THEN
         rkey := e ->> 'register_key';
-        IF NOT EXISTS (SELECT 1 FROM public.register_definitions WHERE key = rkey) THEN
+        IF NOT EXISTS (SELECT 1 FROM public.register_definitions WHERE register_key = rkey) THEN
           RAISE EXCEPTION 'unknown register for a message link' USING ERRCODE = 'check_violation'; END IF;
+        PERFORM public.msg_link_require_view(public.reg_module(rkey), NULL);
         INSERT INTO public.message_links (message_id, position, link_kind, register_key, label) VALUES (p_message, n, 'register', rkey, rkey);
       WHEN 'record' THEN
         rkey := e ->> 'register_key'; eid := e ->> 'entity_id';
-        IF rkey IS NULL OR eid IS NULL OR NOT EXISTS (SELECT 1 FROM public.register_records r WHERE r.register_key = rkey AND r.entity_id = eid) THEN
+        IF rkey IS NULL OR eid IS NULL OR eid !~ '^[0-9a-fA-F-]{36}$' THEN
           RAISE EXCEPTION 'unknown record for a message link' USING ERRCODE = 'check_violation'; END IF;
+        SELECT r.region_id INTO rreg FROM public.register_records r WHERE r.register_key = rkey AND r.entity_id = eid::uuid ORDER BY r.created_at DESC LIMIT 1;
+        IF NOT FOUND THEN RAISE EXCEPTION 'unknown record for a message link' USING ERRCODE = 'check_violation'; END IF;
+        PERFORM public.msg_link_require_view(public.reg_module(rkey), rreg);
         INSERT INTO public.message_links (message_id, position, link_kind, register_key, entity_id, label) VALUES (p_message, n, 'record', rkey, eid, eid);
       ELSE
         RAISE EXCEPTION 'unknown message link kind' USING ERRCODE = 'check_violation';
@@ -542,13 +571,14 @@ END $$;
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 5. Ownership and grants
 -- ---------------------------------------------------------------------------------------------------------------------
+GRANT DELETE ON public.message_attachments TO pmis_definer;  -- P-L11: the purge of stale unsent uploads (internal role)
 GRANT SELECT, INSERT, UPDATE ON public.message_attachments, public.message_links, public.message_versions, public.message_reads TO pmis_definer;
 
 DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['messaging_features()','messaging_open()','messaging_features_state()','admin_set_messaging_features(jsonb,text,integer)',
-    'msg_can_start(uuid,uuid)','msg_attachment_register(jsonb)','msg_links_write(uuid,jsonb)','msg_attachments_claim(uuid,uuid[])',
+    'msg_can_start(uuid,uuid)','msg_attachment_register(jsonb)','msg_links_write(uuid,jsonb)','msg_link_require_view(text,integer)','msg_pending_purge()','msg_attachments_claim(uuid,uuid[])',
     'msg_start(uuid,text,text,uuid[],jsonb)','msg_reply(uuid,text,uuid[],jsonb)','msg_start(uuid,text,text,uuid[],uuid[],jsonb)','msg_reply(uuid,text,uuid[],uuid[],jsonb)',
     'msg_edit(uuid,text)','msg_delete(uuid)','msg_forward(uuid,uuid)',
     'msg_mark_read(uuid)','msg_mark_message_read(uuid)','msg_attachment_open(uuid)'] LOOP
@@ -557,7 +587,7 @@ BEGIN
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     FOREACH f IN ARRAY ARRAY['messaging_features()','messaging_open()','messaging_features_state()','admin_set_messaging_features(jsonb,text,integer)',
-      'msg_can_start(uuid,uuid)','msg_attachment_register(jsonb)',
+      'msg_can_start(uuid,uuid)','msg_attachment_register(jsonb)','msg_pending_purge()',
       'msg_start(uuid,text,text,uuid[],jsonb)','msg_reply(uuid,text,uuid[],jsonb)','msg_start(uuid,text,text,uuid[],uuid[],jsonb)','msg_reply(uuid,text,uuid[],uuid[],jsonb)',
       'msg_edit(uuid,text)','msg_delete(uuid)','msg_forward(uuid,uuid)',
       'msg_mark_read(uuid)','msg_mark_message_read(uuid)','msg_attachment_open(uuid)'] LOOP
