@@ -20,8 +20,11 @@ CREATE UNIQUE INDEX doc_sequences_one_active_register ON doc_sequences (register
 
 -- The read the settings page and the door answers with, now with the register target.
 CREATE OR REPLACE FUNCTION doc_sequence_json(p_key text) RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT jsonb_build_object('key', s.key, 'form_kind', s.form_kind, 'record_type', s.record_type, 'form_code', s.form_code,
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_actor() IS NULL AND pg_trigger_depth() = 0 AND coalesce(current_setting('is_superuser', true), 'off') <> 'on' AND public.app_ctx_get('via') IS DISTINCT FROM 'job' THEN
+    RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN (SELECT jsonb_build_object('key', s.key, 'form_kind', s.form_kind, 'record_type', s.record_type, 'form_code', s.form_code,
     'register_key', s.register_key, 'number_field', s.number_field,
     'region_id', s.region_id, 'region_code', s.region_code,
     'pattern', s.pattern, 'reset', s.reset,
@@ -30,8 +33,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
     'next_preview', public.doc_format_number(s.pattern, s.region_code, extract(year FROM public.doc_today())::int,
       coalesce((SELECT c.next_value FROM public.doc_sequence_counters c WHERE c.seq_key = s.key AND c.period = public.doc_period(s.reset, public.doc_today())), 1)),
     'is_active', s.is_active, 'version', s.version, 'updated_at', s.updated_at)
-  FROM public.doc_sequences s WHERE s.key = p_key
-$$;
+  FROM public.doc_sequences s WHERE s.key = p_key);
+END $$;
 ALTER FUNCTION public.doc_sequence_json(text) OWNER TO pmis_definer;
 REVOKE ALL ON FUNCTION public.doc_sequence_json(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.doc_sequence_json(text) TO pmis_definer;
