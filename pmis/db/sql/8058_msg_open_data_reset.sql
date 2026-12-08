@@ -15,3 +15,11 @@ BEGIN
     EXECUTE def;
   END IF;
 END $$;
+
+-- The reset owner reads and marks the KEEP tables (0152 pattern, as 4267 and 2640).
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
+    GRANT SELECT, UPDATE ON public.message_attachments, public.message_links, public.message_versions, public.message_reads TO pmis_reset_owner;
+  END IF;
+END $$;

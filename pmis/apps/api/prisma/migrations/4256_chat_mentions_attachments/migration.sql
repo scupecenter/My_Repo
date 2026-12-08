@@ -139,11 +139,14 @@ BEGIN
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    FOREACH f IN ARRAY ARRAY['msg_mentions(uuid,uuid[])', 'msg_notify_mentions(uuid,text,uuid[])', 'msg_attach_upload(uuid,text,text,text,text,int,text)',
-      'msg_attach_link(uuid,uuid,uuid[])', 'msg_start(uuid,text,text,uuid[],uuid[])', 'msg_start(uuid,text,text,uuid[])',
+    -- msg_notify_mentions (notification text chosen by the caller, no caller check) and msg_attach_link (links to any message id) are
+    -- reached only from msg_start / msg_reply, definer to definer, which check the participant: the app role does not get them.
+    FOREACH f IN ARRAY ARRAY['msg_mentions(uuid,uuid[])', 'msg_attach_upload(uuid,text,text,text,text,int,text)',
+      'msg_start(uuid,text,text,uuid[],uuid[])', 'msg_start(uuid,text,text,uuid[])',
       'msg_reply(uuid,text,uuid[],uuid[])', 'msg_reply(uuid,text,uuid[])'] LOOP
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
     END LOOP;
+    REVOKE ALL ON FUNCTION msg_notify_mentions(uuid, text, uuid[]), msg_attach_link(uuid, uuid, uuid[]) FROM pmis_app;
   END IF;
 END $$;
 

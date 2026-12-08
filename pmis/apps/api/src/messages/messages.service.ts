@@ -11,7 +11,6 @@ import { boolParam, oneParam, Query, TS_TEXT } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { mapDbError } from '../common/db-errors';
 import { parseIfMatch } from '../common/etag';
-import { ProblemException } from '../common/problem';
 import { sniffVoice } from './voice';
 import { DbService } from '../db/db.service';
 import { attachmentHeader, cleanOriginalName } from '../documents/naming';
@@ -416,6 +415,9 @@ export class MessagesService {
     if (!sn.ok) throw new ProblemException(422, 'file_rejected', { detail: sn.detail, extra: { reason: sn.reason } });
     const sha256 = createHash('sha256').update(file.buffer).digest('hex');
     const key = newObjectKey('docs');
+    // P-L11: the caller's own unsent uploads older than a day go first, bytes included, so the pending quota frees up
+    const stale = (await this.db.tx.$queryRaw<{ k: string[] }[]>`SELECT msg_pending_purge() AS k`)[0]?.k ?? [];
+    for (const k of stale) await this.storage.store.remove(k).catch(() => undefined);
     await this.storage.store.put(key, file.buffer);
     try {
       const rows = await this.db.tx.$queryRaw<{ id: string }[]>(
@@ -572,7 +574,7 @@ export class MessagesService {
     try {
       const rows = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
         SELECT msg_attach_upload(${threadId}::uuid, ${key}::text, ${cleanOriginalName(file.originalname)}::text, ${sn.mime}::text, ${sn.ext}::text, ${file.buffer.length}::int, ${sha256}::text)::text AS id`);
-      return { id: rows[0]!.id, original_name: cleanOriginalName(file.originalname) || 'file', mime_type: sn.mime, size_bytes: file.buffer.length };
+      return { id: rows[0]!.id, original_name: cleanOriginalName(file.originalname) || 'file', ext: sn.ext, mime_type: sn.mime, size_bytes: file.buffer.length };
     } catch (e) {
       await this.storage.store.remove(key).catch(() => undefined);
       throw e;
