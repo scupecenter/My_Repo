@@ -354,6 +354,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | Table | Decision | Reason |
 |---|---|---|
 | workflow_definitions | KEEP | Workflow versions. |
+| field_form_submissions | KEEP | Forms filled in Field mode (1496), one row per client_id; kept in the keep list of data_reset_plan() by migration 1496. |
 | workflow_streams | KEEP | Streams of a version. |
 | workflow_views | KEEP | Stream views. |
 | workflow_view_members | KEEP | Stream view members. |
@@ -529,6 +530,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | admin_overrides | Admin overrides of sites and tasks. |
 | site_gate_state | Gate state per site. |
 | site_gate_events | Gate events per site. |
+| gate_passed_events | Stored gate_passed emit events, one per site, gate and gate date (migration 8108); rederived from the gates after a reset. |
 | site_scope_exceptions | Scope exceptions per site. |
 | site_snapshots | Weekly site snapshots (KPI). |
 | site_workflow_migrations | Site moves between workflow versions. |

@@ -8874,6 +8874,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/field-forms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The field form kinds (0.15.1496)
+         * @description Every signed-in user may read it (Field mode lists the enabled kinds). `can_edit` is true for a System Admin or a delegate of `settings` edit for all regions.
+         */
+        get: operations["getFieldForms"];
+        /**
+         * Set the field form kinds (reason, step-up, If-Match, audited) (0.15.1496)
+         * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required. Unknown keys and invalid values are 422 (codes and field keys are unique, a choice field has 2 to 20 options); saving the values in force is 409 `invalid_transition`. Audited `field_forms_update`.
+         */
+        put: operations["setFieldForms"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sites/{site_id}/field-forms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The filled field forms of a site, newest first, at most 100 (0.15.1496)
+         * @description Needs the view right on `sites` in the region of the site (403 `action_forbidden`). The signature image is not included; `GET /field-forms/{id}/signature` reads it.
+         */
+        get: operations["listFieldForms"];
+        put?: never;
+        /**
+         * Fill a field form (0.15.1496)
+         * @description Needs the view right on `sites` in the region of the site. `client_id` is the id of the queued action on the device: a replay returns the first row with `replayed` true and writes nothing. The answers are checked against the form kind (unknown key, required, type, option) and a kind with a signature needs `signature` and `signer_name` (422). Answers are never changed afterwards.
+         */
+        post: operations["submitFieldForm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/field-forms/{id}/signature": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The signature image of a filled field form (0.15.1496)
+         * @description Needs the view right on `sites` in the region of the form (404 otherwise).
+         */
+        get: operations["getFieldFormSignature"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/capacity/plan": {
         parameters: {
             query?: never;
@@ -19375,6 +19445,24 @@ export interface components {
             /** @description A bulk action on more items than this asks for a confirmation first (default 20). */
             bulk_confirm?: number;
         };
+        /** @description 0.15.8903 (GAP2-03): the critical path method of the site timeline (Settings > Screens > Interface). */
+        UiCpm: {
+            /** @description Compute float and mark near critical stages (default true). */
+            enabled?: boolean;
+            /** @description Show the float in days on each open stage (default true). */
+            show_float?: boolean;
+            /** @description A stage with this many days of float or less is near critical (default 5). */
+            near_days?: number;
+            /**
+             * @description Float is measured against the finish the baselines give (baseline) or against the site own finish (none, default baseline).
+             * @enum {string}
+             */
+            deadline?: "baseline" | "none";
+            /** @description Days added to the baseline finish (default 0). */
+            deadline_offset_days?: number;
+            /** @description No stage counts as shorter than this many days (default 0). */
+            min_duration_days?: number;
+        };
         /** @description 0.15.946 (UX-5): the phone layout (Settings > Screens > Interface). */
         UiFieldFirst: {
             /** @description A bottom tab bar on phones. */
@@ -24513,6 +24601,10 @@ export interface components {
             width: "narrow" | "medium" | "wide";
             show_tabs: boolean;
         };
+        /** @description 0.15.1502: the registers open for offline entry in Field mode (Settings > Screens > Field mode). Empty by default. */
+        UiFieldRegisters: {
+            keys?: string[];
+        };
         /** @description 0.15.1068: 0.15.1068: hover quick actions on a list row and key C for a new row (Settings > Screens > Interface). */
         UiRowQuick: {
             hover_actions?: boolean;
@@ -24635,6 +24727,7 @@ export interface components {
             derived_dates?: components["schemas"]["UiDerivedDates"];
             acceptance?: components["schemas"]["UiAcceptance"];
             field_pwa: components["schemas"]["UiFieldPwa"];
+            field_registers: components["schemas"]["UiFieldRegisters"];
             map: components["schemas"]["UiMap"];
             finance_hub: components["schemas"]["UiFinanceHub"];
             panel: components["schemas"]["UiPanel"];
@@ -24644,6 +24737,7 @@ export interface components {
             charts: components["schemas"]["UiCharts"];
             my_day: components["schemas"]["UiMyDay"];
             triage: components["schemas"]["UiTriage"];
+            cpm: components["schemas"]["UiCpm"];
             field_first: components["schemas"]["UiFieldFirst"];
         };
         UiFeaturesPatch: {
@@ -24662,6 +24756,7 @@ export interface components {
             derived_dates?: components["schemas"]["UiDerivedDates"];
             acceptance?: components["schemas"]["UiAcceptance"];
             field_pwa?: components["schemas"]["UiFieldPwa"];
+            field_registers?: components["schemas"]["UiFieldRegisters"];
             map?: components["schemas"]["UiMap"];
             finance_hub?: components["schemas"]["UiFinanceHub"];
             panel?: components["schemas"]["UiPanel"];
@@ -24671,6 +24766,7 @@ export interface components {
             charts?: components["schemas"]["UiCharts"];
             my_day?: components["schemas"]["UiMyDay"];
             triage?: components["schemas"]["UiTriage"];
+            cpm?: components["schemas"]["UiCpm"];
             field_first?: components["schemas"]["UiFieldFirst"];
         };
         UiFeaturesSetting: {
@@ -26717,7 +26813,7 @@ export interface components {
          * @description 0.15.81 (0164): `obsidian` (near-black sidebar, gold accent) and `sahara` (sand page, emerald accent) added; visual only. 0.15.41. A UI design: `current` is the look of the system before 0.15.41 (the default); `sham` the company brand; `executive` a light sidebar; `field` high contrast with larger type for site teams. A design changes the sidebar, the accent, the page background, lines and type size only, never the status colours.
          * @enum {string}
          */
-        UiBrand: "current" | "aljeel" | "executive" | "field" | "obsidian" | "sahara";
+        UiBrand: "current" | "sham" | "executive" | "field" | "obsidian" | "sahara";
         /** @description 0.15.230 (0241): the appearance dimensions and their allowed values (the database list `ui_pref_options()` is the source). A subset may be sent; each key holds one of its values. `accent` `default` = the accent of the design. */
         UiPrefs: {
             /** @enum {string} */
@@ -27079,7 +27175,70 @@ export interface components {
         MediaItemPage: {
             enabled: boolean;
             items: components["schemas"]["MediaItem"][];
-            page: {
+        };
+        FieldFormField: {
+            key: string;
+            label_en: string;
+            label_ar: string;
+            /** @enum {string} */
+            type: "text" | "longtext" | "number" | "yesno" | "choice";
+            required: boolean;
+            /** @description The choices of a `choice` field (2 to 20); empty for the other types. */
+            options: string[];
+        };
+        FieldFormKind: {
+            code: string;
+            name_en: string;
+            name_ar: string;
+            enabled: boolean;
+            /** @description The form is signed on the screen. */
+            signature: boolean;
+            fields: components["schemas"]["FieldFormField"][];
+        };
+        /** @description 0.15.1496. Setting `field.forms` (migration 1496). */
+        FieldForms: {
+            forms: components["schemas"]["FieldFormKind"][];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        };
+        FieldFormsInput: components["schemas"]["WithReason"] & {
+            forms: components["schemas"]["FieldFormKind"][];
+        };
+        FieldFormSubmit: {
+            /** Format: uuid */
+            client_id: string;
+            form_code: string;
+            answers: {
+                [key: string]: unknown;
+            };
+            /** @description A PNG data URL (data:image/png;base64,...). */
+            signature?: string | null;
+            signer_name?: string | null;
+            /**
+             * Format: date-time
+             * @description The moment the form was signed or filled on the device.
+             */
+            captured_at: string;
+        };
+        FieldFormSubmission: {
+            /** Format: uuid */
+            id: string;
+            form_code: string;
+            answers: {
+                [key: string]: unknown;
+            };
+            signed: boolean;
+            signer_name?: string | null;
+            /** Format: date-time */
+            captured_at: string;
+            /** Format: date-time */
+            submitted_at: string;
+            submitted_by?: components["schemas"]["UserRef"] | null;
+            page?: {
                 limit: number;
                 next_cursor: string | null;
             };
@@ -32305,7 +32464,7 @@ export interface components {
          * @description 0.11.0 (Q122): GECOL, HLC, the client, the contractor, another external party, or Sham. AAT SE is never a party.
          * @enum {string}
          */
-        DelayParty: "gecol" | "hlc" | "client" | "contractor" | "external" | "aljeel";
+        DelayParty: "gecol" | "hlc" | "client" | "contractor" | "external" | "sham";
         DelayPeriod: {
             /**
              * @description 0.12.7 (Q182). Periods recorded before migration 0059 are approved.
@@ -39727,7 +39886,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The zip, `GSDN_Documents_<date>.zip`. Only the person who started it (or a System Admin) can download it. */
+            /** @description The zip, `PMIS_Documents_<date>.zip`. Only the person who started it (or a System Admin) can download it. */
             200: {
                 headers: {
                     "Content-Disposition"?: string;
@@ -42385,7 +42544,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The workbook, `GSDN_Site_Master_<date>.xlsx` for a full export, otherwise `GSDN_<part>_<date>.xlsx`. Streamed by the API, as `/files/{file_id}/download`. */
+            /** @description The workbook, `PMIS_Site_Master_<date>.xlsx` for a full export, otherwise `PMIS_<part>_<date>.xlsx`. Streamed by the API, as `/files/{file_id}/download`. */
             200: {
                 headers: {
                     /** @description attachment; filename="..." */
@@ -49041,6 +49200,151 @@ export interface operations {
                     "image/jpeg": string;
                     "image/svg+xml": string;
                     "image/webp": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getFieldForms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The form kinds. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldForms"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setFieldForms: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldFormsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldForms"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listFieldForms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The forms. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["FieldFormSubmission"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    submitFieldForm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldFormSubmit"];
+            };
+        };
+        responses: {
+            /** @description Saved (or the first answer of a replay). */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        replayed: boolean;
+                        /** Format: date-time */
+                        submitted_at: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getFieldFormSignature: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The image as a PNG data URL. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        signature: string;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -62566,7 +62870,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The file `GSDN_Dashboard_<ref_date>.xlsx` (or `.csv`). */
+            /** @description The file `PMIS_Dashboard_<ref_date>.xlsx` (or `.csv`). */
             200: {
                 headers: {
                     "Content-Disposition"?: string;
