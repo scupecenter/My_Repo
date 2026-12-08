@@ -94,7 +94,7 @@ const GROUPS: Record<string, { key: string; label_en: string; label_ar: string }
   fields: { key: 'fields', label_en: 'Register fields', label_ar: 'حقول السجل' },
 };
 const withGroup = (items: FF[], fallback: string) => items.map((f) => ({ ...f, group: GROUPS[f.group ?? GROUP_OF[f.key] ?? fallback] }));
-/** A site360 menu and the dashboard filter the sites tree; the menu adds its own Master columns. */
+/** A site-master menu and the dashboard filter the sites tree; the menu adds its own Master columns. */
 const MENU_FIELDS: FF[] = [
   { key: 'c:project_phase', label_en: 'Project Phase', label_ar: 'مرحلة المشروع', type: 'enum', options: ['Phase 1', 'Phase 2'].map((x) => ({ value: x, label_en: x })), group: 'columns' },
   { key: 'c:cw_delivery_model', label_en: 'CW Delivery Model', label_ar: 'نموذج تسليم الأعمال المدنية', type: 'enum', options: ['outsourced', 'internal'].map((x) => ({ value: x, label_en: x })), group: 'columns' },
@@ -178,6 +178,8 @@ const fieldsOf = (screen: string) => screen === 'warehouse-movements' ? withGrou
   : screen === 'dashboard' ? withGroup(SITE_FIELDS.filter((f) => f.key !== 'workflow_locks'), 'columns')
   : /^site360-[a-z0-9_]+$/.test(screen) ? withGroup([...SITE_FIELDS, ...MENU_FIELDS], 'columns')
   : screen === 'site-tasks' || screen === 'tasks-board' ? withGroup(TASK_FIELDS, 'fields') : /^register-/.test(screen) ? withGroup(registerFieldsOf(screen), 'fields') : null;
+  : /^(site360|site-master)-[a-z0-9_]+$/.test(screen) ? withGroup([...SITE_FIELDS, ...MENU_FIELDS], 'columns')
+  : screen === 'site-tasks' || screen === 'tasks-board' ? withGroup(TASK_FIELDS, 'fields') : /^register-/.test(screen) ? withGroup(REGISTER_FIELDS, 'fields') : null;
 
 export const viewsHandlers = [
   // 0.15.49: the values of an enum field that match q (anywhere in the value or a label), at most `limit`, `truncated` when there are more
