@@ -73,6 +73,7 @@ CREATE OR REPLACE FUNCTION public.refresh_site_readiness(p_site_id uuid) RETURNS
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE r record;
 BEGIN
+  -- grant-gate: internal, called only by the readiness triggers (owner pmis_definer); pmis_app has no EXECUTE and it recomputes derived data only
   SELECT s.region_id,
          s.scope_gecol_power = 'yes' AS in_scope_gecol,
          g.power_on_date IS NOT NULL AS gecol_powered,
@@ -240,9 +241,7 @@ BEGIN
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    EXECUTE 'GRANT EXECUTE ON FUNCTION public.refresh_site_readiness(uuid) TO pmis_app';
-  END IF;
+  -- refresh_site_readiness(uuid) is called only by the triggers above (all owned by pmis_definer) and takes a site id from them: pmis_app gets no EXECUTE, so no session can recompute a chosen site.
 END $$;
 
 -- ---------------------------------------------------------------------------------------------------------------------
