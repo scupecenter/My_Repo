@@ -49,6 +49,11 @@ function closeBeforeLineBreak(src: string, needle: string, from: number, min: nu
     }
   }
   if (min >= bound) return -1;
+  if (bound - min <= 256) {
+    // A short window (the tag already ends at a line break): a manual scan never looks past it.
+    for (let k = min; k + needle.length <= bound; k++) if (src.startsWith(needle, k)) return k;
+    return -1;
+  }
   const c = src.indexOf(needle, min);
   return c >= 0 && c < bound ? c : -1;
 }

@@ -48,6 +48,13 @@ describe('L-4: the linear template scanner', () => {
     }
   });
 
+  it('renders an open name tag per line with a far-away close in linear time (hybrid scan)', () => {
+    const tpl = '{{ a b\n'.repeat(320000) + '}}';
+    const t0 = Date.now();
+    expect(renderForm(tpl, {}).html).toBe(tpl);
+    expect(Date.now() - t0).toBeLessThan(2000);
+  });
+
   it('renders open-line-break input with a far-away close in linear time (#3588 note)', () => {
     // Every `{{` fails at the line break right after it; the only `}}` sits at the very end, and
     // scanning for it from each `{{` was quadratic (80,000 repeats took ~238 ms).
