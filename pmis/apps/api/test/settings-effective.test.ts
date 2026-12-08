@@ -40,6 +40,15 @@ describe('settings effective reader (P-18 wiring)', () => {
   const eff = async (ctx: { device?: string; project?: string }, key = KEY) =>
     (await db.query(`SELECT settings_effective_at($1, '"dflt"'::jsonb, $2, $3) AS v, settings_effective_info($1, $2, $3) AS i`, [key, ctx.project ?? null, ctx.device ?? null])).rows[0];
 
+  it('the door rule: settings_effective answers only inside a verified session (actor, signed job, signed context or migrator)', () => {
+    const fn = mig.slice(mig.indexOf('CREATE OR REPLACE FUNCTION settings_effective(p_key text'));
+    expect(fn).toContain('app_actor() IS NULL');
+    expect(fn).toContain("app_ctx_via() IS DISTINCT FROM 'job'");
+    expect(fn).toContain('app_ctx() IS NULL');
+    expect(fn).toContain('NOT public.app_ctx_legacy()');
+    expect(fn).toContain("USING ERRCODE = 'insufficient_privilege'");
+  });
+
   it('the migration and its mirror are identical; the lock list names the security-guarding keys', async () => {
     expect(mig).toBe(mirror);
     const locked = ['security.signin_block', 'security.guest_access', 'security.api_tokens', 'security.passkeys', 'security.settings_roles', 'ui.training_mode', 'data_reset.settings', 'logs.retention', 'mail.retention_days', 'logs.audit.entity_modules', 'workflow.structural_freeze'];
