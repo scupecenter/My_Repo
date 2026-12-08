@@ -23,4 +23,10 @@ describe('automation_run_record_actions door', () => {
     const r = await db.query(`SELECT prosrc FROM pg_proc WHERE oid = '${FN}'::regprocedure`);
     expect(r.rows[0].prosrc).toContain("to_st IN ('entry','in_review')");
   });
+  it('alert_rule_notify refuses an application session outside the signed alert_rules job', async () => {
+    const r = await db.query(`SELECT prosrc FROM pg_proc WHERE oid = 'public.alert_rule_notify(uuid, text, text, integer, jsonb, jsonb, text, text)'::regprocedure`);
+    expect(r.rows[0].prosrc).toContain('NOT public.app_ctx_legacy()');
+    expect(r.rows[0].prosrc).toContain("public.app_ctx() ->> 'via' IS DISTINCT FROM 'job'");
+    expect(r.rows[0].prosrc).toContain("public.app_ctx() ->> 'job' IS DISTINCT FROM 'alert_rules'");
+  });
 });
