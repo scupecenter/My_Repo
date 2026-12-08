@@ -1,6 +1,6 @@
 # List and detail split view (V-3)
 
-Migration 0943 (db/sql/943_list_detail_options.sql), contract 0.15.943. Additive. No table, no endpoint, no permission change.
+Migration 0943 (db/sql/0943_list_detail_options.sql), contract 0.15.943. Additive. No table, no endpoint, no permission change.
 
 - **Component**: `components/ListDetail.tsx`, a reusable listbox plus detail pane (J/K and arrows, Escape, mouse; stacks under the list on a phone). Any later side peek must reuse it.
 - **First screen**: Sites, as the `split` layout through the existing LayoutPanel `ViewOption` (`SitesListDetail.tsx`). It reads `GET /sites` with the list's filters, so region scope and row security are those of the list; the detail is `GET /sites/{id}` rendered with the existing site summary strip. The chosen site is kept in the URL (`ld`).
