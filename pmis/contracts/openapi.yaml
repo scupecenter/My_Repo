@@ -10866,9 +10866,11 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [datasets, row_cap]
+                required: [datasets, row_cap, daily_budget, daily_used]
                 properties:
                   row_cap: {type: integer}
+                  daily_budget: {type: integer, description: 'The daily call budget per owner over the UTC day; 0 = no budget.'}
+                  daily_used: {type: integer, description: 'The reads already counted against the budget today (UTC).' }
                   datasets:
                     type: array
                     items:
@@ -11060,10 +11062,11 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [enabled, row_cap, owner_ids, reason]
+              required: [enabled, row_cap, daily_calls, owner_ids, reason]
               properties:
                 enabled: {type: boolean}
                 row_cap: {type: integer, minimum: 100, maximum: 5000}
+                daily_calls: {type: integer, minimum: 0, maximum: 100000, description: '0.15.1705. Daily call budget per owner over the UTC day; 0 = no budget.'}
                 owner_ids: {type: array, maxItems: 20, items: {type: string, format: uuid}}
                 reason: {type: string, minLength: 3, maxLength: 900}
       responses:
@@ -34750,10 +34753,11 @@ components:
       enum: [ok, amber, red, insufficient]
     BiFeedSetting:
       type: object
-      required: [enabled, row_cap, owner_ids, owners, updated_at, updated_by, version, can_edit]
+      required: [enabled, row_cap, daily_calls, owner_ids, owners, updated_at, updated_by, version, can_edit]
       properties:
         enabled: {type: boolean}
         row_cap: {type: integer}
+        daily_calls: {type: integer, description: 'Daily call budget per owner over the UTC day; 0 = no budget (migration 1821).'}
         owner_ids: {type: array, items: {type: string, format: uuid}}
         owners:
           type: array

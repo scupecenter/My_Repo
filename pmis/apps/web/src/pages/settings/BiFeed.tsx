@@ -24,15 +24,15 @@ export function BiFeed() {
   const setting = useBiFeedSetting();
   const set = useSetBiFeedSetting();
   const ds = useBiDatasets(setting.data?.enabled ?? false);
-  const [draft, setDraft] = useState<{ enabled: boolean; row_cap: number; owners: UserPickerItem[] } | null>(null);
+  const [draft, setDraft] = useState<{ enabled: boolean; row_cap: number; daily_calls: number; owners: UserPickerItem[] } | null>(null);
   const [confirm, setConfirm] = useState(false);
   if (!setting.data) return <QueryFallback queries={[setting]} testid="bi-loading" />;
   const cur = setting.data;
-  const v = draft ?? { enabled: cur.enabled, row_cap: cur.row_cap, owners: cur.owners.map((o) => ({ id: o.id, display_name: o.display_name, employee_id: o.employee_id })) };
+  const v = draft ?? { enabled: cur.enabled, row_cap: cur.row_cap, daily_calls: cur.daily_calls, owners: cur.owners.map((o) => ({ id: o.id, display_name: o.display_name, employee_id: o.employee_id })) };
   const sameOwners = (a: string[], b: string[]) => [...a].sort().join(',') === [...b].sort().join(',');
-  const dirty = v.enabled !== cur.enabled || v.row_cap !== cur.row_cap || !sameOwners(v.owners.map((o) => o.id), cur.owner_ids);
-  const valid = Number.isInteger(v.row_cap) && v.row_cap >= 100 && v.row_cap <= 5000 && v.owners.length <= 20;
-  const body = (reason: string) => ({ version: cur.version, enabled: v.enabled, row_cap: v.row_cap, owner_ids: v.owners.map((o) => o.id), reason });
+  const dirty = v.enabled !== cur.enabled || v.row_cap !== cur.row_cap || v.daily_calls !== cur.daily_calls || !sameOwners(v.owners.map((o) => o.id), cur.owner_ids);
+  const valid = Number.isInteger(v.row_cap) && v.row_cap >= 100 && v.row_cap <= 5000 && Number.isInteger(v.daily_calls) && v.daily_calls >= 0 && v.daily_calls <= 100000 && v.owners.length <= 20;
+  const body = (reason: string) => ({ version: cur.version, enabled: v.enabled, row_cap: v.row_cap, daily_calls: v.daily_calls, owner_ids: v.owners.map((o) => o.id), reason });
 
   return (
     <section className="card space-y-5 p-4" data-testid="page-bi-feed">
@@ -47,6 +47,7 @@ export function BiFeed() {
           <span><span className="font-semibold">{t('bifeed.enable')}</span><span className="block text-xs text-mute">{t('bifeed.enable_note')}</span></span>
         </label>
         <label className="text-sm">{t('bifeed.row_cap')}<input type="number" min={100} max={5000} step={100} className="input ms-2 w-28" data-testid="bi-row-cap" value={v.row_cap} onChange={(e) => setDraft({ ...v, row_cap: Number(e.target.value) })} /></label>
+        <label className="block text-sm">{t('bifeed.daily_calls')}<input type="number" min={0} max={100000} step={50} className="input ms-2 w-28" data-testid="bi-daily-calls" value={v.daily_calls} onChange={(e) => setDraft({ ...v, daily_calls: Number(e.target.value) })} /><span className="ms-2 text-xs text-mute">{t('bifeed.daily_calls_note')}</span></label>
         <div className="space-y-1 text-sm">
           <p className="font-semibold">{t('bifeed.owners')}</p>
           <p className="text-xs text-mute">{t('bifeed.owners_note')}</p>
