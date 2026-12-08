@@ -354,6 +354,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | Table | Decision | Reason |
 |---|---|---|
 | workflow_definitions | KEEP | Workflow versions. |
+| marketplace_releases | KEEP | FT-32 PART 2 (9401): release records (fingerprint, scan, compatibility, snapshot) are audit evidence. |
+| marketplace_requests | KEEP | FT-32 PART 2 (9402): request, decision and apply history is audit evidence. |
 | field_form_submissions | KEEP | Forms filled in Field mode (1496), one row per client_id; kept in the keep list of data_reset_plan() by migration 1496. |
 | mail_accounts | KEEP | Mail accounts (2200): a reset of operational data does not touch mail. |
 | mail_account_secrets | KEEP | Mail account credentials (2200): kept with mail_accounts. |
@@ -382,6 +384,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | job_registry | KEEP | The named ticks of the scheduler loop (1097): configuration, a tick is switched off and never deleted. |
 | link_triggers | KEEP | Cross-module link triggers (0629): configuration, one row per link field and rule. |
 | register_links | KEEP | Declared links between registers (configuration, 0409): one row per link field. |
+| gecol_pr_links | KEEP | The links between a GECOL record and its Procurement requests (4224). The reset role gets SELECT and UPDATE only, no DELETE; a link is removed with its GECOL record by the foreign key cascade. |
 | alert_rule_fires | LOG | Alert-rule firing journal: one row per rule, period and target (0342). |
 | sla_master_columns | KEEP | SLA to Master column map (reference). |
 | link_trigger_proposals | LOG | Proposals made by the link triggers (0629): a journal, one row per source version and rule. |
