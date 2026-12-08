@@ -109,6 +109,10 @@ DECLARE
   cfg jsonb; reg record; rec record; lead integer; leads integer[]; tier integer; days_left integer;
   v_title text; v_rule text; v_rep integer; v_over integer; v_on boolean; n integer := 0; u record; cell uuid; lvl text; rows_n integer; wrec record; rg record;
 BEGIN
+  -- grant-gate: job runner only. The caller must carry the signed job context (via = job, job_name = expiry_radar, set by JobRunsService) or be a superuser session.
+  IF public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS DISTINCT FROM 'expiry_radar' THEN
+    IF coalesce(current_setting('is_superuser', true), 'off') <> 'on' THEN RAISE EXCEPTION 'expiry_radar_notify: job context required' USING ERRCODE = 'insufficient_privilege'; END IF;
+  END IF;
   SELECT value INTO cfg FROM public.settings WHERE key = 'expiry.radar';
   IF cfg IS NULL OR jsonb_typeof(cfg) <> 'object' OR coalesce((cfg ->> 'enabled')::boolean, true) IS NOT TRUE OR jsonb_typeof(cfg -> 'registers') <> 'object' THEN RETURN 0; END IF;
   -- 1450: an entry key is the register key, or `<register key>#<field>` for a second date field of the same register.
