@@ -65,6 +65,11 @@ describe('OIDC identity token', () => {
     const common = { ...DISC, issuer: 'https://login.microsoftonline.com/common/v2.0' };
     await expect(verifyIdToken(token({ email_verified: undefined, iss: common.issuer }), common, 'cid', 'n1')).rejects.toThrow('email not verified');
   });
+  it('links by the email claim only: preferred_username is never a linking identifier (P-L3)', async () => {
+    stubJwks();
+    await expect(verifyIdToken(token({ email: undefined, preferred_username: 'b@corp.example' }), DISC, 'cid', 'n1')).rejects.toThrow('identity');
+    expect((await verifyIdToken(token({ preferred_username: 'b@corp.example' }), DISC, 'cid', 'n1')).email).toBe('a@corp.example');
+  });
   it('refuses a wrong nonce, audience or issuer', async () => {
     stubJwks();
     await expect(verifyIdToken(token({}), DISC, 'cid', 'other')).rejects.toThrow('nonce');

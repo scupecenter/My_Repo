@@ -16,6 +16,7 @@ import { LogHmacService } from './log-hmac.service';
 import { RateLimiter } from './rate-limiter';
 import { SamlError, buildSpMetadata, escapeXmlAttr, responseIssuer, verifySamlResponse } from './saml-xml';
 import { SessionService } from './session.service';
+import { inSsoDoor } from './sso-door';
 import { SyslogService } from './syslog.service';
 import { UserStateService } from './user-state.service';
 import { SecurityLogService } from '../logs/security-log.service';
@@ -299,8 +300,8 @@ export class SamlService {
       const display = [first, last].map((x) => x.trim()).filter(Boolean).join(' ') || undefined;
       let userId: string;
       try {
-        const linked = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
-          SELECT saml_link_user(${idp.id}::uuid, ${assertion!.nameId}::text, ${email}::text, ${display ?? null}::text, ${idp.jit_provision}::boolean) AS id`);
+        const linked = await inSsoDoor(this.db, 'saml_callback', (tx) => tx.$queryRaw<{ id: string }[]>(Prisma.sql`
+          SELECT saml_link_user(${idp.id}::uuid, ${assertion!.nameId}::text, ${email}::text, ${display ?? null}::text, ${idp.jit_provision}::boolean) AS id`));
         userId = linked[0]!.id;
       } catch {
         // Covers: no account, an existing account not allowed to link (domain not allowed or no admin allow), a domain the IdP does not allow. Same 401, audited in the security log.

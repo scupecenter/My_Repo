@@ -5,6 +5,7 @@ import { APP_CONFIG, AppConfig } from '../config/config';
 import { RequestContext, UA_MAX, applyContext } from '../logs/context';
 import { SecurityLogService } from '../logs/security-log.service';
 import { DbService } from '../db/db.service';
+import { inSsoDoor } from './sso-door';
 import { ProblemException, problems } from '../common/problem';
 import { authorizeUrl, exchangeCode, fetchDiscovery, newNonce, newState, pkceChallenge, pkceVerifier, stateHash, verifyIdToken } from './oidc';
 import { RateLimiter } from './rate-limiter';
@@ -135,11 +136,15 @@ export class SsoSigninService {
 
       // A new account is created only for an email domain on the SSO_ALLOWED_DOMAINS list; otherwise only an existing account signs in.
       const allowCreate = this.config.ssoAllowedDomains.includes(who.email.split('@')[1] ?? '');
-      const up = await this.db.client.$queryRaw<{ user_id: string; created: boolean }[]>(Prisma.sql`
-        SELECT user_id, created FROM oidc_user_upsert(${who.email}::text, ${who.name}::text, ${who.sub}::text, ${allowCreate}::boolean)`);
-      const bound = await this.db.client.$queryRaw<{ ok: boolean }[]>(Prisma.sql`
-        SELECT oidc_state_finish(${stateHash(state)}::text, ${who.email}::text, ${who.mfa}::boolean) AS ok`);
-      if (bound[0]?.ok !== true) throw new Error('sso state could not be bound');
+      // One short transaction under the signed callback context (migration 9336). The state is bound to the verified email first: the upsert door
+      // needs that fresh bound state as its proof.
+      const up = await inSsoDoor(this.db, 'oidc_callback', async (tx) => {
+        const bound = await tx.$queryRaw<{ ok: boolean }[]>(Prisma.sql`
+          SELECT oidc_state_finish(${stateHash(state)}::text, ${who.email}::text, ${who.mfa}::boolean) AS ok`);
+        if (bound[0]?.ok !== true) throw new Error('sso state could not be bound');
+        return tx.$queryRaw<{ user_id: string; created: boolean }[]>(Prisma.sql`
+          SELECT user_id, created FROM oidc_user_upsert(${who.email}::text, ${who.name}::text, ${who.sub}::text, ${allowCreate}::boolean)`);
+      });
       const { user_id: userId, created } = up[0]!;
 
       const token = await this.db.client.$transaction(async (tx) => {
