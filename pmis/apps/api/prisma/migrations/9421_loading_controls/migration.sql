@@ -1,5 +1,5 @@
 -- 9421_loading_controls (work item LP2, contract 0.15.9421): finer controls for the loading polish of Settings > Screens > Interface.
--- ui.features section loading {enabled, level} (migration 9420) gains four optional keys:
+-- ui.features section loading {enabled, level} (migration 1940) gains four optional keys:
 --   count_up (boolean, default true)   the count-up of totals on the first load
 --   skeleton (boolean, default true)   skeleton blocks while data arrives (off: the plain loading line)
 --   charts   (boolean, default true)   the chart entrance and slide animation
@@ -34,13 +34,13 @@ $blk$;
 BEGIN
   def := pg_get_functiondef('public.ui_features_seed()'::regprocedure);
   IF position('"count_up_ms"' IN def) = 0 THEN
-    IF position(seed_old IN def) = 0 THEN RAISE EXCEPTION 'ui_features_seed() has no loading section to patch (migration 9420 first)'; END IF;
+    IF position(seed_old IN def) = 0 THEN RAISE EXCEPTION 'ui_features_seed() has no loading section to patch (migration 1940 first)'; END IF;
     EXECUTE replace(def, seed_old, seed_new);
   END IF;
 
   def := pg_get_functiondef('public.ui_features_validate(jsonb)'::regprocedure);
   IF position('/sections/loading/count_up_ms' IN def) = 0 THEN
-    IF position(keys_old IN def) = 0 THEN RAISE EXCEPTION 'ui_features_validate() has no loading key list to patch (migration 9420 first)'; END IF;
+    IF position(keys_old IN def) = 0 THEN RAISE EXCEPTION 'ui_features_validate() has no loading key list to patch (migration 1940 first)'; END IF;
     IF position(level_marker IN def) = 0 THEN RAISE EXCEPTION 'ui_features_validate() has no loading level check to patch'; END IF;
     EXECUTE replace(replace(def, keys_old, keys_new), level_marker, level_marker || level_add);
   END IF;

@@ -3,7 +3,7 @@ import { useLoadingPolish } from '@/lib/loadingPolish';
 import { motionReduced } from '@/lib/motion';
 
 /**
- * 0.15.9420 (UX-14): one shared count-up for the KPI and dashboard totals. The number animates from zero to its
+ * 0.15.1940 (UX-14): one shared count-up for the KPI and dashboard totals. The number animates from zero to its
  * value (about 600 ms, ease-out) ONCE, on the first load; a refresh or revisit keeps the old figure and swaps it
  * quietly (stale-while-revalidate), with no count-up again. The loading polish switch (Settings > Screens > Interface)
  * or the reduced-motion choice (OS or Settings > Screens > Motion) renders the final number at once.

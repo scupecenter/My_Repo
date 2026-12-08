@@ -11,7 +11,7 @@ export type SkeletonVariant = 'list' | 'table' | 'text' | 'chart';
 
 /**
  * Shared page/list states (plan 2.14): loading, empty, no results, no permission, error with retry.
- * 0.15.9420 (LP): the loading skeleton has four shapes - `list` (the bars it always drew, default), `table` (a header
+ * 0.15.1940 (LP): the loading skeleton has four shapes - `list` (the bars it always drew, default), `table` (a header
  * row and grid rows), `text` (lines of mixed widths) and `chart` (a row of bars of mixed heights on a baseline, the shape
  * of the chart that is coming) - and the shimmer sweep follows the loading polish level of
  * Settings > Screens > Interface (level subtle, or the switch off: static blocks; reduced motion kills the sweep by CSS).
@@ -122,7 +122,7 @@ export function QueryFallback({ queries, testid = 'state-loading', variant = 'li
   const { skeleton: enabled } = useLoadingPolish();
   const failed = queries.find((q) => q.isError);
   if (failed) return <QueryError error={failed.error} onRetry={() => { for (const q of queries) if (q.isError) void q.refetch(); }} testid={`${testid}-error`} />;
-  // 0.15.9420 (LP): with the loading polish on, a short skeleton in the shape of the content (list, table, text) stands in for the plain "Loading..." line.
+  // 0.15.1940 (LP): with the loading polish on, a short skeleton in the shape of the content (list, table, text) stands in for the plain "Loading..." line.
   if (enabled) return <LoadingSkeleton rows={rows} variant={variant} testid={testid} />;
   return <p role="status" aria-busy="true" className="text-mute" data-testid={testid}>{t('common.loading')}</p>;
 }
