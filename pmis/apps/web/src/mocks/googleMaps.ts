@@ -4,7 +4,7 @@ import { GOOGLE_OFF } from '@/api/mapsGoogle';
 /** MSW state of the Google Maps provider (MAPS-GOOGLE-PROVIDER): off by default, a test switches it on. */
 export const googleMock: { status: GoogleStatus; usage: GoogleUsage; calls: string[] } = {
   status: { ...GOOGLE_OFF },
-  usage: { month: '2026-12', key_configured: false, tier: 'free', since: 'server_start', usage: {
+  usage: { month: '2026-12', key_configured: false, tier: 'free', since: 'month_start', usage: {
     geocoding: { used: 0, cap: 10000, alert: false, reached: false }, places: { used: 0, cap: 10000, alert: false, reached: false },
     routes: { used: 0, cap: 10000, alert: false, reached: false }, tiles: { used: 0, cap: 100000, alert: false, reached: false } } },
   calls: [],

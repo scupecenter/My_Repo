@@ -12,7 +12,7 @@ export interface GoogleSuggestion { place_id: string; label: string }
 export interface GooglePlaceDetail extends LatLon { label: string; name: string; address: string; place_id: string }
 export type GoogleRoute = { found: false } | { found: true; distance_m: number; duration_s: number | null; polyline: string };
 export interface GoogleUsage {
-  month: string; key_configured: boolean; tier: 'free' | 'paid'; since: 'server_start';
+  month: string; key_configured: boolean; tier: 'free' | 'paid'; since: 'month_start';
   usage: Record<'geocoding' | 'places' | 'routes' | 'tiles', { used: number; cap: number; alert: boolean; reached: boolean }>;
 }
 
