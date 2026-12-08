@@ -10,7 +10,7 @@
 -- No new table, no new row-level security, no new right on a table. Mirror: apps/api/prisma/migrations/1471_document_ocr_options/migration.sql (kept identical).
 
 -- 1. the settings door: switch and options in one answer
-CREATE OR REPLACE FUNCTION public.document_ocr_config() RETURNS jsonb
+CREATE OR REPLACE FUNCTION public.document_ocr_config_worker() RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT jsonb_build_object(
     'enabled', coalesce((e.value ->> 'enabled')::boolean, false),
@@ -23,6 +23,14 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
   LEFT JOIN public.settings e ON e.key = 'documents.ocr_enabled'
   LEFT JOIN public.settings o ON o.key = 'documents.ocr_options'
 $$;
+-- The app-facing door: a signed-in person or a signed job. Internal callers use the worker above (not granted to app roles).
+CREATE OR REPLACE FUNCTION document_ocr_config() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: a signed-in person or a signed job
+  RETURN public.document_ocr_config_worker();
+END $$;
+
 
 -- 2. the guarded writer of the options (0543 shape): System Admin, a reason, If-Match, audited
 CREATE OR REPLACE FUNCTION public.admin_save_document_ocr_options(p_patch jsonb, p_reason text, p_version integer) RETURNS jsonb
@@ -55,8 +63,8 @@ BEGIN
   SELECT value INTO cur FROM public.settings WHERE key = 'documents.ocr_options';
   v := coalesce((cur ->> 'version')::int, 0);
   IF p_version IS NOT NULL AND p_version <> v THEN PERFORM public.wf_err('precondition_failed'); END IF;
-  cur := jsonb_build_object('langs', public.document_ocr_config() -> 'langs', 'max_pages', public.document_ocr_config() -> 'max_pages',
-                            'max_mb', public.document_ocr_config() -> 'max_mb', 'batch', public.document_ocr_config() -> 'batch');
+  cur := jsonb_build_object('langs', public.document_ocr_config_worker() -> 'langs', 'max_pages', public.document_ocr_config_worker() -> 'max_pages',
+                            'max_mb', public.document_ocr_config_worker() -> 'max_mb', 'batch', public.document_ocr_config_worker() -> 'batch');
   nxt := cur || p_patch;
   IF nxt IS NOT DISTINCT FROM cur THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'Nothing changes.')); END IF;
   INSERT INTO public.settings (key, value, description, updated_by, updated_at)
@@ -77,7 +85,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
   JOIN public.stored_object_meta m ON m.storage_key = f.storage_key AND m.scan_status = 'clean'
   JOIN public.document_texts t ON t.file_id = f.id
   WHERE f.is_current AND f.storage_key IS NOT NULL AND t.ocr_at IS NULL
-    AND f.size_bytes <= (public.document_ocr_config() ->> 'max_mb')::bigint * 1024 * 1024
+    AND f.size_bytes <= (public.document_ocr_config_worker() ->> 'max_mb')::bigint * 1024 * 1024
     AND ((t.status IN ('unsupported', 'empty')
           AND (f.mime_type ILIKE 'image/%' OR lower(f.original_name) ~ '\.(png|jpe?g|tiff?|bmp)$')
           AND f.mime_type NOT IN ('image/svg+xml', 'image/gif', 'image/webp'))
@@ -106,20 +114,20 @@ BEGIN
     'ocr_pending', (SELECT count(*) FROM public.document_files f JOIN public.stored_object_meta m ON m.storage_key = f.storage_key AND m.scan_status = 'clean'
                     JOIN public.document_texts t ON t.file_id = f.id
                     WHERE f.is_current AND f.storage_key IS NOT NULL AND t.ocr_at IS NULL
-                      AND f.size_bytes <= (public.document_ocr_config() ->> 'max_mb')::bigint * 1024 * 1024
+                      AND f.size_bytes <= (public.document_ocr_config_worker() ->> 'max_mb')::bigint * 1024 * 1024
                       AND ((t.status IN ('unsupported', 'empty')
                             AND (f.mime_type ILIKE 'image/%' OR lower(f.original_name) ~ '\.(png|jpe?g|tiff?|bmp)$')
                             AND f.mime_type NOT IN ('image/svg+xml', 'image/gif', 'image/webp'))
                            OR (t.status IN ('unsupported', 'empty') AND (f.mime_type = 'application/pdf' OR lower(f.original_name) ~ '\.pdf$')))),
-    'ocr_options', jsonb_build_object('langs', public.document_ocr_config() -> 'langs', 'max_pages', public.document_ocr_config() -> 'max_pages',
-                                       'max_mb', public.document_ocr_config() -> 'max_mb', 'batch', public.document_ocr_config() -> 'batch'),
-    'ocr_options_version', (public.document_ocr_config() ->> 'options_version')::int);
+    'ocr_options', jsonb_build_object('langs', public.document_ocr_config_worker() -> 'langs', 'max_pages', public.document_ocr_config_worker() -> 'max_pages',
+                                       'max_mb', public.document_ocr_config_worker() -> 'max_mb', 'batch', public.document_ocr_config_worker() -> 'batch'),
+    'ocr_options_version', (public.document_ocr_config_worker() ->> 'options_version')::int);
 END $$;
 
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['document_ocr_config()', 'admin_save_document_ocr_options(jsonb,text,integer)'] LOOP
+  FOREACH f IN ARRAY ARRAY['document_ocr_config()', 'document_ocr_config_worker()', 'admin_save_document_ocr_options(jsonb,text,integer)'] LOOP
     EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
