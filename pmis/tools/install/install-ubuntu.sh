@@ -1010,6 +1010,21 @@ server {
     proxy_read_timeout 300s;
     client_max_body_size 25m;
   }
+  # L-2: the calendar feed carries its secret in the request path itself (/api/v1/me/calendar-feed/<secret>.ics).
+  # The default access log format records the full request line, so every feed poll would write the secret to
+  # /var/log/nginx/access.log. This location logs nothing; it keeps the same proxying and limits as /api/.
+  location /api/v1/me/calendar-feed/ {
+    access_log off;
+    limit_req zone=gsdn_api burst=60 nodelay;
+    limit_conn gsdn_conn 50;
+    proxy_pass http://127.0.0.1:$API_PORT;
+    proxy_http_version 1.1;
+    proxy_set_header Host \$host;
+    proxy_set_header X-Forwarded-For \$remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_read_timeout 300s;
+    client_max_body_size 25m;
+  }
   location /api/ {
     limit_req zone=gsdn_api burst=60 nodelay;
     limit_conn gsdn_conn 50;
