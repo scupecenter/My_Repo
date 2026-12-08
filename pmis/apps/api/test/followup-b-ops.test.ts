@@ -129,6 +129,17 @@ describe('Q253: mail bodies are kept 30 days', () => {
     await db.query(`UPDATE settings SET value = '30'::jsonb, updated_by = NULL WHERE key = 'mail.retention_days'`);
   });
 
+  it('9459: the mail, log-purge and job-run doors refuse a session without their signed job context', async () => {
+    await db.query(`SELECT set_config('app.job_name', '', false)`);
+    for (const q of ['SELECT mail_purge()', 'SELECT log_purge_system_log()', 'SELECT log_purge_security_log()', 'SELECT * FROM mail_claim(1, 60)', `SELECT job_run_start('x', 'h')`]) {
+      await expect(db.query(q)).rejects.toMatchObject({ code: '42501' });
+    }
+    await db.query(`SELECT set_config('app.job_name', 'job_runs', false)`);
+    const id = (await db.query(`SELECT job_run_start('door_test', 'h') AS id`)).rows[0].id;
+    await db.query(`SELECT job_run_finish($1::uuid, 'ok', 0, NULL, NULL)`, [id]);
+    await db.query(`SELECT set_config('app.job_name', '', false)`);
+  });
+
   it('the purge keeps 30 days when the setting is missing, and the setting when present', async () => {
     const mail = async (age: number): Promise<string> =>
       (await db.query(
@@ -140,12 +151,14 @@ describe('Q253: mail bodies are kept 30 days', () => {
     try {
       const old31 = await mail(31);
       const new29 = await mail(29);
+      await db.query(`SELECT set_config('app.job_name', 'log_purge', false)`);
       await db.query('SELECT mail_purge()');
       expect(await exists(old31)).toBe(false);
       expect(await exists(new29)).toBe(true);
       await db.query(`INSERT INTO settings (key, value, description, updated_at) VALUES ('mail.retention_days', '60'::jsonb, 'test', now())`);
       const old40 = await mail(40);
       const old70 = await mail(70);
+      await db.query(`SELECT set_config('app.job_name', 'log_purge', false)`);
       await db.query('SELECT mail_purge()');
       expect(await exists(old40)).toBe(true);
       expect(await exists(old70)).toBe(false);
