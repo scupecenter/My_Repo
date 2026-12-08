@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import ExcelJS from 'exceljs';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
@@ -156,7 +156,7 @@ export class StructureProposalsService {
   async differences(id: string): Promise<{ buffer: Buffer; fileName: string }> {
     const p = (await this.get(id)) as unknown as { register_key: string; items: Parameters<typeof writeDifferences>[1] };
     const wb = new ExcelJS.Workbook();
-    wb.creator = 'GSDN Workspace';
+    wb.creator = 'Sham PMIS';
     writeDifferences(wb, p.items);
     return { buffer: Buffer.from((await wb.xlsx.writeBuffer()) as ArrayBuffer), fileName: `structure-differences-${p.register_key}.xlsx` };
   }
