@@ -89,3 +89,11 @@ describe("handover runner (G-14)", () => {
     expect(all[0]!.status).toBe("voided");
   });
 });
+
+describe("handover doors (G-14)", () => {
+  it("handover_autogen_one / _attach refuse a call outside the signed handover_autogen job, candidates refuses no actor and no job", async () => {
+    await expect(db.query(`SELECT public.handover_autogen_one(gen_random_uuid(), gen_random_uuid(), gen_random_uuid())`)).rejects.toThrow(/job context is required/);
+    await expect(db.query(`SELECT public.handover_autogen_attach(gen_random_uuid(), '<html></html>')`)).rejects.toThrow(/job context is required/);
+    await expect(db.query(`SELECT public.handover_autogen_candidates()`)).rejects.toThrow(/no signed-in actor/);
+  });
+});
