@@ -840,27 +840,6 @@ export const useSetImportsMerge = () => {
     mutationFn: ({ version, ...body }) => api.put('/settings/imports/merge', { version, body }), onSettled: () => refresh(qc, 'imports-merge'),
   });
 };
-export const useSiteMergeLog = (enabled: boolean) => useQuery({ queryKey: ['site-merge-log'], retry: false, enabled, queryFn: () => api.get<SiteMergeLog>('/settings/site-merge/log') });
-/** 0.15.849 (B-025): the days before a tentative holiday that the daily job reminds the System Admins. */
-export const useCalendarReminderDays = () => useQuery({ queryKey: ['calendar-reminder-days'], queryFn: () => api.get<{ reminder_days: number }>('/settings/calendar/reminder-days') });
-export const useSetReminderDays = () => {
-  const qc = useQueryClient();
-  return useMutation<{ reminder_days: number }, ApiError, { reminder_days: number; reason: string }>({
-    mutationFn: (body) => api.put('/settings/calendar/reminder-days', { body }),
-    onSettled: () => refresh(qc, 'calendar-reminder-days'),
-  });
-}; 
-
-/** 0.15.3994 (DI-5): who may merge duplicate sites (imports.merge), and the log of the merges. */
-export type ImportsMerge = import('./schema').components['schemas']['ImportsMerge'];
-export type SiteMergeLog = import('./schema').components['schemas']['SiteMergeLog'];
-export const useImportsMerge = () => useQuery({ queryKey: ['imports-merge'], queryFn: () => api.get<ImportsMerge>('/settings/imports/merge') });
-export const useSetImportsMerge = () => {
-  const qc = useQueryClient();
-  return useMutation<ImportsMerge, ApiError, { version: number; templates_owner: boolean; reason: string }>({
-    mutationFn: ({ version, ...body }) => api.put('/settings/imports/merge', { version, body }), onSettled: () => refresh(qc, 'imports-merge'),
-  });
-};
 /** 0.15.3996 (DI-7): the rules of the file inbox (imports.inbox). */
 export type ImportsInbox = import('./schema').components['schemas']['ImportsInbox'];
 export type ImportsInboxRule = import('./schema').components['schemas']['ImportsInboxRule'];
@@ -872,11 +851,24 @@ export const useSetImportsInbox = () => {
   });
 };
 export const useSiteMergeLog = (enabled: boolean) => useQuery({ queryKey: ['site-merge-log'], retry: false, enabled, queryFn: () => api.get<SiteMergeLog>('/settings/site-merge/log') });
+/** 0.15.849 (B-025): the days before a tentative holiday that the daily job reminds the System Admins. */
+export const useCalendarReminderDays = () => useQuery({ queryKey: ['calendar-reminder-days'], queryFn: () => api.get<{ reminder_days: number }>('/settings/calendar/reminder-days') });
+export const useSetReminderDays = () => {
+  const qc = useQueryClient();
+  return useMutation<{ reminder_days: number }, ApiError, { reminder_days: number; reason: string }>({
+    mutationFn: (body) => api.put('/settings/calendar/reminder-days', { body }),
+    onSettled: () => refresh(qc, 'calendar-reminder-days'),
+  });
+}; 
+
 /** 0.15.3822 (migration 3822): the warehouse lots option (setting warehouse.lots), off by default. Read by everyone, changed by a System Admin only. */
 export const useWarehouseLots = () => useQuery({ queryKey: ['warehouse-lots'], queryFn: () => api.get<WarehouseLots>('/settings/warehouse-lots') });
 export const useSetWarehouseLots = () => {
+  const qc = useQueryClient();
   return useMutation<WarehouseLots, ApiError, { version: number; enabled: boolean; reason: string }>({
     mutationFn: ({ version, ...body }) => api.put('/settings/warehouse-lots', { version, body }), onSettled: () => refresh(qc, 'warehouse-lots', 'wh-lots', 'wh-stock'),
+  });
+};
 
 /** 0.15.3150 (ENG-28): the switch of the shared calendar engine. The ETag of the read is the If-Match of the write. */
 export const useCalendarEngine = () => useQuery({ queryKey: ['calendar-engine'], queryFn: () => api.get<CalendarEngine>('/settings/calendar/engine') });

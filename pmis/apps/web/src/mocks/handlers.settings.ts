@@ -484,12 +484,10 @@ const importsView = () => {
   return { async_rows: c.async_rows, default_async_rows: 50, min: 10, max: 500, updated_at: c.updated_at, updated_by: c.updated_by ? ref(c.updated_by) : null, version: c.version, can_edit: isAdmin() };
 };
 /** D49 part 3 (0.15.322): imports.upload_policy. */
-const MERGE = { templates_owner: true, version: 1, updated_at: null as string | null };
-const mergeView = () => ({ templates_owner: MERGE.templates_owner, default: true, updated_at: MERGE.updated_at, updated_by: null, version: MERGE.version, can_edit: isAdmin(), can_merge: isAdmin() });
-const INBOX = { enabled: true, min_score: 2, rules: [{ kind: 'site', words: ['site', 'موقع'] }, { kind: 'contractor', words: ['contractor', 'مقاول'] }] as { kind: string; words: string[] }[], version: 1, updated_at: null as string | null };
-const inboxView = () => ({ enabled: INBOX.enabled, min_score: INBOX.min_score, rules: INBOX.rules, defaults: {}, updated_at: INBOX.updated_at, updated_by: null, version: INBOX.version, can_edit: isAdmin() });
 const MERGE = { templates_owner: false, version: 1, updated_at: null as string | null };
 const mergeView = () => ({ templates_owner: MERGE.templates_owner, default: false, updated_at: MERGE.updated_at, updated_by: null, version: MERGE.version, can_edit: isAdmin(), can_merge: isAdmin() });
+const INBOX = { enabled: true, min_score: 2, rules: [{ kind: 'site', words: ['site', 'موقع'] }, { kind: 'contractor', words: ['contractor', 'مقاول'] }] as { kind: string; words: string[] }[], version: 1, updated_at: null as string | null };
+const inboxView = () => ({ enabled: INBOX.enabled, min_score: INBOX.min_score, rules: INBOX.rules, defaults: {}, updated_at: INBOX.updated_at, updated_by: null, version: INBOX.version, can_edit: isAdmin() });
 const MATCH = { auto: 90, review: 60, gap: 10, version: 1, updated_at: null as string | null };
 const matchView = () => ({ auto: MATCH.auto, review: MATCH.review, gap: MATCH.gap, defaults: { auto: 90, review: 60, gap: 10 }, updated_at: MATCH.updated_at, updated_by: null, version: MATCH.version, can_edit: isAdmin() });
 const policyView = () => {
@@ -1454,21 +1452,6 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     Object.assign(INBOX, { enabled: !!b.enabled, min_score: b.min_score ?? 2, rules: b.rules!, version: INBOX.version + 1, updated_at: new Date().toISOString() });
     return HttpResponse.json(inboxView(), tag(INBOX.version));
-  }),
-  http.get(`${B}/import-header-aliases`, ({ request }) => {
-    const g = guard(); if (g) return g;
-    const reg = new URL(request.url).searchParams.get('register');
-    return HttpResponse.json({ items: headerAliases.filter((x) => !reg || x.register === reg), can_edit: isAdmin() });
-  }),
-  http.put(`${B}/import-header-aliases`, async ({ request }) => {
-    const g = needAdmin(); if (g) return g;
-    const b = await body<{ register?: string; template_header?: string; alias?: string; is_active?: boolean; reason?: string }>(request);
-    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
-    if (!(b.alias ?? '').trim() || !(b.register ?? '').trim() || !(b.template_header ?? '').trim()) return fields({ path: '/alias', code: 'required' });
-    const row = { register: b.register!.trim(), template_header: b.template_header!.trim(), alias: b.alias!.trim().toLowerCase(), label: b.alias!.trim(), is_active: b.is_active ?? true };
-    const i = headerAliases.findIndex((x) => x.register === row.register && x.alias === row.alias);
-    if (i >= 0) headerAliases[i] = row; else headerAliases.push(row);
-    return HttpResponse.json(row);
   }),
   http.get(`${B}/settings/site-merge/log`, () => {
     const g = needAdmin(); if (g) return g;

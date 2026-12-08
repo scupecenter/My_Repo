@@ -60,18 +60,18 @@ export class ImportsSettingsController {
     return this.svc.testMatch(body);
   }
 
-  /** DI-5 (migration 3994): who may merge duplicate sites. */
+  /** DI-5 (migration 0935): who may merge duplicate sites. */
   @Get('imports/merge')
   async getMerge(@Res({ passthrough: true }) res: Response) {
     const r = await this.svc.getMerge();
-    res.setHeader('ETag', etagHeader((r as Record<string, unknown>).version as number));
+    res.setHeader('ETag', etagHeader(r.version as number));
     return r;
   }
 
   @Put('imports/merge')
-  async putMerge(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
-    const r = await this.svc.putMerge(ifMatch, body);
-    res.setHeader('ETag', etagHeader((r as Record<string, unknown>).version as number));
+  async putMerge(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.putMerge(auth, ifMatch, body);
+    res.setHeader('ETag', etagHeader(r.version as number));
     return r;
   }
 
@@ -82,16 +82,4 @@ export class ImportsSettingsController {
     res.setHeader('ETag', etagHeader((r as Record<string, unknown>).version as number));
     return r;
   }
-
-  @Put('imports/inbox')
-  async putInbox(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
-    const r = await this.svc.putInbox(ifMatch, body);
-    res.setHeader('ETag', etagHeader((r as Record<string, unknown>).version as number));
-    return r;
-  }
-  /** DI-5 (migration 0935): who may merge duplicate sites. */
-    res.setHeader('ETag', etagHeader(r.version as number));
-  async putMerge(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
-    const r = await this.svc.putMerge(auth, ifMatch, body);
-    res.setHeader('ETag', etagHeader(r.version as number));
 }

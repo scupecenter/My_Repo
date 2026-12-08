@@ -120,7 +120,6 @@ info:
     - 0.15.1630 (2026-11-29): data intake DI-4, learned mappings (migration 5061, mirror `db/sql/5061_learned_mappings.sql`; builds on 1629). Additive. A name accepted in the review queue is kept as an entity alias with `source` `learned`, so the next file that writes it is known at once; `ImportAlias` gains the optional `source` (`manual` or `learned`). No permission change.
     - 0.15.3998 (2026-11-29): data intake DI-8, the data quality board covers every register (migration 3998, mirror `db/sql/3998_quality_board.sql`). Additive, no table, no permission key. Two checks join the closed list of `data_quality.report` (switched on in Settings > Data > Quality): `register_required_empty` (a submitted or approved record of any register whose required field has no value, with the field codes, never the values) and `intake_waiting` (names waiting in the review queue, counts per kind only). `GET /reports/data-quality?check=` accepts both.
     - 0.15.3996 (2026-11-29): data intake DI-7, the file inbox (migration 3996, mirror `db/sql/3996_file_inbox.sql`; builds on 1629 and the DI-6 reader). Additive, no new permission key. `POST /import-intake/inbox` takes one spreadsheet, reads each table, classifies it by the rules of the setting `imports.inbox` (header words per kind, a minimum score) and puts its names in the review queue (`dry=1` shows the plan only). Nothing is linked or accepted by itself; the reviewers are the same as for the queue. `GET` and `PUT /settings/imports/inbox` read and change the rules (System Admin, reason, If-Match, audited).
-    - 0.15.3994 (2026-11-29): data intake DI-5, who may merge duplicate sites (migration 3994, mirror `db/sql/3994_merge_gate.sql`; builds on 0823 and 0931). Additive, no new permission key. The merge of 0823 stays as it is; its gate now also admits a holder of `templates` edit while the setting `imports.merge.templates_owner` is on (default on); the System Admin path is unchanged and cannot be switched off. `GET` and `PUT /settings/imports/merge` (read by every signed-in user, changed by System Admin, reason, If-Match, audited) and `GET /settings/site-merge/log` (who merged which duplicate into which site, and when). No automatic merge. Contractors and people have no merge step.
     - 0.15.1629 (2026-11-29): data intake DI-3, the staging table and the review queue (migration 1629, mirror `db/sql/1629_intake_staging.sql`; builds on 0930 and 0931). Additive. `GET /import-intake`, `POST /import-intake/stage` and `POST /import-intake/decide`, all for `templates` edit for all regions (403 `action_forbidden` otherwise; no permission added). Staging scores names with the match engine and links nothing. A match is pre-selected, there is no automatic acceptance; accepting writes only an entity alias (0930) and the decision on the row, and a name that already means another record becomes `conflict`.
     - 0.15.3993 (2026-11-29): data intake DI-5, dedupe suggestions (migration 3993, mirror `db/sql/3993_dedupe_suggestions.sql`; builds on 0931). Additive. `GET /import-intake/duplicates` lists pairs of sites, contractors or people that look like one record (same name, same Site ID without separators, or similar from the `imports.match` review score). Read only: nothing is merged and no merge permission exists yet. `templates` edit for all regions.
     - 0.15.931 (2026-11-29): data intake DI-2, the match engine with a confidence score (migration 0931, mirror `db/sql/931_data_match.sql`; builds on 0930). Additive. `GET` and `PUT /settings/imports/match` (`getImportsMatch`, `setImportsMatch`): the setting `imports.match`, three whole numbers `auto` (default 90), `review` (60) and `gap` (10); every signed-in user reads, a System Admin or an all-regions delegate of `settings` edit changes (reason, If-Match, audited `imports_match_update`). `POST /settings/imports/match/test` (`testImportsMatch`, same right as the import aliases): up to 50 written names of one kind (site, contractor, user) against the engine; each answer lists candidates with a score 0 to 100 and a reason (`code` 100, `alias` 98, `name` 95, `similar` up to 90) and a decision `match`, `review` or `none`. The decision is a label only; nothing is linked or changed. The engine itself (`data_match`) is not callable by the application role.
@@ -8404,7 +8403,7 @@ paths:
       tags: [settings]
       operationId: getImportsMerge
       summary: Who may merge duplicate sites (imports.merge)
-      description: '0.15.3994. Every signed-in user may read it. `templates_owner` (default true): a holder of `templates` edit may merge besides the System Admin. `can_merge` tells whether the caller may merge now.'
+      description: '0.15.935. Every signed-in user may read it. `templates_owner` (default false): a holder of `templates` edit for all regions may merge besides the System Admin. `can_merge` tells whether the caller may merge now.'
       responses:
         '200':
           description: The setting.
@@ -8418,7 +8417,7 @@ paths:
       tags: [settings]
       operationId: setImportsMerge
       summary: Change who may merge duplicate sites (reason, If-Match, audited)
-      description: '0.15.3994. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise).'
+      description: '0.15.935. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise).'
       x-db-path: admin_set_imports_merge
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}
@@ -8488,7 +8487,7 @@ paths:
       tags: [settings]
       operationId: getSiteMergeLog
       summary: The log of site merges
-      description: '0.15.3994. For the people who may merge (403 `action_forbidden` otherwise). The reason and the counts of each merge are in its audit row (`site_merge`).'
+      description: '0.15.935. For the people who may merge (403 `action_forbidden` otherwise). The reason and the counts of each merge are in its audit row (`site_merge`).'
       x-db-path: site_merge_log
       responses:
         '200':
@@ -8498,9 +8497,6 @@ paths:
               schema: {$ref: '#/components/schemas/SiteMergeLog'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-      description: '0.15.935. Every signed-in user may read it. `templates_owner` (default false): a holder of `templates` edit for all regions may merge besides the System Admin. `can_merge` tells whether the caller may merge now.'
-      description: '0.15.935. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise).'
-      description: '0.15.935. For the people who may merge (403 `action_forbidden` otherwise). The reason and the counts of each merge are in its audit row (`site_merge`).'
   /settings/link-fills:
     get:
       tags: [settings]
@@ -37316,7 +37312,7 @@ components:
         type: { type: string }
     ImportsMerge:
       type: object
-      description: '0.15.3994. The setting `imports.merge`.'
+      description: '0.15.935. The setting `imports.merge`.'
       required: [templates_owner, default, version, can_edit, can_merge]
       properties:
         templates_owner: { type: boolean }
@@ -37351,7 +37347,6 @@ components:
               keep_name: { type: string }
               merged_at: { type: [string, 'null'], format: date-time }
               merged_by: { type: [string, 'null'] }
-      description: '0.15.935. The setting `imports.merge`.'
     ImportsMatch:
       type: object
       description: '0.15.931. The setting `imports.match`: score thresholds of the data intake match engine.'

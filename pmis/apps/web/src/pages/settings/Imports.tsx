@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useTranslation } from 'react-i18next';
 import { useImportsMatch, useImportsInbox, useSetImportsInbox, useImportsMerge, useSetImportsMerge, useSiteMergeLog, useImportsSettings, useImportsUploadPolicy, useSetImportsMatch, useSetImportsSettings, useTestImportsMatch, useSetImportsUploadPolicy, useSetTemplateNoticeSettings, useTemplateNoticeSettings, type ImportsUploadPolicy } from '@/api/settings';
-import { useImportsMatch, useImportsMerge, useSetImportsMerge, useSiteMergeLog, useImportsSettings, useImportsUploadPolicy, useSetImportsMatch, useSetImportsSettings, useTestImportsMatch, useSetImportsUploadPolicy, useSetTemplateNoticeSettings, useTemplateNoticeSettings, type ImportsUploadPolicy } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
@@ -234,7 +233,7 @@ export function TemplateNoticeCard() {
 }
 
 /**
- * Settings, Imports / Who may merge duplicate sites (DI-5, migration 3994, contract 0.15.3994): the System Admin always may; a holder of templates edit may while this is on.
+ * Settings, Imports / Who may merge duplicate sites (DI-5, migration 0935, contract 0.15.935): the System Admin always may; a holder of templates edit may while this is on.
  * No new permission: the setting only reads the existing rights. Changed by a System Admin (reason, If-Match, audited). Below it, the log of the merges.
  */
 function MergeSettings() {
@@ -326,4 +325,3 @@ function InboxSettings() {
     </section>
   );
 }
- * Settings, Imports / Who may merge duplicate sites (DI-5, migration 0935, contract 0.15.935): the System Admin always may; a holder of templates edit may while this is on.

@@ -300,7 +300,6 @@ describe('hybrid mode list', () => {
       'POST /template-mapping', 'GET /import-aliases', 'PUT /import-aliases', 'GET /import-header-aliases',
       'PUT /import-header-aliases', 'GET /import-intake', 'GET /import-intake/duplicates',
       'POST /import-intake/stage', 'POST /import-intake/inbox', 'POST /import-intake/decide',
-      'GET /import-header-aliases', 'PUT /import-header-aliases',
       // contract 0.4.10 and 0.7.1: phase 4b (inbox, follow, register comments, time in state, workload, blocked-by, status updates)
       'GET /notifications', 'POST /notifications/read-all', 'POST /notifications/:id/read',
       'POST /notifications/:id/unread', 'POST /notifications/:id/snooze', 'GET /me/follows', 'PUT /sites/:id/follow',
