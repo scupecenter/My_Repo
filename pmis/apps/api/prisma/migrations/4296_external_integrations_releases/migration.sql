@@ -235,13 +235,23 @@ BEGIN
     'has_secret', cur.secret_enc IS NOT NULL, 'version', cur.version, 'updated_at', cur.updated_at);
 END $$;
 
--- Server-only door: the API reads the encrypted secret to verify SCIM bearer tokens and webhook signatures.
+-- Server-only door: the API reads the encrypted secret to verify SCIM bearer tokens and webhook signatures, and to call the provider.
+-- In-database proof: either a signed-in person with the integration write right, or the signed job context named ext_verify (no person; the API sets it for the
+-- public SCIM and webhook checks). Any other session, including a signed-in person without the right, is refused.
 CREATE OR REPLACE FUNCTION public.ext_setting_for(p_kind text) RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT jsonb_build_object('kind', p_kind, 'enabled', public.ext_enabled(p_kind),
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN
+    IF public.app_ctx_get('job_name') IS DISTINCT FROM 'ext_verify' THEN
+      RAISE EXCEPTION 'permission denied: the integration secret is read only by a signed job' USING ERRCODE = 'insufficient_privilege';
+    END IF;
+  ELSE
+    PERFORM public.ext_require_write();
+  END IF;
+  RETURN (SELECT jsonb_build_object('kind', p_kind, 'enabled', public.ext_enabled(p_kind),
     'config', COALESCE(s.config, '{}'::jsonb), 'secret_enc', s.secret_enc)
-  FROM (SELECT 1) one LEFT JOIN public.ext_integration_settings s ON s.kind = p_kind
-$$;
+  FROM (SELECT 1) one LEFT JOIN public.ext_integration_settings s ON s.kind = p_kind);
+END $$;
 
 -- SCIM (FT-27): the API verifies the bearer token against the stored secret before calling these doors.
 CREATE OR REPLACE FUNCTION public.scim_identity_json(p public.scim_identities) RETURNS jsonb
