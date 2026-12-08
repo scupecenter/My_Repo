@@ -1,5 +1,5 @@
--- 0898_report_delivery_guard: who may read a saved snapshot, how much a sender may store, and a real deletion (audit P-M19, P-L9).
--- Mirror: apps/api/prisma/migrations/0898_report_delivery_guard/migration.sql (kept identical). Needs 0895 and 0897.
+-- 8407_report_delivery_guard: who may read a saved snapshot, how much a sender may store, and a real deletion (audit P-M19, P-L9).
+-- Mirror: apps/api/prisma/migrations/8407_report_delivery_guard/migration.sql (kept identical). Needs 8401 and 8403.
 --
 --   1. report_delivery_snapshot: the SENDER only. A System Admin still sees the log (report_delivery_list) but no longer the saved figures of another person's delivery.
 --   2. report_delivery_guard(snapshot): called inside the send door before the row is written. A snapshot is up to 8 MB; one sender may send 10 deliveries a minute (rate_limited with
