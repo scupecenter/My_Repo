@@ -74,7 +74,7 @@ async function masterFile(masterRows: Record<string, Cell>[], sheets: Sheet[] = 
 const uploadMaster = (api: Api, buf: Buffer): request.Test => {
   const r = api.raw('post', '/master-import/runs');
   if (api.csrf) r.set('X-CSRF-Token', api.csrf);
-  return r.attach('file', buf, { filename: 'GSDN_Site_Master.xlsx', contentType: 'application/octet-stream' });
+  return r.attach('file', buf, { filename: 'PMIS_Site_Master.xlsx', contentType: 'application/octet-stream' });
 };
 async function applyFile(admin: Actor, buf: Buffer, historical?: Record<string, unknown>): Promise<Record<string, any>> {
   const run = await uploadMaster(admin.api, buf);
