@@ -19,7 +19,7 @@ export function LinkFills() {
   const [rows, setRows] = useState<LinkFill[] | null>(null);
   const [open, setOpen] = useState(false);
   const [n, setN] = useState({ link: '', source_field: '', target_field: '' });
-  if (!q.data) return <section className="card p-4" data-testid="page-link-fills"><QueryFallback queries={[q]} testid="lf-loading" /></section>;
+  if (!q.data) return <section className="card p-4" data-testid="page-link-fills"><QueryFallback queries={[q]} testid="lf-loading" variant="table" /></section>;
   const ar = i18n.language === 'ar';
   const list = rows ?? q.data.rows;
   const can = q.data.can_edit;

@@ -64,7 +64,7 @@ const TRIAGE_SEED = { keys: true, later: 'tomorrow', group: 'none', bulk_confirm
 const CONTRACTOR_WATCH_SEED = { enabled: true, include_expiring: true, include_missing: true, min_score: 60, min_late_tasks: 3, show_ok: false };
 const TIME_SEED = { enabled: false, allow_timer: false, billable_flag: false, require_note: false, max_hours_per_day: 12, week_start: 'sat', lock_days: 7 };
 const FIRST_SEED = { tab_bar: false, pull_refresh: false, one_hand: false };
-const LOADING_SEED = { enabled: true, level: 'full' };
+const LOADING_SEED = { enabled: true, level: 'full', count_up: true, skeleton: true, charts: true, count_up_ms: 600 };
 const INBOX = { tabs_enabled: true, default_tab: 'priority', priority_kinds: ['mention', 'system'] };
 
 describe('Settings > Screens > Interface (ui.features)', () => {

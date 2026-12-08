@@ -15,7 +15,7 @@ export function AccessReviewSettings() {
   const catalogue = useCatalogue();
   const [mod, setMod] = useState<string | null>(null);
   const q = useAccessReview(mod);
-  if (!catalogue.data) return <QueryFallback queries={[catalogue]} testid="accreview-loading" />;
+  if (!catalogue.data) return <QueryFallback queries={[catalogue]} testid="accreview-loading" variant="table" />;
   const rows = q.data?.users ?? [];
   return (
     <section className="card space-y-4 p-4" data-testid="page-access-review">
@@ -30,7 +30,7 @@ export function AccessReviewSettings() {
           {catalogue.data.modules.map((m) => <option key={m.key} value={m.key}>{m.name_en}{m.key !== m.name_en ? ` (${m.key})` : ''}</option>)}
         </select>
       </div>
-      {mod && !q.data && <QueryFallback queries={[q]} testid="accrev-result-loading" />}
+      {mod && !q.data && <QueryFallback queries={[q]} testid="accrev-result-loading" variant="table" />}
       {q.data && (
         rows.length === 0
           ? <p className="text-sm text-mute" data-testid="accrev-empty">{t('accrev.empty')}</p>

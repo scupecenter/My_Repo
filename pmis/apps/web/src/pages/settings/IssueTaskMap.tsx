@@ -25,7 +25,7 @@ export function IssueTaskMap() {
   const [active, setActive] = useState(true);
   const [why, setWhy] = useState('');
   const d = q.data;
-  if (!d) return <section className="card p-4" data-testid="issue-map"><QueryFallback queries={[q]} testid="issue-map-loading" /></section>;
+  if (!d) return <section className="card p-4" data-testid="issue-map"><QueryFallback queries={[q]} testid="issue-map-loading" variant="table" /></section>;
   const values = (code: string) => (lists.data ?? []).find((c) => c.code === code)?.values.filter((v) => v.is_active) ?? [];
   const label = (code: string, v: string | null | undefined) => {
     if (!v) return '';

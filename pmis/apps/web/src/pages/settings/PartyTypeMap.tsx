@@ -19,7 +19,7 @@ export function PartyTypeMap() {
   const q = usePartyTypeMap(), save = useSavePartyTypeMap();
   const [rows, setRows] = useState<PartyTypeMapRow[] | null>(null);
   const [open, setOpen] = useState(false);
-  if (!q.data) return <section className="card p-4" data-testid="page-party-type-map"><QueryFallback queries={[q]} testid="ptm-loading" /></section>;
+  if (!q.data) return <section className="card p-4" data-testid="page-party-type-map"><QueryFallback queries={[q]} testid="ptm-loading" variant="table" /></section>;
   const list = rows ?? q.data.map;
   const can = q.data.can_edit;
   const errs = fieldErrors(save.error);

@@ -18984,6 +18984,14 @@ export interface components {
              * @enum {string}
              */
             level?: "full" | "subtle";
+            /** @description 0.15.9421: the count-up of totals on the first load (default true). */
+            count_up?: boolean;
+            /** @description 0.15.9421: skeleton blocks while data arrives (default true; off: the plain loading line). */
+            skeleton?: boolean;
+            /** @description 0.15.9421: the chart entrance and slide animation (default true). */
+            charts?: boolean;
+            /** @description 0.15.9421: the length of the count-up in ms at level full (default 600; level subtle uses half). */
+            count_up_ms?: number;
         };
         /** @description One block of the shared rich-doc editor (headings, paragraph, quote, list, checklist). */
         WikiBlock: {
@@ -25549,6 +25557,7 @@ export interface components {
             records: components["schemas"]["UiRecords"];
             charts: components["schemas"]["UiCharts"];
             my_day: components["schemas"]["UiMyDay"];
+            loading: components["schemas"]["UiLoading"];
             triage: components["schemas"]["UiTriage"];
             contractor_watch: components["schemas"]["UiContractorWatch"];
             cpm: components["schemas"]["UiCpm"];
@@ -25579,6 +25588,7 @@ export interface components {
             records?: components["schemas"]["UiRecords"];
             charts?: components["schemas"]["UiCharts"];
             my_day?: components["schemas"]["UiMyDay"];
+            loading?: components["schemas"]["UiLoading"];
             triage?: components["schemas"]["UiTriage"];
             contractor_watch?: components["schemas"]["UiContractorWatch"];
             cpm?: components["schemas"]["UiCpm"];

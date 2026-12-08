@@ -25,7 +25,7 @@ export function DataQualityScreen() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [open, setOpen] = useState(false);
   const rep = useDataQualityReport(check, region, !!q.data?.enabled);
-  if (!q.data) return <QueryFallback queries={[q]} testid="dq-loading" />;
+  if (!q.data) return <QueryFallback queries={[q]} testid="dq-loading" variant="table" />;
   const cur = q.data;
   const base: Draft = { enabled: cur.enabled, checks: cur.checks, required_site_fields: cur.required_site_fields, max_rows: cur.max_rows };
   const v = draft ?? base;
@@ -71,7 +71,7 @@ export function DataQualityScreen() {
               <option value="">{t('dq.all_regions')}</option>{regs.map((r) => <option key={r.id} value={String(r.id)}>{i18n.language === 'ar' && r.name_ar ? r.name_ar : r.name_en}</option>)}</select></label>
         </div>
         {!cur.enabled ? <p className="text-sm text-mute" data-testid="dq-off">{t('dq.off')}</p>
-          : !rep.data ? <QueryFallback queries={[rep]} testid="dq-report-loading" />
+          : !rep.data ? <QueryFallback queries={[rep]} testid="dq-report-loading" variant="table" />
           : rep.data.checks.length === 0 ? <p className="text-sm text-mute">{t('dq.none_on')}</p>
           : rep.data.checks.map((c) => (
             <div key={c.check} data-testid={`dq-result-${c.check}`}>

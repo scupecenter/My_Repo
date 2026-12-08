@@ -4,7 +4,7 @@ import { CountUp } from './CountUp';
 
 /** UX-14: the count-up runs once on first load; refreshes and revisits swap quietly. */
 
-let polish = { enabled: true, countUpMs: 600, shimmer: true };
+let polish = { enabled: true, countUp: true, skeleton: true, charts: true, subtle: false, countUpMs: 600, shimmer: true };
 vi.mock('@/lib/loadingPolish', () => ({ useLoadingPolish: () => polish }));
 let reduced = false;
 vi.mock('@/lib/motion', () => ({ motionReduced: () => reduced }));
@@ -14,7 +14,7 @@ const fmt = (n: number) => String(Math.round(n));
 let cbs: Map<number, FrameRequestCallback>;
 let now: number;
 beforeEach(() => {
-  polish = { enabled: true, countUpMs: 600, shimmer: true };
+  polish = { enabled: true, countUp: true, skeleton: true, charts: true, subtle: false, countUpMs: 600, shimmer: true };
   reduced = false;
   cbs = new Map();
   now = 1000;
@@ -65,7 +65,7 @@ describe('CountUp (UX-14)', () => {
   });
 
   it('shows the final number at once when the polish is off or motion is reduced', () => {
-    polish = { enabled: false, countUpMs: 600, shimmer: false };
+    polish = { enabled: false, countUp: false, skeleton: false, charts: false, subtle: false, countUpMs: 600, shimmer: false };
     const { rerender } = render(<CountUp value={null} format={fmt} data-testid="n" />);
     rerender(<CountUp value={100} format={fmt} data-testid="n" />);
     expect(cbs.size).toBe(0);
