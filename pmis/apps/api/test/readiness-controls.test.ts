@@ -81,4 +81,15 @@ describe('readiness_controls (5133)', () => {
     expect((await controls(sready)).change_ready.ready).toBe(false);
     await db.query('ROLLBACK');
   });
+
+  it('the readiness_controls door refuses a session with no signed-in actor', async () => {
+    const bare = await superDb();
+    try {
+      for (const call of ['readiness_controls(ARRAY[gen_random_uuid()])']) {
+        await expect(bare.query(`SELECT ${call}`), call).rejects.toThrow(/no signed-in actor/);
+      }
+    } finally {
+      await bare.end();
+    }
+  });
 });

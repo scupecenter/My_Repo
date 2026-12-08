@@ -28,6 +28,7 @@ CREATE OR REPLACE FUNCTION readiness_controls(p_ids uuid[]) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE rec record; res jsonb := '{}'::jsonb; pending int; swap boolean; last_kind text; hold_total int; hold_open int; ch boolean;
 BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF p_ids IS NULL OR coalesce(array_length(p_ids, 1), 0) = 0 THEN RETURN res; END IF;
   FOR rec IN
     SELECT r.id, r.site_id FROM public.register_records r
