@@ -21,7 +21,7 @@ let mailCfg: MailConfig;
 beforeAll(async () => {
   await fake.listen();
   mailCfg = {
-    enabled: true, host: '127.0.0.1', port: fake.port, tls: 'none', user: 'pmis-relay', pass: 'relay-secret-Pass-1', fromAddress: 'pmis@sham.test',
+    enabled: true, host: '127.0.0.1', port: fake.port, tls: 'none', user: 'sham-relay', pass: 'relay-secret-Pass-1', fromAddress: 'pmis@sham.test',
     fromHeader: 'Sham PMIS <pmis@sham.test>', rejectUnauthorized: true, timeoutMs: 5000, heloName: 'pmis.test',
   };
   app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_P9M as string, mail: mailCfg, appBaseUrl: 'https://pmis.sham.test' });
@@ -95,7 +95,7 @@ describe('the SMTP client', () => {
     const r = await smtpSend(mailCfg, { to: 'reader@example.test', subject: 'رسالة اختبار', text: 'سطر أول\n.dot line', kind: 'mail.test' });
     expect(r.messageId).toMatch(/@sham\.test$/);
     const got = fake.received.find((x) => x.to.includes('reader@example.test'))!;
-    expect(got.auth).toBe('PLAIN pmis-relay');
+    expect(got.auth).toBe('PLAIN sham-relay');
     expect(got.from).toBe('pmis@sham.test');
     expect(got.subject).toBe('رسالة اختبار');
     expect(got.text).toBe('سطر أول\r\n.dot line');
