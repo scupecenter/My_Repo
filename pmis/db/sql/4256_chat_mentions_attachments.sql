@@ -67,6 +67,6 @@ BEGIN
     -- msg_notify_mentions (notification text chosen by the caller, no caller check) and msg_attach_link (links to any message id) are
     -- reached only from msg_start / msg_reply, definer to definer, which check the participant: the app role does not get them.
     GRANT EXECUTE ON FUNCTION msg_mentions(uuid, uuid[]), msg_attach_upload(uuid, text, text, text, text, int, text) TO pmis_app;
-    REVOKE ALL ON FUNCTION msg_notify_mentions(uuid, text, uuid[]), msg_attach_link(uuid, uuid, uuid[]) FROM pmis_app;
+    REVOKE ALL ON FUNCTION msg_notify_mentions(uuid, text, uuid[]), msg_attach_link(uuid, uuid, uuid[]) FROM sham_app, pmis_app;
   END IF;
 END $$;
