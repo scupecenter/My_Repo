@@ -177,7 +177,7 @@ export const warehouseHandlers = [
     const q = new URL(request.url).searchParams.get('q') ?? '';
     return page(W().stock.filter((s) => has(q, s.item_code, s.item_name)));
   }),
-  // Contract 0.15.7261: the stock per lot (oldest expiry first) and the first-expiry-first suggestion. Nothing is listed while the option is off.
+  // Contract 0.15.3822: the stock per lot (oldest expiry first) and the first-expiry-first suggestion. Nothing is listed while the option is off.
   http.get(`${B}/warehouse/stock/lots`, () => {
     const g = guard(); if (g) return g;
     return HttpResponse.json({ enabled: whLotsEnabled(), items: whLotsEnabled() ? mockLots() : [] });
@@ -238,7 +238,7 @@ export const warehouseHandlers = [
     if (!admin()) return problem(403, 'forbidden', 'Not allowed');
     const b = (await request.json()) as { wl_vendor?: string | null; reason?: string };
     if (!b.reason || b.reason.trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'required' }] });
-    if (b.wl_vendor !== null && b.wl_vendor !== 'Cambium' && b.wl_vendor !== 'Intracom') return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/wl_vendor', code: 'not_in_list' }] });
+    if (b.wl_vendor !== null && (typeof b.wl_vendor !== 'string' || !b.wl_vendor.trim())) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/wl_vendor', code: 'not_in_list' }] });
     const id = Number(params.id), cur = VENDORS.get(id);
     VENDORS.set(id, { v: (b.wl_vendor ?? null) as string | null, n: (cur?.n ?? 0) + 1 });
     const gaps = W().gaps.regions_without_wl_vendor.filter((r: number) => r !== id);
@@ -387,7 +387,7 @@ export const warehouseHandlers = [
     const g = guard(); if (g) return g;
     return HttpResponse.json({ days: 90, planned_sites: 0, items: [] });
   }),
-  // Contract 0.15.7261: a receipt (PL or OPEN); a line may carry lots while the lots option is on (422 lots_off otherwise), adding up to at most the line quantity.
+  // Contract 0.15.3822: a receipt (PL or OPEN); a line may carry lots while the lots option is on (422 lots_off otherwise), adding up to at most the line quantity.
   http.post(`${B}/warehouse/movements`, async ({ request }) => {
     const g = guard(); if (g) return g;
     if (!admin()) return problem(403, 'forbidden', 'Not allowed');

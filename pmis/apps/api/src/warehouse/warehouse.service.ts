@@ -24,7 +24,7 @@ const reason = z.string().trim().min(3).max(1000);
 const quantityRule = z
   .object({
     per: z.enum(["te_site", "rf_sector", "mw_half_link"]).optional(),
-    wl_vendor: z.enum(["Cambium", "Intracom"]).optional(),
+    wl_vendor: z.string().trim().min(1).max(60).optional(),
     group: z
       .string()
       .regex(/^[A-Z0-9][A-Z0-9_-]{0,39}$/)
@@ -168,7 +168,7 @@ const line = z
     qty_approved: z.number().positive().nullable().optional(),
     condition: z.enum(["Good", "Faulty", "Damaged"]).nullable().optional(),
     serials: z.array(z.string().trim().min(1).max(80)).max(5000).optional(),
-    /** 7261: optional lots of the line (only while the warehouse lots option is on; the database refuses them otherwise). */
+    /** 3822: optional lots of the line (only while the warehouse lots option is on; the database refuses them otherwise). */
     lots: z
       .array(
         z

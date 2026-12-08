@@ -9,7 +9,7 @@ import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 /**
- * Settings, Registers, Warehouse lots (migration 7261, contract 0.15.7261): lots with an expiry date per lot and first-expiry-first. Off by default. While it is off
+ * Settings, Registers, Warehouse lots (migration 3822, contract 0.15.3822): lots with an expiry date per lot and first-expiry-first. Off by default. While it is off
  * the warehouse screens show nothing about lots and the database refuses the lots of a line. Everyone reads the state; only a System Admin changes it, with a reason and a
  * step-up, and the change is audited. Turning it off keeps the recorded lots; they are hidden until it is on again.
  */
