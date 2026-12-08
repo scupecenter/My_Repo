@@ -1,6 +1,7 @@
 -- 1525_document_text_generated: WH-21 part 1 - the search index of document contents (0254) also covers the generated forms and the form templates:
 -- document_texts gains a source kind (file | generated | template) instead of only files. file_id and slot_id go nullable, generated_id and template_id
 -- are added with exactly-one-source and slot-only-for-files checks, and the primary key moves to a surrogate id so a row can name any one source.
+-- The two put functions for generated forms and templates refuse any caller whose signed context (app_ctx()) is not a background job (via = 'job').
 -- Row level security: each source branch of rls_select defers to the source table's own forced RLS (document_slots for files, the region read of
 -- library_generated_docs, the session read of library_form_templates). Writes stay definer-only; nothing is deleted by hand (a row goes with its source).
 -- Additive on data; it alters document_texts (nullable relaxation, two columns, two checks, surrogate key, policy recreation). No table or permission
@@ -56,6 +57,8 @@ CREATE OR REPLACE FUNCTION document_text_put_generated(p_generated uuid, p_statu
 RETURNS void LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v_norm text;
 BEGIN
+  -- The text index job is the only caller: the signed context (app_ctx(), set by app_begin) must say via = 'job'; a plain setting or a signed-in session cannot.
+  IF public.app_ctx() ->> 'via' IS DISTINCT FROM 'job' THEN RAISE EXCEPTION 'document_text_put_generated: runs only as a background job' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF p_status NOT IN ('done', 'empty', 'unsupported', 'too_large', 'failed') THEN RAISE EXCEPTION 'document_text_put_generated: bad status'; END IF;
   IF NOT EXISTS (SELECT 1 FROM public.library_generated_docs WHERE id = p_generated) THEN RETURN; END IF;
   v_norm := CASE WHEN p_status = 'done' THEN left(public.search_norm(coalesce(p_text, '')), 200000) ELSE '' END;
@@ -68,6 +71,8 @@ CREATE OR REPLACE FUNCTION document_text_put_template(p_template uuid, p_status 
 RETURNS void LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v_norm text;
 BEGIN
+  -- The text index job is the only caller: the signed context (app_ctx(), set by app_begin) must say via = 'job'; a plain setting or a signed-in session cannot.
+  IF public.app_ctx() ->> 'via' IS DISTINCT FROM 'job' THEN RAISE EXCEPTION 'document_text_put_template: runs only as a background job' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF p_status NOT IN ('done', 'empty', 'unsupported', 'too_large', 'failed') THEN RAISE EXCEPTION 'document_text_put_template: bad status'; END IF;
   IF NOT EXISTS (SELECT 1 FROM public.library_form_templates WHERE id = p_template) THEN RETURN; END IF;
   v_norm := CASE WHEN p_status = 'done' THEN left(public.search_norm(coalesce(p_text, '')), 200000) ELSE '' END;

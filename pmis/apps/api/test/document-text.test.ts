@@ -4,7 +4,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { extractHtmlText, extractText } from '../src/documents/text-extract';
 import { zip } from './doc-helpers';
-import { startApp, superDb } from './helpers';
+import { beginAs, startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
 import { Actor, actor, makeSite, makeTask, plainAdmin } from './wf-helpers';
 
@@ -106,8 +106,14 @@ describe('WH-21: generated forms, templates and the verify action', () => {
       `INSERT INTO library_generated_docs (template_id, number, site_id, region_id, task_id, doc_type_id, data, html, generated_by)
        VALUES ($1, $2, $3, $4, $5, $6, '{}', $7, $8) RETURNING id`,
       [tpl.rows[0].id, `FRM-2026-${U}`, site.id, R, taskId, dt.rows[0].id, `<p>The ${WORD} filled form</p>`, admin.user.id]);
+    // The two writers refuse a call outside a background job (signed context via = 'job')
+    await expect(db.query(`SELECT document_text_put_template($1::uuid, 'done', $2::text)`, [tpl.rows[0].id, 'x'])).rejects.toThrow(/background job/);
+    await expect(db.query(`SELECT document_text_put_generated($1::uuid, 'done', $2::text)`, [gen.rows[0].id, 'x'])).rejects.toThrow(/background job/);
+    await db.query('BEGIN');
+    await beginAs(db, null, { via: 'job', jobName: 'document_text_index_library' });
     await db.query(`SELECT document_text_put_template($1::uuid, 'done', $2::text)`, [tpl.rows[0].id, `The ${WORD} template body`]);
     await db.query(`SELECT document_text_put_generated($1::uuid, 'done', $2::text)`, [gen.rows[0].id, `The ${WORD} filled form`]);
+    await db.query('COMMIT');
     const find = async (a: Actor) => {
       const r = await a.api.call('get', `/search?q=${WORD}&types=documents`);
       expect(r.status).toBe(200);

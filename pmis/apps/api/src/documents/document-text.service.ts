@@ -91,12 +91,18 @@ export class DocumentTextService implements OnApplicationBootstrap, OnModuleDest
       let done = 0, failed = 0;
       for (const r of generated) {
         const res = extractHtmlText(r.html);
-        await this.db.client.$executeRaw(Prisma.sql`SELECT document_text_put_generated(${r.generated_id}::uuid, ${res.status}::text, ${res.text}::text)`);
+        await this.db.client.$transaction(async (tx) => {
+          await this.runs.context(tx, 'document_text_index_library');
+          await tx.$executeRaw(Prisma.sql`SELECT document_text_put_generated(${r.generated_id}::uuid, ${res.status}::text, ${res.text}::text)`);
+        });
         if (res.status === 'failed') failed++; else done++;
       }
       for (const r of templates) {
         const res = extractHtmlText(r.html);
-        await this.db.client.$executeRaw(Prisma.sql`SELECT document_text_put_template(${r.template_id}::uuid, ${res.status}::text, ${res.text}::text)`);
+        await this.db.client.$transaction(async (tx) => {
+          await this.runs.context(tx, 'document_text_index_library');
+          await tx.$executeRaw(Prisma.sql`SELECT document_text_put_template(${r.template_id}::uuid, ${res.status}::text, ${res.text}::text)`);
+        });
         if (res.status === 'failed') failed++; else done++;
       }
       await this.runs.finish(id, failed > 0 ? 'failed' : 'ok', done, failed > 0 ? `${failed} generated form(s) or template(s) could not be read for indexing` : null, { indexed: done, failed });
