@@ -1897,7 +1897,8 @@
     "section_data_training": "Training mode",
     "section_data_schedules": "Schedules",
     "section_data_values": "System values",
-    "section_data_file-limits": "Files and exports limits"
+    "section_data_file-limits": "Files and exports limits",
+    "section_registers_meeting-carry": "Carry open actions"
   },
   "scopeMatch": {
     "title": "Team / scope match (Procurement)",
@@ -5976,7 +5977,8 @@
     "apply": "Apply to selected",
     "bulk_done": "Saved {{n}} task rules on the draft.",
     "bulk_failed": "Saved {{n}} of {{total}} before an error:",
-    "no_draft": "Open a draft in Settings > Workflow first. SLA rules are saved on a draft."
+    "no_draft": "Open a draft in Settings > Workflow first. SLA rules are saved on a draft.",
+    "none": "No SLA rules match the filters."
   },
   "sla": {
     "tentative_date": "Tentative date",
@@ -9433,7 +9435,36 @@
     "incident_investigation_hint": "Structured root-cause analysis, CAPA closure and safety indicators.",
     "save_failed": "The change could not be saved."
   },
-  "levelsOv": {
+    "docReview": {
+    "title": "Document review",
+    "review": "Review",
+    "counts": "{{ok}} of {{min}} approvers · {{rejected}} rejected",
+    "state_pending": "Pending",
+    "state_approved": "Approved",
+    "state_rejected": "Rejected",
+    "type_reviewed": "Reviewed",
+    "type_approved": "Approved",
+    "type_rejected": "Rejected",
+    "type_commented": "Comment",
+    "note": "Note",
+    "round": "Round",
+    "round_n": "Round {{n}}",
+    "save": "Save stamp",
+    "empty": "No stamps yet.",
+    "compare_title": "Compare versions",
+    "compare_with": "Compare with…",
+    "compare_run": "Compare",
+    "no_other_versions": "No other version to compare with.",
+    "meta_line": "v{{vFrom}} → v{{vTo}} · {{nFrom}} → {{nTo}} · {{sFrom}} → {{sTo}} bytes",
+    "same_slot": "same slot",
+    "other_slot": "different slot",
+    "sha_changed": "content changed",
+    "no_text": "No extracted text for one of the files; only metadata is compared.",
+    "words_line": "{{added}} words added, {{removed}} removed",
+    "error_self_approve": "You cannot approve your own upload.",
+    "failed": "The action failed. Try again."
+  },
+"levelsOv": {
     "title": "Approval levels",
     "note": "Every task and register record is approved on {{n}} fixed levels. This is one read-only view of how each kind is set up. The rules are edited in the Responsibility Matrix.",
     "kind": "Kind",
@@ -11840,6 +11871,26 @@
     "domains": "Internal domains (comma separated)",
     "domains_note": "An address whose domain is not listed is external. With no domain listed every address counts as internal.",
     "confirm_note": "The change is audited and applies to the next mail."
+  },
+  "meetingCarry": {
+    "title": "Carry open actions (meetings)",
+    "note": "When on, a meeting in entry shows a Carry open actions button. It copies the open actions of the previous meeting of the same title and region into this meeting, once per action. Off by default.",
+    "enabled": "Show the Carry open actions button",
+    "enabled_note": "The copy goes through the normal edit of the meeting, so the usual edit rights, region, lock and field rules apply.",
+    "never": "Never changed.",
+    "updated": "Last changed by {{name}}, {{when}}.",
+    "readonly": "Only an administrator can change this.",
+    "confirm": "Save the new setting.",
+    "load_error": "The setting could not be read.",
+    "btn": "Carry open actions",
+    "btn_busy": "Carrying...",
+    "info": "{{open}} open from {{title}} ({{date}}), {{carried}} already carried.",
+    "none": "No earlier meeting with open actions to carry.",
+    "done": "{{carried}} actions carried.",
+    "unavailable": "Carrying open actions is not available yet.",
+    "carried_to": "Carried to: {{title}} ({{date}})",
+    "recurrence": "Recurrence of",
+    "recurrence_title": "The previous occurrence of this record"
   },
   "knowledge": {
     "title": "Knowledge base",
