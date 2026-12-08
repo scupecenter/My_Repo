@@ -336,7 +336,7 @@ describe('0136: Site RFI the site moved past is approved automatically, on any s
       VALUES ('task', $1, (SELECT id FROM task_instances WHERE site_id = $1 LIMIT 1), 'edit_date', 'no actor', '{}', '{}', NULL)`, [live.id])).rejects.toThrow(/admin_overrides_rule_actor_check/);
     const s = await prodSite('RFF', { d10: 'open' });
     const ms4 = (await tasks(s.id)).MS4!.id;
-    for (const role of ['mmp_forger', 'pmis_definer']) {
+    for (const role of ['mmp_forger', 'sham_definer']) {
       await db.query('BEGIN');
       try {
         if (role === 'mmp_forger') {
