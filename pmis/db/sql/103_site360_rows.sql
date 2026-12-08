@@ -1,4 +1,3 @@
--- Mirror of apps/api/prisma/migrations/0104_site360_rows/migration.sql (0104 -> 103).
 -- 0104 (F15, 2026-11-15): SITE 360 grid rows. A set-based read model of the Master values of each site, so the grid page is one query
 -- (no per-site N+1 path). A plain view, not materialised: it is always current and stays the one source of truth (the values are the
 -- site, task and workflow rows; the grid writes through the same paths). security_invoker keeps the RLS of sites and task_instances.
