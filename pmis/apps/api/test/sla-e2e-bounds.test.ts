@@ -16,6 +16,7 @@ let db: PgClient;
 let admin: Actor;
 let noStep: Actor;
 let plain: Actor;
+let noSites: Actor;
 const REASON = 'D40 bounds reviewed with the PM';
 const SEED = [
   { sla_code: 'E2E-B1', min_working_days: 11, max_working_days: 23 },
@@ -30,6 +31,7 @@ beforeAll(async () => {
   admin = await plainAdmin(app, db, true);
   noStep = await plainAdmin(app, db, false);
   plain = await actor(app, db, { level: 'entry' });
+  noSites = await actor(app, db, { level: 'entry', grants: [['approvals', 'view']] });
 });
 afterAll(async () => {
   for (const b of SEED) await db.query('UPDATE sla_e2e_bounds SET min_working_days = $2, max_working_days = $3 WHERE sla_code = $1', [b.sla_code, b.min_working_days, b.max_working_days]);
@@ -96,7 +98,8 @@ describe('D40: the evaluation of a site', () => {
     expect(await e2e(rt)).toMatchObject({ code: 'E2E-B2', min_working_days: 22, max_working_days: 38 });
     expect(await e2e(gf)).toMatchObject({ code: 'E2E-B3', min_working_days: 38, max_working_days: 62 });
     expect(await e2e(none)).toMatchObject({ code: null, applies: false, colour: 'none' });
-    expect((await plain.api.call('get', `/sites/${a.id}/sla-e2e`)).status).toBe(403);
+    expect((await noSites.api.call('get', `/sites/${a.id}/sla-e2e`)).status).toBe(403);  // the door needs `sites` view in the site's region (contract 0.15.5080)
+    expect((await plain.api.call('get', `/sites/${a.id}/sla-e2e`)).status).toBe(200);
   });
 
   it('starts at the PR date (B1) when outsourced, at the PO / WO date (B2) when internal, and ends at the CW PAC (B13)', async () => {

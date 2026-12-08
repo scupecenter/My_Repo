@@ -110,7 +110,7 @@ BEGIN
       END IF;
     END IF;
   END LOOP;
-  IF jsonb_array_length(errs) = 0 AND cardinality(seen) <> 3 THEN
+  IF (SELECT count(DISTINCT c) FROM unnest(seen) c WHERE c IN ('E2E-B1', 'E2E-B2', 'E2E-B3')) <> 3 THEN
     errs := errs || jsonb_build_array(jsonb_build_object('path', '/items', 'code', 'incomplete', 'message', 'All three bounds are sent together.'));
   END IF;
   IF jsonb_array_length(errs) > 0 THEN PERFORM public.calc_err('validation_failed', jsonb_build_object('errors', errs)); END IF;
