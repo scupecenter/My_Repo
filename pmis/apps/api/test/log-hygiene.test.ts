@@ -95,3 +95,11 @@ describe('redactPathForLog (calendar-feed secret)', () => {
     expect(line).not.toContain(secret);
   });
 });
+
+describe('redactPathForLog (public report link token)', () => {
+  const token = 'AbCdEf0123456789-_AbCdEf0123456789-_AbCdEf0';
+  it('masks the token of a public report link in a path and in an error line', () => {
+    expect(redactPathForLog(`/api/v1/public/reports/${token}?x=1`)).toBe(`/api/v1/public/reports/${REDACTED}`);
+    expect(redactString(`GET /api/v1/public/reports/${token} failed`)).toBe(`GET /api/v1/public/reports/${REDACTED} failed`);
+  });
+});

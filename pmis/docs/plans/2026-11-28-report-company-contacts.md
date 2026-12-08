@@ -18,7 +18,7 @@ Attachments, links, sign-in for contacts, any automatic enabling.
 ## Tests
 Web: picker and switch tests. API: `report-company-contacts.test.ts`. Playwright: `reportCompanyContacts.spec.ts` (EN and AR).
 
-## Step 7b: a file on the notice (contract 0.15.8405, db/sql 8405)
+## Step 7b: a file on the notice (contract 0.15.8405, db/sql 9367)
 Status: built, draft. Reason: the first build sent text only. A contact can now also get the report as a PDF, or a file the sender uploads, as far as Settings allows.
 - Setting `reports.company_contacts` gains `text_enabled` (on), `attachments_enabled` (OFF), `allowed_types` (default pdf), `allow_upload` (off), `allow_executables` (off), `max_attachment_kb` (5120, range 100 to 10240). The save is `admin_save_reports_company_contacts` (System Admin only, reason, step-up, If-Match, audit `reports_company_contacts_update`); it replaces `admin_set_reports_company_contacts`.
 - `report_contact_file_types()` is the closed catalogue; `report_contact_file_check()` checks the name, type, size and first bytes, and the database checks again when the file is stored.
