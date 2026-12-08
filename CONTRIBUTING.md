@@ -1,6 +1,6 @@
 # Contributing
 
-The system lives in `pmis/`. The binding rules are in this file and [`pmis/docs/adr/0018-delivery-process.md`](pmis/docs/adr/0018-delivery-process.md), the owner decisions are in [`pmis/docs/spec/owner-answers-2026-11-04.md`](pmis/docs/spec/owner-answers-2026-11-04.md), the current state is in [`pmis/HANDOVER.md`](pmis/HANDOVER.md), and the reason for every change is in [`pmis/CHANGELOG.md`](pmis/CHANGELOG.md). Read those three first. This file only lists what a pull request must do.
+The system lives in `pmis/`. The binding rules are in this file and [`pmis/docs/adr/0018-delivery-process.md`](pmis/docs/adr/0018-delivery-process.md), the owner decisions are in [`pmis/docs/spec/owner-answers-2026-11-04.md`](pmis/docs/spec/owner-answers-2026-11-04.md), the current state is in [`pmis/HANDOVER.md`](pmis/HANDOVER.md), and the reason for every change is in [`pmis/CHANGELOG.md`](pmis/CHANGELOG.md). Read those first. This file only lists what a pull request must do.
 
 ## Before you start
 

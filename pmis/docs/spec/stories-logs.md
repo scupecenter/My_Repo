@@ -3,7 +3,7 @@
 Sources: owner-answers-2026-11-04.md, "Workflow rules" and "Non-functional requirements".
 Status (checked against main 2026-12-04): a requirements or decisions record (rules, stories, questions, answers). It has no single piece of code to check; the code and the tests are the current truth.
 
-Sources: CLAUDE.md, "Workflow rules" and "Non-functional requirements".
+Sources: owner-answers-2026-11-04.md, "Workflow rules" and "Non-functional requirements".
 
 ## LG-01 Audit every user action
 - **Given** any user action: create, update, submit, review, approve, reject, claim, comment, override, download, export, setting change, matrix change, delegation, login or logout

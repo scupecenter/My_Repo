@@ -29,4 +29,4 @@ The phases of the delivery and the gate that closes each one. The roles named be
 - Register the Entra ID app in the company tenant. This needs an M365 admin.
 - Provide or approve the production server, domain, and backups.
 - Supply the real data and the official document forms.
-- Settle the open decisions in `CLAUDE.md`.
+- Settle the open decisions in `owner-answers-2026-11-04.md`.

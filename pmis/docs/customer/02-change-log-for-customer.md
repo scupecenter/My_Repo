@@ -3,9 +3,9 @@
 > **حالة الوثيقة:** النظام في **نهاية المرحلة P0** (التصميم مكتمل) و**التنفيذ يبدأ في P1**. الشاشات المذكورة من **النموذج الأولي** ببيانات **تجريبية مصطنعة**. هذه الوثيقة تلخّص القرارات والتعديلات منذ **2026-10-24** مجمّعة حسب الموضوع، بلغة الأعمال؛ المصدر `CHANGELOG.md` و`owner-answers-2026-11-04.md`. الرمز بين قوسين (B2…B13) هو رمز القرار عند وجوده.
 >
 > **Document status:** the system is at the **end of phase P0** (design complete); **implementation starts in P1**. Screens mentioned come from the **prototype** with **synthetic data**. This document summarises decisions and changes since **2026-10-24**, grouped by topic, in business language; sources are `CHANGELOG.md` and `owner-answers-2026-11-04.md`. The code in brackets (B2…B13) is the decision code where one exists.
-> **حالة الوثيقة:** التطبيق مبني، وبعض الشاشات المذكورة مأخوذة من **النموذج الأولي** ببيانات **تجريبية مصطنعة**. هذه الوثيقة تلخّص القرارات والتعديلات منذ **2026-10-24** مجمّعة حسب الموضوع، بلغة الأعمال؛ المصدر `CHANGELOG.md` و`CLAUDE.md`. الرمز بين قوسين (B2…B13) هو رمز القرار عند وجوده.
+> **حالة الوثيقة:** التطبيق مبني، وبعض الشاشات المذكورة مأخوذة من **النموذج الأولي** ببيانات **تجريبية مصطنعة**. هذه الوثيقة تلخّص القرارات والتعديلات منذ **2026-10-24** مجمّعة حسب الموضوع، بلغة الأعمال؛ المصدر `CHANGELOG.md` و`owner-answers-2026-11-04.md`. الرمز بين قوسين (B2…B13) هو رمز القرار عند وجوده.
 >
-> **Document status:** the application is built; some screens mentioned come from the **prototype** with **synthetic data**. This document summarises decisions and changes since **2026-10-24**, grouped by topic, in business language; sources are `CHANGELOG.md` and `CLAUDE.md`. The code in brackets (B2…B13) is the decision code where one exists.
+> **Document status:** the application is built; some screens mentioned come from the **prototype** with **synthetic data**. This document summarises decisions and changes since **2026-10-24**, grouped by topic, in business language; sources are `CHANGELOG.md` and `owner-answers-2026-11-04.md`. The code in brackets (B2…B13) is the decision code where one exists.
 
 > ملاحظة: في المصدر عدة قرارات مؤرخة «2026-10-25» دون ساعة، فالترتيب داخل اليوم الواحد غير محدد. | Note: several decisions in the source share the date 2026-10-25 with no finer ordering.
 

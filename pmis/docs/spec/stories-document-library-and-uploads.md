@@ -3,7 +3,7 @@
 Sources: owner-answers-2026-11-04.md, "Documents and QC"; BP §05.
 Status (checked against main 2026-12-04): a requirements or decisions record (rules, stories, questions, answers). It has no single piece of code to check; the code and the tests are the current truth.
 
-Sources: CLAUDE.md, "Documents and QC"; BP §05.
+Sources: owner-answers-2026-11-04.md, "Documents and QC"; BP §05.
 The seed document names are in the `documents` column of `task-catalogue.csv`. In stages 4–10 they are marked (TBD).
 
 ## DL-01 Define a document in data

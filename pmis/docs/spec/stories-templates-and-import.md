@@ -65,7 +65,7 @@ Sources:
   **Then** registers are loaded first (RF & Design first, then the others), then the Master.
   **And** the values are tagged "migrated from Master".
   **And** violations go to a separate quality report (BP §17).
-- Acceptance: 100% of the milestone dates match the Master (owner-answers-2026-11-04.md "Rollout").
+- Acceptance: 100% of the milestone dates match the Master.
 
 ## TI-07b Create the sites of the Master that are not in Workspace (owner request 2026-11-25, Q350; migration 0155, contract 0.15.73)
 - **Given** a Master import run whose rows name Site IDs that Workspace does not hold (for example after a project data reset; the comparison lists them as "Not in Workspace", reason `site_not_in_pmis`)
