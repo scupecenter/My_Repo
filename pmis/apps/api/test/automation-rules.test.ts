@@ -3,7 +3,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Client as PgClient } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { q } from './calc-helpers';
-import { startApp, superDb } from './helpers';
+import { beginAs, startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
 import { type Actor, actor, plainAdmin } from './wf-helpers';
 
@@ -148,5 +148,43 @@ describe('automation-rules routes (4297)', () => {
     const previewAfter = await admin.api.call('get', `${PATH}/${id}/preview`);
     expect(previewAfter.status).toBe(200);
     expect(previewAfter.body.targets.some((t: { period_key: string; target: string }) => t.period_key === 'week:2026-12-07' && t.target === '5')).toBe(false);
+  });
+  it('4297 review notes: only the job named automation_rules passes the job gate, a //host link is refused, and a delegate cannot save a rule in the database either', async () => {
+    const made = await admin.api.call('post', PATH, { ...WEEKLY, code: `${PREFIX}-notes`, reason: 'Review notes' });
+    expect(made.status).toBe(201);
+    const id = made.body.id as string;
+
+    // 1. the job gate: a signed job context with another job name is refused, the automation_rules job is not
+    await db.query('BEGIN');
+    try {
+      await beginAs(db, plain.user.id, { via: 'job', jobName: 'mail_send' });
+      await expect(db.query('SELECT count(*) FROM automation_rule_pending($1::uuid)', [id])).rejects.toThrow();
+    } finally {
+      await db.query('ROLLBACK');
+    }
+    await db.query('BEGIN');
+    try {
+      await beginAs(db, null, { via: 'job', jobName: 'automation_rules' });
+      const ok = await db.query('SELECT count(*)::int AS n FROM automation_rule_pending($1::uuid)', [id]);
+      expect(ok.rows[0].n).toBeGreaterThanOrEqual(0);
+    } finally {
+      await db.query('ROLLBACK');
+    }
+
+    // 2. an in-app link is one leading slash and a path, never //host
+    const bad = await admin.api.call('post', PATH, { ...RULE, code: `${PREFIX}-slashslash`, actions: [{ ...RULE.actions[0], link: '//evil.example/x' }], reason: 'Try it' });
+    expect(bad.status).toBe(422);
+    const good = await admin.api.call('post', PATH, { ...RULE, code: `${PREFIX}-onepath`, actions: [{ ...RULE.actions[0], link: '/sites/abc' }], reason: 'Try it' });
+    expect(good.status).toBe(201);
+
+    // 3. admin_automation_rule_save refuses a delegate who holds settings edit but is not a System Admin (the API door already did)
+    const deleg = await actor(app, db, { level: 'admin', grants: G('admin.settings', 'view', 'edit'), regions: null, modules: null });
+    await db.query('BEGIN');
+    try {
+      await beginAs(db, deleg.user.id, { stepupUntil: new Date(Date.now() + 60_000) });
+      await expect(db.query('SELECT admin_automation_rule_save($1::jsonb, $2, NULL, NULL)', [JSON.stringify({ ...RULE, code: `${PREFIX}-deleg` }), 'delegate try'])).rejects.toThrow(/action_forbidden|System Admin|insufficient|admin/i);
+    } finally {
+      await db.query('ROLLBACK');
+    }
   });
 });

@@ -199,8 +199,8 @@ BEGIN
       IF length(btrim(coalesce(a ->> 'title_ar', ''))) NOT BETWEEN 1 AND 200 THEN errs := errs || jsonb_build_object('path', '/actions/' || i || '/title_ar', 'code', 'invalid', 'message', '1 to 200 chars.'); END IF;
       IF length(btrim(coalesce(a ->> 'body_en', ''))) NOT BETWEEN 1 AND 2000 THEN errs := errs || jsonb_build_object('path', '/actions/' || i || '/body_en', 'code', 'invalid', 'message', '1 to 2000 chars.'); END IF;
       IF length(btrim(coalesce(a ->> 'body_ar', ''))) NOT BETWEEN 1 AND 2000 THEN errs := errs || jsonb_build_object('path', '/actions/' || i || '/body_ar', 'code', 'invalid', 'message', '1 to 2000 chars.'); END IF;
-      IF (a ? 'link') AND a ->> 'link' IS NOT NULL AND coalesce(a ->> 'link', '') !~ '^/[a-zA-Z0-9/?=&_-]{1,200}$' THEN
-        errs := errs || jsonb_build_object('path', '/actions/' || i || '/link', 'code', 'invalid', 'message', 'An in-app path.');
+      IF (a ? 'link') AND a ->> 'link' IS NOT NULL AND coalesce(a ->> 'link', '') !~ '^/[a-zA-Z0-9?=&_-][a-zA-Z0-9/?=&_-]{0,199}$' THEN
+        errs := errs || jsonb_build_object('path', '/actions/' || i || '/link', 'code', 'invalid', 'message', 'An in-app path (one leading slash, not //host).');
       END IF;
     ELSIF t = 'link_proposal' THEN
       keys := ARRAY(SELECT jsonb_object_keys(a));
@@ -248,6 +248,8 @@ DECLARE
   errs jsonb := '[]'::jsonb; cur public.automation_rules; rid uuid; before jsonb; after jsonb; trig jsonb;
 BEGIN
   PERFORM public.calc_require_admin('admin.settings', true);
+  -- 4297 review note: the API door is System Admin only; a delegate with settings edit must not pass through the database door either.
+  IF NOT public.app_user_is_system_admin(public.app_actor()) THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only a System Admin manages the automation rules.')); END IF;
   PERFORM public.calc_require_reason(p_reason);
   IF p_rule IS NULL OR jsonb_typeof(p_rule) <> 'object' THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/', 'code', 'invalid', 'message', 'The rule is a JSON object.'))));
@@ -315,7 +317,7 @@ DECLARE
   t text; b int; a int; key text; fld text; st text; days int;
 BEGIN
   -- 4297: the daily automation job (signed job context) or an admin of settings (the rule preview); no other caller reads the pending targets.
-  IF nullif(public.app_ctx_get('job_name'), '') IS NULL THEN PERFORM public.calc_require_admin('admin.settings', false); END IF;
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'automation_rules' THEN PERFORM public.calc_require_admin('admin.settings', false); END IF;
   SELECT * INTO r FROM public.automation_rules x WHERE x.id = p_rule AND x.enabled;
   IF NOT FOUND THEN RETURN; END IF;
   key := r.trigger ->> 'register_key';
@@ -362,8 +364,8 @@ RETURNS TABLE (rule_id uuid, code text, trigger jsonb, conditions jsonb, actions
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE r public.automation_rules; q record;
 BEGIN
-  -- 4297: only the daily automation job (job_name of the signed job context) or a System Admin; the app role cannot call this on its own.
-  IF nullif(public.app_ctx_get('job_name'), '') IS NULL AND NOT public.app_user_is_system_admin(public.app_actor()) THEN
+  -- 4297: only the daily automation job (job_name of the signed job context) or a System Admin; the app role cannot call this on its own; only the job named automation_rules counts (4297 review note: any other job name is refused).
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'automation_rules' AND NOT public.app_user_is_system_admin(public.app_actor()) THEN
     RAISE EXCEPTION '%: the automation job or a System Admin required', 'automation_rules_pending' USING ERRCODE = 'insufficient_privilege';
   END IF;
   FOR r IN SELECT * FROM public.automation_rules x WHERE x.enabled ORDER BY x.code LOOP
@@ -432,8 +434,8 @@ DECLARE
   t_en text; t_ar text; b_en text; b_ar text; trg record; lt public.link_triggers; pend record; h record;
   rep text := '{{record}}'; rgp text := '{{region}}'; stp text := '{{state}}'; dap text := '{{days}}'; dup text := '{{due}}'; fip text := '{{field}}'; rnp text := '{{register}}'; wkp text := '{{week}}';
 BEGIN
-  -- 4297: only the daily automation job (job_name of the signed job context) or a System Admin; the app role cannot call this on its own.
-  IF nullif(public.app_ctx_get('job_name'), '') IS NULL AND NOT public.app_user_is_system_admin(public.app_actor()) THEN
+  -- 4297: only the daily automation job (job_name of the signed job context) or a System Admin; the app role cannot call this on its own; only the job named automation_rules counts (4297 review note: any other job name is refused).
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'automation_rules' AND NOT public.app_user_is_system_admin(public.app_actor()) THEN
     RAISE EXCEPTION '%: the automation job or a System Admin required', 'automation_rule_fire' USING ERRCODE = 'insufficient_privilege';
   END IF;
   SELECT * INTO r FROM public.automation_rules x WHERE x.id = p_rule AND x.enabled;
@@ -503,8 +505,8 @@ DECLARE
   r public.automation_rules; sched jsonb; today date := public.cal_today(); due date; d public.register_definitions%ROWTYPE;
   s public.sites; who uuid := public.system_user_id(); clean jsonb; rid uuid; cur jsonb;
 BEGIN
-  -- 4297: only the daily automation job (job_name of the signed job context) or a System Admin; the app role cannot call this on its own.
-  IF nullif(public.app_ctx_get('job_name'), '') IS NULL AND NOT public.app_user_is_system_admin(public.app_actor()) THEN
+  -- 4297: only the daily automation job (job_name of the signed job context) or a System Admin; the app role cannot call this on its own; only the job named automation_rules counts (4297 review note: any other job name is refused).
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'automation_rules' AND NOT public.app_user_is_system_admin(public.app_actor()) THEN
     RAISE EXCEPTION '%: the automation job or a System Admin required', 'automation_rule_pm_draft' USING ERRCODE = 'insufficient_privilege';
   END IF;
   SELECT * INTO r FROM public.automation_rules x WHERE x.id = p_rule AND x.enabled;
