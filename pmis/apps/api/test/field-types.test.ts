@@ -114,8 +114,8 @@ describe('Q104: the list catalogue', () => {
     const audit = await q<{ action: string; reason: string; before: unknown }>(db, `SELECT action, reason, before FROM audit_log WHERE entity_type = 'list_catalogue' AND entity_id LIKE $1 ORDER BY id`, [`${code}%`]);
     expect(audit.map((x) => x.action)).toEqual(['list_catalogue_create', 'list_value_create', 'list_value_update', 'list_catalogue_update']);
     expect(audit[2]!.before).toMatchObject({ label_en: 'Alpha' });
-    // pmis_app cannot write the tables
-    await expect(db.query('SET ROLE pmis_app; UPDATE list_values SET is_active = false; RESET ROLE')).rejects.toMatchObject({ code: '42501' });
+    // sham_app cannot write the tables
+    await expect(db.query('SET ROLE sham_app; UPDATE list_values SET is_active = false; RESET ROLE')).rejects.toMatchObject({ code: '42501' });
     await db.query('RESET ROLE');
   });
 
@@ -318,7 +318,7 @@ describe('Q12 and Q111: Meetings with structured fields', () => {
     expect(rows[0].errors[0]).toMatchObject({ field: expect.stringMatching(/^attendee_users/), code: 'unknown_user' });
   });
 
-  it('Q291: external attendees are an optional free text beside the Aljeel attendees; they travel in the approved template', async () => {
+  it('Q291: external attendees are an optional free text beside the Sham attendees; they travel in the approved template', async () => {
     const defs = (await admin.api.call('get', '/registers')).body.items;
     const m = defs.find((d: { register_key: string }) => d.register_key === 'meetings');
     expect(m.fields.find((x: { code: string }) => x.code === 'external_attendees')).toMatchObject({ type: 'text', required: false, label_en: 'External attendees', section: 'Attendees and sites' });
