@@ -17,6 +17,8 @@ export type SnapshotKind = S['SnapshotKind'];
 export type PipelineVariant = S['PipelineVariant'];
 export type ManualPlanPoint = S['ManualPlanPoint'];
 export type ManualPlan = S['ManualPlan'];
+export type RegisterCardData = S['RegisterCard'];
+export type RegisterCardList = S['RegisterCardList'];
 
 /** The query of `GET /dashboard` (contract 0.7.2; `view` 0.11.0). Empty values are not sent. */
 export interface DashboardQuery {
@@ -35,6 +37,15 @@ export interface DashboardQuery {
 export type ExportFormat = 'xlsx' | 'csv';
 
 const clean = (q: DashboardQuery): Record<string, string> => Object.fromEntries(Object.entries(q).filter(([, v]) => !!v)) as Record<string, string>;
+
+/** 0.15.1981: the counts of the per-register dashboard cards (FINAL-S1). Empty key list is not fetched. */
+export const useRegisterCards = (keys: string[]) =>
+  useQuery({
+    queryKey: ['dashboard', 'register-cards', ...keys],
+    queryFn: () => api.get<RegisterCardList>('/dashboard/register-cards', { params: { keys: keys.join(',') } }),
+    enabled: keys.length > 0,
+    staleTime: 60_000,
+  });
 
 export const useDashboard = (q: DashboardQuery, enabled = true) =>
   useQuery({
