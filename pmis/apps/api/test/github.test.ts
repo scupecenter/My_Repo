@@ -1,4 +1,6 @@
 import { createHmac } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -90,6 +92,48 @@ describe('github inbound (4263)', () => {
     expect((await v.call('post', '/settings/integrations/github/repos', { full_name: 'other/repo', webhook_secret: SECRET, reason: 'x' })).status).toBe(403);
     expect((await v.call('get', '/settings/integrations/github/repos')).status).toBe(403);
     expect((await api.call('post', '/settings/integrations/github/repos', { full_name: 'bad name', webhook_secret: SECRET, reason: 'github test' })).status).toBe(422);
+  });
+
+  it('9397: the region (and active) of an existing repository change without the secret; the stored secret is untouched; a new repository still needs one', async () => {
+    const { api } = await adminApi(app, db);
+    const repo = 'test-org/keep-secret';
+    const regions = (await db.query<{ id: number }>('SELECT id FROM regions ORDER BY id LIMIT 2')).rows.map((r) => r.id);
+    expect(regions.length).toBeGreaterThanOrEqual(1);
+    const enc = async (): Promise<string> => (await db.query<{ s: string }>('SELECT webhook_secret_enc AS s FROM github_repos WHERE full_name = $1', [repo])).rows[0]!.s;
+    // a NEW repository without a secret is refused (422 on the secret), nothing is created
+    const refused = await api.call('post', '/settings/integrations/github/repos', { full_name: repo, region_id: regions[0], reason: 'github test' });
+    expect(refused.status).toBe(422);
+    expect((await db.query('SELECT 1 FROM github_repos WHERE full_name = $1', [repo])).rowCount).toBe(0);
+    const made = await api.call('post', '/settings/integrations/github/repos', { full_name: repo, webhook_secret: SECRET, region_id: regions[0], reason: 'github test' });
+    expect(made.status).toBe(201);
+    const before = await enc();
+    // the region changes (to another region, or to none) with no secret in the body: the stored secret is byte-identical
+    const target = regions[1] ?? null;
+    const moved = await api.call('post', '/settings/integrations/github/repos', { full_name: repo, region_id: target, reason: 'github test: move' });
+    expect(moved.status).toBe(201);
+    expect((moved.body as Record<string, unknown>).region_id).toBe(target);
+    expect(moved.body.active).toBe(true);
+    expect(await enc()).toBe(before);
+    const paused = await api.call('post', '/settings/integrations/github/repos', { full_name: repo, active: false, reason: 'github test: pause' });
+    expect(paused.status).toBe(201);
+    expect(paused.body.active).toBe(false);
+    expect((paused.body as Record<string, unknown>).region_id).toBe(target);
+    expect(await enc()).toBe(before);
+    const audit = await db.query<{ after: { secret_rotated: boolean } }>(`SELECT after FROM audit_log WHERE action = 'github_repo_saved' AND entity_id = $1 ORDER BY id`, [made.body.id]);
+    expect(audit.rows.map((r) => r.after.secret_rotated)).toEqual([true, false, false]);
+    // a save that does carry a secret still rotates it
+    const rotated = await api.call('post', '/settings/integrations/github/repos', { full_name: repo, webhook_secret: 'another-secret-0123456789', active: true, reason: 'github test: rotate' });
+    expect(rotated.status).toBe(201);
+    expect(await enc()).not.toBe(before);
+    // a person without admin.settings edit is refused, with or without a secret, and nothing changes
+    const v = await viewer();
+    const after = await enc();
+    expect((await v.call('post', '/settings/integrations/github/repos', { full_name: repo, region_id: null, reason: 'not allowed' })).status).toBe(403);
+    expect((await v.call('post', '/settings/integrations/github/repos', { full_name: repo, webhook_secret: SECRET, reason: 'not allowed' })).status).toBe(403);
+    expect(await enc()).toBe(after);
+    // the migration and its mirror are the same file
+    const root = join(__dirname, '..', '..', '..');
+    expect(readFileSync(join(__dirname, '..', 'prisma', 'migrations', '9397_github_repo_save_keep_secret', 'migration.sql'), 'utf8')).toBe(readFileSync(join(root, 'db', 'sql', '9397_github_repo_save_keep_secret.sql'), 'utf8'));
   });
 
   it('a signed PR-opened links the task; a redelivery is a duplicate; a bad signature is 401', async () => {
