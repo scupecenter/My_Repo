@@ -7,7 +7,7 @@ import type { UiFeaturesSetting } from '@/api/uiFeatures';
 import { renderApp, signIn } from '@/test/utils';
 import { InterfaceSettings } from './InterfaceSettings';
 
-/** UX-14 (0.15.1940): the loading polish is a section of ui.features, saved with a reason in Settings > Screens > Interface. */
+/** UX-14 (0.15.9420): the loading polish is a section of ui.features, saved with a reason in Settings > Screens > Interface. */
 describe('Loading polish settings', () => {
   it('a System Admin turns the polish off with a reason', async () => {
     await signIn('pm');

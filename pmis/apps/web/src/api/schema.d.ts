@@ -20069,7 +20069,7 @@ export interface components {
             /** @description How far back "followed sites changed" reaches (1 to 30 days). */
             change_days?: number;
         };
-        /** @description 0.15.1940 (LP): count-up numbers and skeleton loading (Settings > Screens > Interface). The reduced-motion choice always wins. */
+        /** @description 0.15.9420 (LP): count-up numbers and skeleton loading (Settings > Screens > Interface). The reduced-motion choice always wins. */
         UiLoading: {
             /** @description Count-up and skeleton loading on (default) or off. */
             enabled?: boolean;
@@ -20078,13 +20078,13 @@ export interface components {
              * @enum {string}
              */
             level?: "full" | "subtle";
-            /** @description 0.15.2040: the count-up of totals on the first load (default true). */
+            /** @description 0.15.9421: the count-up of totals on the first load (default true). */
             count_up?: boolean;
-            /** @description 0.15.2040: skeleton blocks while data arrives (default true; off: the plain loading line). */
+            /** @description 0.15.9421: skeleton blocks while data arrives (default true; off: the plain loading line). */
             skeleton?: boolean;
-            /** @description 0.15.2040: the chart entrance and slide animation (default true). */
+            /** @description 0.15.9421: the chart entrance and slide animation (default true). */
             charts?: boolean;
-            /** @description 0.15.2040: the length of the count-up in ms at level full (default 600; level subtle uses half). */
+            /** @description 0.15.9421: the length of the count-up in ms at level full (default 600; level subtle uses half). */
             count_up_ms?: number;
         };
         /** @description 0.15.851 (N-101): one pass of a posted warehouse document through the gate of its site. */
@@ -25345,10 +25345,10 @@ export interface components {
             records: components["schemas"]["UiRecords"];
             charts: components["schemas"]["UiCharts"];
             my_day: components["schemas"]["UiMyDay"];
+            loading: components["schemas"]["UiLoading"];
             triage: components["schemas"]["UiTriage"];
             contractor_watch: components["schemas"]["UiContractorWatch"];
             cpm: components["schemas"]["UiCpm"];
-            loading: components["schemas"]["UiLoading"];
             field_first: components["schemas"]["UiFieldFirst"];
         };
         UiFeaturesPatch: {
@@ -25376,10 +25376,10 @@ export interface components {
             records?: components["schemas"]["UiRecords"];
             charts?: components["schemas"]["UiCharts"];
             my_day?: components["schemas"]["UiMyDay"];
+            loading?: components["schemas"]["UiLoading"];
             triage?: components["schemas"]["UiTriage"];
             contractor_watch?: components["schemas"]["UiContractorWatch"];
             cpm?: components["schemas"]["UiCpm"];
-            loading?: components["schemas"]["UiLoading"];
             field_first?: components["schemas"]["UiFieldFirst"];
         };
         UiFeaturesSetting: {

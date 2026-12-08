@@ -59,6 +59,7 @@ const RECORDS_SEED = { recent_max: 6 };
 const CHARTS_SEED = { tones: ['#0f766e', '#b45309', '#1d4ed8', '#9333ea', '#be123c', '#4d7c0f', '#0e7490', '#a16207'] };
 const PANEL_SEED = { mode: 'popover', width: 'medium', show_tabs: true };
 const MYDAY_SEED = { enabled: true, change_days: 3 };
+const LOADING_SEED = { enabled: true, level: 'full', count_up: true, skeleton: true, charts: true, count_up_ms: 600 };
 const CPM_SEED = { enabled: true, show_float: true, near_days: 5, deadline: 'baseline', deadline_offset_days: 0, min_duration_days: 0 };
 const TRIAGE_SEED = { keys: true, later: 'tomorrow', group: 'none', bulk_confirm: 20 };
 const LOADING_SEED = { enabled: true, level: 'full', count_up: true, skeleton: true, charts: true, count_up_ms: 600 };

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { loadingPolish, setLoadingPolish } from './loadingPolish';
 
-/** 0.15.2040: each part of the polish has its own switch under the master; the count-up length is configurable (subtle halves it). */
+/** 0.15.9421: each part of the polish has its own switch under the master; the count-up length is configurable (subtle halves it). */
 describe('loadingPolish', () => {
   afterEach(() => setLoadingPolish(null));
   it('defaults: everything on, 600 ms, shimmer', () => {

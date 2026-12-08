@@ -10,7 +10,7 @@ No separate spec document covers this slice; this note is its spec.
 - Base branch: `main`
 - Size: 31 files changed, 769 insertions(+), 36 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
-- Migration: 1940_loading_polish.sql
+- Migration: 9420_loading_polish.sql
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 
@@ -65,7 +65,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Files
 Code:
 - `HANDOVER.md`
-- `apps/api/prisma/migrations/1940_loading_polish/migration.sql`
+- `apps/api/prisma/migrations/9420_loading_polish/migration.sql`
 - `apps/web/src/api/schema.d.ts`
 - `apps/web/src/api/uiFeatures.ts`
 - `apps/web/src/components/CountUp.tsx`
@@ -83,7 +83,7 @@ Code:
 - `apps/web/src/pages/dashboardKpis.tsx`
 - `apps/web/src/pages/settings/InterfaceSettings.tsx`
 - `contracts/openapi.yaml`
-- `db/sql/1940_loading_polish.sql`
+- `db/sql/9420_loading_polish.sql`
 Tests:
 - `apps/api/test/ui-features.test.ts`
 - `apps/web/e2e/loading-polish.spec.ts`
