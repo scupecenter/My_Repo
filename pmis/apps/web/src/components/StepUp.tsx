@@ -67,10 +67,10 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
     if (!problem?.step_up_url) return finish(false);
     const u = new URL(problem.step_up_url, window.location.origin);
     if (!u.searchParams.has('return_to')) u.searchParams.set('return_to', STEP_UP_DONE);
-    const popup = window.open(u.toString(), 'pmis-stepup', 'popup,width=520,height=680');
+    const popup = window.open(u.toString(), 'sham-stepup', 'popup,width=520,height=680');
     if (!popup) { window.location.assign(u.toString()); return; }
     const onMsg = (e: MessageEvent) => {
-      if (e.origin === window.location.origin && e.data?.type === 'pmis-step-up-ok') cleanup(true);
+      if (e.origin === window.location.origin && e.data?.type === 'sham-step-up-ok') cleanup(true);
     };
     const poll = window.setInterval(() => { if (popup.closed) cleanup(false); }, 500);
     const cleanup = (ok: boolean) => { window.removeEventListener('message', onMsg); clearInterval(poll); finish(ok); };
