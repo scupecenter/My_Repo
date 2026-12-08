@@ -124,7 +124,7 @@ class Template:
         self.path = path
         facts = package_facts(path)
         if facts['macros'] or facts['external_links']:
-            raise Refused(f'{path.name}: a template with macros or external links is not a PMIS template')
+            raise Refused(f'{path.name}: a template with macros or external links is not a Sham PMIS template')
         # not read-only: the file is written back. Links are never kept; no VBA.
         self.wb = openpyxl.load_workbook(path, data_only=False, keep_vba=False, keep_links=False)
         if TPL_SHEET not in self.wb.sheetnames:
