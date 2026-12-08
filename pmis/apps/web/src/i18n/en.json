@@ -12143,6 +12143,7 @@
     "task_created": "Added to the task checklist.",
     "share_on": "Share link",
     "share_off": "Stop sharing",
+    "share_regenerate": "New link",
     "copy_link": "Copy link",
     "copied": "Copied",
     "export_pdf": "Export PDF",

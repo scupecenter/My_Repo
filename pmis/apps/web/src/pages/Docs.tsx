@@ -42,6 +42,7 @@ export function Docs() {
   const resolveComment = useResolveDocComment(id ?? '');
   const textToTask = useDocTextToTask(id ?? '');
   const shareMut = useDocShare(id ?? '');
+  const [mintedToken, setMintedToken] = useState<string | null>(null);
   useDocPresencePing(id ?? null, editing);
   useEffect(() => { setEditing(false); setSelection(''); setCommentBody(''); }, [id]);
 
@@ -158,14 +159,17 @@ export function Docs() {
             <div className="mt-4 flex flex-wrap gap-2">
               <button type="button" className="btn" data-testid="docs-edit" onClick={startEdit}>{t('common.edit')}</button>
               <a className="btn" data-testid="docs-pdf" href={docPdfUrl(page.id, share)} download>{t('collabDocs.export_pdf')}</a>
-              {page.can_share ? (page.share_token ? (
+              {page.can_share ? (
                 <>
-                  <button type="button" className="btn" data-testid="docs-copy-link" onClick={() => { void navigator.clipboard?.writeText(docShareUrl(page.id, page.share_token!)).then(() => setCopied(true)).catch(() => undefined); }}><Link2 size={14} aria-hidden /> {copied ? t('collabDocs.copied') : t('collabDocs.copy_link')}</button>
-                  <button type="button" className="btn" data-testid="docs-share-off" onClick={() => shareMut.mutate({ enabled: false })}>{t('collabDocs.share_off')}</button>
+                  {mintedToken && (
+                    <button type="button" className="btn" data-testid="docs-copy-link" onClick={() => { void navigator.clipboard?.writeText(docShareUrl(page.id, mintedToken)).then(() => setCopied(true)).catch(() => undefined); }}><Link2 size={14} aria-hidden /> {copied ? t('collabDocs.copied') : t('collabDocs.copy_link')}</button>
+                  )}
+                  <button type="button" className="btn" data-testid="docs-share-on" onClick={() => shareMut.mutate({ enabled: true }, { onSuccess: (p) => { setMintedToken(p.share_token); setCopied(false); } })}><Share2 size={14} aria-hidden /> {page.share_enabled ? t('collabDocs.share_regenerate') : t('collabDocs.share_on')}</button>
+                  {page.share_enabled && (
+                    <button type="button" className="btn" data-testid="docs-share-off" onClick={() => shareMut.mutate({ enabled: false }, { onSuccess: () => setMintedToken(null) })}>{t('collabDocs.share_off')}</button>
+                  )}
                 </>
-              ) : (
-                <button type="button" className="btn" data-testid="docs-share-on" onClick={() => shareMut.mutate({ enabled: true })}><Share2 size={14} aria-hidden /> {t('collabDocs.share_on')}</button>
-              )) : null}
+              ) : null}
             </div>
             <section className="mt-5 space-y-2" aria-label={t('collabDocs.comments')}>
               <h3 className="flex items-center gap-1 font-semibold"><MessageSquare size={14} aria-hidden /> {t('collabDocs.comments')} ({comments.filter((c) => !c.resolved).length})</h3>

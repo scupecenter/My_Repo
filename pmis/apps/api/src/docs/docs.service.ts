@@ -13,7 +13,11 @@ import { DbService } from '../db/db.service';
 export interface DocPageDto {
   id: string; title: string; site_id: string | null; task_id: string | null;
   register_key: string | null; record_id: string | null;
-  body: unknown; body_text: string; version: number; share_token: string | null;
+  body: unknown; body_text: string; version: number;
+  /** The raw link token: returned once, by the share call that minted it, to the creator or a System Admin; null on every read. Only its sha256 hash is stored. */
+  share_token: string | null;
+  /** A share link is active (the token itself is not recoverable). */
+  share_enabled: boolean;
   /** True when the caller may mint or revoke the share link (doc creator or System Admin). */
   can_share: boolean;
   created_by: string | null; created_at: string; updated_at: string;
@@ -67,8 +71,10 @@ function blocksText(body: z.infer<typeof blockSchema>[]): string {
 
 interface PageRow {
   id: string; title: string; site_id: string | null; task_id: string | null; register_key: string | null; record_id: string | null;
-  body: unknown; body_text: string; version: number; share_token: string | null; created_by: string | null; created_at: Date; updated_at: Date;
+  body: unknown; body_text: string; version: number; share_enabled: boolean; created_by: string | null; created_at: Date | string; updated_at: Date | string;
 }
+
+const PAGE_COLS = Prisma.sql`id, title, site_id, task_id, register_key, record_id, body, body_text, version, (share_token_hash IS NOT NULL) AS share_enabled, created_by, created_at, updated_at`;
 
 interface CommentRow {
   id: string; doc_id: string; anchor_text: string; anchor_start: number; anchor_end: number; body: string;
@@ -112,13 +118,13 @@ export class DocsService {
     }
   }
 
-  /** The share token is a bearer credential: reveal it only to someone who may manage sharing. */
-  private static pageDto(r: PageRow, canShare: boolean): DocPageDto {
+  /** The share token is a bearer credential: it is never read back, only handed over once by the share call that minted it. */
+  private static pageDto(r: PageRow, canShare: boolean, token: string | null = null): DocPageDto {
     return {
       id: r.id, title: r.title, site_id: r.site_id, task_id: r.task_id, register_key: r.register_key, record_id: r.record_id,
-      body: r.body, body_text: r.body_text, version: r.version, share_token: canShare ? r.share_token : null,
+      body: r.body, body_text: r.body_text, version: r.version, share_token: canShare ? token : null, share_enabled: r.share_enabled,
       can_share: canShare,
-      created_by: r.created_by, created_at: r.created_at.toISOString(), updated_at: r.updated_at.toISOString(),
+      created_by: r.created_by, created_at: new Date(r.created_at).toISOString(), updated_at: new Date(r.updated_at).toISOString(),
     };
   }
 
@@ -138,11 +144,14 @@ export class DocsService {
 
   /** A doc the caller may read: the Library view, or the doc's own share token (any signed-in account). */
   private async canRead(auth: AuthContext, id: string, share: string | undefined): Promise<PageRow> {
-    const rows = await this.db.tx.$queryRaw<PageRow[]>`SELECT * FROM public.doc_pages WHERE id = ${id}::uuid`;
+    if (share) {
+      const shared = await this.run<PageRow | null>(Prisma.sql`SELECT public.doc_page_shared(${id}::uuid, ${share}::text) AS r`);
+      if (shared) return shared;
+    }
+    await this.access.requireModuleView(auth, 'library');
+    const rows = await this.db.tx.$queryRaw<PageRow[]>(Prisma.sql`SELECT ${PAGE_COLS} FROM public.doc_pages WHERE id = ${id}::uuid`);
     const row = rows[0];
     if (!row) throw problems.notFound('The doc does not exist.');
-    if (share && row.share_token && share === row.share_token) return row;
-    await this.access.requireModuleView(auth, 'library');
     return row;
   }
 
@@ -207,13 +216,14 @@ export class DocsService {
     await this.access.requireModuleView(auth, 'library');
     const id = parse(uuidSchema, rawId);
     const b = parse(shareSchema, raw);
-    const rows = await this.db.tx.$queryRaw<PageRow[]>`SELECT * FROM public.doc_pages WHERE id = ${id}::uuid`;
+    const rows = await this.db.tx.$queryRaw<PageRow[]>(Prisma.sql`SELECT ${PAGE_COLS} FROM public.doc_pages WHERE id = ${id}::uuid`);
     if (!rows[0]) throw problems.notFound('The doc does not exist.');
     if (!(await this.canManageShare(auth, rows[0]))) {
       throw problems.forbidden('action_forbidden', 'Only the doc creator or a System Admin mints or revokes a share link.');
     }
-    const saved = await this.run<{ id: string }>(Prisma.sql`SELECT public.doc_share(${id}::uuid, ${b.enabled}::boolean) AS r`);
-    return (await this.get(auth, saved.id, undefined)).page;
+    const saved = await this.run<{ id: string; share_token: string | null }>(Prisma.sql`SELECT public.doc_share(${id}::uuid, ${b.enabled}::boolean) AS r`);
+    const page = (await this.get(auth, saved.id, undefined)).page;
+    return { ...page, share_token: saved.share_token };
   }
 
   async presencePing(auth: AuthContext, rawId: string): Promise<void> {

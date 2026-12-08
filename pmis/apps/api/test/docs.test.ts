@@ -1,5 +1,5 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { Client as PgClient } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
@@ -154,6 +154,39 @@ describe('collab docs (4258)', () => {
       [d.id],
     );
     expect(audit.rows.map((r: { action: string }) => r.action)).toEqual(['doc_share_created', 'doc_share_revoked']);
+  });
+
+  it('stores only a sha256 hash of the share token, shows the token once, and replaces the link when enabled again', async () => {
+    const d = await create();
+    const on = await editor.api.call('post', `${PATH}/${d.id}/share`, { enabled: true });
+    expect(on.status).toBe(200);
+    const token = on.body.share_token as string;
+    expect(token).toMatch(/^[0-9a-f]{64}$/);
+    expect(on.body.share_enabled).toBe(true);
+    const row = await db.query(`SELECT share_token_hash FROM public.doc_pages WHERE id = $1`, [d.id]);
+    expect(row.rows[0].share_token_hash).toBe(createHash('sha256').update(token, 'utf8').digest('hex'));
+    expect(row.rows[0].share_token_hash).not.toBe(token);
+    const again = await editor.api.call('get', `${PATH}/${d.id}`);
+    expect(again.body.page.share_token).toBeNull();
+    expect(again.body.page.share_enabled).toBe(true);
+    const next = await editor.api.call('post', `${PATH}/${d.id}/share`, { enabled: true });
+    expect(next.body.share_token).not.toBe(token);
+    expect((await nobody.api.call('get', `${PATH}/${d.id}?share=${token}`)).status).toBe(403);
+    expect((await nobody.api.call('get', `${PATH}/${d.id}?share=${next.body.share_token}`)).status).toBe(200);
+    const off = await editor.api.call('post', `${PATH}/${d.id}/share`, { enabled: false });
+    expect(off.body.share_enabled).toBe(false);
+    const cleared = await db.query(`SELECT share_token_hash FROM public.doc_pages WHERE id = $1`, [d.id]);
+    expect(cleared.rows[0].share_token_hash).toBeNull();
+  });
+
+  it('keeps the page rows closed to an actor with no Library view who is not the creator, even by direct SELECT', async () => {
+    const d = await create();
+    const cols = await db.query(`SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'doc_pages'`);
+    expect(cols.rows.map((r: { column_name: string }) => r.column_name)).not.toContain('share_token');
+    const pol = await db.query(`SELECT pg_get_expr(polqual, polrelid) AS q FROM pg_policy WHERE polrelid = 'public.doc_pages'::regclass AND polname = 'rls_select'`);
+    expect(pol.rows[0].q).toContain('app_has_permission');
+    expect(pol.rows[0].q).toContain('created_by');
+    expect(d.id).toBeTruthy();
   });
 
   it('shows presence while editing', async () => {

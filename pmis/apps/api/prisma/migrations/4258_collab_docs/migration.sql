@@ -14,7 +14,7 @@
 --      definer-owned like the rest of the engine. Saving needs the Library view (checked by the API) and refuses a stale version (412).
 --      Text-to-task creates a checklist item on the linked task through the existing task_checklist_add, so the normal task rights apply.
 --      doc_share mints or revokes the shareable link: only the doc's creator or a System Admin (checked by the API and again here),
---      audited as doc_share_created / doc_share_revoked. The token is a random 128-bit value; revoking clears it, re-enabling mints a new one.
+--      audited as doc_share_created / doc_share_revoked. The token is a random 244-bit value stored only as a sha256 hash (share_token_hash); it is returned once by doc_share, revoking clears it, and enabling again mints a new one. doc_page_shared is the only share-link read door.
 --   3. No new dependency: co-editing is presence + optimistic versions (no OT/CRDT); the editor component is the shared RichDocEditor.
 -- Additive. SAFE TO REPEAT.
 
@@ -28,7 +28,7 @@ CREATE TABLE IF NOT EXISTS public.doc_pages (
   body          jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(body) = 'array'),
   body_text     text NOT NULL DEFAULT '' CHECK (length(body_text) <= 100000),
   version       integer NOT NULL DEFAULT 1 CHECK (version >= 1),
-  share_token   text UNIQUE,
+  share_token_hash text UNIQUE,  -- sha256 (hex) of the link token; the token itself is never stored and is shown once, to the person who mints it
   created_by    uuid REFERENCES public.users (id) ON DELETE SET NULL,
   created_at    timestamptz NOT NULL DEFAULT now(),
   updated_at    timestamptz NOT NULL DEFAULT now()
@@ -63,7 +63,10 @@ CREATE TABLE IF NOT EXISTS public.doc_editors (
 ALTER TABLE public.doc_pages ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.doc_pages FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS rls_select ON public.doc_pages;
-CREATE POLICY rls_select ON public.doc_pages FOR SELECT USING (public.app_actor() IS NOT NULL);
+-- Only the creator, a System Admin or a Library viewer reads a page row; a share-link reader goes through doc_page_shared (definer, exact token hash).
+CREATE POLICY rls_select ON public.doc_pages FOR SELECT USING (
+  public.app_actor() IS NOT NULL AND (created_by = public.app_actor() OR public.app_actor_is_system_admin() OR public.app_has_permission(public.app_actor(), 'library', 'view'::"PermissionAction")
+    OR share_token_hash = nullif(current_setting('app.doc_share_hash', true), '')));
 ALTER TABLE public.doc_comments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.doc_comments FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS rls_select ON public.doc_comments;
@@ -85,7 +88,7 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, public AS $$
   SELECT jsonb_build_object(
     'id', p.id, 'title', p.title, 'site_id', p.site_id, 'task_id', p.task_id,
     'register_key', p.register_key, 'record_id', p.record_id, 'body', p.body, 'body_text', p.body_text,
-    'version', p.version, 'share_token', p.share_token, 'created_by', p.created_by,
+    'version', p.version, 'share_enabled', (p.share_token_hash IS NOT NULL), 'created_by', p.created_by,
     'created_at', p.created_at, 'updated_at', p.updated_at)
 $$;
 
@@ -215,6 +218,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE
   d public.doc_pages%ROWTYPE;
   was_enabled boolean;
+  tok text;
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT * INTO d FROM public.doc_pages WHERE id = p_id FOR UPDATE;
@@ -222,14 +226,32 @@ BEGIN
   IF d.created_by IS DISTINCT FROM public.app_actor() AND NOT public.app_actor_is_system_admin() THEN
     RAISE EXCEPTION 'doc share: only the creator or a System Admin mints or revokes a link' USING ERRCODE = 'insufficient_privilege';
   END IF;
-  was_enabled := d.share_token IS NOT NULL;
+  was_enabled := d.share_token_hash IS NOT NULL;
+  tok := CASE WHEN coalesce(p_enable, false) THEN replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', '') ELSE NULL END;
   UPDATE public.doc_pages
-     SET share_token = CASE WHEN coalesce(p_enable, false) THEN coalesce(share_token, replace(gen_random_uuid()::text, '-', '')) ELSE NULL END,
+     SET share_token_hash = CASE WHEN tok IS NOT NULL THEN encode(sha256(convert_to(tok, 'UTF8')), 'hex') ELSE NULL END,
          version = version + 1, updated_at = now()
    WHERE id = p_id RETURNING * INTO d;
-  PERFORM public.idm_audit(CASE WHEN coalesce(p_enable, false) THEN 'doc_share_created' ELSE 'doc_share_revoked' END,
+  PERFORM public.log_audit_write(CASE WHEN coalesce(p_enable, false) THEN 'doc_share_created' ELSE 'doc_share_revoked' END,
     'doc', p_id::text, jsonb_build_object('share_enabled', was_enabled),
     jsonb_build_object('share_enabled', coalesce(p_enable, false)), NULL);
+  -- The raw token is returned here once and never again: enabling an already shared doc replaces the old link.
+  RETURN public.doc_page_json(d) || jsonb_build_object('share_token', tok);
+END $$;
+
+-- Read one doc by its share token: the caller sends the token, the function compares sha256 and returns the page (no token), or NULL.
+CREATE OR REPLACE FUNCTION public.doc_page_shared(p_id uuid, p_token text) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE
+  d public.doc_pages%ROWTYPE;
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF p_token IS NULL OR p_token = '' THEN RETURN NULL; END IF;
+  -- The row policy lets exactly this hash through for the length of this call (dashboard-share 1120 pattern).
+  PERFORM set_config('app.doc_share_hash', encode(sha256(convert_to(p_token, 'UTF8')), 'hex'), true);
+  SELECT * INTO d FROM public.doc_pages WHERE id = p_id AND share_token_hash = nullif(current_setting('app.doc_share_hash', true), '');
+  PERFORM set_config('app.doc_share_hash', '', true);
+  IF d.id IS NULL THEN RETURN NULL; END IF;
   RETURN public.doc_page_json(d);
 END $$;
 
@@ -258,7 +280,7 @@ DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['doc_page_json(doc_pages)', 'doc_comment_json(doc_comments)', 'doc_presence_list(uuid)',
     'doc_page_save(uuid,text,uuid,uuid,text,uuid,jsonb,text,integer)', 'doc_comment_add(uuid,text,integer,integer,text,uuid[])',
-    'doc_comment_resolve(uuid,boolean)', 'doc_text_to_task(uuid,uuid,text)', 'doc_share(uuid,boolean)', 'doc_presence_ping(uuid)'] LOOP
+    'doc_comment_resolve(uuid,boolean)', 'doc_text_to_task(uuid,uuid,text)', 'doc_share(uuid,boolean)', 'doc_presence_ping(uuid)', 'doc_page_shared(uuid,text)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
@@ -266,7 +288,7 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION public.doc_page_json(doc_pages), public.doc_comment_json(doc_comments), public.doc_presence_list(uuid),
       public.doc_page_save(uuid, text, uuid, uuid, text, uuid, jsonb, text, integer), public.doc_comment_add(uuid, text, integer, integer, text, uuid[]),
-      public.doc_comment_resolve(uuid, boolean), public.doc_text_to_task(uuid, uuid, text), public.doc_share(uuid, boolean), public.doc_presence_ping(uuid) TO pmis_app;
+      public.doc_comment_resolve(uuid, boolean), public.doc_text_to_task(uuid, uuid, text), public.doc_share(uuid, boolean), public.doc_presence_ping(uuid), public.doc_page_shared(uuid, text) TO pmis_app;
   END IF;
 END $$;
 

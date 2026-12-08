@@ -27458,7 +27458,7 @@ components:
         - {type: 'null'}
     DocPage:
       type: object
-      required: [id, title, site_id, task_id, register_key, record_id, body, body_text, version, share_token, can_share, created_by, created_at, updated_at]
+      required: [id, title, site_id, task_id, register_key, record_id, body, body_text, version, share_token, share_enabled, can_share, created_by, created_at, updated_at]
       additionalProperties: false
       properties:
         id: {type: string, format: uuid}
@@ -27470,7 +27470,8 @@ components:
         body: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/WikiBlock'}}
         body_text: {type: string}
         version: {type: integer, description: The ETag value.}
-        share_token: {type: [string, 'null'], description: 'The shareable link token, shown only to the doc creator or a System Admin (can_share); null for every other reader.'}
+        share_token: {type: [string, 'null'], description: 'The shareable link token. Only its sha256 hash is stored, so it is returned once, in the response of the share call that minted it (doc creator or System Admin); null on every read.'}
+        share_enabled: {type: boolean, description: 'A share link is active. Enabling again replaces the old link with a new one.'}
         can_share: {type: boolean, description: 'True when the caller may mint or revoke the share link (doc creator or System Admin).'}
         created_by: {type: [string, 'null'], format: uuid}
         created_at: {type: string, format: date-time}
