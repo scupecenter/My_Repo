@@ -398,7 +398,7 @@ GuestAccessController,
       DashboardFinanceController, // 0.15.206 (own line: the restricted financial summary)
       IssuesTrendController, // 0.15.869 (own line)
       TaskChecklistController, // 0.15.887 (own line)
-      RecurringTasksController, // FT-04 (4265: recurring tasks, own line)
+      RecurringTasksController, // FT-04 (9411: recurring tasks, own line)
       TimeController, // 0.15.1452 (own line)
       WarehouseStockCardController, // 0.15.593 (own line)
       OnAirBoardController, // 0.15.896 (own line)
@@ -481,7 +481,7 @@ GuestAccessService,
       PartialCreditService, // 0.15.269 progress standards
       SigninBlockService, // sign-in block (own line)
       TaskChecklistService, // 0.15.887 (own line)
-      RecurringTasksService, // FT-04 (4265: recurring tasks, own line)
+      RecurringTasksService, // FT-04 (9411: recurring tasks, own line)
       TimeService, // 0.15.1452 (own line)
       MediaExportService, // media export (own line)
       DashboardFinanceService, // 0.15.206 (own line)

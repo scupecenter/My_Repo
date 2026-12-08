@@ -21,7 +21,7 @@ const saveSchema = z.object({
 const deleteSchema = z.object({ reason }).strict();
 
 /**
- * FT-04 (migration 4265): recurring tasks. One rule per workflow task: on its schedule (daily / weekly / monthly)
+ * FT-04 (migration 9411): recurring tasks. One rule per workflow task: on its schedule (daily / weekly / monthly)
  * the hourly tick resets a finished task (approved, skipped or n/a) to open with its dates shifted forward and its
  * checklist unticked, and advances the rule to its next run. A task still open is never reset: the tick leaves it
  * alone and fires the hour it finishes. The rule shape is the PM schedule's (a recurrence + a next due date); the

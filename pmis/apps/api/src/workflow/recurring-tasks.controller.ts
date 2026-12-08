@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, Header, HttpCode, Param, Post, Put, Req 
 import type { Request } from 'express';
 import { RecurringTasksService } from './recurring-tasks.service';
 
-/** FT-04 (migration 4265): recurring tasks — one schedule rule per workflow task, reset by the hourly tick. */
+/** FT-04 (migration 9411): recurring tasks — one schedule rule per workflow task, reset by the hourly tick. */
 @Controller('recurring-tasks')
 export class RecurringTasksController {
   constructor(private readonly svc: RecurringTasksService) {}

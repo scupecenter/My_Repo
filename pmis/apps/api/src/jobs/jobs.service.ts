@@ -238,7 +238,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     return result;
   }
 
-  /** FT-04 (4265): the hourly reset of due recurring tasks (recurring_tasks_tick). Never throws; null-safe like the other ticks. */
+  /** FT-04 (9411): the hourly reset of due recurring tasks (recurring_tasks_tick). Never throws; null-safe like the other ticks. */
   private async recurringTasks(): Promise<number> {
     if (!(await this.jobEnabled('recurring_tasks'))) return 0;
     const n = await this.runs.run('recurring_tasks', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT recurring_tasks_tick() AS n`)[0]?.n ?? 0));
