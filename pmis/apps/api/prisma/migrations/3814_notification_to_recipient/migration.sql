@@ -54,6 +54,9 @@ CREATE OR REPLACE FUNCTION outbound_claim_channels(p_limit integer)
 RETURNS TABLE (id uuid, destination_id uuid, channel text, target text, payload jsonb, attempts integer, provider text, sender text, secret_enc text, templates jsonb)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
+  IF public.app_ctx_via() IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS DISTINCT FROM 'outbound_send' THEN
+    RAISE EXCEPTION '%: job context required', 'outbound_claim_channels' USING ERRCODE = 'insufficient_privilege';  -- in-DB proof: the signed outbound_send job context only
+  END IF;
   IF NOT public.outbound_enabled_now() THEN RETURN; END IF;
   UPDATE public.outbound_deliveries l SET held_since = coalesce(l.held_since, now())
    WHERE l.status = 'queued' AND l.channel IS NOT NULL AND l.next_attempt_at <= now() AND l.recipient_id IS NOT NULL
