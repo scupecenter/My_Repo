@@ -37,6 +37,7 @@ CREATE OR REPLACE FUNCTION signoff_settings_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE r jsonb;
 BEGIN
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: a signed-in person or a signed job
   SELECT jsonb_build_object(
     'enabled', coalesce((s.value ->> 'enabled')::boolean, false),
     'steps', coalesce((s.value ->> 'steps')::int, 2),
@@ -143,6 +144,7 @@ END $$;
 CREATE OR REPLACE FUNCTION signoff_doc_visible(p_kind text, p_ref uuid) RETURNS boolean
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RETURN false; END IF;  -- door rule: a signed-in person or a signed job; a row policy helper answers false, it never raises
   IF p_kind = 'file' THEN
     RETURN EXISTS (SELECT 1 FROM public.document_files f JOIN public.document_slots s ON s.id = f.slot_id WHERE f.id = p_ref AND public.app_region_read(s.is_global, s.region_id));
   ELSIF p_kind = 'generated' THEN
