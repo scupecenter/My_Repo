@@ -27,7 +27,9 @@ export type ErrorCode =
   // 0396 (0.15.292): the Media gallery thumbnails
   | 'thumbnail_unsupported' | 'thumbnails_unavailable'
   // 0371 (0.15.266): the archive before a project data reset
-  | 'archive_required' | 'archive_expired' | 'cooloff_active';
+  | 'archive_required' | 'archive_expired' | 'cooloff_active'
+  // 2200 (0.15.75): the Mail section switch
+  | 'mail_off';
 
 export interface FieldError {
   path: string;
@@ -122,6 +124,7 @@ const TITLES: Record<string, string> = {
   storage_not_supported: 'The document store is not supported here',
   quarantine_unavailable: 'The quarantine directory cannot be made',
   maintenance: 'A project data reset is running',
+  mail_off: 'The Mail section is off',
   sign_in_paused: 'Sign-ins are paused',
 };
 
