@@ -44,3 +44,14 @@ WHERE p.pronamespace = 'public'::regnamespace AND p.prokind = 'f' AND p.proname 
 SELECT CASE WHEN has_function_privilege('sham_app', 'public.ren_sham_sweep()', 'EXECUTE') OR has_function_privilege('pmis_app', 'public.ren_sham_sweep()', 'EXECUTE')
             THEN 'callable' ELSE 'none' END;
 -- @end
+
+-- @case RL-INV-12
+-- @title The intake and field-form tables take no direct INSERT, UPDATE, DELETE or TRUNCATE from sham_app or pmis_app (writes only through the intake_* and field_form_submit doors)
+-- @category grants-rls
+-- @expect output none
+SELECT coalesce(string_agg(t || ':' || r || ':' || p, ', ' ORDER BY t, r, p), 'none')
+FROM (VALUES ('field_form_submissions'), ('intake_forms'), ('intake_submissions')) x(t)
+CROSS JOIN (VALUES ('sham_app'), ('pmis_app')) y(r)
+CROSS JOIN (VALUES ('INSERT'), ('UPDATE'), ('DELETE'), ('TRUNCATE')) z(p)
+WHERE has_table_privilege(r, 'public.' || t, p);
+-- @end
