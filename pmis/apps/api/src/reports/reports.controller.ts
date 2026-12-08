@@ -36,7 +36,7 @@ export class ReportsController {
     return r;
   }
 
-  /** The switch "send to company contacts" (8619). OFF by default; a System Admin turns it ON with a reason. Nothing external is sent while it is OFF. */
+  /** The switch "send to company contacts" (8404). OFF by default; a System Admin turns it ON with a reason. Nothing external is sent while it is OFF. */
   @Get('settings/reports/company-contacts')
   async getCompanyContacts(@Res({ passthrough: true }) res: Response) {
     const r = await this.svc.getCompanyContactsSwitch();
@@ -150,6 +150,7 @@ export class ReportsController {
 
   /** The report as an A4 PDF made by the PDF engine (Chromium on the server). A file out of the system, so the admin export lock applies. */
   @ExportAction()
+  @HttpCode(200)
   @Post('reports/:key/pdf')
   @HttpCode(200)
   async pdfOf(@Auth() auth: AuthContext, @Param('key') key: string, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<StreamableFile> {

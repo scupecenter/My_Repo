@@ -24,7 +24,7 @@ let DESIGNS: ReportDesign[] = [];
 const CFG = { logo: false, header_en: '', header_ar: '', formats: {} as Record<string, ('csv' | 'pdf' | 'email')[]>, row_limit: 5000, hidden: [] as string[], retention_days: 365, version: 1, updated_at: null as string | null };
 const cfgBody = (): ReportsSettings => ({ ...CFG, roles: [{ code: 'PM', name_en: 'Project Manager', name_ar: 'مدير المشروع' }, { code: 'CW', name_en: 'Civil Works', name_ar: 'الأعمال المدنية' }],
   reports: ITEMS.map((i) => ({ key: i.key, title_en: i.title_en, title_ar: i.title_ar })), allowed_formats: ['csv', 'pdf', 'email'], updated_by: null, can_edit: true });
-// 0.15.613: the switch "send to company contacts" is OFF until a System Admin turns it ON
+// 0.15.8404: the switch "send to company contacts" is OFF until a System Admin turns it ON
 const SW = { enabled: false, text_enabled: true, attachments_enabled: false, allowed_types: ['pdf'] as string[], allow_upload: false, allow_executables: false, max_attachment_kb: 5120, version: 1, updated_at: null as string | null };
 const FILE_TYPES: Record<string, string> = { pdf: 'document', docx: 'document', xlsx: 'sheet', csv: 'text', txt: 'text', png: 'image', exe: 'executable' };
 const swBody = (): ReportsCompanyContacts => ({ enabled: SW.enabled, updated_at: SW.updated_at, updated_by: null, version: SW.version, can_edit: true, text_enabled: SW.text_enabled, attachments_enabled: SW.attachments_enabled, allowed_types: SW.allowed_types, allow_upload: SW.allow_upload, allow_executables: SW.allow_executables, max_attachment_kb: SW.max_attachment_kb, file_types: FILE_TYPES });

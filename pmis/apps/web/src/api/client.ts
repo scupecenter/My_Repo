@@ -220,4 +220,3 @@ export async function downloadFile(path: string, query?: RequestOptions['query']
   }
   return name;
 }
-

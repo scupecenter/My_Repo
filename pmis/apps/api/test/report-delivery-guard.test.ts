@@ -59,16 +59,45 @@ describe('report_delivery_guard: limiter and quota', () => {
 });
 
 describe('report_delivery_purge: real deletion', () => {
-  it('deletes deliveries older than the retention and keeps the newer ones; closed to the app role and PUBLIC', async () => {
+  const asJob = async <T>(role: string, fn: () => Promise<T>): Promise<T> => {
+    await db.query(`SET ROLE ${role}`);
+    try {
+      await db.query('BEGIN');
+      await beginAs(db, null, { via: 'job', jobName: 'log_purge' });
+      return await fn();
+    } finally {
+      await db.query('ROLLBACK');
+      await db.query('RESET ROLE');
+    }
+  };
+
+  it('deletes deliveries older than the retention and keeps the newer ones, from the job context', async () => {
     const u = await actor(app, db, { grants: [['sites', 'view']] });
     const old = await addDelivery(u.user.id, 4000);
     const fresh = await addDelivery(u.user.id, 1);
-    const r = await db.query(`SELECT report_delivery_purge() AS n`);
-    expect(Number(r.rows[0].n)).toBeGreaterThanOrEqual(1);
-    const left = await db.query(`SELECT id FROM report_deliveries WHERE id = ANY($1::uuid[])`, [[old, fresh]]);
-    expect(left.rows.map((x) => x.id)).toEqual([fresh]);
+    const { n, left } = await asJob('pmis_app', async () => {
+      const r = await db.query(`SELECT report_delivery_purge() AS n`);
+      const rows = await db.query(`SELECT id FROM report_deliveries WHERE id = ANY($1::uuid[])`, [[old, fresh]]);
+      return { n: Number(r.rows[0].n), left: rows.rows.map((x) => x.id) };
+    });
+    expect(n).toBeGreaterThanOrEqual(1);
+    expect(left).toEqual([fresh]);
+  });
+
+  it('is refused for a signed-in user of the app role, and for the app role without a context; closed to PUBLIC', async () => {
+    const u = await actor(app, db, { grants: [['sites', 'view']] });
+    const old = await addDelivery(u.user.id, 4000);
+    await expect(asApp(u.user.id, () => db.query(`SELECT report_delivery_purge()`))).rejects.toThrow(/job only/i);
+    await db.query('SET ROLE pmis_app');
+    try {
+      await expect(db.query(`SELECT report_delivery_purge()`)).rejects.toThrow(/job only|insufficient/i);
+    } finally {
+      await db.query('RESET ROLE');
+    }
+    const still = await db.query(`SELECT id FROM report_deliveries WHERE id = $1`, [old]);
+    expect(still.rows).toHaveLength(1);
     const p = await db.query(`SELECT has_function_privilege('public', 'report_delivery_purge()', 'EXECUTE') AS pub, has_function_privilege('pmis_app', 'report_delivery_purge()', 'EXECUTE') AS app`);
-    expect(p.rows[0]).toEqual({ pub: false, app: false });
+    expect(p.rows[0]).toEqual({ pub: false, app: true });
   });
 });
 

@@ -18,14 +18,16 @@ DO $$ BEGIN
 END $$;
 COMMENT ON COLUMN report_schedules.alert IS 'Report Center alert (contract 0.15.607): send only when the metric total meets the condition. NULL = always send.';
 
-CREATE OR REPLACE FUNCTION report_schedule_json(s public.report_schedules) RETURNS jsonb
-LANGUAGE sql STABLE SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT jsonb_build_object('id', s.id, 'name', s.name, 'report_key', s.report_key, 'params', s.params, 'recipients', to_jsonb(s.recipients), 'note', s.note,
-    'cadence', s.cadence, 'weekday', s.weekday, 'day_of_month', s.day_of_month, 'enabled', s.enabled, 'owner_id', s.owner_id,
-    'last_run_at', s.last_run_at, 'last_error', s.last_error, 'last_delivery_id', s.last_delivery_id,
-    'alert', s.alert, 'last_alert_hit', s.last_alert_hit, 'last_alert_value', s.last_alert_value,
-    'next_due_at', public.export_schedule_next(jsonb_build_object('cadence', s.cadence, 'weekday', s.weekday, 'day_of_month', s.day_of_month), coalesce(s.last_run_at, s.created_at)))
-$$;
+-- The schedule JSON gains the alert keys. Patched in place (not rewritten) so the keys added by earlier migrations (contact_ids, 8404) stay.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.report_schedule_json(public.report_schedules)'::regprocedure);
+  IF position('last_alert_hit' IN def) = 0 THEN
+    IF position('''last_delivery_id'', s.last_delivery_id,' IN def) = 0 THEN RAISE EXCEPTION 'report_schedule_json: the last_delivery_id anchor was not found'; END IF;
+    EXECUTE replace(def, '''last_delivery_id'', s.last_delivery_id,', '''last_delivery_id'', s.last_delivery_id, ''alert'', s.alert, ''last_alert_hit'', s.last_alert_hit, ''last_alert_value'', s.last_alert_value,');
+  END IF;
+END $$;
 
 -- Set (object) or clear (NULL / JSON null) the alert of one of the caller's own live schedules; returns the schedule.
 CREATE OR REPLACE FUNCTION report_schedule_alert_set(p_id uuid, p_alert jsonb) RETURNS jsonb

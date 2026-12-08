@@ -12,11 +12,11 @@ import { DbService } from '../db/db.service';
 import { CompanyScoreService } from '../contractors/company-score.service';
 import { MailService } from '../mail/mail.service';
 import { RegistersService } from '../registers/registers.service';
-import { reportHtml } from './report-html';
 import { joinRuns, joinSchema } from './report-join';
 import { applyCanvas, applyLayout, layoutShape } from './report-layout';
 import { sortRunRows } from './report-sort';
 import { isSourceKey, REPORT_GROUPS, REPORTS, reportByKey, SOURCE_PREFIX, sourceRegisterOf, type ReportBy, type ReportDef } from './report-catalogue';
+import { reportHtml } from './report-html';
 
 /** One report run reads at most this many rows (Settings > Reports sets a lower limit in step 5). */
 export const MAX_ROWS = 5000;
@@ -50,7 +50,7 @@ const runShape = {
 const runBody = z.object(runShape).strict();
 const sendBody = z.object({ ...runShape, recipients: z.array(z.string().uuid()).min(1).max(20), note: z.string().max(500).optional() }).strict();
 
-/** 8619: a notice to the saved contacts of a company. The same run options as a send, the contacts instead of the system users. */
+/** 8404: a notice to the saved contacts of a company. The same run options as a send, the contacts instead of the system users. */
 const sendContactsBody = z.object({ ...runShape, contact_ids: z.array(z.string().uuid()).min(1).max(20), note: z.string().max(500).optional(), format: z.enum(['text', 'pdf', 'upload']).default('text') }).strict();
 /** 8405: the switch and the file options in one save (System Admin, a reason, step-up). A key that is not sent keeps its value. */
 const companySwitchBody = z.object({
@@ -219,7 +219,7 @@ export class ReportsService {
   }
 
   /**
-   * 8619: the switch "send to company contacts" (Settings > Data > Reports). OFF by default; while OFF nothing leaves the system for a contact.
+   * 8404: the switch "send to company contacts" (Settings > Data > Reports). OFF by default; while OFF nothing leaves the system for a contact.
    * Read by everyone signed in (the send form shows why it is disabled); changed only by a System Admin or an all-regions settings delegate (a reason, If-Match; audited).
    */
   async getCompanyContactsSwitch(): Promise<CompanyContactsCfg> {

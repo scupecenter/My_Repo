@@ -1,5 +1,5 @@
--- 9367_report_contact_files: a file on the report mail to a company contact, the file options of Settings, and the mail kind that keeps the mail behind the Mail policy (Report Center, contract 0.15.8405).
--- Mirror: db/sql/9367_report_contact_files.sql (kept identical to prisma/migrations/9367_report_contact_files/migration.sql). Needs 8619, 8621 and 8633 (8633 defines report_company_may_send and report_company_require_sender).
+-- 8405_report_contact_files: a file on the report mail to a company contact, the file options of Settings, and the mail kind that keeps the mail behind the Mail policy (Report Center, contract 0.15.8405).
+-- Mirror: db/sql/8405_report_contact_files.sql (kept identical to prisma/migrations/8405_report_contact_files/migration.sql). Needs 8404.
 --
 -- 8404 sent a text notice. This step lets a System Admin allow a file on that mail, behind switches that are OFF by default: the form of the mail (text, a generated PDF of the report,
 -- a file the sender uploads), the file types (a closed catalogue; executable types only with their own switch), the largest file, and whether an upload is allowed.
@@ -9,6 +9,7 @@
 --      admin_save_reports_company_contacts (System Admin only, a reason, step-up, If-Match, audited) replaces admin_set_reports_company_contacts.
 --   4. mail kind report_company_contact joins mail_kind_catalogue (patched in place). mail_policy_check treats the recipient of that kind as an outside address always, so the mail leaves
 --      only when the Mail policy sets the kind to internal_external and the security lock block_public_sharing is off. No other kind changes.
+--   5. report_company_may_send / report_company_require_sender: the right to send is the view and edit right of Contractors, or System Admin.
 --   6. report_company_mail_result(delivery, contact, mail, file name, file, source): the status of one mail; with a file it stores the file of a queued mail after the same checks.
 --      report_company_contact_options(company): the contacts a report may go to.
 
@@ -187,6 +188,21 @@ BEGIN
   END IF;
 END $$;
 
+-- 5. who may send: the view and the edit right of Contractors, or a System Admin ------------------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION report_company_may_send() RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT public.app_actor() IS NOT NULL AND (public.app_actor_is_system_admin()
+    OR (public.app_has_permission(public.app_actor(), 'contractors', 'view'::"PermissionAction") AND public.app_has_permission(public.app_actor(), 'contractors', 'edit'::"PermissionAction")))
+$$;
+
+CREATE OR REPLACE FUNCTION report_company_require_sender() RETURNS void
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF NOT public.report_company_may_send() THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'You need the view and edit rights of Contractors to send a report to a company contact.'));
+  END IF;
+END $$;
+
 -- 6. the result of one mail and its file -------------------------------------------------------------------------------------------------------------------------------
 -- Answers the status of a mail made for a contact of the caller's own delivery ('queued', 'suppressed', ...). With a file it also stores the file, only for a queued mail, after the same
 -- checks as the preview. p_source is 'generated' or 'upload'; an upload needs allow_upload. A suppressed mail keeps no copy of the file.
@@ -245,13 +261,13 @@ DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['mail_attachment_of(uuid)', 'report_contact_file_types()', 'report_contact_file_check(text,bytea,jsonb)', 'reports_company_contacts_json()',
-    'admin_save_reports_company_contacts(jsonb,text,integer)', 'report_company_mail_result(uuid,uuid,uuid,text,bytea,text)', 'report_company_contact_options(uuid)'] LOOP
+    'admin_save_reports_company_contacts(jsonb,text,integer)', 'report_company_may_send()', 'report_company_require_sender()', 'report_company_mail_result(uuid,uuid,uuid,text,bytea,text)', 'report_company_contact_options(uuid)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION report_contact_file_types(), report_contact_file_check(text, bytea, jsonb), reports_company_contacts_json(), admin_save_reports_company_contacts(jsonb, text, integer),
-      report_company_mail_result(uuid, uuid, uuid, text, bytea, text), report_company_contact_options(uuid), mail_attachment_of(uuid) TO pmis_app;
+      report_company_may_send(), report_company_require_sender(), report_company_mail_result(uuid, uuid, uuid, text, bytea, text), report_company_contact_options(uuid), mail_attachment_of(uuid) TO pmis_app;
   END IF;
 END $$;

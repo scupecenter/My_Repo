@@ -8,6 +8,23 @@ import { HYBRID, isHybrid, isRealJob } from '@/lib/hybrid';
  * Keep this the single list; the real API grows by adding lines here, and by changing `VITE_REAL_API` later.
  */
 export const REAL_API_AUTH_USERS = [
+  // GAP2-06..09 (migration 9120): advanced operations.
+  ['get', '/settings/advanced-ops'],
+  ['put', '/settings/advanced-ops'],
+  ['post', '/approval-quorum/policies'],
+  ['post', '/approval-quorum/evaluate'],
+  ['post', '/approval-quorum/votes'],
+  ['post', '/vendor-sla/rules'],
+  ['post', '/vendor-sla/assess'],
+  ['post', '/vendor-sla/scorecards/generate'],
+  ['get', '/vendor-sla/scorecards'],
+  ['post', '/document-review/compare'],
+  ['post', '/document-review/stamps'],
+  ['get', '/document-review/files/:file_id/stamps'],
+  ['post', '/incident-investigations'],
+  ['post', '/incident-investigations/capa'],
+  ['post', '/incident-investigations/close'],
+  ['get', '/incident-investigations/indicators'],
   ['post', '/auth/local/login'],
   ['post', '/auth/local/password'],
   ['post', '/auth/local/password-reset/request'],
@@ -554,6 +571,10 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/imports/match'],
   ['put', '/settings/imports/match'],
   ['post', '/settings/imports/match/test'],
+  // Contract 0.15.935 (migration 0935): who may merge duplicate sites, and the merge log.
+  ['get', '/settings/imports/merge'],
+  ['put', '/settings/imports/merge'],
+  ['get', '/settings/site-merge/log'],
   ['get', '/settings/template-change-notice'],
   ['put', '/settings/template-change-notice'],
   // Contract 0.15.1 (migration 0081; apps/api: settings): the shared layout of the side menu.
@@ -987,20 +1008,17 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/reports/:key/xlsx'],
   ['post', '/reports/:key/docx'],
   ['post', '/reports/:key/png'],
+  // Contract 0.15.8401: send by email and the delivery log.
   ['post', '/reports/:key/send'],
-  ['get', '/settings/reports'],
-  ['get', '/settings/reports/company-contacts'],
-  ['put', '/settings/reports/company-contacts'],
-  ['post', '/reports/:key/send-contacts'],
-  ['put', '/settings/reports'],
+  ['get', '/reports/deliveries'],
+  ['get', '/reports/deliveries/:id/snapshot'],
+  // Contract 0.15.8402: schedules.
   ['get', '/reports/schedules'],
   ['put', '/reports/schedules'],
   ['delete', '/reports/schedules/:id'],
   ['get', '/reports/designs'],
   ['put', '/reports/designs'],
   ['delete', '/reports/designs/:id'],
-  ['get', '/reports/deliveries'],
-  ['get', '/reports/deliveries/:id/snapshot'],
   // Report Center public share (apps/api: reports/report-shares.controller.ts): share a report by link; the public token read needs no auth.
   ['get', '/settings/reports/public-share'],
   ['put', '/settings/reports/public-share'],
@@ -1008,6 +1026,17 @@ export const REAL_API_AUTH_USERS = [
   ['delete', '/reports/shares/:id'],
   ['post', '/reports/:key/share'],
   ['get', '/public/reports/:token'],
+  // Contract 0.15.8403: settings.
+  ['get', '/settings/reports'],
+  ['put', '/settings/reports'],
+  // Contract 0.15.8404: notice to company contacts.
+  ['get', '/settings/reports/company-contacts'],
+  ['put', '/settings/reports/company-contacts'],
+  ['post', '/reports/:key/send-contacts'],
+  // Contract 0.15.8405: a file on the notice to company contacts.
+  ['get', '/reports/company-contacts/options'],
+  ['post', '/reports/:key/send-contacts/preview'],
+  ['post', '/reports/:key/send-contacts/preview-file'],
   ['get', '/exports/schedules'],
   ['put', '/exports/schedules'],
   ['delete', '/exports/schedules/:id'],
@@ -1077,10 +1106,6 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/groups'],
   ['post', '/me/notify-admins'],
   ['post', '/auth/employee-id'],
-  // Contract 0.15.8405: a file on the notice to company contacts.
-  ['get', '/reports/company-contacts/options'],
-  ['post', '/reports/:key/send-contacts/preview'],
-  ['post', '/reports/:key/send-contacts/preview-file'],
   // Contract 0.15.62 (migration 0146; apps/api: settings): the project data reset in Settings, with two System Admins.
   ['get', '/settings/data-reset'],
   ['put', '/settings/data-reset/settings'],

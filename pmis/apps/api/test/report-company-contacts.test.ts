@@ -5,7 +5,7 @@ import { beginAs, startApp, superDb } from './helpers';
 import { actor, plainAdmin } from './wf-helpers';
 
 /**
- * Contract 0.15.8619 and 0.15.9367 (migrations 8619, 9367): a report notice to saved company contacts, behind a switch that is OFF by default; the file on the mail and its options;
+ * Contract 0.15.8404 and 0.15.8405 (migrations 8404, 8405): a report notice to saved company contacts, behind a switch that is OFF by default; the file on the mail and its options;
  * the mail kind report_company_contact that stays behind the Mail policy; the right (view and edit of Contractors, or System Admin); every change and send is audited.
  */
 let app: NestExpressApplication;
