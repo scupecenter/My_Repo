@@ -44,6 +44,8 @@ DECLARE v jsonb;
     "allow_record_links": true, "max_record_links": 5, "show_read_state": true, "recipient_id_display": "employee_id"}'::jsonb;
   k text; out jsonb := d;
 BEGIN
+  IF public.app_actor() IS NULL THEN
+    RAISE EXCEPTION 'unauthenticated' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT value INTO v FROM public.settings WHERE key = 'messaging.features';
   IF v IS NULL OR jsonb_typeof(v) <> 'object' THEN RETURN d; END IF;
   FOREACH k IN ARRAY b LOOP
@@ -63,9 +65,12 @@ BEGIN
 END $$;
 
 CREATE OR REPLACE FUNCTION messaging_open() RETURNS boolean
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT (public.messaging_features() ->> 'enabled')::boolean
-$$;
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN
+    RAISE EXCEPTION 'unauthenticated' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN (public.messaging_features() ->> 'enabled')::boolean;
+END $$;
 
 CREATE OR REPLACE FUNCTION messaging_features_state() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -422,7 +427,6 @@ BEGIN
     RAISE EXCEPTION 'the message text is empty or too long' USING ERRCODE = 'check_violation'; END IF;
   INSERT INTO public.message_versions (message_id, version, body, saved_by)
   SELECT m.id, coalesce(max(v.version), 0) + 1, m.body, a FROM public.message_versions v WHERE v.message_id = m.id GROUP BY m.id;
-  PERFORM set_config('app.msg_write', '1', true);
   UPDATE public.messages SET body = p_body, edited_at = clock_timestamp() WHERE id = m.id;
   INSERT INTO public.audit_log (action, entity_type, entity_id, after, actor_id)
   VALUES ('message_edited', 'message', m.id::text, jsonb_build_object('thread_id', m.thread_id), a);
@@ -445,7 +449,6 @@ BEGIN
     RAISE EXCEPTION 'the delete window has closed' USING ERRCODE = 'invalid_parameter_value'; END IF;
   INSERT INTO public.message_versions (message_id, version, body, saved_by)
   SELECT m.id, coalesce(max(v.version), 0) + 1, m.body, a FROM public.message_versions v WHERE v.message_id = m.id GROUP BY m.id;
-  PERFORM set_config('app.msg_write', '1', true);
   UPDATE public.messages SET body = '', deleted_at = clock_timestamp(), deleted_by = a WHERE id = m.id;
   INSERT INTO public.audit_log (action, entity_type, entity_id, after, actor_id)
   VALUES ('message_deleted', 'message', m.id::text, jsonb_build_object('thread_id', m.thread_id), a);
@@ -532,7 +535,8 @@ END $$;
 CREATE OR REPLACE FUNCTION messages_guarded_write() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
-  IF app_is_seeding() OR current_setting('app.msg_write', true) = '1' THEN RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END; END IF;
+  -- door rule: only the owner of the msg_* doors (SECURITY DEFINER, so current_user is the definer role) or seeding; a plain session setting cannot open the wall
+  IF app_is_seeding() OR current_user IN ('pmis_definer', 'sham_definer') THEN RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END; END IF;
   RAISE EXCEPTION 'messages change only through the msg_* doors (% blocked)', TG_OP USING ERRCODE = 'insufficient_privilege';
 END $$;
 DROP TRIGGER messages_append_only ON public.messages;
