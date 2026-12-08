@@ -210,6 +210,7 @@ CREATE OR REPLACE FUNCTION slack_workspace_lookup_by_id(p_id uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE w public.slack_workspaces%ROWTYPE;
 BEGIN
+  PERFORM public.calc_require_admin('admin.settings', false);  -- in-DB admin proof: this row carries the encrypted bot token and signing secret
   SELECT * INTO w FROM public.slack_workspaces WHERE id = p_id;
   IF w.id IS NULL THEN RETURN NULL; END IF;
   RETURN jsonb_build_object('id', w.id, 'team_id', w.team_id, 'team_name', w.team_name, 'bot_token_enc', w.bot_token_enc,
