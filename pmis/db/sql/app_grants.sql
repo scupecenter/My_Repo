@@ -164,7 +164,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON data_reset_archives, entity_aliases, 
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON media_geo, plan_freezes, plan_freeze_rows, record_edit_presence FROM pmis_app;  -- 476 / 620 / 344: only through media_geo_put, plan_freeze_create / plan_freeze_hide and edit_presence_ping / edit_presence_stop (all SECURITY DEFINER, checked)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON warehouse_item_suppliers, warehouse_reorder_limits, wh_rma FROM pmis_app;  -- 1541 / 412 / 1517: only through admin_save_item_supplier, admin_save_reorder_limit and wh_rma_create / wh_rma_set_status (owner pmis_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON gate_passed_events FROM pmis_app;  -- 8108 / 9156: stored gate-passed events are written only by gate_passed_scan (owner pmis_definer); reads stay row-scoped to the site's region (RLS)
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON meetings FROM pmis_app;  -- 2120: only through the meeting_* doors
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON meeting_participants FROM pmis_app;  -- 2120: only through the meeting_* doors
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON meeting_decisions FROM pmis_app;  -- 2120: only through the meeting_* doors
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON connect_meetings FROM pmis_app;  -- 2120: only through the meeting_* doors
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON connect_meeting_participants FROM pmis_app;  -- 2120: only through the meeting_* doors
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON connect_meeting_decisions FROM pmis_app;  -- 2120: only through the meeting_* doors
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON user_presence FROM pmis_app;  -- 2120: only through presence_set
