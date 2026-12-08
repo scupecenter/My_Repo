@@ -19,4 +19,8 @@ describe('door proof (3121)', () => {
     expect(s).toContain('public.app_actor() IS NULL');
     expect(s).toContain('insufficient_privilege');
   });
+  it('the application role cannot write the annotation tables directly', async () => {
+    const r = await db.query(`SELECT has_table_privilege('pmis_app', 'public.media_annotations', 'INSERT') AS a, has_table_privilege('pmis_app', 'public.annotation_rounds', 'UPDATE') AS b, has_table_privilege('pmis_app', 'public.media_annotations', 'SELECT') AS c`);
+    expect(r.rows[0]).toEqual({ a: false, b: false, c: true });
+  });
 });
