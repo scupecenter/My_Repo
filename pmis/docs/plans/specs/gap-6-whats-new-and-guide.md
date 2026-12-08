@@ -1,4 +1,4 @@
-# Gap 6: What's new page and short guide (Telecom Site Delivery Workspace)
+# Gap 6: What's new page and short guide (Sham PMIS)
 
 Status (checked against main 2026-12-04): built, code found: `apps/web/src/content/whatsNew.ts`, route `/whats-new`, `/guide`.
 
