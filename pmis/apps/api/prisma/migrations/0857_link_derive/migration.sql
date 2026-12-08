@@ -13,6 +13,10 @@ CREATE OR REPLACE FUNCTION link_derive_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE s record;
 BEGIN
+  -- Door rule (pure reader): a signed-in person, or a signed background job (no person, via job, with a job name). Anyone else is refused.
+  IF public.app_actor() IS NULL AND NOT (public.app_ctx_user() IS NULL AND coalesce(public.app_ctx_via(), '') = 'job' AND nullif(public.app_ctx_get('job_name'), '') IS NOT NULL) THEN
+    RAISE EXCEPTION 'link_derive_json: a signed-in user or a signed job is required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   SELECT value, updated_at, updated_by INTO s FROM public.settings WHERE key = 'registers.link_derive';
   RETURN jsonb_build_object(
     'rules', coalesce(s.value, '[]'::jsonb),
