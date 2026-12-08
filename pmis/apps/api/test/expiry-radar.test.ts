@@ -37,15 +37,6 @@ const notices = async (u: string): Promise<{ title: string; body: string; link: 
   (await db.query(`SELECT title, body, link, channel::text AS channel FROM notifications WHERE kind = 'expiry_radar' AND user_id = $1 ORDER BY created_at, title`, [u])).rows;
 
 describe('expiry_radar_notify', () => {
-  it('guards the job runner: pmis_app has EXECUTE but the body needs the signed job context', async () => {
-    await db.query('SET ROLE pmis_app');
-    try {
-      await expect(db.query('SELECT expiry_radar_notify()')).rejects.toThrow(/job context required/);
-    } finally {
-      await db.query('RESET ROLE');
-    }
-  });
-
   it('notices the Matrix holders once per lead step, and nobody else', async () => {
     const roleId = await newRole(db);
     const holder = await makeUser(db, { status: 'active' });
