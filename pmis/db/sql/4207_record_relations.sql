@@ -148,6 +148,10 @@ CREATE OR REPLACE FUNCTION record_relations_of(p_register text, p_entity uuid) R
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE src public.register_records; regs int[]; out jsonb := '[]'::jsonb; x record; o public.register_records; oregs int[];
 BEGIN
+  -- grant-gate: a signed-in actor, or a signed job context (via = job with a job_name); nothing else.
+  IF public.app_actor() IS NULL AND (public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'record_relations_of: sign in or job context required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   SELECT * INTO src FROM public.register_records r WHERE r.register_key = p_register AND r.entity_id = p_entity AND r.is_current AND r.state <> 'voided';
   IF NOT FOUND THEN RETURN out; END IF;
   IF NOT public.app_region_read(src.is_global, src.region_id) THEN RETURN out; END IF;
