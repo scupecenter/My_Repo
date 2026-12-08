@@ -296,6 +296,7 @@ CREATE OR REPLACE FUNCTION public.automation_apply_actions(p_recipe public.autom
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE a jsonb; applied jsonb := '[]'::jsonb; skipped jsonb := '[]'::jsonb; u uuid; mk text; mutable boolean;
 BEGIN
+  -- grant-gate: internal helper, EXECUTE is revoked from PUBLIC and given to nobody but the owner; only automation_recipe_fire and automation_recipes_run call it
   o_record := p_record;
   mutable := p_record.state IN ('entry', 'in_review');
   SELECT d.module_key INTO mk FROM public.register_definitions d WHERE d.register_key = p_record.register_key;
@@ -375,6 +376,9 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public 
 DECLARE r public.automation_recipes%ROWTYPE; rec public.register_records%ROWTYPE; total int := 0; applied jsonb; skipped jsonb;
   out_rec public.register_records%ROWTYPE; a jsonb; n int := 0; f jsonb; ok boolean;
 BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'automation_recipes' THEN
+    RAISE EXCEPTION 'automation_recipes_run: the signed automation_recipes job context is required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM set_config('app.automation_runner', '1', true);
   FOR r IN SELECT * FROM public.automation_recipes WHERE enabled AND trigger_event = 'scheduled'
            AND (last_run_at IS NULL OR now() >= last_run_at + make_interval(hours => schedule_every_hours)) ORDER BY name, id LOOP

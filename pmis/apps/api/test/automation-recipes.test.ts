@@ -158,6 +158,7 @@ describe('automation recipes (4240)', () => {
           actions: [{ kind: 'set_field', field: 'remark', value: 'auto: daily' }],
         })),
       ])).rows[0].j as J;
+      await beginAs(db, adminId, { via: 'job', jobName: 'automation_recipes' });
       const first = Number((await db.query('SELECT automation_recipes_run() AS n')).rows[0].n);
       expect(first).toBeGreaterThanOrEqual(1);
       const after = (await db.query(`SELECT data ->> 'remark' AS remark FROM register_records WHERE id = $1`, [rec.id])).rows[0].remark;
@@ -170,6 +171,19 @@ describe('automation recipes (4240)', () => {
     } catch (e) {
       await db.query('ROLLBACK');
       throw e;
+    }
+  });
+});
+
+describe('automation_recipes_run door proof', () => {
+  it('requires the signed automation_recipes job with the IS DISTINCT FROM form', async () => {
+    const d = await superDb();
+    try {
+      const src = (await d.query(`SELECT prosrc FROM pg_proc WHERE proname = 'automation_recipes_run'`)).rows[0].prosrc as string;
+      expect(src).toContain(`public.app_ctx_get('job_name') IS DISTINCT FROM 'automation_recipes'`);
+      expect(src).not.toContain(`->> 'job_name'`);
+    } finally {
+      await d.end();
     }
   });
 });
