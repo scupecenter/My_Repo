@@ -558,7 +558,7 @@ describe('audit log archive (9184)', () => {
     const cur = await api.call('get', '/settings/log-retention');
     expect(cur.body.audit_log_months).toBe(12);
     expect(cur.body.audit_log_years).toBe(10);
-    const put = (m: number) => api.call('put', '/settings/log-retention', { reason: 'archive window', system_log_days: cur.body.system_log_days, security_log_days: cur.body.security_log_days, audit_log_months: m }, { 'If-Match': String((await api.call('get', '/settings/log-retention')).headers.etag) });
+    const put = async (m: number) => api.call('put', '/settings/log-retention', { reason: 'archive window', system_log_days: cur.body.system_log_days, security_log_days: cur.body.security_log_days, audit_log_months: m }, { 'If-Match': String((await api.call('get', '/settings/log-retention')).headers.etag) });
     expect((await put(11)).status).toBe(422);
     expect((await put(121)).status).toBe(422);
     const raised = await put(24);
