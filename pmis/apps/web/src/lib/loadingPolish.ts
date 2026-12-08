@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 /**
- * UX-14 (0.15.1940): the last-known `loading` section of ui.features, kept here so the shared loading pieces
+ * UX-14 (0.15.9420): the last-known `loading` section of ui.features, kept here so the shared loading pieces
  * (CountUp, States) work in any render - a screen without the settings query, a test without a provider - and never
  * crash for want of a query client. The seed below is the migration default until the first read lands;
  * api/uiFeatures.ts refreshes the snapshot on every successful read and save of /settings/ui-features.
@@ -21,7 +21,7 @@ export interface LoadingPolish { enabled: boolean; countUp: boolean; skeleton: b
 
 /**
  * The effective polish. `enabled` is the master switch; countUp, skeleton and charts are each on only when the master is on AND their own switch is on
- * (0.15.2040). The count-up length is count_up_ms at level full and half of it at level subtle. The reduced-motion choice is applied by the callers.
+ * (0.15.9421). The count-up length is count_up_ms at level full and half of it at level subtle. The reduced-motion choice is applied by the callers.
  */
 export function loadingPolish(): LoadingPolish {
   const on = current.enabled !== false;

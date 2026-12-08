@@ -48,7 +48,7 @@ function shapeOf(o: unknown): string {
 /**
  * An ECharts chart (loaded on demand). `build` makes the option from the palette; it should be memoised on the data. The chart is decorative for
  * assistive technology: `label` is its text alternative, and every number it shows is also on the page as text.
- * 0.15.1940 (LP): while the chart engine is on its way a chart-shaped skeleton holds the space; on the first load the bars and lines draw up to
+ * 0.15.9420 (LP): while the chart engine is on its way a chart-shaped skeleton holds the space; on the first load the bars and lines draw up to
  * their values once, and a data refresh slides the values to their new ones (merge, never a redraw). Only a theme, direction or language change,
  * or a different chart shape (bars to ring, say), rebuilds. The motion follows the loading polish of Settings > Screens > Interface (off or the
  * reduced-motion choice: no animation; subtle: quick), like the count-up and the skeletons.

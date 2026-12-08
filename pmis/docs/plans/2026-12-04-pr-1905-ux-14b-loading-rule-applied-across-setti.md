@@ -9,7 +9,7 @@ Extracted from the diff against `feat/loading-polish`. It adds no scope. Spec no
 4. Land through the final review only, in stacked order where the base is another branch (`feat/loading-polish`).
 
 ## Rollback
-Revert the PR. The migration 1494_site_compare.sql, 1621_header_aliases.sql, 2040_loading_controls.sql, 2771_file_limits.sql, 2772_job_hours.sql is forward-only; a follow-up migration is needed to undo it.
+Revert the PR. The migration 1494_site_compare.sql, 1621_header_aliases.sql, 9421_loading_controls.sql, 2771_file_limits.sql, 2772_job_hours.sql is forward-only; a follow-up migration is needed to undo it.
 
 ## Status
 Draft PR. This note does not merge anything.

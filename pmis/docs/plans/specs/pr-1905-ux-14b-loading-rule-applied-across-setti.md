@@ -10,7 +10,7 @@ No separate spec document covers this slice; this note is its spec.
 - Base branch: `feat/loading-polish`
 - Size: 140 files changed, 3571 insertions(+), 133 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
-- Migration: 1494_site_compare.sql, 1621_header_aliases.sql, 2040_loading_controls.sql, 2771_file_limits.sql, 2772_job_hours.sql
+- Migration: 1494_site_compare.sql, 1621_header_aliases.sql, 9421_loading_controls.sql, 2771_file_limits.sql, 2772_job_hours.sql
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 
@@ -105,7 +105,7 @@ Code:
 - `HANDOVER.md`
 - `apps/api/prisma/migrations/1494_site_compare/migration.sql`
 - `apps/api/prisma/migrations/1621_header_aliases/migration.sql`
-- `apps/api/prisma/migrations/2040_loading_controls/migration.sql`
+- `apps/api/prisma/migrations/9421_loading_controls/migration.sql`
 - `apps/api/prisma/migrations/2771_file_limits/migration.sql`
 - `apps/api/prisma/migrations/2772_job_hours/migration.sql`
 - `apps/api/prisma/schema.prisma`
