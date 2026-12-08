@@ -62,9 +62,9 @@ export function MyLabels() {
       <div className="flex items-center gap-1">
         <input className="input min-w-0 flex-1 py-1 text-sm" maxLength={40} value={name} placeholder={t('labels.new_name')} aria-label={t('labels.new_name')} data-testid="labels-manage-new-name"
           onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} />
-        <select className="input w-auto py-1 text-sm" value={colour} aria-label={t('labels.colour')} data-testid="labels-manage-new-colour" onChange={(e) => setColour(e.target.value as LabelColour)}>
+        <Select className="input w-auto py-1 text-sm" value={colour} aria-label={t('labels.colour')} data-testid="labels-manage-new-colour" onChange={(e) => setColour(e.target.value as LabelColour)}>
           {LABEL_COLOURS.map((c) => <option key={c} value={c}>{t(`labels.c_${c}`)}</option>)}
-        </select>
+        </Select>
         <button type="button" className="btn btn-accent px-2 py-1 text-sm" data-testid="labels-manage-add" disabled={!name.trim() || ops.create.isPending} onClick={add}>{t('labels.add')}</button>
       </div>
       <label className="flex items-center gap-2 text-sm">{t('labels.filter')}
