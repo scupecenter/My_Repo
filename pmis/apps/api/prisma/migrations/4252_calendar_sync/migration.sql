@@ -149,7 +149,7 @@ BEGIN
     FROM public.task_instances t
     JOIN public.sites s ON s.id = t.site_id
     JOIN public.task_definitions td ON td.id = t.task_def_id
-    JOIN public.workflow_stages st ON st.id = td.stage_id
+    JOIN public.stage_definitions st ON st.id = td.stage_id
     WHERE t.ball_in_court_user_id = p_user_id AND t.state IN ('open', 'entry', 'in_review', 'in_approval')), '[]'::jsonb);
 END $$;
 
