@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import type { CalendarOAuthClient } from '../config/config';
 
 /** Two-way calendar sync (FT-17, contract 0.15.4252): the Google Calendar and Outlook Calendar REST clients, and the pure planning. */
@@ -265,7 +265,9 @@ export class OutlookCalendarClient implements ProviderClient {
 
   async listEvents(accessToken: string, syncToken: string | null): Promise<{ events: ExternalEvent[]; nextSyncToken: string | null }> {
     const out: ExternalEvent[] = [];
-    let url = syncToken ?? `${this.base()}/events/delta?$select=id,subject,start,end,isAllDay,lastModifiedDateTime,singleValueExtendedProperties`;
+    // the stored delta link is a URL: it is used with the Bearer token only when it points to Graph; anything else starts a full read again
+    const first = `${this.base()}/events/delta?$select=id,subject,start,end,isAllDay,lastModifiedDateTime,singleValueExtendedProperties`;
+    let url = syncToken && isProviderUrl(syncToken, GRAPH_HOSTS) ? syncToken : first;
     let next: string | null = null;
     for (let pages = 0; pages < 20; pages++) {
       const r = await callJson(this.fetchImpl, url, { headers: this.headers(accessToken) }, 'Outlook events delta');
@@ -273,8 +275,8 @@ export class OutlookCalendarClient implements ProviderClient {
         const ev = fromOutlookEvent(item);
         if (ev) out.push(ev);
       }
-      if (typeof r['@odata.deltaLink'] === 'string') { next = r['@odata.deltaLink'] as string; break; }
-      if (typeof r['@odata.nextLink'] === 'string') { url = r['@odata.nextLink'] as string; continue; }
+      if (typeof r['@odata.deltaLink'] === 'string') { next = assertProviderUrl(r['@odata.deltaLink'] as string, GRAPH_HOSTS, 'Outlook events delta'); break; }
+      if (typeof r['@odata.nextLink'] === 'string') { url = assertProviderUrl(r['@odata.nextLink'] as string, GRAPH_HOSTS, 'Outlook events delta'); continue; }
       break;
     }
     return { events: out, nextSyncToken: next };
@@ -359,24 +361,47 @@ export function planPull(external: ExternalEvent[], links: SyncLink[], tasks: Sy
 
 // ------------------------------------------------------------------ OAuth state
 
-/** The OAuth state: base64url({user_id, provider, nonce}) + HMAC with the context key, so the callback can trust the user id without a session. */
-export function signState(secret: string, userId: string, provider: string, nonce: string): string {
-  const payload = Buffer.from(JSON.stringify({ u: userId, p: provider, n: nonce }), 'utf8').toString('base64url');
-  const sig = createHmac('sha256', secret).update(payload).digest('base64url');
-  return `${payload}.${sig}`;
+/** How long a started connect flow stays good (migration 9162 enforces it in the database, this is the same number for the docs and the cookie). */
+export const OAUTH_STATE_MINUTES = 10;
+/** The shape of the state and of the binding cookie: 32 random bytes in base64url. */
+export const OAUTH_SECRET_RE = /^[A-Za-z0-9_-]{43}$/;
+
+export const sha256Hex = (v: string): string => createHash('sha256').update(v, 'utf8').digest('hex');
+
+/**
+ * The secrets of one connect flow. `state` goes to the provider and back in the callback URL; `binding` stays in an HttpOnly cookie of the
+ * browser that started the flow. Only the two hashes are stored (calendar_oauth_states), so a copy of the table opens nothing.
+ */
+export function newOAuthSecrets(): { state: string; binding: string; stateHash: string; bindingHash: string } {
+  const state = randomBytes(32).toString('base64url');
+  const binding = randomBytes(32).toString('base64url');
+  return { state, binding, stateHash: sha256Hex(state), bindingHash: sha256Hex(binding) };
 }
 
-export function verifyState(secret: string, state: string): { userId: string; provider: 'google' | 'outlook' } | null {
-  const [payload, sig] = state.split('.');
-  if (!payload || !sig) return null;
-  const expect = createHmac('sha256', secret).update(payload).digest('base64url');
-  if (sig.length !== expect.length) return null;
-  if (!timingSafeEqual(Buffer.from(sig, 'utf8'), Buffer.from(expect, 'utf8'))) return null;
+// ------------------------------------------------------------------ links the provider hands back
+
+/** The only host Microsoft Graph pagination and delta links may point to; the Bearer token is never sent anywhere else. */
+export const GRAPH_HOSTS: ReadonlySet<string> = new Set(['graph.microsoft.com']);
+
+/** A link taken from a provider answer (or from the stored delta link) is followed with the Bearer token only if it is https on the provider's own host. */
+export function assertProviderUrl(raw: string, hosts: ReadonlySet<string>, what: string): string {
+  let u: URL;
   try {
-    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as { u?: unknown; p?: unknown };
-    if (typeof parsed.u !== 'string' || (parsed.p !== 'google' && parsed.p !== 'outlook')) return null;
-    return { userId: parsed.u, provider: parsed.p };
+    u = new URL(raw);
   } catch {
-    return null;
+    throw new ProviderError(`${what}: the provider sent a link that is not a URL`, null, false);
+  }
+  if (u.protocol !== 'https:' || !hosts.has(u.hostname.toLowerCase()) || u.username !== '' || u.password !== '' || (u.port !== '' && u.port !== '443')) {
+    throw new ProviderError(`${what}: the provider sent a link to another host`, null, false);
+  }
+  return u.toString();
+}
+
+export function isProviderUrl(raw: string, hosts: ReadonlySet<string>): boolean {
+  try {
+    assertProviderUrl(raw, hosts, 'check');
+    return true;
+  } catch {
+    return false;
   }
 }

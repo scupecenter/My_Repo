@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: Sham PMIS API
-  version: 0.15.8855
+  version: 0.15.9156
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9156 (2026-12-08): calendar sync hardening (migration 9162). `GET /me/calendar-sync/callback` takes a random, single-use OAuth state that expires after 10 minutes and must come back with the HttpOnly cookie `sham_calstate` set by `POST /me/calendar-sync/auth/{provider}` (same 401 `unauthorized` for unknown, used, expired or wrong-browser states), and answers 429 when one address calls it too often. The Outlook delta and next links are followed only on `graph.microsoft.com` over https. The calendar sync database functions work only for the signed-in owner. Additive. New table `calendar_oauth_states`. No grant, role or permission change.
     - 0.15.9152 (2026-12-07): P-18, settings inheritance system > global > project > user (migration 9152, mirror `db/sql/9152_settings_inheritance.sql`). Additive. New table `settings_scoped` (one row per key and scope owner; scopes `system`, `project`, `user`, `device`; the `global` layer stays the `settings` table itself, so every existing reader and writer is unchanged). New `GET /settings/resolved` (`getResolvedSetting`, `admin.settings` view): the effective value of one key for the caller, with the scope it won at (user, then device, then project, then global, then system; a device override beats the project default but never the user's own choice). New `GET /settings/scoped` (`listScopedSettings`, `admin.settings` view): the rows of one list (admin, user, device or multi-project). New `PUT /settings/scoped` (`saveScopedSetting`) and `DELETE /settings/scoped` (`deleteScopedSetting`, both `admin.settings` edit, reason, audited `scoped_setting_update` / `scoped_setting_delete`); the global layer is not writable here — it stays owned by the existing per-setting doors. No permission, role or grant change; the new table, grants and functions are listed in the pull request for the owner.
     - 0.15.8855 (2026-12-07, FT-46): weekly re-fire of the company document expiry rule (migration 8855, mirror `db/sql/8855_company_doc_expiry_weekly.sql`). Additive. The kind `company_doc_expiry` takes one more optional param `repeat_weekly` (boolean, default false) in `AlertRule.params`, `AlertRuleInput.params` and the catalogue of `GET /settings/alert-rules`. Off: one fire per document and expiry date, as before. On: while the document stays expired and not renewed it fires again once per full 7 days past the expiry date (period `exp:<date>:w<n>`). No new path, table or grant.
     - 0.15.8005 (2026-12-05, C3-19): which number columns warn about a duplicate is a setting of the column (migration 8005, mirror `db/sql/8005_register_warn_duplicates.sql`). Additive. `register_fields.warn_duplicates` (false = off) is served on the register definition and on `RegisterColumn`; `PUT /registers/{register_key}/fields/{code}/warn-duplicates` switches it (System Admin or a delegate of `fields.edit`; text columns only; audited `register_field_warn_duplicates`). `GET /registers/{register_key}/duplicate-check` and the `duplicate_number` warning on a record follow the flag instead of a list in code; the three columns of B2 stay on and the GECOL meter, the vehicle plate, the equipment and serial numbers and the invoice number are seeded on. Warn only, nothing is refused.
@@ -1034,8 +1035,8 @@ paths:
     get:
       tags: [notifications]
       operationId: callbackMyCalendarSync
-      summary: The provider returns here after consent (no session; the signed state names the person)
-      description: 0.15.4252 (FT-17). Exchanges the code for tokens and stores the connection. A state that is not valid answers 401 `unauthorized`.
+      summary: The provider returns here after consent (no session; the single-use state names the person)
+      description: 0.15.4252 (FT-17). Exchanges the code for tokens and stores the connection. The state is random, single use and good for 10 minutes, and must arrive with the cookie `sham_calstate` set when the flow started (0.15.9156). A state that is not valid answers 401 `unauthorized`; more than 20 calls a minute from one address answer 429.
       security: []
       parameters:
         - { name: code, in: query, required: false, schema: { type: string } }
@@ -1053,6 +1054,7 @@ paths:
                   calendar_id: { type: string }
                   enabled: { type: boolean }
         '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /me/calendar-sync/{id}/sync:

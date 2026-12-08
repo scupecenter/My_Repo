@@ -252,8 +252,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The provider returns here after consent (no session; the signed state names the person)
-         * @description 0.15.4252 (FT-17). Exchanges the code for tokens and stores the connection. A state that is not valid answers 401 `unauthorized`.
+         * The provider returns here after consent (no session; the single-use state names the person)
+         * @description 0.15.4252 (FT-17). Exchanges the code for tokens and stores the connection. The state is random, single use and good for 10 minutes, and must arrive with the cookie `sham_calstate` set when the flow started (0.15.9156). A state that is not valid answers 401 `unauthorized`; more than 20 calls a minute from one address answer 429.
          */
         get: operations["callbackMyCalendarSync"];
         put?: never;
@@ -34043,6 +34043,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
         };
