@@ -434,6 +434,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | warehouse_items | KEEP | Warehouse item master. |
 | warehouse_item_need_rules | KEEP | Design-based need rules. |
 | warehouse_region_vendors | KEEP | Setting tblRegionVendor. |
+| wh_stores | KEEP | The warehouse stores (migration 1540): configuration of the warehouse. |
+| order_lines | KEEP | The lines of a Procurement order (migration 1630): kept with the orders. |
 | as_built_items | KEEP | As-Built item list. |
 | as_built_type_sources | KEEP | As-Built item groups. |
 | contractor_rules | KEEP | Contractors register settings. |
