@@ -29,6 +29,7 @@ const N = (n: number) => `30000000-0000-4000-8000-00000000000${n}`;
 describe('X1 inbox', () => {
   it('tabs: All is the default, a tab keeps only its kinds, Priority follows the setting, and the tab is in the URL', async () => {
     await signIn('pm');
+    await api.post('/__mock/step-up');
     const u = userEvent.setup();
     inbox();
     await screen.findByTestId('inbox-list');
@@ -45,6 +46,7 @@ describe('X1 inbox', () => {
 
   it('lists the visible items newest first, hides the snoozed one, and counts the unread', async () => {
     await signIn('pm');
+    await api.post('/__mock/step-up');
     inbox();
     await screen.findByTestId('inbox-list');
     expect(ids()).toEqual([N(1), N(2), N(3), N(4)]); // newest first: 24 Oct 08:30, 23 Oct 10:00, 23 Oct 09:00, 22 Oct
@@ -56,6 +58,7 @@ describe('X1 inbox', () => {
 
   it('P6: a kind from the address or a saved view shows as a removable chip', async () => {
     await signIn('pm');
+    await api.post('/__mock/step-up');
     const u = userEvent.setup();
     inbox('/inbox?kind=mention');
     await waitFor(() => expect(ids()).toEqual([N(3)]));
@@ -67,6 +70,7 @@ describe('X1 inbox', () => {
 
   it('filters by unread, by kind and by the snoozed choice, and keeps the filter in the address', async () => {
     await signIn('pm');
+    await api.post('/__mock/step-up');
     const u = userEvent.setup();
     inbox();
     await screen.findByTestId('inbox-list');
@@ -84,6 +88,7 @@ describe('X1 inbox', () => {
 
   it('marks one read and unread, and all as read', async () => {
     await signIn('pm');
+    await api.post('/__mock/step-up');
     const u = userEvent.setup();
     inbox();
     await screen.findByTestId('inbox-list');
@@ -100,6 +105,7 @@ describe('X1 inbox', () => {
 
   it('snoozes an item to a date (it leaves the list and shows under "only snoozed") and brings it back', async () => {
     await signIn('pm');
+    await api.post('/__mock/step-up');
     const u = userEvent.setup();
     inbox();
     await screen.findByTestId('inbox-list');
@@ -118,6 +124,7 @@ describe('X1 inbox', () => {
 
   it('refuses a snooze date in the past on the page (the pick button stays disabled) and in the API (422)', async () => {
     await signIn('pm');
+    await api.post('/__mock/step-up');
     const u = userEvent.setup();
     inbox();
     await screen.findByTestId('inbox-list');
@@ -134,6 +141,7 @@ describe('X1 inbox', () => {
 
   it('opens a task notification in the drawer, marks it read, and shows the empty and error states', async () => {
     await signIn('pm');
+    await api.post('/__mock/step-up');
     const u = userEvent.setup();
     inbox();
     await screen.findByTestId('inbox-list');
@@ -145,6 +153,7 @@ describe('X1 inbox', () => {
 
   it('shows the empty state when nothing is unread, and an error state with a retry', async () => {
     await signIn('pm');
+    await api.post('/__mock/step-up');
     await api.post('/notifications/read-all');
     const u = userEvent.setup();
     inbox('/inbox?unread=1');
@@ -159,6 +168,7 @@ describe('X1 inbox', () => {
 
   it('renders in Arabic with the right direction texts', async () => {
     await signIn('pm');
+    await api.post('/__mock/step-up');
     inbox('/inbox', 'ar');
     expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('صندوق الوارد');
     await screen.findByTestId('inbox-list');
@@ -168,6 +178,7 @@ describe('X1 inbox', () => {
 
   it('pages with "load more" when the server has another page', async () => {
     await signIn('pm');
+    await api.post('/__mock/step-up');
     const u = userEvent.setup();
     const row = (n: number) => ({ id: `31000000-0000-4000-8000-00000000000${n}`, kind: 'system', title: `Item ${n}`, created_at: `2026-10-0${n}T10:00:00Z`, read_at: null });
     server.use(http.get(`${API_BASE}/notifications`, ({ request }) => {
@@ -188,6 +199,7 @@ describe('X1 bell', () => {
 
   it('shows the unread count, opens an item (marking it read and landing on it) and links to the inbox', async () => {
     await signIn('pm');
+    await api.post('/__mock/step-up');
     const u = userEvent.setup();
     shell();
     expect(await screen.findByTestId('bell-count')).toHaveTextContent('3');
@@ -209,6 +221,7 @@ describe('Item 8 side panel', () => {
 
   it('opens from the inline-end edge with tabs, filters unread and priority, closes with Escape and lands on an item', async () => {
     await signIn('pm');
+    await api.post('/__mock/step-up');
     const u = userEvent.setup();
     const saved = await api.put<UiFeaturesSetting>('/settings/ui-features', { version: 0, body: { sections: { panel: { mode: 'side_panel', width: 'medium', show_tabs: true } }, reason: 'Side panel' } });
     expect(saved.sections.panel.mode).toBe('side_panel');
@@ -238,6 +251,7 @@ describe('Floating inbox panel (appearance: inbox_panel, inbox_anchor)', () => {
 
   it('floats from the side panel, moves by keyboard, pins at the edge, and Escape closes it; the choice is saved in the profile', async () => {
     await signIn('pm');
+    await api.post('/__mock/step-up');
     const u = userEvent.setup();
     await api.put<UiFeaturesSetting>('/settings/ui-features', { version: 0, body: { sections: { panel: { mode: 'side_panel', width: 'medium', show_tabs: true } }, reason: 'Side panel' } });
     shell();
@@ -267,6 +281,7 @@ describe('Floating inbox panel (appearance: inbox_panel, inbox_anchor)', () => {
 describe('X2 follow', () => {
   it('follows and stops following a site, and the button shows the state', async () => {
     await signIn('pm');
+    await api.post('/__mock/step-up');
     const u = userEvent.setup();
     const sid = '50000000-0000-4000-8000-000000000001';
     renderApp(<FollowButton target={{ kind: 'site', id: sid }} entityId={sid} />);
@@ -284,6 +299,7 @@ describe('X2 follow', () => {
 
   it('shows the server refusal and leaves the button as it was', async () => {
     await signIn('pm');
+    await api.post('/__mock/step-up');
     const u = userEvent.setup();
     const sid = '50000000-0000-4000-8000-000000000002';
     server.use(http.put(`${API_BASE}/sites/:id/follow`, () => HttpResponse.json({ type: 'x', title: 'Not found', status: 404, code: 'not_found' }, { status: 404 })));
@@ -297,6 +313,7 @@ describe('X2 follow', () => {
 
   it('is idempotent in the API, 404 for an unknown site or record, and stopping something never followed is 204', async () => {
     await signIn('pm');
+    await api.post('/__mock/step-up');
     const sid = '50000000-0000-4000-8000-000000000003';
     const a = await api.put<{ id: string }>(`/sites/${sid}/follow`);
     const b = await api.put<{ id: string }>(`/sites/${sid}/follow`);
@@ -311,6 +328,7 @@ describe('X2 follow', () => {
 describe('X3 mentions', () => {
   it('offers people after "@" and two letters, writes their ID token, and sends the ids of those picked', async () => {
     await signIn('pm');
+    await api.post('/__mock/step-up');
     const u = userEvent.setup();
     const send = vi.fn();
     renderApp(<MentionBox label="Comment" pending={false} onSend={send} />);
@@ -331,6 +349,7 @@ describe('X3 mentions', () => {
 
   it('drops a person whose token was deleted from the text, and sends no ids for plain text', async () => {
     await signIn('pm');
+    await api.post('/__mock/step-up');
     const u = userEvent.setup();
     const send = vi.fn();
     renderApp(<MentionBox label="Comment" pending={false} onSend={send} />);
@@ -345,6 +364,7 @@ describe('X3 mentions', () => {
 
   it('keeps the send button off for an empty or blank comment, and Escape closes the list', async () => {
     await signIn('pm');
+    await api.post('/__mock/step-up');
     const u = userEvent.setup();
     renderApp(<MentionBox label="Comment" pending={false} onSend={vi.fn()} />);
     expect(screen.getByTestId('comment-send')).toBeDisabled();
@@ -359,6 +379,7 @@ describe('X3 mentions', () => {
 
   it('a task comment shows who it reached and drops, without a sign, a person who cannot read the task', async () => {
     await signIn('pm');
+    await api.post('/__mock/step-up');
     const u = userEvent.setup();
     renderApp(<TaskDrawer taskId={MENTION_TASK} onClose={() => undefined} />);
     await screen.findByTestId('task-drawer-body');
@@ -374,6 +395,7 @@ describe('X3 mentions', () => {
 
   it('a register record has a comment thread of its own with the same rules', async () => {
     await signIn('pm');
+    await api.post('/__mock/step-up');
     const recs = await api.get<Page<{ id: string; entity_id: string }>>('/registers/procurement/records');
     const r = recs.items[0]!;
     const c = await api.post<{ mentions: { employee_id: string }[] }>(`/registers/procurement/records/${r.id}/comments`, { body: { body: 'see @1204 and @1211', mention_user_ids: [uid('1102')] } });
@@ -387,6 +409,7 @@ describe('X3 mentions', () => {
 describe('X2 and X3 in the register drawer', () => {
   it('follows the record from its header and keeps a comment thread in its own tab, with the mention rule', async () => {
     await signIn('pm');
+    await api.post('/__mock/step-up');
     const u = userEvent.setup();
     renderApp(<Routes><Route path="/registers/:key" element={<RegisterPage />} /></Routes>, { route: `/registers/procurement?record=${recId(1)}` });
     const follow = await screen.findByTestId('follow-record');
@@ -407,6 +430,7 @@ describe('X2 and X3 in the register drawer', () => {
 describe('X4 time in state and X6 blocked-by', () => {
   it('shows the time in each level and the visits of a task in the Time tab', async () => {
     await signIn('pm');
+    await api.post('/__mock/step-up');
     const u = userEvent.setup();
     renderApp(<TaskDrawer taskId={MENTION_TASK} onClose={() => undefined} />);
     await screen.findByTestId('task-drawer-body');
@@ -421,6 +445,7 @@ describe('X4 time in state and X6 blocked-by', () => {
 
   it('says so when a task has no recorded change', async () => {
     await signIn('pm');
+    await api.post('/__mock/step-up');
     server.use(http.get(`${API_BASE}/tasks/:id/time-in-state`, ({ params }) => HttpResponse.json({ task_id: params.id, current_state: null, items: ['entry', 'review', 'approve'].map((state) => ({ state, visits: 0, total_seconds: 0, longest_seconds: 0, working_days: 0 })), segments: [] })));
     const u = userEvent.setup();
     renderApp(<TaskDrawer taskId={MENTION_TASK} onClose={() => undefined} />);
@@ -431,6 +456,7 @@ describe('X4 time in state and X6 blocked-by', () => {
 
   it('lists what a locked task waits for, with the earlier task as a link, and nothing for a free task', async () => {
     await signIn('pm');
+    await api.post('/__mock/step-up');
     const site = '50000000-0000-4000-8000-000000000001';
     const grid = await api.get<SiteTasks>(`/sites/${site}/tasks`);
     const tasks = grid.stages.flatMap((s) => s.tasks);
@@ -452,6 +478,7 @@ describe('X4 time in state and X6 blocked-by', () => {
 describe('X5 workload and the time report', () => {
   it('lists open and late tasks per person, latest trouble first, and a lead opens the reassign decision for a person', async () => {
     await signIn('pm');
+    await api.post('/__mock/step-up');
     const u = userEvent.setup();
     renderApp(<Routes><Route path="/workload" element={<Workload />} /></Routes>, { route: '/workload' });
     const table = await screen.findByTestId('workload-table');
@@ -486,6 +513,7 @@ describe('X5 workload and the time report', () => {
 
   it('refuses a bad region in the API (422)', async () => {
     await signIn('pm');
+    await api.post('/__mock/step-up');
     for (const r of ['0', '8', 'x']) expect((await fail(api.get('/reports/workload', { query: { region_id: r } })))?.status, r).toBe(422);
   });
 });
@@ -495,6 +523,7 @@ describe('X7 weekly status updates', () => {
 
   it('groups the updates by week, newest week first, with health and author', async () => {
     await signIn('pm');
+    await api.post('/__mock/step-up');
     page();
     await screen.findByTestId('status-update-40000000-0000-4000-8000-000000000001');
     const weeks = screen.getAllByTestId(/^status-week-/).map((e) => e.getAttribute('data-testid')!.replace('status-week-', ''));
@@ -506,6 +535,7 @@ describe('X7 weekly status updates', () => {
 
   it('lets a lead write an update (the form needs a region and a summary) and edit it inside the week', async () => {
     await signIn('pm');
+    await api.post('/__mock/step-up');
     const u = userEvent.setup();
     page();
     await screen.findByTestId('status-new');
@@ -541,6 +571,7 @@ describe('X7 weekly status updates', () => {
 
   it('validates in the API: the shape, the health, an empty or long summary, and If-Match on edit', async () => {
     await signIn('pm');
+    await api.post('/__mock/step-up');
     const ok = { scope: 'region', region_id: 2, health: 'on_track', summary: 'Fine.' };
     for (const bad of [{ ...ok, region_id: undefined }, { ...ok, team: 'cw' }, { scope: 'team', health: 'on_track', summary: 'x' }, { ...ok, health: 'fine' }, { ...ok, summary: '  ' }, { ...ok, summary: 'x'.repeat(4001) }]) {
       expect((await fail(api.post('/status-updates', { body: bad })))?.status, JSON.stringify(bad).slice(0, 40)).toBe(422);
@@ -555,6 +586,7 @@ describe('X7 weekly status updates', () => {
 
   it('renders the page in Arabic', async () => {
     await signIn('pm');
+    await api.post('/__mock/step-up');
     renderApp(<Routes><Route path="/status-updates" element={<StatusUpdates />} /></Routes>, { route: '/status-updates', locale: 'ar' });
     expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('الحالة الأسبوعية');
     await screen.findByTestId('status-new');
@@ -566,6 +598,7 @@ describe('navigation (X1, X5, X7)', () => {
   const shell = () => renderApp(<Routes><Route element={<Shell />}><Route path="*" element={<div />} /></Route></Routes>, { route: '/my-work' });
   it('gives everyone the inbox, the status updates to readers of Sites, and the workload to readers of Reports', async () => {
     await signIn('pm');
+    await api.post('/__mock/step-up');
     shell();
     expect(await screen.findByTestId('nav-inbox')).toBeInTheDocument();
     expect(screen.getByTestId('nav-workload')).toBeInTheDocument();
@@ -592,6 +625,7 @@ describe('PM18 comment reactions and resolved (0.15.247)', () => {
 
   it('toggles the acknowledged reaction and the resolved flag through the parent handlers', async () => {
     await signIn('pm');
+    await api.post('/__mock/step-up');
     const u = userEvent.setup();
     const onReact = vi.fn(), onToggleResolved = vi.fn();
     renderApp(<CommentsPanel items={[base]} loaded pending={false} onSend={vi.fn()} onReact={onReact} onToggleResolved={onToggleResolved} />);
@@ -606,6 +640,7 @@ describe('PM18 comment reactions and resolved (0.15.247)', () => {
 
   it('names who resolved a comment and offers to reopen it', async () => {
     await signIn('pm');
+    await api.post('/__mock/step-up');
     const u = userEvent.setup();
     const onToggleResolved = vi.fn();
     const resolved: Comment = { ...base, id: 'c-2', resolved: { at: '2026-11-27T09:00:00Z', by: { id: 'u-2', display_name: 'Demo User 02' } } };
