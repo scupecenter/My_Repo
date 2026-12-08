@@ -1,0 +1,354 @@
+# feat(api): BI feed source over the Report Center (m208, step 3 of 7)
+
+Spec note for PR #1751, extracted from the diff against its base branch (`feat/report-canvas-v2`). It states what the PR contains and adds no scope.
+
+## Covering spec
+No separate spec document covers this slice; this note is its spec.
+
+## Summary
+- Title: feat(api): BI feed source over the Report Center (m208, step 3 of 7)
+- Base branch: `feat/report-canvas-v2`
+- Size: 435 files changed, 15766 insertions(+), 1624 deletions(-)
+- Class: Behavior-changing: touches apps/api, apps/web, contracts, db
+- Migration: 1020_finance_aging_bands.sql, 1081_site_chain_links.sql, 1155_dependent_register_links.sql, 1167_level_engine_overview.sql, 1379_dashboard_flow.sql, 1462_dash_pinned_cards_card.sql, 1494_site_compare.sql, 1501_status_update_teams_list.sql, 1517_wh_rma_supplier_party.sql, 1621_header_aliases.sql, 1701_bi_feed.sql, 1839_report_deliveries.sql, 1847_report_schedules.sql, 1848_report_settings.sql, 1849_report_alerts.sql, 1870_report_designs.sql, 1871_report_company_contacts.sql, 1872_report_public_share.sql, 1873_report_tables_least_privilege.sql, 2771_file_limits.sql, 2772_job_hours.sql, 840_regions_in_lists.sql, 882_quality_snag_site.sql, 946_field_first_options.sql, app_grants.sql
+- Contract (`contracts/openapi.yaml`): changed
+- Strings: en and ar changed
+
+## API routes added or changed
+- GET /datasets (`apps/api/src/bi/bi-feed.controller.ts`)
+- GET /datasets/:key (`apps/api/src/bi/bi-feed.controller.ts`)
+- GET /settings/bi-feed (`apps/api/src/bi/bi-settings.controller.ts`)
+- PUT /settings/bi-feed (`apps/api/src/bi/bi-settings.controller.ts`)
+- GET / (`apps/api/src/dashboard/dashboard-flow.controller.ts`)
+- PUT / (`apps/api/src/dashboard/dashboard-flow.controller.ts`)
+- GET /on-air-board (`apps/api/src/dashboard/on-air-board.controller.ts`)
+- GET /settings/file-limits (`apps/api/src/file-limits/file-limits.controller.ts`)
+- PUT /settings/file-limits (`apps/api/src/file-limits/file-limits.controller.ts`)
+- GET /reports/site-compare (`apps/api/src/insights/stage-times.controller.ts`)
+- GET /import-header-aliases (`apps/api/src/master-import/master-import.controller.ts`)
+- PUT /import-header-aliases (`apps/api/src/master-import/master-import.controller.ts`)
+- GET /settings/reports/public-share (`apps/api/src/reports/report-shares.controller.ts`)
+- PUT /settings/reports/public-share (`apps/api/src/reports/report-shares.controller.ts`)
+- GET /reports/shares (`apps/api/src/reports/report-shares.controller.ts`)
+- DELETE /reports/shares/:id (`apps/api/src/reports/report-shares.controller.ts`)
+- POST /reports/:key/share (`apps/api/src/reports/report-shares.controller.ts`)
+- GET /public/reports/:token (`apps/api/src/reports/report-shares.controller.ts`)
+- GET /settings/reports/company-contacts (`apps/api/src/reports/reports.controller.ts`)
+- PUT /settings/reports/company-contacts (`apps/api/src/reports/reports.controller.ts`)
+- POST /reports/:key/send-contacts (`apps/api/src/reports/reports.controller.ts`)
+- POST /reports/:key/run (`apps/api/src/reports/reports.controller.ts`)
+- GET /settings/schedules (`apps/api/src/schedules/schedules.controller.ts`)
+- PUT /settings/schedules (`apps/api/src/schedules/schedules.controller.ts`)
+- POST /settings/schedules/run-now (`apps/api/src/schedules/schedules.controller.ts`)
+- GET /materials-flow (`apps/api/src/warehouse/warehouse.controller.ts`)
+- GET /rma/suppliers (`apps/api/src/warehouse/warehouse.controller.ts`)
+- GET /rma/prefill (`apps/api/src/warehouse/warehouse.controller.ts`)
+
+## Contract paths added
+- /bi/datasets
+- /bi/datasets/{key}
+- /settings/bi-feed
+- /reports/library
+- /reports/{key}/run
+- /reports/{key}/pdf
+- /reports/{key}/xlsx
+- /reports/{key}/docx
+- /reports/{key}/png
+- /reports/{key}/send
+- /reports/designs
+- /reports/designs/{id}
+- /reports/{key}/share
+- /reports/deliveries
+- /reports/deliveries/{id}/snapshot
+- /reports/schedules
+- /reports/schedules/{id}
+- /settings/reports
+- /settings/schedules
+- /settings/schedules/run-now
+- /settings/file-limits
+- /import-header-aliases
+- /warehouse/materials-flow
+- /warehouse/rma/suppliers
+- /warehouse/rma/prefill
+- /reports/stage-times
+- /reports/site-compare
+- /dashboard/flow
+- /settings/dashboard/flow
+- /dashboard/on-air-board
+- /reports/shares
+- /reports/shares/{id}
+- /public/reports/{token}
+- /reports/{key}/send-contacts
+- /settings/reports/public-share
+- /settings/reports/company-contacts
+
+## Schema models added
+- model RegisterHeaderAlias
+
+## Settings keys referenced
+- reports.config
+- reports.weekly_status
+- reports.contractor_performance
+- bifeed.title
+- bifeed.note
+- bifeed.enable
+- bifeed.enable_note
+- bifeed.row_cap
+- bifeed.owners
+- bifeed.owners_note
+- bifeed.save
+- bifeed.datasets
+- bifeed.datasets_off
+- bifeed.datasets_error
+- bifeed.datasets_none
+- bifeed.col_key
+- bifeed.col_title
+- bifeed.col_group
+- bifeed.col_endpoint
+- bifeed.guide
+- bifeed.guide_common
+- ui.guard_settings
+- settings.audited
+- bifeed.confirm_set
+- bifeed.on
+- bifeed.off_word
+- dr.requested_toast
+- dr.by_part
+- dr.cats_title
+- dr.cat_all
+- and 43 more
+
+## Strings added (key names)
+- en (240): product, thresholds_note, aging_days, aging_band, aging_band_hint, aging_drop, aging_add, aging_add_hint, ev_progress, ev_ev, ev_cpi, ev_eac, ev_hint, cpi_hint, eac_hint, fuzzy, no_coords, no_coords_hint, reply, reply_cancel, title, choose, none, apply, delete
+- ar (249): product, thresholds_note, aging_days, aging_band, aging_band_hint, aging_drop, aging_add, aging_add_hint, ev_progress, ev_ev, ev_cpi, ev_eac, ev_hint, cpi_hint, eac_hint, fuzzy, no_coords, no_coords_hint, reply, reply_cancel, title, choose, none, apply, delete
+
+## Tests added
+- BI feed audit carries the token id (`apps/api/test/bi-feed-audit-token.test.ts`)
+- passes the token id for the dataset list and for a page read (`apps/api/test/bi-feed-audit-token.test.ts`)
+- passes null when the call has no token (`apps/api/test/bi-feed-audit-token.test.ts`)
+- BI feed paging and row cap (`apps/api/test/bi-feed-paging.test.ts`)
+- caps the page size at the gate row cap and pages through the rows (`apps/api/test/bi-feed-paging.test.ts`)
+- lists the datasets with the cap, audits the list, and refuses a bad page and an unknown key (`apps/api/test/bi-feed-paging.test.ts`)
+- reports:bi_read token scope (`apps/api/test/bi-feed-routes.test.ts`)
+- allows GET on /bi/datasets and one dataset (`apps/api/test/bi-feed-routes.test.ts`)
+- refuses writes, other prefixes and a lookalike prefix (`apps/api/test/bi-feed-routes.test.ts`)
+- is not reached by the other scopes (`apps/api/test/bi-feed-routes.test.ts`)
+- off by default (`apps/api/test/bi-feed.test.ts`)
+- starts switched off and the gate refuses every angle until a System Admin switches it on (`apps/api/test/bi-feed.test.ts`)
+- owner rules (`apps/api/test/bi-feed.test.ts`)
+- validates the door: reason, row cap 100..5000, an owner when switching on, no System Admin or stranger as owner, If-Match (`apps/api/test/bi-feed.test.ts`)
+- the token scope and the gate (`apps/api/test/bi-feed.test.ts`)
+- mints the BI scope alone and only for a named owner, and reads as the owner (`apps/api/test/bi-feed.test.ts`)
+- stops at once when the owner is removed or the feed is switched off (`apps/api/test/bi-feed.test.ts`)
+- a row cap and an audit row for every read (`apps/api/test/bi-feed.test.ts`)
+- reports the cap in force and writes one bi_feed_read row per read, none for a miss (`apps/api/test/bi-feed.test.ts`)
+- region RLS is the owner’s (`apps/api/test/bi-feed.test.ts`)
+- as the app role with the owner’s one region, the database returns only that region (`apps/api/test/bi-feed.test.ts`)
+- the 0890 rate limit (`apps/api/test/bi-feed.test.ts`)
+- answers 429 past 120 calls a minute on the same token (`apps/api/test/bi-feed.test.ts`)
+- ReportCenterBiSource.read date column (`apps/api/test/bi-report-center-source.test.ts`)
+- leaves a report that already has a date column as it is (`apps/api/test/bi-report-center-source.test.ts`)
+- adds as_of_date (the day of the read) to a report with no date column (`apps/api/test/bi-report-center-source.test.ts`)
+- still returns null for an unknown dataset (`apps/api/test/bi-report-center-source.test.ts`)
+- DB-M Flow adapter (`apps/api/test/dashboard-flow-unit.test.ts`)
+- uses the existing region, tab, filter-tree and override helpers before metrics (`apps/api/test/dashboard-flow-unit.test.ts`)
+- does not query metrics when the config disables the tab (`apps/api/test/dashboard-flow-unit.test.ts`)
+- does not query any facts after the existing access helper rejects (`apps/api/test/dashboard-flow-unit.test.ts`)
+- validates the closed Settings schema and week bounds (`apps/api/test/dashboard-flow-unit.test.ts`)
+- DB-M Flow real database doors (`apps/api/test/dashboard-flow.test.ts`)
+- limits application execution to the three routine signatures and removes PUBLIC execution (`apps/api/test/dashboard-flow.test.ts`)
+- reads Flow through the real application account, with no synthetic duration samples (`apps/api/test/dashboard-flow.test.ts`)
+- saves config through the existing version/reason/audit path and rejects stale writes (`apps/api/test/dashboard-flow.test.ts`)
+- download headers (S-7) (`apps/api/test/download-headers.test.ts`)
+- no controller sets Content-Disposition or nosniff directly; downloadHeaders does it (`apps/api/test/download-headers.test.ts`)
+- StreamableFile responses do not carry their own disposition option (downloadHeaders owns it) (`apps/api/test/download-headers.test.ts`)
+- file limits (`apps/api/test/file-limits.test.ts`)
+- and 164 more
+
+## Files
+Code:
+- `CHANGELOG.md`
+- `CLAUDE.md`
+- `HANDOVER.md`
+- `README_AR.md`
+- `apps/api/prisma/migrations/0840_regions_in_lists/migration.sql`
+- `apps/api/prisma/migrations/0882_quality_snag_site/migration.sql`
+- `apps/api/prisma/migrations/0946_field_first_options/migration.sql`
+- `apps/api/prisma/migrations/1020_finance_aging_bands/migration.sql`
+- `apps/api/prisma/migrations/1081_site_chain_links/migration.sql`
+- `apps/api/prisma/migrations/1155_dependent_register_links/migration.sql`
+- `apps/api/prisma/migrations/1167_level_engine_overview/migration.sql`
+- `apps/api/prisma/migrations/1379_dashboard_flow/migration.sql`
+- `apps/api/prisma/migrations/1462_dash_pinned_cards_card/migration.sql`
+- `apps/api/prisma/migrations/1494_site_compare/migration.sql`
+- `apps/api/prisma/migrations/1501_status_update_teams_list/migration.sql`
+- `apps/api/prisma/migrations/1517_wh_rma_supplier_party/migration.sql`
+- `apps/api/prisma/migrations/1621_header_aliases/migration.sql`
+- `apps/api/prisma/migrations/1701_bi_feed/migration.sql`
+- `apps/api/prisma/migrations/1839_report_deliveries/migration.sql`
+- `apps/api/prisma/migrations/1847_report_schedules/migration.sql`
+- `apps/api/prisma/migrations/1848_report_settings/migration.sql`
+- `apps/api/prisma/migrations/1849_report_alerts/migration.sql`
+- `apps/api/prisma/migrations/1870_report_designs/migration.sql`
+- `apps/api/prisma/migrations/1871_report_company_contacts/migration.sql`
+- `apps/api/prisma/migrations/1872_report_public_share/migration.sql`
+- `apps/api/prisma/migrations/1873_report_tables_least_privilege/migration.sql`
+- `apps/api/prisma/migrations/2771_file_limits/migration.sql`
+- `apps/api/prisma/migrations/2772_job_hours/migration.sql`
+- `apps/api/prisma/schema.prisma`
+- `apps/api/src/announcements/announcements.controller.ts`
+- `apps/api/src/app.module.ts`
+- `apps/api/src/assignments/assignments.service.ts`
+- `apps/api/src/auth/token-routes.ts`
+- `apps/api/src/bi/bi-dataset-source.ts`
+- `apps/api/src/bi/bi-feed.controller.ts`
+- `apps/api/src/bi/bi-feed.service.ts`
+- `apps/api/src/bi/bi-report-center.source.ts`
+- `apps/api/src/bi/bi-settings.controller.ts`
+- `apps/api/src/bi/bi-settings.service.ts`
+- `apps/api/src/bi/bi.providers.ts`
+- `apps/api/src/contractors/company-records.service.ts`
+- `apps/api/src/daily-plan/daily-plan.controller.ts`
+- `apps/api/src/dashboard/dashboard-flow.controller.ts`
+- `apps/api/src/dashboard/dashboard-flow.service.ts`
+- `apps/api/src/dashboard/dashboard.controller.ts`
+- `apps/api/src/dashboard/dashboard.service.ts`
+- `apps/api/src/dashboard/goals.schema.ts`
+- `apps/api/src/dashboard/on-air-board.controller.ts`
+- `apps/api/src/dashboard/on-air-board.rules.ts`
+- `apps/api/src/dashboard/project-status.service.ts`
+- `apps/api/src/delegations/delegations.service.ts`
+- `apps/api/src/documents/naming.ts`
+- `apps/api/src/documents/storage-jobs.service.ts`
+- `apps/api/src/exports/export-schedules.service.ts`
+- `apps/api/src/exports/master-export.service.ts`
+- `apps/api/src/file-limits/file-limits.controller.ts`
+- `apps/api/src/file-limits/file-limits.schema.ts`
+- `apps/api/src/file-limits/file-limits.service.ts`
+- `apps/api/src/file-limits/file-limits.ts`
+- `apps/api/src/finance-hub/finance-budget.service.ts`
+- and 194 more
+Tests:
+- `apps/api/test/approvals.test.ts`
+- `apps/api/test/bi-feed-audit-token.test.ts`
+- `apps/api/test/bi-feed-paging.test.ts`
+- `apps/api/test/bi-feed-routes.test.ts`
+- `apps/api/test/bi-feed.test.ts`
+- `apps/api/test/bi-report-center-source.test.ts`
+- `apps/api/test/dashboard-flow-sql.local.mjs`
+- `apps/api/test/dashboard-flow-unit.test.ts`
+- `apps/api/test/dashboard-flow.test.ts`
+- `apps/api/test/dashboard.test.ts`
+- `apps/api/test/delegations.test.ts`
+- `apps/api/test/download-headers.test.ts`
+- `apps/api/test/file-limits.test.ts`
+- `apps/api/test/finance-hub.test.ts`
+- `apps/api/test/health.test.ts`
+- `apps/api/test/helpers.ts`
+- `apps/api/test/job-hours.test.ts`
+- `apps/api/test/on-air-board.rules.test.ts`
+- `apps/api/test/pdf-arabic.test.ts`
+- `apps/api/test/quality-snag-site.test.ts`
+- `apps/api/test/regions-in-lists.test.ts`
+- `apps/api/test/register-links.test.ts`
+- `apps/api/test/register-sheets.test.ts`
+- `apps/api/test/report-company-contacts.test.ts`
+- `apps/api/test/report-designs.test.ts`
+- `apps/api/test/report-pdf.test.ts`
+- `apps/api/test/report-public-share.test.ts`
+- `apps/api/test/report-schedules.test.ts`
+- `apps/api/test/report-send.test.ts`
+- `apps/api/test/report-settings.test.ts`
+- `apps/api/test/report-sort.test.ts`
+- `apps/api/test/report-tables-privilege.test.ts`
+- `apps/api/test/search.test.ts`
+- `apps/api/test/site-compare.test.ts`
+- `apps/api/test/site-master-rows.test.ts`
+- `apps/api/test/sites.test.ts`
+- `apps/api/test/status-transitions.test.ts`
+- `apps/api/test/ui-features.test.ts`
+- `apps/api/test/warehouse-logistics.test.ts`
+- `apps/api/test/x-features.test.ts`
+- `apps/api/test/x-insights.test.ts`
+- `apps/api/test/x-status.test.ts`
+- `apps/web/e2e/field-first.spec.ts`
+- `apps/web/e2e/onair-board.spec.ts`
+- `apps/web/e2e/page-title.spec.ts`
+- `apps/web/e2e/reportCompanyContacts.spec.ts`
+- `apps/web/e2e/status-update-teams.spec.ts`
+- `apps/web/e2e/warehouse-flow.spec.ts`
+- `apps/web/src/components/BottomTabBar.test.tsx`
+- `apps/web/src/components/CompanyContactsPicker.test.tsx`
+- `apps/web/src/components/NavGadgets.test.tsx`
+- `apps/web/src/components/PullToRefresh.test.tsx`
+- `apps/web/src/components/RelatedRecords.test.tsx`
+- `apps/web/src/components/SiteCompare.test.tsx`
+- `apps/web/src/components/SiteGantt.test.tsx`
+- `apps/web/src/components/calendarGrid.test.tsx`
+- `apps/web/src/components/onAirBoard.test.tsx`
+- `apps/web/src/components/recordPin.test.tsx`
+- `apps/web/src/components/shellTabBar.test.tsx`
+- `apps/web/src/lib/commentRich.test.ts`
+- and 23 more
+Docs:
+- `docs/archive/db-gaps.md`
+- `docs/changelog-fragments/2026-11-29-download-headers.md`
+- `docs/changelog-fragments/2026-11-29-field-first.md`
+- `docs/changelog-fragments/2026-11-29-finance-aging-bands.md`
+- `docs/changelog-fragments/2026-11-29-health-p2.md`
+- `docs/changelog-fragments/2026-11-29-install-7-pre-update-backup-rollback.md`
+- `docs/changelog-fragments/2026-11-29-on-air-board.md`
+- `docs/changelog-fragments/2026-11-29-p8-pdf-arabic.md`
+- `docs/changelog-fragments/2026-11-29-remove-openapi-orig.md`
+- `docs/changelog-fragments/2026-11-29-report-public-share.md`
+- `docs/changelog-fragments/2026-11-29-secrets-hygiene.md`
+- `docs/changelog-fragments/2026-11-30-pr574-report-center.md`
+- `docs/changelog-fragments/2026-11-30-warehouse-materials-flow.md`
+- `docs/changelog-fragments/2026-12-01-assignment-templates.md`
+- `docs/changelog-fragments/2026-12-01-dashboard-flow-metrics-api.md`
+- `docs/changelog-fragments/2026-12-01-di15-header-aliases.md`
+- `docs/changelog-fragments/2026-12-01-pinned-dashboard-cards.md`
+- `docs/changelog-fragments/2026-12-01-record-pins-in-profile.md`
+- `docs/changelog-fragments/2026-12-01-rma-supplier-party.md`
+- `docs/changelog-fragments/2026-12-01-site-compare.md`
+- `docs/changelog-fragments/2026-12-01-status-update-teams-list.md`
+- `docs/changelog-fragments/2026-12-02-bi-feed-base.md`
+- `docs/changelog-fragments/2026-12-02-budget-earned-value.md`
+- `docs/changelog-fragments/2026-12-02-file-limits.md`
+- `docs/changelog-fragments/2026-12-02-mirror-file-names.md`
+- `docs/changelog-fragments/2026-12-02-report-sort-pickers.md`
+- `docs/changelog-fragments/2026-12-02-schedules.md`
+- `docs/changelog-fragments/2026-12-03-bi-feed-tests-guide.md`
+- `docs/changelog-fragments/2026-12-03-bi-report-center-source.md`
+- `docs/changelog-fragments/2026-12-03-ci-timeout-60.md`
+- `docs/changelog-fragments/2026-12-03-rc-join.md`
+- `docs/changelog-fragments/2026-12-03-rc-r2-sources.md`
+- `docs/changelog-fragments/2026-12-03-rc-r3-designs.md`
+- `docs/changelog-fragments/2026-12-03-rc-r4-calc-columns.md`
+- `docs/changelog-fragments/2026-12-03-rc-r5-drilldown.md`
+- `docs/changelog-fragments/2026-12-03-rc-r7-formats.md`
+- `docs/changelog-fragments/2026-12-03-rc-r9-alerts.md`
+- `docs/changelog-fragments/2026-12-03-rpt-16-report-tables.md`
+- `docs/customer/06-site-map-tiles.md`
+- `docs/customer/README.md`
+- `docs/customer/bi-feed-ar.md`
+- `docs/customer/bi-feed.md`
+- `docs/customer/comment-box-extras.md`
+- `docs/customer/compare-sites.md`
+- `docs/customer/display-extras.md`
+- `docs/customer/file-limits.md`
+- `docs/customer/gantt-what-if.md`
+- `docs/customer/phone-layout.md`
+- `docs/customer/report-company-contacts.md`
+- `docs/customer/schedules.md`
+- `docs/guides/bi-feed-customer-activation.md`
+- `docs/guides/bi-feed-template.pq`
+- `docs/guides/bi-gateway-setup.md`
+- `docs/guides/bi-power-bi.md`
+- `docs/ops/README.md`
+- `docs/ops/assignment-templates.md`
+- `docs/ops/data-reset.md`
+- `docs/ops/deploy-and-migrations.md`
+- `docs/ops/key-rotation.md`
+- `docs/ops/map-tiles.md`
+- and 17 more
