@@ -63,4 +63,22 @@ describe('L-4: the linear template scanner', () => {
     expect(renderForm(tpl, {})).toEqual({ html: tpl, missing: [] });
     expect(Date.now() - t0).toBeLessThan(2000);
   });
+
+  it('renders the 3 MB cap worst case (long lines, each opening a tag, one far close) fast, with the same output', () => {
+    // 300-character lines are past the short manual window, so each used to search the whole tail for its close.
+    for (const open of ['{{', '{{{', '{{#if ']) {
+      const unit = open + 'a'.repeat(300) + '\n';
+      const tpl = unit.repeat(Math.floor(3_000_000 / unit.length)) + '}}';
+      const t0 = Date.now();
+      const out = renderForm(tpl, {});
+      expect(Date.now() - t0).toBeLessThan(500); // ~50 ms now, ~750 ms before the memo
+      expect(out.html.length).toBeGreaterThan(2_900_000);
+    }
+  });
+
+  it('keeps the output when a far close exists after many failed opens (memoised search)', () => {
+    const line = '{{' + 'a'.repeat(300) + '\n';
+    const tpl = line.repeat(50) + '{{name}}' + line.repeat(50) + '{{' + 'b'.repeat(300) + '}}';
+    expect(renderForm(tpl, { name: 'N' })).toEqual({ html: line.repeat(50) + 'N' + line.repeat(50) + '', missing: ['b'.repeat(300)] });
+  });
 });
