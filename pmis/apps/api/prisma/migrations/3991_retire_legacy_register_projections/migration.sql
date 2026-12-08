@@ -1502,21 +1502,71 @@ END $$;
 -- the existing data is recomputed from the register once
 SELECT public.wh_sync_all_installed();
 
-DROP TABLE public.meeting_actions;
-DROP TABLE public.meetings;
-DROP TABLE public.rf_design_records;
-DROP TABLE public.acquisition_candidates;
-DROP TABLE public.procurement_records;
-DROP TABLE public.gecol_records;
-DROP TABLE public.hlc_records;
-DROP TABLE public.permit_records;
-DROP TABLE public.quality_inspections;
+-- ---------------------------------------------------------------------------------------------------------------------
+-- The archive (CLAUDE-2689-NOTE, data retention): a retired table is MOVED to the closed schema legacy_archive, never dropped.
+-- legacy_archive_move(table) moves public.<table> there with its rows, its indexes and owned sequences; drops the foreign keys of the table (an
+-- archive row must not hold a live site, user or record in place), its triggers and its row-security policies; makes row security ENABLED and FORCED
+-- (no policy: closed to every role without BYPASSRLS); sets the owner pmis_definer; and removes every other right (PUBLIC and each grantee), including
+-- the schema. No application role can read or write the archive. The owner of the system reads it with a database account, and drops it by a reviewed
+-- migration once the retention period he sets has passed. Nothing here ever deletes a row. Idempotent: a table already moved is left as it is.
+-- Invoker rights (the migration owner runs it); execute is not granted to PUBLIC.
+-- ---------------------------------------------------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.legacy_archive_move(p_table text) RETURNS void
+LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE r record; reg regclass;
+BEGIN
+  IF p_table !~ '^[a-z][a-z0-9_]{0,62}$' THEN RAISE EXCEPTION 'legacy_archive_move: bad table name'; END IF;
+  CREATE SCHEMA IF NOT EXISTS legacy_archive;
+  COMMENT ON SCHEMA legacy_archive IS 'U-18: the retired typed projection tables, moved here with their rows instead of dropped. Closed to every application role; read by a database account; dropped only by a reviewed migration after the retention period.';
+  REVOKE ALL ON SCHEMA legacy_archive FROM PUBLIC;
+  reg := to_regclass(format('public.%I', p_table));
+  IF reg IS NULL THEN RETURN; END IF;     -- already moved (or never existed): nothing to do
+  IF to_regclass(format('legacy_archive.%I', p_table)) IS NOT NULL THEN
+    RAISE EXCEPTION 'legacy_archive_move: legacy_archive.% already exists next to public.%; resolve by hand, nothing is dropped', p_table, p_table;
+  END IF;
+  FOR r IN SELECT conname FROM pg_constraint WHERE conrelid = reg AND contype = 'f' LOOP
+    EXECUTE format('ALTER TABLE public.%I DROP CONSTRAINT %I', p_table, r.conname);
+  END LOOP;
+  FOR r IN SELECT tgname FROM pg_trigger WHERE tgrelid = reg AND NOT tgisinternal LOOP
+    EXECUTE format('DROP TRIGGER %I ON public.%I', r.tgname, p_table);
+  END LOOP;
+  FOR r IN SELECT polname FROM pg_policy WHERE polrelid = reg LOOP
+    EXECUTE format('DROP POLICY %I ON public.%I', r.polname, p_table);
+  END LOOP;
+  EXECUTE format('ALTER TABLE public.%I SET SCHEMA legacy_archive', p_table);
+  EXECUTE format('ALTER TABLE legacy_archive.%I ENABLE ROW LEVEL SECURITY', p_table);
+  EXECUTE format('ALTER TABLE legacy_archive.%I FORCE ROW LEVEL SECURITY', p_table);
+  EXECUTE format('ALTER TABLE legacy_archive.%I OWNER TO pmis_definer', p_table);
+  EXECUTE format('REVOKE ALL ON TABLE legacy_archive.%I FROM PUBLIC', p_table);
+  FOR r IN SELECT DISTINCT a.grantee::regrole::text AS g FROM pg_class c CROSS JOIN LATERAL aclexplode(c.relacl) a
+           WHERE c.oid = format('legacy_archive.%I', p_table)::regclass AND a.grantee <> 0 AND a.grantee <> c.relowner LOOP
+    EXECUTE format('REVOKE ALL ON TABLE legacy_archive.%I FROM %s', p_table, r.g);
+  END LOOP;
+  FOR r IN SELECT s.oid::regclass::text AS sq FROM pg_class s JOIN pg_depend d ON d.objid = s.oid AND d.deptype IN ('a', 'i') AND d.refobjid = format('legacy_archive.%I', p_table)::regclass
+           WHERE s.relkind = 'S' LOOP
+    EXECUTE format('REVOKE ALL ON SEQUENCE %s FROM PUBLIC', r.sq);
+  END LOOP;
+  EXECUTE format('COMMENT ON TABLE legacy_archive.%I IS %L', p_table, 'U-18 archive of the retired table public.' || p_table || ': rows kept, no application access; drop only by a reviewed migration after the retention period.');
+END $$;
+REVOKE ALL ON FUNCTION public.legacy_archive_move(text) FROM PUBLIC;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN REVOKE ALL ON FUNCTION public.legacy_archive_move(text) FROM pmis_app; END IF; END $$;
+
+-- the eleven tables are archived, not dropped (rows stay in legacy_archive)
+SELECT public.legacy_archive_move('meeting_actions');
+SELECT public.legacy_archive_move('meetings');
+SELECT public.legacy_archive_move('rf_design_records');
+SELECT public.legacy_archive_move('acquisition_candidates');
+SELECT public.legacy_archive_move('procurement_records');
+SELECT public.legacy_archive_move('gecol_records');
+SELECT public.legacy_archive_move('hlc_records');
+SELECT public.legacy_archive_move('permit_records');
+SELECT public.legacy_archive_move('quality_inspections');
 DROP FUNCTION public.quality_snag_site_guard();
-DROP TABLE public.readiness_handover;
-DROP TABLE public.as_built_records;
+SELECT public.legacy_archive_move('readiness_handover');
+SELECT public.legacy_archive_move('as_built_records');
 
 -- PENDING (next commits on this branch, before the PR opens): [3b-5 DONE: all SQL repoints + patches + drops + prisma models]
 --   4. site_merge_tables() loses the ten retired tables; data_reset_plan()/data_reset_core() lose the eleven (anchor-checked in-place patch).
---   5. DROP TABLE meeting_actions, meetings, rf_design_records, acquisition_candidates, procurement_records, gecol_records, hlc_records,
+--   5. ARCHIVE (move to legacy_archive, rows kept; CLAUDE-2689-NOTE) meeting_actions, meetings, rf_design_records, acquisition_candidates, procurement_records, gecol_records, hlc_records,
 --      permit_records, quality_inspections, readiness_handover, as_built_records; prisma models removed; API readers repointed; tests re-seeded.
 -- ---------------------------------------------------------------------------------------------------------------------

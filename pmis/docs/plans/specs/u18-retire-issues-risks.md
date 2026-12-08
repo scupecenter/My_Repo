@@ -33,3 +33,11 @@ Stacks on PR 1 (#2140, migration 3991) and finishes U-18: the last two typed pro
 - `register-feeds.test.ts`: asserts the register rows and the assessed-only risk filter on the register (the feed assertions are gone with the feed).
 
 ON HOLD: merge only with #2140 on the owner's go-ahead after a fresh backup. The drops are irreversible.
+
+## Archive instead of DROP (CLAUDE-2689-NOTE, data retention)
+
+The thirteen retired tables (the eleven of 3991 and issues, risks of 3992) are not dropped. `legacy_archive_move(table)` (3991) moves each one to the schema
+`legacy_archive` with its rows, indexes and sequences. On the way it removes the table's foreign keys, triggers and row-security policies, enables and
+forces row security (no policy), sets the owner `pmis_definer`, and revokes every other right including the schema. No application role can read or
+write the archive. Nothing deletes a row. The tables go for good only by a later reviewed migration after the retention period the owner sets (the
+DROP family stays locked behind his go-ahead). Test: `test/legacy-archive.test.ts`.
