@@ -72,6 +72,9 @@ const TEMPLATES = [
   { id: 'qi-itp-blocking', kind: 'quality_blocking', params: {}, audience: { type: 'system_admin' }, link: '/registers/quality',
     title_en: 'Quality record blocks the site: {{record}}', title_ar: 'سجل جودة يمنع الموقع: {{record}}',
     body_en: '{{record}} ({{site}}) is open and blocks the site readiness and closure ({{reason}}; RG-QI, D33). Release the hold point, close the NCR or close the snag.', body_ar: '{{record}} ({{site}}) مفتوح ويمنع جاهزية الموقع وإغلاقه ({{reason}}؛ RG-QI، D33). حرّر نقطة الإيقاف أو أغلق عدم المطابقة أو أغلق الملاحظة.' },
+  { id: 'wiki-verification-due', kind: 'wiki_verification_due', params: { days_before: 14 }, audience: { type: 'system_admin' }, link: '/wiki',
+    title_en: 'Wiki page due for re-verification: {{page}}', title_ar: 'صفحة ويكي تحتاج إعادة تحقق: {{page}}',
+    body_en: '{{page}} is due for re-verification on {{due}} ({{days}} days left).', body_ar: '{{page}} تحتاج إعادة تحقق في {{due}} (متبقي {{days}} يوم).' },
 ] as const;
 
 @Injectable()
@@ -108,12 +111,14 @@ export class AlertRulesService {
           { kind: 'dlp_ending', params: ['days_before'] },
           { kind: 'result_failed', params: ['register_key', 'field_code', 'fail_values', 'snag_field', 'auto_snag'] },
           { kind: 'date_approaching', params: ['register_key', 'date_field', 'days_before'] },
+          { kind: 'wiki_verification_due', params: ['days_before'] },
           { kind: 'stock_below_reorder', params: ['draft_pr'] },
           { kind: 'region_progress_drop', params: ['points', 'days'] },
           { kind: 'stuck_site', params: ['days'] },
           { kind: 'contractor_rejection_spike', params: ['days', 'min_rejections', 'factor'] },
           { kind: 'link_conflict', params: ['register_key', 'field_code', 'min_rows'] },
           { kind: 'quality_blocking', params: [] },
+          { kind: 'company_doc_expiry', params: ['type_code', 'days', 'repeat_weekly'] },
         ],
         kpis,
         audiences: ['system_admin', 'module'],
