@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { FieldEventsController } from '../src/field/field-events.controller';
 import {
   FIELD_CHECKIN_SEED, fieldEventAt, fieldEventCrewIds, fieldEventErrors, fieldEventSnagId,
   normalizeFieldCheckinSettings,
@@ -91,6 +92,32 @@ describe('field events server re-check (3404)', () => {
     expect(normalizeFieldCheckinSettings(undefined)).toEqual(S);
     expect(normalizeFieldCheckinSettings({ geofence_radius_m: 1, max_gps_accuracy_m: 99999, checkin_enabled: 'yes' }))
       .toMatchObject({ geofence_radius_m: 50, max_gps_accuracy_m: 1000, checkin_enabled: true });
+  });
+
+  it('requires the Idempotency-Key header: 400 without it, and the event never runs', async () => {
+    let ran = false;
+    const idem = { run: async () => { ran = true; } };
+    const events = { record: async () => ({ version: 1 }) };
+    const ctl = new FieldEventsController(events as never, idem as never);
+    const auth = { user: { id: 'u1' } };
+    const res = { setHeader: () => undefined };
+    try {
+      await ctl.record(auth as never, SITE, {}, undefined, res as never);
+      expect.unreachable('a missing Idempotency-Key must be refused');
+    } catch (e) {
+      expect((e as { getStatus: () => number }).getStatus()).toBe(400);
+    }
+    expect(ran).toBe(false);
+  });
+
+  it('passes a present Idempotency-Key to the idempotency service', async () => {
+    const seen: unknown[] = [];
+    const idem = { run: async (_user: string, _op: string, key: string, _body: unknown, fn: () => Promise<unknown>) => { seen.push(key); return fn(); } };
+    const events = { record: async () => ({ version: 1 }) };
+    const ctl = new FieldEventsController(events as never, idem as never);
+    const r = await ctl.record({ user: { id: 'u1' } } as never, SITE, {}, 'action-1234', { setHeader: () => undefined } as never);
+    expect(seen).toEqual(['action-1234']);
+    expect(r).toEqual({ version: 1 });
   });
 
   it('extracts the snag, crew and event time', () => {
