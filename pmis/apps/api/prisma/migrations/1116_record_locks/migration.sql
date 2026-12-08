@@ -167,20 +167,25 @@ END $$;
 
 -- The state of one record: the open lock (if any). Only for a record the caller can read (checked here; the API checks it first too); otherwise it answers unlocked.
 CREATE OR REPLACE FUNCTION record_lock_state(p_kind text, p_id uuid) RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT coalesce((SELECT jsonb_build_object('locked', true, 'reason', l.reason, 'locked_at', l.locked_at, 'locked_by', u.display_name)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: a signed-in person or a signed job
+  RETURN coalesce((SELECT jsonb_build_object('locked', true, 'reason', l.reason, 'locked_at', l.locked_at, 'locked_by', u.display_name)
       FROM public.record_locks l LEFT JOIN public.users u ON u.id = l.locked_by
-     WHERE l.target_kind = p_kind AND l.target_id = p_id AND l.unlocked_at IS NULL AND public.record_lock_can_read(p_kind, p_id)), jsonb_build_object('locked', false))
-$$;
+     WHERE l.target_kind = p_kind AND l.target_id = p_id AND l.unlocked_at IS NULL AND public.record_lock_can_read(p_kind, p_id)), jsonb_build_object('locked', false));
+END $$;
 
 -- Lock and unlock events of one record, for the activity feed (the id of an unlock is derived so that ids stay unique).
 CREATE OR REPLACE FUNCTION record_lock_events(p_kind text, p_id uuid) RETURNS TABLE (id uuid, at timestamptz, action text, reason text, by_name text)
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT l.id, l.locked_at, 'locked', l.reason, u.display_name FROM public.record_locks l LEFT JOIN public.users u ON u.id = l.locked_by WHERE l.target_kind = p_kind AND l.target_id = p_id AND public.record_lock_can_read(p_kind, p_id)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: a signed-in person or a signed job
+  RETURN QUERY
+  SELECT l.id, l.locked_at, 'locked'::text, l.reason, u.display_name FROM public.record_locks l LEFT JOIN public.users u ON u.id = l.locked_by WHERE l.target_kind = p_kind AND l.target_id = p_id AND public.record_lock_can_read(p_kind, p_id)
   UNION ALL
-  SELECT md5(l.id::text || 'u')::uuid, l.unlocked_at, 'unlocked', l.unlock_reason, u.display_name FROM public.record_locks l LEFT JOIN public.users u ON u.id = l.unlocked_by
-   WHERE l.target_kind = p_kind AND l.target_id = p_id AND l.unlocked_at IS NOT NULL AND public.record_lock_can_read(p_kind, p_id)
-$$;
+  SELECT md5(l.id::text || 'u')::uuid, l.unlocked_at, 'unlocked'::text, l.unlock_reason, u.display_name FROM public.record_locks l LEFT JOIN public.users u ON u.id = l.unlocked_by
+   WHERE l.target_kind = p_kind AND l.target_id = p_id AND l.unlocked_at IS NOT NULL AND public.record_lock_can_read(p_kind, p_id);
+END $$;
 
 -- The guard: one trigger function for every kind. TG_ARGV[0] is the kind, TG_ARGV[1] the id column of the table.
 CREATE OR REPLACE FUNCTION record_lock_guard() RETURNS trigger
