@@ -134,19 +134,19 @@ describe('advanced operations GAP2-06..09', () => {
     }
   });
 
-  it('9121 doors: scorecards need the contractors view, policy changes need a global admin, incident doors check the record region, a closed investigation takes no CAPA', async () => {
+  it('9135 doors: scorecards need the contractors view, policy changes need a global admin, incident doors check the record region, a closed investigation takes no CAPA', async () => {
     const admin = await makeAdmin(db);
     const api = await loggedIn(app, admin);
     const g = await api.call('get', '/settings/advanced-ops');
     const before = g.body.config;
-    expect((await api.call('put', '/settings/advanced-ops', { reason: '9121 test on', config: ON }, { 'If-Match': `"${g.body.version}"` })).status).toBe(200);
+    expect((await api.call('put', '/settings/advanced-ops', { reason: '9135 test on', config: ON }, { 'If-Match': `"${g.body.version}"` })).status).toBe(200);
     try {
       const noView = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [4], modules: null });
       expect((await noView.api.call('get', '/vendor-sla/scorecards')).status).toBe(403);
       const view = await actor(app, db, { level: 'view', grants: G('contractors', 'view'), regions: [4], modules: null });
       expect((await view.api.call('get', '/vendor-sla/scorecards')).status).toBe(200);
 
-      const pol = { area: 'gap2-9121', name_en: 'P', name_ar: 'س', quorum_n: 1, quorum_m: 1, eligible_user_ids: [admin.id] };
+      const pol = { area: 'gap2-9135', name_en: 'P', name_ar: 'س', quorum_n: 1, quorum_m: 1, eligible_user_ids: [admin.id] };
       const regional = await actor(app, db, { level: 'admin', grants: G('sites', 'view'), regions: [4], modules: null });
       await delegate(db, regional.user.id, [['settings', 'edit'], ['contractors', 'edit']], [4]);
       expect((await regional.api.call('post', '/approval-quorum/policies', pol)).status).toBe(403);
@@ -179,7 +179,7 @@ describe('advanced operations GAP2-06..09', () => {
       await expect(db.query(`UPDATE incident_capa_actions SET action_en = 'x' WHERE id = $1`, [capa.body.id])).rejects.toThrow(/closed/);
     } finally {
       const cur = await api.call('get', '/settings/advanced-ops');
-      await api.call('put', '/settings/advanced-ops', { reason: '9121 test restore', config: before }, { 'If-Match': `"${cur.body.version}"` });
+      await api.call('put', '/settings/advanced-ops', { reason: '9135 test restore', config: before }, { 'If-Match': `"${cur.body.version}"` });
     }
   });
 });

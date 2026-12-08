@@ -64,7 +64,7 @@ repeat root-cause categories. Routes: `POST /incident-investigations`,
 والتحقيق المنظم في الحوادث مع السبب الجذري وإغلاق الإجراءات التصحيحية
 ومؤشرات السلامة. الكل معطّل افتراضيًا والإشعار الخارجي معطّل.
 
-## Door checks (migration 9121)
+## Door checks (migration 9135)
 
 - Vendor scorecards need the Contractors view right (a caller with none is refused).
 - Quorum policy and vendor SLA rule changes are for a System Admin, or an admin whose settings (or contractors) edit right covers every region.
