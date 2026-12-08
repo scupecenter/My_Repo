@@ -2,12 +2,12 @@ import { expect, test } from '@playwright/test';
 import { login, stepUp } from './helpers';
 
 // These specs drive the list grid; the site page opens on the Excel-like row by default (2026-11-08).
-test.beforeEach(async ({ page }) => { await page.addInitScript(() => { if (!localStorage.getItem('pmis.site.layout')) localStorage.setItem('pmis.site.layout', '"list"'); }); });
+test.beforeEach(async ({ page }) => { await page.addInitScript(() => { if (!localStorage.getItem('sham.site.layout')) localStorage.setItem('sham.site.layout', '"list"'); }); });
 
 /** The document upload module on the mock layer: a slot takes a good file and refuses a bad one, Submit follows the mandatory slots, the site Documents tab and the Document Library. */
 for (const locale of ['en', 'ar'] as const) {
   test(`upload to a named slot, refuse a program, submit, then find the file on the Documents tab (${locale})`, async ({ page }) => {
-    await page.addInitScript((l) => { if (!localStorage.getItem('pmis.locale')) localStorage.setItem('pmis.locale', l); }, locale);
+    await page.addInitScript((l) => { if (!localStorage.getItem('sham.locale')) localStorage.setItem('sham.locale', l); }, locale);
     await login(page, 'reviewer');
     await page.getByTestId('nav-sites').click();
     await page.getByTestId('site-row-TR101').click();
@@ -62,11 +62,11 @@ for (const locale of ['en', 'ar'] as const) {
     await page.locator('[data-testid^="doc-pick-"]').first().check();
     const zip = page.waitForEvent('download');
     await page.getByTestId('docs-zip-picked').click();
-    expect((await zip).suggestedFilename()).toMatch(/^GSDN_Documents_\d{8}\.zip$/);
+    expect((await zip).suggestedFilename()).toMatch(/^PMIS_Documents_\d{8}\.zip$/);
   });
 
   test(`Document Library: new document, draft, publish for open tasks too, versions (${locale})`, async ({ page }) => {
-    await page.addInitScript((l) => { if (!localStorage.getItem('pmis.locale')) localStorage.setItem('pmis.locale', l); }, locale);
+    await page.addInitScript((l) => { if (!localStorage.getItem('sham.locale')) localStorage.setItem('sham.locale', l); }, locale);
     await login(page, 'pm');
     await page.goto('/admin/settings/documents');
     await expect(page.getByTestId('page-document-library')).toBeVisible();
