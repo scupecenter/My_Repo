@@ -39,17 +39,18 @@ INSERT INTO register_fields (register_key, code, label_en, label_ar, field_type,
 ON CONFLICT (register_key, code) DO NOTHING;
 
 -- 2. meetings: validate the order + copy its PR / PO numbers (warehouse pattern, 0181).
-CREATE OR REPLACE FUNCTION meetings_order_rules() RETURNS trigger
+CREATE OR REPLACE FUNCTION meetings_order_rules(p_op text, p_old public.register_records, p_new public.register_records) RETURNS public.register_records
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE
-  regs int[]; d jsonb := NEW.data; errs jsonb := '[]'::jsonb; o public.register_records%ROWTYPE;
-  live boolean := NEW.state = 'entry' OR (TG_OP = 'UPDATE' AND OLD.state = 'entry' AND NEW.state <> 'voided');
+  n public.register_records := p_new;
+  regs int[]; d jsonb := p_new.data; errs jsonb := '[]'::jsonb; o public.register_records%ROWTYPE;
+  live boolean := p_new.state = 'entry' OR (p_op = 'UPDATE' AND p_old.state = 'entry' AND n.state <> 'voided');
 BEGIN
-  IF NOT live THEN RETURN NEW; END IF;
+  IF NOT live THEN RETURN n; END IF;
   d := d - 'order_pr_no' - 'order_po_wo_no';                       -- derived: never typed, always rebuilt from the order
   IF coalesce(d ->> 'procurement_record_id', '') = '' THEN
-    NEW.data := d - 'procurement_record_id';
-    RETURN NEW;
+    n.data := d - 'procurement_record_id';
+    RETURN n;
   END IF;
   IF d ->> 'procurement_record_id' !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
     errs := errs || public.reg_err_item('/data/procurement_record_id', 'invalid', 'A Procurement record id.');
@@ -65,25 +66,23 @@ BEGIN
     END IF;
   END IF;
   IF jsonb_array_length(errs) > 0 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs)); END IF;
-  NEW.data := d;
-  RETURN NEW;
+  n.data := d;
+  RETURN n;
 END $$;
-DROP TRIGGER IF EXISTS b_meetings_order_rules ON register_records;
-CREATE TRIGGER b_meetings_order_rules BEFORE INSERT OR UPDATE OF data, state ON register_records
-  FOR EACH ROW WHEN (NEW.register_key = 'meetings') EXECUTE FUNCTION meetings_order_rules();
 
 -- 3. contract_boq: same shape (validate the order + copy its PR / PO numbers).
-CREATE OR REPLACE FUNCTION contract_boq_order_rules() RETURNS trigger
+CREATE OR REPLACE FUNCTION contract_boq_order_rules(p_op text, p_old public.register_records, p_new public.register_records) RETURNS public.register_records
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE
-  regs int[]; d jsonb := NEW.data; errs jsonb := '[]'::jsonb; o public.register_records%ROWTYPE;
-  live boolean := NEW.state = 'entry' OR (TG_OP = 'UPDATE' AND OLD.state = 'entry' AND NEW.state <> 'voided');
+  n public.register_records := p_new;
+  regs int[]; d jsonb := p_new.data; errs jsonb := '[]'::jsonb; o public.register_records%ROWTYPE;
+  live boolean := p_new.state = 'entry' OR (p_op = 'UPDATE' AND p_old.state = 'entry' AND n.state <> 'voided');
 BEGIN
-  IF NOT live THEN RETURN NEW; END IF;
+  IF NOT live THEN RETURN n; END IF;
   d := d - 'order_pr_no' - 'order_po_wo_no';                       -- derived: never typed, always rebuilt from the order
   IF coalesce(d ->> 'procurement_record_id', '') = '' THEN
-    NEW.data := d - 'procurement_record_id';
-    RETURN NEW;
+    n.data := d - 'procurement_record_id';
+    RETURN n;
   END IF;
   IF d ->> 'procurement_record_id' !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
     errs := errs || public.reg_err_item('/data/procurement_record_id', 'invalid', 'A Procurement record id.');
@@ -99,12 +98,9 @@ BEGIN
     END IF;
   END IF;
   IF jsonb_array_length(errs) > 0 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs)); END IF;
-  NEW.data := d;
-  RETURN NEW;
+  n.data := d;
+  RETURN n;
 END $$;
-DROP TRIGGER IF EXISTS b_contract_boq_order_rules ON register_records;
-CREATE TRIGGER b_contract_boq_order_rules BEFORE INSERT OR UPDATE OF data, state ON register_records
-  FOR EACH ROW WHEN (NEW.register_key = 'contract_boq') EXECUTE FUNCTION contract_boq_order_rules();
 
 -- 4. invoices: the order's contractor fills supplier_party_id (and the supplier name, when empty); a typed different supplier is refused.
 -- Patched in place on invoice_links_rules() (repo rule 3), idempotent, anchor-checked.
@@ -194,22 +190,45 @@ BEGIN
   RETURN n;
 END $$;
 
-CREATE OR REPLACE FUNCTION proc_order_refill_on_approval() RETURNS trigger
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-BEGIN
-  IF public.app_is_seeding() THEN RETURN NULL; END IF;
-  PERFORM public.proc_order_refill_targets(NEW.entity_id);
-  RETURN NULL;
-END $$;
-
+-- The three rules above add no trigger (the budget of docs/ops/trigger-budget.json stays 49): the meetings and contract_boq rules are called from
+-- register_link_rules() (b_register_links, the same BEFORE INSERT OR UPDATE OF data, state event), and the refill is called from
+-- p4b_contractors_on_approved() (z_p4b_contractors_on_approved, AFTER UPDATE OF state, procurement approved). Each call goes first in the host body (the hosts
+-- have early returns); anchored and idempotent, owner and rights of the hosts unchanged.
+DROP TRIGGER IF EXISTS b_meetings_order_rules ON register_records;
+DROP TRIGGER IF EXISTS b_contract_boq_order_rules ON register_records;
 DROP TRIGGER IF EXISTS z_proc_order_refill ON register_records;
-CREATE TRIGGER z_proc_order_refill AFTER UPDATE OF state ON register_records FOR EACH ROW
-  WHEN (OLD.state IS DISTINCT FROM NEW.state AND NEW.state = 'approved' AND NEW.register_key = 'procurement') EXECUTE FUNCTION proc_order_refill_on_approval();
+DO $$
+DECLARE def text; pos int;
+BEGIN
+  def := pg_get_functiondef('public.register_link_rules()'::regprocedure);
+  IF position('5071 (F7): the order rules of meetings and contract_boq' IN def) = 0 THEN
+    pos := position(E'\nBEGIN\n' IN def);
+    IF pos = 0 THEN RAISE EXCEPTION 'register_link_rules() has no BEGIN to patch'; END IF;
+    def := left(def, pos + 6)
+        || E'  -- 5071 (F7): the order rules of meetings and contract_boq (validate the order, copy its PR / PO numbers) run before the link rules\n'
+        || E'  IF NEW.register_key = ''meetings'' THEN\n'
+        || E'    NEW := public.meetings_order_rules(TG_OP, CASE WHEN TG_OP = ''INSERT'' THEN NULL ELSE OLD END, NEW);\n'
+        || E'  ELSIF NEW.register_key = ''contract_boq'' THEN\n'
+        || E'    NEW := public.contract_boq_order_rules(TG_OP, CASE WHEN TG_OP = ''INSERT'' THEN NULL ELSE OLD END, NEW);\n'
+        || E'  END IF;\n' || substr(def, pos + 7);
+    EXECUTE def;
+  END IF;
+  def := pg_get_functiondef('public.p4b_contractors_on_approved()'::regprocedure);
+  IF position('5071 (F4/F10): a Procurement approval refreshes' IN def) = 0 THEN
+    pos := position(E'\nBEGIN\n' IN def);
+    IF pos = 0 THEN RAISE EXCEPTION 'p4b_contractors_on_approved() has no BEGIN to patch'; END IF;
+    def := left(def, pos + 6)
+        || E'  -- 5071 (F4/F10): a Procurement approval refreshes the stored derived values of the entry records that name it\n'
+        || E'  IF NEW.register_key = ''procurement'' AND NOT public.app_is_seeding() THEN PERFORM public.proc_order_refill_targets(NEW.entity_id); END IF;\n'
+        || substr(def, pos + 7);
+    EXECUTE def;
+  END IF;
+END $$;
 
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['meetings_order_rules()', 'contract_boq_order_rules()', 'proc_order_refill_targets(uuid)', 'proc_order_refill_on_approval()'] LOOP
+  FOREACH f IN ARRAY ARRAY['meetings_order_rules(text, public.register_records, public.register_records)', 'contract_boq_order_rules(text, public.register_records, public.register_records)', 'proc_order_refill_targets(uuid)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
