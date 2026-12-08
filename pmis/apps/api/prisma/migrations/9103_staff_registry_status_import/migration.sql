@@ -220,7 +220,8 @@ END $$;
 
 -- A registry administrator who holds users.edit through a permission profile (not a delegation) must still be
 -- able to complete a deactivation: idm_set_user_status accepts that administrator only for disabling the account
--- of an already-inactive registry row (the cascade), never for arbitrary status changes. The privileged-user
+-- of an already-inactive registry row (the cascade), never for arbitrary status changes. The cascade also needs the
+-- step-up the staff doors already require, so the narrow door is never open without it. The privileged-user
 -- ceiling and the self ban are unchanged.
 CREATE OR REPLACE FUNCTION idm_set_user_status(p_user uuid, p_status "UserStatus", p_reason text) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
@@ -231,7 +232,7 @@ BEGIN
   IF public.app_actor_is_admin('users', 'edit') THEN
     PERFORM public.idm_need_global('users', 'edit');
   ELSE
-    staff_cascade := p_status = 'disabled' AND public.people_staff_can_admin() AND EXISTS (
+    staff_cascade := p_status = 'disabled' AND public.people_staff_can_admin() AND public.app_ctx_stepup() AND EXISTS (
       SELECT 1 FROM public.users u JOIN public.staff_registry s ON s.employee_id = u.employee_id
        WHERE u.id = p_user AND s.status = 'inactive');
     IF NOT staff_cascade THEN
