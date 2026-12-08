@@ -18,6 +18,7 @@ CREATE OR REPLACE FUNCTION reg_rename_record(p_record uuid, p_version int, p_new
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE r public.register_records%ROWTYPE; before jsonb; code text; other uuid;
 BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   r := public.reg_lock(p_record, p_version);
   IF coalesce(btrim(p_reason), '') = '' THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/reason', 'required', 'A reason is required.')));
