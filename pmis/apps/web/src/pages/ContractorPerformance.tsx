@@ -24,6 +24,7 @@ export function ContractorPerformance() {
   const days = (c: ContractorPerformanceRow['contract']) =>
     c.days_left === null ? t('contractorPerf.no_contract') : c.days_left < 0 ? t('contractorPerf.expired', { n: -c.days_left }) : t('contractorPerf.days_left', { n: c.days_left });
   const note = (r: ContractorPerformanceRow) => t('contractorPerf.open_note', { open: r.issues_open, total: r.issues_total });
+  const showAcc = !!q.data?.items.some((r) => r.acceptance);
   const cols: StdCol<ContractorPerformanceRow>[] = [
     { id: 'contractor', label: t('contractorPerf.contractor'), w: 200, pinned: true, cell: (r) => <Link className="font-semibold underline" to={`/companies/${r.party_id}`}>{r.name}</Link>, text: (r) => r.name },
     { id: 'overall', label: t('contractorPerf.overall'), w: 150, cell: (r) => <Chip level={r.level} label={t(`contractorPerf.level_${r.level}`)} testid={`perf-level-${r.name}`} />, text: (r) => t(`contractorPerf.level_${r.level}`) },
@@ -31,6 +32,7 @@ export function ContractorPerformance() {
     { id: 'overdue', label: t('contractorPerf.overdue'), w: 190, multi: true, cell: (r) => <><Chip level={r.snags.overdue_level} label={pctText(r.snags.overdue_pct)} /><span className="block text-xs text-mute">{t('contractorPerf.open_note', { open: r.snags.open, total: r.snags.total })}</span></>, text: (r) => pctText(r.snags.overdue_pct) },
     { id: 'returned', label: t('contractorPerf.returned'), w: 160, cell: (r) => <Chip level={r.snags.returned_level} label={pctText(r.snags.returned_pct)} />, text: (r) => pctText(r.snags.returned_pct) },
     { id: 'quality', label: t('contractorPerf.quality'), w: 170, multi: true, cell: (r) => <><Chip level={r.quality.fail_level} label={pctText(r.quality.fail_pct)} /><span className="block text-xs text-mute">{r.quality.failed} / {r.quality.total}</span></>, text: (r) => `${pctText(r.quality.fail_pct)} ${r.quality.failed}/${r.quality.total}` },
+    ...(showAcc ? [{ id: 'first_pass', label: t('contractorPerf.first_pass'), w: 170, multi: true, cell: (r: ContractorPerformanceRow) => (r.acceptance ? <span data-testid={`perf-first-pass-${r.name}`}><Chip level={r.acceptance.first_pass_level} label={pctText(r.acceptance.first_pass_pct)} /><span className="block text-xs text-mute">{r.acceptance.passed} / {r.acceptance.total}</span></span> : <span data-testid={`perf-first-pass-${r.name}`}>—</span>), text: (r: ContractorPerformanceRow) => (r.acceptance ? pctText(r.acceptance.first_pass_pct) : '') } satisfies StdCol<ContractorPerformanceRow>] : []),
     { id: 'orders', label: t('contractorPerf.orders'), w: 100, cell: (r) => `${r.orders.open} / ${r.orders.total}`, text: (r) => `${r.orders.open}/${r.orders.total}` },
     { id: 'contract', label: t('contractorPerf.contract'), w: 180, cell: (r) => <Chip level={r.contract.level} label={days(r.contract)} />, text: (r) => days(r.contract) },
   ];

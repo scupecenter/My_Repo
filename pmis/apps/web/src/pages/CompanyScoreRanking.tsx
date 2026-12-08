@@ -10,7 +10,7 @@ import { MonthRanking } from '@/components/ScoreHistory';
 
 type Score = NonNullable<ReturnType<typeof useCompanyScoreRanking>['data']>['items'][number];
 
-const VIEW_KEY = 'pmis.companyScoreView';
+const VIEW_KEY = 'sham.companyScoreView';
 
 /**
  * Company score ranking (K5, K6): best first; a row or card opens the figures behind its score. Two views (table, cards, kept on this device) and a tab per
