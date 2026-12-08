@@ -18,10 +18,11 @@ import { PageHeader } from '@/components/PageHeader';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { registerErrorMessage } from '@/lib/registerErrors';
+import { toneFor, type StateKind } from '@/lib/stateKinds';
 
 const KINDS = ['diff', 'missing_in_pmis', 'missing_in_master', 'exception'];
 const RESOLUTIONS = ['open', 'pmis_correct', 'master_correct', 'fixed', 'ignored'];
-const KIND_TONE: Record<string, string> = { diff: 'bg-waitBg text-waitInk', missing_in_pmis: 'bg-lateBg text-lateInk', missing_in_master: 'bg-openBg text-openInk', exception: 'bg-lateBg text-lateInk' };
+const MI_ROW_KIND: Record<string, StateKind> = { diff: 'waiting', missing_in_pmis: 'late', missing_in_master: 'open', exception: 'late' };
 const num = (o: Record<string, unknown> | undefined, k: string): number => Number((o ?? {})[k] ?? 0);
 
 /**
@@ -270,7 +271,7 @@ function RunDetail({ id }: { id: string }) {
                 <td className="p-2">{d.header ?? d.field ?? '—'}</td>
                 <td className="p-2">{d.master_value ?? '—'}</td>
                 <td className="p-2">{d.pmis_value ?? '—'}</td>
-                <td className="p-2"><span className={`chip ${KIND_TONE[d.kind] ?? ''}`}>{t(`mi.kind_${d.kind}`)}</span></td>
+                <td className="p-2"><span className={`chip ${toneFor(MI_ROW_KIND, d.kind) ?? ''}`}>{t(`mi.kind_${d.kind}`)}</span></td>
                 <td className="p-2 text-mute">{t(`mi.reason_${d.reason}`, { defaultValue: d.reason })}
                   {d.reason === 'site_not_in_pmis' && <span className="block text-xs" data-testid="mi-diff-create-hint">{t('mi.reason_site_not_in_pmis_hint')}</span>}</td>
                 <td className="p-2">{t(`mi.res_${d.resolution}`)}{d.resolution_note && <span className="block text-xs text-mute">{d.resolution_note}</span>}</td>

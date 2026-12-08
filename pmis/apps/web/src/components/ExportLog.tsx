@@ -8,8 +8,9 @@ import type { MasterExport } from '@/api/types';
 import { EmptyState, ErrorState, LoadingSkeleton } from './States';
 import { useToast } from './Toast';
 import { fmtDateTime } from '@/lib/time';
+import { toneFor, type StateKind } from '@/lib/stateKinds';
 
-const TONE: Record<string, string> = { queued: 'bg-lockBg text-lockInk', running: 'bg-openBg text-openInk', done: 'bg-doneBg text-doneInk', failed: 'bg-lateBg text-lateInk', expired: 'bg-lockBg text-lockInk' };
+const EXPORT_STATUS_KIND: Record<string, StateKind> = { queued: 'neutral', running: 'open', done: 'done', failed: 'rejected', expired: 'neutral' };
 
 /**
  * The log of the caller's exports (Data entry proposal P7, contract 0.15.269): what was exported, with which scope, when, in which state, how many rows, until when the
@@ -47,7 +48,7 @@ export function ExportLog({ canSchedule }: { canSchedule: boolean }) {
                   {e.as_of && <span className="ms-2 text-xs">· {t('exlog.as_of')} <bdi>{e.as_of}</bdi></span>}
                 </td>
                 <td className="p-2 text-mute"><bdi>{when(e.created_at)}</bdi></td>
-                <td className="p-2"><span className={`chip ${TONE[e.status]}`} title={e.status === 'failed' ? (e.error ?? undefined) : undefined}>{t(`export.status_${e.status}`)}</span>
+                <td className="p-2"><span className={`chip ${toneFor(EXPORT_STATUS_KIND, e.status)}`} title={e.status === 'failed' ? (e.error ?? undefined) : undefined}>{t(`export.status_${e.status}`)}</span>
                   {e.status === 'running' && typeof e.progress === 'number' && <span className="mono ms-2 text-xs text-mute">{Math.round(e.progress * 100)}%</span>}</td>
                 <td className="p-2 text-mute">{e.row_count ?? '—'}</td>
                 <td className="p-2 text-mute"><bdi>{e.status === 'done' ? when(e.expires_at) : '—'}</bdi></td>

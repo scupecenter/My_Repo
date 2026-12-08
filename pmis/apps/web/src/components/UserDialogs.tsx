@@ -9,6 +9,7 @@ import { EnrolCodeDialog } from './EnrolCodeDialog';
 import { errText, FormDialog } from './FormDialog';
 import { useToast } from './Toast';
 import { PasswordMode, TempPasswordDialog } from './TempPassword';
+import { KIND_TONE, type StateKind } from '@/lib/stateKinds';
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const E164 = /^\+[1-9][0-9]{7,14}$/;
@@ -26,7 +27,7 @@ export function LocalBadges({ user }: { user: Pick<User, 'local_sign_in' | 'must
   );
 }
 
-const TF_TONE: Record<TwoFactorLabel, string> = { on: 'bg-doneBg text-doneInk', pending_enrolment: 'bg-waitBg text-waitInk', off: 'bg-lockBg text-lockInk' };
+const TF_KIND: Record<TwoFactorLabel, StateKind> = { on: 'done', pending_enrolment: 'waiting', off: 'neutral' };
 
 /** The "2FA" badge on Users & Roles: on, pending enrolment (on, not set up yet) or off. Shown for local accounts only (the field is absent otherwise). */
 export function TwoFactorBadge({ user }: { user: Pick<User, 'two_factor' | 'employee_id' | 'id' | 'local_sign_in'> & { two_factor_enforced?: boolean } }) {
@@ -34,7 +35,7 @@ export function TwoFactorBadge({ user }: { user: Pick<User, 'two_factor' | 'empl
   const state = user.two_factor;
   if (!state || (!user.local_sign_in && state === 'off')) return null;
   const k = user.employee_id ?? user.id;
-  return <span className={`chip ${TF_TONE[state]}`} data-testid={`tf-badge-${k}`} data-state={state} title={t(`twoFactor.badge_title_${state}`)}>{t('twoFactor.badge_label')}: {t(`twoFactor.badge_${state}`)}{state !== 'off' && user.two_factor_enforced ? <span data-testid={`tf-enforced-${k}`}> · {t('twoFactor.badge_enforced')}</span> : null}</span>;
+  return <span className={`chip ${KIND_TONE[TF_KIND[state]]}`} data-testid={`tf-badge-${k}`} data-state={state} title={t(`twoFactor.badge_title_${state}`)}>{t('twoFactor.badge_label')}: {t(`twoFactor.badge_${state}`)}{state !== 'off' && user.two_factor_enforced ? <span data-testid={`tf-enforced-${k}`}> · {t('twoFactor.badge_enforced')}</span> : null}</span>;
 }
 
 /**

@@ -12,6 +12,7 @@ import type { CardSize } from '@/lib/tablePrefs';
 import { intentFor } from './TasksBoard';
 import { TaskDrawer, type DrawerIntent } from './TaskDrawer';
 import { useToast } from './Toast';
+import { toneFor, type StateKind } from '@/lib/stateKinds';
 
 /**
  * F5 (contract 0.15.32): the sites board of Site Master, read only. One column per milestone plus Closed; a site sits in the first milestone
@@ -21,8 +22,8 @@ import { useToast } from './Toast';
 export const SWIMLANES = ['none', 'region', 'contractor'] as const;
 export type Swimlane = (typeof SWIMLANES)[number];
 
-const STATUS_TONE: Record<string, string> = { completed: 'bg-doneBg text-doneInk', in_progress: 'bg-openBg text-openInk', on_hold: 'bg-waitBg text-waitInk', not_started: 'bg-lockBg text-lockInk', cancelled: 'bg-lateBg text-lateInk' };
-const SLA_TONE: Record<string, string> = { green: 'bg-doneBg text-doneInk', amber: 'bg-waitBg text-waitInk', red: 'bg-lateBg text-lateInk' };
+const BOARD_STATUS_KIND: Record<string, StateKind> = { completed: 'done', in_progress: 'open', on_hold: 'waiting', not_started: 'neutral', cancelled: 'rejected' };
+const SLA_KIND: Record<string, StateKind> = { green: 'done', amber: 'waiting', red: 'late' };
 
 function Card({ c, region, column, size, onOpenAction }: { c: SiteBoardCard; region: string; column: string; size: CardSize; onOpenAction: (c: SiteBoardCard, column: string) => void }) {
   const { t, i18n } = useTranslation();
@@ -39,11 +40,11 @@ function Card({ c, region, column, size, onOpenAction }: { c: SiteBoardCard; reg
           {c.contractor && <span className="inline-flex items-center gap-1" data-testid={`board-site-party-${c.site_code}`}><Building2 size={12} aria-hidden />{c.contractor.name}</span>}
         </div>
         <div className="mt-1 flex flex-wrap items-center gap-1 text-xs">
-          <span className={`chip ${STATUS_TONE[c.overall_status] ?? ''}`}>{t(`status.${c.overall_status}`)}</span>
+          <span className={`chip ${toneFor(BOARD_STATUS_KIND, c.overall_status) ?? ''}`}>{t(`status.${c.overall_status}`)}</span>
           <span className="chip bg-card2" data-testid={`board-site-age-${c.site_code}`} title={t('board.ageing_title', { date: c.entered_on })}>
             <Hourglass size={12} aria-hidden className="me-1" />{t('board.ageing', { count: c.ageing_wd })}
           </span>
-          {c.sla_colour && <span className={`chip ${SLA_TONE[c.sla_colour]}`} data-testid={`board-site-sla-${c.site_code}`} data-colour={c.sla_colour}>{t(`board.sla_${c.sla_colour}`)}</span>}
+          {c.sla_colour && <span className={`chip ${toneFor(SLA_KIND, c.sla_colour)}`} data-testid={`board-site-sla-${c.site_code}`} data-colour={c.sla_colour}>{t(`board.sla_${c.sla_colour}`)}</span>}
           {(c.at_l1 > 0 || c.at_l2 > 0) && <span className="chip border border-line" title={t('board.ball_title')}>{t('board.ball', { l1: c.at_l1, l2: c.at_l2 })}</span>}
         </div>
     </Link>
