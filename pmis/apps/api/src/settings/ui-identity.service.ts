@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
+import { applyContext, jobContext } from '../logs/context';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
@@ -179,10 +180,18 @@ export class UiIdentityService {
     return this.asset(Prisma.sql`SELECT admin_set_ui_asset_display('logo', ${b.show_on_login}::boolean, ${b.use_as_favicon}::boolean, ${b.reason}::text, ${etag}::int) AS r`);
   }
 
+  private publicRead<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+    return this.db.client.$transaction(async (tx) => {
+      await applyContext(tx, jobContext('ui_public'));
+      return fn(tx);
+    });
+  }
+
   /** GET /ui/public/product-name (no session, 0920): the product name for the sign-in tab title and the manifest. */
   async publicProductName(ip: string | null): Promise<UiProductNameDto> {
     await this.hitPublic(ip);
-    const rows = await this.db.tx.$queryRaw<{ r: UiProductNameDto }[]>(Prisma.sql`SELECT ui_product_name_public() AS r`);
+    // 9467: the public readers check the signed ui_public job context (no session on these routes)
+    const rows = await this.publicRead((tx) => tx.$queryRaw<{ r: UiProductNameDto }[]>(Prisma.sql`SELECT ui_product_name_public() AS r`));
     return rows[0]!.r;
   }
 
@@ -204,7 +213,7 @@ export class UiIdentityService {
   /** GET /ui/public/identity (no session): only which public places show the logo. */
   async publicIdentity(ip: string | null): Promise<UiPublicIdentityDto> {
     await this.hitPublic(ip);
-    const rows = await this.db.tx.$queryRaw<{ r: UiPublicIdentityDto }[]>(Prisma.sql`SELECT ui_asset_public_state() AS r`);
+    const rows = await this.publicRead((tx) => tx.$queryRaw<{ r: UiPublicIdentityDto }[]>(Prisma.sql`SELECT ui_asset_public_state() AS r`));
     return rows[0]!.r;
   }
 
@@ -212,7 +221,7 @@ export class UiIdentityService {
   async publicLogo(purpose: string, ip: string | null): Promise<{ mime: string; bytes: Buffer; version: number }> {
     await this.hitPublic(ip);
     if (!(UI_PUBLIC_PURPOSES as readonly string[]).includes(purpose)) throw problems.notFound();
-    const rows = await this.db.tx.$queryRaw<{ mime: string; bytes: Buffer; version: number }[]>`SELECT mime, bytes, version FROM ui_asset_public(${purpose}::text)`;
+    const rows = await this.publicRead((tx) => tx.$queryRaw<{ mime: string; bytes: Buffer; version: number }[]>`SELECT mime, bytes, version FROM ui_asset_public(${purpose}::text)`);
     if (!rows[0]) throw problems.notFound();
     return rows[0];
   }

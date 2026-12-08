@@ -2,6 +2,16 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, makeAdmin, makeUser, superDb } from './helpers';
 
+// 9467: job_enabled checks for a signed context; run the call as a job, then clear it.
+const jobQuery = async (sql: string) => {
+  await db.query(`SELECT set_config('app.job_name', 'job_enabled', false)`);
+  try {
+    return await db.query(sql);
+  } finally {
+    await db.query(`SELECT set_config('app.job_name', '', false)`);
+  }
+};
+
 /**
  * Migration 1097 (FR-8): one writer `notify()` for in-app notifications (the 0530/0583 trigger layers still govern every insert), and the scheduler
  * registry `job_registry` — the named ticks of the one scheduler loop, switched on or off with a reason, the version and the audit; a tick is never
@@ -44,9 +54,9 @@ describe('scheduler registry (1097)', () => {
     expect(r.rows.map((x) => x.code)).toEqual(expect.arrayContaining(['notification_policy', 'daily_digest', 'weekly_digest', 'sla_escalation', 'module_no_grants', 'expiry_radar', 'template_change_notice', 'approval_digest', 'contractor_alerts']));
     await db.query('BEGIN');
     await db.query(`UPDATE job_registry SET is_active = false WHERE code = 'daily_digest'`);
-    expect((await db.query(`SELECT job_enabled('daily_digest') AS on`)).rows[0].on).toBe(false);
-    expect((await db.query(`SELECT job_enabled('weekly_digest') AS on`)).rows[0].on).toBe(true);
-    expect((await db.query(`SELECT job_enabled('not_a_tick') AS on`)).rows[0].on).toBe(true);
+    expect((await jobQuery(`SELECT job_enabled('daily_digest') AS on`)).rows[0].on).toBe(false);
+    expect((await jobQuery(`SELECT job_enabled('weekly_digest') AS on`)).rows[0].on).toBe(true);
+    expect((await jobQuery(`SELECT job_enabled('not_a_tick') AS on`)).rows[0].on).toBe(true);
     await db.query('ROLLBACK');
   });
   it('the reader needs a signed-in actor; the writer needs the settings admin, a reason and the version, and refuses an unknown tick', async () => {
@@ -83,5 +93,20 @@ describe('scheduler registry (1097)', () => {
     const r = (await db.query(`SELECT settings_registry_json() AS r`)).rows[0].r as { items: { key: string }[] };
     expect(r.items.length).toBeGreaterThan(0);
     await db.query('ROLLBACK');
+  });
+});
+
+describe('9467: the settings readers check a signed context', () => {
+  it('refuse a session with no context (42501) and answer under their job', async () => {
+    await db.query(`SELECT set_config('app.job_name', '', false)`);
+    for (const q of ['SELECT job_enabled(\'daily_digest\')', 'SELECT time_cfg()', 'SELECT login_page_public()', 'SELECT * FROM login_page_bg(1)', 'SELECT ui_asset_public_state()', 'SELECT * FROM ui_asset_public(\'logo\')', 'SELECT ui_product_name_public()']) {
+      await expect(db.query(q), q).rejects.toMatchObject({ code: '42501' });
+    }
+    await db.query(`SELECT set_config('app.job_name', 'login_page', false)`);
+    expect((await db.query('SELECT login_page_public() AS r')).rows[0].r).toBeTruthy();
+    await db.query(`SELECT set_config('app.job_name', 'ui_public', false)`);
+    expect((await db.query('SELECT ui_asset_public_state() AS r')).rows[0].r).toBeTruthy();
+    expect((await db.query('SELECT ui_product_name_public() AS r')).rows[0].r).toBeTruthy();
+    await db.query(`SELECT set_config('app.job_name', '', false)`);
   });
 });
