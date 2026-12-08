@@ -513,6 +513,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | register_level_actors | of kept records | Same. |
 | register_level_voters | of kept records | Same. |
 | register_record_locks | of kept records | Record locks follow their record. |
+| record_locks | of kept records | Locks on records of the catalogue kinds follow their record (1116).
+| record_column_locks | KEEP | Locked columns of a kind: configuration (1117).
 | team_scope_checks | of kept records | Scope checks of procurement orders go with them. |
 | document_slots | slots of kept records | Company and team documents stay; slots of tasks and project records go. |
 | document_files | files of kept slots | Same; the files of project data are quarantined. |
