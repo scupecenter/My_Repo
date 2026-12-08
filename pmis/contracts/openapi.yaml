@@ -5,6 +5,7 @@ info:
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.9154 (2026-12-07, REP2-F2): the employee directory (migration 9154, mirror `db/sql/9154_staff_directory.sql`). Additive, read only. New `GET /staff-registry/directory` (`listStaffDirectory`): every signed-in employee lists and searches the staff registry (name EN/AR, employee ID, position; team, region, status filters; cursor paging) as card-shaped rows with the same field visibility as the card (a hidden email or phone comes back null and is named in `hidden_fields`); search never matches email or phone. The admin list (`GET /staff-registry`, #3410) stays the administrators' full rows. No table, permission key, role or grant change.
+    - 0.15.8857 (2026-12-07): the UI design list and the delay-party list (migration 8857, mirror `db/sql/8857_sham_brand_delay_party.sql`). Non-additive. `UiBrand` is `current`, `sham`, `executive`, `field`, `obsidian`, `sahara` (users.ui_brand, `ui.identity` default_brand, `PATCH /me/profile`) and `DelayParty` is `gecol`, `hlc`, `client`, `contractor`, `external`, `sham` (`POST /tasks/{task_id}/delay-periods`). The design changes the sidebar, the accent, the page background, lines and type size only, never the status colours. A delay period is attributed to its party; the value is checked by `delay_period_propose`.
     - 0.15.9152 (2026-12-07): P-18, settings inheritance system > global > project > user (migration 9152, mirror `db/sql/9152_settings_inheritance.sql`). Additive. New table `settings_scoped` (one row per key and scope owner; scopes `system`, `project`, `user`, `device`; the `global` layer stays the `settings` table itself, so every existing reader and writer is unchanged). New `GET /settings/resolved` (`getResolvedSetting`, `admin.settings` view): the effective value of one key for the caller, with the scope it won at (user, then device, then project, then global, then system; a device override beats the project default but never the user's own choice). New `GET /settings/scoped` (`listScopedSettings`, `admin.settings` view): the rows of one list (admin, user, device or multi-project). New `PUT /settings/scoped` (`saveScopedSetting`) and `DELETE /settings/scoped` (`deleteScopedSetting`, both `admin.settings` edit, reason, audited `scoped_setting_update` / `scoped_setting_delete`); the global layer is not writable here — it stays owned by the existing per-setting doors. No permission, role or grant change; the new table, grants and functions are listed in the pull request for the owner.
     - 0.15.8855 (2026-12-07, FT-46): weekly re-fire of the company document expiry rule (migration 8855, mirror `db/sql/8855_company_doc_expiry_weekly.sql`). Additive. The kind `company_doc_expiry` takes one more optional param `repeat_weekly` (boolean, default false) in `AlertRule.params`, `AlertRuleInput.params` and the catalogue of `GET /settings/alert-rules`. Off: one fire per document and expiry date, as before. On: while the document stays expired and not renewed it fires again once per full 7 days past the expiry date (period `exp:<date>:w<n>`). No new path, table or grant.
     - 0.15.8005 (2026-12-05, C3-19): which number columns warn about a duplicate is a setting of the column (migration 8005, mirror `db/sql/8005_register_warn_duplicates.sql`). Additive. `register_fields.warn_duplicates` (false = off) is served on the register definition and on `RegisterColumn`; `PUT /registers/{register_key}/fields/{code}/warn-duplicates` switches it (System Admin or a delegate of `fields.edit`; text columns only; audited `register_field_warn_duplicates`). `GET /registers/{register_key}/duplicate-check` and the `duplicate_number` warning on a record follow the flag instead of a list in code; the three columns of B2 stay on and the GECOL meter, the vehicle plate, the equipment and serial numbers and the invoice number are seeded on. Warn only, nothing is refused.
@@ -6163,7 +6164,7 @@ paths:
           schema: { type: string, format: uuid }
       responses:
         '200':
-          description: The zip, `GSDN_Documents_<date>.zip`. Only the person who started it (or a System Admin) can download it.
+          description: The zip, `PMIS_Documents_<date>.zip`. Only the person who started it (or a System Admin) can download it.
           headers:
             Content-Disposition: { schema: { type: string } }
             Cache-Control: { schema: { type: string, const: no-store } }
@@ -8355,7 +8356,7 @@ paths:
           schema: { type: string, format: uuid }
       responses:
         '200':
-          description: The workbook, `GSDN_Site_Master_<date>.xlsx` for a full export, otherwise `GSDN_<part>_<date>.xlsx`. Streamed by the API, as `/files/{file_id}/download`.
+          description: The workbook, `PMIS_Site_Master_<date>.xlsx` for a full export, otherwise `PMIS_<part>_<date>.xlsx`. Streamed by the API, as `/files/{file_id}/download`.
           headers:
             Content-Disposition: { schema: { type: string }, description: 'attachment; filename="..."' }
             Cache-Control: { schema: { type: string, const: no-store } }
@@ -25217,7 +25218,7 @@ paths:
       - {name: format, in: query, schema: {type: string, enum: [xlsx, csv], default: xlsx}, description: '0.11.0 (Q127). Another value is 422.'}
       responses:
         '200':
-          description: The file `GSDN_Dashboard_<ref_date>.xlsx` (or `.csv`).
+          description: The file `PMIS_Dashboard_<ref_date>.xlsx` (or `.csv`).
           headers:
             Content-Disposition: {schema: {type: string}}
           content:
@@ -36164,7 +36165,7 @@ components:
               - $ref: '#/components/schemas/NavSubHeading'
     UiBrand:
       type: string
-      enum: [current, aljeel, executive, field, obsidian, sahara]
+      enum: [current, sham, executive, field, obsidian, sahara]
       description: '0.15.81 (0164): `obsidian` (near-black sidebar, gold accent) and `sahara` (sand page, emerald accent) added; visual only. 0.15.41. A UI design: `current` is the look of the system before 0.15.41 (the default); `sham` the company brand; `executive` a light sidebar; `field` high contrast with larger type for site teams. A design changes the sidebar, the accent, the page background, lines and type size only, never the status colours.'
     UiPrefs:
       type: object
@@ -41798,7 +41799,7 @@ components:
         items: {type: array, items: {$ref: '#/components/schemas/ManualItem'}}
     DelayParty:
       type: string
-      enum: [gecol, hlc, client, contractor, external, aljeel]
+      enum: [gecol, hlc, client, contractor, external, sham]
       description: '0.11.0 (Q122): GECOL, HLC, the client, the contractor, another external party, or Sham. AAT SE is never a party.'
     DelayPeriod:
       type: object
