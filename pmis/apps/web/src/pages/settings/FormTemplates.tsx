@@ -7,6 +7,7 @@ import { useArchive, useFormTemplates, usePreviewForm, useTemplateOps, type Libr
 import { FormDialog } from '@/components/FormDialog';
 import { EmptyState, QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { PacQtySource } from './PacQtySource';
 import { SitePicker } from '@/pages/library/Forms';
 import { CHECKLIST_BINDINGS, checklistHtml, parseChecklistItems } from '@/lib/checklistHtml';
 import { CONTEXT_GROUPS, RAW_PATHS, unknownPlaceholders } from '@/pages/library/templateContext';
@@ -175,6 +176,7 @@ export function FormTemplates() {
           </table>
         </div>
       )}
+      <PacQtySource />
       <ReferencePanel onBind={addBinding} />
       <ChecklistBuilder onBuild={(fl, name) => {
         setFile(fl);

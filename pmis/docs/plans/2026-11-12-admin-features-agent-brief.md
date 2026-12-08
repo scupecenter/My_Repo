@@ -1,11 +1,14 @@
 # Shared brief for the 5 feature agents (Workspace, repo /home/claude/my_repo, project in pmis/)
 
-Read narrowly: pmis/CLAUDE.md (binding rules), the code you touch. Do not read whole blueprints.
+Read narrowly: pmis/owner-answers-2026-11-04.md (binding rules), the code you touch. Do not read whole blueprints.
+Status (checked against main 2026-12-04): historical record (brief, review or proposal for a point in time). It makes no build claim to check; the code is the current truth.
 
-Owner decisions taken 2026-11-12 (product owner). Record yours in pmis/CLAUDE.md (edit only the lines it changes):
+Read narrowly: pmis/docs/spec/owner-answers-2026-11-04.md (binding rules), the code you touch. Do not read whole blueprints.
+
+Owner decisions taken 2026-11-12 (product owner). Record yours in pmis/owner-answers-2026-11-04.md (edit only the lines it changes):
 1. Admin "approve all as-is" for uploads: uploaders stay as today; a System Admin gets a final approval that bypasses the L2-holder check, with reason + step-up, audited, flagged "admin override" (flagged/excluded in KPIs like other overrides). Incomplete rows (missing actual dates etc.) are approved with what they have and flagged "incomplete" (gaps stay visible via site_data_gaps).
 2. Direct admin edit of site data: a System Admin edits any site field (name, name_ar, coordinates, region/cluster, scenario, custom fields; Site ID immutable) and any task date immediately, reason + step-up, audit before/after, "Admin override" badge, reversible. Non-admins keep the Change Control proposal path. Implement the contract's POST /tasks/{task_id}/overrides (kind edit_date at least) and /overrides/{id}/revert.
-3. Permanent delete that frees identifiers: only for an already soft-deleted user, System Admin only, reason + step-up + typed confirmation. Account is purged from lists and cannot sign in; email, employee_id and phone are released so a NEW account can be created with the same data. All past entries, audit rows and task history stay attributed (keep the users row as a tombstone, never DELETE it). Last-admin guard applies. Amends decision B14 ("never a hard delete"): say so in CLAUDE.md.
+3. Permanent delete that frees identifiers: only for an already soft-deleted user, System Admin only, reason + step-up + typed confirmation. Account is purged from lists and cannot sign in; email, employee_id and phone are released so a NEW account can be created with the same data. All past entries, audit rows and task history stay attributed (keep the users row as a tombstone, never DELETE it). Last-admin guard applies. Amends decision B14 ("never a hard delete"): say so in owner-answers-2026-11-04.md.
 4. Workflow editor in the system (task definitions, predecessors, stages, milestones, gates, versions).
 5. Invite a new user by email with role and properties chosen at invite time.
 
