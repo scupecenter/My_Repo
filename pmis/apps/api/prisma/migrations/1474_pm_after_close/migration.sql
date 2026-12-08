@@ -31,6 +31,7 @@ CREATE OR REPLACE FUNCTION pm_schedule_gates_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE e jsonb; out jsonb := '{}'::jsonb; ent uuid; closed timestamptz; due date; today date := public.cal_today();
 BEGIN
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: a signed-in person or a signed job
   FOR e IN SELECT x FROM jsonb_array_elements(coalesce((SELECT s.value -> 'schedules' FROM public.settings s WHERE s.key = 'pm.schedules'), '[]'::jsonb)) x LOOP
     CONTINUE WHEN jsonb_typeof(e -> 'after_close_days') IS DISTINCT FROM 'number' OR coalesce(e ->> 'last_record_id', '') = '';
     SELECT r.entity_id INTO ent FROM public.register_records r WHERE r.id::text = e ->> 'last_record_id';
