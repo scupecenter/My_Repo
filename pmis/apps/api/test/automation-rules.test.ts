@@ -66,6 +66,15 @@ describe('automation rules (8024)', () => {
     await db.query('ROLLBACK');
   });
 
+  it('guards the job runner: pmis_app has EXECUTE on the run but the body needs the signed job context', async () => {
+    await db.query('SET ROLE pmis_app');
+    try {
+      await expect(db.query('SELECT automation_rules_run()')).rejects.toThrow(/job context required/);
+    } finally {
+      await db.query('RESET ROLE');
+    }
+  });
+
   it('a disabled rule fires nothing, preview writes nothing, an enabled rule fires once per target and a second run adds nothing', async () => {
     await db.query('BEGIN');
     await beginAs(db, adminId);
