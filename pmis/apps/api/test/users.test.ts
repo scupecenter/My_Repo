@@ -430,7 +430,7 @@ describe('the last System Admin', () => {
   });
 });
 
-describe('what pmis_app may do in the database', () => {
+describe('what sham_app may do in the database', () => {
   it('cannot read local_credentials or write users; the API still works', async () => {
     const { Client } = await import('pg');
     const c = new Client({ connectionString: process.env.TEST_DATABASE_URL });
