@@ -30179,6 +30179,7 @@ export interface components {
             /** Format: date-time */
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
+        };
         EntityKind: {
             kind: string;
             name_en: string;
