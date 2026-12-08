@@ -37,7 +37,7 @@ export class SiteMergeController {
 
   @Post('settings/contractor-merge')
   @HttpCode(200)
-  contractorMerge(@Body() body: unknown) {
-    return this.svc.contractorMerge(body);
+  contractorMerge(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.contractorMerge(auth, body);
   }
 }

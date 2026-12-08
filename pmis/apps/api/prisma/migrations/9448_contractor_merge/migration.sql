@@ -74,6 +74,7 @@ BEGIN
   IF NOT public.merge_allowed() THEN
     PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Merging contractors needs the System Admin or, when the setting allows it, templates edit for all regions.'));
   END IF;
+  IF NOT public.app_ctx_stepup() THEN PERFORM public.wf_err('step_up_required'); END IF;   -- a merge is not undone (same as admin_merge_sites, 9342)
   PERFORM public.calc_require_reason(p_reason);
   PERFORM 1 FROM public.external_parties WHERE id IN (p_keep, p_dup) ORDER BY id FOR UPDATE;
   pv := public.contractor_merge_preview(p_keep, p_dup);

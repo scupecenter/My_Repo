@@ -186,6 +186,11 @@ describe('data intake review queue', () => {
     expect(pv.body).toMatchObject({ ok: true, aliases: 1 });
     expect(pv.body.moves.some((m: { table: string; rows: number }) => m.table.includes('external_teams') && m.rows === 1)).toBe(true);
     expect((await admin.api.call('post', '/settings/contractor-merge', { keep: keep, duplicate: keep, reason: 'same one twice' })).status).toBe(422);
+    const fresh = await plainAdmin(app, db, false); // signed in, no step-up
+    const refused = await fresh.api.call('post', '/settings/contractor-merge', { keep, duplicate: dup, reason: 'entered twice' });
+    expect(refused.status).toBe(401);
+    expect(refused.body.code).toBe('step_up_required');
+    expect((await q<{ is_active: boolean }>(db, `SELECT is_active FROM external_parties WHERE id = $1`, [dup]))[0]!.is_active).toBe(true);
     const ok = await admin.api.call('post', '/settings/contractor-merge', { keep, duplicate: dup, reason: 'entered twice' });
     expect(ok.status).toBe(200);
     expect((await q<{ n: string }>(db, `SELECT count(*)::text AS n FROM external_teams WHERE party_id = $1`, [keep]))[0]!.n).toBe('2');
