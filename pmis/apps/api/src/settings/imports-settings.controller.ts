@@ -84,8 +84,8 @@ export class ImportsSettingsController {
   }
 
   @Put('imports/inbox')
-  async putInbox(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
-    const r = await this.svc.putInbox(ifMatch, body);
+  async putInbox(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.putInbox(auth, ifMatch, body);
     res.setHeader('ETag', etagHeader((r as Record<string, unknown>).version as number));
     return r;
   }

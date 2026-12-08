@@ -56,6 +56,7 @@ DECLARE cur jsonb; res jsonb; errs jsonb := '[]'::jsonb; r jsonb; w jsonb; n int
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   PERFORM public.calc_require_admin('settings', true);
+  IF NOT public.app_ctx_stepup() THEN PERFORM public.wf_err('step_up_required'); END IF;   -- like imports.merge (9342): the inbox rules decide where uploads go
   PERFORM public.calc_require_reason(p_reason);
   IF p_enabled IS NULL THEN errs := errs || public.reg_err_item('/enabled', 'required', 'true or false.'); END IF;
   IF p_min_score IS NULL OR p_min_score NOT BETWEEN 1 AND 10 THEN errs := errs || public.reg_err_item('/min_score', 'invalid', 'A whole number from 1 to 10.'); END IF;

@@ -164,6 +164,10 @@ describe('data intake review queue', () => {
     const put = (who: typeof admin, body: Record<string, unknown>, v: unknown) => who.api.call('put', '/settings/imports/inbox', body, { 'If-Match': `"${v}"` });
     expect((await put(owner, { enabled: true, min_score: 2, rules, reason: 'not an admin' }, cur.body.version)).status).toBe(403);
     expect((await put(admin, { enabled: true, min_score: 2, rules: [{ kind: 'asset', words: ['x'] }], reason: 'bad kind here' }, cur.body.version)).status).toBe(422);
+    const fresh = await plainAdmin(app, db, false); // signed in, no step-up
+    const noStep = await put(fresh, { enabled: true, min_score: 3, rules, reason: 'only exact headers' }, cur.body.version);
+    expect(noStep.status).toBe(401);
+    expect(noStep.body.code).toBe('step_up_required');
     const ok = await put(admin, { enabled: true, min_score: 3, rules, reason: 'only exact headers' }, cur.body.version);
     expect(ok.status).toBe(200);
     expect(ok.body).toMatchObject({ min_score: 3, rules });
