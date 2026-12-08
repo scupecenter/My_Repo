@@ -29,7 +29,7 @@ const itemSchema = z.object({
     ...layoutShape,
   }).strict().default({}),
   recipients: z.array(z.string().uuid()).min(1).max(20),
-  /** 8619: saved company contacts that also get a text notice (only while Settings > Data > Reports > company contacts is ON; the schedule can be saved while it is OFF). */
+  /** 8404: saved company contacts that also get a text notice (only while Settings > Data > Reports > company contacts is ON; the schedule can be saved while it is OFF). */
   contact_ids: z.array(z.string().uuid()).max(20).default([]),
   note: z.string().max(500).optional(),
   cadence: z.enum(['daily', 'weekly', 'monthly']),
@@ -53,7 +53,7 @@ interface DueRow { id: string; owner_id: string; name: string; report_key: strin
 const EVERY_MS = 60 * 60 * 1000;
 
 /**
- * Report schedules (Report Center step 4b, migration 8622). The hourly job runs each due schedule as its owner (via = job, no session), through the same send path as a
+ * Report schedules (Report Center step 4b, migration 8402). The hourly job runs each due schedule as its owner (via = job, no session), through the same send path as a
  * click on "Send by email": the owner's grants and region rules are derived live, the lock `disable_export` stops it, and the run lands in the delivery log with a
  * snapshot. Runs only while the system switch export.unattended (0659) is ON. A failure is recorded on the schedule, which moves to its next due day.
  */
@@ -125,7 +125,9 @@ export class ReportSchedulesService implements OnApplicationBootstrap, OnModuleD
           return this.db.runIn(tx, async () => {
             const lock = await this.db.tx.$queryRaw<{ on: boolean }[]>(Prisma.sql`SELECT security_lock_active('disable_export') AS "on"`);
             if (lock[0]?.on) return false;
-            const auth = { user: { id: s.owner_id } } as unknown as AuthContext;
+            // no session: the registers read the user id and the admin flag of the actor, so the flag is read for the owner (never taken as true)
+            const adm = await this.db.tx.$queryRaw<{ a: boolean }[]>(Prisma.sql`SELECT app_user_is_system_admin(${s.owner_id}::uuid) AS a`);
+            const auth = { user: { id: s.owner_id }, state: { isAdmin: adm[0]?.a === true, hasAssignment: true, mustChange: false, pending: false, guest: null } } as unknown as AuthContext;
             await this.db.tx.$executeRaw`SAVEPOINT report_sched`;
             try {
               if (s.alert) {
@@ -141,7 +143,7 @@ export class ReportSchedulesService implements OnApplicationBootstrap, OnModuleD
               }
               const r = await this.reports.send(auth, s.report_key, { ...s.params, recipients: s.recipients, ...(s.note ? { note: s.note } : {}) });
               await this.db.tx.$executeRaw`RELEASE SAVEPOINT report_sched`;
-              // 8619: the contacts of the schedule get their notice only while the switch is ON; while OFF the run records that they were skipped, and the users still got theirs
+              // 8404: the contacts of the schedule get their notice only while the switch is ON; while OFF the run records that they were skipped, and the users still got theirs
               let contactNote: string | null = null;
               if (s.contact_ids?.length) {
                 await this.db.tx.$executeRaw`SAVEPOINT report_sched_contacts`;

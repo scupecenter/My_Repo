@@ -154,8 +154,9 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
           return this.db.runIn(tx, async () => {
             const lock = await this.db.tx.$queryRaw<{ on: boolean }[]>(Prisma.sql`SELECT security_lock_active('disable_export') AS "on"`);
             if (lock[0]?.on) return false;
-            // no session: the worker and the start path read only the user id of the actor
-            const auth = { user: { id: s.owner_id } } as unknown as AuthContext;
+            // no session: the worker and the start path read the user id and the admin flag of the actor (the register parts go through the row view of the registers), so the flag is read for the owner and never assumed
+            const adm = await this.db.tx.$queryRaw<{ a: boolean }[]>(Prisma.sql`SELECT app_user_is_system_admin(${s.owner_id}::uuid) AS a`);
+            const auth = { user: { id: s.owner_id }, state: { isAdmin: adm[0]?.a === true, hasAssignment: true, mustChange: false, pending: false, guest: null } } as unknown as AuthContext;
             await this.db.tx.$executeRaw`SAVEPOINT export_sched`;
             try {
               const r = await this.exports.start(auth, bodyOf(s.spec), `sched-${s.id}-${new Date(s.next_due_at).toISOString()}`, (go) => { gos.push(go); }, s.mail ? { name: s.name } : undefined);

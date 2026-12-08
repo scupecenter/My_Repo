@@ -24,4 +24,22 @@ describe('company contacts picker', () => {
     fireEvent.change(sel, { target: { value: (sel.querySelectorAll('option')[1] as HTMLOptionElement).value } });
     await waitFor(() => expect(screen.getByTestId('t-contacts-none')).toBeInTheDocument());
   });
+  it('offers the file forms only as far as Settings allows, and the server previews the exact mail', async () => {
+    await signIn('pm');
+    const id = '00000000-0000-4000-8000-000000000001';
+    const ver = async () => (await api.get<{ version: number }>('/settings/reports/company-contacts')).version;
+    await api.put('/settings/reports/company-contacts', { version: await ver(), body: { enabled: true, reason: 'Test turn on' } });
+    const off = await api.get<{ attachments_enabled: boolean; allow_upload: boolean }>('/reports/company-contacts/options', { query: { party_id: id } });
+    expect(off).toMatchObject({ attachments_enabled: false, allow_upload: false });
+    await expect(api.post('/reports/procurement_status/send-contacts/preview', { body: { contact_ids: [id], format: 'pdf' } })).rejects.toMatchObject({ status: 422 });
+    await api.put('/settings/reports/company-contacts', { version: await ver(), body: { enabled: true, reason: 'Allow files', attachments_enabled: true, allow_upload: true, allowed_types: ['pdf', 'docx'] } });
+    const on = await api.get<{ attachments_enabled: boolean; allow_upload: boolean; allowed_types: string[] }>('/reports/company-contacts/options', { query: { party_id: id } });
+    expect(on).toMatchObject({ attachments_enabled: true, allow_upload: true, allowed_types: ['pdf', 'docx'] });
+    const f = new FormData();
+    f.append('payload', JSON.stringify({ contact_ids: [id], format: 'upload' }));
+    f.append('file', new File(['%PDF-1.4'], 'summary.pdf', { type: 'application/pdf' }));
+    const pv = await api.post<{ attachment: { filename: string; source: string } }>('/reports/procurement_status/send-contacts/preview', { body: f });
+    expect(pv.attachment).toMatchObject({ filename: 'summary.pdf', source: 'upload' });
+    await expect(api.put('/settings/reports/company-contacts', { version: await ver(), body: { enabled: true, reason: 'Bad size', max_attachment_kb: 50 } })).rejects.toMatchObject({ status: 422 });
+  });
 });
