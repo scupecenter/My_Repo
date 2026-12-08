@@ -14,6 +14,7 @@ export class MailInboundController {
   }
 
   @Post()
+  @HttpCode(200)
   create(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.save(auth, undefined, body);
   }
