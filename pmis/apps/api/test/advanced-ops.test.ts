@@ -111,6 +111,14 @@ describe('advanced operations GAP2-06..09', () => {
       });
       expect(closed.status).toBe(200);
       expect(closed.body.status).toBe('closed');
+      // 9344: a closed investigation is frozen, the save door refuses it and the row cannot be changed by any writer
+      const reopen = await api.call('post', '/incident-investigations', {
+        incident_entity_id: rec.rows[0].entity_id, method: 'fishbone', root_cause: 'Rewritten after closure',
+      });
+      expect(reopen.status).toBeGreaterThanOrEqual(400);
+      const frozen = await db.query('SELECT method, root_cause FROM incident_investigations WHERE id = $1', [inv.body.id]);
+      expect(frozen.rows[0]).toEqual({ method: 'five_whys', root_cause: 'No permit check before work' });
+      await expect(db.query(`UPDATE incident_investigations SET root_cause = 'x' WHERE id = $1`, [inv.body.id])).rejects.toThrow(/closed/);
       const ind = await api.call('get', '/incident-investigations/indicators');
       expect(ind.status).toBe(200);
       expect(ind.body.investigations_closed).toBeGreaterThanOrEqual(1);
