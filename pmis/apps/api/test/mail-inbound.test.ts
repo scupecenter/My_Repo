@@ -104,6 +104,16 @@ describe('mail inbound addresses', () => {
     expect(stranger.status).toBe(200);
     expect(stranger.body.status).toBe('rejected');
 
+    // an owner who is no longer active files nothing, even with a good token and an allowed sender
+    await db.query(`UPDATE users SET status = 'disabled' WHERE id = $1`, [entry.user.id]);
+    const inactive = await anon.call('post', `/mail/inbound/${localPart}`,
+      { message_id: `ft15-inactive-${process.pid}@test`, from: entry.user.email, subject: 'Owner gone', text: 'x' },
+      { 'x-inbound-token': token });
+    expect(inactive.status).toBe(200);
+    expect(inactive.body.status).toBe('rejected');
+    expect(inactive.body.record_id).toBeNull();
+    await db.query(`UPDATE users SET status = 'active' WHERE id = $1`, [entry.user.id]);
+
     // the messages list shows the mail and its outcome
     const list = await api.call('get', `/settings/integrations/mail-inbound/${addressId}/messages`);
     expect(list.status).toBe(200);

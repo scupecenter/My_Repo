@@ -73,15 +73,17 @@ BEGIN
       ORDER BY a.local_part) FROM public.mail_inbound_addresses a), '[]'::jsonb));
 END $$;
 
--- The address row the receive endpoint authenticates against (token hash included: only the API calls this).
-CREATE OR REPLACE FUNCTION mail_inbound_lookup(p_local_part text) RETURNS jsonb
+-- The address row the receive endpoint works with. The caller (the public API door) passes the SHA-256 of the presented token; the row comes back only when it
+-- matches, and the stored hash is never returned (SEC-PL-3433 audit: pmis_app could read every address's token_hash through this door).
+CREATE OR REPLACE FUNCTION mail_inbound_lookup(p_local_part text, p_token_hash text) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE a public.mail_inbound_addresses%ROWTYPE;
 BEGIN
+  IF p_token_hash IS NULL OR p_token_hash !~ '^[0-9a-f]{64}$' THEN RETURN NULL; END IF;
   SELECT * INTO a FROM public.mail_inbound_addresses WHERE lower(local_part) = lower(btrim(coalesce(p_local_part, '')));
-  IF a.id IS NULL THEN RETURN NULL; END IF;
+  IF a.id IS NULL OR a.token_hash IS DISTINCT FROM p_token_hash THEN RETURN NULL; END IF;
   RETURN jsonb_build_object('id', a.id, 'register_key', a.register_key, 'local_part', a.local_part, 'title_column', a.title_column,
-    'body_column', a.body_column, 'site_id', a.site_id, 'allowed_senders', a.allowed_senders, 'token_hash', a.token_hash,
+    'body_column', a.body_column, 'site_id', a.site_id, 'allowed_senders', a.allowed_senders,
     'enabled', a.enabled, 'owner_id', a.owner_id);
 END $$;
 
@@ -178,6 +180,9 @@ CREATE OR REPLACE FUNCTION mail_inbound_claim(p_address_id uuid, p_message_id te
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE m public.mail_inbound_messages%ROWTYPE;
 BEGIN
+  -- Only a mail for an address that exists and is switched on can be claimed (the door has no signed-in caller; the API has checked the token).
+  IF NOT EXISTS (SELECT 1 FROM public.mail_inbound_addresses a WHERE a.id = p_address_id AND a.enabled) THEN
+    RAISE EXCEPTION 'mail inbound address is not enabled' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT * INTO m FROM public.mail_inbound_messages WHERE address_id = p_address_id AND message_id = p_message_id;
   IF m.id IS NOT NULL THEN RETURN jsonb_build_object('id', m.id, 'duplicate', true, 'status', m.status); END IF;
   INSERT INTO public.mail_inbound_messages (address_id, message_id, from_address, subject)
@@ -191,13 +196,17 @@ BEGIN
   IF p_status NOT IN ('created', 'failed', 'rejected', 'duplicate') THEN RAISE EXCEPTION 'unknown mail inbound status' USING ERRCODE = 'check_violation'; END IF;
   UPDATE public.mail_inbound_messages SET status = p_status, record_id = p_record_id,
     record_key = CASE WHEN p_record_id IS NULL THEN NULL ELSE (SELECT register_key FROM public.mail_inbound_addresses a WHERE a.id = address_id) END,
-    error = left(p_error, 500) WHERE id = p_id;
+    error = left(p_error, 500) WHERE id = p_id AND status = 'received';
+  -- A mail is decided once: only a mail still 'received' can be marked, so the received evidence cannot be rewritten through this door.
+  IF NOT FOUND THEN RAISE EXCEPTION 'mail inbound message is not pending' USING ERRCODE = 'check_violation'; END IF;
 END $$;
 
 CREATE OR REPLACE FUNCTION mail_inbound_attachment_add(p_message_id uuid, p_filename text, p_content_type text, p_size bigint, p_sha256 text, p_storage_key text) RETURNS uuid
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE id uuid;
 BEGIN
+  IF NOT EXISTS (SELECT 1 FROM public.mail_inbound_messages m WHERE m.id = p_message_id AND m.status = 'received') THEN
+    RAISE EXCEPTION 'mail inbound message is not pending' USING ERRCODE = 'check_violation'; END IF;
   INSERT INTO public.mail_inbound_attachments (message_id, filename, content_type, size_bytes, sha256, storage_key)
   VALUES (p_message_id, left(p_filename, 255), left(coalesce(p_content_type, 'application/octet-stream'), 127), p_size, p_sha256, p_storage_key)
   RETURNING mail_inbound_attachments.id INTO id;
@@ -219,7 +228,7 @@ END $$;
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['mail_inbound_addresses_json()', 'mail_inbound_lookup(text)', 'mail_inbound_address_save(jsonb)',
+  FOREACH f IN ARRAY ARRAY['mail_inbound_addresses_json()', 'mail_inbound_lookup(text,text)', 'mail_inbound_address_save(jsonb)',
     'mail_inbound_address_delete(uuid,text)', 'mail_inbound_claim(uuid,text,text,text)', 'mail_inbound_mark(uuid,text,uuid,text)',
     'mail_inbound_attachment_add(uuid,text,text,bigint,text,text)', 'mail_inbound_messages_json(uuid,int)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
@@ -227,7 +236,7 @@ BEGIN
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT EXECUTE ON FUNCTION mail_inbound_addresses_json(), mail_inbound_lookup(text), mail_inbound_address_save(jsonb),
+    GRANT EXECUTE ON FUNCTION mail_inbound_addresses_json(), mail_inbound_lookup(text, text), mail_inbound_address_save(jsonb),
       mail_inbound_address_delete(uuid, text), mail_inbound_claim(uuid, text, text, text), mail_inbound_mark(uuid, text, uuid, text),
       mail_inbound_attachment_add(uuid, text, text, bigint, text, text), mail_inbound_messages_json(uuid, int) TO pmis_app;
   END IF;
