@@ -9,8 +9,9 @@
 --      owner_name.
 --   3. record_tpl_save gains a shared flag; record_tpl_share flips sharing (the owner only; unsharing clears the default); record_tpl_set_default
 --      names the default of a register (a System Admin only).
--- Additive: no permission or grant change beyond the RLS select (a shared row is readable by everyone, as its values are register data the reader
--- may already see in records). The data-reset keep list already covers the table (0741).
+-- Additive: no permission or grant change beyond the RLS select: a signed-in caller reads a shared row only when they may read the template's
+-- register (module 'view' on the register's module in any region, or a System Admin); everyone else sees only their own rows. The data-reset keep
+-- list already covers the table (0741).
 
 ALTER TABLE user_record_templates ADD COLUMN shared boolean NOT NULL DEFAULT false;
 ALTER TABLE user_record_templates ADD COLUMN is_default boolean NOT NULL DEFAULT false;
@@ -18,7 +19,11 @@ CREATE UNIQUE INDEX user_record_templates_default_uq ON user_record_templates (r
 CREATE UNIQUE INDEX user_record_templates_shared_name_uq ON user_record_templates (register_key, lower(btrim(name))) WHERE is_active AND shared;
 
 DROP POLICY IF EXISTS rls_select ON user_record_templates;
-CREATE POLICY rls_select ON user_record_templates FOR SELECT USING (app_is_seeding() OR user_id = app_actor() OR shared);
+CREATE POLICY rls_select ON user_record_templates FOR SELECT USING (
+  app_is_seeding() OR user_id = app_actor()
+  OR (shared AND app_actor() IS NOT NULL
+      AND (public.wf_actor_regions(public.reg_module(register_key), 'view') IS NULL
+           OR cardinality(public.wf_actor_regions(public.reg_module(register_key), 'view')) > 0)));
 
 CREATE OR REPLACE FUNCTION record_tpl_json(t public.user_record_templates) RETURNS jsonb
 LANGUAGE sql STABLE SET search_path = pg_catalog, public AS $$
