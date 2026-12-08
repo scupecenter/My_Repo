@@ -73,10 +73,16 @@ BEGIN
 END $$;
 
 -- One in-app notice to a delivery user (kind export_ready): the web-push worker sends it to the user's browsers, which is the push leg.
--- Only the API job calls this, for a user the schedule owner listed; a notice is never written for a deleted or inactive user.
+-- Only the API job calls this, as the schedule owner, for a user the owner listed with push on (checked in the database); a notice is never written for a deleted or inactive user.
 CREATE OR REPLACE FUNCTION export_delivery_notify(p_user_id uuid, p_title text, p_body text, p_link text) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE me uuid := public.app_actor();
 BEGIN
+  -- In-DB proof: a signed-in schedule owner may notify only a user on the owner's own delivery list with push on (never any active user).
+  IF me IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.export_schedule_deliveries d WHERE d.owner_id = me AND d.push AND p_user_id = ANY(d.user_ids)) THEN
+    RAISE EXCEPTION 'not on your delivery list' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   IF NOT EXISTS (SELECT 1 FROM public.users WHERE id = p_user_id AND status = 'active' AND deleted_at IS NULL AND NOT is_break_glass) THEN RETURN; END IF;
   INSERT INTO public.notifications (user_id, channel, kind, title, body, link, module_key)
   VALUES (p_user_id, 'in_app', 'export_ready', left(p_title, 200), left(p_body, 2000), left(p_link, 500), 'exports');
