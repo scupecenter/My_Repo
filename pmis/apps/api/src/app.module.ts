@@ -456,6 +456,7 @@ GuestAccessController,
     providers: [
       ...BI_PROVIDERS,
       CustomWidgetsService, // 0.15.594 (own line)
+      CollaborationService, // 8060 collaboration lane (own line)
       WarehouseLotsService, // 3822 (own line)
       CollaborationService, // 8060 collaboration lane (own line)
       CustomRegistersService,
