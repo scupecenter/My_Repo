@@ -26,13 +26,16 @@ check_file() {
 check_hex_key() {
   local name=$1 value
   value=$(sed -n "s/^$name=//p" "$CONF_DIR/sham.env" 2>/dev/null | head -1)
+  if [[ -z $value && $name == SHAM_CONTEXT_KEY ]]; then
+    value=$(sed -n "s/^PMIS_CONTEXT_KEY=//p" "$CONF_DIR/sham.env" 2>/dev/null | head -1)
+  fi
   if [[ -z $value ]]; then bad "$name is missing from $CONF_DIR/sham.env"
   elif [[ $value =~ ^[0-9a-fA-F]{64}$ ]]; then ok "$name present (64 hex)"
   else bad "$name in $CONF_DIR/sham.env is not 64 hex characters"; fi
 }
 
 check_file "$CONF_DIR/sham.env" 640 root "$SERVICE_USER"
-for key in DB_PASSWORD FILE_ENC_KEY LOG_HMAC_KEY TOTP_ENC_KEY PMIS_CONTEXT_KEY; do
+for key in DB_PASSWORD FILE_ENC_KEY LOG_HMAC_KEY TOTP_ENC_KEY SHAM_CONTEXT_KEY; do
   if [[ $key == DB_PASSWORD ]]; then
     if grep -q '^DB_PASSWORD=.\+' "$CONF_DIR/sham.env" 2>/dev/null; then ok "DB_PASSWORD present"
     else bad "DB_PASSWORD is missing from $CONF_DIR/sham.env"; fi
