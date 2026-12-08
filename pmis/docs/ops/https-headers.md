@@ -20,6 +20,6 @@ A fresh server enforces the policy by default (`Content-Security-Policy`), so an
 
 Violations, blocked or only reported, are posted to `POST /api/v1/csp-report`; the API logs a short line (`csp violation ... directive=... blocked=<origin> page=<path>`) the first time and every 100th time it sees the same one.
 
-    sudo journalctl -u gsdn-pmis-api | grep 'csp violation'
+    sudo journalctl -u sham-api | grep 'csp violation'
 
 When a real change needs a new source, diagnose with `CSP_MODE=report-only` first, then widen the policy line and turn enforce back on. The policy allows only this server's own scripts and style elements (`style-src-elem 'self'`); inline style attributes stay allowed (`style-src-attr 'unsafe-inline'`) because React sets dynamic widths and colours as style attributes, which a nonce or hash cannot cover. It also allows this server's own images (also `data:` and `blob:`), fonts, connections, and `blob:` frames for the PDF preview. Anything from another origin shows up as a violation: if one is added to the product later, the policy line in `install-ubuntu.sh` must be changed with it.

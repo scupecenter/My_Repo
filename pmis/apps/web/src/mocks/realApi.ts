@@ -258,6 +258,10 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.12.9: P4b contractors, contracts and the team / scope match (apps/api: contractors; migration 0061, Q110, Q142 to Q147, D145b).
   ['get', '/settings/contractor-rules'],
   ['put', '/settings/contractor-rules'],
+  ['get', '/settings/resolved'],
+  ['get', '/settings/scoped'],
+  ['put', '/settings/scoped'],
+  ['delete', '/settings/scoped'],
   ['get', '/settings/company-score'],
   ['put', '/settings/company-score'],
   ['get', '/settings/company-score/custom-factors'],
@@ -558,6 +562,12 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.41 (migration 0130; apps/api: settings): the organization default UI design (Settings, Identity & themes).
   ['get', '/settings/identity'],
   ['put', '/settings/identity'],
+  // Contract 0.15.1496 (migration 1496; apps/api: field-forms): field forms (kinds, fill, list, signature).
+  ['get', '/settings/field-forms'],
+  ['put', '/settings/field-forms'],
+  ['post', '/sites/:id/field-forms'],
+  ['get', '/sites/:id/field-forms'],
+  ['get', '/field-forms/:id/signature'],
   // Contract 0.15.97 (migration 0197; apps/api: settings): the sign-in page settings and its public read (Settings, Screens, Login page).
   ['get', '/settings/login-page'],
   ['put', '/settings/login-page'],
@@ -741,6 +751,7 @@ export const REAL_API_AUTH_USERS = [
   ['patch', '/registers/:key/fields/:code'],
   ['put', '/registers/:key/fields/:code/default'],
   ['put', '/registers/:key/fields/:code/prefill-from-last'], // 0.15.731 (B3)
+  ['put', '/registers/:key/fields/:code/warn-duplicates'], // 8005 (C3-19)
   ['delete', '/registers/:key/fields/:code'],
   ['post', '/registers/:key/sections'],
   ['patch', '/registers/:key/sections/:id'],
@@ -844,6 +855,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/dashboard/tab-activities'],
   ['get', '/settings/dashboard/progress-rag'],
   ['put', '/settings/dashboard/progress-rag'],
+  ['get', '/settings/dashboard/site-complexity-weighting'],
+  ['put', '/settings/dashboard/site-complexity-weighting'],
   ['get', '/settings/integrations/outbound'],
   ['put', '/settings/integrations/outbound/enabled'],
   ['post', '/settings/integrations/outbound/destinations'],
@@ -911,6 +924,14 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/users/invitations/:id/revoke'],
   ['get', '/invitations/:token'],
   ['post', '/invitations/:token/accept'],
+  ['get', '/public/intake/:token'],
+  ['post', '/public/intake/:token'],
+  ['get', '/intake-forms'],
+  ['post', '/intake-forms'],
+  ['get', '/intake-forms/:id/submissions'],
+  ['patch', '/intake-forms/:id'],
+  ['post', '/intake-forms/:id/replace-link'],
+  ['delete', '/intake-forms/:id'],
   ['post', '/registers/car_dispatcher/records/:id/extend'],
   ['post', '/registers/financial_advances/records/:id/top-up'],
   ['get', '/fleet/availability'],
