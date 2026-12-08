@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
@@ -9,7 +9,7 @@ import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 
 type Json = Record<string, unknown>;
-export const DELAY_PARTIES = ['gecol', 'hlc', 'client', 'contractor', 'external', 'aljeel'] as const;
+export const DELAY_PARTIES = ['gecol', 'hlc', 'client', 'contractor', 'external', 'sham'] as const;
 const day = z.string().refine(isCalendarDate, 'Use YYYY-MM-DD.');
 const reason = z.string().trim().min(3).max(1000);
 const addSchema = z.object({
