@@ -34,7 +34,7 @@ describe('4207 record relations', () => {
     expect(sql).toMatch(/GRANT EXECUTE ON FUNCTION record_relation_types_json/i);
     expect(sql).not.toMatch(/GRANT\s+(INSERT|UPDATE|DELETE|ALL)[^;]*TO\s+pmis_app/i);
     expect(sql).toMatch(/ALTER TABLE record_relations OWNER TO pmis_definer/);
-    expect(grants).toMatch(/REVOKE ALL ON record_relations FROM pmis_app/);
+    expect(grants).toMatch(/REVOKE ALL ON record_relations FROM (sham_app, )?pmis_app/);
     expect(sql).toMatch(/data_reset_plan/);
   });
   it('4208 wraps the reviewer warnings once, never blocks, and only warns on a blocker still open', () => {
