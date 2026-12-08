@@ -1,7 +1,6 @@
 import { DashboardFlowController, DashboardFlowSettingsController } from './dashboard/dashboard-flow.controller';
 import { DashboardFlowService } from './dashboard/dashboard-flow.service';
 import { Module } from '@nestjs/common';
-import { BI_CONTROLLERS, BI_PROVIDERS } from './bi/bi.providers';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { AccessService } from './access/access.service';
 import { AnnouncementsController, MeAnnouncementsController } from './announcements/announcements.controller';
@@ -377,6 +376,7 @@ import { CustomWidgetsController } from './dashboard/custom-widgets.controller';
 import { MailboxController } from './mailbox/mailbox.controller';
 import { MailboxService } from './mailbox/mailbox.service';
 import { CustomWidgetsService } from './dashboard/custom-widgets.service';
+import { BI_CONTROLLERS, BI_PROVIDERS } from './bi/bi.providers';
 
 export function appModuleFor(config: AppConfig) {
   @Module({
