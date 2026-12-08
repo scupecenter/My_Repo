@@ -878,9 +878,13 @@ export const useSetExpiryDocuments = () => {
   const qc = useQueryClient();
   return useMutation<ExpiryDocumentsDoc, ApiError, { version: number; reason: string } & ExpiryDocumentsInput>({
     mutationFn: ({ version, ...body }) => api.put('/settings/expiry/documents', { version, body }), onSettled: () => refresh(qc, 'expiry-documents'),
+  });
+};
+
 /** 0.15.3822 (migration 3822): the warehouse lots option (setting warehouse.lots), off by default. Read by everyone, changed by a System Admin only. */
 export const useWarehouseLots = () => useQuery({ queryKey: ['warehouse-lots'], queryFn: () => api.get<WarehouseLots>('/settings/warehouse-lots') });
 export const useSetWarehouseLots = () => {
+  const qc = useQueryClient();
   return useMutation<WarehouseLots, ApiError, { version: number; enabled: boolean; reason: string }>({
     mutationFn: ({ version, ...body }) => api.put('/settings/warehouse-lots', { version, body }), onSettled: () => refresh(qc, 'warehouse-lots', 'wh-lots', 'wh-stock'),
   });
@@ -889,6 +893,7 @@ export const useSetWarehouseLots = () => {
 /** 0.15.3150 (ENG-28): the switch of the shared calendar engine. The ETag of the read is the If-Match of the write. */
 export const useCalendarEngine = () => useQuery({ queryKey: ['calendar-engine'], queryFn: () => api.get<CalendarEngine>('/settings/calendar/engine') });
 export const useSetCalendarEngine = () => {
+  const qc = useQueryClient();
   return useMutation<CalendarEngine, ApiError, { version: number; enabled: boolean; reason: string }>({
     mutationFn: ({ version, ...body }) => api.put('/settings/calendar/engine', { version, body }),
     onSettled: () => refresh(qc, 'calendar-engine'),
