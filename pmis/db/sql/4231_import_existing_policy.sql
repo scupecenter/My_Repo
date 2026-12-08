@@ -20,6 +20,10 @@ CREATE OR REPLACE FUNCTION imp_existing_mode(p_register text) RETURNS text
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v jsonb; m text;
 BEGIN
+  -- grant-gate: a signed-in actor, or a signed job context (via = job, a named job such as import_batch_resume) for the background staging.
+  IF public.app_actor() IS NULL AND (public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'imp_existing_mode: sign in or job context required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   SELECT value INTO v FROM public.settings WHERE key = 'imports.existing_rows';
   m := coalesce(v -> 'registers' ->> p_register, v ->> 'default', 'update');
   RETURN CASE WHEN m IN ('skip', 'create') THEN m ELSE 'update' END;
