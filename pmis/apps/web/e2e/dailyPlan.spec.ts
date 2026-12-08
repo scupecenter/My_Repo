@@ -21,7 +21,7 @@ for (const c of CASES) {
         w.__clip = out;
       };
     });
-    await page.addInitScript(([l, t]) => { localStorage.setItem('pmis.locale', l); localStorage.setItem('pmis.theme', t); }, [c.locale, c.theme]);
+    await page.addInitScript(([l, t]) => { localStorage.setItem('sham.locale', l); localStorage.setItem('sham.theme', t); }, [c.locale, c.theme]);
     await login(page, 'pm');
     await page.getByTestId('nav-daily_plan').click();
     await expect(page.getByTestId('page-daily-plan')).toBeVisible();
