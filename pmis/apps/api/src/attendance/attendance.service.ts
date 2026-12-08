@@ -5,7 +5,7 @@ import { mapDbError } from '../common/db-errors';
 import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { payrollCsv, type PayrollRow } from './attendance.csv';
+import { payrollCsv, payrollFileName, type PayrollRow } from './attendance.csv';
 
 type Json = Record<string, unknown>;
 
@@ -53,7 +53,11 @@ const decideManySchema = z.object({ ids: z.array(z.string().uuid()).min(1).max(5
 const statusSchema = z.enum(['pending', 'decided', 'all']);
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const yearSchema = z.string().regex(/^(20\d{2}|2100)$/);
-const monthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
+const monthSchema = z.string().regex(/^(20\d{2}|2100)-(0[1-9]|1[0-2])$/);
+const siteCodeSchema = z.string().trim().min(1).max(60).regex(/^[A-Za-z0-9._\/ -]+$/);
+const csvOptSchema = z
+  .object({ lang: z.enum(['en', 'ar']).default('en'), unit: z.enum(['hours', 'minutes']).default('hours'), totals: z.enum(['0', '1']).default('0') })
+  .strict();
 
 /** M4 Attendance (migration 2150, contract 0.15.2150). The database decides every rule (site access, radius, accuracy, one open punch); this only carries the call. */
 @Injectable()
@@ -136,12 +140,16 @@ export class AttendanceService {
     return this.run<Json>(Prisma.sql`SELECT attendance_exceptions(${parse(dateSchema, from)}::date, ${parse(dateSchema, to)}::date) AS r`);
   }
 
-  payroll(month: unknown): Promise<Json> {
-    return this.run<Json>(Prisma.sql`SELECT attendance_payroll(${parse(monthSchema, month)}::text) AS r`);
+  payroll(month: unknown, siteCode?: unknown): Promise<Json> {
+    const m = parse(monthSchema, month);
+    const c = siteCode === undefined || siteCode === '' ? null : parse(siteCodeSchema, siteCode);
+    return this.run<Json>(Prisma.sql`SELECT attendance_payroll(${m}::text, ${c}::text) AS r`);
   }
 
-  async payrollCsv(month: unknown): Promise<string> {
-    const p = await this.payroll(month);
-    return payrollCsv((p.rows ?? []) as PayrollRow[]);
+  /** The file and its name. lang, unit and totals are the M10 options; the defaults are the M4 file (English, hours, no totals row). */
+  async payrollCsv(month: unknown, siteCode: unknown, opts: { lang?: unknown; unit?: unknown; totals?: unknown }): Promise<{ csv: string; name: string }> {
+    const o = parse(csvOptSchema, { lang: opts.lang ?? undefined, unit: opts.unit ?? undefined, totals: opts.totals ?? undefined });
+    const p = await this.payroll(month, siteCode);
+    return { csv: payrollCsv((p.rows ?? []) as PayrollRow[], { lang: o.lang, unit: o.unit, totals: o.totals === '1' }), name: payrollFileName(String(p.month), (p.site_code as string | null) ?? null) };
   }
 }

@@ -140,14 +140,32 @@ function ExceptionsCard() {
 }
 
 function PayrollCard() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [month, setMonth] = useState(today().slice(0, 7));
+  const [site, setSite] = useState('');
+  const [lang, setLang] = useState<'en' | 'ar'>(i18n.language.startsWith('ar') ? 'ar' : 'en');
+  const [unit, setUnit] = useState<'hours' | 'minutes'>('hours');
+  const [totals, setTotals] = useState(false);
+  const monthOk = /^(20\d{2}|2100)-(0[1-9]|1[0-2])$/.test(month);
+  const siteOk = site.trim() === '' || /^[A-Za-z0-9._/ -]{1,60}$/.test(site.trim());
   return (
     <section className="card space-y-3 p-4" data-testid="atts-payroll">
       <h2 className="font-bold">{t('atts.payroll')}</h2>
       <p className="text-sm text-mute">{t('atts.payroll_note')}</p>
-      <input type="month" className="input" data-testid="atts-month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
-      <a className="btn" data-testid="atts-csv" href={attendanceCsvUrl(API_BASE, month)} download>{t('atts.download')}</a>
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="text-sm">{t('atts.month')}<input type="month" className="input mt-1 block" data-testid="atts-month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} /></label>
+        <label className="text-sm">{t('atts.payroll_site')}<input className="input mt-1 block w-36" data-testid="atts-csv-site" value={site} onChange={(e) => setSite(e.target.value)} /></label>
+        <label className="text-sm">{t('atts.csv_lang')}
+          <select className="input mt-1 block" data-testid="atts-csv-lang" value={lang} onChange={(e) => setLang(e.target.value as 'en' | 'ar')}><option value="en">English</option><option value="ar">العربية</option></select>
+        </label>
+        <label className="text-sm">{t('atts.csv_unit')}
+          <select className="input mt-1 block" data-testid="atts-csv-unit" value={unit} onChange={(e) => setUnit(e.target.value as 'hours' | 'minutes')}><option value="hours">{t('atts.unit_hours')}</option><option value="minutes">{t('atts.unit_minutes')}</option></select>
+        </label>
+      </div>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="atts-csv-totals" checked={totals} onChange={(e) => setTotals(e.target.checked)} />{t('atts.csv_totals')}</label>
+      {monthOk && siteOk
+        ? <a className="btn" data-testid="atts-csv" href={attendanceCsvUrl(API_BASE, month, { siteCode: site, lang, unit, totals })} download>{t('atts.download')}</a>
+        : <p className="text-sm text-mute" data-testid="atts-csv-bad">{t('atts.csv_bad')}</p>}
     </section>
   );
 }

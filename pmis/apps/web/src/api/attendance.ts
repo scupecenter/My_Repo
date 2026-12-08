@@ -63,7 +63,15 @@ export const useAdjustAttendance = () => {
     onSettled: inv,
   });
 };
-export const attendanceCsvUrl = (apiBase: string, month: string) => `${apiBase}/admin/attendance/payroll.csv?month=${encodeURIComponent(month)}`;
+export interface AttendanceCsvOptions { siteCode?: string; lang?: 'en' | 'ar'; unit?: 'hours' | 'minutes'; totals?: boolean }
+export const attendanceCsvUrl = (apiBase: string, month: string, o: AttendanceCsvOptions = {}) => {
+  const q = new URLSearchParams({ month });
+  if (o.siteCode?.trim()) q.set('site_code', o.siteCode.trim());
+  if (o.lang) q.set('lang', o.lang);
+  if (o.unit) q.set('unit', o.unit);
+  if (o.totals) q.set('totals', '1');
+  return `${apiBase}/admin/attendance/payroll.csv?${q.toString()}`;
+};
 export const useDecideManyAttendance = () => {
   const inv = useInvalidate();
   return useMutation<{ decided: number; items: AttendanceEntry[] }, ApiError, { ids: string[]; approve: boolean; note: string }>({
