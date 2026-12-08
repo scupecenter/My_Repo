@@ -131,6 +131,10 @@ CREATE OR REPLACE FUNCTION public.log_purge_audit_log() RETURNS bigint
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE days int := greatest(coalesce((public.log_setting('logs.retention', '{}'::jsonb) ->> 'audit_log_days')::int, 365), 365); upto bigint; n bigint := 0; h bigint;
 BEGIN
+  -- called ONLY by the nightly purge job (the signed job context of 0069 must name log_purge; every other caller is refused)
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'log_purge' THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only the log_purge job purges the audit log.'));
+  END IF;
   PERFORM pg_advisory_xact_lock(hashtext('pmis.log_chain.audit'));
   SELECT seq, purged_through INTO h, upto FROM public.log_chain_heads WHERE log = 'audit' FOR UPDATE;
   SELECT coalesce(min(c.seq) - 1, h) INTO upto FROM public.audit_log_chain c JOIN public.audit_log a ON a.id = c.audit_id
@@ -171,4 +175,28 @@ BEGIN
     AND (p ->> 'q' IS NULL OR a.entity_id = p ->> 'q' OR a.request_id = p ->> 'q' OR a.module_key = p ->> 'q')
     AND (p ->> 'cursor_at' IS NULL OR (a."at", a.id) < ((p ->> 'cursor_at')::timestamptz, (p ->> 'cursor_id')::bigint))
   ORDER BY a."at" DESC, a.id DESC LIMIT lim;
+END $$;
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- 6. Ownership and grants (the 0045 stance): every door of this migration is owned by pmis_definer, EXECUTE revoked
+-- from PUBLIC; the app role reaches only the doors it calls, and the purge is gated by the signed log_purge job context.
+-- ---------------------------------------------------------------------------------------------------------------------
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY[
+    'audit_archive_block_mutation()', 'audit_log_block_mutation()', 'log_retention_json()',
+    'log_set_retention(integer,integer,text,integer)', 'log_purge_audit_log()', 'audit_archive_read(jsonb,integer)'
+  ] LOOP
+    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
+  END LOOP;
+  -- the purge runs as pmis_definer: it deletes the live prefix, reads the chain, writes the archive
+  GRANT DELETE ON public.audit_log TO pmis_definer;
+  GRANT INSERT ON public.audit_log_archive TO pmis_definer;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION log_retention_json(), log_set_retention(integer,integer,text,integer),
+      log_purge_audit_log(), audit_archive_read(jsonb,integer) TO pmis_app;
+  END IF;
 END $$;

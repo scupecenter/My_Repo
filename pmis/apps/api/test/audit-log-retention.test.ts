@@ -37,6 +37,18 @@ describe('migration 1844: audit_log retention', () => {
     const of = (role: string) => g.filter((r) => r.grantee === role).map((r) => r.privilege_type);
     expect(of('pmis_reset_owner')).toEqual(['SELECT', 'UPDATE']);
     expect(of('pmis_app')).toEqual([]);
+
+    // the doors of 1844 are owned by pmis_definer with PUBLIC locked out; the app role reaches only the doors it calls
+    const fns = (await db.query(
+      `SELECT p.proname, r.rolname AS owner, p.proacl::text AS acl FROM pg_proc p JOIN pg_roles r ON r.oid = p.proowner
+       WHERE p.pronamespace = 'public'::regnamespace AND p.proname IN ('log_purge_audit_log', 'audit_archive_read', 'log_retention_json', 'log_set_retention') ORDER BY p.proname`)).rows as { proname: string; owner: string; acl: string | null }[];
+    expect(fns.map((f) => f.proname)).toEqual(['audit_archive_read', 'log_purge_audit_log', 'log_retention_json', 'log_set_retention']);
+    for (const f of fns) {
+      expect(f.owner).toBe('pmis_definer');
+      expect(f.acl).not.toBeNull(); // NULL would be the PUBLIC default EXECUTE
+      expect(f.acl).not.toMatch(/(^|\{)=X\//); // no PUBLIC EXECUTE grant
+      expect(f.acl).toContain('pmis_app=X/'); // the API and the nightly job call these as pmis_app
+    }
   });
 
   it('retention defaults to 365 days and set/get validates the floor', async () => {
@@ -73,7 +85,11 @@ describe('migration 1844: audit_log retention', () => {
     // prefix is empty and nothing is purged — the purge never skips a fresh row to reach an old one. (A freshly
     // migrated database cannot stage the happy path: every unpurged row would have to be expired.)
     const before = (await db.query(`SELECT purged_through FROM log_chain_heads WHERE log = 'audit'`)).rows[0].purged_through;
+    // the door opens only for the signed log_purge job context (0069 app_begin, job_name log_purge)
+    await db.query('BEGIN');
+    await beginAs(db, null, { via: 'job', jobName: 'log_purge' });
     const n = Number((await db.query('SELECT log_purge_audit_log() AS n')).rows[0].n);
+    await db.query('COMMIT');
     expect(n).toBe(0);
     expect((await db.query(`SELECT purged_through FROM log_chain_heads WHERE log = 'audit'`)).rows[0].purged_through).toBe(before);
     expect((await db.query('SELECT 1 FROM audit_log WHERE id = $1', [oldId])).rowCount).toBe(1);
@@ -101,6 +117,11 @@ describe('migration 1844: audit_log retention', () => {
     await beginAs(db, null);
     await expect(db.query(`SELECT * FROM audit_archive_read('{}'::jsonb, 10)`)).rejects.toThrow(/System Admin/);
     await db.query('ROLLBACK');
+  });
+
+  it('refuses every caller that is not the signed log_purge job', async () => {
+    // no app_begin on this connection: the verified job context is absent, so the door refuses (1844)
+    await expect(db.query('SELECT log_purge_audit_log()')).rejects.toMatchObject({ code: 'P0001' });
   });
 
   it('exports the archived prefix as CSV; admin-only, requester-only download, audited (migration 1845)', async () => {
