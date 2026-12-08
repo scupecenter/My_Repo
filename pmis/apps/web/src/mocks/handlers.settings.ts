@@ -2830,6 +2830,9 @@ export const settingsHandlers = [
         if (o.later !== undefined && !['tomorrow', 'next_sunday', 'in_a_week'].includes(o.later as string)) errs.push({ path: `${path}/later`, code: 'invalid' });
         if (o.bulk_confirm !== undefined && (!Number.isInteger(o.bulk_confirm) || (o.bulk_confirm as number) < 2 || (o.bulk_confirm as number) > 500)) errs.push({ path: `${path}/bulk_confirm`, code: 'out_of_range' });
         if (o.group !== undefined && !['none', 'record', 'kind'].includes(o.group as string)) errs.push({ path: `${path}/group`, code: 'invalid' });
+      } else if (name === 'settings_help') {
+        for (const key of Object.keys(o)) if (!['descriptions', 'where_used'].includes(key)) errs.push({ path: `${path}/${key}`, code: 'unknown_key' });
+        for (const key of ['descriptions', 'where_used']) if (o[key] !== undefined && typeof o[key] !== 'boolean') errs.push({ path: `${path}/${key}`, code: 'invalid' });
       } else if (name === 'contractor_watch') {
         const bools = ['enabled', 'include_expiring', 'include_missing', 'show_ok'];
         for (const key of Object.keys(o)) if (![...bools, 'min_score', 'min_late_tasks'].includes(key)) errs.push({ path: `${path}/${key}`, code: 'unknown_key' });

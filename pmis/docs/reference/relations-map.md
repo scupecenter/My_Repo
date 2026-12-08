@@ -351,6 +351,7 @@ Menu numbers (N-002): the Approvals and My Work totals are read on demand throug
 **Dashboard default card width and headings (Settings > Dashboard, migration 1365).** No table or column: the tab JSON in `settings` (`dashboard_settings_json`) gains optional `half` and `sections`. Validated in `admin_save_dashboard_settings` with the order/hidden rules. Read by `effectiveLayout` (dashboardLayout.ts) with the personal layout of 1290 on top and Reset returning to it. Rights and audit unchanged.
 **Inbox triage (0945, UX-2).** No new table and no new link: the section `triage` {keys, later, group} of the setting `ui.features` sets the Inbox keys, the Later preset and the default grouping; Done calls `POST /notifications/{id}/read` and Later `POST /notifications/{id}/snooze`, both unchanged.
 **My Work bulk actions (UX-2).** No new table or link: ticked tasks call `POST /tasks/{id}/{claim|release|start|submit}`, `PATCH /tasks/{id}` and `POST /tasks/reassign` one by one; the confirmation limit is `ui.features` triage.bulk_confirm.
+**Settings page help (1041, SL-12).** No new table and no new link: the section `settings_help` of the setting `ui.features` switches a description and where-used links under each Settings section; the links are plain routes taken from `lib/screenSettings.ts`.
 **On-Air board of the regions (N-115, no migration).** Read only. `GET /dashboard/on-air-board` reads the MS6 task approvals of the sites in the caller's scope (the same rows the monthly counter reads); nothing is written and nothing runs on a timer.
 
 
