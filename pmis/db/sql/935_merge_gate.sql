@@ -39,7 +39,7 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, p
 BEGIN
   IF public.app_actor() IS NULL THEN RETURN false; END IF;
   IF public.app_actor_is_admin('admin.settings', 'edit') AND public.app_actor_region_filter('admin.settings', 'edit') IS NULL THEN RETURN true; END IF;
-  RETURN public.imports_merge_cfg() AND public.app_can('templates', 'edit') AND public.app_actor_region_filter('templates', 'edit') IS NULL;
+  RETURN public.imports_merge_cfg() AND public.app_can('templates', 'edit') AND public.wf_actor_regions('templates', 'edit') IS NULL;
 END $$;
 
 CREATE OR REPLACE FUNCTION imports_merge_json() RETURNS jsonb
