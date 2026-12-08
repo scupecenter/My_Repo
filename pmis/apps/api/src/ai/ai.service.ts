@@ -1,5 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../generated/prisma/client";
 import { ProblemException } from "../common/problem";
 import { z } from "zod";
 import { AccessService } from "../access/access.service";

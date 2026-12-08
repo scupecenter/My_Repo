@@ -6,7 +6,7 @@
 --     global_daily, keep_text, redact[]}. `access` is the mode the admin chooses: off (no read, no write; the default and the instant kill switch),
 --     read (read-only features) or read_write (read and write; write needs read). Changed only through admin_set_ai_config (admin of `ai`, all
 --     regions, reason, If-Match, audit; a mode change is an audited config change like any other).
---   * The provider abstraction: `provider` picks the active provider and `providers` holds one entry per provider: endpoint_url (OpenAI-compatible
+--   * The provider abstraction: `provider` picks the active provider and `providers` holds one entry per provider: endpoint_url (chat-completions-compatible
 --     base URL, e.g. an Ollama server http://gpu-box:11434/v1 in local mode), the per-provider model list and its default_model, and the
 --     per-provider timeout_ms. `fallback` lets a failed call try the other provider once; `external_allowed` is the lock that keeps every byte
 --     inside the network: an external call (primary or fallback) is refused unless the admin switched it on, and the endpoint rule (external:
