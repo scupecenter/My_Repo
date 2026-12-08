@@ -169,4 +169,13 @@ describe('readiness_calcs (5135)', () => {
     const j = (await db.query('SELECT public.readiness_calcs(ARRAY[$1::uuid]) AS j', [other])).rows[0].j;
     expect(j[other]).toBeUndefined();
   });
+
+  it('the readiness_calcs door refuses a session with no signed-in actor', async () => {
+    const bare = await superDb();
+    try {
+      await expect(bare.query("SELECT public.readiness_calcs(ARRAY[gen_random_uuid()])")).rejects.toThrow(/no signed-in actor/);
+    } finally {
+      await bare.end();
+    }
+  });
 });
