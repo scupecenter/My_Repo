@@ -1,15 +1,27 @@
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { superDb } from './helpers';
+import { beginAs, superDb } from './helpers';
 
 /** G-13 (migration 3610): off by default, the writer validates, the derived counters are empty while off and follow the PAC task while on. */
 let db: PgClient;
 beforeAll(async () => { db = await superDb(); });
 afterAll(async () => { await db.end(); });
 
+/** Door rule: the reader proves a signed job inside the database, so this test signs one (beginAs) in a transaction that is rolled back. */
+const asJob = async <T>(run: () => Promise<T>): Promise<T> => {
+  await db.query('BEGIN');
+  try {
+    await beginAs(db, null, { jobName: 'door_test' });
+    return await run();
+  } finally {
+    await db.query('ROLLBACK');
+  }
+};
+
+
 describe('warranty start on PAC', () => {
   it('is off by default with the default task map', async () => {
-    const c = (await db.query(`SELECT warranty_pac_cfg() AS c`)).rows[0].c;
+    const c = (await asJob(() => db.query(`SELECT warranty_pac_cfg() AS c`))).rows[0].c;
     expect(c.enabled).toBe(false);
     expect(c.lead_days).toBe(30);
     expect(c.tasks.SiteDlp).toEqual({ pac: 'B13', fac: 'B15' });
