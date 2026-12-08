@@ -170,7 +170,7 @@ export function AutomationCentre() {
 }
 
 /**
- * Assignment rules (contract 0.15.1495, migration 1495): who a step opens to. A rule only chooses among people the Responsibility Matrix, the grants and
+ * Assignment rules (contract 0.15.1495, migration 9443): who a step opens to. A rule only chooses among people the Responsibility Matrix, the grants and
  * the region already allow (the database re-checks when the step opens), so it widens nothing. Remove hides the rule, it is never deleted.
  */
 function AssignmentRules() {
@@ -267,7 +267,7 @@ function AssignmentRules() {
 }
 
 /**
- * Dispatch skills (contract 0.15.827, migration 2070): the guarded setting `dispatch.skills` - the skills a person has, used by the
+ * Dispatch skills (contract 0.15.827, migration 9444): the guarded setting `dispatch.skills` - the skills a person has, used by the
  * smart dispatch suggestion (skill match first, then lightest open load). Skill codes reuse the capacity-plan catalogue when it exists.
  * System Admin only; every change carries a reason and shows in the Audit Log as `dispatch_skills_update`. Saving replaces the whole map.
  */

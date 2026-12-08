@@ -22,7 +22,7 @@ export class AssignmentRulesController {
     return this.svc.update(id, ifMatch, body);
   }
 
-  /** 0.15.827 (migration 2070): the dispatch skills of people (the guarded setting `dispatch.skills`). */
+  /** 0.15.827 (migration 9444): the dispatch skills of people (the guarded setting `dispatch.skills`). */
   @Get('skills')
   skills() {
     return this.svc.skills();
