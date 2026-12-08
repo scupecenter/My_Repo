@@ -5,6 +5,15 @@ import { DISPLAY_SEED, type Display } from '@/lib/tablePrefs';
 
 /** W8 item 4 (contract 0.15.64, migration 0148): the defaults of the Display menu, a general setting (Administration > Settings > Display). */
 export type TableDisplaySetting = components['schemas']['TableDisplaySetting'];
+/** N-059: the organization-wide default `select_all_max` (the most rows one select-all may take) rides with the Display defaults but is not a personal Display option. */
+export type DisplayDefaults = Display & { select_all_max?: number };
+export const SELECT_ALL_SEED = 2000;
+/** The most rows one select-all may take on a register table (Settings > Screens > Tables); the seed while the setting loads. */
+export function useSelectAllMax(): number {
+  const q = useTableDisplaySetting();
+  const n = (q.data?.defaults as { select_all_max?: number } | undefined)?.select_all_max;
+  return typeof n === 'number' && n >= 100 ? n : SELECT_ALL_SEED;
+}
 
 export const useTableDisplaySetting = (enabled = true) =>
   useQuery({ queryKey: ['table-display'], enabled, staleTime: 300_000, retry: false, queryFn: () => api.get<TableDisplaySetting>('/settings/table-display') });
@@ -19,7 +28,7 @@ export function useTableDisplayDefaults(): Display {
 export function useSaveTableDisplay() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (v: { defaults: Display; reason: string; version: number }) => {
+    mutationFn: (v: { defaults: DisplayDefaults; reason: string; version: number }) => {
       // V8 (0.15.573): `colors` is a personal Layout-panel choice per screen, never an organisation default; the setting keeps its known keys
       const { colors, ...defaults } = v.defaults;
       void colors; // stripped above on purpose

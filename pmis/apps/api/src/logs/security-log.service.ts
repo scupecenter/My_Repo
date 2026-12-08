@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { DbService } from '../db/db.service';
 import { LogHmacService } from '../auth/log-hmac.service';
 import { RequestContext, applyContext, secCtx } from './context';
