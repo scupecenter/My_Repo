@@ -32,10 +32,13 @@ describe('multi project', () => {
     expect(on).not.toBeChecked();
     expect(screen.getByTestId('multi-project-switcher_visible')).toBeDisabled();
     await userEvent.click(on);
+    expect(screen.getByTestId('multi-project-isolation')).not.toBeChecked();
+    await userEvent.click(screen.getByTestId('multi-project-isolation'));
     await userEvent.click(screen.getByTestId('multi-project-save'));
     await userEvent.type(await screen.findByTestId('multi-project-dialog-reason'), 'Enable for the programme');
     await userEvent.click(screen.getByTestId('multi-project-dialog-submit'));
     await waitFor(() => expect(screen.getByTestId('multi-project-settings-version')).toHaveTextContent('1'));
+    expect(await api.get<{ isolation: boolean }>('/settings/multi-project')).toMatchObject({ isolation: true });
   });
 
   it('lists the member projects in the switcher once on', async () => {

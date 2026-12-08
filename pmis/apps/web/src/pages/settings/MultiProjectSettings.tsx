@@ -34,6 +34,7 @@ export function MultiProjectSettings() {
     default_project_code: q.data.default_project_code,
     allow_cross_project_links: q.data.allow_cross_project_links,
     portfolio_readonly: q.data.portfolio_readonly,
+    isolation: q.data.isolation,
   };
   const cur = draft ?? base;
   const changed = draft !== null && JSON.stringify(draft) !== JSON.stringify(base);
@@ -68,6 +69,11 @@ export function MultiProjectSettings() {
           {t(`projects.settings_${k}`)}
         </label>
       ))}
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={cur.isolation} disabled={!cur.enabled} data-testid="multi-project-isolation" onChange={(e) => patch({ isolation: e.target.checked })} />
+        {t("projects.settings_isolation")}
+      </label>
+      <p className="text-xs text-mute">{t("projects.settings_isolation_note")}</p>
       <label className="block text-sm">
         <span className="me-2">{t("projects.settings_default_project_code")}</span>
         <select className="input" data-testid="multi-project-default" disabled={!cur.enabled} value={cur.default_project_code} onChange={(e) => patch({ default_project_code: e.target.value })}>

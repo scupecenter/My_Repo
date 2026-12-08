@@ -10,6 +10,7 @@ export interface MultiProjectSettings {
   default_project_code: string;
   allow_cross_project_links: boolean;
   portfolio_readonly: boolean;
+  isolation: boolean;
   version: number;
   updated_at: string | null;
 }

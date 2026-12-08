@@ -618,7 +618,7 @@ const RAG_CAT = [
 ];
 let ragState: { version: number; saved: Record<string, { enabled: boolean; green: number; amber: number }>; updated_at: string | null } = { version: 0, saved: {}, updated_at: null };
 // Multi Project (0.15.7226): the switch set, the directory and the own default project. Off by default.
-let multiProject = { enabled: false, picker_after_login: false, switcher_visible: false, default_project_code: 'program', allow_cross_project_links: false, portfolio_readonly: false, version: 0, updated_at: null as string | null };
+let multiProject = { enabled: false, picker_after_login: false, switcher_visible: false, default_project_code: 'program', allow_cross_project_links: false, portfolio_readonly: false, isolation: false, version: 0, updated_at: null as string | null };
 const mpProjects = [
   { id: '00000000-0000-0000-0000-0000000000aa', code: 'program', name_en: 'Program', name_ar: 'البرنامج', is_active: true, is_member: true, is_default: true, site_count: 12 },
   { id: '00000000-0000-0000-0000-0000000000ab', code: 'north', name_en: 'North', name_ar: 'الشمال', is_active: true, is_member: true, is_default: false, site_count: 4 },
@@ -1160,7 +1160,7 @@ export const settingsHandlers = [
     multiProject = {
       enabled: b.enabled as boolean, picker_after_login: b.picker_after_login as boolean, switcher_visible: b.switcher_visible as boolean,
       default_project_code: b.default_project_code as string, allow_cross_project_links: b.allow_cross_project_links as boolean,
-      portfolio_readonly: b.portfolio_readonly as boolean, version: multiProject.version + 1, updated_at: new Date().toISOString(),
+      portfolio_readonly: b.portfolio_readonly as boolean, isolation: typeof b.isolation === 'boolean' ? b.isolation : multiProject.isolation, version: multiProject.version + 1, updated_at: new Date().toISOString(),
     };
     return HttpResponse.json(mpView(), tag(multiProject.version));
   }),
