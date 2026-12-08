@@ -705,7 +705,6 @@ tags:
     description: "Personal templates of register records: saved field values that fill a new form (0.15.621)."
   - name: saved-views
     description: "Saved views of the list screens, shared with roles, groups, users or everyone (Q117), and the caller's server-side drafts (Q115)."
-
 paths:
   /me/notification-prefs:
     get:
@@ -27799,7 +27798,6 @@ paths:
               schema: {type: object, additionalProperties: true}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-<<<<<<< HEAD
   /reports/library:
     get:
       tags: [reports]
@@ -27940,38 +27938,10 @@ paths:
       description: 0.15.8401. Saves a snapshot, logs each recipient and queues a text mail with a link and no data. Recipients are active system users only (422 otherwise).
       parameters:
       - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
-=======
-  /mailbox/module:
-    get:
-      tags: [mailbox]
-      operationId: getMailModule
-      summary: The Mail section switch of the company
-      description: |
-        0.15.2200 (migration 2200). The `mail.module` setting: whether the Mail section is on, with `version` (the If-Match of changes), `updated_at` and `updated_by`. System Admin only (`admin.settings`); others get 403.
-      x-db-path: mail_module_json
-      responses:
-        '200':
-          description: The switch.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/MailModule'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-    put:
-      tags: [mailbox]
-      operationId: setMailModule
-      summary: Switch the Mail section on or off (System Admin)
-      description: |
-        0.15.2200 (migration 2200). Flips the `mail.module` setting; a reason of at least 3 characters is required and the change is audited. Needs `If-Match` with the current version and a step-up. Off by default.
-      x-db-path: admin_set_mail_module
-      parameters:
-      - {$ref: '#/components/parameters/IfMatch'}
->>>>>>> origin/main
       requestBody:
         required: true
         content:
           application/json:
-<<<<<<< HEAD
             schema: {$ref: '#/components/schemas/ReportSendInput'}
       responses:
         '201':
@@ -28004,239 +27974,10 @@ paths:
       operationId: saveReportDesign
       summary: Create or change a saved report design (0.15.609)
       description: 0.15.609. With `id` it changes one of the caller's own designs (404 for anyone else's). At most 30 per person. `shared` makes it visible, read only, to every signed-in user; opening a shared design never widens what its reader sees, because a run reads under the reader's own access.
-=======
-            schema: {$ref: '#/components/schemas/MailModuleInput'}
-      responses:
-        '200':
-          description: The new switch state.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/MailModule'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '412': {$ref: '#/components/responses/PreconditionFailed'}
-        '428': {$ref: '#/components/responses/PreconditionRequired'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /mailbox/account:
-    get:
-      tags: [mailbox]
-      operationId: getMailAccount
-      summary: The caller's own mailbox (null when none is connected)
-      description: |
-        0.15.2200 (migration 2200). The mailbox of the caller (the session user owns exactly one), without any secret. Answers 409 `mail_off` while the section is off; the caller needs the `mail.self` key.
-      x-db-path: mail_my_account
-      responses:
-        '200':
-          description: The mailbox, or null.
-          content:
-            application/json:
-              schema:
-                oneOf:
-                - {$ref: '#/components/schemas/MailAccount'}
-                - {type: 'null'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '409': {$ref: '#/components/responses/Conflict'}
-    put:
-      tags: [mailbox]
-      operationId: connectMailAccount
-      summary: Connect or replace the caller's mailbox
-      description: |
-        0.15.2200 (migration 2200). Saves the account row and writes the secret into the definer-only store (API-side AES-256-GCM; the database never sees the plaintext). `secret` is the access token (graph), password (ews) or IMAP password; `smtp_secret` is an optional separate SMTP password for IMAP setups where it differs, carried in the same encrypted envelope. `config` is provider-shaped: graph `tenant_id`/`client_id`, ews `ews_url`/`username`, imap `host`/`port`/`tls`/`username` plus `smtp_host`/`smtp_port`/`smtp_tls`/`smtp_username`; `sync_window_days` (1-365, default 30) picks how far back a sync stores mail.
-      x-db-path: mail_account_save
       requestBody:
         required: true
         content:
           application/json:
-            schema: {$ref: '#/components/schemas/MailConnectInput'}
-      responses:
-        '200':
-          description: The saved mailbox.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/MailAccount'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '409': {$ref: '#/components/responses/Conflict'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-    delete:
-      tags: [mailbox]
-      operationId: disconnectMailAccount
-      summary: Disconnect the caller's mailbox
-      description: |
-        0.15.2200 (migration 2200). Turns the mailbox off: the account row stays with status `off` and the stored secret is deleted. Stored mail is kept (no auto-delete).
-      x-db-path: mail_account_off
-      responses:
-        '204':
-          description: Disconnected.
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '409': {$ref: '#/components/responses/Conflict'}
-  /mailbox/sync:
-    post:
-      tags: [mailbox]
-      operationId: syncMailAccount
-      summary: Fetch new mail from the provider now (on demand)
-      description: |
-        0.15.2200 (migration 2200). Runs one sync of the caller's mailbox: the API fetches from the provider inside the `sync_window_days` window, sanitizes every HTML body with the Library allow-list and stores through `mail_sync_write`. The result is written to the sync log.
-      x-db-path: mail_sync_write
-      responses:
-        '200':
-          description: The sync outcome.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/MailSyncResult'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '409': {$ref: '#/components/responses/Conflict'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /mailbox/messages:
-    get:
-      tags: [mailbox]
-      operationId: getMailMessages
-      summary: The caller's stored mail (list, newest first)
-      description: |
-        0.15.2200 (migration 2200). The stored messages of the caller's mailbox; `folder` (default `inbox`) picks the folder. Rows only, without bodies.
-      x-db-path: mail_messages_json
-      parameters:
-      - {name: folder, in: query, required: false, schema: {type: string, default: inbox}}
-      responses:
-        '200':
-          description: The messages.
-          content:
-            application/json:
-              schema:
-                type: array
-                items: {$ref: '#/components/schemas/MailMessageRow'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '409': {$ref: '#/components/responses/Conflict'}
-  /mailbox/messages/{id}:
-    get:
-      tags: [mailbox]
-      operationId: getMailMessage
-      summary: One stored message with its sanitized body
-      description: |
-        0.15.2200 (migration 2200). The full row of one message of the caller: text body and the sanitized HTML body (Library allow-list), plus the attachment descriptors (bytes in the document store, same scan pipeline). A message of someone else is a 404.
-      x-db-path: mail_message_one
-      parameters:
-      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
-      responses:
-        '200':
-          description: The message, or null.
-          content:
-            application/json:
-              schema:
-                oneOf:
-                - {$ref: '#/components/schemas/MailMessage'}
-                - {type: 'null'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '409': {$ref: '#/components/responses/Conflict'}
-  /mailbox/messages/{id}/read:
-    post:
-      tags: [mailbox]
-      operationId: markMailMessageRead
-      summary: Mark one message read or unread
-      description: |
-        0.15.2200 (migration 2200). Sets `is_read` on one message of the caller.
-      x-db-path: mail_message_mark
-      parameters:
-      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [read]
-              properties:
-                read: {type: boolean}
-      responses:
-        '204':
-          description: Marked.
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '409': {$ref: '#/components/responses/Conflict'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /mailbox/send:
-    post:
-      tags: [mailbox]
-      operationId: sendMailMessage
-      summary: Send a message from the caller's mailbox
-      description: |
-        0.15.2200 (migration 2200). Sends through the account's provider (graph sendMail, EWS SOAP, or SMTP for IMAP accounts). `mail_send_guard` applies the mail policy of 0364 first: a refused address never reaches the provider. Every send is audited as `mail_send` and written to the sync log.
-      x-db-path: mail_send_guard
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/MailSendInput'}
-      responses:
-        '200':
-          description: Sent.
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [sent]
-                properties:
-                  sent: {type: boolean}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '409': {$ref: '#/components/responses/Conflict'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /mailbox/sync-log:
-    get:
-      tags: [mailbox]
-      operationId: getMailSyncLog
-      summary: The caller's own sync and send log
-      description: |
-        0.15.2200 (migration 2200). The last connect, sync and send rows of the caller (own rows only), newest first.
-      x-db-path: mail_sync_log_json
-      responses:
-        '200':
-          description: The log rows.
-          content:
-            application/json:
-              schema:
-                type: array
-                items: {$ref: '#/components/schemas/MailSyncLogRow'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '409': {$ref: '#/components/responses/Conflict'}
-  /mailbox/shared:
-    get:
-      tags: [mailbox]
-      operationId: getMailSharedInboxes
-      summary: "The shared inboxes the caller belongs to (System Admin: all)"
-      description: |
-        0.15.2200 (migration 2200). The shared inboxes of the company with member lists and open item counts.
-      x-db-path: mail_shared_json
-      responses:
-        '200':
-          description: The inboxes.
-          content:
-            application/json:
-              schema:
-                type: array
-                items: {$ref: '#/components/schemas/MailSharedInbox'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '409': {$ref: '#/components/responses/Conflict'}
-    put:
-      tags: [mailbox]
-      operationId: saveMailSharedInbox
-      summary: Create or update a shared inbox (System Admin)
-      description: |
-        0.15.2200 (migration 2200). Saves one shared inbox with its members; a reason of at least 3 characters is required and the change is audited.
-      x-db-path: admin_mail_shared_save
->>>>>>> origin/main
-      requestBody:
-        required: true
-        content:
-          application/json:
-<<<<<<< HEAD
             schema: {$ref: '#/components/schemas/ReportDesignInput'}
       responses:
         '200':
@@ -28327,103 +28068,12 @@ paths:
       description: 0.15.614. System Admin or an all-regions delegate of settings edit. A reason of 3 or more characters, If-Match required, `days` 1 to 14. Audited as reports_public_share_update. Switching OFF closes every link at once.
       parameters:
       - {name: If-Match, in: header, required: true, schema: {type: string}}
-=======
-            schema: {$ref: '#/components/schemas/MailSharedInboxInput'}
-      responses:
-        '200':
-          description: The inboxes after the change.
-          content:
-            application/json:
-              schema:
-                type: array
-                items: {$ref: '#/components/schemas/MailSharedInbox'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '409': {$ref: '#/components/responses/Conflict'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /mailbox/shared/{id}/items:
-    get:
-      tags: [mailbox]
-      operationId: getMailSharedItems
-      summary: The queue items of one shared inbox
-      description: |
-        0.15.2200 (migration 2200). The items of one shared inbox the caller belongs to; `state` (`open`, `claimed`, `done`) narrows the list.
-      x-db-path: mail_shared_items_json
-      parameters:
-      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
-      - {name: state, in: query, required: false, schema: {type: string, enum: [open, claimed, done]}}
-      responses:
-        '200':
-          description: The items.
-          content:
-            application/json:
-              schema:
-                type: array
-                items: {$ref: '#/components/schemas/MailSharedItem'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '409': {$ref: '#/components/responses/Conflict'}
-    post:
-      tags: [mailbox]
-      operationId: postMailSharedItem
-      summary: Put one message into a shared inbox
-      description: |
-        0.15.2200 (migration 2200). Adds an item to the queue of a shared inbox the caller belongs to (a message handed to the team). Answers the new item id.
-      x-db-path: mail_shared_post
-      parameters:
-      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/MailSharedPostInput'}
-      responses:
-        '201':
-          description: Posted.
-          content:
-            application/json:
-              schema: {type: string, format: uuid}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/NotFound'}
-        '409': {$ref: '#/components/responses/Conflict'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /mailbox/shared/items/{id}/claim:
-    post:
-      tags: [mailbox]
-      operationId: claimMailSharedItem
-      summary: Claim one queue item
-      description: |
-        0.15.2200 (migration 2200). Claims an open item for the caller (one claimant; an item already claimed by someone else is a 422).
-      x-db-path: mail_shared_claim
-      parameters:
-      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
-      responses:
-        '200':
-          description: Claimed (no body).
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '409': {$ref: '#/components/responses/Conflict'}
-        '412': {$ref: '#/components/responses/PreconditionFailed'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /mailbox/shared/items/{id}/done:
-    post:
-      tags: [mailbox]
-      operationId: doneMailSharedItem
-      summary: Close one queue item with a note
-      description: |
-        0.15.2200 (migration 2200). Marks the caller's claimed item done with a closing note.
-      x-db-path: mail_shared_done
-      parameters:
-      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
->>>>>>> origin/main
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-<<<<<<< HEAD
               required: [enabled, days, reason]
               additionalProperties: false
               properties:
@@ -28661,7 +28311,361 @@ paths:
               schema: {$ref: '#/components/schemas/ReportsCompanyContacts'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-=======
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /mailbox/module:
+    get:
+      tags: [mailbox]
+      operationId: getMailModule
+      summary: The Mail section switch of the company
+      description: |
+        0.15.2200 (migration 2200). The `mail.module` setting: whether the Mail section is on, with `version` (the If-Match of changes), `updated_at` and `updated_by`. System Admin only (`admin.settings`); others get 403.
+      x-db-path: mail_module_json
+      responses:
+        '200':
+          description: The switch.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MailModule'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [mailbox]
+      operationId: setMailModule
+      summary: Switch the Mail section on or off (System Admin)
+      description: |
+        0.15.2200 (migration 2200). Flips the `mail.module` setting; a reason of at least 3 characters is required and the change is audited. Needs `If-Match` with the current version and a step-up. Off by default.
+      x-db-path: admin_set_mail_module
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MailModuleInput'}
+      responses:
+        '200':
+          description: The new switch state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MailModule'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /mailbox/account:
+    get:
+      tags: [mailbox]
+      operationId: getMailAccount
+      summary: The caller's own mailbox (null when none is connected)
+      description: |
+        0.15.2200 (migration 2200). The mailbox of the caller (the session user owns exactly one), without any secret. Answers 409 `mail_off` while the section is off; the caller needs the `mail.self` key.
+      x-db-path: mail_my_account
+      responses:
+        '200':
+          description: The mailbox, or null.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - {$ref: '#/components/schemas/MailAccount'}
+                - {type: 'null'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+    put:
+      tags: [mailbox]
+      operationId: connectMailAccount
+      summary: Connect or replace the caller's mailbox
+      description: |
+        0.15.2200 (migration 2200). Saves the account row and writes the secret into the definer-only store (API-side AES-256-GCM; the database never sees the plaintext). `secret` is the access token (graph), password (ews) or IMAP password; `smtp_secret` is an optional separate SMTP password for IMAP setups where it differs, carried in the same encrypted envelope. `config` is provider-shaped: graph `tenant_id`/`client_id`, ews `ews_url`/`username`, imap `host`/`port`/`tls`/`username` plus `smtp_host`/`smtp_port`/`smtp_tls`/`smtp_username`; `sync_window_days` (1-365, default 30) picks how far back a sync stores mail.
+      x-db-path: mail_account_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MailConnectInput'}
+      responses:
+        '200':
+          description: The saved mailbox.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MailAccount'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [mailbox]
+      operationId: disconnectMailAccount
+      summary: Disconnect the caller's mailbox
+      description: |
+        0.15.2200 (migration 2200). Turns the mailbox off: the account row stays with status `off` and the stored secret is deleted. Stored mail is kept (no auto-delete).
+      x-db-path: mail_account_off
+      responses:
+        '204':
+          description: Disconnected.
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /mailbox/sync:
+    post:
+      tags: [mailbox]
+      operationId: syncMailAccount
+      summary: Fetch new mail from the provider now (on demand)
+      description: |
+        0.15.2200 (migration 2200). Runs one sync of the caller's mailbox: the API fetches from the provider inside the `sync_window_days` window, sanitizes every HTML body with the Library allow-list and stores through `mail_sync_write`. The result is written to the sync log.
+      x-db-path: mail_sync_write
+      responses:
+        '200':
+          description: The sync outcome.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MailSyncResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /mailbox/messages:
+    get:
+      tags: [mailbox]
+      operationId: getMailMessages
+      summary: The caller's stored mail (list, newest first)
+      description: |
+        0.15.2200 (migration 2200). The stored messages of the caller's mailbox; `folder` (default `inbox`) picks the folder. Rows only, without bodies.
+      x-db-path: mail_messages_json
+      parameters:
+      - {name: folder, in: query, required: false, schema: {type: string, default: inbox}}
+      responses:
+        '200':
+          description: The messages.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/MailMessageRow'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /mailbox/messages/{id}:
+    get:
+      tags: [mailbox]
+      operationId: getMailMessage
+      summary: One stored message with its sanitized body
+      description: |
+        0.15.2200 (migration 2200). The full row of one message of the caller: text body and the sanitized HTML body (Library allow-list), plus the attachment descriptors (bytes in the document store, same scan pipeline). A message of someone else is a 404.
+      x-db-path: mail_message_one
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The message, or null.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - {$ref: '#/components/schemas/MailMessage'}
+                - {type: 'null'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /mailbox/messages/{id}/read:
+    post:
+      tags: [mailbox]
+      operationId: markMailMessageRead
+      summary: Mark one message read or unread
+      description: |
+        0.15.2200 (migration 2200). Sets `is_read` on one message of the caller.
+      x-db-path: mail_message_mark
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [read]
+              properties:
+                read: {type: boolean}
+      responses:
+        '204':
+          description: Marked.
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /mailbox/send:
+    post:
+      tags: [mailbox]
+      operationId: sendMailMessage
+      summary: Send a message from the caller's mailbox
+      description: |
+        0.15.2200 (migration 2200). Sends through the account's provider (graph sendMail, EWS SOAP, or SMTP for IMAP accounts). `mail_send_guard` applies the mail policy of 0364 first: a refused address never reaches the provider. Every send is audited as `mail_send` and written to the sync log.
+      x-db-path: mail_send_guard
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MailSendInput'}
+      responses:
+        '200':
+          description: Sent.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sent]
+                properties:
+                  sent: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /mailbox/sync-log:
+    get:
+      tags: [mailbox]
+      operationId: getMailSyncLog
+      summary: The caller's own sync and send log
+      description: |
+        0.15.2200 (migration 2200). The last connect, sync and send rows of the caller (own rows only), newest first.
+      x-db-path: mail_sync_log_json
+      responses:
+        '200':
+          description: The log rows.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/MailSyncLogRow'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /mailbox/shared:
+    get:
+      tags: [mailbox]
+      operationId: getMailSharedInboxes
+      summary: "The shared inboxes the caller belongs to (System Admin: all)"
+      description: |
+        0.15.2200 (migration 2200). The shared inboxes of the company with member lists and open item counts.
+      x-db-path: mail_shared_json
+      responses:
+        '200':
+          description: The inboxes.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/MailSharedInbox'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+    put:
+      tags: [mailbox]
+      operationId: saveMailSharedInbox
+      summary: Create or update a shared inbox (System Admin)
+      description: |
+        0.15.2200 (migration 2200). Saves one shared inbox with its members; a reason of at least 3 characters is required and the change is audited.
+      x-db-path: admin_mail_shared_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MailSharedInboxInput'}
+      responses:
+        '200':
+          description: The inboxes after the change.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/MailSharedInbox'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /mailbox/shared/{id}/items:
+    get:
+      tags: [mailbox]
+      operationId: getMailSharedItems
+      summary: The queue items of one shared inbox
+      description: |
+        0.15.2200 (migration 2200). The items of one shared inbox the caller belongs to; `state` (`open`, `claimed`, `done`) narrows the list.
+      x-db-path: mail_shared_items_json
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: state, in: query, required: false, schema: {type: string, enum: [open, claimed, done]}}
+      responses:
+        '200':
+          description: The items.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/MailSharedItem'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+    post:
+      tags: [mailbox]
+      operationId: postMailSharedItem
+      summary: Put one message into a shared inbox
+      description: |
+        0.15.2200 (migration 2200). Adds an item to the queue of a shared inbox the caller belongs to (a message handed to the team). Answers the new item id.
+      x-db-path: mail_shared_post
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MailSharedPostInput'}
+      responses:
+        '201':
+          description: Posted.
+          content:
+            application/json:
+              schema: {type: string, format: uuid}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /mailbox/shared/items/{id}/claim:
+    post:
+      tags: [mailbox]
+      operationId: claimMailSharedItem
+      summary: Claim one queue item
+      description: |
+        0.15.2200 (migration 2200). Claims an open item for the caller (one claimant; an item already claimed by someone else is a 422).
+      x-db-path: mail_shared_claim
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Claimed (no body).
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /mailbox/shared/items/{id}/done:
+    post:
+      tags: [mailbox]
+      operationId: doneMailSharedItem
+      summary: Close one queue item with a note
+      description: |
+        0.15.2200 (migration 2200). Marks the caller's claimed item done with a closing note.
+      x-db-path: mail_shared_done
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
               required: [note]
               properties:
                 note: {type: string, minLength: 1, maxLength: 2000}
@@ -28671,7 +28675,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
->>>>>>> origin/main
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
 components:
@@ -29034,7 +29037,6 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
-<<<<<<< HEAD
     ReportRunInput:
       type: object
       additionalProperties: false
@@ -29576,7 +29578,6 @@ components:
                 required: [label, value]
                 additionalProperties: false
                 properties: {label: {type: string}, value: {type: number}}
-=======
     MailModule:
       type: object
       required: [enabled, version, updated_at, updated_by]
@@ -29712,7 +29713,6 @@ components:
         subject: {type: string, maxLength: 500}
         from: {type: string, maxLength: 320}
         body_text: {type: string, maxLength: 100000}
->>>>>>> origin/main
     ApiTokenSetting:
       type: object
       description: '0.15.731. The API token setting (`security.api_tokens`, migration 0890).'
