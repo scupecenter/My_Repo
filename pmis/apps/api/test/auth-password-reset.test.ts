@@ -3,6 +3,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { RESET_REQUEST_FLOOR_MS } from '../src/auth/password-reset.service';
 import { API, Api, makeAdmin, makeUser, startApp, superDb } from './helpers';
 
 let app: NestExpressApplication;
@@ -37,6 +38,19 @@ async function resetMail(userId: string): Promise<{ token: string; body: string;
 const mailCount = async (userId: string): Promise<number> => (await db.query(`SELECT count(*)::int AS n FROM mail_outbox WHERE to_user_id = $1 AND kind = 'identity.password_reset'`, [userId])).rows[0].n as number;
 
 describe('POST /auth/local/password-reset/request', () => {
+  it('answers after one shared floor of time for a known and an unknown identifier (SEC-L3)', async () => {
+    const u = await makeUser(db, { assigned: true });
+    const t0 = Date.now();
+    expect((await ask(u.email)).status).toBe(202);
+    const known = Date.now() - t0;
+    const t1 = Date.now();
+    expect((await ask('no.such.person@example.test')).status).toBe(202);
+    const unknown = Date.now() - t1;
+    expect(known).toBeGreaterThanOrEqual(RESET_REQUEST_FLOOR_MS - 40);
+    expect(unknown).toBeGreaterThanOrEqual(RESET_REQUEST_FLOOR_MS - 40);
+    expect(Math.abs(known - unknown)).toBeLessThan(250);
+  });
+
   it('answers the same 202 for a known account and an unknown one, and queues a mail only for the known one', async () => {
     const u = await makeUser(db, { assigned: true });
     const known = await ask(u.email);

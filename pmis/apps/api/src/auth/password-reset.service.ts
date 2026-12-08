@@ -21,6 +21,9 @@ export const RESET_REQUEST_LIMIT_PER_IDENTIFIER = 3;
 export const RESET_WINDOW_MS = 60 * 60_000;
 export const RESET_CONFIRM_LIMIT_PER_IP = 20;
 export const RESET_MINUTES = 30;
+/** SEC-L3: every request answer takes at least this long, so the one observable left (the wall clock) is the same for a matched, an unmatched and a
+ * quietly dropped identifier. The floor comfortably covers the heaviest path (a matched request only enqueues the mail; the worker sends it later). */
+export const RESET_REQUEST_FLOOR_MS = 500;
 
 const requestSchema = z.object({ identifier: z.string().trim().min(1).max(254) }).strict();
 /** The token is 32 random bytes as base64url (43 characters). Anything else is refused before it reaches the database. */
@@ -54,6 +57,7 @@ export class PasswordResetService {
    */
   async request(rawBody: unknown, ip: string | null, userAgent: string | undefined, requestId: string): Promise<void> {
     const { identifier: typed } = parse(requestSchema, rawBody);
+    const started = Date.now();
     const identifier = normalise(typed);
     const masked = this.hmac.mask(identifier);
     const wait = await this.limiter.hit(`pwreset:ip:${ip ?? 'unknown'}`, RESET_REQUEST_LIMIT_PER_IP, RESET_WINDOW_MS);
@@ -95,6 +99,9 @@ export class PasswordResetService {
     }
     // The log never holds the token or the email: only the keyed hash of what was typed and whether the request was dropped.
     await this.syslog.write('info', 'password_reset_requested', { identifier_hmac: masked, ip, dropped: quiet, queued }, undefined, requestId);
+    // SEC-L3: the answer leaves after one shared floor of time, whatever the path above did.
+    const rest = RESET_REQUEST_FLOOR_MS - (Date.now() - started);
+    if (rest > 0) await new Promise((r) => setTimeout(r, rest));
   }
 
   /**

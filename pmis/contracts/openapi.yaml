@@ -1343,6 +1343,7 @@ paths:
       summary: Ask for a password-reset link by email (migration 0162)
       description: |
         Always answers the same 202, whether or not the identifier matches an account that can use the flow: nothing tells who is registered.
+        Every answer also leaves after one shared floor of time (500 ms), so the wall clock does not tell the paths apart either.
         Only accounts that sign in with a local password and are active can get a link; System Admins, M365 and break-glass accounts cannot (ask an admin).
         The link is mailed to the account's registered address and works once for 30 minutes. One link per account every 2 minutes, at most 3 requests per
         identifier and 10 per IP per hour (over the IP limit: 429 `rate_limited`). The token is only in the URL fragment of the mailed link.
