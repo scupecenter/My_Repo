@@ -1,13 +1,12 @@
--- 9417_integration_doors_gate (audit batch 5): three doors that any pmis_app session could call with no check of who it is.
+-- 9417_integration_doors_gate (audit batch 5): two doors that any pmis_app session could call with no check of who it is.
 -- Mirror: apps/api/prisma/migrations/9417_integration_doors_gate/migration.sql (kept byte-identical).
 --   esign_mark_sent      (4296) needs the same guard as esign_create: the e-signature integration is on and the caller may write it.
 --   sync_event_mark      (4296) needs the same guard as sync_event_outbound (System Admin with admin.settings, step-up) and only marks an
 --                        outbound event that is still queued (the push that created it records its result once). The only caller is
 --                        POST /integrations/:kind/sync/links/:id/push, an authenticated request, so a signed job context does not fit
 --                        (there is no sync worker); the actor check is the equivalent gate.
---   saml_assertion_seen  (4264) is internal to the SAML ACS: it opens only inside the signed saml_callback job context (as saml_link_user
---                        does since 9336); the ACS now starts that context for the replay probe.
--- No table, no permission key, no new function; the three keep their signatures, owners and grants.
+--   (saml_assertion_seen is gated inside the saml_callback job context by 4264 itself, in its 4-argument form; nothing to redefine here.)
+-- No table, no permission key, no new function; the two keep their signatures, owners and grants.
 
 CREATE OR REPLACE FUNCTION public.esign_mark_sent(p_id uuid, p_external_id text, p_error text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -53,16 +52,4 @@ BEGIN
       updated_at = now() WHERE id = ev.link_id;
   END IF;
   RETURN jsonb_build_object('event_id', ev.id, 'status', ev.status, 'note', ev.note);
-END $$;
-
-CREATE OR REPLACE FUNCTION public.saml_assertion_seen(p_idp uuid, p_assertion_id text, p_expires_at timestamptz) RETURNS boolean
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE n int;
-BEGIN
-  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'saml_callback' THEN RAISE EXCEPTION 'saml callback context required' USING ERRCODE = 'insufficient_privilege'; END IF;
-  DELETE FROM public.saml_used_assertions WHERE expires_at < now() - interval '1 day';
-  INSERT INTO public.saml_used_assertions (idp_id, assertion_id, expires_at)
-  VALUES (p_idp, p_assertion_id, p_expires_at) ON CONFLICT (idp_id, assertion_id) DO NOTHING;
-  GET DIAGNOSTICS n = ROW_COUNT;
-  RETURN n = 0;
 END $$;

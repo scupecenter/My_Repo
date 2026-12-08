@@ -77,6 +77,7 @@ CREATE TABLE IF NOT EXISTS public.saml_used_assertions (
   id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   idp_id       uuid NOT NULL REFERENCES public.saml_idps (id) ON DELETE CASCADE,
   assertion_id text NOT NULL CHECK (char_length(assertion_id) BETWEEN 1 AND 256),
+  subject      text CHECK (subject IS NULL OR char_length(subject) BETWEEN 1 AND 512),
   expires_at   timestamptz NOT NULL,
   seen_at      timestamptz NOT NULL DEFAULT now(),
   UNIQUE (idp_id, assertion_id)
@@ -292,13 +293,15 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   FROM public.saml_idps i WHERE i.id = p_id
 $$;
 
-CREATE OR REPLACE FUNCTION public.saml_assertion_seen(p_idp uuid, p_assertion_id text, p_expires_at timestamptz) RETURNS boolean
+CREATE OR REPLACE FUNCTION public.saml_assertion_seen(p_idp uuid, p_assertion_id text, p_expires_at timestamptz, p_subject text) RETURNS boolean
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE n int;
 BEGIN
+  -- grant-gate: only inside the signed saml_callback job context (the SAML callback, after the assertion signature is verified); it records the used assertion id and its subject (replay guard and proof for the session).
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'saml_callback' THEN RAISE EXCEPTION 'saml callback context required' USING ERRCODE = 'insufficient_privilege'; END IF;
   DELETE FROM public.saml_used_assertions WHERE expires_at < now() - interval '1 day';
-  INSERT INTO public.saml_used_assertions (idp_id, assertion_id, expires_at)
-  VALUES (p_idp, p_assertion_id, p_expires_at) ON CONFLICT (idp_id, assertion_id) DO NOTHING;
+  INSERT INTO public.saml_used_assertions (idp_id, assertion_id, expires_at, subject)
+  VALUES (p_idp, p_assertion_id, p_expires_at, left(p_subject, 512)) ON CONFLICT (idp_id, assertion_id) DO NOTHING;
   GET DIAGNOSTICS n = ROW_COUNT;
   RETURN n = 0;
 END $$;
@@ -387,7 +390,7 @@ BEGIN
   FOREACH f IN ARRAY ARRAY['saml_guarded()', 'saml_sp_json()', 'admin_set_saml_sp(text,text,boolean,text,integer)',
       'saml_cert_sha256(text)', 'saml_idps_json()', 'saml_idps_public_json()',
       'saml_idp_save(uuid,text,text,text,text,text,text,text,text,text,boolean,boolean,boolean,text,integer,text[])',
-      'saml_idp_delete(uuid,text)', 'saml_idp_for_issuer(text)', 'saml_idp_login_json(uuid)', 'saml_assertion_seen(uuid,text,timestamptz)', 'admin_allow_saml_link(uuid,boolean,text)',
+      'saml_idp_delete(uuid,text)', 'saml_idp_for_issuer(text)', 'saml_idp_login_json(uuid)', 'saml_assertion_seen(uuid,text,timestamptz,text)', 'admin_allow_saml_link(uuid,boolean,text)',
       'saml_link_user(uuid,text,text,text,boolean)', 'saml_local_blocked(uuid)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
@@ -396,7 +399,7 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION saml_sp_json(), saml_idps_json(), saml_idps_public_json(), saml_idp_for_issuer(text),
       saml_idp_login_json(uuid),
-      saml_assertion_seen(uuid, text, timestamptz), saml_link_user(uuid, text, text, text, boolean),
+      saml_assertion_seen(uuid, text, timestamptz, text), saml_link_user(uuid, text, text, text, boolean),
       saml_local_blocked(uuid), admin_set_saml_sp(text, text, boolean, text, integer),
       saml_idp_save(uuid, text, text, text, text, text, text, text, text, text, boolean, boolean, boolean, text, integer, text[]), admin_allow_saml_link(uuid, boolean, text),
       saml_idp_delete(uuid, text) TO pmis_app;

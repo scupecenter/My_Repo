@@ -2,7 +2,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, makeAdmin, makeUser, superDb } from './helpers';
 
-/** 9417 (audit batch 5): esign_mark_sent, sync_event_mark and saml_assertion_seen check their caller. */
+/** 9417 (audit batch 5): esign_mark_sent and sync_event_mark check their caller. */
 let db: PgClient;
 beforeAll(async () => {
   db = await superDb();
@@ -51,8 +51,8 @@ describe('integration doors check their caller', () => {
        VALUES ($1, 'Gate', 'https://idp.example.invalid/sso', E'-----BEGIN CERTIFICATE-----\\nxx\\n-----END CERTIFICATE-----', $2, '{example.test}', true) RETURNING id`,
       [`https://idp.example.invalid/gate-${admin.id}`, admin.id])).rows[0].id as string;
     try {
-      const args = [idp, `gate-${admin.id}`, new Date(Date.now() + 60_000).toISOString()];
-      const q = 'SELECT saml_assertion_seen($1::uuid, $2, $3::timestamptz)';
+      const args = [idp, `gate-${admin.id}`, new Date(Date.now() + 60_000).toISOString(), 'gate-subject'];
+      const q = 'SELECT saml_assertion_seen($1::uuid, $2, $3::timestamptz, $4)';
       expect(await run('anon', q, args)).toMatch(/saml callback context required/);
       expect(await run({ job: 'oidc_callback' }, q, args)).toMatch(/saml callback context required/);
       expect(await run({ job: 'saml_callback' }, q, args)).toBe('ok');
