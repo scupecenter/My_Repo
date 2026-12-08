@@ -6,9 +6,6 @@ SET LOCAL session_replication_role = replica;
 INSERT INTO register_records (id, entity_id, register_key, record_type, site_id, region_id, state, is_current, data, created_by, created_at, source)
 SELECT 'b0000000-0000-4000-8000-000000000028', 'b0000000-0000-4000-8000-000000000027', register_key, record_type, site_id, 2, state, is_current, data, created_by, '2026-10-01 10:00+02', source
 FROM register_records WHERE id = 'a0000000-0000-4000-8000-000000000028';
-CREATE TEMP TABLE pc AS SELECT * FROM procurement_records LIMIT 1;
-UPDATE pc SET id = gen_random_uuid(), register_record_id = 'b0000000-0000-4000-8000-000000000028', region_id = 2, pr_no = 'PR-CLONE';
-INSERT INTO procurement_records SELECT * FROM pc;
 RESET session_replication_role;
 SAVEPOINT s;
 SELECT 'date-oct', (SELECT count(*) FROM register_records WHERE register_key='procurement') b;
