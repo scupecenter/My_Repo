@@ -111,8 +111,15 @@ BEGIN
   END IF;
 END $$;
 
+
+-- Claude audit on #983: rollup_refresh is a SECURITY DEFINER writer granted to the application role with no caller or job check: SQL running as
+-- the application role (an injection, a bug) could drain and rewrite every stored roll-up value at will. The refresh is reached only from the
+-- notification_policy job tick (jobs.service.ts, which runs under the runner's signed 'notification_policy' job context); the application role
+-- cannot mint that context itself. REVOKE EXECUTE is not possible: the tick runs as the application role.
 -- Drain the queue (p_hosts NULL = every host). Returns how many values were written.
-CREATE OR REPLACE FUNCTION rollup_refresh(p_hosts uuid[], p_limit integer) RETURNS integer
+-- The drain itself, called by the gated door and by rollup_values_for (the read path recomputes what is queued). No grant to pmis_app:
+-- the two callers reach it as the definer owner.
+CREATE OR REPLACE FUNCTION rollup_refresh_worker(p_hosts uuid[], p_limit integer) RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE e record; r record; n integer := 0;
 BEGIN
@@ -132,15 +139,23 @@ BEGIN
   RETURN n;
 END $$;
 
+CREATE OR REPLACE FUNCTION rollup_refresh(p_hosts uuid[], p_limit integer) RETURNS integer
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'notification_policy' THEN RAISE EXCEPTION 'not the notification_policy job' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: the named signed job
+  RETURN public.rollup_refresh_worker(p_hosts, p_limit);
+END $$;
+
 -- What a record shows: {record id: {code: {value, computed_at, source_count}}} for the hosts the caller may read.
 CREATE OR REPLACE FUNCTION rollup_values_for(p_ids uuid[]) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE res jsonb := '{}'::jsonb; rec record; ents uuid[]; v record; withheld boolean;
 BEGIN
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: a signed-in person or a signed job
   IF p_ids IS NULL OR coalesce(array_length(p_ids, 1), 0) = 0 THEN RETURN res; END IF;
   SELECT array_agg(r.entity_id) INTO ents FROM public.register_records r WHERE r.id = ANY (p_ids) AND public.app_region_read(r.is_global, r.region_id);
   IF ents IS NULL THEN RETURN res; END IF;
-  PERFORM public.rollup_refresh(ents, 500);
+  PERFORM public.rollup_refresh_worker(ents, 500);
   FOR rec IN SELECT r.id, r.entity_id, r.register_key FROM public.register_records r WHERE r.id = ANY (p_ids) AND public.app_region_read(r.is_global, r.region_id) LOOP
     FOR v IN SELECT d.code, d.name_en, d.name_ar, d.source_register, x.value, x.source_count, x.computed_at
                FROM public.rollup_defs d LEFT JOIN public.rollup_values x ON x.def_code = d.code AND x.host_entity = rec.entity_id
@@ -156,8 +171,11 @@ END $$;
 
 -- Settings read: definitions, the registers with their fields, and the declared links that can feed a roll-up.
 CREATE OR REPLACE FUNCTION rollup_defs_json() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT jsonb_build_object(
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  -- strict door rule: the definitions read needs a person (the roll-up tables are revoked from pmis_app)
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'stored rollups: a signed-in person is required' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN (SELECT jsonb_build_object(
     'items', (SELECT coalesce(jsonb_agg(jsonb_build_object('code', d.code, 'name_en', d.name_en, 'name_ar', d.name_ar, 'host_register', d.host_register,
         'source_register', d.source_register, 'link_field', d.link_field, 'agg', d.agg, 'value_field', d.value_field, 'include_states', d.include_states,
         'is_active', d.is_active, 'sort_order', d.sort_order, 'version', d.version,
@@ -165,7 +183,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
         'queued', (SELECT count(*) FROM public.rollup_events q WHERE q.def_code = d.code)) ORDER BY d.sort_order, d.code), '[]'::jsonb) FROM public.rollup_defs d),
     'links', (SELECT coalesce(jsonb_agg(jsonb_build_object('source_register', k.register_key, 'link_field', k.field_code, 'host_register', k.target_register)
         ORDER BY k.register_key, k.field_code), '[]'::jsonb) FROM public.register_links k WHERE k.is_active))
-$$;
+  );
+END $$;
 
 CREATE OR REPLACE FUNCTION admin_save_rollup_def(p_code text, p_def jsonb, p_reason text, p_version integer) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
@@ -217,7 +236,7 @@ BEGIN
   DELETE FROM public.rollup_values WHERE def_code = p_code;
   INSERT INTO public.rollup_events (def_code, host_entity)
   SELECT DISTINCT p_code, h.entity_id FROM public.register_records h WHERE h.register_key = lk.target_register ON CONFLICT DO NOTHING;
-  PERFORM public.rollup_refresh(NULL, 2000);
+  PERFORM public.rollup_refresh_worker(NULL, 2000);
   SELECT to_jsonb(d) - 'updated_at' INTO after FROM public.rollup_defs d WHERE d.code = p_code;
   PERFORM public.log_audit_write(CASE WHEN fresh THEN 'rollup_def_create' ELSE 'rollup_def_update' END, 'rollup_def', p_code, before, after, btrim(p_reason));
   RETURN after || jsonb_build_object('value_count', (SELECT count(*) FROM public.rollup_values x WHERE x.def_code = p_code),
@@ -231,7 +250,7 @@ BEGIN
   ALTER TABLE rollup_defs OWNER TO pmis_definer;
   ALTER TABLE rollup_values OWNER TO pmis_definer;
   ALTER TABLE rollup_events OWNER TO pmis_definer;
-  FOREACH f IN ARRAY ARRAY['rollup_enqueue_trg()', 'rollup_compute(text,uuid)', 'rollup_refresh(uuid[],integer)', 'rollup_values_for(uuid[])', 'rollup_defs_json()', 'admin_save_rollup_def(text,jsonb,text,integer)'] LOOP
+  FOREACH f IN ARRAY ARRAY['rollup_enqueue_trg()', 'rollup_compute(text,uuid)', 'rollup_refresh(uuid[],integer)', 'rollup_refresh_worker(uuid[],integer)', 'rollup_values_for(uuid[])', 'rollup_defs_json()', 'admin_save_rollup_def(text,jsonb,text,integer)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
   END LOOP;
