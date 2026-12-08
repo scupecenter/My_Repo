@@ -94,7 +94,7 @@ describe('record locks (FR-6 step 3, migration 1116)', () => {
     const cur = await admin.api.call('get', '/settings/record-locks');
     expect(cur.body.enabled).toBe(false);
     expect((await admin.api.call('put', `/entities/task/${tid}/lock`, { locked: true, reason: 'Freeze it' })).status).toBe(409);
-    const on = await admin.api.call('put', '/settings/record-locks', { reason: 'Draft check', enabled: true, excluded_kinds: [] }, { 'If-Match': cur.headers.etag });
+    const on = await admin.api.call('put', '/settings/record-locks', { reason: 'Draft check', enabled: true, excluded_kinds: [] }, { 'If-Match': cur.headers.etag as string });
     expect(on.status).toBe(200);
     expect((await editor.api.call('put', `/entities/task/${tid}/lock`, { locked: true, reason: 'Not mine to do' })).status).toBe(403);
     expect((await admin.api.call('put', `/entities/task/${tid}/lock`, { locked: true, reason: 'Freeze it' })).status).toBe(200);
@@ -102,7 +102,7 @@ describe('record locks (FR-6 step 3, migration 1116)', () => {
     const feed = await admin.api.call('get', `/entities/task/${tid}/activity?include=locks`);
     expect(feed.body.items.filter((x: any) => x.kind === 'lock').map((x: any) => x.action)).toEqual(['locked']);
     expect((await admin.api.call('put', `/entities/task/${tid}/lock`, { locked: false, reason: 'Done with it' })).status).toBe(200);
-    const off = await admin.api.call('put', '/settings/record-locks', { reason: 'Back to off', enabled: false, excluded_kinds: [] }, { 'If-Match': on.headers.etag });
+    const off = await admin.api.call('put', '/settings/record-locks', { reason: 'Back to off', enabled: false, excluded_kinds: [] }, { 'If-Match': on.headers.etag as string });
     expect(off.status).toBe(200);
   });
 });

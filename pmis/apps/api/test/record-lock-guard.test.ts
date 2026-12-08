@@ -29,7 +29,7 @@ afterAll(async () => {
 
 async function setSwitch(enabled: boolean, excluded: string[]): Promise<void> {
   const cur = await admin.api.call('get', '/settings/record-locks');
-  const r = await admin.api.call('put', '/settings/record-locks', { reason: 'guard test', enabled, excluded_kinds: excluded }, { 'If-Match': cur.headers.etag });
+  const r = await admin.api.call('put', '/settings/record-locks', { reason: 'guard test', enabled, excluded_kinds: excluded }, { 'If-Match': cur.headers.etag as string });
   expect(r.status).toBe(200);
 }
 const patch = async (who: Actor, siteId: string, value: boolean) => {
