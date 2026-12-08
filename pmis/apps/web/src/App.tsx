@@ -12,6 +12,7 @@ import { Home } from '@/components/Home';
 import { Portal, guestAssignment } from '@/pages/Portal';
 import { ChangePassword } from '@/pages/ChangePassword';
 import { InviteAccept } from '@/pages/InviteAccept';
+import { PublicIntake } from '@/pages/PublicIntake';
 import { EmployeeId } from '@/pages/EmployeeId';
 import { Login, USE_MOCKS } from '@/pages/Login';
 import { ForgotPassword } from '@/pages/ForgotPassword';
@@ -36,6 +37,9 @@ const ManualItems = lazy(() => import('@/pages/ManualItems').then((m) => ({ defa
 const MatrixPage = lazy(() => import('@/pages/Matrix').then((m) => ({ default: m.MatrixPage })));
 const MyWork = lazy(() => import('@/pages/MyWork').then((m) => ({ default: m.MyWork })));
 const DailyPlan = lazy(() => import('@/pages/DailyPlan').then((m) => ({ default: m.DailyPlan })));
+const Mail = lazy(() => import('@/pages/mail/MailPage').then((m) => ({ default: m.Mail })));
+const LibraryKnowledge = lazy(() => import('@/pages/library/Knowledge').then((m) => ({ default: m.LibraryKnowledge })));
+const Wiki = lazy(() => import('@/pages/Wiki').then((m) => ({ default: m.Wiki })));
 const RegisterPage = lazy(() => import('@/pages/Register').then((m) => ({ default: m.RegisterPage })));
 const RegisterRecordPage = lazy(() => import('@/pages/Register').then((m) => ({ default: m.RegisterRecordPage })));
 const Companies = lazy(() => import('@/pages/Companies').then((m) => ({ default: m.Companies })));
@@ -153,8 +157,11 @@ function staffRoutes() {
         <Route path="profile" element={<Profile />} />
         <Route path="whats-new" element={<WhatsNew />} />
         <Route path="guide" element={<Guide />} />
+        <Route path="wiki" element={<Wiki />} />
+        <Route path="wiki/:id" element={<Wiki />} />
         <Route path="my-work" element={<MyWork />} />
         <Route path="my-work/daily-plan" element={<DailyPlan />} />
+        <Route path="mail" element={<Mail />} />
         <Route path="my-work/timesheet" element={<Timesheet />} />
         <Route path="approvals" element={<Approvals />} />
         <Route path="inbox" element={<Inbox />} />
@@ -190,6 +197,7 @@ function staffRoutes() {
         <Route path="library/templates" element={<LibraryTemplates />} />
         <Route path="library/archive" element={<LibraryArchive />} />
         <Route path="library/media" element={<LibraryMedia />} />
+        <Route path="library/knowledge" element={<LibraryKnowledge />} />
         <Route path="library/archive/:docCode" element={<ArchiveList />} />
         <Route path="templates/batches/:batchId" element={<RegisterBatch />} />
         <Route path="templates/master-import" element={<ReconciliationPage />} />
@@ -245,6 +253,7 @@ export function App() {
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/invite/:token" element={<InviteAccept />} />
+      <Route path="/intake/:token" element={<PublicIntake />} />
       <Route path="/step-up-done" element={<StepUpDone />} />
       {USE_MOCKS && <Route path="/mock-m365" element={<MockM365 />} />}
       {USE_MOCKS && <Route path="/mock-m365/step-up" element={<MockStepUp />} />}
