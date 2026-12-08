@@ -18,7 +18,8 @@ afterAll(async () => {
 
 const B = '/settings/marketplace';
 let n = 0;
-const key = () => `switch:t${Date.now().toString(36)}${n++}`;
+const CARDS = ['switch:weather', 'switch:ocr', 'switch:outbound'];
+const key = () => CARDS[n++ % CARDS.length];
 
 async function admin() {
   const u = await makeAdmin(db);
@@ -29,6 +30,11 @@ async function admin() {
 const find = (rows: { id: string }[], id: string) => rows.find((r) => r.id === id) as Record<string, unknown> | undefined;
 
 describe('marketplace requests', () => {
+  it('a request for an unknown part is refused', async () => {
+    const a = await actor(app, db, { grants: [['sites', 'view']] });
+    expect((await a.api.call('post', `${B}/requests`, { card_key: 'switch:nosuch', action: 'install' })).status).toBe(422);
+  });
+
   it('a plain user can ask and withdraw but cannot read the list or decide', async () => {
     const a = await actor(app, db, { grants: [['sites', 'view']] });
     const made = await a.api.call('post', `${B}/requests`, { card_key: key(), action: 'install' });
@@ -41,9 +47,10 @@ describe('marketplace requests', () => {
     expect(find(list.body, made.body.id)?.status).toBe('withdrawn');
   });
 
-  it('the requester who is a System Admin cannot decide or apply their own request; another admin can', async () => {
+  it('the requester who is a System Admin cannot decide or apply their own request; the approver cannot apply either', async () => {
     const one = await admin();
     const two = await admin();
+    const three = await admin();
     const made = await one.api.call('post', `${B}/requests`, { card_key: key(), action: 'install' });
     expect(made.status).toBe(201);
     const own = await one.api.call('put', `${B}/requests/${made.body.id}/decision`, { approve: true, reason: 'my own request' }, { 'If-Match': '"1"' });
@@ -52,7 +59,9 @@ describe('marketplace requests', () => {
     expect(ok.status).toBe(200);
     const ownApply = await one.api.call('post', `${B}/requests/${made.body.id}/apply`, undefined, { 'If-Match': '"2"' });
     expect(ownApply.status).toBeGreaterThanOrEqual(400);
-    const applied = await two.api.call('post', `${B}/requests/${made.body.id}/apply`, undefined, { 'If-Match': '"2"' });
+    const approverApply = await two.api.call('post', `${B}/requests/${made.body.id}/apply`, undefined, { 'If-Match': '"2"' });
+    expect(approverApply.status).toBeGreaterThanOrEqual(400);
+    const applied = await three.api.call('post', `${B}/requests/${made.body.id}/apply`, undefined, { 'If-Match': '"2"' });
     expect(applied.status).toBe(200);
     const audit = await db.query(`SELECT count(*)::int AS c FROM audit_log WHERE entity_id = $1`, [made.body.id]);
     expect(audit.rows[0].c).toBeGreaterThan(0);

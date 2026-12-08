@@ -108,11 +108,11 @@ export function MarketplaceApprovals() {
                       <button type="button" className="btn px-2 py-1 text-xs" data-testid={`mpa-decline-${r.id}`} onClick={() => setDlg({ t: 'decide', req: r, approve: false })}>{t('mpa.decline')}</button>
                     </>
                   )}
-                  {r.status === 'approved' && isAdmin && myId !== r.requested_by && (
+                  {r.status === 'approved' && isAdmin && myId !== r.requested_by && myId !== r.decided_by && (
                     <button type="button" className="btn btn-accent px-2 py-1 text-xs" data-testid={`mpa-apply-${r.id}`} disabled={apply.isPending}
                       onClick={() => apply.mutate({ id: r.id, version: r.row_version }, { onSuccess: () => toast(t('settings.audited')) })}>{t('mpa.apply')}</button>
                   )}
-                  {r.status === 'approved' && isAdmin && myId === r.requested_by && <span className="text-xs text-mute" data-testid={`mpa-separation-${r.id}`}>{t('mpa.separation')}</span>}
+                  {r.status === 'approved' && isAdmin && (myId === r.requested_by || myId === r.decided_by) && <span className="text-xs text-mute" data-testid={`mpa-separation-${r.id}`}>{t('mpa.separation')}</span>}
                 </div>
               </li>
             ))}

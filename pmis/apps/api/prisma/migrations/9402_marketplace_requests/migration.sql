@@ -92,6 +92,19 @@ LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_
   WHERE status = 'open' AND expires_at < now()
 $$;
 
+-- The parts a request can name: the modules of the registers, the custom registers, the interface features and the
+-- switches (weather, ocr, outbound) - the same catalogue the Settings marketplace page shows (audit 2026-12-08: no fake part keys).
+CREATE OR REPLACE FUNCTION public.marketplace_card_key_known(p_card_key text) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT CASE split_part(p_card_key, ':', 1)
+    WHEN 'module' THEN EXISTS (SELECT 1 FROM public.register_definitions d WHERE d.module_key = split_part(p_card_key, ':', 2))
+    WHEN 'register' THEN EXISTS (SELECT 1 FROM public.register_definitions d WHERE d.register_key = split_part(p_card_key, ':', 2))
+    WHEN 'ui' THEN EXISTS (SELECT 1 FROM public.settings s WHERE s.key = 'ui.features' AND s.value -> 'sections' ? split_part(p_card_key, ':', 2))
+    WHEN 'switch' THEN split_part(p_card_key, ':', 2) IN ('weather', 'ocr', 'outbound')
+    ELSE false
+  END
+$$;
+
 -- The caller asks for a part change. One open request per person, card and action (a second call returns the open one).
 CREATE OR REPLACE FUNCTION public.me_marketplace_request(p_card_key text, p_action text, p_note text, p_release uuid) RETURNS uuid
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -104,6 +117,9 @@ BEGIN
   END IF;
   IF p_card_key IS NULL OR p_card_key !~ '^[a-z]+:[a-z0-9_.-]{1,79}$' THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/card_key', 'code', 'invalid', 'message', 'A part key such as switch:weather.'))));
+  END IF;
+  IF NOT public.marketplace_card_key_known(p_card_key) THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/card_key', 'code', 'unknown', 'message', 'No part with this key.'))));
   END IF;
   IF p_action IS NULL OR p_action NOT IN ('install', 'remove', 'suspend', 'resume', 'rollback') THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/action', 'code', 'invalid', 'message', 'install, remove, suspend, resume or rollback.'))));
@@ -220,9 +236,11 @@ BEGIN
   IF p_version IS NOT NULL AND p_version <> r.row_version THEN PERFORM public.wf_err('precondition_failed'); END IF;
   IF r.status <> 'approved' THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'Only an approved request can be applied.')); END IF;
   IF r.requested_by = a THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'The requester may not apply an own request.')); END IF;
+  IF r.decided_by = a THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'The approver may not apply an own decision.')); END IF;
   IF r.action = 'rollback' THEN
     SELECT * INTO rel FROM public.marketplace_releases WHERE id = r.release_id;
     IF NOT FOUND THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'The rollback target release does not exist.')); END IF;
+    IF rel.card_key <> r.card_key THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/release_id', 'code', 'invalid', 'message', 'The release belongs to another part.')))); END IF;
     c := public.marketplace_release_compatible(rel.id);
     IF NOT coalesce((c ->> 'compatible')::boolean, false) THEN
       PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/release_id', 'code', 'incompatible', 'message', c -> 'reasons'))));
@@ -253,12 +271,13 @@ DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['marketplace_approvals_json()', 'admin_save_marketplace_approvals(integer,boolean,integer,text,integer)',
-                           'marketplace_requests_expire()', 'me_marketplace_request(text,text,text,uuid)', 'me_marketplace_request_withdraw(uuid,text)',
+                           'marketplace_requests_expire()', 'marketplace_card_key_known(text)', 'me_marketplace_request(text,text,text,uuid)', 'me_marketplace_request_withdraw(uuid,text)',
                            'marketplace_requests_json(text)', 'marketplace_request_decide(uuid,boolean,text,integer)', 'marketplace_request_apply(uuid,integer)'] LOOP
     EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    -- marketplace_requests_expire and marketplace_card_key_known are internal steps of the doors, never app calls (audit 2026-12-08).
+    IF f NOT IN ('marketplace_requests_expire()', 'marketplace_card_key_known(text)') AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
       EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_app', f);
     END IF;
   END LOOP;

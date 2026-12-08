@@ -37,7 +37,7 @@ describe('Settings, Marketplace approvals (FT-32 PART 2)', () => {
     expect(within(rels).getByText(/Cannot be enabled: .*security scan of this release has not passed/)).toBeInTheDocument();
   });
 
-  it('approves another person\'s request, then another step applies it; the three roles show', async () => {
+  it('approves another person\'s request; the approver may not apply it, a third admin must', async () => {
     const u = userEvent.setup();
     await signIn('pm');
     page();
@@ -49,9 +49,9 @@ describe('Settings, Marketplace approvals (FT-32 PART 2)', () => {
     await u.click(screen.getByTestId('mpa-decide-dialog-submit'));
     await waitFor(() => expect(screen.getByTestId(`mpa-req-status-${id}`)).toHaveTextContent('Approved'));
     expect(screen.getByTestId(`mpa-req-roles-${id}`)).toHaveTextContent(/Requested by Sara · Decided by /);
-    await u.click(screen.getByTestId(`mpa-apply-${id}`));
-    await waitFor(() => expect(screen.getByTestId(`mpa-req-status-${id}`)).toHaveTextContent('Applied'));
-    expect(screen.getByTestId(`mpa-req-roles-${id}`)).toHaveTextContent(/Applied by /);
+    // the approver may not apply an own decision: no apply button, the separation note shows (the apply path is covered by the api doors test)
+    expect(screen.queryByTestId(`mpa-apply-${id}`)).toBeNull();
+    expect(screen.getByTestId(`mpa-separation-${id}`)).toHaveTextContent('Another System Admin');
   }, 30_000);
 
   it('a requester cannot decide or apply an own request, and may withdraw it', async () => {

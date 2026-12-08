@@ -2603,9 +2603,11 @@ export const settingsHandlers = [
     const p = ver(request, r.row_version); if (p) return p;
     if (r.status !== 'approved') return problem(409, 'invalid_transition', 'Only an approved request can be applied.');
     if (r.requested_by === mpaMe()) return problem(409, 'invalid_transition', 'The requester may not apply an own request.');
+    if (r.decided_by === mpaMe()) return problem(409, 'invalid_transition', 'The approver may not apply an own decision.');
     if (r.action === 'rollback') {
       const rel = mpaRels.find((x) => x.id === r.release_id);
       if (!rel) return problem(404, 'not_found', 'The rollback target release does not exist.');
+      if (rel.card_key !== r.card_key) return fields({ path: '/release_id', code: 'invalid' });
       const why = mpaCompat(rel);
       if (why.length) return fields({ path: '/release_id', code: 'incompatible' });
     }
