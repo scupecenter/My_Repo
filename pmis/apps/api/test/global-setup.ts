@@ -40,6 +40,12 @@ async function buildDatabaseOnce(adminUrl: string, dbName: string, appPassword: 
   if (role.rowCount === 0) {
     await admin.query(`CREATE ROLE sham_app LOGIN PASSWORD '${appPassword.replace(/'/g, "''")}'`);
   }
+  // Migration 0048 grants to pmis_app, so the pmis_app NOLOGIN role
+  // must exist before any migration runs.
+  const alias = await admin.query("SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app'");
+  if (alias.rowCount === 0) {
+    await admin.query(`CREATE ROLE pmis_app NOLOGIN`);
+  }
   await admin.end();
 
   const u = new URL(adminUrl);

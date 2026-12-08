@@ -343,7 +343,7 @@ describe('the historical load through the P3 Master import', () => {
   const uploadMaster = (api: Api, buf: Buffer): request.Test => {
     const t = api.raw('post', '/master-import/runs');
     if (api.csrf) t.set('X-CSRF-Token', api.csrf);
-    return t.attach('file', buf, { filename: 'GSDN_Site_Master.xlsx', contentType: 'application/octet-stream' });
+    return t.attach('file', buf, { filename: 'PMIS_Site_Master.xlsx', contentType: 'application/octet-stream' });
   };
   const apply = (api: Api, run: { id: string; version: number }, body: Record<string, unknown>) =>
     api.call('post', `/master-import/runs/${run.id}/apply`, { mode: 'submit', reason: 'Initial load of the Master', ...body }, { 'If-Match': `"${run.version}"` });

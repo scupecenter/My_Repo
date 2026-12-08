@@ -8,7 +8,6 @@
 // Exit:    0 = every case PASS, 1 = at least one case FAIL, 2 = setup failed (no verdict on the cases)
 //
 // Connection settings come from environment variables; the defaults are container-only test credentials:
-
 //   SHAM_SECSUITE_PSQL            psql binary                       (psql)
 //   SHAM_SECSUITE_PGHOST          host                              (127.0.0.1)
 //   SHAM_SECSUITE_PGPORT          port                              (5432)
@@ -18,7 +17,6 @@
 //   SHAM_SECSUITE_APP_PASSWORD    its password                      (testpass-123456)
 //   SHAM_SECSUITE_DB              scratch database name             (pmis_secsuite)
 //   SHAM_SECSUITE_CONTEXT_KEY     test session-context key, hex     (a fixed test key; loaded into pmis_context_keys, used by sign-context.mjs)
-
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -35,7 +33,6 @@ const resultsDir = join(here, 'results');
 
 const env = (name, fallback) => process.env[name] ?? process.env[name.replace(/^SHAM_/, 'PMIS_')] ?? fallback;
 const cfg = {
-
   psql: env('SHAM_SECSUITE_PSQL', 'psql'),
   host: env('SHAM_SECSUITE_PGHOST', '127.0.0.1'),
   port: env('SHAM_SECSUITE_PGPORT', '5432'),
@@ -44,7 +41,6 @@ const cfg = {
   appUser: env('SHAM_SECSUITE_APP_USER', 'sham_app'),
   appPassword: env('SHAM_SECSUITE_APP_PASSWORD', 'testpass-123456'),
   db: env('SHAM_SECSUITE_DB', 'pmis_secsuite'),
-
   // Test key of the verified session context (migration 0069). Never a production key; the child processes (psql, sign-context.mjs) inherit it.
   contextKey: env('SHAM_SECSUITE_CONTEXT_KEY', '5ec5a17e'.repeat(8)),
 };
@@ -299,6 +295,11 @@ function buildDatabase() {
   r = q(`DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_migrator') THEN CREATE ROLE sham_migrator NOLOGIN; END IF; END $$;`);
   if (r.status !== 0) setupFail('create sham_migrator', r);
 
+  // Migration 0048 grants to pmis_app, so the pmis_app NOLOGIN role
+  // must exist before any migration runs.
+  r = q(`DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN CREATE ROLE pmis_app NOLOGIN; END IF; END $$;`);
+  if (r.status !== 0) setupFail('create pmis_app', r);
+
   // The migrations run as a member of sham_migrator, the documented deployment role (0003). The superuser gets the
   // membership here, as a deployment would with GRANT sham_migrator TO <deploy_login>.
   r = q(`GRANT sham_migrator TO ${cfg.superUser};`);
@@ -382,7 +383,7 @@ if (listOnly) {
   process.exit(0);
 }
 
-console.log(`GSDN Workspace database security suite: database ${cfg.db} on ${cfg.host}:${cfg.port}`);
+console.log(`Sham PMIS database security suite: database ${cfg.db} on ${cfg.host}:${cfg.port}`);
 console.log('Building the scratch database');
 const ids = buildDatabase();
 
