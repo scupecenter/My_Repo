@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
-  title: GSDN Workspace API
-  version: 0.15.1708
+  title: Sham PMIS API
+  version: 0.15.8905
   title: Sham PMIS API
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
@@ -11018,9 +11018,9 @@ paths:
       tags: [reports]
       operationId: getBiODataMetadata
       summary: The OData v4 CSDL metadata of the BI feed (0.15.5068)
-      description: 0.15.5068. One entity type per dataset (namespace Gsdn.Bi) with a synthetic Int32 key row_id (the 1-based position in one run, stable only inside it) and the dataset columns (number as Edm.Double, date as Edm.Date, text as Edm.String). Dataset keys and column codes are sanitised to OData identifiers (letters, digits, underscores; collisions get a suffix), and the same names come back in the service document, the queries and the rows.
+      description: 0.15.5068. One entity type per dataset (namespace Sham.Bi) with a synthetic Int32 key row_id (the 1-based position in one run, stable only inside it) and the dataset columns (number as Edm.Double, date as Edm.Date, text as Edm.String). Dataset keys and column codes are sanitised to OData identifiers (letters, digits, underscores; collisions get a suffix), and the same names come back in the service document, the queries and the rows.
       summary: The OData v4 CSDL metadata of the BI feed (0.15.5067)
-      description: 0.15.5067. One entity type per dataset (namespace Gsdn.Bi) with a synthetic Int32 key row_id (the 1-based position in one run, stable only inside it) and the dataset columns (number as Edm.Double, date as Edm.Date, text as Edm.String). Dataset keys and column codes are sanitised to OData identifiers (letters, digits, underscores; collisions get a suffix), and the same names come back in the service document, the queries and the rows.
+      description: 0.15.5067. One entity type per dataset (namespace Sham.Bi) with a synthetic Int32 key row_id (the 1-based position in one run, stable only inside it) and the dataset columns (number as Edm.Double, date as Edm.Date, text as Edm.String). Dataset keys and column codes are sanitised to OData identifiers (letters, digits, underscores; collisions get a suffix), and the same names come back in the service document, the queries and the rows.
       responses:
         '200':
           description: The CSDL document.
@@ -11049,7 +11049,7 @@ paths:
       - {name: region_id, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 99}}
       - {name: from, in: query, required: false, schema: {type: string, format: date}}
       - {name: to, in: query, required: false, schema: {type: string, format: date}}
-      - {name: since, in: query, required: false, schema: {type: string, format: date-time}, description: '0.15.5069. Custom parameter (not a $-system option): incremental watermark, ISO 8601 datetime with a zone; the entity set answers the annotation @gsdn.watermark and keeps since across @odata.nextLink. Docs: docs/spec/bi-feed-sync.md'}
+      - {name: since, in: query, required: false, schema: {type: string, format: date-time}, description: '0.15.5069. Custom parameter (not a $-system option): incremental watermark, ISO 8601 datetime with a zone; the entity set answers the annotation @sham.watermark and keeps since across @odata.nextLink. Docs: docs/spec/bi-feed-sync.md'}
       responses:
         '200':
           description: The page.
@@ -11062,7 +11062,7 @@ paths:
                   '@odata.context': {type: string}
                   '@odata.count': {type: integer}
                   '@odata.nextLink': {type: string}
-                  '@gsdn.watermark': {type: string, format: date-time, description: 'The incremental-read watermark of this run; pass it back as the since parameter.'}
+                  '@sham.watermark': {type: string, format: date-time, description: 'The incremental-read watermark of this run; pass it back as the since parameter.'}
                   value:
                     type: array
                     items: {type: object, additionalProperties: true}
@@ -11084,7 +11084,7 @@ paths:
       - {name: region_id, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 99}}
       - {name: from, in: query, required: false, schema: {type: string, format: date}}
       - {name: to, in: query, required: false, schema: {type: string, format: date}}
-      - {name: since, in: query, required: false, schema: {type: string, format: date-time}, description: '0.15.5069. Custom parameter (not a $-system option): incremental watermark, ISO 8601 datetime with a zone; the entity set answers the annotation @gsdn.watermark and keeps since across @odata.nextLink. Docs: docs/spec/bi-feed-sync.md'}
+      - {name: since, in: query, required: false, schema: {type: string, format: date-time}, description: '0.15.5069. Custom parameter (not a $-system option): incremental watermark, ISO 8601 datetime with a zone; the entity set answers the annotation @sham.watermark and keeps since across @odata.nextLink. Docs: docs/spec/bi-feed-sync.md'}
       responses:
         '200':
           description: The count.
