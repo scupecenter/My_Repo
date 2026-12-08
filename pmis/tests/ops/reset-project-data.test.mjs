@@ -257,7 +257,7 @@ function main() {
   // ---- 1. dry run through the shell script: plan printed, nothing changed --------------------------------------------------------------
   const conf = mkdtempSync(join(tmpdir(), 'pmis-reset-conf-'));
   try {
-    writeFileSync(join(conf, 'pmis.env'), `DATABASE_URL=${appUrl}\nSTORAGE_DIR=${join(conf, 'files')}\n`);
+    writeFileSync(join(conf, 'sham.env'), `DATABASE_URL=${appUrl}\nSTORAGE_DIR=${join(conf, 'files')}\n`);
     const env = { ...process.env, CONF_DIR: conf, PSQL_CMD: `psql -d ${superUrl}`, PGOPTIONS: '-c client_min_messages=warning' };
     const s0 = snapshot();
     const dry = spawnSync('bash', [shFile], { encoding: 'utf8', env, input: '' });
@@ -322,7 +322,7 @@ function main() {
   const oldSessions = digest(sessionsCore);
   const activeSessions = Number(q('SELECT count(*) FROM user_sessions WHERE revoked_at IS NULL;'));
 
-  const run = psql(superUrl, { file: sqlFile, vars: { execute: 'true', reason: 'Owner request 2026-11-23: reset project data (synthetic test)', operator: 'tester', backup: '/var/backups/gsdn-pmis/pre-reset-test.dump' }, check: false });
+  const run = psql(superUrl, { file: sqlFile, vars: { execute: 'true', reason: 'Owner request 2026-11-23: reset project data (synthetic test)', operator: 'tester', backup: '/var/backups/sham/pre-reset-test.dump' }, check: false });
   check('reset: the transaction commits', run.status === 0, run.err.trim().split('\n')[0]);
   if (run.status !== 0) return 1;
   const files = run.out.split('\n').filter((l) => l.startsWith('FILE|')).map((l) => l.slice(5)).sort();
