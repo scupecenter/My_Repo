@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLinkTriggers, usePreviewLinkTrigger, useSaveLinkRule, useSaveLinkTrigger, type LinkRuleBody, type LinkTriggerPreview } from '@/api/settings';
 import { QueryFallback } from '@/components/States';
@@ -30,6 +30,9 @@ export function LinkTriggers() {
   const [rNotice, setRNotice] = useState(false);
   const [rUpload, setRUpload] = useState('');
   const [editId, setEditId] = useState<string | null>(null);
+  const ruleHead = useRef<HTMLHeadingElement>(null);
+  // Keyboard and screen reader users: choosing Edit moves focus to the form heading, where the form now says it is editing.
+  useEffect(() => { if (editId) ruleHead.current?.focus(); }, [editId]);
   const [rCap, setRCap] = useState('50');
   const [rEvent, setREvent] = useState<'approved' | 'target_state_changed'>('approved');
   const [rState, setRState] = useState<'entry' | 'in_review' | 'in_approval' | 'voided'>('in_review');
@@ -85,7 +88,7 @@ export function LinkTriggers() {
                   {t('linkTriggers.enabled')}
                 </label>
                 {x.action_kind === 'open_draft' && (
-                  <button type="button" className="btn px-2 py-1 text-xs" data-testid={`lt-edit-${x.id}`} onClick={() => {
+                  <button type="button" className="btn px-2 py-1 text-xs" data-testid={`lt-edit-${x.id}`} aria-label={`${t('linkTriggers.rule_edit')} ${x.register_key}.${x.field_code}`} onClick={() => {
                     const p = x.params as { to_state?: 'entry' | 'in_review' | 'in_approval' | 'voided' | null; record_type?: string | null; map?: { from: string; to: string }[]; daily_cap?: number; notice_only?: boolean; require_upload?: string };
                     setEditId(x.id); setRLink(`${x.register_key}.${x.field_code}`); setREvent(x.event_kind === 'target_state_changed' ? 'target_state_changed' : 'approved'); setRState(p.to_state ?? 'in_review'); setRType(p.record_type ?? '');
                     setRMap(p.map && p.map.length > 0 ? p.map.map((m) => ({ ...m })) : [{ from: '', to: '' }]); setRCap(String(p.daily_cap ?? 50)); setRNotice(p.notice_only === true); setRUpload(p.require_upload ?? ''); setRReason('');
@@ -139,7 +142,7 @@ export function LinkTriggers() {
           saveRule.mutate({ id: editId, body: { register_key: rule.register_key, field_code: rule.field_code, event_kind: rEvent, to_state: rEvent === 'target_state_changed' ? rState : null, record_type: rType === '' ? null : rType, map: pairs, daily_cap: capNum,
             notice_only: rNotice ? true : null, require_upload: rUpload === '' ? null : rUpload, enabled: cur ? cur.enabled : false, reason: rReason.trim() } }, { onSuccess: () => resetRule(), onError: fail });
         }}>
-        <h3 className="w-full text-sm font-semibold">{t('linkTriggers.rule_title')}</h3>
+        <h3 ref={ruleHead} tabIndex={-1} className="w-full text-sm font-semibold" data-testid="lr-heading">{editId ? t('linkTriggers.rule_editing') : t('linkTriggers.rule_title')}</h3>
         <label className="flex flex-col gap-0.5"><span className="text-xs text-mute">{t('linkTriggers.rule_link')}</span>
           <select className="input" data-testid="lr-link" value={rLink} disabled={editId !== null} onChange={(e) => { setRLink(e.target.value); setRMap([{ from: '', to: '' }]); setRType(''); }}>
             <option value="">{t('registers.choose')}</option>
@@ -165,25 +168,27 @@ export function LinkTriggers() {
           {rMap.map((p, i) => (
             <div key={i} className="flex flex-wrap items-end gap-3">
               <label className="flex flex-col gap-0.5"><span className="text-xs text-mute">{t('linkTriggers.rule_from')}</span>
-                <select className="input" data-testid={i === 0 ? 'lr-from' : `lr-from-${i}`} value={p.from} onChange={(e) => setPair(i, { from: e.target.value, to: '' })}>
+                <select className="input" aria-label={`${t('linkTriggers.rule_from')} ${i + 1}`} data-testid={i === 0 ? 'lr-from' : `lr-from-${i}`} value={p.from} onChange={(e) => setPair(i, { from: e.target.value, to: '' })}>
                   <option value="">{t('registers.choose')}</option>
                   {(rule?.origin_fields ?? []).map((f) => <option key={f.code} value={f.code}>{f.code} ({f.field_type})</option>)}
                 </select></label>
               <label className="flex flex-col gap-0.5"><span className="text-xs text-mute">{t('linkTriggers.rule_to')}</span>
-                <select className="input" data-testid={i === 0 ? 'lr-to' : `lr-to-${i}`} value={p.to} onChange={(e) => setPair(i, { to: e.target.value })}>
+                <select className="input" aria-label={`${t('linkTriggers.rule_to')} ${i + 1}`} data-testid={i === 0 ? 'lr-to' : `lr-to-${i}`} value={p.to} onChange={(e) => setPair(i, { to: e.target.value })}>
                   <option value="">{t('registers.choose')}</option>
                   {toOptionsFor(p.from).map((f) => <option key={f.code} value={f.code}>{f.code} ({f.field_type})</option>)}
                 </select></label>
-              {rMap.length > 1 && <button type="button" className="btn px-2 py-1 text-xs" data-testid={`lr-map-remove-${i}`} onClick={() => setRMap(rMap.filter((_, j) => j !== i))}>{t('linkTriggers.rule_pair_remove')}</button>}
+              {rMap.length > 1 && <button type="button" className="btn px-2 py-1 text-xs" aria-label={`${t('linkTriggers.rule_pair_remove')} ${i + 1}`} data-testid={`lr-map-remove-${i}`} onClick={() => setRMap(rMap.filter((_, j) => j !== i))}>{t('linkTriggers.rule_pair_remove')}</button>}
             </div>
           ))}
+          {!pairsOk && <p className="text-xs text-lateInk" role="status" data-testid="lr-map-error">{t('linkTriggers.rule_pair_invalid')}</p>}
           <div><button type="button" className="btn px-2 py-1 text-xs" data-testid="lr-map-add" disabled={rMap.length >= 20 || !rule} onClick={() => setRMap([...rMap, { from: '', to: '' }])}>{t('linkTriggers.rule_pair_add')}</button></div>
         </div>
         <label className="flex flex-col gap-0.5"><span className="text-xs text-mute">{t('linkTriggers.rule_cap')}</span>
           <input className="input w-24" type="number" min={1} max={200} data-testid="lr-cap" value={rCap} onChange={(e) => setRCap(e.target.value)} /></label>
         <label className="flex items-center gap-2"><input type="checkbox" data-testid="lr-notice" checked={rNotice} onChange={(e) => setRNotice(e.target.checked)} />{t('linkTriggers.rule_notice')}</label>
         <label className="flex flex-col gap-0.5"><span className="text-xs text-mute">{t('linkTriggers.rule_upload')}</span>
-          <input className="input w-56" dir="ltr" data-testid="lr-upload" value={rUpload} disabled={rNotice} onChange={(e) => setRUpload(e.target.value.trim())} aria-invalid={!uploadOk} /></label>
+          <input className="input w-56" dir="ltr" data-testid="lr-upload" value={rUpload} disabled={rNotice} onChange={(e) => setRUpload(e.target.value.trim())} aria-invalid={!uploadOk} aria-describedby={uploadOk ? undefined : 'lr-upload-error'} /></label>
+        {!uploadOk && <p id="lr-upload-error" className="w-full text-xs text-lateInk" role="alert" data-testid="lr-upload-error">{t('linkTriggers.rule_upload_invalid')}</p>}
         <label className="flex flex-col gap-0.5"><span className="text-xs text-mute">{t('linkTriggers.reason')}</span>
           <input className="input w-64" data-testid="lr-reason" value={rReason} onChange={(e) => setRReason(e.target.value)} /></label>
         <button type="submit" className="btn btn-accent" disabled={!canAddRule} data-testid="lr-add">{editId ? t('linkTriggers.rule_save') : t('linkTriggers.rule_add')}</button>
