@@ -1555,6 +1555,7 @@ export const settingsHandlers = [
     });
     return HttpResponse.json({ horizon_weeks: c.horizon_weeks, weeks, regions, undated_tasks: 0 });
   }),
+
   // ------------------------------------------------------------------ 0.15.1661: the AI connection (Settings > AI), access off by default (no read, no write); a provider key is write-only; the calls page is the per-use audit
   http.get(`${B}/settings/ai`, () => {
     const g = guard(); if (g) return g;
