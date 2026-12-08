@@ -12596,7 +12596,9 @@
     "effective_loading": "جار البحث عن القيمة...",
     "effective_none": "لا توجد طبقة تحمل هذا المفتاح.",
     "effective_value": "القيمة الفعلية",
-    "effective_layer": "تأتي من الطبقة"
+    "effective_layer": "تأتي من الطبقة",
+    "col_effective": "الفعلي لك (الطبقة)",
+    "effective_none_short": "لا طبقة"
   },
   "noAccess": {
     "line": "لا صلاحية"

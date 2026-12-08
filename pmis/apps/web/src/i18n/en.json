@@ -12482,7 +12482,9 @@
     "effective_loading": "Looking up the value...",
     "effective_none": "No layer holds this key.",
     "effective_value": "Effective value",
-    "effective_layer": "Comes from the layer"
+    "effective_layer": "Comes from the layer",
+    "col_effective": "Effective for you (layer)",
+    "effective_none_short": "No layer"
   },
   "noAccess": {
     "line": "No access"

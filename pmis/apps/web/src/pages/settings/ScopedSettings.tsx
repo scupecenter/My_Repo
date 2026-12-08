@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useDeleteScopedSetting, useSaveScopedSetting, useResolvedSetting, useScopedSettings, type ScopedOwner, type SettingScope } from "@/api/scopedSettings";
+import { useDeleteScopedSetting, useSaveScopedSetting, useResolvedSetting, useResolvedSettings, useScopedSettings, type ScopedOwner, type SettingScope } from "@/api/scopedSettings";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
@@ -27,6 +27,9 @@ export function ScopedSettings() {
   const needsOwner = scope === "project" || scope === "user" || scope === "device";
   const ownerOk = !needsOwner || (scope === "project" ? ownerText.trim().length >= 2 : scope === "user" ? UUID.test(ownerText.trim()) : ownerText.trim().length >= 1);
   const q = useScopedSettings(scope, owner, ownerOk && tab !== "effective");
+  const keys = (q.data?.items ?? []).map((it) => it.key);
+  const eff = useResolvedSettings(keys, { project: scope === "project" ? ownerText.trim() : undefined, device: scope === "device" ? ownerText.trim() : undefined }, tab !== "effective" && !!q.data);
+  const effOf = new Map((eff.data?.items ?? []).map((r) => [r.key, r]));
   const save = useSaveScopedSetting();
   const del = useDeleteScopedSetting();
   const [edit, setEdit] = useState<{ key: string; value: string; isNew: boolean } | null>(null);
@@ -69,13 +72,19 @@ export function ScopedSettings() {
             <p className="text-sm text-mute" data-testid="scoped-empty">{t("scopedSettings.empty")}</p>
           ) : (
             <table className="w-full text-sm" data-testid="scoped-table">
-              <thead><tr className="text-start"><th className="text-start">{t("scopedSettings.col_key")}</th><th className="text-start">{t("scopedSettings.col_value")}</th><th className="text-start">{t("scopedSettings.col_updated")}</th><th /></tr></thead>
+              <thead><tr className="text-start"><th className="text-start">{t("scopedSettings.col_key")}</th><th className="text-start">{t("scopedSettings.col_value")}</th><th className="text-start">{t("scopedSettings.col_updated")}</th><th className="text-start" data-testid="scoped-col-effective">{t("scopedSettings.col_effective")}</th><th /></tr></thead>
               <tbody>
                 {q.data.items.map((it) => (
                   <tr key={it.key} data-testid={`scoped-row-${it.key}`}>
                     <td dir="ltr" className="font-mono">{it.key}</td>
                     <td dir="ltr" className="font-mono break-all">{show(it.value)}</td>
                     <td dir="ltr" className="text-xs text-mute">{it.updated_at ?? ""}</td>
+                    <td className="text-xs" data-testid={`scoped-effective-${it.key}`}>{(() => {
+                      const r = effOf.get(it.key);
+                      if (!r) return eff.isError ? "-" : "";
+                      if (!r.found || !r.scope) return t("scopedSettings.effective_none_short");
+                      return r.scope === scope ? t(`scopedSettings.scope_${r.scope}`) : `${t(`scopedSettings.scope_${r.scope}`)}: ${show(r.value)}`;
+                    })()}</td>
                     <td className="space-x-2 text-end">
                       {writable && <button type="button" className="btn" data-testid={`scoped-edit-${it.key}`} onClick={() => { save.reset(); setEdit({ key: it.key, value: JSON.stringify(it.value), isNew: false }); }}>{t("scopedSettings.edit")}</button>}
                       {writable && <button type="button" className="btn" data-testid={`scoped-delete-${it.key}`} onClick={() => { del.reset(); setDrop(it.key); }}>{t("scopedSettings.delete")}</button>}

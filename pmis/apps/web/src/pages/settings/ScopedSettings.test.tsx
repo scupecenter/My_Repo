@@ -62,6 +62,7 @@ describe('Settings lists (Settings > Data)', () => {
     await u.type(screen.getByTestId('scoped-dialog-reason'), 'Default for all');
     await u.click(screen.getByTestId('scoped-dialog-submit'));
     await screen.findByTestId('scoped-row-ui.effective_demo');
+    await waitFor(() => expect(screen.getByTestId('scoped-effective-ui.effective_demo')).toHaveTextContent('System'));
     await u.click(screen.getByTestId('scoped-tab-effective'));
     expect(screen.getByTestId('effective-need-key')).toBeInTheDocument();
     await u.type(screen.getByTestId('effective-key'), 'ui.effective_demo');
