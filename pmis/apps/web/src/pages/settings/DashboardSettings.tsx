@@ -22,6 +22,7 @@ import { ProgressRag } from "./ProgressRag";
 import { SettingsChangeLog } from "./SettingsChangeLog";
 import { CurveSource } from "./CurveSource";
 import { ForecastMethod } from "./ForecastMethod";
+import { ProgressGroups } from "./ProgressGroups";
 import { ForecastWindow } from "./ForecastWindow";
 import { SnapshotSchedule } from "./SnapshotSchedule";
 import { TabActivities } from "./TabActivities";
@@ -170,6 +171,7 @@ export function DashboardSettings() {
       <ProgressRag />
       <CurveSource />
       <ForecastMethod />
+      <ProgressGroups />
       <ForecastWindow />
       <HealthBands />
       <SettingsChangeLog scope="dashboard" />

@@ -15,8 +15,9 @@ const MAX_LINES = 6;
  */
 export function OpsProgressGroupsCard({ q }: { q: DashboardQuery }) {
   const { t } = useTranslation();
-  const [group, setGroup] = useState<"region" | "contractor">("region");
-  const { data } = useDashboardProgressGroups(q, group);
+  const [pick, setPick] = useState<"region" | "contractor" | null>(null);
+  const { data } = useDashboardProgressGroups(q, pick);
+  const group = pick ?? data?.group ?? "region";
   const groups = useMemo(() => data?.groups ?? [], [data]);
   const nameOf = (g: { group_key: string; name: string }) => (g.name === "" && group === "contractor" ? t("dash.progress_groups.no_contractor") : g.name);
   const shown = useMemo(() => groups.filter((g) => g.points.length > 0).slice(0, MAX_LINES), [groups]);
@@ -63,7 +64,7 @@ export function OpsProgressGroupsCard({ q }: { q: DashboardQuery }) {
               type="button"
               className={`rounded border px-2 py-0.5 text-sm ${group === g ? "border-accent text-accent" : "border-line text-mute"}`}
               aria-pressed={group === g}
-              onClick={() => setGroup(g)}
+              onClick={() => setPick(g)}
               data-testid={`dash-progress-groups-${g}`}
             >
               {t(g === "region" ? "dash.progress_groups.by_region" : "dash.progress_groups.by_contractor")}

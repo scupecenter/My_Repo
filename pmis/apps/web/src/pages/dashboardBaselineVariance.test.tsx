@@ -21,9 +21,9 @@ describe('R2-2 complete card', () => {
     renderApp(<OpsBaselineVarianceCard q={{ ref_date: '2026-02-01' }} />);
     expect(screen.getByTestId('dash-baseline-variance-table')).toHaveTextContent('Tripoli');
     fireEvent.change(screen.getByTestId('dash-baseline-version'), { target: { value: '2' } });
-    expect(hook).toHaveBeenLastCalledWith({ ref_date: '2026-02-01' }, 'region', expect.objectContaining({ baseline_version: '2' }));
+    expect(hook).toHaveBeenLastCalledWith({ ref_date: '2026-02-01' }, null, expect.objectContaining({ baseline_version: '2' }));
     fireEvent.click(screen.getByRole('button', { name: 'Show overdue sites for Tripoli, MS1' }));
-    expect(hook).toHaveBeenLastCalledWith(expect.anything(), 'region', expect.objectContaining({ group_key: '1', milestone_code: 'MS1', page: 1 }));
+    expect(hook).toHaveBeenLastCalledWith(expect.anything(), null, expect.objectContaining({ group_key: '1', milestone_code: 'MS1', page: 1 }));
     expect(screen.getByRole('link', { name: 'TR001' })).toHaveAttribute('href', '/sites/site1');
     fireEvent.click(screen.getByTestId('dash-baseline-variance-contractor'));
     expect(hook).toHaveBeenLastCalledWith(expect.anything(), 'contractor', expect.not.objectContaining({ group_key: '1' }));

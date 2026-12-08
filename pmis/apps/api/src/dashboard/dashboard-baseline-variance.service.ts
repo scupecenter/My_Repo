@@ -7,6 +7,7 @@ import { oneParam, type Query } from '../common/query';
 import { DbService } from '../db/db.service';
 import { dashboardParams } from './dashboard.service';
 import { varianceByGroup, type VarianceUnit } from './dashboard-progress-groups.rules';
+import { ProgressGroupsSettingsService } from './progress-groups-settings.service';
 
 type Baseline = { id: string; version: number; label: string | null; approved_at: string | null; captured_at: string | null; source: string };
 type Unit = VarianceUnit & { site_code: string; group_name: string; group_name_ar: string | null };
@@ -14,13 +15,13 @@ type Unit = VarianceUnit & { site_code: string; group_name: string; group_name_a
 /** R2-2: one existing baseline version, scoped before aggregation and drill-down. */
 @Injectable()
 export class DashboardBaselineVarianceService {
-  constructor(private readonly db: DbService, private readonly access: AccessService) {}
+  constructor(private readonly db: DbService, private readonly access: AccessService, private readonly settings: ProgressGroupsSettingsService) {}
 
   async get(_auth: AuthContext, q: Query): Promise<Record<string, unknown>> {
     const scope = await this.access.requireRegions('dashboard', 'view');
     const p = dashboardParams(q);
     await this.access.requireDashboardTab(p.view);
-    const group = oneParam(q, 'group') ?? 'region';
+    const group = oneParam(q, 'group') ?? (await this.settings.read()).group;
     const version = oneParam(q, 'baseline_version');
     const groupKey = oneParam(q, 'group_key');
     const milestone = oneParam(q, 'milestone_code');
