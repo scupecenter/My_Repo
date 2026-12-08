@@ -91,6 +91,14 @@ describe("gap2 ops door checks (9125)", () => {
     for (const sql of calls) expect(await door(admin.id, sql)).toEqual({ ok: true });
   });
 
+  it("gap2_record_run refuses a kind that is not a short lowercase word before it reaches the audit label", async () => {
+    const admin = await makeAdmin(db);
+    for (const kind of ["Auto PO", "auto_po\nforged", "x".repeat(65), "", "1po", "a'b"]) {
+      expect(await door(admin.id, `SELECT gap2_record_run(${"'" + kind.replace(/'/g, "''") + "'"}, 'kind-test', '{}'::jsonb, '{}'::jsonb)`), kind).toEqual({ ok: false, code: "22023" });
+    }
+    expect(await door(admin.id, "SELECT gap2_record_run('auto_wo', 'kind-test-ok', '{}'::jsonb, '{}'::jsonb)")).toEqual({ ok: true });
+  });
+
   it("the sandbox refuses a proposed value with unknown keys or the wrong shape", async () => {
     const admin = await plainAdmin(app, db);
     const bad = await admin.api.call("post", "/settings/sandbox", { setting_key: "gap2.ops", proposed: { config: {}, rogue: 1 }, reason: "shape test" });

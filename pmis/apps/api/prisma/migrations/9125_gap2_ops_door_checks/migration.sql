@@ -30,6 +30,8 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public 
 DECLARE r public.gap2_runs%ROWTYPE;
 BEGIN
   PERFORM public.calc_require_admin('admin.settings', false);
+  -- the kind becomes part of the audit label ('gap2_run_' || p_kind): a short lowercase word only (auto_po, auto_wo, report_delivery)
+  IF p_kind IS NULL OR p_kind !~ '^[a-z][a-z0-9_]{0,63}$' THEN RAISE EXCEPTION 'gap2_record_run: bad kind' USING ERRCODE = 'invalid_parameter_value'; END IF;
   INSERT INTO public.gap2_runs (kind, dedupe_key, payload, result, actor)
     VALUES (p_kind, p_dedupe, coalesce(p_payload, '{}'::jsonb), coalesce(p_result, '{}'::jsonb), public.app_actor())
     ON CONFLICT (dedupe_key) DO NOTHING RETURNING * INTO r;
