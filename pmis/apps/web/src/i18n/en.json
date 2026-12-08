@@ -12677,6 +12677,13 @@
     "confirm_set": "Save the masking list with {count} field(s)?"
   },
   "aiset": {
+    "test_failed": "The test failed ({{error}}).",
+    "test_ok": "Connected. Model {{model}} answered in {{ms}} ms.",
+    "test_save_first": "Save the changes first: the test uses the saved settings.",
+    "test": "Test the connection",
+    "key_clear_note": "The stored key is removed. Calls to this provider then go without a key until a new one is set.",
+    "key_clear_title": "Clear the provider key",
+    "key_clear": "Clear the provider key",
     "title": "AI",
     "note": "One connection to a model, off by default: no read and no write until the admin chooses a mode. The model answers with drafts a person reads first; it never changes or approves anything by itself.",
     "blocked": "The AI settings are for a System Admin or a delegate with the AI edit right for all regions.",

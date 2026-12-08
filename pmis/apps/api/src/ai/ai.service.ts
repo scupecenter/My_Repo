@@ -36,8 +36,12 @@ const configBody = z.object({
   retention_days: z.number().int().min(7).max(3650),
 }).strict();
 const putBody = configBody.extend({ reason: z.string().trim().min(3).max(1000) }).strict();
+const clearBody = z.object({ provider: z.enum(["local", "external"]), reason: z.string().trim().min(3).max(1000) }).strict();
+const testBody = z.object({ provider: z.enum(["local", "external"]) }).strict();
 const keyBody = z.object({ provider: z.enum(["local", "external"]), key: z.string().min(8).max(500), reason: z.string().trim().min(3).max(1000) }).strict();
 
+/** The outcome of one test message. `error` is a short code (never the provider's text); the key is never in it. */
+export interface AiTestResult { ok: boolean; provider: AiProviderKind; model: string; ms: number; error?: string }
 export interface AiState extends Record<string, unknown> {
   enabled: boolean; access: "off" | "read" | "read_write"; features: Record<string, boolean>; can_edit: boolean;
   version?: number; has_key?: { local: boolean; external: boolean };
@@ -89,6 +93,41 @@ export class AiService {
     await this.stepUp.require(auth);
     const key = this.encKey();
     return this.one(Prisma.sql`SELECT admin_set_ai_key(${b.provider}::text, ${encryptSecret(key, "ai_provider", Buffer.from(b.key, "utf8"))}::text, ${b.reason}::text) AS r`);
+  }
+
+  async clearKey(auth: AuthContext, raw: unknown): Promise<AiState> {
+    const b = parse(clearBody, raw);
+    await this.access.requireAdmin("ai", "edit");
+    await this.stepUp.require(auth);
+    return this.one(Prisma.sql`SELECT admin_clear_ai_key(${b.provider}::text, ${b.reason}::text) AS r`);
+  }
+
+  /**
+   * One fixed test message to one provider as it is saved (endpoint, model, saved key), so an admin can verify it before switching
+   * AI on. No company data is in the message, no ai_calls row is written and the mode may be off. The same endpoint rules and the
+   * external lock apply as for a real call. The outcome is audited through admin_ai_test_audit; the answer carries a short code only.
+   */
+  async testConnection(raw: unknown): Promise<AiTestResult> {
+    const { provider } = parse(testBody, raw);
+    await this.access.requireAdmin("ai", "edit");
+    const { cfg, keys } = await this.connection();
+    const p = cfg.providers[provider];
+    const model = providerModel(p);
+    const t0 = Date.now();
+    let error: string | undefined;
+    if (!p.endpoint_url) error = "not configured";
+    else if (!model) error = "no model";
+    else if (provider === "external" && !cfg.external_allowed) error = "external provider is locked";
+    else {
+      try {
+        await callModel(provider, p, model, keys[provider], "Reply with the single word OK.");
+      } catch (e) {
+        error = e instanceof Error ? e.message.slice(0, 100) : "failed";
+      }
+    }
+    const ms = Date.now() - t0;
+    await this.one(Prisma.sql`SELECT admin_ai_test_audit(${provider}::text, ${error === undefined}::boolean, ${error ?? ""}::text, ${ms}::integer) AS r`);
+    return { ok: error === undefined, provider, model, ms, ...(error === undefined ? {} : { error }) };
   }
 
   async callsOfDay(day: string | undefined): Promise<{ items: unknown[] }> {

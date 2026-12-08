@@ -13714,6 +13714,30 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/ai/key/clear:
+    post:
+      operationId: clearAiKey
+      summary: Clear one provider key (0.15.3812)
+      description: Removes the stored key of one provider. Reason and step-up, audited without a value. 422 when the provider has no key.
+      tags: [Settings]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [provider, reason], properties: { provider: { type: string, enum: [local, external] }, reason: { type: string, minLength: 3, maxLength: 1000 } } } } } }
+      responses:
+        '200': { description: Cleared., content: { application/json: { schema: { $ref: '#/components/schemas/AiState' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/ai/test:
+    post:
+      operationId: testAiConnection
+      summary: Send one fixed test message to a provider as saved (0.15.3812)
+      description: Admin of `ai`. Works while access is off. The message carries no company data and no ai_calls row is written. The external provider stays locked while external_allowed is off. The answer is a short code, never the provider's text; the outcome is audited as ai_connection_test.
+      tags: [Settings]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [provider], properties: { provider: { type: string, enum: [local, external] } } } } } }
+      responses:
+        '200': { description: The outcome., content: { application/json: { schema: { type: object, required: [ok, provider, model, ms], properties: { ok: { type: boolean }, provider: { type: string, enum: [local, external] }, model: { type: string }, ms: { type: integer }, error: { type: string } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /settings/ai/calls:
     get:
       operationId: getAiCalls

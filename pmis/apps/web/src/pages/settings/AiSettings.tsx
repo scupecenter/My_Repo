@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAiCalls, useAiState, useSetAiConfig, useSetAiKey } from '@/api/ai';
+import { useAiCalls, useAiState, useClearAiKey, useSetAiConfig, useSetAiKey, useTestAiConnection, type AiTestResult } from '@/api/ai';
 import type { AiConfig, AiProviderKind } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
@@ -31,7 +31,9 @@ const pick = (s: AiConfig): AiConfig => trimCfg({ access: s.access, provider: s.
 export function AiSettings() {
   const { t } = useTranslation();
   const toast = useToast();
-  const q = useAiState(), set = useSetAiConfig(), setKey = useSetAiKey();
+  const q = useAiState(), set = useSetAiConfig(), setKey = useSetAiKey(), clearKey = useClearAiKey(), testConn = useTestAiConnection();
+  const [clearOpen, setClearOpen] = useState(false);
+  const [tested, setTested] = useState<Partial<Record<AiProviderKind, AiTestResult>>>({});
   const calls = useAiCalls(!!q.data?.can_edit);
   const [draft, setDraft] = useState<AiConfig | null>(null);
   const [keyProvider, setKeyProvider] = useState<AiProviderKind>('external');
@@ -57,6 +59,8 @@ export function AiSettings() {
   const setP = (kind: AiProviderKind, p: Partial<AiConfig['providers']['local']>) => setDraft({ ...cfg, providers: { ...cfg.providers, [kind]: { ...cfg.providers[kind], ...p } } });
   const save = (reason: string) => set.mutate({ version: cur.version, config: trimCfg(cfg), reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); setKeyText(''); } });
   const saveKey = (reason: string) => setKey.mutate({ provider: keyProvider, key, reason }, { onSuccess: () => { toast(t('settings.audited')); setKeyOpen(false); setKeyText(''); } });
+  const clear = (reason: string) => clearKey.mutate({ provider: keyProvider, reason }, { onSuccess: () => { toast(t('settings.audited')); setClearOpen(false); } });
+  const runTest = (kind: AiProviderKind) => testConn.mutate({ provider: kind }, { onSuccess: (r) => setTested((x) => ({ ...x, [kind]: r })) });
   const kill = (reason: string) => set.mutate({ version: cur.version, config: trimCfg({ ...cfg, access: 'off' }), reason }, { onSuccess: () => { toast(t('settings.audited')); setKillOpen(false); setDraft(null); } });
   const providerBlock = (kind: AiProviderKind) => {
     const p = cfg.providers[kind];
@@ -80,7 +84,17 @@ export function AiSettings() {
         </div>
         <div className="flex items-center gap-2 text-sm text-mute">
           <button type="button" className="btn" data-testid={`aiset-key-open-${kind}`} onClick={() => { setKeyProvider(kind); setKeyOpen(true); }}>{cur.has_key?.[kind] ? t('aiset.key_replace') : t('aiset.key_set')}</button>
+          {cur.has_key?.[kind] && <button type="button" className="btn" data-testid={`aiset-key-clear-${kind}`} onClick={() => { setKeyProvider(kind); setClearOpen(true); }}>{t('aiset.key_clear')}</button>}
           {cur.has_key?.[kind] && <span data-testid={`aiset-key-state-${kind}`}>{t('aiset.key_saved')}</span>}
+        </div>
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <button type="button" className="btn" data-testid={`aiset-test-${kind}`} disabled={dirty || testConn.isPending} title={dirty ? t('aiset.test_save_first') : undefined} onClick={() => runTest(kind)}>{t('aiset.test')}</button>
+          {tested[kind] && (
+            <span role="status" data-testid={`aiset-test-result-${kind}`} className={tested[kind]!.ok ? 'text-ok' : 'text-bad'}>
+              {tested[kind]!.ok ? t('aiset.test_ok', { model: tested[kind]!.model, ms: tested[kind]!.ms }) : t('aiset.test_failed', { error: tested[kind]!.error ?? '' })}
+            </span>
+          )}
+          {testConn.isError && <span role="alert" className="text-bad">{errText(testConn.error, t)}</span>}
         </div>
       </fieldset>
     );
@@ -153,6 +167,10 @@ export function AiSettings() {
         <p className="text-sm font-medium">{t(`aiset.prov_${keyProvider}`)}</p>
         <input className="input" dir="ltr" type="password" autoComplete="off" maxLength={500} placeholder={t('aiset.key_ph')} aria-label={t('aiset.key_ph')} data-testid="aiset-key-input" value={key} onChange={(e) => setKeyText(e.target.value)} />
         <p className="text-sm text-mute">{t('aiset.key_note')}</p>
+      </FormDialog>
+      <FormDialog open={clearOpen} onClose={() => setClearOpen(false)} title={t('aiset.key_clear_title')} testid="aiset-clear-dialog" onSubmit={clear} busy={clearKey.isPending} error={clearKey.isError ? errText(clearKey.error, t) : null} submitLabel={t('aiset.key_clear')}>
+        <p className="text-sm font-medium">{t(`aiset.prov_${keyProvider}`)}</p>
+        <p className="text-sm text-mute">{t('aiset.key_clear_note')}</p>
       </FormDialog>
       <AiWriteSettings />
       {calls.data && (
