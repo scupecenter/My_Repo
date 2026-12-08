@@ -4,6 +4,7 @@ import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { adminApi, API, grantProfile, loggedIn, makeUser, startApp, superDb, Api } from './helpers';
+import { RateLimiter } from '../src/auth/rate-limiter';
 
 /** FT-14 (migration 4263): GitHub integration, inbound only — PR/CI webhooks linked to tasks and records by reference. */
 let app: NestExpressApplication;
@@ -209,5 +210,24 @@ describe('github inbound (4263)', () => {
     expect(other.status).toBe(201);
     const otherId = (other.body as Record<string, unknown>).id as string;
     expect((await api.call('delete', `/settings/integrations/github/repos/${otherId}`, { reason: 'no longer needed' })).status).toBe(200);
+  });
+
+  it('P-L28: the limiter sits before the signature check (a flood turns a bad-signature 401 into 429)', async () => {
+    const limiter = app.get(RateLimiter);
+    await limiter.reset();
+    try {
+      // before the flood, a bad signature on a known repository reaches verification and answers 401
+      expect((await signed('ping', { repository: { full_name: REPO } }, 'wrong-secret-0123456789')).status).toBe(401);
+      // fill the per-IP window (120/minute) with unsigned noise: 1 above + 119 here = the limit
+      for (let i = 0; i < 119; i++) {
+        const noise = await signed('ping', { zen: 'noise' }, null);
+        expect(noise.status).toBe(200);
+      }
+      // the limiter answers before the signature is ever checked: not 401, but 429
+      const limited = await signed('ping', { repository: { full_name: REPO } }, 'wrong-secret-0123456789');
+      expect(limited.status).toBe(429);
+    } finally {
+      await limiter.reset();
+    }
   });
 });
