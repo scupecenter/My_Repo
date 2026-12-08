@@ -953,8 +953,10 @@ CREATE OR REPLACE FUNCTION public.automation_record_json(p_register text, p_reco
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE rec public.register_records%ROWTYPE;
 BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'automation_record_json: signed-in user required' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT * INTO rec FROM public.register_records x WHERE x.id = p_record AND x.register_key = p_register;
-  IF NOT FOUND THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'There is no such record.')); END IF;
+  -- A record outside the caller's regions answers as not found (the definer owner would otherwise read across regions).
+  IF NOT FOUND OR NOT public.app_region_check(rec.region_id) THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'There is no such record.')); END IF;
   RETURN jsonb_build_object(
     'recipes', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'name', r.name, 'trigger_event', r.trigger_event,
         'trigger_field', r.trigger_field, 'trigger_value', r.trigger_value, 'trigger_days', r.trigger_days,
