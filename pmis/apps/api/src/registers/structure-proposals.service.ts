@@ -107,7 +107,7 @@ export class StructureProposalsService {
         wb = new ExcelJS.Workbook();
         await wb.xlsx.load(repacked as unknown as ExcelJS.Buffer);
       } catch {
-        return this.reject(auth, requestId, 'not_xlsx', 'The file could not be read as an Excel workbook.', ctx);
+        return this.reject(auth, requestId, 'not_xlsx', 'The file could not be read as a spreadsheet workbook.', ctx);
       }
     }
     const tpl = wb.worksheets.find((w) => w.name === TPL_SHEET);
@@ -156,7 +156,7 @@ export class StructureProposalsService {
   async differences(id: string): Promise<{ buffer: Buffer; fileName: string }> {
     const p = (await this.get(id)) as unknown as { register_key: string; items: Parameters<typeof writeDifferences>[1] };
     const wb = new ExcelJS.Workbook();
-    wb.creator = 'GSDN Workspace';
+    wb.creator = 'Sham PMIS';
     writeDifferences(wb, p.items);
     return { buffer: Buffer.from((await wb.xlsx.writeBuffer()) as ArrayBuffer), fileName: `structure-differences-${p.register_key}.xlsx` };
   }
