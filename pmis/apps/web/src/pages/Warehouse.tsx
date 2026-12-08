@@ -21,6 +21,7 @@ import { useWarehouseLots } from '@/api/settings';
 import { usePickList, useWhStores } from '@/api/warehouseStores';
 import { useOrderLines, useWarehouseOrders } from '@/api/p4c';
 import { useStockLots, useAddGateLog, useConfigGaps, useGateLog, useRegionVendors, useSaveRegionVendor, type RegionVendor, useDeleteItem, useDispatchList, useMovements, useQuarantineExit, useReverseMovement, useSaveItem, useStock, useValuation, useSetValuation, useReceive, useSerial, useWhDemand, useWhItems, type QuarantineExitBody } from '@/api/warehouse';
+import {useStockLots, useAddGateLog, useConfigGaps, useGateLog, useRegionVendors, useSaveRegionVendor, type RegionVendor, useDeleteItem, useDispatchList, useMovements, useQuarantineExit, useReverseMovement, useSaveItem, useStock, useWhDemand, useWhItems, type QuarantineExitBody, useReceive } from '@/api/warehouse';
 import { LoadingSkeleton } from '@/components/States';
 import { EntityColumnLocks, EntityLockButton } from '@/components/EntityLocks';
 import { NEED_TONE } from '@/components/SiteDispatch';
@@ -38,6 +39,7 @@ import { ReorderLimits, SupplierReturns } from './WarehouseLogistics';
 import { WarehouseStores } from './WarehouseStores';
 import { ItemSuppliersDialog } from './WarehouseItemSuppliers';
 import { MaterialsFlowTab } from './WarehouseFlow';
+import { NewMovement } from './WarehouseNewMovement';
 
 type Tab = 'items' | 'movements' | 'stock' | 'flow' | 'reorder' | 'rma' | 'stores' | 'dispatch' | 'gate' | 'demand' | 'gaps';
 type Dlg = { mode: 'new' } | { mode: 'edit' | 'off' | 'del'; item: WarehouseItem } | null;
@@ -251,6 +253,7 @@ function Movements({ movementId }: { movementId?: string | null }) {
   const [editing, setEditing] = useState<string | null>(null);
   const [reversing, setReversing] = useState<string | null>(null);
   const [picking, setPicking] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
   // DN and RN, and the quarantine exits (Q270); the other documents (PL, OPEN, ADJ) have no site and are kept in the register.
   const items = (list.data?.items ?? []).filter((m) => m.kind === 'issue' || m.kind === 'return' || m.kind === 'quarantine_exit');
   // A-08: a ?movement= link opens the movement: expand its edit form when it is editable, and bring its row into view.
@@ -278,14 +281,15 @@ function Movements({ movementId }: { movementId?: string | null }) {
   ];
   return (
     <div data-testid="wh-movements">
+      {creating && <NewMovement onClose={() => setCreating(false)} />}
       <StandardTable<StockMovement> screen="warehouse-movements" testid="wh-movement-table" cols={stdCols} rows={items} rowId={(m) => m.id} rowTestId={(m) => `wh-mv-${m.doc_no ?? m.id}`} rowAttrs={(m) => ({ 'data-status': m.status })} activeId={movementId ?? null}
         loading={list.isLoading} error={list.isError} onRetry={() => void list.refetch()} empty={t('wh.empty')} exportName="warehouse-movements" noun="documents"
         views={<SavedViews<Record<string, unknown>> screen="warehouse-movements" value={{ status, ...(decodeFilter(adv) ? { advanced: decodeFilter(adv) } : {}) }} empty={{ status: '' }}
           onApply={(v) => { setStatus(String(v.status ?? '')); setAdv(encodeFilter((v as { advanced?: FilterTree }).advanced)); }} />}
         filter={<UnifiedFilter screen="warehouse-movements" value={decodeFilter(adv)} onChange={(tree) => setAdv(encodeFilter(tree))} onClearAll={() => setAdv('')} />}
-        extra={<select className="input w-auto" aria-label={t('wh.status')} data-testid="wh-filter-status" value={status} onChange={(e) => setStatus(e.target.value)}>
+        extra={<><button type="button" className="btn" data-testid="wh-nm-open" onClick={() => setCreating(true)}><Plus size={14} />{t('wh.nm_open')}</button><select className="input w-auto" aria-label={t('wh.status')} data-testid="wh-filter-status" value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">{t('wh.all_statuses')}</option>{['pending', 'posted', 'cancelled'].map((x) => <option key={x} value={x}>{t(`wh.st_${x}`)}</option>)}
-        </select>}
+        </select></>}
         rowExpand={(m) => editing === m.id && m.register_record_id ? <div role="row" className="border-b border-line p-2"><MovementEdit recordId={m.register_record_id} doc={m.doc_no ?? ''} onClose={() => setEditing(null)} /></div>
           : picking === m.id ? <div role="row" className="border-b border-line p-2"><PickListPanel m={m} onClose={() => setPicking(null)} /></div>
           : reversing === m.id ? <div role="row" className="border-b border-line p-2"><ReverseMovement m={m} onClose={() => setReversing(null)} /></div> : null} />
@@ -550,6 +554,18 @@ function ReceiveDialog({ items, costOn, onClose }: { items: StockLevel[]; costOn
     }),
   }, {
     onSuccess: (m) => { toast(t('wh.rc_done', { doc_no: m.doc_no ?? '' }), 'ok'); onClose(); },
+/** One receipt line (3822): item, quantity and, while the lots option is on, the lots of the line (lot number, optional expiry date, quantity). The lots add up to at most the line quantity; the rest stays unlotted. */
+type RLot = { lot_no: string; expiry_date: string; qty: string };
+type RLine = { item_id: string; qty: string; lots: RLot[] };
+const NEW_LINE: RLine = { item_id: '', qty: '', lots: [] };
+/** Receive stock (3822): a packing list (PL) or opening balance (OPEN) through the existing POST /warehouse/movements; while the lots option is on, a line can name its lots with their expiry dates. */
+function ReceiveDialog({ items, lotsOn, onClose }: { items: StockLevel[]; lotsOn: boolean; onClose: () => void }) {
+  const setLine = (i: number, p: Partial<RLine>) => setLines((ls) => ls.map((x, j) => (j === i ? { ...x, ...p } : x)));
+  const setLot = (i: number, k: number, p: Partial<RLot>) => setLine(i, { lots: lines[i]!.lots.map((y, j) => (j === k ? { ...y, ...p } : y)) });
+  const ok = lines.every((l) => l.item_id && Number(l.qty) > 0 && l.lots.every((x) => x.lot_no.trim() !== '' && Number(x.qty) > 0) && l.lots.reduce((a2, x) => a2 + Number(x.qty || 0), 0) <= Number(l.qty));
+    record_type: type, ...(docNo.trim() ? { doc_no: docNo.trim() } : {}),
+    lines: lines.map((l) => ({ item_id: l.item_id, qty: Number(l.qty), ...(lotsOn && l.lots.length ? { lots: l.lots.map((x) => ({ lot_no: x.lot_no.trim(), ...(x.expiry_date ? { expiry_date: x.expiry_date } : {}), qty: Number(x.qty) })) } : {}) })),
+    onSuccess: (mv) => { toast(t('wh.rc_done', { doc_no: mv.doc_no ?? '' }), 'ok'); onClose(); },
     onError: (e) => setErr(errText(e, t)),
   });
   return (
@@ -575,6 +591,30 @@ function ReceiveDialog({ items, costOn, onClose }: { items: StockLevel[]; costOn
         </select></label>
       {lines.map((l, i) => <ReceiptLineFields key={i} idx={i} line={l} items={items} costOn={costOn} lotsOn={lotsOn} onChange={(p) => patchLine(i, p)} />)}
       <button type="button" className="btn" data-testid="wh-rc-add" onClick={() => setLines([...lines, { ...NEW_LINE }])}><Plus size={14} />{t('wh.rc_add_line')}</button>
+      {lines.map((l, i) => (
+        <div key={i} className="space-y-2 rounded border border-line p-2" data-testid={`wh-rc-line-${i}`}>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <select className="input" aria-label={t('wh.code')} data-testid={`wh-rc-item-${i}`} value={l.item_id} onChange={(e) => setLine(i, { item_id: e.target.value })}>
+              <option value="">{t('wh.rc_pick_item')}</option>
+              {items.map((x) => <option key={x.item_id} value={x.item_id}>{x.item_code} {x.item_name}</option>)}
+            </select>
+            <input className="input" type="number" min="0" step="any" aria-label={t('wh.qty')} placeholder={t('wh.qty')} data-testid={`wh-rc-qty-${i}`} value={l.qty} onChange={(e) => setLine(i, { qty: e.target.value })} />
+          </div>
+          {lotsOn && (
+            <div className="space-y-2">
+              {l.lots.map((x, k) => (
+                <div key={k} className="grid grid-cols-1 gap-2 sm:grid-cols-3" data-testid={`wh-rc-lot-${i}-${k}`}>
+                  <input className="input" dir="ltr" aria-label={t('whlots.lot')} placeholder={t('whlots.lot')} data-testid={`wh-rc-lot-no-${i}-${k}`} value={x.lot_no} onChange={(e) => setLot(i, k, { lot_no: e.target.value })} />
+                  <DateInput className="input" aria-label={t('whlots.expiry')} data-testid={`wh-rc-lot-expiry-${i}-${k}`} value={x.expiry_date} onChange={(e) => setLot(i, k, { expiry_date: e.target.value })} />
+                  <input className="input" type="number" min="0" step="any" aria-label={t('wh.qty')} placeholder={t('wh.qty')} data-testid={`wh-rc-lot-qty-${i}-${k}`} value={x.qty} onChange={(e) => setLot(i, k, { qty: e.target.value })} />
+                </div>
+              ))}
+              <button type="button" className="btn" data-testid={`wh-rc-lot-add-${i}`} onClick={() => setLine(i, { lots: [...l.lots, { lot_no: '', expiry_date: '', qty: '' }] })}><Plus size={14} />{t('wh.rc_add_lot')}</button>
+            </div>
+          )}
+        </div>
+      ))}
+      <button type="button" className="btn" data-testid="wh-rc-add" onClick={() => setLines([...lines, { ...NEW_LINE, lots: [] }])}><Plus size={14} />{t('wh.rc_add_line')}</button>
     </FormDialog>
   );
 }
@@ -586,6 +626,7 @@ function Stock() {
   const [q, setQ] = useState('');
   const [exit, setExit] = useState<StockLevel | null>(null);
   const [receiving, setReceiving] = useState(false);
+  const lotsOn = !!useWarehouseLots().data?.enabled;
   const list = useStock(q);
   const val = useValuation().data;
   const on = !!val?.enabled;
@@ -614,6 +655,7 @@ function Stock() {
         {val?.can_edit && <ValuationSwitch enabled={on} version={val.version} />}
         {canExit && <button className="btn" data-testid="wh-rc-open" onClick={() => setReceiving(true)}><Plus size={14} />{t('wh.rc_open')}</button>}
       </div>
+      {canExit && <div className="mb-2"><button className="btn" data-testid="wh-rc-open" onClick={() => setReceiving(true)}><Plus size={14} />{t('wh.rc_open')}</button></div>}
       <StandardTable<StockLevel> screen="warehouse-stock" testid="wh-stock-table" cols={stdCols} rows={items} rowId={(s) => s.item_id} rowTestId={(s) => `wh-stock-${s.item_code}`}
         loading={list.isLoading} error={list.isError} onRetry={() => void list.refetch()} empty={t('wh.empty')} exportName="warehouse-stock" noun="items"
         query={q} onQuery={setQ} searchTestId="wh-stock-search"
@@ -622,18 +664,26 @@ function Stock() {
       <StockLots />
       {exit && <ExitDialog row={exit} onClose={() => setExit(null)} />}
       {receiving && <ReceiveDialog items={items} costOn={on} onClose={() => setReceiving(false)} />}
+      {receiving && <ReceiveDialog items={items} lotsOn={lotsOn} onClose={() => setReceiving(false)} />}
     </div>
   );
 }
 
 /** 1510: the stock per lot, oldest expiry first. Shown only while the lots option is on and a lot exists; otherwise nothing about lots appears. */
 function StockLots() {
+/** 3822: the stock per lot, oldest expiry first. Shown only while the lots option is on and a lot exists; otherwise nothing about lots appears. */
+  const [cutoffs] = useState(() => {
+    const now = Date.now();
+    return { today: new Date(now).toISOString().slice(0, 10), soon: new Date(now + 30 * 86400000).toISOString().slice(0, 10) };
+  });
   const { t, i18n } = useTranslation();
   const q = useStockLots();
   const d = q.data;
   if (!d || !d.enabled || d.items.length === 0) return null;
   const soon = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
   const today = new Date().toISOString().slice(0, 10);
+  const soon = cutoffs.soon;
+  const today = cutoffs.today;
   return (
     <section className="card mt-3 p-3" data-testid="wh-lots">
       <h2 className="mb-1 font-semibold" title={t('whlots.stock_hint')}>{t('whlots.stock_title')}</h2>
@@ -651,7 +701,8 @@ function StockLots() {
   );
 }
 
-/** D6: per TE site, the Q65 date (latest approved TE DN) and GSDN Workspace need status, side by side. */
+/** D6: per TE site, the Q65 date (latest approved TE DN) and Sham PMIS need status, side by side. */
+/** D6: per TE site, the Q65 date (latest approved TE DN) and Sham PMIS need status, side by side. */
 function Dispatch() {
   const { t } = useTranslation();
   const [status, setStatus] = useState('');
