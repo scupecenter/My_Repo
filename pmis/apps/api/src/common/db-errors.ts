@@ -68,6 +68,9 @@ export function mapWfError(message: string): ProblemException | null {
       });
     case 'precondition_failed':
       return new ProblemException(412, 'precondition_failed', { detail: detail ?? 'The task changed since you read it. Reload and try again.' });
+    case 'mail_off':
+      // 2200 (0.15.75): the Mail section switch is off; the person may still ask for the section (the same shape as the module switches)
+      return new ProblemException(409, 'mail_off', { detail: detail ?? 'The Mail section is off for this company. A System Admin turns it on in Settings → Mail.' });
     case 'action_forbidden':
       return new ProblemException(403, 'action_forbidden', { detail: detail ?? 'You are not allowed to do this.' });
     case 'not_eligible_holder':
@@ -103,6 +106,15 @@ export function mapWfError(message: string): ProblemException | null {
       return new ProblemException(409, 'override_not_revertible', { detail: detail ?? 'This override can no longer be reverted.' });
     case 'note_required':
       return new ProblemException(422, 'note_required', { detail: 'A rejection needs a note.', errors: [{ path: '/note', code: 'required', message: 'A note is required.' }] });
+    case 'week_locked':
+      // ENG-12 (migration 1452): the timesheet week is submitted or approved, so its entries no longer change (contract 0.15.1452: 409 week_locked)
+      return new ProblemException(409, 'week_locked', { detail: detail ?? 'This week is submitted and locked.' });
+    case 'timer_running':
+      // ENG-12 (migration 1452): one running timer per person (contract 0.15.1452: 409 timer_running)
+      return new ProblemException(409, 'timer_running', { detail: detail ?? 'A timer is already running. Stop it first.' });
+    case 'timer_not_running':
+      // ENG-12 (migration 1452): stop with no running timer (contract 0.15.1452: 404)
+      return new ProblemException(404, 'timer_not_running', { detail: detail ?? 'No timer is running.' });
     case 'mandatory_slots_missing':
     case 'mandatory_fields_missing':
       return new ProblemException(422, m[1], {
