@@ -592,6 +592,7 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.906 (migration 0906; apps/api: settings, auth): SSO sign-in with OpenID Connect (Settings > Security > SSO).
   ['get', '/settings/sso'],
   ['put', '/settings/sso'],
+  ['put', '/settings/sso/users/:user_id/link'],
   ['get', '/settings/sso/public'],
   ['get', '/settings/m365-sso'],
   ['put', '/settings/m365-sso'],
