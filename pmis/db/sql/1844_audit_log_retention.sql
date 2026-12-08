@@ -86,12 +86,17 @@ $$;
 -- 3. Retention: audit_log_days, null = never purged (the default), a set value from 365 to 3650 days
 -- ---------------------------------------------------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.log_retention_json() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT jsonb_build_object('system_log_days', coalesce((v ->> 'system_log_days')::int, 365), 'security_log_days', coalesce((v ->> 'security_log_days')::int, 730),
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  -- the retention is settings: only the Settings screen reads it (the Node route gates on admin.settings view, mirroring 9402)
+  IF NOT (public.app_actor_is_admin('admin.settings', 'view') OR public.app_actor_is_admin('admin.settings', 'edit')) THEN
+    RAISE EXCEPTION 'retention: admin.settings view required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN (SELECT jsonb_build_object('system_log_days', coalesce((v ->> 'system_log_days')::int, 365), 'security_log_days', coalesce((v ->> 'security_log_days')::int, 730),
     'audit_log_days', (v ->> 'audit_log_days')::int, 'version', coalesce((v ->> 'version')::int, 1), 'updated_at', s.updated_at, 'updated_by', s.updated_by)
   FROM (SELECT coalesce((SELECT value FROM public.settings WHERE key = 'logs.retention'), '{}'::jsonb) AS v) x
-  LEFT JOIN public.settings s ON s.key = 'logs.retention'
-$$;
+  LEFT JOIN public.settings s ON s.key = 'logs.retention');
+END $$;
 
 DROP FUNCTION public.log_set_retention(integer, integer, text, integer);
 CREATE OR REPLACE FUNCTION public.log_set_retention(p_system integer, p_security integer, p_audit integer, p_reason text, p_version integer) RETURNS jsonb

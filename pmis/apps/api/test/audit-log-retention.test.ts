@@ -53,8 +53,8 @@ describe('migration 1844: audit_log retention', () => {
   });
 
   it('retention defaults to never (null), set/get validates the floor, and null is accepted back', async () => {
-    const j = (await db.query('SELECT log_retention_json() AS j')).rows[0].j;
-    expect(j.audit_log_days).toBeNull();
+    // the reader door (1844): without the signed actor context the retention is not readable
+    await expect(db.query('SELECT log_retention_json()')).rejects.toThrow('admin.settings view required');
 
     const adm = await plainAdmin(app, db);
     // log_set_retention checks the step-up on the session row (1844): hand the context the session the step-up created
@@ -64,6 +64,7 @@ describe('migration 1844: audit_log retention', () => {
     await db.query('BEGIN');
     await beginAs(db, adm.user.id, { sessionId, stepupUntil: new Date(Date.now() + 600_000) });
     const cur = (await db.query('SELECT log_retention_json() AS j')).rows[0].j;
+    expect(cur.audit_log_days).toBeNull();
     await db.query('SAVEPOINT below_floor');
     await expect(
       db.query('SELECT log_set_retention($1::int, $2::int, $3::int, $4, $5::int)', [cur.system_log_days, cur.security_log_days, 300, 'below the floor', cur.version]),
