@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { FocusEvent, KeyboardEvent, ReactElement, Ref } from 'react';
+import type { FocusEvent, FocusEventHandler, KeyboardEvent, ReactElement, Ref } from 'react';
 import { usePicker } from '@/api/sites';
 import type { RegisterField } from '@/api/types';
 import { DATE_MAX, DATE_MIN } from '@/lib/registerForms';
@@ -170,7 +170,7 @@ export function PlainInput({ type, code, value, onChange, extra, options, disabl
     const attrs = { id: e.id, 'data-testid': e.testid ?? e.id, disabled, required: e.required, dir: e.dir, title: e.title, 'aria-label': e['aria-label'], 'aria-invalid': e['aria-invalid'], 'aria-required': e['aria-required'], 'aria-describedby': e['aria-describedby'], 'data-input': e['data-input'], autoComplete: e.autoComplete, onKeyDown: e.onKeyDown, autoFocus: e.autoFocus, readOnly: e.readOnly, lang: e.lang, role: e.role, onFocus: e.onFocus, onBlur: e.onBlur };
     if (type === 'yes_no') return <input type="checkbox" {...attrs} className={e.className} checked={value === 'true'} onChange={(ev) => onChange(ev.target.checked ? 'true' : '')} />;
     if (type === 'radio') return <input type="radio" {...attrs} className={e.className} name={e.name} checked={value === 'true'} onChange={(ev) => { if (ev.target.checked) onChange('true'); }} />;
-    if (type === 'list') return <select className={e.className ?? 'input'} {...attrs} value={value} onChange={(ev) => onChange(ev.target.value)}><PlainOptions options={options ?? []} /></select>;
+    if (type === 'list') return <select className={e.className ?? 'input'} {...attrs} onFocus={e.onFocus as unknown as FocusEventHandler<HTMLSelectElement> | undefined} onBlur={e.onBlur as unknown as FocusEventHandler<HTMLSelectElement> | undefined} value={value} onChange={(ev) => onChange(ev.target.value)}><PlainOptions options={options ?? []} /></select>;
     if (type === 'time' || type === 'search' || type === 'month' || type === 'color' || type === 'range' || type === 'datetime-local') return <input type={type} className={e.className ?? 'input'} {...attrs} placeholder={e.placeholder} maxLength={e.maxLength} list={e.list} min={e.min} max={e.max} step={e.step} value={value} onChange={(ev) => onChange(ev.target.value)} />;
     return <textarea className={e.className ?? 'input'} {...attrs} rows={e.rows} maxLength={e.maxLength} minLength={e.minLength} placeholder={e.placeholder} value={value} onChange={(ev) => onChange(ev.target.value)} />;
   }
