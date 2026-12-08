@@ -1,0 +1,1 @@
+Training assignment check: training_assignment_settings() and training_gaps(person) now need a signed-in person or a signed background job. A bare session can no longer read the training rules or a person's training gaps by calling them directly. Tighten-only, no grant change; the reassignment screen is unchanged.
