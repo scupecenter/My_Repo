@@ -1,5 +1,5 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../src/generated/prisma/client';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { mapDbError } from '../src/common/db-errors';
