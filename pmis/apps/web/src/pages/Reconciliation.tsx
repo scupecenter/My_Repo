@@ -269,7 +269,7 @@ function RunDetail({ id }: { id: string }) {
                 <td className="mono p-2">{d.master_col ?? '—'}</td>
                 <td className="p-2">{d.header ?? d.field ?? '—'}</td>
                 <td className="p-2">{d.master_value ?? '—'}</td>
-                <td className="p-2">{d.pmis_value ?? '—'}</td>
+                <td className="p-2">{d.sham_value ?? '—'}</td>
                 <td className="p-2"><span className={`chip ${KIND_TONE[d.kind] ?? ''}`}>{t(`mi.kind_${d.kind}`)}</span></td>
                 <td className="p-2 text-mute">{t(`mi.reason_${d.reason}`, { defaultValue: d.reason })}
                   {d.reason === 'site_not_in_pmis' && <span className="block text-xs" data-testid="mi-diff-create-hint">{t('mi.reason_site_not_in_pmis_hint')}</span>}</td>

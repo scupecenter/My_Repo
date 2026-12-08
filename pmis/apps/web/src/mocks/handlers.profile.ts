@@ -276,7 +276,7 @@ export const profileHandlers = [
 
   http.post(`${B}/me/password`, async ({ request }) => {
     const g = guard(); if (g) return g;
-    if (!isLocal()) return notLocal('Your account signs in with Microsoft 365. Change your password there.');
+    if (!isLocal()) return notLocal('Your account signs in through the company sign-in. Change your password there.');
     const c = cred(acct())!;
     const b = await json(request);
     if (c.locked_until && c.locked_until > Date.now()) return problem(429, 'account_locked', 'Account locked', {});
@@ -290,7 +290,7 @@ export const profileHandlers = [
 
   http.post(`${B}/me/email-change`, async ({ request }) => {
     const g = guard(); if (g) return g;
-    if (!isLocal()) return notLocal('Your account signs in with Microsoft 365. Ask an administrator to change your email.');
+    if (!isLocal()) return notLocal('Your account signs in through the company sign-in. Ask an administrator to change your email.');
     const key = acct(), c = cred(key)!;
     const b = await json(request);
     const email = String(b.new_email ?? '').trim().toLowerCase();
@@ -338,7 +338,7 @@ export const profileHandlers = [
 
   http.post(`${B}/me/phone-change`, async ({ request }) => {
     const g = guard(); if (g) return g;
-    if (!isLocal()) return notLocal('Your account signs in with Microsoft 365. Ask an administrator to change your phone.');
+    if (!isLocal()) return notLocal('Your account signs in through the company sign-in. Ask an administrator to change your phone.');
     const key = acct(), c = cred(key)!;
     const b = await json(request);
     const phone = b.new_phone === null ? null : String(b.new_phone ?? '').trim();
@@ -401,7 +401,7 @@ export const profileHandlers = [
 
   http.post(`${B}/me/two-factor/enrol/start`, () => {
     const g = guard(); if (g) return g;
-    if (!isLocal()) return notLocal('Your account signs in with Microsoft 365, where two-factor is managed.');
+    if (!isLocal()) return notLocal('Your account signs in through the company sign-in, where two-factor is managed.');
     const c = cred(acct())!;
     if (tfLabel(c) !== 'off') return problem(409, 'invalid_transition', 'Two-factor is already on for your account');
     if (!stepUpValid()) return stepUp();
@@ -414,7 +414,7 @@ export const profileHandlers = [
 
   http.post(`${B}/me/two-factor/enrol/confirm`, async ({ request }) => {
     const g = guard(); if (g) return g;
-    if (!isLocal()) return notLocal('Your account signs in with Microsoft 365, where two-factor is managed.');
+    if (!isLocal()) return notLocal('Your account signs in through the company sign-in, where two-factor is managed.');
     const c = cred(acct())!;
     if (!c.tf?.selfPending || c.tf.on) return problem(409, 'invalid_transition', 'Start the set-up again: no QR code is waiting for this session.');
     const b = await json(request);
@@ -427,7 +427,7 @@ export const profileHandlers = [
 
   http.post(`${B}/me/two-factor/disable`, async ({ request }) => {
     const g = guard(); if (g) return g;
-    if (!isLocal()) return notLocal('Your account signs in with Microsoft 365, where two-factor is managed.');
+    if (!isLocal()) return notLocal('Your account signs in through the company sign-in, where two-factor is managed.');
     const c = cred(acct())!;
     const b = await json(request);
     if (typeof b.password !== 'string' || (b.code === undefined) === (b.recovery_code === undefined)) return problem(422, 'validation_failed', 'The password and a code are required', { errors: [{ path: '/code', code: 'required' }] });
