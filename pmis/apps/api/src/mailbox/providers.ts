@@ -15,6 +15,7 @@
 
 import { request as httpsRequest } from 'node:https';
 import { isIP, type LookupFunction } from 'node:net';
+import { isBlockedAddress } from '../integrations/outbound.service';
 
 export interface MailboxAccountShape {
   id: string;
@@ -60,17 +61,9 @@ export function mailHostAllowlisted(host: string): boolean {
   return (process.env.MAIL_HOST_ALLOWLIST ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean).includes(host.toLowerCase());
 }
 
-function isPrivateAddress(address: string): boolean {
-  const a = address.toLowerCase().replace(/^::ffff:/, '');
-  const v4 = a.split('.').map(Number);
-  if (v4.length === 4 && v4.every((x) => Number.isInteger(x) && x >= 0 && x <= 255)) {
-    return v4[0] === 10 || v4[0] === 127 || v4[0] === 0 || (v4[0] === 172 && v4[1]! >= 16 && v4[1]! <= 31)
-      || (v4[0] === 192 && v4[1] === 168) || (v4[0] === 169 && v4[1] === 254)
-      || (v4[0] === 100 && v4[1]! >= 64 && v4[1]! <= 127) || v4[0]! >= 224
-      || (v4[0] === 192 && v4[1] === 0) || (v4[0] === 198 && (v4[1] === 18 || v4[1] === 19 || v4[1] === 51))
-      || (v4[0] === 203 && v4[1] === 0);
-  }
-  return a === '::1' || a === '::' || /^fe[89ab]/.test(a) || a.startsWith('fc') || a.startsWith('fd') || a.startsWith('ff') || a.startsWith('2001:db8');
+/** One address rule for every outbound connection: the BlockList-style parser of the webhook guard judges v4-mapped (::ffff:7f00:1 too), NAT64 and 6to4 forms by their embedded IPv4. */
+export function isPrivateAddress(address: string): boolean {
+  return isBlockedAddress(address);
 }
 
 export interface ResolvedMailHost { address: string; family: number }
