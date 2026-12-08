@@ -184,20 +184,23 @@ export class GithubService {
     if (!event || !delivery) throw new ProblemException(400, 'validation_failed', { detail: 'A GitHub event needs its event and delivery ids.' });
     const fullName = (body.repository as Record<string, unknown> | undefined)?.full_name;
     if (typeof fullName !== 'string') return { ok: true, note: 'ignored: no repository' };
-    const repoRows = await this.db.tx.$queryRaw<{ r: Json | null }[]>(Prisma.sql`SELECT github_repo_for_full_name(${fullName}::text) AS r`);
-    const repo = repoRows[0]?.r as { id: string; full_name: string; active: boolean } | null;
-    if (!repo || !repo.active) return { ok: true, note: 'ignored' };
-    // The encrypted secret is read in its own signed context ('github_webhook_lookup', migration 9399) for this one read; the writers' context
+    // The repository row and its encrypted secret are read in one signed context ('github_webhook_lookup', migration 9399); the writers' context
     // ('github_webhook') is opened only after the signature below is valid.
     const lookupCtx = jobContext('github_webhook_lookup');
-    const enc = await this.db.client.$transaction(
+    const found = await this.db.client.$transaction(
       async (tx) => {
         await applyContext(tx, lookupCtx);
-        const rows = await tx.$queryRaw<{ s: string | null }[]>(Prisma.sql`SELECT github_repo_secret(${repo.id}::uuid) AS s`);
-        return rows[0]?.s ?? null;
+        const repoRows = await tx.$queryRaw<{ r: Json | null }[]>(Prisma.sql`SELECT github_repo_for_full_name(${fullName}::text) AS r`);
+        const r = repoRows[0]?.r as { id: string; full_name: string; active: boolean } | null;
+        if (!r || !r.active) return null;
+        const rows = await tx.$queryRaw<{ s: string | null }[]>(Prisma.sql`SELECT github_repo_secret(${r.id}::uuid) AS s`);
+        return { repo: r, enc: rows[0]?.s ?? null };
       },
       { maxWait: 10_000, timeout: 30_000 },
     );
+    if (!found) return { ok: true, note: 'ignored' };
+    const repo = found.repo;
+    const enc = found.enc;
     if (!enc) return { ok: true, note: 'ignored' };
     let secret: Buffer;
     try {

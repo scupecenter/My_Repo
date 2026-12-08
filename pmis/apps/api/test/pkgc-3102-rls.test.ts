@@ -50,7 +50,9 @@ describe('pr3102 tables are closed to the application role', () => {
 
   // Migration 9399: the encrypted secret is not returned by the name lookup and is read only in the signed lookup context.
   it('github_repo_for_full_name does not return the secret', async () => {
+    await db.query(`SELECT set_config('app.job_name', 'github_webhook_lookup', false)`);
     const r = await db.query(`SELECT github_repo_for_full_name(full_name) AS r FROM github_repos LIMIT 1`);
+    await db.query(`SELECT set_config('app.job_name', '', false)`);
     if (r.rows.length > 0 && r.rows[0].r) expect(Object.keys(r.rows[0].r as object).sort()).toEqual(['active', 'full_name', 'id']);
   });
 

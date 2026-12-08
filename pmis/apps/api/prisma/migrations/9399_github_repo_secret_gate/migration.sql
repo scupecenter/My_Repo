@@ -4,7 +4,7 @@
 -- encrypted secret of the repository) for any known repository name, before the delivery signature was verified.
 --
 -- WHAT THIS CHANGES. A real webhook delivery works as before.
---   1. github_repo_for_full_name returns only id, full_name and active.
+--   1. github_repo_for_full_name returns only id, full_name and active, and only inside the same signed 'github_webhook_lookup' context (no repository-name oracle for an ordinary session).
 --   2. github_repo_secret(p_repo_id uuid) returns the encrypted secret. It refuses (42501) unless the transaction's signed context
 --      (app_begin, 0069) names the job 'github_webhook_lookup'. The API opens that context for this one read, then verifies the HMAC;
 --      the writers of 9398 need a different context, 'github_webhook', which the API opens only after the signature is valid.
@@ -13,9 +13,14 @@
 -- Mirror: db/sql/9399_github_repo_secret_gate.sql (kept identical to prisma/migrations/9399_github_repo_secret_gate/migration.sql).
 
 CREATE OR REPLACE FUNCTION github_repo_for_full_name(p_full_name text)
-RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT jsonb_build_object('id', r.id, 'full_name', r.full_name, 'active', r.active)
-  FROM github_repos r WHERE r.full_name = lower(trim(p_full_name))
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'github_webhook_lookup' THEN
+    RAISE EXCEPTION 'github repository lookup: a verified webhook lookup context is required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN (SELECT jsonb_build_object('id', r.id, 'full_name', r.full_name, 'active', r.active)
+          FROM github_repos r WHERE r.full_name = lower(trim(p_full_name)));
+END;
 $$;
 
 CREATE OR REPLACE FUNCTION github_repo_secret(p_repo_id uuid)
