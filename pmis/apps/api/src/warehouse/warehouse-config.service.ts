@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../generated/prisma/client";
 import { z } from "zod";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
@@ -58,7 +58,7 @@ const seqPatch = z
     path: [],
   });
 const vendorPut = z
-  .object({ wl_vendor: z.enum(["Cambium", "Intracom"]).nullable(), reason })
+  .object({ wl_vendor: z.string().trim().min(1).max(60).nullable(), reason })
   .strict();
 const limitPut = z
   .object({

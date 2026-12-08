@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { useApprovals, useBulk, useDecide, useMe } from '@/api/hooks';
+import { useBulkConfirm } from '@/components/BulkConfirm';
 import { useDelegations } from '@/api/admin';
 import { permittedNavItems } from '@/lib/visibleNav';
 import type { ApprovalItem } from '@/api/types';
@@ -12,6 +13,7 @@ import { LayoutPanel } from '@/components/LayoutPanel';
 import { PersonTag } from '@/components/PersonTag';
 import { RejectDialog } from '@/components/RejectDialog';
 import { QuickFilter, useTablePrefs } from '@/components/TableKit';
+import { ErrorState, LoadingSkeleton } from '@/components/States';
 import { displayAttrs, PastedChip, RowNo, SearchBox, TableCount, TableToolbar } from '@/components/TableStandard';
 import { ExportMenu } from '@/components/RecordTools';
 import { SavedViews } from '@/components/SavedViews';
@@ -76,7 +78,9 @@ export function Approvals() {
 
   const picked = items.filter((i) => checked.has(i.task.id));
   const kindOfPicked = picked.length && picked.every((i) => i.level_kind === picked[0].level_kind) ? picked[0].level_kind : null;
-  const runBulk = (action: 'pass' | 'approve') =>
+  const confirmBulk = useBulkConfirm();
+  const runBulk = (action: 'pass' | 'approve') => confirmBulk.guard(picked.length, () => doBulk(action), t(action === 'pass' ? 'approvals.pass' : 'approvals.approve'));
+  const doBulk = (action: 'pass' | 'approve') =>
     bulk.mutate({ action, items: picked }, {
       onSuccess: (r) => {
         setChecked(new Set());
@@ -128,6 +132,7 @@ export function Approvals() {
             </label>
           </div>
           </div>
+          {confirmBulk.dialog}
           {picked.length > 0 && (
             <div className="flex items-center gap-2 border-b border-line bg-accentSoft p-3" data-testid="bulk-bar">
               <span className="flex-1 text-sm font-semibold">{t('approvals.selected', { count: picked.length })}</span>
@@ -145,9 +150,11 @@ export function Approvals() {
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="approval-select-all" checked={allChecked} onChange={() => setChecked(allChecked ? new Set() : new Set(items.map((i) => i.task.id)))} />{t('approvals.select_all')}</label>
           </div>
           <ul data-testid="approvals-list" {...displayAttrs(tbl.display)}>
+            {list.isError ? <li><ErrorState onRetry={() => void list.refetch()} testid="approvals-error" /></li>
+              : list.isLoading ? <li><LoadingSkeleton rows={4} testid="approvals-loading" /></li> : null}
             {items.map((i, k) => (
               <li key={i.task.id} data-testid={`approval-row-${i.task.id}`} data-site={i.task.site_code} aria-current={sel === i.task.id ? 'true' : undefined}
-                role="listitem" data-zebra={k % 2 ? '1' : '0'}
+                role="listitem" data-kbrow data-zebra={k % 2 ? '1' : '0'}
                 className={`flex items-center gap-3 border-b border-line ${tbl.display.density === 'compact' ? 'p-1.5' : tbl.display.density === 'normal' ? 'p-2' : 'p-3'} ${sel === i.task.id ? 'bg-openBg' : tbl.display.zebra && k % 2 ? 'bg-card2 hover:bg-hover' : 'hover:bg-hover'}`}>
                 <span data-col="rowno" className="w-6 shrink-0"><RowNo n={k + 1} /></span>
                 <input type="checkbox" aria-label={i.task.site_code} data-testid={`approval-check-${i.task.id}`} checked={checked.has(i.task.id)}
