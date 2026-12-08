@@ -888,6 +888,7 @@
     "tab_priority": "Priority"
   },
   "common": {
+    "add": "Add",
     "pref_save_failed": "Your choice could not be saved. It stays on this screen only.",
     "name_ar_missing": "Arabic name is empty: Arabic users will see the English name.",
     "pick_date": "Pick a date from the calendar",
@@ -2597,6 +2598,8 @@
     "confirm": "Save the channel settings? The change applies at once and is audited with your reason."
   },
   "messages": {
+    "edit": "Edit",
+    "deleted": "This message was deleted",
     "new": "New message",
     "unread": "Unread",
     "unread_only": "Unread only",
