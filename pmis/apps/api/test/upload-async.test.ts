@@ -53,6 +53,7 @@ const setAsyncRows = (n: number) => db.query(`UPDATE settings SET value = to_jso
 
 interface Col { header: string; kind: string; type: string; derived?: boolean; options?: string[] }
 
+/** The filled TPL-MASTER of the admin: every typed task column of the Master sheet on every seeded site, an As-Built row per site, a sheet the workspace does not know. */
 /** The filled TPL-MASTER of the admin: every typed task column of the Master sheet on every seeded site, an As-Built row per site, a sheet Sham PMIS does not know. */
 async function masterFile(api: Api, sites: string[]): Promise<Buffer> {
   const tv = await q<{ columns: { kind: string; sheet: string; columns: Col[] }[] }>(db,
