@@ -43,7 +43,8 @@ export function useQuarantineExit() {
   });
 }
 /** A reversal of a posted DN or RN: a new document of the counterpart type with the same lines, through the existing POST /warehouse/movements; it waits for the normal approval. */
-export type ReversalBody = { record_type: 'te_dn' | 'cw_dn' | 'te_rn' | 'cw_rn'; site_id: string; reason: string; remark: string; lines: { item_id: string; qty: number }[] };
+export type ReversalBody = { record_type: 'te_dn' | 'cw_dn' | 'te_rn' | 'cw_rn'; site_id: string; store_id?: string; reason: string; remark: string; lines: { item_id: string; qty: number }[] };
+// store_id: the reversal goes to the store of the posted document, so the stock per store stays right (1594).
 export function useReverseMovement() {
   const qc = useQueryClient();
   return useMutation<StockMovement, ApiError, ReversalBody>({
@@ -126,7 +127,7 @@ export function useSetValuation() {
 /** A new Warehouse document by hand (POST /warehouse/movements): the server checks the type, the site, the quantities and who may create; it waits for the normal approval. */
 export type MovementType = 'te_dn' | 'cw_dn' | 'te_rn' | 'cw_rn' | 'pl' | 'open' | 'adj';
 export type NewMovementBody = {
-  record_type: MovementType; site_id?: string; doc_no?: string; doc_date?: string; condition?: 'Good' | 'Faulty' | 'Damaged';
+  record_type: MovementType; site_id?: string; store_id?: string; doc_no?: string; doc_date?: string; condition?: 'Good' | 'Faulty' | 'Damaged';
   reason?: string; remark?: string; procurement_order_id?: string;
   lines: { item_id: string; qty: number; qty_approved?: number; condition?: 'Good' | 'Faulty' | 'Damaged'; serials?: string[] }[];
 };
@@ -134,7 +135,7 @@ export function useCreateMovement() {
   const qc = useQueryClient();
   return useMutation<StockMovement, ApiError, NewMovementBody>({
     mutationFn: (body) => api.post<StockMovement>('/warehouse/movements', { body }),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['wh-stock'] }); void qc.invalidateQueries({ queryKey: ['wh-movements'] }); },
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['wh-stock'] }); void qc.invalidateQueries({ queryKey: ['wh-movements'] }); void qc.invalidateQueries({ queryKey: ['wh-store-stock'] }); },
   });
 }
 export const useSerial = (serial: string) =>
