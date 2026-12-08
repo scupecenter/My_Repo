@@ -7,12 +7,14 @@
 -- all-regions delegate of admin.settings writes, with a reason, If-Match and an audit line.
 
 CREATE OR REPLACE FUNCTION public.register_default_sort_json() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT jsonb_build_object('sort', coalesce(v ->> 'sort', 'newest'),
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN (SELECT jsonb_build_object('sort', coalesce(v ->> 'sort', 'newest'),
     'version', coalesce((v ->> 'version')::int, 1), 'updated_at', s.updated_at, 'updated_by', s.updated_by)
   FROM (SELECT coalesce((SELECT value FROM public.settings WHERE key = 'registers.default_sort'), '{}'::jsonb) AS v) x
-  LEFT JOIN public.settings s ON s.key = 'registers.default_sort'
-$$;
+  LEFT JOIN public.settings s ON s.key = 'registers.default_sort');
+END $$;
 
 CREATE OR REPLACE FUNCTION public.admin_save_register_default_sort(p_sort text, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
