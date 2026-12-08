@@ -82,4 +82,13 @@ SELECT msg_forward((SELECT id FROM messages WHERE thread_id = '{{T_ALICE_BOB}}' 
 -- @expect error 23514 too many unsent files
 SELECT msg_attachment_register(jsonb_build_object('original_name', 'a.pdf', 'ext', 'pdf', 'mime_type', 'application/pdf', 'size_bytes', 15000000, 'sha256', repeat('a', 64), 'storage_key', 'docs/mo09/a1')),
        msg_attachment_register(jsonb_build_object('original_name', 'b.pdf', 'ext', 'pdf', 'mime_type', 'application/pdf', 'size_bytes', 15000000, 'sha256', repeat('b', 64), 'storage_key', 'docs/mo09/b1'));
+
+-- @case MO-10
+-- @title The attachments table has the shared shape of the messages family: uploaded_by and a nullable thread_id, no uploader_id
+-- @category messages
+-- @actor CAROL
+-- @region 1
+-- @expect output 2
+SELECT (SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'message_attachments' AND column_name IN ('uploaded_by', 'thread_id'))
+     - (SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'message_attachments' AND column_name = 'uploader_id');
 -- @end
