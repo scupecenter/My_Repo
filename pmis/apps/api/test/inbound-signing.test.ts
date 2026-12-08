@@ -40,7 +40,7 @@ describe('inbound signature', () => {
 
 describe('file push, checks before the body is read', () => {
   const now = Date.now();
-  const ok = { 'content-length': '1000', 'x-gsdn-key': 'k1', 'x-gsdn-timestamp': String(Math.floor(now / 1000)), 'x-gsdn-nonce': 'nonce-0001', 'x-gsdn-request': 'push-0001', 'x-gsdn-signature': 'sha256=' + 'a'.repeat(64), 'x-gsdn-sha256': 'b'.repeat(64) };
+  const ok = { 'content-length': '1000', 'x-gsdn-key': 'k1', 'x-gsdn-timestamp': String(Math.floor(now / 1000)), 'x-gsdn-nonce': 'nonce-0001', 'x-inbound-request': 'push-0001', 'x-gsdn-signature': 'sha256=' + 'a'.repeat(64), 'x-inbound-sha256': 'b'.repeat(64) };
   it('lets a well-formed request through and answers the rest at once', () => {
     expect(inboundFilePrecheck(ok, now)).toBeNull();
     expect(inboundFilePrecheck({ ...ok, 'content-length': String(INBOUND_FILE_MAX_BYTES + 1) }, now)).toBe(413);
@@ -48,8 +48,8 @@ describe('file push, checks before the body is read', () => {
     expect(inboundFilePrecheck({ ...ok, 'x-gsdn-key': undefined }, now)).toBe(401);
     expect(inboundFilePrecheck({ ...ok, 'x-gsdn-timestamp': '1000000000' }, now)).toBe(401);
     expect(inboundFilePrecheck({ ...ok, 'x-gsdn-signature': 'nope' }, now)).toBe(401);
-    expect(inboundFilePrecheck({ ...ok, 'x-gsdn-sha256': 'zz' }, now)).toBe(401);
-    expect(inboundFilePrecheck({ ...ok, 'x-gsdn-request': 'short' }, now)).toBe(401);
+    expect(inboundFilePrecheck({ ...ok, 'x-inbound-sha256': 'zz' }, now)).toBe(401);
+    expect(inboundFilePrecheck({ ...ok, 'x-inbound-request': 'short' }, now)).toBe(401);
   });
   it('counts per address per minute', () => {
     let t = 0;

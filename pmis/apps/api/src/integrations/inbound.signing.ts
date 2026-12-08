@@ -43,8 +43,8 @@ export function inboundFilePrecheck(headers: Record<string, string | string[] | 
   const len = h("content-length");
   if (!len || !/^[0-9]{1,10}$/.test(len)) return 401;
   if (Number(len) > INBOUND_FILE_MAX_BYTES) return 413;
-  if (!h("x-gsdn-key") || !timestampFresh(h("x-gsdn-timestamp"), nowMs) || !nonceOk(h("x-gsdn-nonce")) || !nonceOk(h("x-gsdn-request"))) return 401;
-  if (!/^sha256=[0-9a-f]{64}$/i.test(h("x-gsdn-signature") ?? "") || !/^[0-9a-f]{64}$/i.test(h("x-gsdn-sha256") ?? "")) return 401;
+  if (!h("x-gsdn-key") || !timestampFresh(h("x-gsdn-timestamp"), nowMs) || !nonceOk(h("x-gsdn-nonce")) || !nonceOk(h("x-inbound-request"))) return 401;
+  if (!/^sha256=[0-9a-f]{64}$/i.test(h("x-gsdn-signature") ?? "") || !/^[0-9a-f]{64}$/i.test(h("x-inbound-sha256") ?? "")) return 401;
   return null;
 }
 
