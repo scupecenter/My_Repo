@@ -8,16 +8,12 @@ import { useMe } from '@/api/hooks';
 import { useMapSettings } from '@/api/mapSettings';
 import { api } from '@/api/client';
 import type { Snag } from '@/api/qc';
-import type { TaskSummary } from '@/api/types';
-import { FieldComment } from '@/components/FieldComment';
-import { PageHeader } from '@/components/PageHeader';
-import { useToast } from '@/components/Toast';
-import { enqueue, indexedDbStore, labelOf, memoryStore, snapshotFresh, type FieldAction, type FieldStore } from '@/lib/fieldOutbox';
-import { commentAction } from '@/lib/fieldComments';
 import { useUiFeatures } from '@/api/uiFeatures';
 import type { RegisterDefinition, RegisterRecord, TaskSummary } from '@/api/types';
 import { FieldFormsPanel, type FormDraft } from '@/components/FieldFormsPanel';
 import { FieldRegistersPanel, type EntryDraft } from '@/components/FieldRegistersPanel';
+import { PageHeader } from '@/components/PageHeader';
+import { useToast } from '@/components/Toast';
 import { enqueue, indexedDbStore, labelOf, memoryStore, newActionId, snapshotFresh, type FieldAction, type FieldStore } from '@/lib/fieldOutbox';
 import { apiSender, requeue, syncOutbox } from '@/lib/fieldSync';
 import { useWeatherForecast } from '@/api/weather';
@@ -25,6 +21,8 @@ import { WeatherCredit } from '@/components/WeatherBadge';
 import { accessOf, daysOf } from '@/lib/weather';
 import { formatDistance, nearestFirst, type LatLon } from '@/lib/geoDistance';
 
+import { FieldComment } from '@/components/FieldComment';
+import { commentAction } from '@/lib/fieldComments';
 /**
  * Field mode (contract 0.15.340, migration 0411): a narrow screen for site teams with a weak connection. It shows the person's tasks and the snags of a site,
  * takes a photo of the fix and submits the fix; each action is queued on the device and sent when there is a connection (see lib/fieldSync.ts for the rules).
@@ -165,6 +163,12 @@ export function Field() {
   async function addComment(x: TaskSummary, body: string): Promise<boolean> {
     if (!store) return false;
     const r = await enqueue(store, commentAction(x.id, body, `${x.site_code} ${x.name_en}`.trim()), cfg);
+    if (!r.ok) { toast(t(r.reason === 'queue_full' ? 'field.queue_full' : 'field.too_large', { max: cfg.max_photo_mb })); return false; }
+    await reload();
+    toast(t('field.queued'));
+    if (online) void sync();
+    return true;
+  }
   /** A filled form (0.15.1496): queued like a photo, with the site, the answers and the signature; each form is its own group so one refusal never blocks another. */
   async function addForm(d: FormDraft): Promise<boolean> {
     if (!store || !siteId) return false;
