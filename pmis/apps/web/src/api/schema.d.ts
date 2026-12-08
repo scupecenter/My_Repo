@@ -986,6 +986,179 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/messages/features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The open-messaging switch and its options, for the composer
+         * @description 0.15.2100. Any signed-in user reads it; `can_edit` says whether the caller may change it in Settings > Connect.
+         */
+        get: operations["getMessagingFeatures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Comms search over the messages of my threads
+         * @description 0.15.2100. Row-level security keeps the result inside the caller's threads; deleted messages never match. At least 2 characters; at most 50 hits, newest first.
+         */
+        get: operations["searchMessages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload one file for a later message
+         * @description 0.15.2100. Multipart field `file`. The file waits unclaimed until a send names it in `attachment_ids`; type and size come from the messaging settings. The encrypted store and its virus-scan quarantine apply.
+         */
+        post: operations["uploadMessageAttachment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/attachments/{attachment_id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attachment_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Download a message attachment (participants only, audited)
+         * @description 0.15.2100. 409 `file_pending_scan` while the virus rescan runs; an infected file answers 404.
+         */
+        get: operations["downloadMessageAttachment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/{message_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete my message inside the delete window (a tombstone stays)
+         * @description 0.15.2100. The author only, while `allow_delete` and inside `delete_window_minutes`; the text leaves the messages table, the last version stays in `message_versions`, attachments unlink from view and the delete is audited.
+         */
+        delete: operations["deleteMessage"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit my message inside the edit window
+         * @description 0.15.2100. The author only, while `allow_edit` and inside `edit_window_minutes`; the replaced text is kept in `message_versions` and the edit is audited. 403 when off, not the author or not a participant; 422 when the window has closed or the message was deleted.
+         */
+        patch: operations["editMessage"];
+        trace?: never;
+    };
+    "/messages/{message_id}/forward": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Forward a message to another user
+         * @description 0.15.2100. A participant copies the message (text, attachments) into the direct thread with `to_user_id`, started when needed; the copy is marked `forwarded_from`. While `allow_forward` is on.
+         */
+        post: operations["forwardMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/{message_id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stamp one message read by me */
+        post: operations["markMessageRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/messaging-features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Settings > Connect - the messaging options
+         * @description 0.15.2100. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`.
+         */
+        get: operations["getMessagingFeaturesSettings"];
+        /**
+         * Settings > Connect - change the messaging options
+         * @description 0.15.2100. A System Admin or an all-regions delegate of `admin.settings`; step-up, a reason, If-Match; audited `messaging_features_update`. The body merges: only the sent keys change.
+         */
+        put: operations["setMessagingFeaturesSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/announcements": {
         parameters: {
             query?: never;
@@ -9833,6 +10006,76 @@ export interface paths {
          *     Logs > Job runs like any other. `code` is one of `daily`, `notification_policy`, `storage_purge`, `malware_rescan`, `integrity`. A job already running is not started twice.
          */
         post: operations["runScheduleNow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/meeting-carry-over": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The switch for carrying open meeting actions (0.15.6021)
+         * @description 0.15.6021. The setting `meetings.carry_over`: `enabled` (default false). `version` is 0 until the first save and moves on every save (the ETag). Reads need `admin.settings` view.
+         */
+        get: operations["getMeetingCarryOver"];
+        /**
+         * Switch the carry-over of open meeting actions on or off (reason, If-Match, audited)
+         * @description 0.15.6021. System Admin, or a delegation of `admin.settings` edit for all regions. One audit row `meeting_carry_over_update` with before and after values and the reason.
+         */
+        put: operations["setMeetingCarryOver"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/meetings/records/{record_id}/carry-state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * What carrying open actions would do for this meeting (0.15.6021)
+         * @description 0.15.6021. The previous meeting of the same title and region, how many of its open actions are still to carry and how many are carried, and where the actions of this meeting were carried to. `can_carry` is true only when the switch is on, the meeting is in entry, the caller may edit it and there is something to carry.
+         */
+        get: operations["getMeetingCarryState"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/meetings/records/{record_id}/carry-actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy the open actions of the previous meeting into this one (0.15.6021)
+         * @description 0.15.6021. Works only while the switch is on (409 `invalid_transition` otherwise) and the meeting is in entry. Saves through the register's own edit, so a normal edit's rights, region, lock and field rules apply (403, 409, 422 as for an edit). A row already carried is not copied again. 403 `action_forbidden` while the database EXECUTE of `meeting_carry_actions` is not given.
+         */
+        post: operations["carryMeetingActions"];
         delete?: never;
         options?: never;
         head?: never;
@@ -23112,6 +23355,8 @@ export interface components {
             manager: components["schemas"]["UserRef"] | null;
             reports: components["schemas"]["UserRef"][];
             can_message_anyone: boolean;
+            /** @description 0.15.2100: open messaging is on (D1) - pick any registered user with `GET /users/picker`. */
+            open: boolean;
         };
         MessageThreadSummary: {
             /** Format: uuid */
@@ -23125,14 +23370,111 @@ export interface components {
             last_author?: components["schemas"]["UserRef"];
             reply_count?: number;
             unread: boolean;
+            /** @description 0.15.2100: the newest message was deleted (tombstone); the preview is empty. */
+            last_deleted?: boolean;
+        };
+        MessageAttachment: {
+            /** Format: uuid */
+            id: string;
+            original_name: string;
+            ext: string;
+            mime_type: string;
+            size_bytes: number;
+        };
+        MessageLink: {
+            /** @enum {string} */
+            kind: "site" | "register" | "record";
+            /** @description A snapshot taken at send time (a site code, register key or record id), not a live join. */
+            label: string;
+            /** Format: uuid */
+            site_id?: string;
+            register_key?: string;
+            entity_id?: string;
+        };
+        MessageLinkInput: {
+            /** @enum {string} */
+            kind: "site" | "register" | "record";
+            /**
+             * Format: uuid
+             * @description kind site.
+             */
+            site_id?: string;
+            /** @description kind register or record. */
+            register_key?: string;
+            /** @description kind record. */
+            entity_id?: string;
+        };
+        MessageRead: {
+            user: components["schemas"]["UserRef"];
+            /** Format: date-time */
+            read_at: string;
         };
         MessageItem: {
             /** Format: uuid */
             id: string;
             author: components["schemas"]["UserRef"];
+            /** @description Empty when the message was deleted (0.15.2100). */
             body: string;
             /** Format: date-time */
             created_at: string;
+            /**
+             * Format: date-time
+             * @description 0.15.2100.
+             */
+            edited_at?: string | null;
+            /** @description 0.15.2100: a tombstone. */
+            deleted?: boolean;
+            /**
+             * Format: uuid
+             * @description 0.15.2100: the message this one forwards.
+             */
+            forwarded_from?: string | null;
+            /** @description 0.15.2100. */
+            attachments?: components["schemas"]["MessageAttachment"][];
+            /** @description 0.15.2100. */
+            links?: components["schemas"]["MessageLink"][];
+            /** @description 0.15.2100; only when the show_read_state option is on. */
+            read_by?: components["schemas"]["MessageRead"][];
+        };
+        /** @description 0.15.2100. Every key optional in a write (merged); all present in a read. */
+        MessagingFeatures: {
+            /** @description Master switch; off = the direct-manager messaging of 0.4.0. */
+            enabled?: boolean;
+            allow_edit?: boolean;
+            edit_window_minutes?: number;
+            allow_delete?: boolean;
+            delete_window_minutes?: number;
+            allow_forward?: boolean;
+            max_body_length?: number;
+            max_attachments_per_message?: number;
+            max_attachment_size_mb?: number;
+            allowed_attachment_types?: string[];
+            allow_record_links?: boolean;
+            max_record_links?: number;
+            show_read_state?: boolean;
+            /**
+             * @description What the recipient picker shows next to the name (D1).
+             * @enum {string}
+             */
+            recipient_id_display?: "employee_id" | "email";
+        };
+        MessagingFeaturesState: components["schemas"]["MessagingFeatures"] & {
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            version: number;
+            can_edit: boolean;
+        };
+        MessageSearchHit: {
+            /** Format: uuid */
+            message_id: string;
+            /** Format: uuid */
+            thread_id: string;
+            subject: string;
+            snippet: string;
+            /** Format: date-time */
+            created_at: string;
+            author: components["schemas"]["UserRef"];
         };
         MessageThread: {
             /** Format: uuid */
@@ -27012,6 +27354,12 @@ export interface components {
             is_current?: boolean;
             /** @description 0.15.11: approved directly by the historical Master import (a register sheet of the file, `historical_load.approve_directly`), an admin override with no L2 step. Shown as the "Admin override" badge; cleared if the record leaves the approved state. */
             historical_direct_approved?: boolean;
+            /** @description 0.15.6021. The previous occurrence of a recurring record (the record the schedule job opened this one after). Absent when empty or not visible to the caller. */
+            recurrence_of?: {
+                /** Format: uuid */
+                id: string;
+                state: string;
+            };
             /** @description Q43: the task this record is the source of (set at the first submission). Review and approval then follow the task's Matrix row, and the final approval fills the task's date and approves it. */
             task?: {
                 /** Format: uuid */
@@ -28749,6 +29097,40 @@ export interface components {
             defaults: components["schemas"]["SchedulesInput"];
             run_now: string[];
             enabled: boolean;
+        };
+        MeetingCarryOver: {
+            enabled: boolean;
+            version: number;
+            /** Format: date-time */
+            updated_at: string | null;
+            updated_by: components["schemas"]["UserRef"] | null;
+        };
+        MeetingCarryState: {
+            enabled: boolean;
+            can_carry: boolean;
+            previous: {
+                /** Format: uuid */
+                id: string;
+                title: string | null;
+                /** Format: date */
+                meeting_date: string | null;
+            } | null;
+            open_count: number;
+            carried_count: number;
+            carried_to: {
+                row: number;
+                /** Format: uuid */
+                record_id: string;
+                title: string | null;
+                /** Format: date */
+                meeting_date: string | null;
+            }[];
+        };
+        MeetingCarryResult: {
+            carried: number;
+            skipped: number;
+            /** Format: uuid */
+            previous_entity_id: string | null;
         };
         FileLimitsInput: {
             company_file_max_mb: number;
@@ -30599,11 +30981,8 @@ export interface components {
              * @enum {string}
              */
             per?: "te_site" | "rf_sector" | "mw_half_link";
-            /**
-             * @description rf_sector only: the WL vendor of the region must be this one (0 otherwise; unknown while the region has no vendor).
-             * @enum {string}
-             */
-            wl_vendor?: "Cambium" | "Intracom";
+            /** @description rf_sector only: the WL vendor of the region must be this one (0 otherwise; unknown while the region has no vendor). */
+            wl_vendor?: string;
             /** @description Items of one group are alternatives (for example the three router models); default the item code. */
             group?: string;
         } | null;
@@ -30830,8 +31209,7 @@ export interface components {
         RegionVendor: {
             region_id: components["schemas"]["RegionId"];
             region_name?: string;
-            /** @enum {string|null} */
-            wl_vendor: "Cambium" | "Intracom" | null;
+            wl_vendor: string | null;
             /** @description 0 = never set. */
             version: number;
         };
@@ -32197,7 +32575,7 @@ export interface components {
             revoked_count: number;
         };
         /** @enum {string} */
-        NotificationKind: "task_assigned" | "task_returned" | "task_approved" | "approval_due" | "reassigned" | "absence_alert" | "idle_task_alert" | "no_holder" | "holiday_tentative" | "delegation" | "mfa_exemption" | "template_updated" | "import_batch" | "system" | "mention" | "followed_change" | "task_rejected" | "no_eligible_holder" | "register_assigned" | "register_rejected" | "gate_closed_again" | "sla_negative_duration" | "email_change_requested" | "email_change_decided" | "security_alert" | "snag_raised" | "snag_review" | "snag_rejected" | "snag_closed" | "levels_converted" | "permit_transferred" | "phone_change_requested" | "phone_change_decided" | "security_notice" | "site_region_moved" | "assignment_request" | "data_reset_request" | "triage_decision" | "alert_rule";
+        NotificationKind: "task_assigned" | "task_returned" | "task_approved" | "approval_due" | "reassigned" | "absence_alert" | "idle_task_alert" | "no_holder" | "holiday_tentative" | "delegation" | "mfa_exemption" | "template_updated" | "import_batch" | "system" | "mention" | "followed_change" | "task_rejected" | "no_eligible_holder" | "register_assigned" | "register_rejected" | "gate_closed_again" | "sla_negative_duration" | "email_change_requested" | "email_change_decided" | "security_alert" | "snag_raised" | "snag_review" | "snag_rejected" | "snag_closed" | "levels_converted" | "permit_transferred" | "phone_change_requested" | "phone_change_decided" | "security_notice" | "site_region_moved" | "assignment_request" | "data_reset_request" | "triage_decision" | "alert_rule" | "message_received";
         Notification: {
             /** Format: uuid */
             id: string;
@@ -36538,6 +36916,10 @@ export interface operations {
                     to_user_id: string;
                     subject: string;
                     body: string;
+                    /** @description 0.15.2100: pending uploads of the sender, claimed by this message (open messaging only). */
+                    attachment_ids?: string[];
+                    /** @description 0.15.2100: record chips (open messaging only). */
+                    links?: components["schemas"]["MessageLinkInput"][];
                 };
             };
         };
@@ -36593,6 +36975,10 @@ export interface operations {
             content: {
                 "application/json": {
                     body: string;
+                    /** @description 0.15.2100: pending uploads of the sender, claimed by this message (open messaging only). */
+                    attachment_ids?: string[];
+                    /** @description 0.15.2100: record chips (open messaging only). */
+                    links?: components["schemas"]["MessageLinkInput"][];
                 };
             };
         };
@@ -36631,6 +37017,268 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    getMessagingFeatures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The options in force (with version, updated_at, updated_by, can_edit). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessagingFeaturesState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    searchMessages: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Hits. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["MessageSearchHit"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    uploadMessageAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Registered. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageAttachment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    downloadMessageAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attachment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    deleteMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted (tombstone). */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    editMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    body: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Edited. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    forwardMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    to_user_id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The thread holding the forwarded copy. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageThread"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    markMessageRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Marked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getMessagingFeaturesSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The options in force. ETag carries the version for If-Match. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessagingFeaturesState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setMessagingFeaturesSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    value: components["schemas"]["MessagingFeatures"];
+                };
+            };
+        };
+        responses: {
+            /** @description The options in force after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessagingFeaturesState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     listAnnouncements: {
@@ -52457,6 +53105,118 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getMeetingCarryOver: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingCarryOver"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setMeetingCarryOver: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & {
+                    enabled: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingCarryOver"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getMeetingCarryState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingCarryState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    carryMeetingActions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Carried. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingCarryResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getFileLimits: {
         parameters: {
             query?: never;
@@ -60634,8 +61394,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["WithReason"] & {
-                    /** @enum {string|null} */
-                    wl_vendor: "Cambium" | "Intracom" | null;
+                    wl_vendor: string | null;
                 };
             };
         };
