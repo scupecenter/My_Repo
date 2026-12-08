@@ -36,6 +36,8 @@ describe('4207 record relations', () => {
     expect(sql).toMatch(/ALTER TABLE record_relations OWNER TO pmis_definer/);
     expect(grants).toMatch(/REVOKE ALL ON record_relations FROM pmis_app/);
     expect(sql).toMatch(/data_reset_plan/);
+    expect(sql).toMatch(/data_reset_core/);
+    expect(sql).toMatch(/'''record_relations'', ' || marker/);
   });
   it('4208 wraps the reviewer warnings once, never blocks, and only warns on a blocker still open', () => {
     expect(sql8).toMatch(/reg_warnings_pre_4208/);

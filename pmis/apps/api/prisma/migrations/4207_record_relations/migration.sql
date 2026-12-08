@@ -127,6 +127,23 @@ BEGIN
   END IF;
 END $$;
 
+-- The delete order of data_reset_core lists every table once (it stops on a table without a place). record_relations points only at register_definitions
+-- (kept) and carries entity ids with no foreign key, so it goes with the baselines, before the register records. Patched in place, first match only, idempotent (1181 pattern).
+DO $$
+DECLARE r record; def text; marker text := '''baseline_entries'', ''baseline_versions'','; hit int := 0;
+BEGIN
+  FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
+    def := pg_get_functiondef(r.oid);
+    IF position(marker IN def) > 0 THEN
+      hit := hit + 1;
+      IF position('''record_relations'',' IN def) = 0 THEN
+        EXECUTE regexp_replace(def, marker, '''record_relations'', ' || marker);
+      END IF;
+    END IF;
+  END LOOP;
+  IF hit = 0 THEN RAISE EXCEPTION 'data_reset_core: the baseline_entries entry was not found'; END IF;
+END $$;
+
 CREATE OR REPLACE FUNCTION record_relations_of(p_register text, p_entity uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE src public.register_records; regs int[]; out jsonb := '[]'::jsonb; x record; o public.register_records; oregs int[];
