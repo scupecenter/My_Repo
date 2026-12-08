@@ -4,7 +4,7 @@
 --   * Setting registers.relation_scheduling = {version, enabled (false), pairs: [{key, enabled, blocker_register, blocker_field, blocked_register, blocked_field}]}; written only
 --     through admin_save_relation_scheduling (admin.settings edit, reason, If-Match, validated, audited). Seeded OFF and with no pair, so nothing runs until it is set up.
 --   * relation_shift_proposals: the door table (owner pmis_definer, no pmis_app right, reset plan LOG row, reset_owner grants). One row per pair, relation and proposed date.
---   * relation_shifts_run(): the daily job (jobs.service, job name relation_shifts) proposes for pairs that are enabled; a notice goes to the entry holders of the blocked register.
+--   * relation_shifts_run(): the daily job (jobs.service, job name relation_shifts; refuses any caller whose signed context is not a job) proposes for pairs that are enabled; a notice goes to the entry holders of the blocked register.
 --   * relation_shift_proposals_json(status) and relation_shift_proposal_close(id, status, new_record): the person applies by making a new version in entry, as for 628.
 --   * record_relation_chain(register, entity): read only. The blockers of a record, followed up to 10 steps, each with its state and whether it is still open (the critical
 --     path of what must finish first). Records the caller cannot view are left out.
@@ -115,6 +115,7 @@ CREATE OR REPLACE FUNCTION relation_shifts_run() RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE cfg jsonb; pr jsonb; x record; n integer; total integer := 0; h record; blocking text[];
 BEGIN
+  IF public.app_ctx() ->> 'via' IS DISTINCT FROM 'job' THEN RAISE EXCEPTION 'relation_shifts_run runs only as a job' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT value INTO cfg FROM public.settings WHERE key = 'registers.relation_scheduling';
   IF cfg IS NULL OR coalesce((cfg ->> 'enabled')::boolean, false) IS NOT TRUE OR jsonb_typeof(cfg -> 'pairs') <> 'array' THEN RETURN 0; END IF;
   SELECT coalesce(array_agg(t ->> 'key'), ARRAY[]::text[]) INTO blocking FROM jsonb_array_elements(coalesce((SELECT value -> 'types' FROM public.settings WHERE key = 'registers.relation_types'), '[]'::jsonb)) t
