@@ -3,6 +3,7 @@
 Status (checked against main 2026-12-04): built, code found: `db/sql/1081_site_chain_links.sql`.
 
 Migration 1081 (mirror `db/sql/1081_site_chain_links.sql`). Additive: optional fields and `register_links` rows only. No table, no grant, no permission change.
+Migration 1771 (mirror `db/sql/1771_site_chain_links.sql`). Additive: optional fields and `register_links` rows only. No table, no grant, no permission change.
 
 Links: acquisition.permit_id -> permits_hse; acquisition.rf_design_id -> rf_design; rf_design.acquisition_id -> acquisition; readiness_handover.as_built_id -> as_built; readiness_handover.snag_record_id -> quality.
 
