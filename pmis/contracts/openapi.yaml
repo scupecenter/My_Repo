@@ -6165,7 +6165,7 @@ paths:
           schema: { type: string, format: uuid }
       responses:
         '200':
-          description: The zip, `GSDN_Documents_<date>.zip`. Only the person who started it (or a System Admin) can download it.
+          description: The zip, `PMIS_Documents_<date>.zip`. Only the person who started it (or a System Admin) can download it.
           headers:
             Content-Disposition: { schema: { type: string } }
             Cache-Control: { schema: { type: string, const: no-store } }
@@ -8357,7 +8357,7 @@ paths:
           schema: { type: string, format: uuid }
       responses:
         '200':
-          description: The workbook, `GSDN_Site_Master_<date>.xlsx` for a full export, otherwise `GSDN_<part>_<date>.xlsx`. Streamed by the API, as `/files/{file_id}/download`.
+          description: The workbook, `PMIS_Site_Master_<date>.xlsx` for a full export, otherwise `PMIS_<part>_<date>.xlsx`. Streamed by the API, as `/files/{file_id}/download`.
           headers:
             Content-Disposition: { schema: { type: string }, description: 'attachment; filename="..."' }
             Cache-Control: { schema: { type: string, const: no-store } }
@@ -25297,7 +25297,7 @@ paths:
       - {name: format, in: query, schema: {type: string, enum: [xlsx, csv], default: xlsx}, description: '0.11.0 (Q127). Another value is 422.'}
       responses:
         '200':
-          description: The file `GSDN_Dashboard_<ref_date>.xlsx` (or `.csv`).
+          description: The file `PMIS_Dashboard_<ref_date>.xlsx` (or `.csv`).
           headers:
             Content-Disposition: {schema: {type: string}}
           content:
