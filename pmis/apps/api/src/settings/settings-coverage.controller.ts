@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types';
+import { AccessService } from '../access/access.service';
 import { Auth } from '../auth/decorators';
 import { RateLimiter } from '../auth/rate-limiter';
 import { problems } from '../common/problem';
@@ -63,11 +64,14 @@ export class SettingsCoverageController {
   constructor(
     private readonly db: DbService,
     private readonly limiter: RateLimiter,
+    private readonly access: AccessService,
   ) {}
 
   @Get()
   async coverage(@Auth() auth: AuthContext): Promise<{ switches: unknown; settings: unknown; backend: unknown }> {
     if (auth.apiToken || auth.state.guest) throw problems.forbidden();
+    // System Admin or a delegate of admin.settings view (the same test the SQL doors repeat): a signed-in non-admin is refused before any aggregation runs.
+    await this.access.requireAdmin('admin.settings', 'view');
     const wait = await this.limiter.hit(`settings-coverage:user:${auth.user.id}`, COVERAGE_PER_USER_PER_MINUTE);
     if (wait) throw problems.rateLimited(wait);
     const rows = await this.db.tx.$queryRaw<{ switches: unknown; settings: unknown; backend: unknown }[]>`
@@ -82,6 +86,7 @@ export class SettingsCoverageController {
   @HttpCode(200)
   async registerBackendDoor(@Auth() auth: AuthContext, @Body() body: unknown): Promise<{ backend: unknown }> {
     if (auth.apiToken || auth.state.guest) throw problems.forbidden();
+    await this.access.requireAdmin('admin.settings', 'edit');
     const v = parseBackendDoor(body);
     const wait = await this.limiter.hit(`settings-coverage:backend-doors:user:${auth.user.id}`, BACKEND_DOORS_PER_USER_PER_MINUTE);
     if (wait) throw problems.rateLimited(wait);
