@@ -51,6 +51,7 @@ END $$;
 CREATE OR REPLACE FUNCTION masked_fields_for(p_scope text) RETURNS text[]
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: a signed-in person or a signed job
   IF coalesce(p_scope, '') NOT IN ('ai', 'feed') THEN RAISE EXCEPTION 'masked fields: not a scope' USING ERRCODE = 'check_violation'; END IF;
   RETURN coalesce((SELECT array_agg(f ->> 'field' ORDER BY f ->> 'field')
                      FROM jsonb_array_elements(public.masked_fields_cfg() -> 'fields') f
