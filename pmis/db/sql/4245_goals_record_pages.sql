@@ -420,6 +420,10 @@ ALTER TABLE public.record_pages OWNER TO pmis_definer;
 REVOKE ALL ON public.goals, public.goal_key_results, public.goal_links, public.record_pages FROM PUBLIC;
 GRANT SELECT ON public.goals, public.goal_key_results, public.goal_links, public.record_pages TO pmis_definer;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.goals, public.goal_key_results, public.goal_links, public.record_pages TO pmis_definer;
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN REVOKE ALL ON public.goals, public.goal_key_results, public.goal_links, public.record_pages FROM pmis_app; END IF;
+END $$;
 GRANT SELECT ON public.register_records, public.register_fields, public.register_definitions TO pmis_definer;
 DO $$
 BEGIN
