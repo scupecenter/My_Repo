@@ -2152,6 +2152,7 @@
     "security": "Security log (days)",
     "audit": "Audit log (days)",
     "audit_note": "Expired rows are archived before the purge.",
+    "audit_never": "Empty = never purged (the default).",
     "minimum": "Minimum {{min}} days",
     "warning": "Reducing a value needs step-up and raises a mandatory alert to the System Admins.",
     "saved_reduced": "Saved. The mandatory alert was raised."

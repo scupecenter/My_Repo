@@ -1,4 +1,4 @@
-# Plan note for PR #1809: feat(logs): audit log retention with archive-before-purge, default 365 days, configurable (migration 1844)
+# Plan note for PR #1809: feat(logs): audit log retention with archive-before-purge, never purged by default, settable 365-3650 days (migration 1844)
 
 Extracted from the diff against `main`. It adds no scope. Spec note: `specs/pr-1809-feat-logs-audit-log-retention-with-archi.md`.
 

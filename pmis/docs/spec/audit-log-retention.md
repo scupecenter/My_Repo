@@ -1,12 +1,12 @@
 # Audit log retention
 
-Companion to `docs/spec/bi-feed.md` only in sharing the setting pattern; the engine is the logs core (migration 044). Migration 1844 retires the "never purged, ten years" stance.
+Companion to `docs/spec/bi-feed.md` only in sharing the setting pattern; the engine is the logs core (migration 044). Migration 1844 keeps the "never purged" stance as the default and makes the retention settable.
 
 ## What it is
-The Audit Log keeps `logs.retention.audit_log_days`, default and floor 365, settable in Settings > Security > Retention beside the System Log and the security log values, with the same rules: a reason, an ETag version, audited before and after, and reducing any value needs a fresh step-up and raises the mandatory `retention_reduced` alert.
+The Audit Log keeps `logs.retention.audit_log_days`: null (the default) = never purged, a set value from 365 to 3650 days (floor 365), settable in Settings > Security > Retention beside the System Log and the security log values, with the same rules: a reason, an ETag version, audited before and after. Setting a purge where none existed (never -> a value) counts as a reduction, so it needs a fresh step-up and raises the mandatory `retention_reduced` alert; going back to never does not.
 
 ## The purge
-The nightly job (`log_purge`) calls `log_purge_audit_log()` beside the other purges. It follows the security-log precedent exactly:
+The nightly job (`log_purge`) calls `log_purge_audit_log()` beside the other purges; with no set retention the call is a no-op (never purged). Once a retention is set it follows the security-log precedent exactly:
 
 1. The advisory lock of the audit chain; the expired prefix is the chain sequence up to the last row older than the retention.
 2. **Export before purge**: the prefix lands in `audit_log_archive` (the audit_log columns plus `archived_at`) in the same transaction.

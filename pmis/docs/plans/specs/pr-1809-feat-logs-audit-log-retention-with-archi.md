@@ -1,4 +1,4 @@
-# feat(logs): audit log retention with archive-before-purge, default 365 days, configurable (migration 1844)
+# feat(logs): audit log retention with archive-before-purge, never purged by default, settable 365-3650 days (migration 1844)
 
 Spec note for PR #1809, extracted from the diff against its base branch (`main`). It states what the PR contains and adds no scope.
 
@@ -6,7 +6,7 @@ Spec note for PR #1809, extracted from the diff against its base branch (`main`)
 No separate spec document covers this slice; this note is its spec.
 
 ## Summary
-- Title: feat(logs): audit log retention with archive-before-purge, default 365 days, configurable (migration 1844)
+- Title: feat(logs): audit log retention with archive-before-purge, never purged by default, settable 365-3650 days (migration 1844)
 - Base branch: `main`
 - Size: 28 files changed, 1018 insertions(+), 70 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
@@ -38,7 +38,7 @@ No separate spec document covers this slice; this note is its spec.
 
 ## Tests added
 - migration 1844: audit_log retention (`apps/api/test/audit-log-retention.test.ts`)
-- retention defaults to 365 days and set/get validates the floor (`apps/api/test/audit-log-retention.test.ts`)
+- retention defaults to never (null), set/get validates the floor, and null is accepted back
 - the purge archives the expired prefix, deletes it and the chain verifies past it; the reader doors the archive (`apps/api/test/audit-log-retention.test.ts`)
 - exports the archived prefix as CSV; admin-only, requester-only download, audited (migration 1845) (`apps/api/test/audit-log-retention.test.ts`)
 - a System Admin exports the archived prefix; the auditor sees no archive button (migration 1845) (`apps/web/src/pages/logs/logs.test.tsx`)

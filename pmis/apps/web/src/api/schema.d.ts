@@ -7658,7 +7658,7 @@ export interface paths {
         };
         /**
          * Retention of the System Log, the security log and the Audit Log
-         * @description The Audit Log keeps `audit_log_days` (default and floor 365); the nightly purge archives the expired prefix into `audit_log_archive` before deleting it (migration 1844).
+         * @description The Audit Log is never purged by default: `audit_log_days` null = never, a set value from 365 to 3650 days (floor 365); the nightly purge archives the expired prefix into `audit_log_archive` before deleting it (migration 1844).
          */
         get: operations["getLogRetention"];
         /**
@@ -31680,11 +31680,8 @@ export interface components {
             system_log_days: number;
             /** @default 730 */
             security_log_days: number;
-            /**
-             * @description Migration 1844: the expired prefix is archived before the purge.
-             * @default 365
-             */
-            audit_log_days: number;
+            /** @description Migration 1844: null (the default) = never purged; a set value archives the expired prefix before the purge. */
+            audit_log_days: number | null;
             version: number;
             /** Format: date-time */
             updated_at?: string;
@@ -31694,7 +31691,8 @@ export interface components {
             reason: components["schemas"]["Reason"];
             system_log_days: number;
             security_log_days: number;
-            audit_log_days: number;
+            /** @description 365 to 3650 days, or null = never purged (1844). */
+            audit_log_days: number | null;
         };
         /** @enum {string} */
         SecurityEvent: "sign_in_started" | "sign_in_succeeded" | "callback_account_mismatch" | "sign_in_failed" | "sign_in_locked" | "sign_in_rate_limited" | "signed_out" | "session_expired" | "session_ended" | "session_revoked_by_admin" | "mfa_exemption_granted" | "mfa_exemption_revoked" | "step_up_passed" | "step_up_failed" | "break_glass_used" | "two_factor_passed" | "two_factor_failed" | "recovery_code_used" | "two_factor_enrolled" | "password_changed" | "password_reset" | "project_data_reset";

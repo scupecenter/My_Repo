@@ -135,7 +135,7 @@ const LOG_EXPORT: Record<LogExportKind, { entity: string; idem: string; actionPr
   audit_archive_export: { entity: 'audit_log_archive', idem: 'exportAuditArchive', actionPrefix: 'audit_archive', fileLabel: 'AuditArchive', filters: ARCHIVE_FILTERS, body: exportArchiveBody as never },
 };
 const reasonSchema = z.string().trim().min(3).max(1000);
-const retentionInput = z.object({ reason: reasonSchema, system_log_days: z.number().int().min(90).max(3650), security_log_days: z.number().int().min(365).max(3650), audit_log_days: z.number().int().min(365).max(3650) }).strict();
+const retentionInput = z.object({ reason: reasonSchema, system_log_days: z.number().int().min(90).max(3650), security_log_days: z.number().int().min(365).max(3650), audit_log_days: z.number().int().min(365).max(3650).nullable() }).strict(); // 1844: null = never purged (the default)
 const alertInput = z.object({
   reason: reasonSchema,
   failed_sign_ins: z.object({ count: z.number().int(), minutes: z.number().int() }).strict(),
@@ -613,9 +613,11 @@ export class LogsService {
   async setRetention(auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
     const version = parseIfMatch(ifMatch);
     const b = parse(retentionInput, raw);
-    const cur = await this.db.tx.$queryRaw<{ j: { system_log_days: number; security_log_days: number; audit_log_days: number } }[]>`SELECT log_retention_json() AS j`;
+    const cur = await this.db.tx.$queryRaw<{ j: { system_log_days: number; security_log_days: number; audit_log_days: number | null } }[]>`SELECT log_retention_json() AS j`;
     const c = cur[0]!.j;
-    if (b.system_log_days < c.system_log_days || b.security_log_days < c.security_log_days || b.audit_log_days < c.audit_log_days) await this.stepUp.require(auth);
+    // never -> a set audit retention is a reduction; a set value -> never is not (1844)
+    const auditReduced = b.audit_log_days !== null && (c.audit_log_days === null || b.audit_log_days < c.audit_log_days);
+    if (b.system_log_days < c.system_log_days || b.security_log_days < c.security_log_days || auditReduced) await this.stepUp.require(auth);
     const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
       SELECT log_set_retention(${b.system_log_days}::int, ${b.security_log_days}::int, ${b.audit_log_days}::int, ${b.reason}::text, ${version}::int) AS j`);
     return this.settingsDto(r[0]!.j);

@@ -1,10 +1,10 @@
--- 1844: audit_log retention. The audit log keeps 365 days by default (logs.retention.audit_log_days, floor 365, configurable in
--- Settings exactly like the other two logs). The nightly purge follows the security-log precedent: chain-aware prefix purge under
+-- 1844: audit_log retention. The audit log is NEVER purged by default (logs.retention.audit_log_days unset); an admin may set
+-- a retention of 365 to 3650 days in Settings exactly like the other two logs (null = never, the default; floor 365 once set). The nightly purge follows the security-log precedent: chain-aware prefix purge under
 -- the advisory lock, purged_through bumped, log_verify_chain resumes after it. Export before purge: the expired prefix lands in
 -- audit_log_archive first, in the same transaction. The archive is append-only, RLS on with no app policy, written only by the
 -- purge (definer), and read by a System Admin through audit_archive_read; no new permission key. The one reset-owner role holds SELECT, UPDATE
--- on the archive, as every KEEP table of the reset plan (0146); the app role keeps nothing. The 001 stance ("never purged,
--- 10 years") is superseded; a file export from the archive rides on top separately.
+-- on the archive, as every KEEP table of the reset plan (0146); the app role keeps nothing. The 001 stance ("never purged") is the
+-- default again: the purge runs only once an admin sets a retention of 365-3650 days; a file export from the archive rides on top separately.
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 1. The archive: the audit_log columns plus when the row was archived
@@ -83,12 +83,12 @@ END;
 $$;
 
 -- ---------------------------------------------------------------------------------------------------------------------
--- 3. Retention: audit_log_days replaces the fixed ten years (default and floor 365)
+-- 3. Retention: audit_log_days, null = never purged (the default), a set value from 365 to 3650 days
 -- ---------------------------------------------------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.log_retention_json() RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   SELECT jsonb_build_object('system_log_days', coalesce((v ->> 'system_log_days')::int, 365), 'security_log_days', coalesce((v ->> 'security_log_days')::int, 730),
-    'audit_log_days', coalesce((v ->> 'audit_log_days')::int, 365), 'version', coalesce((v ->> 'version')::int, 1), 'updated_at', s.updated_at, 'updated_by', s.updated_by)
+    'audit_log_days', (v ->> 'audit_log_days')::int, 'version', coalesce((v ->> 'version')::int, 1), 'updated_at', s.updated_at, 'updated_by', s.updated_by)
   FROM (SELECT coalesce((SELECT value FROM public.settings WHERE key = 'logs.retention'), '{}'::jsonb) AS v) x
   LEFT JOIN public.settings s ON s.key = 'logs.retention'
 $$;
@@ -102,12 +102,14 @@ BEGIN
   IF p_reason IS NULL OR length(trim(p_reason)) < 3 THEN errs := errs || jsonb_build_object('path', '/reason', 'code', 'required', 'message', 'A reason is required.'); END IF;
   IF p_system IS NULL OR p_system < 90 OR p_system > 3650 THEN errs := errs || jsonb_build_object('path', '/system_log_days', 'code', 'out_of_range', 'message', 'From 90 to 3650 days.'); END IF;
   IF p_security IS NULL OR p_security < 365 OR p_security > 3650 THEN errs := errs || jsonb_build_object('path', '/security_log_days', 'code', 'out_of_range', 'message', 'From 365 to 3650 days.'); END IF;
-  IF p_audit IS NULL OR p_audit < 365 OR p_audit > 3650 THEN errs := errs || jsonb_build_object('path', '/audit_log_days', 'code', 'out_of_range', 'message', 'From 365 to 3650 days.'); END IF;
+  IF p_audit IS NOT NULL AND (p_audit < 365 OR p_audit > 3650) THEN errs := errs || jsonb_build_object('path', '/audit_log_days', 'code', 'out_of_range', 'message', 'From 365 to 3650 days, or null for never.'); END IF;
   IF jsonb_array_length(errs) > 0 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs)); END IF;
   PERFORM 1 FROM public.settings WHERE key = 'logs.retention' FOR UPDATE;
   cur := public.log_retention_json();
   IF p_version IS NOT NULL AND p_version <> (cur ->> 'version')::int THEN PERFORM public.wf_err('precondition_failed', jsonb_build_object('detail', 'The retention changed since you read it.')); END IF;
-  reduced := p_system < (cur ->> 'system_log_days')::int OR p_security < (cur ->> 'security_log_days')::int OR p_audit < (cur ->> 'audit_log_days')::int;
+  -- never -> a set value is a reduction (step-up + the mandatory alert); a set value -> never is not
+  reduced := p_system < (cur ->> 'system_log_days')::int OR p_security < (cur ->> 'security_log_days')::int
+    OR (p_audit IS NOT NULL AND ((cur ->> 'audit_log_days')::int IS NULL OR p_audit < (cur ->> 'audit_log_days')::int));
   IF reduced AND NOT public.log_actor_stepped_up() THEN PERFORM public.wf_err('step_up_required', '{}'::jsonb); END IF;
   nv := (cur ->> 'version')::int + 1;
   INSERT INTO public.settings (key, value, description, updated_by, updated_at)
@@ -129,12 +131,15 @@ END $$;
 -- ---------------------------------------------------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.log_purge_audit_log() RETURNS bigint
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE days int := greatest(coalesce((public.log_setting('logs.retention', '{}'::jsonb) ->> 'audit_log_days')::int, 365), 365); upto bigint; n bigint := 0; h bigint;
+DECLARE days int := (public.log_setting('logs.retention', '{}'::jsonb) ->> 'audit_log_days')::int; upto bigint; n bigint := 0; h bigint;
 BEGIN
   -- called ONLY by the nightly purge job (the signed job context of 0069 must name log_purge; every other caller is refused)
   IF public.app_ctx_get('job_name') IS DISTINCT FROM 'log_purge' THEN
     PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only the log_purge job purges the audit log.'));
   END IF;
+  -- never purged by default: without a set retention the nightly pass is a no-op
+  IF days IS NULL THEN RETURN 0; END IF;
+  days := greatest(days, 365);
   PERFORM pg_advisory_xact_lock(hashtext('pmis.log_chain.audit'));
   SELECT seq, purged_through INTO h, upto FROM public.log_chain_heads WHERE log = 'audit' FOR UPDATE;
   SELECT coalesce(min(c.seq) - 1, h) INTO upto FROM public.audit_log_chain c JOIN public.audit_log a ON a.id = c.audit_id

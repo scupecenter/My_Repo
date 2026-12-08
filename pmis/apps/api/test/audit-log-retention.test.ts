@@ -7,9 +7,10 @@ import { plainAdmin } from './wf-helpers';
 import { sha256Hex } from '../src/auth/session.service';
 
 /**
- * Migration 1844: the Audit Log keeps logs.retention.audit_log_days (default and floor 365). The nightly purge archives the expired
- * prefix into audit_log_archive in the same transaction, then deletes it and bumps purged_through, and the chain verifies past the
- * purge. The archive is append-only, definer-written, and read by a System Admin through audit_archive_read.
+ * Migration 1844: the Audit Log is never purged by default (logs.retention.audit_log_days null); an admin may set a retention of
+ * 365-3650 days. The nightly purge archives the expired prefix into audit_log_archive in the same transaction, then deletes it and
+ * bumps purged_through, and the chain verifies past the purge. The archive is append-only, definer-written, and read by a System
+ * Admin through audit_archive_read.
  */
 let app: NestExpressApplication;
 let db: Pg;
@@ -51,9 +52,9 @@ describe('migration 1844: audit_log retention', () => {
     }
   });
 
-  it('retention defaults to 365 days and set/get validates the floor', async () => {
+  it('retention defaults to never (null), set/get validates the floor, and null is accepted back', async () => {
     const j = (await db.query('SELECT log_retention_json() AS j')).rows[0].j;
-    expect(j.audit_log_days).toBe(365);
+    expect(j.audit_log_days).toBeNull();
 
     const adm = await plainAdmin(app, db);
     // log_set_retention checks the step-up on the session row (1844): hand the context the session the step-up created
@@ -68,11 +69,15 @@ describe('migration 1844: audit_log retention', () => {
       db.query('SELECT log_set_retention($1::int, $2::int, $3::int, $4, $5::int)', [cur.system_log_days, cur.security_log_days, 300, 'below the floor', cur.version]),
     ).rejects.toThrow();
     await db.query('ROLLBACK TO SAVEPOINT below_floor');
+    // never -> a set value is a reduction (the step-up above covers it), a set value -> never is not
     const up = (await db.query('SELECT log_set_retention($1::int, $2::int, $3::int, $4, $5::int) AS j', [cur.system_log_days, cur.security_log_days, 400, 'keep the audit a little longer', cur.version])).rows[0].j;
     expect(up.audit_log_days).toBe(400);
-    const back = (await db.query('SELECT log_set_retention($1::int, $2::int, $3::int, $4, $5::int) AS j', [cur.system_log_days, cur.security_log_days, 365, 'back to the default', cur.version + 1])).rows[0].j;
-    expect(back.audit_log_days).toBe(365);
-    expect((await db.query(`SELECT 1 FROM audit_log WHERE action IN ('log_retention_set', 'log_retention_reduced') AND entity_id = 'logs.retention'`)).rowCount).toBeGreaterThanOrEqual(2);
+    const back = (await db.query('SELECT log_set_retention($1::int, $2::int, $3::int, $4, $5::int) AS j', [cur.system_log_days, cur.security_log_days, null, 'back to never purged', cur.version + 1])).rows[0].j;
+    expect(back.audit_log_days).toBeNull();
+    // leave a set value for the purge test below (never -> 365 is a reduction, still covered by the step-up)
+    const set365 = (await db.query('SELECT log_set_retention($1::int, $2::int, $3::int, $4, $5::int) AS j', [cur.system_log_days, cur.security_log_days, 365, 'audit retention 365 for the purge test', cur.version + 2])).rows[0].j;
+    expect(set365.audit_log_days).toBe(365);
+    expect((await db.query(`SELECT 1 FROM audit_log WHERE action IN ('log_retention_set', 'log_retention_reduced') AND entity_id = 'logs.retention'`)).rowCount).toBeGreaterThanOrEqual(3);
     await db.query('COMMIT');
   });
 
@@ -84,6 +89,15 @@ describe('migration 1844: audit_log retention', () => {
     // row still inside the retention. The migration rows are fresh and sit before both test rows in the chain, so the
     // prefix is empty and nothing is purged — the purge never skips a fresh row to reach an old one. (A freshly
     // migrated database cannot stage the happy path: every unpurged row would have to be expired.)
+    // the default never purges: with audit_log_days null the door short-circuits before touching the chain
+    await db.query(`UPDATE settings SET value = value - 'audit_log_days', updated_at = now() WHERE key = 'logs.retention'`);
+    await db.query('BEGIN');
+    await beginAs(db, null, { via: 'job', jobName: 'log_purge' });
+    expect(Number((await db.query('SELECT log_purge_audit_log() AS n')).rows[0].n)).toBe(0);
+    await db.query('COMMIT');
+    // restore the 365 the previous test set for the chain-prefix check
+    await db.query(`UPDATE settings SET value = jsonb_set(value, '{audit_log_days}', '365'), updated_at = now() WHERE key = 'logs.retention'`);
+
     const before = (await db.query(`SELECT purged_through FROM log_chain_heads WHERE log = 'audit'`)).rows[0].purged_through;
     // the door opens only for the signed log_purge job context (0069 app_begin, job_name log_purge)
     await db.query('BEGIN');
