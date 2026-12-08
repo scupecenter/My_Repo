@@ -14,10 +14,17 @@
 #   8. one System Log row (source backup_drive) and one job_runs row (name db_drive_upload) record the result. The row is never of the kind that the
 #      data reset accepts as a backup, so a copy sent to Drive never stands in for a real backup.
 #
+# What the encryption does and does not protect: the age identity sits on this server, so the encrypted copy is safe if the Drive folder or the
+# service account leaks, but NOT against someone who can read this server - they would find the identity here and could open every copy. The
+# defence in depth for a server compromise is the off-server backup chain (pgBackRest), not this copy. Keep the identity's second copy off the
+# server; a restore needs it (age -d -i).
+#
 # Settings in $DB_BACKUP_ENV (no secret in that file, only paths):
 #   DB_DRIVE_FOLDER_ID       the id of the private Drive folder (required)
 #   DB_DRIVE_SA_KEY_FILE     the service account key file, readable by postgres only (required)
-#   DB_DRIVE_ENC_KEY_FILE    an age identity file (made with age-keygen) that encrypts and reads back the copy, readable by postgres only (required; keep another copy of it elsewhere)
+#   DB_DRIVE_ENC_KEY_FILE    an age identity file (made with age-keygen) that encrypts and reads back the copy, readable by postgres only (required).
+#                            It must live outside this repository and outside the postgres home, mode 600: the start checks refuse it anywhere else.
+#                            Keep another copy of it elsewhere; without it the copies cannot be restored.
 #   DB_DRIVE_TMP             parent of the private work folder that is made with mktemp -d and removed at the end (default /var/tmp); needs about the size of the database; refused when it is a link, owned by someone else, or writable by others without the sticky bit
 #   DB_DRIVE_API_BASE, DB_DRIVE_TOKEN_URL   only for tests (a local stand-in server)
 set -euo pipefail
@@ -51,9 +58,16 @@ for f in "$DB_DRIVE_SA_KEY_FILE" "$DB_DRIVE_ENC_KEY_FILE"; do
   [[ -f $f && ! -L $f && -O $f ]] || { echo "db-drive-upload: $f must be a plain file owned by the user that runs this script (not a link)" >&2; exit 2; }
   [[ -z $(find "$f" -perm /077 2>/dev/null) ]] || { echo "db-drive-upload: $f must be readable by postgres only (chmod 600)" >&2; exit 2; }
 done
-for c in curl openssl python3 age age-keygen pg_dump pg_restore sha256sum md5sum mktemp; do
+for c in curl openssl python3 age age-keygen pg_dump pg_restore sha256sum md5sum mktemp realpath; do
   command -v "$c" >/dev/null || { echo "db-drive-upload: $c is not installed" >&2; exit 2; }
 done
+# The age identity belongs outside the repository and outside the postgres home (checked on the resolved path).
+REPO_ROOT=$(cd "$HERE/../../.." && pwd -P)
+ENC_REAL=$(realpath -m -- "$DB_DRIVE_ENC_KEY_FILE")
+case $ENC_REAL in
+  "$REPO_ROOT"/*) { echo "db-drive-upload: DB_DRIVE_ENC_KEY_FILE must not live inside the repository ($ENC_REAL)" >&2; exit 2; };;
+  "$HOME"/*)      { echo "db-drive-upload: DB_DRIVE_ENC_KEY_FILE must not live inside the postgres home ($ENC_REAL)" >&2; exit 2; };;
+esac
 KEEP=$(setting backup.drive_keep_copies)
 [[ $KEEP =~ ^[0-9]+$ ]] && (( KEEP >= 1 && KEEP <= 60 )) || KEEP=7
 

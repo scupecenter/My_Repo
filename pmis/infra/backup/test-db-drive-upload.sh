@@ -130,4 +130,8 @@ kill "$SRV"; wait "$SRV" 2>/dev/null || true
 # 7 a key file that is a link is refused
 ln -s "$T/enc.key" "$T/enc.link"
 rc=$(T_ENABLED=true DB_DRIVE_ENC_KEY_FILE="$T/enc.link" run); [[ $rc == 2 ]] || fail "case 7 exit $rc"
-echo "test-db-drive-upload: 7 cases passed"
+# 8 the age identity is refused inside the postgres home and inside the repository
+rc=$(T_ENABLED=true HOME="$T" run); [[ $rc == 2 ]] || fail "case 8 home exit $rc"; grep -q "postgres home" "$T/out" || fail "case 8 home text"
+REPO_KEY="$(cd "$HERE/../../.." && pwd -P)/enc.repo-test.key"; cp "$T/enc.key" "$REPO_KEY"; chmod 600 "$REPO_KEY"
+rc=$(T_ENABLED=true DB_DRIVE_ENC_KEY_FILE="$REPO_KEY" run); rm -f "$REPO_KEY"; [[ $rc == 2 ]] || fail "case 8 repo exit $rc"; grep -q "inside the repository" "$T/out" || fail "case 8 repo text"
+echo "test-db-drive-upload: 8 cases passed"
