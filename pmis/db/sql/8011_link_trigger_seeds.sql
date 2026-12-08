@@ -157,6 +157,7 @@ DECLARE
   src public.register_records;
   t record; r record; n integer; total integer := 0; h record;
 BEGIN
+  -- grant-gate: internal function, called only by the register_records trigger (definer chain); no role of the API can execute it. Propose-only: it writes proposals and notifications, never the record.
   SELECT * INTO src FROM public.register_records x WHERE x.id = p_record;
   IF NOT FOUND OR NOT src.is_current OR src.state <> 'approved' THEN RETURN 0; END IF;
   FOR t IN SELECT x.id, x.register_key, x.field_code, x.target_field, k.target_register FROM public.link_triggers x
@@ -237,7 +238,5 @@ BEGIN
   ALTER FUNCTION link_trigger_on_record_change(text, public.register_records, public.register_records) OWNER TO pmis_definer;
   REVOKE ALL ON FUNCTION link_triggers_run_record(uuid), link_trigger_on_record_change(text, public.register_records, public.register_records) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION link_triggers_run_record(uuid), link_trigger_on_record_change(text, public.register_records, public.register_records) TO pmis_definer;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT EXECUTE ON FUNCTION link_triggers_run_record(uuid) TO pmis_app;
-  END IF;
+  -- link_triggers_run_record is internal: only the host trigger function (owner pmis_definer) calls it, so pmis_app gets no EXECUTE.
 END $$;
