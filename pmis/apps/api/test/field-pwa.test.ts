@@ -24,13 +24,13 @@ afterAll(async () => {
 });
 
 const codes = (res: { body: any }): string[] => (res.body.errors ?? []).map((e: { path: string; code: string }) => `${e.path}:${e.code}`).sort();
-const ON = { enabled: true, cache_hours: 12, max_queue: 40, max_photo_mb: 6, sync_seconds: 30, show_distance: true, distance_unit: 'km' };
+const ON = { enabled: true, cache_hours: 12, max_queue: 40, max_photo_mb: 6, sync_seconds: 30, show_distance: true, distance_unit: 'km', queue_kinds: [] };
 
 describe('Field mode setting', () => {
   it('is off by default and readable by everyone signed in', async () => {
     const res = await plain.api.call('get', '/settings/ui-features');
     expect(res.status).toBe(200);
-    expect(res.body.sections.field_pwa).toEqual({ enabled: false, cache_hours: 24, max_queue: 50, max_photo_mb: 8, sync_seconds: 60, show_distance: true, distance_unit: 'km' });
+    expect(res.body.sections.field_pwa).toEqual({ enabled: false, cache_hours: 24, max_queue: 50, max_photo_mb: 8, sync_seconds: 60, show_distance: true, distance_unit: 'km', queue_kinds: [] });
   });
 
   it('validates: closed keys, integer bounds, boolean switch; saves with an audit row; a plain user cannot save', async () => {
