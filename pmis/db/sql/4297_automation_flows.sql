@@ -276,10 +276,10 @@ BEGIN
   IF length(btrim(coalesce(p_rule ->> 'name_en', ''))) NOT BETWEEN 1 AND 200 THEN errs := errs || jsonb_build_object('path', '/name_en', 'code', 'invalid', 'message', '1 to 200 chars.'); END IF;
   IF length(btrim(coalesce(p_rule ->> 'name_ar', ''))) NOT BETWEEN 1 AND 200 THEN errs := errs || jsonb_build_object('path', '/name_ar', 'code', 'invalid', 'message', '1 to 200 chars.'); END IF;
   errs := errs || public.automation_flow_trigger_errs(trig);
-  IF (p_rule ? 'conditions') AND p_rule -> 'conditions' IS NOT NULL AND jsonb_typeof(p_rule -> 'conditions') <> 'object' THEN
+  IF (p_rule ? 'conditions') AND jsonb_typeof(p_rule -> 'conditions') NOT IN ('object', 'null') THEN
     errs := errs || jsonb_build_object('path', '/conditions', 'code', 'invalid', 'message', 'conditions is a filter tree object.');
   END IF;
-  IF (trig ->> 'kind') = 'weekly_status_missing' AND (p_rule ? 'conditions') AND p_rule -> 'conditions' IS NOT NULL THEN
+  IF (trig ->> 'kind') = 'weekly_status_missing' AND (p_rule ? 'conditions') AND jsonb_typeof(p_rule -> 'conditions') = 'object' THEN
     errs := errs || jsonb_build_object('path', '/conditions', 'code', 'invalid', 'message', 'A weekly rule has no record to filter.');
   END IF;
   errs := errs || public.automation_flow_action_errs(coalesce(p_rule -> 'actions', '[]'::jsonb), trig);
@@ -288,7 +288,7 @@ BEGIN
   IF p_id IS NULL THEN
     INSERT INTO public.automation_flows (code, name_en, name_ar, trigger, conditions, actions, enabled, created_by, updated_by)
     VALUES (p_rule ->> 'code', btrim(p_rule ->> 'name_en'), btrim(p_rule ->> 'name_ar'), trig,
-            CASE WHEN p_rule -> 'conditions' IS NULL THEN NULL ELSE p_rule -> 'conditions' END,
+            nullif(p_rule -> 'conditions', 'null'::jsonb),
             coalesce(p_rule -> 'actions', '[]'::jsonb), coalesce((p_rule ->> 'enabled')::boolean, false), public.app_actor(), public.app_actor())
     RETURNING automation_flows.id INTO rid;
     SELECT to_jsonb(x) - 'created_at' - 'updated_at' INTO after FROM public.automation_flows x WHERE x.id = rid;
@@ -298,7 +298,7 @@ BEGIN
     SELECT to_jsonb(x) - 'created_at' - 'updated_at' INTO before FROM public.automation_flows x WHERE x.id = rid;
     UPDATE public.automation_flows x SET
       name_en = btrim(p_rule ->> 'name_en'), name_ar = btrim(p_rule ->> 'name_ar'), trigger = trig,
-      conditions = CASE WHEN p_rule -> 'conditions' IS NULL THEN NULL ELSE p_rule -> 'conditions' END,
+      conditions = nullif(p_rule -> 'conditions', 'null'::jsonb),
       actions = coalesce(p_rule -> 'actions', '[]'::jsonb), enabled = coalesce((p_rule ->> 'enabled')::boolean, false),
       version = x.version + 1, updated_at = now(), updated_by = public.app_actor()
     WHERE x.id = rid;

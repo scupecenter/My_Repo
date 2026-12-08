@@ -64,7 +64,7 @@ describe('automation-flows routes (4297)', () => {
     expect(res.body.catalogue.states).toEqual(['submitted', 'in_review', 'approved', 'returned']);
     expect(res.body.catalogue.audiences).toContain('ball_holder');
     expect(res.body.catalogue.registers.some((r: { register_key: string }) => r.register_key === 'issues')).toBe(true);
-    expect(res.body.catalogue.date_fields.some((d: { register_key: string; code: string }) => d.register_key === 'issues' && d.code === 'target_date')).toBe(true);
+    expect(res.body.catalogue.date_fields.some((d: { register_key: string; code: string }) => d.register_key === 'issues' && d.code === 'due_date')).toBe(true);
     expect(Array.isArray(res.body.alert_rules)).toBe(true);
     expect(res.body.alert_rules.every((r: { kind: string }) => ['weekly_status_missing', 'record_idle'].includes(r.kind))).toBe(true);
     expect(res.body.link_triggers).toHaveProperty('triggers');
@@ -74,7 +74,7 @@ describe('automation-flows routes (4297)', () => {
 
   it('creates, then updates with If-Match (428 without it, 412 on a stale version), and audits both writes', async () => {
     const created = await admin.api.call('post', PATH, { ...RULE, reason: 'Track approved issues' });
-    expect(created.status).toBe(201);
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
     expect(created.body).toMatchObject({ version: 1 });
     const id = created.body.id as string;
 
@@ -113,7 +113,7 @@ describe('automation-flows routes (4297)', () => {
     expect(noReason.status).toBe(422);
 
     const made = await admin.api.call('post', PATH, { ...RULE, code: `${PREFIX}-dup`, reason: 'First copy' });
-    expect(made.status).toBe(201);
+    expect(made.status, JSON.stringify(made.body)).toBe(201);
     const dup = await admin.api.call('post', PATH, { ...RULE, code: `${PREFIX}-dup`, reason: 'Second copy' });
     expect(dup.status).toBe(422);
     const id = made.body.id as string;
@@ -123,7 +123,7 @@ describe('automation-flows routes (4297)', () => {
 
   it('previews a weekly rule without writing anything, then fires it once and logs the fire', async () => {
     const made = await admin.api.call('post', PATH, { ...WEEKLY, reason: 'Watch weekly status' });
-    expect(made.status).toBe(201);
+    expect(made.status, JSON.stringify(made.body)).toBe(201);
     const id = made.body.id as string;
 
     const preview = await admin.api.call('get', `${PATH}/${id}/preview`);
@@ -134,9 +134,20 @@ describe('automation-flows routes (4297)', () => {
     expect(firesBefore).toBe(0);
 
     // The weekly fire targets a region (region 5 exists in the test database); the first fire notifies, the second adds nothing.
-    const first = await db.query('SELECT automation_flow_fire($1::uuid, $2, $3) AS n', [id, 'week:2026-12-07', '5']);
+    // the fire is for the automation job only (4297 review note): run both calls inside one signed job context and commit
+    await db.query('BEGIN');
+    let first;
+    let second;
+    try {
+      await beginAs(db, null, { via: 'job', jobName: 'automation_flows' });
+      first = await db.query('SELECT automation_flow_fire($1::uuid, $2, $3) AS n', [id, 'week:2026-12-07', '5']);
+      second = await db.query('SELECT automation_flow_fire($1::uuid, $2, $3) AS n', [id, 'week:2026-12-07', '5']);
+      await db.query('COMMIT');
+    } catch (e) {
+      await db.query('ROLLBACK');
+      throw e;
+    }
     expect(Number(first.rows[0].n)).toBeGreaterThan(0);
-    const second = await db.query('SELECT automation_flow_fire($1::uuid, $2, $3) AS n', [id, 'week:2026-12-07', '5']);
     expect(Number(second.rows[0].n)).toBe(0);
     const fires = await db.query('SELECT period_key, target FROM automation_flow_fires WHERE rule_id = $1', [id]);
     expect(fires.rows).toEqual([{ period_key: 'week:2026-12-07', target: '5' }]);
@@ -151,7 +162,7 @@ describe('automation-flows routes (4297)', () => {
   });
   it('4297 review notes: only the job named automation_flows passes the job gate, a //host link is refused, and a delegate cannot save a rule in the database either', async () => {
     const made = await admin.api.call('post', PATH, { ...WEEKLY, code: `${PREFIX}-notes`, reason: 'Review notes' });
-    expect(made.status).toBe(201);
+    expect(made.status, JSON.stringify(made.body)).toBe(201);
     const id = made.body.id as string;
 
     // 1. the job gate: a signed job context with another job name is refused, the automation_flows job is not
@@ -175,7 +186,7 @@ describe('automation-flows routes (4297)', () => {
     const bad = await admin.api.call('post', PATH, { ...RULE, code: `${PREFIX}-slashslash`, actions: [{ ...RULE.actions[0], link: '//evil.example/x' }], reason: 'Try it' });
     expect(bad.status).toBe(422);
     const good = await admin.api.call('post', PATH, { ...RULE, code: `${PREFIX}-onepath`, actions: [{ ...RULE.actions[0], link: '/sites/abc' }], reason: 'Try it' });
-    expect(good.status).toBe(201);
+    expect(good.status, JSON.stringify(good.body)).toBe(201);
 
     // 3. admin_automation_flow_save refuses a delegate who holds settings edit but is not a System Admin (the API door already did)
     const deleg = await actor(app, db, { level: 'admin', grants: G('admin.settings', 'view', 'edit'), regions: null, modules: null });
