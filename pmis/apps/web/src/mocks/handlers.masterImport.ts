@@ -41,7 +41,7 @@ function st(): State {
   let s = states.get(key);
   if (!s) {
     const run: MasterImportRun = {
-      id: 'run-0001', file_name: 'GSDN_Site_Master.xlsx', file_sha256: 'a1'.repeat(32), file_size: 2718655, status: 'previewed',
+      id: 'run-0001', file_name: 'PMIS_Site_Master.xlsx', file_sha256: 'a1'.repeat(32), file_size: 2718655, status: 'previewed',
       structure: { identified: true, columns_expected: 187, columns_found: 187, missing: [], moved: [], extra: [], register_sheets_missing: ['Contractors', 'Dismantle'], has_tpl: false },
       summary: { rows: 3, sites_matched: 2, sites_unknown: 1, cells_compared: 220, matches: 214, diffs: 3, missing_in_pmis: 1, missing_in_master: 0, exceptions: 2, applicable: 2, staff_mapped: 0, staff_rows: 2 },
       created_by: { id: uid('1001'), display_name: 'Project Manager', employee_id: '1001' }, created_at: '2026-11-04T07:30:00Z', applied_by: null, applied_at: null,
@@ -142,7 +142,7 @@ export const masterImportHandlers = [
   http.get(`${B}/master-import/runs/:id/export`, () => adminOnly()
     ?? new HttpResponse(new Uint8Array([80, 75]), { headers: { 'Content-Disposition': 'attachment; filename="master-comparison_run.xlsx"', 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' } })),
   http.get(`${B}/master-import/runs/:id/file`, () => adminOnly()
-    ?? new HttpResponse(new Uint8Array([80, 75]), { headers: { 'Content-Disposition': 'attachment; filename="GSDN_Site_Master.xlsx"' } })),
+    ?? new HttpResponse(new Uint8Array([80, 75]), { headers: { 'Content-Disposition': 'attachment; filename="PMIS_Site_Master.xlsx"' } })),
   http.post(`${B}/master-import/runs/:id/apply`, async ({ params, request }) => {
     const g = adminOnly(); if (g) return g;
     const r = st().runs.find((x) => x.id === params.id);
