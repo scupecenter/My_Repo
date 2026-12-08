@@ -33,7 +33,7 @@ export function FieldPwaSettings() {
   const can = canEditDisplayDefaults(me);
   const errs = fieldErrors(save.error);
   // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own buttons
-  const inShell = useSettingsPageBar({ enabled: can, dirty: !!f, saving: save.isPending, saveTestId: 'fps-save', onSave: () => setOpen(true), onDiscard: () => setF(null) });
+  const inShell = useSettingsPageBar({ enabled: can, dirty: !!f || fk !== null, saving: save.isPending, saveTestId: 'fps-save', onSave: () => setOpen(true), onDiscard: () => setF(null) });
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="fps-error">{errText(q.error, t)}</p>;
   if (!q.data) return <QueryFallback queries={[q]} />;
   const saved = q.data.sections as Partial<UiFeatures>;
