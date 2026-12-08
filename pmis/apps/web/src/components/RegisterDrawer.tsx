@@ -28,6 +28,7 @@ import { RegisterActivity } from './RegisterActivity';
 import { DrawerFrame, DrawerTabs, panelProps, useDrawerSettled, useReportDirty } from './DrawerFrame';
 import { DraftBar, useDraft } from './DraftBar';
 import { FollowButton } from './FollowButton';
+import { MeetingCarryPanel, RecurrenceChip } from './MeetingCarry';
 import { DocumentsPanel } from './RecordTools';
 import { RelatedRecords } from './RelatedRecords';
 import { AcquisitionSiteLocation } from './AcquisitionSiteLocation';
@@ -386,6 +387,8 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
             <Link className="font-semibold underline" data-testid="reg-source-link" to={`/sites/${record.site_id}?task=${src.id}`}>{src.task_code}</Link>
           </p>
         )}
+        {record && <RecurrenceChip registerKey={key} of={record.recurrence_of} />}
+        {record && key === 'meetings' && <MeetingCarryPanel recordId={record.id} state={record.state} />}
         {record && key === 'hlc' && <HlcPurchaseRequest record={record} />}
         {record && key === 'hlc' && <HlcPurchaseRequests record={record} />}
         {record && <Warnings record={record} labelOf={labelOf} />}
@@ -525,7 +528,6 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
         )}
         {record && rk === 'procurement' && record.state === 'approved' && <OrderReceipts entityId={record.entity_id as string} />}
         {record && rk === 'procurement' && record.state === 'approved' && <OrderLines record={record} />}
-        {record && key === 'risks' && <RiskIssues entityId={record.entity_id as string} />}
         {record && key === 'risks' && <RiskIssues entityId={record.entity_id as string} materialized={record.state === 'approved' && record.data.status === 'Materialized'} />}
         {record && (def.register_key as string) === 'acquisition' && record.site_id && <AcquisitionSiteLocation siteId={record.site_id} data={record.data} />}
         {record && <RelatedRecords registerKey={rk} entityId={record.entity_id as string} siteId={record.site_id} siteCode={record.site_code} />}

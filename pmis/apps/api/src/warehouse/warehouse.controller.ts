@@ -83,6 +83,16 @@ export class WarehouseController {
     return r;
   }
 
+  // Contract 0.15.1541: suppliers of an item (a preferred one and a list).
+  @Get("items/:itemId/suppliers")
+  itemSuppliers(@Param("itemId") itemId: string) {
+    return this.cfg.listItemSuppliers(itemId);
+  }
+
+  @Put("items/:itemId/suppliers/:partyId")
+  putItemSupplier(@Param("itemId") itemId: string, @Param("partyId") partyId: string, @Body() body: unknown) {
+    return this.cfg.putItemSupplier(itemId, partyId, body);
+  }
   // Contract 0.15.1540: stores of a region (configuration).
   @Get("stores")
   stores(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
@@ -106,17 +116,6 @@ export class WarehouseController {
     const r = await this.cfg.saveStore(storeId, ifMatch, body);
     res.setHeader("ETag", etagHeader(r.version));
     return r;
-  }
-
-  // Contract 0.15.1541: suppliers of an item (a preferred one and a list).
-  @Get("items/:itemId/suppliers")
-  itemSuppliers(@Param("itemId") itemId: string) {
-    return this.cfg.listItemSuppliers(itemId);
-  }
-
-  @Put("items/:itemId/suppliers/:partyId")
-  putItemSupplier(@Param("itemId") itemId: string, @Param("partyId") partyId: string, @Body() body: unknown) {
-    return this.cfg.putItemSupplier(itemId, partyId, body);
   }
 
   // Contract 0.15.342: reorder limits and supplier returns (RMA).
@@ -254,7 +253,7 @@ export class WarehouseController {
     return this.wh.deleteItem(auth, id, ifMatch, reason);
   }
 
-  // 1497: the valuation switch and the serial lookup.
+  // 9488: the valuation switch and the serial lookup.
   @Get("valuation")
   async valuation(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
     const r = await this.wh.getValuation(auth);

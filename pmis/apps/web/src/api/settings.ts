@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api, ApiError, downloadFile, type RequestOptions } from './client';
-import type { WarehouseLots, LoginPageInput, CapacityPlan, CapacityPlanSettings, OpsLimits, TrainingMode, PasskeyItem, PasskeySetting, MyPasskeys, AlertRuleInput, AlertRuleSaved, AlertRulesResponse, IssueStoppedRowList, IssueTaskMapItem, IssueTaskMapList, ActiveSession, ActOnBehalfRequest, DownloadLocks, UiAsset, UiPublicIdentity, Calendar, CalendarConfirmation, CalendarEngine, MailNotificationKinds, ImportsSettings, ContractorPerformanceReport, ContractorPerformanceThresholds, DashboardFinanceReaders, ContractorPerformanceSettings, NavLayoutSetting, UiIdentity, UiBrand, LoginPage, SecurityLocks, SupportAccessSetting, GuestAccessSetting, Guest, Delegation, LoginPagePublic, NavLayoutT, ContractorRules, ContractorRulesInput, GecolHlcCounts, ContractorsCompletenessReport, TeamScopeMismatchReport, DeletedUser, PurgedUser, DlpSettings, DlpVersion, DlpVersionInput, Holiday, HolidayChangeResult, HolidayInput, HolidayPatch, HolidaySummary, IdleTaskAlertSetting, Job, LogIntegrity, LogRetention, LogRetentionInput, NewDeviceCodeSetting, DashboardTargetPolicy, AlertRuleRun, ApiToken, ApiTokenSetting,
 import type { NotificationsModule, LoginPageInput, CapacityPlan, CapacityPlanSettings, OpsLimits, TrainingMode, PasskeyItem, PasskeySetting, MyPasskeys, AlertRuleInput, AlertRuleSaved, AlertRulesResponse, IssueStoppedRowList, IssueTaskMapItem, IssueTaskMapList, ActiveSession, ActOnBehalfRequest, DownloadLocks, UiAsset, UiPublicIdentity, Calendar, CalendarConfirmation, MailNotificationKinds, ImportsSettings, ContractorPerformanceReport, ContractorPerformanceThresholds, DashboardFinanceReaders, ContractorPerformanceSettings, NavLayoutSetting, UiIdentity, UiBrand, LoginPage, SecurityLocks, SupportAccessSetting, GuestAccessSetting, Guest, Delegation, LoginPagePublic, NavLayoutT, ContractorRules, ContractorRulesInput, GecolHlcCounts, ContractorsCompletenessReport, TeamScopeMismatchReport, DeletedUser, PurgedUser, DlpSettings, DlpVersion, DlpVersionInput, Holiday, HolidayChangeResult, HolidayInput, HolidayPatch, HolidaySummary, IdleTaskAlertSetting, Job, LogIntegrity, LogRetention, LogRetentionInput, NewDeviceCodeSetting, DashboardTargetPolicy, AlertRuleRun, ApiToken, ApiTokenSetting, WarehouseLots, CalendarEngine,
   NotificationPolicy, NotificationPolicyInput, NotificationTypeDef, Page, ReassignmentAlert, SecurityLogEntry, SessionRevokeResult, SlaPublishPreview, SlaRuleSet, SlaRuleSetPublishResult, SlaRuleSetSummary, SlaTaskRule, StaffCard, StaffVisibility, StructuralFreeze,
   TaskDefinition, TeamScopeMatch, TeamScopeMatchInput, TransitionResultT, User, UserDetail, WeekendDaysResult, WeightSet, WeightSetCode, WeightSetInput, WeightSetPreview, WeightSetPublishResult, WorkflowVersion, WorkflowVersionSummary,
   AccessExplanation, AccessReview, ViewLogSettings, ViewLog,
+  EmailInSettings, EmailInDrafts,
 } from './types';
 
 import type { DuplicateRowsSettings, SecurityPagesAccess, SecurityRoleAccess, SigninBlock, SigninBlockPublic } from './types';
@@ -813,6 +813,24 @@ export const useRevokeApiToken = () => {
     mutationFn: ({ id, reason }) => api.post(`/me/api-tokens/${id}/revoke`, { body: { reason } }), onSettled: () => refresh(qc, 'api-tokens'),
   });
 };
+/** 0.15.901 (N-064; migration 0901): inbound mail staged as review drafts (setting mail.email_in). */
+export const useEmailInSettings = () => useQuery({ queryKey: ['email-in-settings'], queryFn: () => api.get<EmailInSettings>('/settings/email-in-settings') });
+export const useSetEmailInSettings = () => {
+  const qc = useQueryClient();
+  return useMutation<EmailInSettings, ApiError, { version: number; enabled: boolean; token: string | null; allowlist: string[]; require_auth_results: boolean; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/email-in-settings', { version, body }), onSettled: () => refresh(qc, 'email-in-settings'),
+  });
+};
+export const useEmailInDrafts = (status: string | null) => useQuery({
+  queryKey: ['email-in-drafts', status],
+  queryFn: () => api.get<EmailInDrafts>('/settings/email-in-drafts', { query: { status: status ?? undefined } }),
+});
+export const useReviewEmailInDraft = () => {
+  const qc = useQueryClient();
+  return useMutation<{ id: string; status: string }, ApiError, { id: string; action: 'converted' | 'discarded'; note: string; record_id?: string | null }>({
+    mutationFn: ({ id, ...body }) => api.post(`/settings/email-in-drafts/${id}/review`, { body }), onSettled: () => refresh(qc, 'email-in-drafts'),
+  });
+};
 
 /** The BI feed (migration 1701, spec docs/spec/bi-feed.md): the switch, the owner accounts and the row cap; System Admin only, a reason and a fresh step-up to change. */
 export interface BiFeedOwner { id: string; display_name: string; employee_id: string | null }
@@ -868,14 +886,5 @@ export const useSetCalendarEngine = () => {
   return useMutation<CalendarEngine, ApiError, { version: number; enabled: boolean; reason: string }>({
     mutationFn: ({ version, ...body }) => api.put('/settings/calendar/engine', { version, body }),
     onSettled: () => refresh(qc, 'calendar-engine'),
-  });
-};
-
-/** 0.15.1510 (migration 1510): the warehouse lots option (setting warehouse.lots), off by default. Read by everyone, changed by a System Admin only. */
-export const useWarehouseLots = () => useQuery({ queryKey: ['warehouse-lots'], queryFn: () => api.get<WarehouseLots>('/settings/warehouse-lots') });
-export const useSetWarehouseLots = () => {
-  const qc = useQueryClient();
-  return useMutation<WarehouseLots, ApiError, { version: number; enabled: boolean; reason: string }>({
-    mutationFn: ({ version, ...body }) => api.put('/settings/warehouse-lots', { version, body }), onSettled: () => refresh(qc, 'warehouse-lots', 'wh-lots', 'wh-stock'),
   });
 };

@@ -58,7 +58,7 @@ const seqPatch = z
     path: [],
   });
 const vendorPut = z
-  .object({ wl_vendor: z.enum(["Cambium", "Intracom"]).nullable(), reason })
+  .object({ wl_vendor: z.string().trim().min(1).max(60).nullable(), reason })
   .strict();
 const limitPut = z
   .object({
@@ -67,6 +67,7 @@ const limitPut = z
     reason,
   })
   .strict();
+const itemSupplierPut = z.object({ state: z.enum(["listed", "preferred", "removed"]), reason }).strict();
 const storeBody = z
   .object({
     code: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,29}$/),
@@ -77,7 +78,6 @@ const storeBody = z
     reason,
   })
   .strict();
-const itemSupplierPut = z.object({ state: z.enum(["listed", "preferred", "removed"]), reason }).strict();
 const RMA_STATUSES = ["sent", "replaced", "credited", "rejected", "closed"];
 const rmaCreate = z
   .object({
@@ -211,6 +211,26 @@ export class WarehouseConfigService {
     );
   }
 
+  // ------------------------------------------------------------------ suppliers per item (contract 0.15.1541)
+  /** The suppliers of an item, the preferred one first. Needs the warehouse view. */
+  async listItemSuppliers(rawItem: string): Promise<{ items: unknown[] }> {
+    await this.access.requireRegions("warehouse", "view");
+    if (!uuidSchema.safeParse(rawItem).success) throw problems.notFound("Unknown item.");
+    const rows = await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
+      SELECT s.supplier_party_id::text AS supplier_party_id, e.name AS supplier, s.is_preferred, e.is_active
+      FROM warehouse_item_suppliers s JOIN external_parties e ON e.id = s.supplier_party_id
+      WHERE s.item_id = ${rawItem}::uuid ORDER BY s.is_preferred DESC, e.name`);
+    return { items: rows };
+  }
+
+  /** List, prefer or remove one supplier of an item: System Admin or a delegate of warehouse.items.edit for all regions, a reason, audited. */
+  async putItemSupplier(rawItem: string, rawParty: string, raw: unknown): Promise<unknown> {
+    await this.access.requireAdmin("warehouse_items", "edit");
+    if (!uuidSchema.safeParse(rawItem).success) throw problems.notFound("Unknown item.");
+    if (!uuidSchema.safeParse(rawParty).success) throw problems.notFound("Unknown supplier.");
+    const b = parse(itemSupplierPut, raw);
+    return this.call(Prisma.sql`SELECT admin_save_item_supplier(${rawItem}::uuid, ${rawParty}::uuid, ${b.state}::text, ${b.reason}::text) AS r`);
+  }
   // ------------------------------------------------------------------ stores (contract 0.15.1540)
   /** The stores the caller may read (by region). Needs the warehouse view. */
   async listStores(auth: AuthContext, q: Query): Promise<{ items: unknown[] }> {
@@ -231,27 +251,6 @@ export class WarehouseConfigService {
     return this.call(
       Prisma.sql`SELECT admin_save_store(${rawId}::uuid, ${b.code}::text, ${b.name_en}::text, ${b.name_ar ?? null}::text, ${b.region_id}::int, ${b.is_active ?? null}::boolean, ${b.reason}::text, ${version}::int) AS r`,
     );
-  }
-
-  // ------------------------------------------------------------------ suppliers per item (contract 0.15.1541)
-  /** The suppliers of an item, the preferred one first. Needs the warehouse view. */
-  async listItemSuppliers(rawItem: string): Promise<{ items: unknown[] }> {
-    await this.access.requireRegions("warehouse", "view");
-    if (!uuidSchema.safeParse(rawItem).success) throw problems.notFound("Unknown item.");
-    const rows = await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
-      SELECT s.supplier_party_id::text AS supplier_party_id, e.name AS supplier, s.is_preferred, e.is_active
-      FROM warehouse_item_suppliers s JOIN external_parties e ON e.id = s.supplier_party_id
-      WHERE s.item_id = ${rawItem}::uuid ORDER BY s.is_preferred DESC, e.name`);
-    return { items: rows };
-  }
-
-  /** List, prefer or remove one supplier of an item: System Admin or a delegate of warehouse.items.edit for all regions, a reason, audited. */
-  async putItemSupplier(rawItem: string, rawParty: string, raw: unknown): Promise<unknown> {
-    await this.access.requireAdmin("warehouse_items", "edit");
-    if (!uuidSchema.safeParse(rawItem).success) throw problems.notFound("Unknown item.");
-    if (!uuidSchema.safeParse(rawParty).success) throw problems.notFound("Unknown supplier.");
-    const b = parse(itemSupplierPut, raw);
-    return this.call(Prisma.sql`SELECT admin_save_item_supplier(${rawItem}::uuid, ${rawParty}::uuid, ${b.state}::text, ${b.reason}::text) AS r`);
   }
 
   // ------------------------------------------------------------------ reorder limits (contract 0.15.342)

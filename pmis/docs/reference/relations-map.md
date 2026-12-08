@@ -321,10 +321,7 @@ Menu numbers (N-002): the Approvals and My Work totals are read on demand throug
 
 
 **Warehouse item expiry (1367, 0.15.1367, FINAL-T4).** `warehouse_items.expiry_date` (optional) is written by `admin_save_warehouse_item` and read by `expiry_radar_notify` (0360) through the setting entry `expiry.radar` > `warehouse` (field `expiry_date`, 30, 14 and 7 days). The notice goes to the holders of the Matrix row of the `warehouse` register in each region (`reg_cell_row`, `reg_eligible_cell`), active items only. No table, endpoint, grant or setting of its own. The alerts strip does not count warehouse items yet.
-
 **Alerts strip on the Project Status manual items page (0.15.1371, FINAL-D3).** `DashboardAlertsStrip` and `GET /dashboard/alerts-strip` (0.15.1070) are rendered on the Project Status manual items page (`/dashboard/manual-items`), the page behind the Project Status section. No API, schema, migration, setting or permission change. Spec `docs/spec/alerts-strip-project-status.md`.
-
-**Warehouse serial lookup and valuation (1497, 0.15.1497).** `wh_movement_lines.unit_cost` (optional, receipts only) feeds the stock value (average unit cost times `wh_stock_levels` on hand) read by `GET /warehouse/stock` and `GET /dashboard/warehouse-stock`, only while the setting `warehouse.valuation` is on. `GET /warehouse/serials/{serial}` reads `warehouse_serials`, the movement lines that name the serial, and the current `tools_equipment` record with the same `serial_no` (derived link, no column).
 **Dashboard number format (Settings > Screens > Dashboard, migration 1071).** No table or column. `ui.features.dash_number_format` {`grouping`, `arabic_digits`} is display only. `dashFormat.ts` is read by `dashboardBits` (`num`, `pct`), `dashboardFinance`, `dashboardScurve` and the phase, weight and health figures of `Dashboard.tsx`.
 
 **Dashboard skeleton (FINAL-D5, part).** Display only: the dashboard page shows a skeleton until the first `GET /dashboard` answer. No data, endpoint or permission link.
@@ -363,6 +360,7 @@ Menu numbers (N-002): the Approvals and My Work totals are read on demand throug
 
 **Save warnings (1626, L7).** While an order (Procurement or Dismantle) is typed, the form shows the conflicts it would meet later (`GET /registers/{key}/save-warnings`, `register_save_warnings()`): team not allowed for the scope, no active contract for the scope on the order date, an expired permit on the site. They reuse the rules of the save and the gates, are read only and never block. Spec: `docs/specs/l7-save-warnings.md`.
 
+**Rename code (DAY1-6).** The web sends `site-master-<menu>` screen keys for saved views and the filter builder of the Site Master menus (the server maps the old `site360-` key to the new one, 0158). UI and code only, no database object changes.
 **Delegation modules (gap 34).** `module_codes` becomes `delegation_grants` rows (every action per module); `deleg_covers` already matches a module and its screens. Read back by `modulesFromGrants`.
 
 **On-Air pulse on the site map (DAY1-3).** `marks()` sets `airPulse` for On-Air lights; `buildMapOption` draws them as the `air-pulse` series (slow soft ring); in-progress keeps the fast ripple; reduced motion and more than 300 On-Air sites keep them steady. Web only.

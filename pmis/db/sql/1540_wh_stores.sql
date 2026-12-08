@@ -30,6 +30,7 @@ GRANT SELECT, INSERT, UPDATE ON wh_stores TO pmis_definer;
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON wh_stores FROM pmis_app;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON wh_stores FROM sham_app; END IF;
     GRANT SELECT ON wh_stores TO pmis_app;
   END IF;
 END $$;
