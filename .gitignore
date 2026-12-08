@@ -2,22 +2,22 @@
 .playwright-mcp/
 # Playwright CLI output (may contain credentials)
 .playwright-cli/
-pmis/design/forms/node_modules/
+sham/design/forms/node_modules/
 __pycache__/
-pmis/apps/web/node_modules/
-pmis/apps/web/dist/
-pmis/apps/web/test-results/
-pmis/apps/web/playwright-report/
+sham/apps/web/node_modules/
+sham/apps/web/dist/
+sham/apps/web/test-results/
+sham/apps/web/playwright-report/
 
 # Plugin session state (local only)
 .anchor/
 .claude-flow/
 
 # Generated outputs (regenerate locally)
-pmis/apps/api/src/generated/
-pmis/design/src/ar.json
-pmis/design/forms/out/
-pmis/tools/capacity-sizer/screenshot-*.png
+sham/apps/api/src/generated/
+sham/design/src/ar.json
+sham/design/forms/out/
+sham/tools/capacity-sizer/screenshot-*.png
 
 # a node_modules symlink or dir anywhere (a trailing slash would not match a symlink)
 node_modules
@@ -28,7 +28,7 @@ node_modules
 !.env.example
 
 # API build output
-pmis/apps/api/dist/
+sham/apps/api/dist/
 
 # Test coverage
 coverage/
