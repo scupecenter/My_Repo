@@ -71,9 +71,12 @@ DROP POLICY IF EXISTS rls_select ON public.hse_exposure_hours;
 CREATE POLICY rls_select ON public.hse_exposure_hours FOR SELECT USING (app_region_read(false, region_id));
 
 CREATE OR REPLACE FUNCTION public.hse_enabled() RETURNS boolean
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT coalesce((SELECT (value ->> 'enabled')::boolean FROM public.settings WHERE key = 'hse.incidents'), false)
-$$;
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN
+    RAISE EXCEPTION 'unauthenticated' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN coalesce((SELECT (value ->> 'enabled')::boolean FROM public.settings WHERE key = 'hse.incidents'), false);
+END $$;
 
 CREATE OR REPLACE FUNCTION public.hse_can_enter(p_region integer) RETURNS boolean
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -158,7 +161,8 @@ CREATE OR REPLACE FUNCTION public.hse_overdue_tick(p_now timestamptz DEFAULT now
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE cfg jsonb; warn int; n int := 0; r record; h record; kind text; ttl text;
 BEGIN
-  IF NOT public.hse_enabled() THEN RETURN 0; END IF;
+  -- the job runs with no session, so the switch is read here and not through hse_enabled(), which needs an actor
+  IF NOT coalesce((SELECT (value ->> 'enabled')::boolean FROM public.settings WHERE key = 'hse.incidents'), false) THEN RETURN 0; END IF;
   SELECT value INTO cfg FROM public.settings WHERE key = 'hse.incidents';
   warn := coalesce((cfg -> 'overdue_notice' ->> 'warn_days')::int, 3);
   FOR r IN

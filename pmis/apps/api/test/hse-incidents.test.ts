@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { startApp, superDb } from './helpers';
+import { beginAs, startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
 import { actor, makeSite, plainAdmin } from './wf-helpers';
 
@@ -33,6 +33,24 @@ describe('N-125 HSE incident module', () => {
     expect((await a.api.call('get', '/hse/incidents/config')).body.enabled).toBe(false);
     expect((await a.api.call('get', '/hse/incidents/rates?from=2026-01-01&to=2026-12-31')).status).toBe(404);
     expect((await a.api.call('get', '/hse/incidents/exposure?from=2026-01-01&to=2026-12-31')).status).toBe(404);
+  });
+
+  it('the switch reader refuses a call with no actor, and the overdue job still reads the switch with no session', async () => {
+    await db.query('BEGIN');
+    try {
+      await beginAs(db, null);
+      await expect(db.query(`SELECT hse_enabled()`)).rejects.toMatchObject({ code: '42501' });
+    } finally {
+      await db.query('ROLLBACK');
+    }
+    await db.query('BEGIN');
+    try {
+      await beginAs(db, null);
+      const r = await db.query(`SELECT hse_overdue_tick() AS n`);
+      expect(Number(r.rows[0].n)).toBeGreaterThanOrEqual(0);
+    } finally {
+      await db.query('ROLLBACK');
+    }
   });
 
   it('a reader cannot write hours; a stranger to the module is refused; settings need admin.settings', async () => {
