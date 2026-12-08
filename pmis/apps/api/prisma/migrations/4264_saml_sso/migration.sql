@@ -290,11 +290,15 @@ $$;
 
 -- The login redirect needs only the SSO URL and NameID format of one IdP (public data; the certificate never leaves the ACS door).
 CREATE OR REPLACE FUNCTION public.saml_idp_login_json(p_id uuid) RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT CASE WHEN i.id IS NULL THEN NULL ELSE jsonb_build_object('id', i.id, 'sso_url', i.sso_url,
-    'nameid_format', i.nameid_format, 'enabled', i.enabled) END
-  FROM public.saml_idps i WHERE i.id = p_id
-$$;
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE i public.saml_idps%ROWTYPE;
+BEGIN
+  -- grant-gate: pre-session login redirect reader (no actor exists yet). Tighten-only proof: an unknown id, a disabled IdP or a disabled SP answer NULL (the API answers 404 for all three); only the public SSO URL and NameID format leave it, never the certificate.
+  IF p_id IS NULL THEN RETURN NULL; END IF;
+  SELECT * INTO i FROM public.saml_idps x WHERE x.id = p_id AND x.enabled;
+  IF NOT FOUND OR NOT coalesce((SELECT c.enabled FROM public.saml_sp_config c WHERE c.id = 1), false) THEN RETURN NULL; END IF;
+  RETURN jsonb_build_object('id', i.id, 'sso_url', i.sso_url, 'nameid_format', i.nameid_format, 'enabled', i.enabled);
+END $$;
 
 CREATE OR REPLACE FUNCTION public.saml_assertion_seen(p_idp uuid, p_assertion_id text, p_expires_at timestamptz) RETURNS boolean
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -377,10 +381,13 @@ BEGIN
 END $$;
 
 CREATE OR REPLACE FUNCTION public.saml_local_blocked(p_user uuid) RETURNS boolean
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT EXISTS (SELECT 1 FROM public.users u JOIN public.saml_idps i ON i.id = u.saml_idp_id
-    WHERE u.id = p_user AND i.enabled AND i.enforce_sso)
-$$;
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  -- grant-gate: pre-session local sign-in reader (no actor exists yet). It answers one boolean for one account id the API already resolved from the credentials: does that account's enabled IdP enforce SSO. A NULL id answers false; no row, name or key leaves it.
+  IF p_user IS NULL THEN RETURN false; END IF;
+  RETURN EXISTS (SELECT 1 FROM public.users u JOIN public.saml_idps i ON i.id = u.saml_idp_id
+    WHERE u.id = p_user AND i.enabled AND i.enforce_sso);
+END $$;
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 5. Data reset: KEEP (identity configuration belongs to the organisation, like the API tokens)
