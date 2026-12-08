@@ -21,3 +21,21 @@ describe('parseSenderAddress', () => {
     expect(parseSenderAddress('')).toBeNull();
   });
 });
+
+import { dkimAligned } from '../src/mail/sender-address';
+describe('dkimAligned (SEC-PL-3443)', () => {
+  it('accepts the same domain, a parent and a subdomain', () => {
+    expect(dkimAligned('example.com', 'example.com')).toBe(true);
+    expect(dkimAligned('mail.example.com', 'example.com')).toBe(true);
+    expect(dkimAligned('example.com', 'mail.example.com')).toBe(true);
+    expect(dkimAligned('example.com', ' EXAMPLE.com. ')).toBe(true);
+  });
+  it('refuses another domain, a look-alike, a bare suffix and a missing signer', () => {
+    expect(dkimAligned('example.com', 'evil.com')).toBe(false);
+    expect(dkimAligned('example.com', 'badexample.com')).toBe(false);
+    expect(dkimAligned('example.com', 'com')).toBe(false);
+    expect(dkimAligned('example.com', undefined)).toBe(false);
+    expect(dkimAligned(undefined, 'example.com')).toBe(false);
+    expect(dkimAligned('example.com', 'ex ample.com')).toBe(false);
+  });
+});

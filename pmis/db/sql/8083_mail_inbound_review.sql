@@ -1,7 +1,7 @@
 -- 8083: Email-in carry-over from the review-draft design (PR 838, N-064), on the per-register addresses of 4267 (FT-15).
 --
 -- WHAT. Three options per address, all OFF by default, so an address behaves exactly as in 4267 until an administrator turns one on:
---   (1) require_auth: the mail is accepted only when the relay reports SPF pass and DKIM pass for it (the relay sends the two results; a mail
+--   (1) require_auth: (also forced on in the API for any address without a sender list, SEC-PL-3443 audit) the mail is accepted only when the relay reports SPF pass and DKIM pass for it (the relay sends the two results; a mail
 --       without them is refused as rejected, with the reason). Refused mail creates nothing.
 --   (2) review_drafts: an accepted mail waits as a review draft (pending) instead of creating the record. An administrator discards it or
 --       converts it (the server creates the record as the address owner through the normal register write path, or the reviewer names a record
@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS public.mail_inbound_drafts (
   status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'converted', 'discarded')),
   record_id uuid,
   note text,
+  converting_at timestamptz,
   reviewed_by uuid REFERENCES public.users (id),
   reviewed_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT clock_timestamp()
@@ -120,14 +121,16 @@ BEGIN
       ORDER BY a.local_part) FROM public.mail_inbound_addresses a), '[]'::jsonb));
 END $$;
 
-CREATE OR REPLACE FUNCTION mail_inbound_lookup(p_local_part text) RETURNS jsonb
+CREATE OR REPLACE FUNCTION mail_inbound_lookup(p_local_part text, p_token_hash text) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE a public.mail_inbound_addresses%ROWTYPE;
 BEGIN
+  -- As 4267: the caller passes the SHA-256 of the presented token; the row is returned only on a match and the stored hash never leaves.
+  IF p_token_hash IS NULL OR p_token_hash !~ '^[0-9a-f]{64}$' THEN RETURN NULL; END IF;
   SELECT * INTO a FROM public.mail_inbound_addresses WHERE lower(local_part) = lower(btrim(coalesce(p_local_part, '')));
-  IF a.id IS NULL THEN RETURN NULL; END IF;
+  IF a.id IS NULL OR a.token_hash IS DISTINCT FROM p_token_hash THEN RETURN NULL; END IF;
   RETURN jsonb_build_object('id', a.id, 'register_key', a.register_key, 'local_part', a.local_part, 'title_column', a.title_column,
-    'body_column', a.body_column, 'site_id', a.site_id, 'allowed_senders', a.allowed_senders, 'token_hash', a.token_hash,
+    'body_column', a.body_column, 'site_id', a.site_id, 'allowed_senders', a.allowed_senders,
     'enabled', a.enabled, 'require_auth', a.require_auth, 'review_drafts', a.review_drafts, 'owner_id', a.owner_id);
 END $$;
 
@@ -146,7 +149,8 @@ END $$;
 CREATE OR REPLACE FUNCTION mail_inbound_set_auth(p_id uuid, p_spf text, p_dkim text) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
-  UPDATE public.mail_inbound_messages SET spf = left(lower(btrim(p_spf)), 20), dkim = left(lower(btrim(p_dkim)), 20) WHERE id = p_id;
+  UPDATE public.mail_inbound_messages SET spf = left(lower(btrim(p_spf)), 20), dkim = left(lower(btrim(p_dkim)), 20) WHERE id = p_id AND status = 'received';
+  IF NOT FOUND THEN RAISE EXCEPTION 'mail inbound message is not pending' USING ERRCODE = 'check_violation'; END IF;
 END $$;
 
 -- Holds an accepted mail as a pending review draft (the message row turns 'draft').
@@ -184,12 +188,41 @@ DECLARE r jsonb;
 BEGIN
   PERFORM public.calc_require_admin('admin.settings', false);
   SELECT jsonb_build_object('id', d.id, 'status', d.status, 'body', d.body, 'subject', m.subject, 'from_address', m.from_address,
-      'message_row_id', m.id, 'address_id', a.id, 'register_key', a.register_key, 'title_column', a.title_column, 'body_column', a.body_column,
+      'record_id', d.record_id, 'converting_at', d.converting_at, 'message_row_id', m.id, 'address_id', a.id, 'register_key', a.register_key, 'title_column', a.title_column, 'body_column', a.body_column,
       'site_id', a.site_id, 'owner_id', a.owner_id) INTO r
     FROM public.mail_inbound_drafts d JOIN public.mail_inbound_messages m ON m.id = d.message_row_id JOIN public.mail_inbound_addresses a ON a.id = d.address_id
     WHERE d.id = p_id;
   IF r IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
   RETURN r;
+END $$;
+
+-- Converting a draft makes a record, so two reviewers must not both do it. The conversion runs in the address owner's context: begin takes the draft row
+-- (FOR UPDATE, held until that transaction ends together with the record it makes) and marks it as converting; a second converter waits for the lock, then
+-- is refused. attach stores the made record on the draft in the same transaction. Only the owner of the address may call them.
+CREATE OR REPLACE FUNCTION mail_inbound_draft_begin(p_id uuid) RETURNS void
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE d public.mail_inbound_drafts%ROWTYPE; own uuid;
+BEGIN
+  SELECT * INTO d FROM public.mail_inbound_drafts WHERE id = p_id FOR UPDATE;
+  IF d.id IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
+  SELECT a.owner_id INTO own FROM public.mail_inbound_addresses a WHERE a.id = d.address_id;
+  IF public.app_actor() IS NULL OR public.app_actor() IS DISTINCT FROM own THEN
+    RAISE EXCEPTION 'action_forbidden' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF d.status <> 'pending' OR d.converting_at IS NOT NULL THEN PERFORM public.wf_err('invalid_transition'); END IF;
+  UPDATE public.mail_inbound_drafts SET converting_at = clock_timestamp() WHERE id = p_id;
+END $$;
+
+CREATE OR REPLACE FUNCTION mail_inbound_draft_attach(p_id uuid, p_record_id uuid) RETURNS void
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE d public.mail_inbound_drafts%ROWTYPE; own uuid;
+BEGIN
+  SELECT * INTO d FROM public.mail_inbound_drafts WHERE id = p_id FOR UPDATE;
+  IF d.id IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
+  SELECT a.owner_id INTO own FROM public.mail_inbound_addresses a WHERE a.id = d.address_id;
+  IF public.app_actor() IS NULL OR public.app_actor() IS DISTINCT FROM own THEN
+    RAISE EXCEPTION 'action_forbidden' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF d.status <> 'pending' OR d.converting_at IS NULL OR d.record_id IS NOT NULL THEN PERFORM public.wf_err('invalid_transition'); END IF;
+  UPDATE public.mail_inbound_drafts SET record_id = p_record_id WHERE id = p_id;
 END $$;
 
 -- The review: discard or convert, once. A note of 3+ characters is required; audited.
@@ -209,6 +242,8 @@ BEGIN
   SELECT * INTO d FROM public.mail_inbound_drafts WHERE id = p_id FOR UPDATE;
   IF d.id IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
   IF d.status <> 'pending' THEN PERFORM public.wf_err('invalid_transition'); END IF;
+  -- a conversion already made its record (draft_attach): that record is the one stored
+  IF p_action = 'converted' AND p_record_id IS NULL THEN p_record_id := d.record_id; END IF;
   UPDATE public.mail_inbound_drafts SET status = p_action, record_id = p_record_id, note = left(btrim(p_note), 1000), reviewed_by = me, reviewed_at = clock_timestamp() WHERE id = p_id;
   UPDATE public.mail_inbound_messages SET status = CASE WHEN p_action = 'converted' THEN 'created' ELSE 'rejected' END, record_id = p_record_id,
     record_key = CASE WHEN p_record_id IS NULL THEN NULL ELSE (SELECT register_key FROM public.mail_inbound_addresses a WHERE a.id = d.address_id) END,
@@ -222,14 +257,15 @@ DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['mail_inbound_set_auth(uuid,text,text)', 'mail_inbound_draft_add(uuid,text)', 'mail_inbound_drafts_json(text,int)',
-    'mail_inbound_draft_get(uuid)', 'mail_inbound_draft_review(uuid,text,text,uuid)'] LOOP
+    'mail_inbound_draft_get(uuid)', 'mail_inbound_draft_begin(uuid)', 'mail_inbound_draft_attach(uuid,uuid)', 'mail_inbound_draft_review(uuid,text,text,uuid)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION mail_inbound_set_auth(uuid, text, text), mail_inbound_draft_add(uuid, text), mail_inbound_drafts_json(text, int),
-      mail_inbound_draft_get(uuid), mail_inbound_draft_review(uuid, text, text, uuid) TO pmis_app;
+      mail_inbound_draft_get(uuid), mail_inbound_draft_begin(uuid), mail_inbound_draft_attach(uuid, uuid),
+      mail_inbound_draft_review(uuid, text, text, uuid) TO pmis_app;
   END IF;
 END $$;
 

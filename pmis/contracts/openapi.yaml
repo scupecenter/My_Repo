@@ -17908,6 +17908,7 @@ paths:
                 html: {type: string, maxLength: 100000}
                 spf: {type: string, maxLength: 20, description: 'The SPF result the relay saw (pass, fail, neutral, none ...). Needed when the address has require_auth on.'}
                 dkim: {type: string, maxLength: 20}
+                dkim_domain: {type: string, maxLength: 253, description: 'The domain that signed the mail (the d= of the DKIM signature). Needed when the address has require_auth on: the DKIM pass counts only when this domain is the sender domain, a parent or a subdomain of it.'}
                 attachments:
                   type: array
                   items:

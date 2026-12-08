@@ -3,9 +3,17 @@
 export function parseSenderAddress(raw: string): { address: string; domain: string } | null {
   let v = (raw ?? '').trim();
   const angle = /^[^<>]*<([^<>]+)>\s*$/.exec(v);
-  if (angle) v = angle[1].trim();
+  if (angle) v = angle[1]!.trim();
   v = v.toLowerCase();
   const m = /^([^\s<>@",;:()\[\]\\]+)@([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+)$/.exec(v);
   if (!m) return null;
-  return { address: `${m[1]}@${m[2]}`, domain: m[2] };
+  return { address: `${m[1]}@${m[2]}`, domain: m[2]! };
+}
+
+/** SEC-PL-3443: DKIM alignment (relaxed). The signing domain must be the sender's domain, or a parent or a subdomain of it; a parent needs at least two labels, so a bare suffix never aligns. */
+export function dkimAligned(fromDomain: string | undefined, signer: string | undefined): boolean {
+  if (!fromDomain || !signer) return false;
+  const d = signer.trim().toLowerCase().replace(/\.$/, '');
+  if (!/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/.test(d)) return false;
+  return d === fromDomain || fromDomain.endsWith(`.${d}`) || d.endsWith(`.${fromDomain}`);
 }

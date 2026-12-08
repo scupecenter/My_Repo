@@ -79,7 +79,9 @@ describe('mail inbound addresses', () => {
     await db.query(`INSERT INTO matrix_cell_assignees (cell_id, kind, ref_id) VALUES ($1, 'user'::"AssigneeKind", $2)`,
       [cell.rows[0].id, entry.user.id]);
 
-    const mail = { message_id: `ft15-${process.pid}@test`, from: entry.user.email, subject: 'FT-15 test snag', text: 'Found on site.' };
+    // Without a sender list the relay's authentication results are always required (SEC-PL-3443 audit): the mail carries SPF pass, DKIM pass and the sender's own signing domain.
+    const authOk = { spf: 'pass', dkim: 'pass', dkim_domain: entry.user.email.split('@')[1] };
+    const mail = { message_id: `ft15-${process.pid}@test`, from: entry.user.email, subject: 'FT-15 test snag', text: 'Found on site.', ...authOk };
     const anon = new Api(app);
     expect((await anon.call('post', `/mail/inbound/${localPart}`, mail)).status).toBe(401);
     expect((await anon.call('post', `/mail/inbound/${localPart}`, mail, { 'x-inbound-token': 'wrong' })).status).toBe(401);
@@ -103,6 +105,24 @@ describe('mail inbound addresses', () => {
       { 'x-inbound-token': token });
     expect(stranger.status).toBe(200);
     expect(stranger.body.status).toBe('rejected');
+
+    // a mail from an active user's address without authentication results (a spoofed From) creates nothing
+    const spoof = await anon.call('post', `/mail/inbound/${localPart}`,
+      { message_id: `ft15-spoof-${process.pid}@test`, from: entry.user.email, subject: 'Spoofed', text: 'x' },
+      { 'x-inbound-token': token });
+    expect(spoof.status).toBe(200);
+    expect(spoof.body.status).toBe('rejected');
+    expect(spoof.body.record_id).toBeNull();
+
+    // an owner who is no longer active files nothing, even with a good token and an allowed sender
+    await db.query(`UPDATE users SET status = 'disabled' WHERE id = $1`, [entry.user.id]);
+    const inactive = await anon.call('post', `/mail/inbound/${localPart}`,
+      { message_id: `ft15-inactive-${process.pid}@test`, from: entry.user.email, subject: 'Owner gone', text: 'x', ...authOk },
+      { 'x-inbound-token': token });
+    expect(inactive.status).toBe(200);
+    expect(inactive.body.status).toBe('rejected');
+    expect(inactive.body.record_id).toBeNull();
+    await db.query(`UPDATE users SET status = 'active' WHERE id = $1`, [entry.user.id]);
 
     // the messages list shows the mail and its outcome
     const list = await api.call('get', `/settings/integrations/mail-inbound/${addressId}/messages`);
