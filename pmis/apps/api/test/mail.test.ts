@@ -309,6 +309,7 @@ describe('security alerts and notifications by mail', () => {
 
   it('a notification kind listed in mail.notification_kinds is also mailed to its recipient', async () => {
     const u = await makeUser(db, { assigned: true });
+    await setSetting('mail.notification_kinds', []); // 8108 seeds a default list; this test sets its own below
     await db.query(`INSERT INTO notifications (user_id, kind, title, body, link) VALUES ($1, 'task_assigned', 'Not mailed yet', 'b', '/tasks/1')`, [u.id]);
     expect((await db.query(`SELECT count(*) FROM mail_outbox WHERE to_user_id = $1`, [u.id])).rows[0].count).toBe('0');
     await setSetting('mail.notification_kinds', ['task_assigned']);
