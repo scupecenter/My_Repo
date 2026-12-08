@@ -439,6 +439,7 @@ CREATE OR REPLACE FUNCTION imp_batch_counts(p_batch uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE b public.import_batches%ROWTYPE; c record; st text;
 BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF NOT public.imp_batch_visible(p_batch) THEN RETURN NULL; END IF;
   SELECT * INTO b FROM public.import_batches WHERE id = p_batch;
   IF NOT FOUND THEN RETURN NULL; END IF;
