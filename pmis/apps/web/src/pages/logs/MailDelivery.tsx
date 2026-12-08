@@ -79,7 +79,7 @@ export function MailDelivery() {
       </div>
       {box.isError ? <ErrorState onRetry={() => void box.refetch()} /> : box.isLoading ? <LoadingSkeleton /> : (
         <div className="card p-2" data-testid="mail-outbox">
-          {box.items.length > 0 && <StandardTable<MailOutboxItem> screen="mail-outbox" testid="mail-table" cols={cols} rows={box.items} rowId={(m) => m.id} rowTestId={(m) => `mail-row-${m.id}`} noun="items" exportName="mail-outbox" />}
+          {box.items.length > 0 && <StandardTable<MailOutboxItem> screen="mail-outbox" testid="mail-table" headTestId={(id) => `mail-th-${id}`} cols={cols} rows={box.items} rowId={(m) => m.id} rowTestId={(m) => `mail-row-${m.id}`} noun="items" exportName="mail-outbox" />}
           {!box.items.length && <EmptyState title={t('logs.empty')} testid="mail-empty" />}
         </div>
       )}

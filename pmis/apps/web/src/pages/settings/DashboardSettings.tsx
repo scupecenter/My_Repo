@@ -26,6 +26,7 @@ import { ForecastMethod } from "./ForecastMethod";
 import { ForecastWindow } from "./ForecastWindow";
 import { SnapshotSchedule } from "./SnapshotSchedule";
 import { TabActivities } from "./TabActivities";
+import { SiteComplexitySwitch } from "./SiteComplexitySwitch";
 import { HealthBands } from "./HealthBands";
 import { CustomWidgets } from "./CustomWidgets";
 import { ShareLinksCard } from '@/components/DashboardShare';
@@ -213,6 +214,7 @@ export function DashboardSettings() {
 
       <SnapshotSchedule />
       <TabActivities />
+      <SiteComplexitySwitch />
       <ProgressRag />
       <CurveSource />
       <ForecastMethod />
