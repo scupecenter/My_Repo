@@ -19,13 +19,7 @@
   The answer covers the 200 most recent visible notifications and returns at most `limit` groups
   (default 20). No migration, no table, no permission key, no role, no grant change. Read, unread
   and snooze stay per notification; grouping writes nothing and changes no rule.
-- Web: the Inbox opens grouped by default, with a Grouped / Flat toggle (`?view=flat` for the old
-  list). Grouped rows sit under Today / Yesterday / Last week / Older headings, show the count,
-  and expand to the member rows with the same open / read-unread / snooze actions. The row markup
-  is shared (`src/components/InboxRow.tsx`, with the snooze menu) so the two views cannot drift.
-
-## Files
-
+- Web: one Group by control in the Inbox (`?group=record|kind|none`). `record` is the grouped view of this PR (server groups, date buckets) and is the default; `kind` and `none` are the flat list, with or without kind headers (UX-2). `?view=flat` from older links means `none`. The UX-2 triage (select boxes and bulk bar, Done and Later buttons, d / l / u keys) works on the rows of every view.
 - API: `apps/api/src/notifications/notifications.service.ts` (`grouped`, shared `listFilters`),
   `apps/api/src/notifications/notifications.controller.ts` (`GET /notifications/grouped`).
 - Contract: `contracts/openapi.yaml` (changelog 0.15.4257, path, `NotificationGroup` schema);
