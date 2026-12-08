@@ -74,3 +74,13 @@ SELECT msg_delete((SELECT id FROM messages WHERE thread_id = '{{T_ALICE_BOB}}' O
 -- @expect error 42501
 SELECT msg_forward((SELECT id FROM messages WHERE thread_id = '{{T_ALICE_BOB}}' ORDER BY created_at LIMIT 1), '{{CAROL}}');
 -- @end
+
+-- @case MO-09
+-- @title The attachments table has the shared shape of the messages family: uploaded_by and a nullable thread_id, no uploader_id
+-- @category messages
+-- @actor CAROL
+-- @region 1
+-- @expect output 2
+SELECT (SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'message_attachments' AND column_name IN ('uploaded_by', 'thread_id'))
+     - (SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'message_attachments' AND column_name = 'uploader_id');
+-- @end
