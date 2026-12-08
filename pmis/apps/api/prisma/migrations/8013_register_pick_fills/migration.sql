@@ -26,8 +26,10 @@ CREATE TRIGGER b_settings_pick_fills_delete BEFORE DELETE ON settings FOR EACH R
 GRANT INSERT, UPDATE ON settings TO pmis_definer;
 
 CREATE OR REPLACE FUNCTION pick_fills_json() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT jsonb_build_object(
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN (SELECT jsonb_build_object(
     'rows', coalesce((SELECT s.value -> 'rows' FROM public.settings s WHERE s.key = 'pick.fills'), '[]'::jsonb),
     'version', coalesce((SELECT (s.value ->> 'version')::int FROM public.settings s WHERE s.key = 'pick.fills'), 0),
     'updated_at', (SELECT s.updated_at FROM public.settings s WHERE s.key = 'pick.fills'),
@@ -38,8 +40,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
                     'links', (SELECT coalesce(jsonb_agg(jsonb_build_object('field', l ->> 'field', 'target_register', l ->> 'target_register')), '[]'::jsonb)
                               FROM jsonb_array_elements(coalesce(public.register_links_of(d.register_key::text), '[]'::jsonb)) l WHERE coalesce(l ->> 'target_register', '') <> '')
                   ) ORDER BY d.register_key), '[]'::jsonb)
-                  FROM public.register_definitions d))
-$$;
+                  FROM public.register_definitions d)));
+END $$;
 
 CREATE OR REPLACE FUNCTION pick_fill_values(p_register text, p_link_field text, p_target uuid) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
