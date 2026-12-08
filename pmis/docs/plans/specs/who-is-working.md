@@ -1,5 +1,7 @@
 # Who is working (presence on registers)
 
+Status (checked against main 2026-12-04): appears built, 3 of 4 identifiers and paths it names exist in the code.
+
 Advisory only: nothing is locked, hidden or widened. No grant, role, permission, visibility or audit change. A reader sees only the display names of people on records the reader could already open.
 
 ## What it is

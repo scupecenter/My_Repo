@@ -1,5 +1,7 @@
 # Automation centre (over the alert rules)
 
+Status (checked against main 2026-12-04): appears built, 4 of 4 identifiers and paths it names exist in the code.
+
 Choices recorded here:
 
 - No second rule engine. The centre reads and creates alert rules (0.15.242 and later). The action is a notification only.
