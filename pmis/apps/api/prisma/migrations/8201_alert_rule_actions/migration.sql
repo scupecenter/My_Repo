@@ -223,7 +223,7 @@ BEGIN
           PERFORM public.mail_send_to_user('alert_rule.action', (m ->> 'user_id')::uuid,
             '[PMIS] ' || regexp_replace(left(m ->> 'title', 180), '[\r\n]+', ' ', 'g'),
             (m ->> 'title') || E'\n\n' || coalesce((m ->> 'body') || E'\n\n', '') || CASE WHEN m ->> 'link' IS NOT NULL THEN 'Open: {{app_url}}' || (m ->> 'link') || E'\n\n' ELSE '' END
-              || 'GSDN Workspace. You receive this because an automation rule is set to email its audience.',
+              || 'Sham PMIS. You receive this because an automation rule is set to email its audience.',
             'alertrule:' || p_rule_id::text || ':' || p_period || ':' || p_target || ':' || (m ->> 'user_id'), false);
         END LOOP;
       END IF;
