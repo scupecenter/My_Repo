@@ -1,7 +1,8 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { renderApp, signIn } from '@/test/utils';
-import { invoices, recId } from '@/mocks/registersData';
+import { financialAdvances, invoices, recId } from '@/mocks/registersData';
 import { LinkedDerivedPreview, resolveLinkedPreview } from './P4cPanels';
 import { RegisterDrawer } from './RegisterDrawer';
 import type { RegisterRecord } from '@/api/types';
@@ -44,5 +45,14 @@ describe('C3-02 order picker in the record form', () => {
     renderApp(<RegisterDrawer def={invoices} recordId="new" onClose={() => {}} onOpen={() => {}} />);
     expect(await screen.findByTestId('reg-warehouse-order', undefined, { timeout: 15000 })).toBeInTheDocument();
     expect(screen.queryByTestId('reg-link-select-procurement_record_id')).toBeNull();
+  }, 20_000);
+  it('a new settlement record of Financial Advances shows the advance picker for advance_id', async () => {
+    await signIn('pm');
+    renderApp(<RegisterDrawer def={financialAdvances} recordId="new" onClose={() => {}} onOpen={() => {}} />);
+    const u = userEvent.setup();
+    await u.selectOptions(await screen.findByTestId('reg-record-type'), 'settlement');
+    const sel = await screen.findByTestId('reg-field-advance_id', undefined, { timeout: 15000 });
+    await waitFor(() => expect(within(sel).getAllByRole('option').length).toBeGreaterThan(1));
+    expect(screen.queryByTestId('reg-link-select-advance_id')).toBeNull();
   }, 20_000);
 });

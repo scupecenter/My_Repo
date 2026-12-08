@@ -117,13 +117,23 @@ export const p4cHandlers = [
 
   // 0181: the picker of a warehouse receipt and the receipts against an order
   http.get(`${B}/registers/:key/order-options`, ({ request, params }) => {
-    if (!['warehouse', 'car_dispatcher', 'financial_advances', 'issues', 'quality'].includes(String(params.key))) return undefined;
+    if (!['warehouse', 'car_dispatcher', 'financial_advances', 'issues', 'quality', 'change_control', 'invoices'].includes(String(params.key))) return undefined;
     const g = guard(); if (g) return g;
     const site = new URL(request.url).searchParams.get('site_id');
     const si = site ? siteIndex(site) : null;
     const items = R().records
       .filter((o: MockRecord) => o.register_key === 'procurement' && o.state === 'approved' && !/^\s*cancel/i.test(String(o.data.order_status ?? '')) && (si === null || o.site_index === si))
       .map((o: MockRecord) => ({ entity_id: o.entity_id, record_id: o.id, scope: o.data.scope, pr_no: o.data.pr_no, po_wo_no: o.data.po_wo_no, po_wo_date: o.data.po_wo_date, order_status: o.data.order_status, external_party: o.external_party ?? null }));
+    return HttpResponse.json({ items });
+  }),
+  // 0.15.330 (D58) / C3-02: the advances an expense or settlement names (approved, disbursed or being settled)
+  http.get(`${B}/registers/financial_advances/advance-options`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const site = new URL(request.url).searchParams.get('site_id');
+    const si = site ? siteIndex(site) : null;
+    const items = R().records
+      .filter((o: MockRecord) => o.register_key === 'financial_advances' && o.record_type === 'advance' && o.state === 'approved' && ['disbursed', 'settlement_in_progress'].includes(String(o.data.advance_state ?? '')) && (si === null || o.site_index === si))
+      .map((o: MockRecord) => ({ entity_id: o.entity_id, record_id: o.id, advance_state: o.data.advance_state, advance_kind: o.data.advance_kind, disbursed_date: o.data.disbursed_date, po_wo_no: o.data.po_wo_no, pr_no: o.data.pr_no }));
     return HttpResponse.json({ items });
   }),
   http.get(`${B}/registers/issues/risk-options`, () => {

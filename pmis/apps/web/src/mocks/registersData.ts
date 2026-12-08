@@ -168,6 +168,7 @@ export const financialAdvances: RegisterDefinition = {
     F('disbursed_amount', 'Disbursed (LYD)', 'المصروف (د.ل)', 'number', 'Advance'), F('disbursed_date', 'Disbursed on', 'تاريخ الصرف', 'date', 'Advance'),
     F('payment_ref', 'Payment reference', 'مرجع الدفع', 'text', 'Advance'),
     F('advance_state', 'Advance state', 'حالة العهدة', 'list', 'Advance', { in_list: true, options: ['requested', 'approved_for_disbursement', 'disbursed', 'settlement_in_progress', 'settled', 'closed', 'cancelled'] }),
+    F('advance_id', 'Advance', 'العهدة', 'text', 'Expense'),
     F('expense_date', 'Expense date', 'تاريخ المصروف', 'date', 'Expense'), F('amount', 'Amount (LYD)', 'المبلغ (د.ل)', 'number', 'Expense'),
     F('description', 'Description', 'الوصف', 'text', 'Expense'),
     F('returned_amount', 'Returned (LYD)', 'المرتجع (د.ل)', 'number', 'Settlement'), F('settlement_note', 'Settlement note', 'ملاحظة التسوية', 'text', 'Settlement'),
@@ -476,6 +477,8 @@ export function initRegisters() {
     // migration 0063 (Q114): (recId(16), after the P5 meeting) the approved TE Dismantle order of site 1, which the TE Dismantle part takes its contractor (FT) from
     rec('procurement', 'wo', 1, 'approved', { scope: 'TE Dismantle', delivery: 'Outsourced', pr_no: 'PR-2026-061', pr_date: '2026-09-25', po_wo_no: 'WO-2026-061', po_wo_date: '2026-09-28', order_status: 'Open' },
       { external_party: { id: 'e0000000-0000-4000-8000-000000000061', name: 'Desert Lift Services (synthetic)', type: 'cw_contractor' } }),
+    // 0.15.330 (D58) / C3-02: an approved, disbursed advance the expense and settlement forms name with the advance picker
+    rec('financial_advances', 'advance', 0, 'approved', { advance_scope: 'individual', advance_kind: 'CW materials', requested_amount: 8000, approved_amount: 8000, disbursed_amount: 8000, disbursed_date: '2026-09-15', advance_state: 'disbursed' }),
     // contract 0.13.2 (Q267): (recId(17)) an approved Quality snag record; a System Admin can cancel it if it was entered by mistake
     rec('quality', 'snag', 0, 'approved', { record_code: 'QS-2026-001', stage: 'CW QC', description: 'Grout missing at the base', severity: 'MAJOR', raised_date: '2026-10-10' }),
     // 0.15.240: Issue Log intake triage (recId(18) waits for a decision, recId(19) was deferred, recId(20) was accepted and is in the normal flow)
