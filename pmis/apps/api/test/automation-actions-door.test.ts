@@ -29,4 +29,8 @@ describe('automation_run_record_actions door', () => {
     expect(r.rows[0].prosrc).toContain("public.app_ctx() ->> 'via' IS DISTINCT FROM 'job'");
     expect(r.rows[0].prosrc).toContain("public.app_ctx_get('job_name') IS DISTINCT FROM 'alert_rules'");
   });
+  it('automation_action_enabled is not executable by the application role', async () => {
+    const r = await db.query(`SELECT has_function_privilege('pmis_app', 'public.automation_action_enabled(text)', 'EXECUTE') AS app, has_function_privilege('pmis_definer', 'public.automation_action_enabled(text)', 'EXECUTE') AS definer`);
+    expect(r.rows[0]).toEqual({ app: false, definer: true });
+  });
 });

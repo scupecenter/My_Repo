@@ -323,7 +323,7 @@ BEGIN
   GRANT EXECUTE ON FUNCTION alert_rule_notify(uuid, text, text, integer, jsonb, jsonb, text, text) TO pmis_definer;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION alert_rule_actions_errs(jsonb) TO pmis_app;
-    GRANT EXECUTE ON FUNCTION automation_action_enabled(text), automation_action_settings_json(),
+    GRANT EXECUTE ON FUNCTION automation_action_settings_json(),
       admin_set_automation_action_settings(jsonb, text), automation_run_record_actions(uuid, text, jsonb, text, text) TO pmis_app;
     GRANT EXECUTE ON FUNCTION alert_rule_notify(uuid, text, text, integer, jsonb, jsonb, text, text) TO pmis_app;
   END IF;
