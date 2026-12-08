@@ -102,7 +102,7 @@ const fresh = () => ({
   cfg: initCfg(),
   session: null as null | { account: string; linked: boolean; stepupAt: number | null; employee_id?: string; method?: 'local' | 'm365' },
   auth: {} as Record<string, Cred>,
-  /** Password right, code or enrolment still to do (the cookie pmis_2fa of the real server). */
+  /** Password right, code or enrolment still to do (the cookie sham_2fa of the real server). */
   pending: null as null | { account: string; kind: 'two_factor' | 'enrol' | 'device_code'; until: number },
   /** 0.9.2 self-service profile: the user's own edits (keyed by account) and the email change requests. */
   profiles: {} as Record<string, { display_name?: string; phone?: string | null; locale?: 'en' | 'ar'; theme?: 'light' | 'dark'; ui_brand?: Brand | null; ui_prefs?: Record<string, unknown>; email?: string; version: number }>,
@@ -110,6 +110,8 @@ const fresh = () => ({
   identity: initIdentity(),
   /** 0.15.97 (migration 0242): Settings, Screens, Login page (setting ui.login_page). */
   loginPage: initLoginPage(),
+  fieldForms: initFieldForms(),
+  fieldFormRows: [] as FieldFormRow[],
   capacityPlan: initCapacityPlan(),
   /** ENG-12 (migration 1452): the weekly timesheet mock - weeks by start day, entries by task|day, the one running timer. Here so a page reload keeps them. */
   time12: {
@@ -125,7 +127,7 @@ const fresh = () => ({
 });
 
 export type Db = ReturnType<typeof fresh>;
-const KEY = 'pmis-mock-db';
+const KEY = 'sham-mock-db';
 let mem: Db = fresh();
 const store = () => { try { return globalThis.localStorage ?? null; } catch { return null; } };
 
@@ -194,6 +196,14 @@ function initLoginPage() {
     version: 1, updated_at: null as string | null, updated_by: null as null | { id: string; display_name: string; employee_id: string | null },
   };
 }
+type FieldFormKindRec = { code: string; name_en: string; name_ar: string; enabled: boolean; signature: boolean; fields: { key: string; label_en: string; label_ar: string; type: 'text' | 'longtext' | 'number' | 'yesno' | 'choice'; required: boolean; options: string[] }[] };
+export type FieldFormRow = { id: string; client_id: string; site_id: string; form_code: string; answers: Record<string, unknown>; signature: string | null; signer_name: string | null; captured_at: string; submitted_at: string; submitted_by: { id: string; display_name: string; employee_id: string | null } | null };
+function initFieldForms() {
+  return { forms: [] as FieldFormKindRec[], version: 1, updated_at: null as string | null, updated_by: null as null | { id: string; display_name: string; employee_id: string | null } };
+}
+/** 0.15.1496: the field form kinds and the filled forms (older saved mock states have none). */
+export const fieldForms = () => (db().fieldForms ??= initFieldForms());
+export const fieldFormRows = () => (db().fieldFormRows ??= []);
 /** 0658: the render-only card fields and their defaults. */
 export const CARD_KEYS = ['show_remember', 'show_language_switch', 'show_theme_switch', 'show_help', 'welcome_title_en', 'welcome_title_ar', 'welcome_subtitle_en', 'welcome_subtitle_ar',
   // 0828: layout, info panel, background, overlay and the frozen notice
