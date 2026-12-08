@@ -16,6 +16,7 @@ import { downloadFile } from "@/api/client";
 import type { ListCatalogue, ListCatalogueInput, ListValue, RegisterColumnPatch } from "@/api/types";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
+import { DndRoot, DragItem, DropZone } from "@/components/dnd/Dnd";
 import { fieldErrors } from "@/lib/fields";
 
 const split = (s: string) =>
@@ -276,6 +277,7 @@ export function Lists() {
               {t("lists.mirrored")}
             </p>
           )}
+          <DndRoot onActive={(id) => setDrag(id ? id.replace(/^val:/, "") : null)} onDrop={(id, zone) => { const d = id.replace(/^val:/, ""), z = zone.replace(/^val:/, ""); if (d !== z) void placeValue(d, cur.values.findIndex((x) => x.id === z)); }}>
           {cur.code === "Regions" && (
             <p className="rounded-md bg-card2 p-3 text-sm" data-testid="lists-regions-note">
               {t("lists.regions_note")}
@@ -296,16 +298,16 @@ export function Lists() {
             </thead>
             <tbody>
               {cur.values.map((v) => (
-                <tr
+                <DropZone
+                  as="tr"
                   key={v.id}
-                  className={`border-t border-line ${v.is_active ? "" : "opacity-60"} ${drag === v.id ? "bg-hover" : ""}`}
+                  id={`val:${v.id}`}
+                  label={v.code}
+                  className={`border-t border-line ${v.is_active ? "" : "opacity-60"} ${drag === v.id ? "bg-hover" : ""} data-[over=true]:bg-accentSoft`}
                   data-testid={`lists-value-${v.code}`}
-                  onDragOver={(e) => { if (drag) e.preventDefault(); }}
-                  onDrop={() => { const d = drag; setDrag(null); if (d) void placeValue(d, cur.values.findIndex((x) => x.id === v.id)); }}
-                  onDragEnd={() => setDrag(null)}
                 >
                   <td className="p-2 mono">
-                    {!mirrored(cur) && <span draggable className="me-1 inline-block cursor-grab text-mute" data-testid={`lists-grip-${v.code}`} onDragStart={(e) => { setDrag(v.id); const tr = e.currentTarget.closest("tr"); if (tr) e.dataTransfer.setDragImage?.(tr, 0, 0); }}><GripVertical size={14} aria-hidden /></span>}
+                    {!mirrored(cur) && <DragItem as="span" id={`val:${v.id}`} label={v.code} preview={<span className="mono bg-card px-2 py-1">{v.code}</span>} className="me-1 inline-block cursor-grab text-mute" data-testid={`lists-grip-${v.code}`}><GripVertical size={14} aria-hidden /></DragItem>}
                     {v.code}
                     {!v.is_active && (
                       <span className="chip ms-1 bg-lockBg text-lockInk">
@@ -406,7 +408,7 @@ export function Lists() {
                       </>
                     )}
                   </td>
-                </tr>
+                </DropZone>
               ))}
               {!cur.values.length && (
                 <tr>
@@ -417,6 +419,7 @@ export function Lists() {
               )}
             </tbody>
           </table>
+          </DndRoot>
         </div>
       )}
       {cur && !mirrored(cur) && <ImportValues list={cur} />}
