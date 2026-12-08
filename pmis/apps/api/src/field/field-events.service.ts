@@ -24,7 +24,7 @@ export class FieldEventsService {
   constructor(private readonly db: DbService, private readonly access: AccessService) {}
 
   async record(auth: AuthContext, siteId: string, raw: unknown): Promise<Record<string, unknown>> {
-    const regions = await this.access.requireRegions('sites', 'view');
+    const regions = await this.access.requireRegions('sites', 'edit');
     if (!uuidSchema.safeParse(siteId).success) throw problems.notFound('The site does not exist or is not visible to you.');
     const body = (raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}) as Record<string, unknown>;
     const kind = body.kind as FieldEventKind;

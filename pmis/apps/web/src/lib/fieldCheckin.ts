@@ -64,7 +64,7 @@ export function buildCrewCheckin(i: CrewCheckinInput, settings: Partial<FieldChe
   if (!geo.ok && !overridden) errors.push(`geofence_${geo.result}`);
   if (errors.length) return { ok: false, payload: null, errors };
   return { ok: true, errors: [], payload: { kind: 'crew_checkin', site_id: i.site_id, crew_member_ids: crew,
-    checked_in_at: now.toISOString(), lat: i.fix?.lat ?? null, lon: i.fix?.lon ?? null,
+    checked_in_at: now.toISOString(), gps_captured_at: i.fix?.captured_at ?? null, lat: i.fix?.lat ?? null, lon: i.fix?.lon ?? null,
     accuracy_m: i.fix?.accuracy_m ?? null, distance_m: geo.distance_m, geofence_result: geo.result,
     geofence_radius_m: geo.radius_m, override_reason: overridden ? override : null, note: (i.note ?? '').trim() || null } };
 }

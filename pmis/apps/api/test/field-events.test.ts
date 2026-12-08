@@ -13,7 +13,7 @@ const S = FIELD_CHECKIN_SEED;
 
 const checkin = (over: Record<string, unknown> = {}) => ({
   kind: 'crew_checkin', site_id: SITE, crew_member_ids: [CREW],
-  checked_in_at: '2026-12-06T11:00:00Z', lat: 32.9005, lon: 13.1905, accuracy_m: 20,
+  checked_in_at: '2026-12-06T11:00:00Z', gps_captured_at: '2026-12-06T10:59:30Z', lat: 32.9005, lon: 13.1905, accuracy_m: 20,
   distance_m: 1, geofence_result: 'inside', geofence_radius_m: 300, override_reason: null, note: null, ...over,
 });
 const signoff = (over: Record<string, unknown> = {}) => ({
@@ -39,6 +39,8 @@ describe('field events server re-check (3404)', () => {
     expect(codes('crew_checkin', checkin({ lat: null, lon: null }))).toContain('geofence_no_gps');
     expect(codes('crew_checkin', checkin(), S, { latitude: null, longitude: null })).toContain('geofence_no_gps');
     expect(codes('crew_checkin', checkin({ accuracy_m: 500 }))).toContain('geofence_inaccurate');
+    expect(codes('crew_checkin', checkin({ gps_captured_at: '2026-12-06T10:00:00Z' }))).toContain('geofence_stale');
+    expect(codes('crew_checkin', checkin({ gps_captured_at: null }))).toContain('geofence_stale');
   });
 
   it('refuses an empty crew, another site, a disabled switch and stale or future times', () => {

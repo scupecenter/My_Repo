@@ -97,6 +97,14 @@ function checkCrewCheckin(errors: FieldEventError[], base: string, raw: unknown,
   if (acc !== null && (acc < 0 || acc > s.max_gps_accuracy_m)) {
     errors.push({ path: `${base}/accuracy_m`, code: 'geofence_inaccurate', message: `GPS accuracy must be within ${s.max_gps_accuracy_m} m.` });
   }
+  if (hasFix) {
+    const cap = typeof p.gps_captured_at === 'string' ? new Date(p.gps_captured_at).getTime() : NaN;
+    const at = typeof p.checked_in_at === 'string' ? new Date(p.checked_in_at).getTime() : NaN;
+    const age = (at - cap) / 1000;
+    if (!Number.isFinite(age) || age < -60 || age > s.max_gps_age_seconds) {
+      errors.push({ path: `${base}/gps_captured_at`, code: 'geofence_stale', message: `The GPS fix must be at most ${s.max_gps_age_seconds} s old.` });
+    }
+  }
   if (!hasFix || site.latitude === null || site.longitude === null) {
     errors.push({ path: `${base}/lat`, code: 'geofence_no_gps', message: 'No GPS point, or the site has no registered coordinates.' });
     return;
