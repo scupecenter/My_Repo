@@ -489,7 +489,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | data_reset_request_files | KEEP | The files of each Settings reset and where they went (moved, missing, refused). Evidence, never deleted. |
 | report_deliveries | KEEP | The Report Center delivery log (8621): who was sent what and when, with the saved figures. Evidence of what left the system, never deleted. |
 | report_delivery_recipients | KEEP | The recipients of each report delivery (8621); part of the same evidence. |
-| report_delivery_contacts | KEEP | The company contacts of each report delivery (8619), with the address as it was when sent; part of the same evidence. |
+| report_delivery_contacts | KEEP | The company contacts of each report delivery (9340; the table moved there from 8619 for replay order), with the address as it was when sent; part of the same evidence. |
 
 ### MIXED
 
