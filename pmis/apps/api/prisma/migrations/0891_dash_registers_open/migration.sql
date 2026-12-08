@@ -22,6 +22,8 @@ CREATE OR REPLACE FUNCTION registers_open_cfg_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE s record; idle int; due jsonb; regs jsonb;
 BEGIN
+  IF public.app_actor() IS NULL AND pg_trigger_depth() = 0 AND coalesce(current_setting('is_superuser', true), 'off') <> 'on' AND public.app_ctx_get('via') IS DISTINCT FROM 'job' THEN
+    RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT value, updated_at, updated_by INTO s FROM public.settings WHERE key = 'dashboard.registers_open';
   idle := coalesce((s.value ->> 'idle_days')::int, 30);
   due := coalesce(s.value -> 'due_fields', '{}'::jsonb);
