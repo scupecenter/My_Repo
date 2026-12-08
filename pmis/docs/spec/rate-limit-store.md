@@ -9,12 +9,12 @@ The in-memory sliding windows of `RateLimiter` (`apps/api/src/auth/rate-limiter.
 - Cleanup: expired rows of a key on its next check; everything older than 24 hours once a minute.
 - Out of scope: the Idempotency-Key store, and every other security setting and permission.
 
-## Layer 2 (migration 1460, 2026-12-01): the table sits behind definer doors
+## Layer 2 (migration 1460, recut 2026-12-09): the door rule on the definer functions
 
-- Row security on and forced on `rate_limit_events`; the only policy is for `pmis_definer`. `pmis_app` has no right on the table (also revoked in `db/sql/app_grants.sql` for fresh databases).
-- The API reaches the table only through five SECURITY DEFINER functions owned by `pmis_definer`, EXECUTE granted to `pmis_app`: `rl_hit` (one window check and the counted attempt under the per-key advisory lock), `rl_fail_wait` (the failure count and newest failure of a key), `rl_fail` (record a failure, keep only the newest 999), `rl_sweep` (drop every row older than a day) and `rl_reset` (clear; the test suites call it between cases, the runtime never does).
-- Behaviour, limit values and Settings are unchanged: the functions do exactly what the raw statements of migration 1380 did, each call one statement outside the request transaction.
-- Data reset: `rate_limit_events` is KEEP in `data_reset_plan()` (transient attempt state, no site data), with `GRANT SELECT, UPDATE` to `pmis_reset_owner`.
+- 1380 carries the definer layer itself (row security forced, the pmis_definer policy, no table right for the application role, the five SECURITY DEFINER functions, the data-reset coverage).
+- 1460 is tighten only on top of it: `rl_reset` and `rl_sweep` run only inside the signed job context (via = job with a job name; the API signs it as `rate_limit_reset` / `rate_limit_sweep`), a bare session is refused; `rl_hit` and `rl_fail_add` keep their EXECUTE grant with a grant-gate reason (pre-login counters, no actor to check).
+- Signatures, ownership, grants and behaviour are unchanged from 1380.
+
 
 ## Access (hardening)
 Row security is on and forced on `rate_limit_events`. The application role (`pmis_app`) has no right on the table. The limiter reaches it only through five definer functions with EXECUTE for `pmis_app`: `rl_hit`, `rl_fail_state`, `rl_fail_add`, `rl_reset`, `rl_sweep` (the pattern of the Idempotency-Key store, 1406). This also satisfies the RLS coverage check without touching `tools/rls-allowlist.txt`. The table is KEEP in the data reset plan (transient state, no site data). `rl_reset` can wipe every window; it was already possible with the earlier plain grant.
