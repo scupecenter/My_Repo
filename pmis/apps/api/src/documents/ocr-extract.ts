@@ -1,3 +1,4 @@
+import { readEnvWithFallback } from '../config/env-fallback';
 import { resolve } from 'node:path';
 import { PDFParse } from 'pdf-parse';
 import { createWorker } from 'tesseract.js';
@@ -37,7 +38,7 @@ export function ocrKindOf(name: string, mime: string): OcrKind | null {
  * Where the worker finds its language data. The eng and ara traineddata (tessdata_best_int, Apache-2.0) are vendored in
  * the repository under apps/api/assets/ocr and ship with the package, so the worker never downloads anything at run
  * time: it is always given a local langPath and a cacheMethod of none, which also stops it from writing a cache.
- * PMIS_OCR_LANG_PATH may point at another local directory holding eng.traineddata.gz and ara.traineddata.gz.
+ * SHAM_OCR_LANG_PATH may point at another local directory holding eng.traineddata.gz and ara.traineddata.gz.
  * When the data cannot be loaded the worker factory rejects and the batch logs a System Log error instead of crashing.
  */
 export function ocrLangPathDefault(): string {
@@ -46,7 +47,7 @@ export function ocrLangPathDefault(): string {
 }
 
 export function ocrWorkerOptions(): { langPath: string; cacheMethod: 'none'; gzip: boolean } {
-  const langPath = process.env.PMIS_OCR_LANG_PATH?.trim() || ocrLangPathDefault();
+  const langPath = readEnvWithFallback('SHAM_OCR_LANG_PATH', 'PMIS_OCR_LANG_PATH')?.trim() || ocrLangPathDefault();
   return { langPath, cacheMethod: 'none', gzip: true };
 }
 

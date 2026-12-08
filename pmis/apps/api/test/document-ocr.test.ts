@@ -6,7 +6,7 @@ import { PNG, docFlow, slotOf, upload } from './doc-helpers';
 
 /** A valid one-page PDF without a text layer (a scan): the renderer accepts it, the text extractor finds nothing. */
 const SCANNED_PDF = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 100]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF');
-import { startApp, superDbDocs } from './helpers';
+import { beginAs, startApp, superDbDocs } from './helpers';
 import { G } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 // Loaded after the helpers on purpose: a direct import of the service first changes the module evaluation order and breaks the registers/sites dependency cycle.
@@ -53,10 +53,37 @@ async function seedFiles() {
   return { slot, imgUnsupported, imgEmpty, imgDone, pdfEmpty, addImage };
 }
 
+// migration 1471: the config door answers a signed-in session or the signed context of the OCR job, so these reads run as that job
+const asOcrJob = async (sql: string, params: unknown[] = []) => {
+  await db.query('BEGIN');
+  try {
+    await beginAs(db, null, { via: 'job', jobName: 'document_ocr' });
+    return await db.query(sql, params);
+  } finally {
+    await db.query('ROLLBACK');
+  }
+};
+
+describe('document_ocr_config needs an actor or the OCR job context (1471)', () => {
+  it('refuses a call with no actor and no job context, and another job name; answers the OCR job', async () => {
+    for (const over of [{}, { via: 'job' as const, jobName: 'other_job' }]) {
+      await db.query('BEGIN');
+      try {
+        await beginAs(db, null, over);
+        await expect(db.query(`SELECT document_ocr_config()`)).rejects.toMatchObject({ code: '42501' });
+      } finally {
+        await db.query('ROLLBACK');
+      }
+    }
+    const r = await asOcrJob(`SELECT document_ocr_config() AS c`);
+    expect(typeof (r.rows[0].c as { enabled: boolean }).enabled).toBe('boolean');
+  });
+});
+
 describe('document_ocr_pending and document_ocr_put (migration 0892)', () => {
   it('selects only clean-scan image files with an unsupported or empty text row never OCRed, and the writer stamps the attempt', async () => {
     const s = await seedFiles();
-    const pending = await db.query(`SELECT file_id::text AS id FROM document_ocr_pending(200)`);
+    const pending = await asOcrJob(`SELECT file_id::text AS id FROM document_ocr_pending(200)`);
     const ids = pending.rows.map((r: { id: string }) => r.id);
     expect(ids).toContain(s.imgUnsupported);
     expect(ids).toContain(s.imgEmpty);
@@ -67,7 +94,7 @@ describe('document_ocr_pending and document_ocr_put (migration 0892)', () => {
     const row = await db.query(`SELECT status, text_norm, chars, ocr_at IS NOT NULL AS stamped FROM document_texts WHERE file_id = $1`, [s.imgUnsupported]);
     expect(row.rows[0]).toMatchObject({ status: 'done', text_norm: `scanned tower note ${U}`, stamped: true });
     expect(row.rows[0].chars).toBe(`scanned tower note ${U}`.length);
-    const pendingAfter = await db.query(`SELECT count(*)::int AS n FROM document_ocr_pending(200) WHERE file_id = $1`, [s.imgUnsupported]);
+    const pendingAfter = await asOcrJob(`SELECT count(*)::int AS n FROM document_ocr_pending(200) WHERE file_id = $1`, [s.imgUnsupported]);
     expect(pendingAfter.rows[0].n).toBe(0);     // ocr_at marks the attempt: never read twice
     await expect(db.query(`SELECT document_ocr_put($1::uuid, 'failed', '')`, [s.imgEmpty])).rejects.toThrow(/bad status/);
     await expect(db.query(`SELECT document_ocr_put($1::uuid, 'done', 'x')`, [randomUUID()])).rejects.toThrow(/unknown file/);
@@ -199,10 +226,10 @@ describe('the OCR options (migration 1471, contract 0.15.1471)', () => {
     expect(seenLangs[0]).toEqual(['eng']);
     await db.query(`UPDATE document_files SET size_bytes = 3 * 1024 * 1024 WHERE id = $1`, [s.imgDone]);
     await db.query(`UPDATE document_texts SET status = 'unsupported' WHERE file_id = $1`, [s.imgDone]);
-    const capped = await db.query(`SELECT count(*)::int AS n FROM document_ocr_pending(200) WHERE file_id = $1`, [s.imgDone]);
+    const capped = await asOcrJob(`SELECT count(*)::int AS n FROM document_ocr_pending(200) WHERE file_id = $1`, [s.imgDone]);
     expect(capped.rows[0].n).toBe(0);               // over max_mb = 2
     // a file already stamped is never read again, even when its status is empty
-    const done = await db.query(`SELECT count(*)::int AS n FROM document_ocr_pending(200) p JOIN document_texts t ON t.file_id = p.file_id WHERE t.ocr_at IS NOT NULL`);
+    const done = await asOcrJob(`SELECT count(*)::int AS n FROM document_ocr_pending(200) p JOIN document_texts t ON t.file_id = p.file_id WHERE t.ocr_at IS NOT NULL`);
     expect(done.rows[0].n).toBe(0);
     // restore the defaults for the next suite
     const st3 = await admin.api.call('get', '/admin/document-search-index');
