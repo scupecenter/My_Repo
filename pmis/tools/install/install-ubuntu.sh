@@ -497,7 +497,7 @@ for d in "$MIGRATIONS_DIR"/[0-9]*/; do
   [[ $(psql_su -d "$DB_NAME" -c "SELECT 1 FROM $(track_schema).migrations WHERE name = '$n'") == 1 ]] && continue
   echo "   $n"
   # Each migration, its name record and its checksum commit together, or none of them does. Both go to whichever tracking schema exists after the
-  # migration ran (8854 itself renames pmis_admin to sham_admin), so the inserts are built at run time instead of naming a fixed schema.
+  # migration ran, so the inserts are built at run time instead of naming a fixed schema.
   sum=$(sham_sha "$d/migration.sql")
   { echo "BEGIN;"; cat "$d/migration.sql"; echo
     echo "DO \$rec\$ DECLARE s text; BEGIN SELECT CASE WHEN to_regclass('sham_admin.migrations') IS NOT NULL THEN 'sham_admin' ELSE 'pmis_admin' END INTO s; EXECUTE format('INSERT INTO %s.migrations (name) VALUES (%L)', s, '$n'); EXECUTE format('INSERT INTO %s.sham_migration_checksums (name, sha256, source) VALUES (%L, %L, ''apply'') ON CONFLICT (name) DO NOTHING', s, '$n', '$sum'); END \$rec\$;"

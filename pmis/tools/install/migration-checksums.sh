@@ -2,8 +2,8 @@
 # Migration checksums (<tracking schema>.sham_migration_checksums).
 #
 # When the installer applies a migration it records the SHA-256 of that migration's SQL next to the name record
-# (<tracking schema>.migrations). The tracking schema is sham_admin once migration 8854 has renamed pmis_admin,
-# else pmis_admin; sham_track_schema resolves it the same way install-ubuntu.sh's track_schema does. On later runs every recorded migration is re-hashed and compared:
+# (<tracking schema>.migrations). The tracking schema is sham_admin when it exists, else pmis_admin (a database
+# that still has it); sham_track_schema resolves it the same way install-ubuntu.sh's track_schema does. On later runs every recorded migration is re-hashed and compared:
 #   - a recorded migration without a stored checksum gets one once, on the first run (trust on first use, logged);
 #   - a stored checksum that differs from the shipped file stops the install with a clear message, before anything
 #     else changes.
@@ -17,8 +17,8 @@ declare -F die >/dev/null || die() { printf 'xx %s\n' "$*" >&2; exit 1; }
 
 sham_sha() { sha256sum "$1" | cut -d' ' -f1; }
 
-# The tracking schema is sham_admin once migration 8854 has renamed pmis_admin, else pmis_admin - the same rule
-# install-ubuntu.sh's track_schema uses. Resolved at call time: 8854 itself moves both tables in its own run.
+# The tracking schema is sham_admin when it exists, else pmis_admin (a database that still has it) - the same
+# rule install-ubuntu.sh's track_schema uses. Resolved at call time: the schema in use may differ after a migration runs.
 sham_track_schema() {
   if [[ $(psql_su -d "$DB_NAME" -c "SELECT to_regclass('sham_admin.migrations') IS NOT NULL") == t ]]; then echo sham_admin; else echo pmis_admin; fi
 }

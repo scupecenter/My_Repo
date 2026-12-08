@@ -61,13 +61,13 @@ SHAM_BACKFILL=1 sham_verify >/dev/null
 before=$(cat "$fx/db_sums")
 sham_record 0001_alpha "$fx/migrations/0003_gamma/migration.sql" test
 [[ $(cat "$fx/db_sums") == "$before" ]] || fail "sham_record overwrote an existing row"
-[[ $(sort -u "$fx/db_schemas") == pmis_admin ]] || fail "before the rename the checksums should resolve to pmis_admin: $(cat "$fx/db_schemas")"
+[[ $(sort -u "$fx/db_schemas") == pmis_admin ]] || fail "with only pmis_admin present the checksums resolve to pmis_admin: $(cat "$fx/db_schemas")"
 
-# 6. after migration 8854 renames pmis_admin to sham_admin the same helpers resolve to sham_admin
+# 6. with sham_admin present the same helpers resolve to sham_admin
 echo t > "$fx/db_track"
 : > "$fx/db_sums"; : > "$fx/db_schemas"
 out=$(SHAM_BACKFILL=1 sham_verify) || fail "sham-schema run died: $out"
 [[ $(wc -l < "$fx/db_sums") == 3 ]] || fail "sham-schema run did not record 3 checksums: $(cat "$fx/db_sums")"
-[[ $(sort -u "$fx/db_schemas") == sham_admin ]] || fail "after the rename the checksums should resolve to sham_admin: $(cat "$fx/db_schemas")"
+[[ $(sort -u "$fx/db_schemas") == sham_admin ]] || fail "with sham_admin present they resolve to sham_admin: $(cat "$fx/db_schemas")"
 
 echo "ok: checksum backfill, match, mismatch stop, unshipped skip, verify-only and tracking-schema resolution all behave"
