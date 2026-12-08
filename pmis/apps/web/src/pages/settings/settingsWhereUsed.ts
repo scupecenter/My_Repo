@@ -6,6 +6,9 @@
 export interface WhereUsed { en: string; ar: string; to?: string }
 
 export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
+  'mail/mailbox': { en: 'The personal company mailbox on the Mail screen: its address, provider and sync state.', ar: 'البريد الشخصي للموظف في شاشة البريد: العنوان والمزود وحالة المزامنة.', to: '/mail' },
+  'mail/module': { en: 'The switch that turns the whole Mail section on or off for everyone.', ar: 'مفتاح تشغيل قسم البريد بالكامل أو إيقافه للجميع.' },
+  'mail/shared': { en: 'The shared inboxes of the Mail section and the members who work on each.', ar: 'صناديق البريد المشتركة في قسم البريد والأعضاء الذين يعملون على كل منها.' },
   'sla/rules': { en: 'Task due dates and late flags on My Work, the site task list, the dashboard SLA card and the SLA reports.', ar: 'مواعيد استحقاق المهام وعلامات التأخر في عملي وقائمة مهام الموقع وبطاقة SLA في لوحة المعلومات وتقارير SLA.', to: '/dashboard' },
   'sla/calendar': { en: 'Working days and holidays used when SLA clocks count time, and the delay periods on the dashboard.', ar: 'أيام العمل والعطل التي تحسبها ساعات SLA وفترات التأخير في لوحة المعلومات.' },
   'sla/weights': { en: 'Progress percentages of sites and the dashboard progress, S-curve and Project Status figures.', ar: 'نسب تقدم المواقع وأرقام التقدم ومنحنى S وحالة المشروع في لوحة المعلومات.', to: '/dashboard' },
@@ -84,6 +87,7 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'security/tokens': { en: 'Whether people may make personal read-only API tokens, how long they last and how many each person may hold.', ar: 'هل يستطيع الناس إنشاء رموز API شخصية للقراءة فقط، ومدة صلاحيتها، وعدد الرموز المسموح لكل شخص.' },
   'security/guests': { en: 'Whether guest access is on: limited outside accounts that end on a date.', ar: 'هل الوصول للضيوف مفعّل: حسابات خارجية محدودة تنتهي في تاريخ محدد.' },
   'screens/currencies': { en: 'The list of currencies (code, symbol, decimals, active) and the base currency. Money on every screen is shown with them. Display only: amounts are stored as entered and nothing is converted.', ar: 'قائمة العملات (الرمز والعلامة وخانات الكسور والتفعيل) والعملة الأساسية. تُعرض بها الأموال في كل الشاشات. للعرض فقط: تُحفظ المبالغ كما أُدخلت ولا يحدث أي تحويل.' },
+  'screens/marketplace-approvals': { en: 'Requests to install, remove, suspend, resume or roll back a marketplace part, with who asked, who approved and who applied; the release records with their security scan and compatibility check. System administrators only.', ar: 'طلبات تثبيت أو إزالة أو تعليق أو استئناف أو تراجع عن جزء من سوق الإضافات، ومن طلب ومن وافق ومن نفّذ؛ وسجلات الإصدارات مع فحصها الأمني وفحص التوافق. لمديري النظام فقط.' },
   'screens/dashboard': { en: 'The dashboard: targets, KPI colours, the cards of each tab and their order, health bands, custom metrics.', ar: 'لوحة المعلومات: المستهدفات وألوان المؤشرات وبطاقات كل تبويب وترتيبها وحدود الصحة والمؤشرات المخصصة.', to: '/dashboard' },
   'screens/tables': { en: 'The Display menu of the tables: default columns, density and page size.', ar: 'قائمة العرض في الجداول: الأعمدة الافتراضية والكثافة وحجم الصفحة.' },
   'screens/records': { en: 'How a record opens (page, side panel or dialog). Personal to each user.', ar: 'طريقة فتح السجل (صفحة أو لوحة جانبية أو نافذة). شخصي لكل مستخدم.' },
