@@ -65,6 +65,24 @@ BEGIN
   END IF;
 END $$;
 
+-- data reset: KEEP as a log table (append-only), patched in place (0361 pattern)
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''audit_log_archive''' IN def) = 0 THEN
+    IF position('''audit_field_changes''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the audit_field_changes anchor was not found'; END IF;
+    EXECUTE replace(def, '''audit_field_changes''', '''audit_field_changes'', ''audit_log_archive''');
+  END IF;
+END $$;
+
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
+    GRANT SELECT, UPDATE ON public.audit_log_archive TO pmis_reset_owner;
+  END IF;
+END $$;
+
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 2. The 001 guard gains the keyed purge exception, mirroring the 044 guard of the other two logs
 -- ---------------------------------------------------------------------------------------------------------------------
