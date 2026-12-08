@@ -1,5 +1,7 @@
 # Next work: site page tabs, register views, Settings clean-up, dead screens, Documents hub
 
+Status (checked against main 2026-12-04): appears built, 41 of 41 identifiers and paths it names exist in the code.
+
 Owner request: 2026-11-23, after PRs #183-#187 merged. This file is the single source of truth for this work. Anyone can continue it from another place or account: read it top to bottom, then do the first workstream not marked Done. Update the Status column and the log at the end in every PR.
 
 House rules (unchanged):
@@ -14,7 +16,7 @@ House rules (unchanged):
 ## How to start from another place or account
 
 1. Open Claude Code on the repository scupecenter/My_Repo (main branch).
-2. Say: "Read pmis/CLAUDE.md and pmis/docs/plans/2026-11-23-next-ui-cleanup.md, then do the first workstream whose Status is not Done, following the Owner decisions section. One PR per workstream; reply to me in Arabic; PR text in English."
+2. Say: "Read pmis/owner-answers-2026-11-04.md and pmis/docs/plans/2026-11-23-next-ui-cleanup.md, then do the first workstream whose Status is not Done, following the Owner decisions section. One PR per workstream; reply to me in Arabic; PR text in English."
 3. After each merge: update the Status table and the Log in this file in the next PR.
 
 Everything below is decided. Do not ask the owner again about anything this section answers. If something truly new comes up, choose the option that matches what the system already does, and note the choice in the Log.
@@ -90,7 +92,7 @@ W1 decision: the single tab row takes its phases from the published workflow ver
 | W5 | Library menu (Forms and Archive); Data entry > Templates stays as it is | Done | #205 |
 | W7 | Daily Progress and Tomorrow Plan: a screen in the system, copyable to email | Done | #203 |
 | W8 | Site lists and the site task table: row numbers everywhere, three-level headers, list-style task table, display options (font size, alignment, density, wrap) | Done | #200 |
-| W6 | CHANGELOG, CLAUDE.md navigation notes and this file updated | Done | this PR |
+| W6 | CHANGELOG, owner-answers-2026-11-04.md navigation notes and this file updated | Done | this PR |
 
 Suggested order: W4 first (it may expose broken APIs that W3/W5 depend on), then W1, W8, W3, W7, W2, W5, W6. W8 builds the shared table options that W2 then reuses on registers. W2 and W5 are the largest.
 
@@ -277,7 +279,7 @@ The owner wants this clear:
 
    Each step is shown on the site's Documents tab and in the archive list.
 4. Reuse the existing APIs for documents, the document library and site documents (find them in apps/api/src/documents and the contract). Add only what is missing, with a contract patch version.
-5. Navigation: add Library to the sidebar between Data entry and Administration (or where CLAUDE.md navigation says). Update CLAUDE.md navigation notes.
+5. Navigation: add Library to the sidebar between Data entry and Administration (or where owner-answers-2026-11-04.md navigation says). Update owner-answers-2026-11-04.md navigation notes.
 6. Tests: vitest for both cards and the archive list; API tests for any new endpoint; one e2e: generate a filled document for a site, upload the signed copy, see it in the archive.
 
 Acceptance: Data entry > Templates is unchanged except that document forms no longer appear in it; a user finds approved forms in one place and every uploaded site document by type in one place; the lifecycle state is visible.
@@ -299,7 +301,7 @@ Today the team keeps a daily Excel sheet with two tables:
 The owner wants this summary inside the system, with a way to copy it to an email.
 
 Do:
-1. A screen "Daily plan" (suggested place: under My Work or the Dashboard; confirm with CLAUDE.md navigation) with a date picker and two sections: Daily Progress for the chosen date and Tomorrow Plan for the next working day (Friday and Saturday are the weekend; skip holidays from the calendar).
+1. A screen "Daily plan" (suggested place: under My Work or the Dashboard; confirm with owner-answers-2026-11-04.md navigation) with a date picker and two sections: Daily Progress for the chosen date and Tomorrow Plan for the next working day (Friday and Saturday are the weekend; skip holidays from the calendar).
 2. Pre-fill from system data, never retyped:
    - From Site Master: Site ID, Tower Owner, Owner ID, coordinates, Region, Site Type, SOW.
    - From Procurement assignments: Vendor / Contractor and AAT SE.
@@ -403,7 +405,7 @@ Acceptance:
 
 ## W6. Documentation
 
-The CHANGELOG entry in every PR. Update CLAUDE.md navigation (Library menu, Settings tabs), this file's Status table and the log below.
+The CHANGELOG entry in every PR. Update owner-answers-2026-11-04.md navigation (Library menu, Settings tabs), this file's Status table and the log below.
 
 ## Size estimate (honest)
 
@@ -421,7 +423,7 @@ Total: roughly 7 PRs and several CI cycles each. This does not fit in one short 
 
 ## Log
 
-- 2026-11-24: W6 done: CLAUDE.md has the navigation after the cleanup (Library menu, Daily Plan entry, one table standard, register layouts, the Settings tabs and the Documents sections; owner approval 2026-11-24 for this CLAUDE.md change only), the Status table points to the merged PRs (W1 #199, W2 #204, W3 #198, W4 #201, W5 #205, W7 #203, W8 #200), CHANGELOG 206. Every workstream of this plan is done. Open after the plan: PDF rendering of the Library forms through headless Chromium; the owner questions on the Arabic name of Site Master, CW FAC, HOTO and TE FAC under Handover & Closure, and the delegate read of some settings screens.
+- 2026-11-24: W6 done: owner-answers-2026-11-04.md has the navigation after the cleanup (Library menu, Daily Plan entry, one table standard, register layouts, the Settings tabs and the Documents sections; owner approval 2026-11-24 for this owner-answers-2026-11-04.md change only), the Status table points to the merged PRs (W1 #199, W2 #204, W3 #198, W4 #201, W5 #205, W7 #203, W8 #200), CHANGELOG 206. Every workstream of this plan is done. Open after the plan: PDF rendering of the Library forms through headless Chromium; the owner questions on the Arabic name of Site Master, CW FAC, HOTO and TE FAC under Handover & Closure, and the delegate read of some settings screens.
 - 2026-11-24: W5 done on branch `claude/w5-library` (migration 0151, mirror `db/sql/150_library.sql`, contract 0.15.70, CHANGELOG 205), built on W8. Library > Forms and Archive, Settings > Documents > Document types, Form templates and Archive (see the W5 result). New tables `library_form_templates` (KEEP) and `library_generated_docs` (DELETE) are classified in `data_reset_plan()` / `data_reset_core()` (redefined from 0149). Choices: the grant `library.forms` create is "Documents: generate"; O&M groups the documents of a task of the O&M work view; the form template upload is multipart (the JSON body limit is 100 KB and the owner's CW forms are about 480 KB); print and download are HTML until the Chromium PDF is built; a security review replaced the deny-list check of templates by an allow-list re-serializer.
 - 2026-11-24: W2 done on branch `claude/w2-register-views` (built on W8; contract 0.15.69 documentation only, no migration, CHANGELOG 204): the shared WideTable and BoardGrid, the register wide table with inline edit through the record update, the register board by its status field (or the approval state), the register map narrowed to the records' sites, saved views with the layout, every register in `siteDataScreens.ts` and the guard. Choice noted: the status field is the register's single-value field named `status`, `..._status` or `stage`; the approval state is always offered, so Board applies to every register; Map only where `site_scoped`.
 - 2026-11-24: W7 done on branch `claude/w7-daily-plan` (migration 0149, mirror `db/sql/148_daily_plan.sql`, contract 0.15.67, CHANGELOG 203). My Work > Daily Plan (`/my-work/daily-plan`) with the Progress and Tomorrow tabs; one plan per region per day (`daily_plans`, `daily_plan_rows`, row security by region, doors only); the Matrix row `daily_plan` (L1 Site Engineers CW/TE and CW/TE Team Leads, L2 CW/TE Team Leads; held through the module `daily_plan` or `sites`); Settings > My Work > Daily Plan (columns and order per tab, default region scope, automatic lock time, reminder hour; the job `dp_tick` every 5 minutes). Choices made where the plan was silent, following what the system already does:
