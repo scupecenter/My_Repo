@@ -141,6 +141,7 @@ CREATE OR REPLACE FUNCTION report_share_open(p_token_hash text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE s public.report_shares%ROWTYPE; st public.settings%ROWTYPE;
 BEGIN
+  -- grant-gate: public anonymous door by design. The caller proves itself with the secret (a sha256 hash that must match a stored, unrevoked, unexpired link) and the settings switch must be ON; it returns only the saved snapshot and counts the opening.
   IF p_token_hash IS NULL OR p_token_hash !~ '^[0-9a-f]{64}$' THEN RETURN NULL; END IF;
   SELECT * INTO st FROM public.settings WHERE key = 'reports.public_share';
   IF NOT FOUND OR coalesce((st.value ->> 'enabled')::boolean, false) IS NOT TRUE THEN RETURN NULL; END IF;
