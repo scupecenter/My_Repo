@@ -12,8 +12,9 @@ import path from 'node:path';
 // - PROD: byte-equal to the production nginx policy (CSP_POLICY in tools/install/install-ubuntu.sh).
 //   A CSP delivered in a meta tag is enforced IN ADDITION to the header CSP (the intersection
 //   applies), so a stricter meta would break what the server allows: the app uses style
-//   attributes (needs style-src 'unsafe-inline') and blob: video/workers (needs media-src and
-//   worker-src blob:). Deployments with a cross-origin API base must extend connect-src with
+//   attributes (needs style-src 'unsafe-inline'), blob: images, PDF-frame previews and video
+//   (needs img-src, frame-src and media-src blob:). No web workers exist, so worker-src is 'self' only
+//   (audit 2026-12-08: drop the unused blob: allowance). Deployments with a cross-origin API base must extend connect-src with
 //   that origin. frame-ancestors and report-uri are ignored in a meta policy by spec; they are
 //   kept so the string stays byte-equal to the header's.
 // - DEV: the dev server needs 'unsafe-inline' (script + style) for Vite's own injected preamble
@@ -26,7 +27,7 @@ const PROD_CSP = [
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
   "connect-src 'self'",
-  "worker-src 'self' blob:",
+  "worker-src 'self'",
   "frame-src 'self' blob:",
   "media-src 'self' blob:",
   "object-src 'none'",
