@@ -20,6 +20,7 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE
   old_f public.register_fields%ROWTYPE; f public.register_fields%ROWTYPE;
 BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule
   PERFORM public.calc_require_admin('fields', true);
   PERFORM public.calc_require_reason(p_reason);
   IF p_width IS NOT NULL AND p_width NOT BETWEEN 80 AND 600 THEN

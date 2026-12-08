@@ -703,5 +703,7 @@ describe('list width of a column (2786, registers widening by config)', () => {
     expect((await field('c_wid_text'))?.list_width ?? null).toBeNull();
     const audit = await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM audit_log WHERE action = 'register_field_width' AND entity_id = 'gecol:c_wid_text'`);
     expect(audit[0]!.n).toBeGreaterThanOrEqual(2);
+    // door rule: a session-less caller gets 42501 even as superuser
+    await expect(db.query(`SELECT admin_reg_field_width_set('gecol', 'c_wid_text', 240, 'reason ok')`)).rejects.toMatchObject({ code: '42501' });
   });
 });
