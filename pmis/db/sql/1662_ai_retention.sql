@@ -19,6 +19,7 @@ CREATE OR REPLACE FUNCTION ai_cfg() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v jsonb; d jsonb := '{"access": "off", "provider": "local", "providers": {"local": {"endpoint_url": "", "models": [], "default_model": "", "timeout_ms": 30000}, "external": {"endpoint_url": "", "models": [], "default_model": "", "timeout_ms": 30000}}, "external_allowed": false, "fallback": true, "features": {"draft_text": false, "summarize": false, "nl_search": false, "data_quality": false, "doc_reading": false}, "per_user_daily": 30, "global_daily": 2000, "keep_text": false, "redact": [], "retention_days": 365}'::jsonb;
 BEGIN
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: a signed-in person or a signed job
   SELECT value INTO v FROM public.settings WHERE key = 'ai.config';
   IF v IS NULL OR jsonb_typeof(v) <> 'object' THEN RETURN d; END IF;
   RETURN d || v;
@@ -80,6 +81,7 @@ CREATE OR REPLACE FUNCTION ai_retention_tick() RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE days int; n int;
 BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'ai_retention' THEN RAISE EXCEPTION 'not the ai_retention job' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: the named signed job
   days := coalesce((public.ai_cfg() ->> 'retention_days')::int, 365);
   days := greatest(7, least(3650, days));
   DELETE FROM public.ai_calls WHERE created_at < now() - make_interval(days => days);

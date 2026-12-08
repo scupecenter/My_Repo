@@ -6,7 +6,7 @@
 --     global_daily, keep_text, redact[]}. `access` is the mode the admin chooses: off (no read, no write; the default and the instant kill switch),
 --     read (read-only features) or read_write (read and write; write needs read). Changed only through admin_set_ai_config (admin of `ai`, all
 --     regions, reason, If-Match, audit; a mode change is an audited config change like any other).
---   * The provider abstraction: `provider` picks the active provider and `providers` holds one entry per provider: endpoint_url (OpenAI-compatible
+--   * The provider abstraction: `provider` picks the active provider and `providers` holds one entry per provider: endpoint_url (chat-completions-compatible
 --     base URL, e.g. an Ollama server http://gpu-box:11434/v1 in local mode), the per-provider model list and its default_model, and the
 --     per-provider timeout_ms. `fallback` lets a failed call try the other provider once; `external_allowed` is the lock that keeps every byte
 --     inside the network: an external call (primary or fallback) is refused unless the admin switched it on, and the endpoint rule (external:
@@ -80,6 +80,8 @@ CREATE OR REPLACE FUNCTION ai_cfg() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v jsonb; d jsonb := '{"access": "off", "provider": "local", "providers": {"local": {"endpoint_url": "", "models": [], "default_model": "", "timeout_ms": 30000}, "external": {"endpoint_url": "", "models": [], "default_model": "", "timeout_ms": 30000}}, "external_allowed": false, "fallback": true, "features": {"draft_text": false, "summarize": false, "nl_search": false, "data_quality": false, "doc_reading": false}, "per_user_daily": 30, "global_daily": 2000, "keep_text": false, "redact": []}'::jsonb;
 BEGIN
+  -- reader gate (tighten-only): a signed-in user (actor) or any signed job context; no anonymous caller reads the AI configuration.
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'ai config requires a session or a job' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT value INTO v FROM public.settings WHERE key = 'ai.config';
   IF v IS NULL OR jsonb_typeof(v) <> 'object' THEN RETURN d; END IF;
   RETURN d || v;
