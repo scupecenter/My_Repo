@@ -1,5 +1,7 @@
 import { Body, Controller, Get, Headers, HttpCode, Post, Put, Res } from '@nestjs/common';
 import type { Response } from 'express';
+import type { AuthContext } from '../auth/auth.types';
+import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { ImportsSettingsService } from './imports-settings.service';
 
@@ -67,8 +69,8 @@ export class ImportsSettingsController {
   }
 
   @Put('imports/merge')
-  async putMerge(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
-    const r = await this.svc.putMerge(ifMatch, body);
+  async putMerge(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.putMerge(auth, ifMatch, body);
     res.setHeader('ETag', etagHeader(r.version as number));
     return r;
   }
