@@ -14,7 +14,7 @@ import { Actor, actor, plainAdmin } from './wf-helpers';
  * (GET /staff-registry, #3410) stays the administrators' full rows. All people and numbers are synthetic.
  */
 const sql = readFileSync(resolve(__dirname, '../prisma/migrations/9154_staff_directory/migration.sql'), 'utf8');
-const mirror = readFileSync(resolve(__dirname, '../../db/sql/9154_staff_directory.sql'), 'utf8');
+const mirror = readFileSync(resolve(__dirname, '../../../db/sql/9154_staff_directory.sql'), 'utf8');
 
 let app: NestExpressApplication;
 let db: PgClient;
