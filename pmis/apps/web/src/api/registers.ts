@@ -179,6 +179,11 @@ export const downloadTemplate = (templateId: string, o: TemplateDownload = {}): 
     ...(o.filters && Object.keys(o.filters).length ? { filters: JSON.stringify(o.filters) } : {}),
   });
 
+export type ImportUndoPlan = components['schemas']['ImportUndoPlan'];
+/** DI-14 (contract 0.15.926): `GET /import-batches/{id}/undo-plan`: what undoing the batch would do, row by row. Read only. */
+export const useImportUndoPlan = (batchId: string | undefined) =>
+  useQuery({ queryKey: ['import-undo-plan', batchId], enabled: !!batchId, queryFn: () => api.get<ImportUndoPlan>(`/import-batches/${batchId}/undo-plan`) });
+
 /** P4 (migration 0365): `GET /import-batches/{id}/error-report`: the refused rows as an .xlsx to correct and upload again. Returns the file name. */
 export const downloadErrorReport = (batchId: string): Promise<string> => downloadFile(`/import-batches/${batchId}/error-report`);
 
