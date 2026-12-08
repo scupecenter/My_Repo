@@ -51,7 +51,7 @@ describe('TaskChecklistPanel templates (FT-21)', () => {
     await signIn('pm');
     const u = userEvent.setup();
     renderApp(<TaskChecklistPanel taskId={TASK} taskCode={CODE} />, { locale: 'en' });
-    await u.type(screen.getByTestId('tchk-label'), 'Check the earthing');
+    await u.type(await screen.findByTestId('tchk-label'), 'Check the earthing');
     await u.click(screen.getByTestId('tchk-add'));
     expect(await screen.findByText('Check the earthing')).toBeInTheDocument();
     await u.type(screen.getByTestId('ttpl-name'), 'Commissioning');
