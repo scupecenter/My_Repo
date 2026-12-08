@@ -315,3 +315,16 @@ GRANT EXECUTE ON FUNCTION public.msg_channel_rename(uuid, text) TO pmis_app;
 GRANT EXECUTE ON FUNCTION public.msg_channel_archive(uuid, boolean) TO pmis_app;
 GRANT EXECUTE ON FUNCTION public.msg_set_thread_pref(uuid, boolean, timestamptz) TO pmis_app;
 GRANT EXECUTE ON FUNCTION public.msg_reply(uuid, text, uuid[], jsonb) TO pmis_app;
+
+-- Data reset coverage: KEEP (per-user mute choices of message threads, with the messages), next to rate_limit_events. data_reset_plan() is patched in place, once (a no-op when a base already added it), and raises when the anchor is gone.
+DO $$
+DECLARE def text; anchor CONSTANT text := '''rate_limit_events'','; hits integer;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''message_thread_prefs''' IN def) = 0 THEN
+    hits := (length(def) - length(replace(def, anchor, ''))) / length(anchor);
+    IF hits <> 1 THEN RAISE EXCEPTION 'data_reset_plan: expected one rate_limit_events row to patch, found %', hits; END IF;
+    EXECUTE replace(def, anchor, anchor || ' ''message_thread_prefs'',');
+  END IF;
+END $$;
+GRANT SELECT, UPDATE ON public.message_thread_prefs TO pmis_reset_owner;
