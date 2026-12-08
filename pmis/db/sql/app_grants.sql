@@ -138,6 +138,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON scope_flags, scope_flag_state FROM pm
 REVOKE ALL ON settings_scoped FROM pmis_app;  -- 9152: the scoped settings are read and written only through settings_resolve, settings_scoped_list, admin_save_scoped_setting and admin_delete_scoped_setting (owner pmis_definer; each checks the System Admin right)
 REVOKE ALL ON api_tokens FROM pmis_app;  -- 0890: personal API tokens only through api_tokens_state, admin_set_api_tokens, api_token_list, api_token_create, api_token_revoke, api_token_lookup and api_token_used (owner pmis_definer, audited); the setting security.api_tokens changes only through admin_set_api_tokens (guarded key)
 REVOKE ALL ON ext_integration_settings, scim_identities, esign_envelopes, sync_links, sync_events, releases, release_items FROM pmis_app;  -- 4296: external integrations/releases only through definer doors
+REVOKE ALL ON oidc_states, saml_used_assertions FROM pmis_app;  -- 9348: one-time OIDC sign-in states and consumed SAML assertion ids only through oidc_state_*, saml_assertion_seen, saml_link_user and auth_session_create (identity-owner doors); the blanket grant above must not hand them back
 
 -- G15 (RL-INV-05/06, Ahmed's release 2026-12-07): the remaining direct-write tables move behind their definer doors. Class A (no RLS: the
 -- write grant was live) is the first 8 lines; class B (RLS already denies pmis_app, so the grant was dead weight; defence in depth against a
