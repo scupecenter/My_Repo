@@ -69,6 +69,7 @@ CREATE OR REPLACE FUNCTION meeting_carry_over_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE s record;
 BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT value, updated_at, updated_by INTO s FROM public.settings WHERE key = 'meetings.carry_over';
   RETURN jsonb_build_object('enabled', coalesce((s.value ->> 'enabled')::boolean, false),
     'version', CASE WHEN s.updated_by IS NULL THEN 0 ELSE floor(extract(epoch FROM s.updated_at))::int END,
