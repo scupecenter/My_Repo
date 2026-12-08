@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { WarehouseLotsService } from '../src/warehouse/warehouse-lots.service';
 
-/** Item 7 (migration 1510): the first-expiry-first suggestion covers a quantity from the lots in the order the database lists them, and reports what it cannot cover. */
 /** Item 7 (migration 3822): the first-expiry-first suggestion covers a quantity from the lots in the order the database lists them, and reports what it cannot cover. */
 const ITEM = '11111111-1111-4111-8111-111111111111';
 const lots = [

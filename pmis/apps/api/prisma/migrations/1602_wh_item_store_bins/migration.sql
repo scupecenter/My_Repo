@@ -73,7 +73,6 @@ BEGIN
   GRANT EXECUTE ON FUNCTION warehouse_item_store_bin_save(uuid, uuid, text, text) TO pmis_definer;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON warehouse_item_store_bins FROM pmis_app;
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON warehouse_item_store_bins FROM sham_app; END IF;
     GRANT SELECT ON warehouse_item_store_bins TO pmis_app;
     -- GRANT BLOCK: the writer for the app role.
     GRANT EXECUTE ON FUNCTION warehouse_item_store_bin_save(uuid, uuid, text, text) TO pmis_app;
