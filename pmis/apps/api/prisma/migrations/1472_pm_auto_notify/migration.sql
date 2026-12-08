@@ -13,14 +13,19 @@ INSERT INTO public.settings (key, value, description, updated_by, updated_at)
   ON CONFLICT (key) DO NOTHING;
 
 CREATE OR REPLACE FUNCTION pm_auto_json() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT jsonb_build_object(
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_actor() IS NULL AND coalesce(public.app_ctx() ->> 'via', '') <> 'job' THEN
+    RAISE EXCEPTION 'pm_auto_json: a signed-in actor or a signed job is required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN (SELECT jsonb_build_object(
     'version', coalesce((SELECT (s.value ->> 'version')::int FROM public.settings s WHERE s.key = 'pm.auto'), 0),
     'enabled', coalesce((SELECT (s.value ->> 'enabled')::boolean FROM public.settings s WHERE s.key = 'pm.auto'), false),
     'notify', coalesce((SELECT (s.value ->> 'enabled')::boolean FROM public.settings s WHERE s.key = 'pm.auto_notify'), false),
     'notify_version', coalesce((SELECT (s.value ->> 'version')::int FROM public.settings s WHERE s.key = 'pm.auto_notify'), 0),
     'updated_at', (SELECT s.updated_at FROM public.settings s WHERE s.key = 'pm.auto'),
-    'updated_by', (SELECT s.updated_by FROM public.settings s WHERE s.key = 'pm.auto'))
+    'updated_by', (SELECT s.updated_by FROM public.settings s WHERE s.key = 'pm.auto')));
+END
 $$;
 
 CREATE OR REPLACE FUNCTION admin_save_pm_auto_notify(p_enabled boolean, p_reason text, p_version integer) RETURNS jsonb
