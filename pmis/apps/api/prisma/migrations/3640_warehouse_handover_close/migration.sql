@@ -18,12 +18,20 @@ VALUES ('warehouse.handover_close', '{"enabled": false, "task": "D17", "toleranc
 ON CONFLICT (key) DO NOTHING;
 
 CREATE OR REPLACE FUNCTION warehouse_handover_close_cfg() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+#variable_conflict use_column
+BEGIN
+  -- grant-gate: a signed-in actor, or a signed job context (via = job with a job_name); nothing else.
+  IF public.app_actor() IS NULL AND (public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'warehouse_handover_close_cfg: sign in or job context required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN (
   SELECT jsonb_build_object(
     'enabled', coalesce((SELECT CASE WHEN jsonb_typeof(s.value -> 'enabled') = 'boolean' THEN (s.value ->> 'enabled')::boolean END FROM public.settings s WHERE s.key = 'warehouse.handover_close'), false),
     'task', coalesce((SELECT CASE WHEN jsonb_typeof(s.value -> 'task') = 'string' AND length(s.value ->> 'task') BETWEEN 1 AND 41 THEN s.value ->> 'task' END FROM public.settings s WHERE s.key = 'warehouse.handover_close'), 'D17'),
     'tolerance', coalesce((SELECT CASE WHEN jsonb_typeof(s.value -> 'tolerance') = 'number' AND (s.value ->> 'tolerance') ~ '^[0-9]{1,6}(\.[0-9]{1,3})?$' THEN (s.value ->> 'tolerance')::numeric END FROM public.settings s WHERE s.key = 'warehouse.handover_close'), 0))
-$$;
+  );
+END $$;
 
 CREATE OR REPLACE FUNCTION warehouse_handover_close_state() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
