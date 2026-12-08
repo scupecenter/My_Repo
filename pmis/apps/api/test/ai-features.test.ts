@@ -4,7 +4,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { q } from './calc-helpers';
-import { startApp, superDb } from './helpers';
+import { beginAs, startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
 import { Actor, actor } from './wf-helpers';
 
@@ -43,6 +43,18 @@ afterAll(async () => {
   await db.end();
   await app.close();
 });
+
+/** Door rule: the reader proves a signed job inside the database, so this test signs one (beginAs) in a transaction that is rolled back. */
+const asJob = async <T>(run: () => Promise<T>): Promise<T> => {
+  await db.query('BEGIN');
+  try {
+    await beginAs(db, null, { jobName: 'door_test' });
+    return await run();
+  } finally {
+    await db.query('ROLLBACK');
+  }
+};
+
 
 const draft = (who: Actor, body: unknown) => who.api.call('post', '/ai/draft-text', body);
 
@@ -159,7 +171,7 @@ describe('field masking on the AI side (privacy.masked_fields, migration 1843)',
     const rows = await q<{ prompt_text: string }>(db, `SELECT prompt_text FROM ai_calls WHERE feature = 'draft_text' AND prompt_text IS NOT NULL ORDER BY created_at DESC LIMIT 1`);
     expect(rows[0]!.prompt_text).toContain(site.site_code);
     expect(rows[0]!.prompt_text).not.toContain(site.name);
-    const masked = await q<{ r: string[] }>(db, `SELECT masked_fields_for('ai') AS r`);
+    const masked = await asJob(() => q<{ r: string[] }>(db, `SELECT masked_fields_for('ai') AS r`));
     expect(masked[0]!.r).toContain('name');
     await db.query(`UPDATE settings SET value = jsonb_build_object('fields', (SELECT coalesce(jsonb_agg(f), '[]'::jsonb) FROM jsonb_array_elements(value -> 'fields') f WHERE f ->> 'field' <> 'name')) WHERE key = 'privacy.masked_fields'`);
     const r2 = await draft(aiUser, { site_id: site.id });
