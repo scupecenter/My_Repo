@@ -179,6 +179,24 @@ describe('W2 Procurement (records with a site): the view switcher of Site Master
     expect(where()).toContain(`record=${ENTRY}`);
   }, T);
 
+  it('board: swimlanes by any list field and the fields shown on each card, kept in the URL (and so in a saved view)', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    renderApp(<App />, { route: '/registers/procurement?layout=board' });
+    await screen.findByTestId('register-board');
+    await u.click(screen.getByTestId('register-view'));
+    const laneSel = await screen.findByTestId('register-board-lane');
+    const fieldLane = within(laneSel).getAllByRole('option').map((o) => (o as HTMLOptionElement).value).find((v) => v.startsWith('f:'));
+    expect(fieldLane).toBeTruthy();
+    await u.selectOptions(laneSel, fieldLane!);
+    await waitFor(() => expect(where()).toContain(`lane=${encodeURIComponent(fieldLane!)}`));
+    await waitFor(() => expect(screen.getAllByTestId(/^board-lane-title-/).length).toBeGreaterThan(0));
+    const box = (await screen.findByTestId('register-card-fields')).querySelector('input[type="checkbox"]') as HTMLInputElement;
+    await u.click(box.closest('details')!.querySelector('summary')!);
+    await u.click(box);
+    await waitFor(() => expect(where()).toContain('cf='));
+  }, T);
+
   it('map: the Site Master map narrowed to the sites of the records', async () => {
     await signIn('pm');
     const u = userEvent.setup();
@@ -255,7 +273,7 @@ describe('W2 Meetings (global rows, no site coordinates): no Map, the board fall
     await waitFor(() => expect(screen.getByTestId('board-col-count-entry').textContent).toBe('1'));
     expect(screen.getByTestId(`board-record-${recId(15)}`)).toBeTruthy();
     // no record type on Meetings: the swimlanes are none and region
-    expect(within(screen.getByTestId('register-board-lane')).getAllByRole('option').map((o) => (o as HTMLOptionElement).value)).toEqual(['none', 'region']);
+    expect(within(screen.getByTestId('register-board-lane')).getAllByRole('option').map((o) => (o as HTMLOptionElement).value).filter((v) => !v.startsWith('f:'))).toEqual(['none', 'region']);
   }, T);
 
   it('remembers the picked view per user on the server and opens it next time; a link with a layout wins', async () => {
