@@ -91,7 +91,7 @@ BEGIN
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT EXECUTE ON FUNCTION weather_poor_access_days(integer) TO pmis_app;
+    -- weather_poor_access_days(integer) is a helper: only weather_poor_access_notify and dp_needs_action (both pmis_definer) call it, so pmis_app has no EXECUTE on it.
     GRANT EXECUTE ON FUNCTION weather_poor_access_notify() TO pmis_app;
     GRANT EXECUTE ON FUNCTION dp_needs_action(integer) TO pmis_app;
   END IF;
