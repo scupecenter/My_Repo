@@ -4,9 +4,9 @@ function tplRows(tpl,site,i){if(site)return[[site.id,STEPS[i].code,site.tasks[i]
 function dlTemplate(tpl,site,i){const rows=tplRows(tpl,site,i);const name=`${tpl.id}_${tpl.ver}${site?'_'+site.id+'_'+STEPS[i].code:''}.xlsx`;dl(name,mkXlsx(tpl,rows));audit('Downloaded template',tpl.id+' '+tpl.ver,name);toast(t('Template downloaded: {n}',{n:name}))}
 async function parseUpload(file,expect){const rej=r=>{syslog('ERROR','Import',`Upload '${file.name}' rejected: ${r}`);audit('Upload rejected','Upload',file.name+' · '+r);return{ok:false,reason:r}};
  let x;try{x=await readXlsx(await file.arrayBuffer())}catch(e){return rej(t('Not an Excel workbook: the file cannot be read as .xlsx.'))}
- if(!x.tpl||!x.tpl.length||!x.tpl[1])return rej(t('No embedded template ID: the hidden sheet _tpl is missing. Only files issued by PMIS are accepted.'));
+ if(!x.tpl||!x.tpl.length||!x.tpl[1])return rej(t('No embedded template ID: the hidden sheet _tpl is missing. Only files issued by Sham are accepted.'));
  const id=(x.tpl[1][0]||'').trim(),ver=(x.tpl[1][1]||'').trim();if(!id||!ver)return rej(t('The _tpl sheet has no template_id or version.'));
- const tpl=TEMPLATES.find(q=>q.id===id);if(!tpl)return rej(t('Template ID {id} is not an approved PMIS template.',{id}));
+ const tpl=TEMPLATES.find(q=>q.id===id);if(!tpl)return rej(t('Template ID {id} is not an approved Sham PMIS template.',{id}));
  if(tpl.ver!==ver)return rej(t('Template {id} is version {v}, but the current approved version is {c}. Download the template again.',{id,v:ver,c:tpl.ver}));
  if(expect&&expect!==id)return rej(t('This file was issued as {a} but {b} was selected.',{a:id,b:expect}));
  return{ok:true,tpl,rows:(x.data||[]).slice(1).filter(r=>r.some(c=>c))}}

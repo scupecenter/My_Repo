@@ -1,6 +1,6 @@
 # Dashboard: Add-widget picker and custom metric widget
 
-Status: built in this PR (contract 0.15.594). Product: Telecom Site Delivery Workspace.
+Status: built in this PR (contract 0.15.594). Product: Sham PMIS.
 Non-AI, additive, reuse only.
 
 ## What it does
