@@ -135,6 +135,7 @@ describe('data intake review queue', () => {
       const off = await editor.api.call('get', '/settings/contractor-merge/access');
       expect(off.status).toBe(200);
       expect(off.body).toMatchObject({ templates_owner: false, default: false, can_merge: false, can_edit: false });
+      expect(off.body.updated_by).toBeNull(); // CLAUDE-3501-NOTE: a non-admin never sees who last edited the setting
       expect((await editor.api.call('get', url(`${tag} K1`, `${tag} D1`))).status).toBe(403);
       expect((await editor.api.call('post', '/settings/contractor-merge', { keep: k1, duplicate: d1, reason: 'delegate, setting off' })).status).toBe(403);
       expect((await editor.api.call('get', '/settings/contractor-merge/log')).status).toBe(403);

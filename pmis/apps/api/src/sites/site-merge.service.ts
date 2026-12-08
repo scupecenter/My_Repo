@@ -96,19 +96,20 @@ export class SiteMergeService {
     return this.door(Prisma.sql`SELECT contractor_merge_log(50) AS r`);
   }
 
-  private async accessDto(j: Record<string, unknown> & { updated_by: string | null }): Promise<Json> {
+  /** `showEditor`: the name, employee id and id of the last editor go only to a caller who may edit the setting (CLAUDE-3501-NOTE); everyone else sees null. */
+  private async accessDto(j: Record<string, unknown> & { updated_by: string | null }, showEditor: boolean): Promise<Json> {
     let by: unknown = null;
-    if (j.updated_by) {
+    if (showEditor && j.updated_by) {
       const u = await this.db.tx.$queryRaw<{ display_name: string; employee_id: string | null }[]>(Prisma.sql`SELECT display_name, employee_id FROM users WHERE id = ${j.updated_by}::uuid`);
       by = { id: j.updated_by, display_name: u[0]?.display_name ?? '', employee_id: u[0]?.employee_id?.trim() ?? null };
     }
     return { ...j, updated_by: by };
   }
 
-  /** GET /settings/contractor-merge/access (8462): whether a holder of templates edit may merge contractors. Every signed-in user may read it. */
+  /** GET /settings/contractor-merge/access (8462): whether a holder of templates edit may merge contractors. Every signed-in user may read it; the last editor is shown only to a caller who may edit it. */
   async contractorAccess(): Promise<Json> {
     const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> & { updated_by: string | null } }[]>(Prisma.sql`SELECT contractor_merge_access_json() AS j`);
-    return this.accessDto(r[0]!.j);
+    return this.accessDto(r[0]!.j, await this.access.isAdmin('settings', 'edit'));
   }
 
   /** PUT /settings/contractor-merge/access: System Admin, a reason, If-Match; audited. */
@@ -117,6 +118,6 @@ export class SiteMergeService {
     const version = parseIfMatch(ifMatch);
     const b = parse(caccess, raw);
     const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> & { updated_by: string | null } }[]>(Prisma.sql`SELECT admin_set_contractor_merge_access(${b.templates_owner}::boolean, ${b.reason}::text, ${version}::int) AS j`);
-    return this.accessDto(r[0]!.j);
+    return this.accessDto(r[0]!.j, true);
   }
 }
