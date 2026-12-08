@@ -9,10 +9,10 @@ import { UploadInterceptor, type UploadedFile } from '../templates/upload.interc
 import { SiteLocksService } from '../sites/site-locks.service';
 import { MappingService } from './mapping.service';
 import { MasterImportService } from './master-import.service';
+import { downloadHeaders } from '../documents/naming';
 
-const safeName = (n: string): string => n.replace(/[^A-Za-z0-9._-]/g, '_').slice(0, 120) || 'file.xlsx';
 
-/** Q1 / Q211: the admin-only legacy Master import and the parallel-run comparison report (tag templates). */
+/** Q1 / Q211: the admin-only legacy Master import and the comparison report (tag templates). */
 @Controller('master-import')
 export class MasterImportController {
   constructor(private readonly mi: MasterImportService, private readonly locks: SiteLocksService) {}
@@ -66,10 +66,7 @@ export class MasterImportController {
   @Get('runs/:id/export')
   async export(@Auth() auth: AuthContext, @Param('id') id: string, @Query() q: Record<string, unknown>, @Res({ passthrough: true }) res: Response): Promise<StreamableFile> {
     const { buffer, name } = await this.mi.exportReport(auth, id, q);
-    res.setHeader('Content-Type', XLSX_MIME);
-    res.setHeader('Content-Disposition', `attachment; filename="${safeName(name)}"`);
-    res.setHeader('Cache-Control', 'no-store');
-    res.setHeader('X-Content-Type-Options', 'nosniff');
+    downloadHeaders(res, { name, contentType: XLSX_MIME });
     return new StreamableFile(buffer);
   }
 
@@ -77,9 +74,7 @@ export class MasterImportController {
   @Get('runs/:id/file')
   async file(@Auth() auth: AuthContext, @Param('id') id: string, @Res({ passthrough: true }) res: Response): Promise<StreamableFile> {
     const { file, name } = await this.mi.downloadFile(auth, id);
-    res.setHeader('Content-Disposition', `attachment; filename="${safeName(name)}"`);
-    res.setHeader('Cache-Control', 'no-store');
-    res.setHeader('X-Content-Type-Options', 'nosniff');
+    downloadHeaders(res, { name });
     return file;
   }
 
@@ -113,6 +108,16 @@ export class TemplateMappingController {
   @Put('import-aliases')
   saveAlias(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.mapping.saveAlias(auth, body);
+  }
+
+  @Get('import-header-aliases')
+  headerAliases(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.mapping.headerAliases(auth, q);
+  }
+
+  @Put('import-header-aliases')
+  saveHeaderAlias(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.mapping.saveHeaderAlias(auth, body);
   }
 
   @Get('import-intake')
