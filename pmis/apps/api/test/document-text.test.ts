@@ -68,7 +68,17 @@ describe('search inside file contents', () => {
     const slot = await db.query(`INSERT INTO document_slots (site_id, region_id, doc_type_id, status) VALUES ($1, $2, $3, 'uploaded') RETURNING id`, [site.id, R, dt.rows[0].id]);
     const file = await db.query(`INSERT INTO document_files (slot_id, file_group_id, original_name, stored_name, storage_key, mime_type, size_bytes, sha256, uploaded_by)
       VALUES ($1, gen_random_uuid(), 'plain-name.pdf', 'plain-name.pdf', $2, 'application/pdf', 10, 'x', $3) RETURNING id`, [slot.rows[0].id, `dcs/${U}`, admin.user.id]);
+    // 9438: the four index doors refuse a call outside a background job (signed context via = 'job')
+    for (const q of [`SELECT document_text_put('${file.rows[0].id}'::uuid, 'done', 'x')`, `SELECT * FROM document_text_pending(5)`, `SELECT * FROM document_text_pending_generated(5)`, `SELECT * FROM document_text_pending_templates(5)`]) {
+      await expect(db.query(q), q).rejects.toMatchObject({ code: '42501' });
+    }
+    await db.query('BEGIN');
+    await beginAs(db, null, { via: 'job', jobName: 'document_text_index' });
+    await db.query(`SELECT * FROM document_text_pending(5)`);
+    await db.query(`SELECT * FROM document_text_pending_generated(5)`);
+    await db.query(`SELECT * FROM document_text_pending_templates(5)`);
     await db.query(`SELECT document_text_put($1::uuid, 'done', $2::text)`, [file.rows[0].id, `The ${WORD} test passed at the tower`]);
+    await db.query('COMMIT');
     const find = async (a: Actor) => {
       const r = await a.api.call('get', `/search?q=${WORD}&types=documents`);
       expect(r.status).toBe(200);

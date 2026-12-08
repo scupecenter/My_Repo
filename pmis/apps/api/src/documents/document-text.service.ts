@@ -6,7 +6,7 @@ import { parseIfMatch } from '../common/etag';
 import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { SyslogService } from '../auth/syslog.service';
-import { DbService } from '../db/db.service';
+import { DbService, Tx } from '../db/db.service';
 import { JobRunsService } from '../logs/job-runs.service';
 import { RegistersService } from '../registers/registers.service';
 import { extractHtmlText, extractText } from './text-extract';
@@ -52,12 +52,20 @@ export class DocumentTextService implements OnApplicationBootstrap, OnModuleDest
     this.timer = null;
   }
 
+  /** The index doors (9438) run only in a signed job context: one short transaction per call, with via = job and the job name. */
+  private asJob<T>(name: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
+    return this.db.client.$transaction(async (tx) => {
+      await this.runs.context(tx, name);
+      return fn(tx);
+    });
+  }
+
   /** One batch. Returns how many files were indexed and how many ended in a failure status. Skips quietly when nothing is pending. */
   async indexBatch(limit = TEXT_INDEX_BATCH): Promise<{ done: number; failed: number }> {
     if (this.busy) return { done: 0, failed: 0 };
     this.busy = true;
     try {
-      const rows = await this.db.client.$queryRaw<Pending[]>(Prisma.sql`SELECT * FROM document_text_pending(${limit}::int)`);
+      const rows = await this.asJob('document_text_index', (tx) => tx.$queryRaw<Pending[]>(Prisma.sql`SELECT * FROM document_text_pending(${limit}::int)`));
       if (rows.length === 0) return { done: 0, failed: 0 };
       const id = await this.runs.start('document_text_index');
       let done = 0, failed = 0;
@@ -69,7 +77,7 @@ export class DocumentTextService implements OnApplicationBootstrap, OnModuleDest
         } catch {
           res = { status: 'failed', text: '' };
         }
-        await this.db.client.$executeRaw(Prisma.sql`SELECT document_text_put(${r.file_id}::uuid, ${res.status}::text, ${res.text}::text)`);
+        await this.asJob('document_text_index', (tx) => tx.$executeRaw(Prisma.sql`SELECT document_text_put(${r.file_id}::uuid, ${res.status}::text, ${res.text}::text)`));
         if (res.status === 'failed') failed++; else done++;
       }
       await this.runs.finish(id, failed > 0 ? 'failed' : 'ok', done, failed > 0 ? `${failed} file(s) could not be read for indexing` : null, { indexed: done, failed });
@@ -84,8 +92,10 @@ export class DocumentTextService implements OnApplicationBootstrap, OnModuleDest
     if (this.busy) return { done: 0, failed: 0 };
     this.busy = true;
     try {
-      const generated = await this.db.client.$queryRaw<PendingGenerated[]>(Prisma.sql`SELECT * FROM document_text_pending_generated(${limit}::int)`);
-      const templates = await this.db.client.$queryRaw<PendingTemplate[]>(Prisma.sql`SELECT * FROM document_text_pending_templates(${limit}::int)`);
+      const [generated, templates] = await this.asJob('document_text_index_library', async (tx) => [
+        await tx.$queryRaw<PendingGenerated[]>(Prisma.sql`SELECT * FROM document_text_pending_generated(${limit}::int)`),
+        await tx.$queryRaw<PendingTemplate[]>(Prisma.sql`SELECT * FROM document_text_pending_templates(${limit}::int)`),
+      ] as const);
       if (generated.length === 0 && templates.length === 0) return { done: 0, failed: 0 };
       const id = await this.runs.start('document_text_index_library');
       let done = 0, failed = 0;
