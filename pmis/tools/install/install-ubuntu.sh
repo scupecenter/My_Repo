@@ -243,7 +243,7 @@ EOF
 # ---------------------------------------------------------------- questions
 say "1/6 Server address"
 DEFAULT_IP=$(hostname -I 2>/dev/null | awk '{print $1}')
-echo "Enter the domain name if you have one (for example pmis.example.ly), or the server IP."
+echo "Enter the domain name if you have one (for example sham.example.ly), or the server IP."
 ask SERVER_NAME "Domain or IP" "${PREV_SERVER_NAME:-$DEFAULT_IP}"
 if [[ $SERVER_NAME =~ ^[0-9]+(\.[0-9]+){3}$ ]]; then IS_IP=1; else IS_IP=0; fi
 ask HTTPS_PORT "HTTPS port" "${PREV_HTTPS_PORT:-443}"
@@ -263,7 +263,7 @@ echo "  3) Self-signed    (you must then install the certificate as trusted on e
 echo "  4) A Let's Encrypt certificate already on this server, used in place (no copy: certbot renewals reach GSDN Workspace)"
 if (( HAVE_CERT )); then DEF_TLS=0; elif [[ $PREV_TLS_MODE == le-existing ]]; then DEF_TLS=4; elif (( IS_IP )); then DEF_TLS=3; else DEF_TLS=1; fi
 # Non-interactive: TLS_MODE=0..4 (or le-existing) skips this question. Option 4 also needs TLS_LE_NAME=<name>.
-# Example: sudo env TLS_MODE=le-existing TLS_LE_NAME=pmis.example.ly bash pmis/tools/install/install-ubuntu.sh
+# Example: sudo env TLS_MODE=le-existing TLS_LE_NAME=sham.example.ly bash pmis/tools/install/install-ubuntu.sh
 NONINT_TLS=0
 if [[ -n ${TLS_MODE:-} ]]; then
   NONINT_TLS=1
@@ -302,7 +302,7 @@ elif [[ $TLS_MODE == 0 && $PREV_TLS_MODE == le-existing ]]; then
 fi
 
 say "3/6 Database (PostgreSQL 16, listens on localhost only)"
-# Other PostgreSQL clusters on this server are left alone; PMIS gets its own 16/main cluster.
+# Other PostgreSQL clusters on this server are left alone; Sham gets its own 16/main cluster.
 PG16_PORT=$(awk '/^port *=/ {print $3}' /etc/postgresql/16/main/postgresql.conf 2>/dev/null || true)
 if command -v pg_lsclusters >/dev/null && pg_lsclusters -h 2>/dev/null | grep -q .; then
   echo "PostgreSQL clusters already on this server (only 16/main is used by GSDN Workspace):"
@@ -666,10 +666,10 @@ LOG_HMAC_KEY=${PREV_LOG_HMAC_KEY:-$(openssl rand -hex 32)}
 # Two-factor secrets are encrypted with this key (32 bytes). An update keeps the existing one and creates it for an installation that lacks it. Never regenerate a key that is in use: every enrolled user would have to enrol again.
 TOTP_ENC_KEY=${PREV_TOTP_ENC_KEY:-$(openssl rand -hex 32)}
 # Stored files are encrypted with this key (32 bytes, ADR 0008 amendment). Kept on update; never regenerate a key in use (the stored files
-# could not be read). Settings of the optional steps (virus scan, key id, old keys) and the template upload limits (PMIS_IMPORT_*) are kept
+# could not be read). Settings of the optional steps (virus scan, key id, old keys) and the template upload limits are kept
 # from the previous file as they are.
 FILE_ENC_KEY=${PREV_FILE_ENC_KEY:-$(openssl rand -hex 32)}
-KEEP_LINES=$( [[ -r $CONF_DIR/sham.env ]] && grep -E '^(FILE_ENC_KEY_ID|FILE_ENC_OLD_KEYS|MALWARE_SCAN|CLAMD_SOCKET|CLAMD_HOST|CLAMD_PORT|CLAMD_TIMEOUT_MS|SCAN_FAILURE|PMIS_IMPORT_MAX_BYTES|PMIS_IMPORT_MAX_ROWS|PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES)=' "$CONF_DIR/sham.env" || true )
+KEEP_LINES=$( [[ -r $CONF_DIR/sham.env ]] && grep -E '^(FILE_ENC_KEY_ID|FILE_ENC_OLD_KEYS|MALWARE_SCAN|CLAMD_SOCKET|CLAMD_HOST|CLAMD_PORT|CLAMD_TIMEOUT_MS|SCAN_FAILURE|SHAM_IMPORT_MAX_BYTES|SHAM_IMPORT_MAX_ROWS|SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES|PMIS_IMPORT_MAX_BYTES|PMIS_IMPORT_MAX_ROWS|PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES)=' "$CONF_DIR/sham.env" || true )
 grep -q '^FILE_ENC_KEY_ID=' <<<"$KEEP_LINES" || KEEP_LINES="${KEEP_LINES:+$KEEP_LINES
 }FILE_ENC_KEY_ID=k1"
 # Outbound mail (owner answer Q167, migration 0055) and the integrity anchors (Q171). The SMTP lines are filled by IT on the server and are kept as
@@ -772,12 +772,12 @@ fi
 # ---------------------------------------------------------------- optional: virus scan and backup of the stored files (owner answer Q134)
 # Each step asks once; an update keeps the answer (the settings it wrote stay in sham.env and backup.env).
 # Owner answer Q195 (2026-11-04): the virus scan is ON by default on a production install, without a question. It is skipped only when the owner
-# says so: PMIS_VIRUS_SCAN=off on the command line, or MALWARE_SCAN=off already in sham.env (an earlier explicit choice, kept on every update).
+# says so: SHAM_VIRUS_SCAN=off on the command line, or MALWARE_SCAN=off already in sham.env (an earlier explicit choice, kept on every update).
 if grep -q '^MALWARE_SCAN=clamd' "$CONF_DIR/sham.env"; then CLAM_ON=1
-elif [[ ${PMIS_VIRUS_SCAN-} == off ]] || grep -q '^MALWARE_SCAN=off' "$CONF_DIR/sham.env"; then
+elif [[ ${SHAM_VIRUS_SCAN:-${PMIS_VIRUS_SCAN-}} == off ]] || grep -q '^MALWARE_SCAN=off' "$CONF_DIR/sham.env"; then
   CLAM_ON=0
   grep -q '^MALWARE_SCAN=' "$CONF_DIR/sham.env" || echo 'MALWARE_SCAN=off' >> "$CONF_DIR/sham.env"
-  echo "Virus scan of uploads: OFF by the owner's choice (PMIS_VIRUS_SCAN=off). Not recommended for production."
+  echo "Virus scan of uploads: OFF by the owner's choice (SHAM_VIRUS_SCAN=off). Not recommended for production."
 else CLAM_ON=1; fi
 if (( CLAM_ON )); then say "Setting up the ClamAV virus scan"; bash "$SHAM_DIR/tools/install/install-clamav.sh"; fi
 if [[ -r $CONF_DIR/backup.env ]]; then BACKUP_ON=1; elif (( AUTO )); then BACKUP_ON=0; elif ask_yes "Back up the stored files every night with restic (encrypted, 14 daily, 8 weekly, 12 monthly)?"; then BACKUP_ON=1; else BACKUP_ON=0; fi
