@@ -213,6 +213,15 @@ BEGIN
   END IF;
 END $$;
 
+-- The reset owner reads the calendar tables on a database reset: the connections and states (SELECT, UPDATE; it re-points
+-- sequences and updated_at), and the links SELECT-only (they go with their connection ON DELETE CASCADE).
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
+    GRANT SELECT, UPDATE ON public.calendar_connections, public.calendar_oauth_states TO pmis_reset_owner;
+    GRANT SELECT ON public.calendar_task_links TO pmis_reset_owner;
+  END IF;
+END $$;
+
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('calendar_sync_hardened', 'workflow', NULL,
         jsonb_build_object('migration', 9162, 'tables', jsonb_build_array('calendar_oauth_states')),
