@@ -14,7 +14,7 @@ interface StoppedDto {
 
 /**
  * 0.15.825 (item B5 of the A/B review): the weekly status DRAFT of one site,
- * assembled from what Telecom Site Delivery Workspace already knows: the current and next milestone, the task progress, the open
+ * assembled from what Sham PMIS already knows: the current and next milestone, the task progress, the open
  * issues and the computed stopped-at row (0.15.87). Read only: nothing is stored and nothing is sent; the engineer edits the text
  * before any use. Reads follow the Sites regions of the caller, like GET /status-updates; a site the caller may not see is a 404 (B3).
  */
@@ -160,7 +160,7 @@ function textEn(p: Payload): string {
   lines.push(p.open_issues.length
     ? `Open issues (${p.open_issues.length}): ${p.open_issues.map((i) => `${i.title} (${i.status}, ${i.age_days}d${i.owner ? `, ${i.owner}` : ''})`).join('; ')}.`
     : 'No open issues.');
-  lines.push('DRAFT: edit before use. Assembled by Telecom Site Delivery Workspace; nothing is sent automatically.');
+  lines.push('DRAFT: edit before use. Assembled by Sham PMIS; nothing is sent automatically.');
   return lines.join('\n');
 }
 
@@ -181,6 +181,6 @@ function textAr(p: Payload): string {
   lines.push(p.open_issues.length
     ? `المشاكل المفتوحة (${p.open_issues.length}): ${p.open_issues.map((i) => `${i.title} (${i.status === 'open' ? 'مفتوحة' : 'قيد المعالجة'}، ${i.age_days} يوم${i.owner ? `، ${i.owner}` : ''})`).join('؛ ')}.`
     : 'لا مشاكل مفتوحة.');
-  lines.push('مسودة: تُعدَّل قبل الاستخدام. جُمعت في Telecom Site Delivery Workspace ولا تُرسَل تلقائيًا.');
+  lines.push('مسودة: تُعدَّل قبل الاستخدام. جُمعت في Sham PMIS ولا تُرسَل تلقائيًا.');
   return lines.join('\n');
 }
