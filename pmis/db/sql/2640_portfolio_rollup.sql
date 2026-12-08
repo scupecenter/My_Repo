@@ -31,10 +31,10 @@ DO $$ BEGIN
 END $$;
 CREATE INDEX IF NOT EXISTS sites_project_id_idx ON sites (project_id);
 
-INSERT INTO projects (code, name_en, name_ar) VALUES ('PMIS', 'PMIS', 'PMIS') ON CONFLICT (code) DO NOTHING;
+INSERT INTO projects (code, name_en, name_ar) VALUES ('program', 'Program', 'البرنامج') ON CONFLICT (code) DO NOTHING;
 -- sites has forced row-level security; this runs as the migration role, which sees every region.
 SELECT set_config('app.region_ids', '*', true);
-UPDATE sites s SET project_id = p.id FROM projects p WHERE p.code = 'PMIS' AND s.project_id IS NULL;
+UPDATE sites s SET project_id = p.id FROM projects p WHERE p.code = 'program' AND s.project_id IS NULL;
 
 -- Row-level security (the project becomes an access scope): on and forced, read stays open to every role, writes only by the migration role.
 ALTER TABLE projects ENABLE ROW LEVEL SECURITY;
