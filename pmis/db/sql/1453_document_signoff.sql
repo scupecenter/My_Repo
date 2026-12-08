@@ -233,3 +233,16 @@ BEGIN
     GRANT EXECUTE ON FUNCTION signoff_actor_may(text, uuid, integer), signoff_doc_visible(text, uuid) TO pmis_app;
   END IF;
 END $$;
+
+-- Data reset coverage (0152): document_signoffs is KEEP (insert-only sign-off evidence). data_reset_plan() is patched in place (0361 pattern), never redefined.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''document_signoffs''' IN def) = 0 THEN
+    IF position('''company_score_config''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the anchor company_score_config was not found'; END IF;
+    def := replace(def, '''company_score_config''', '''company_score_config'', ''document_signoffs''');
+    EXECUTE def;
+  END IF;
+END $$;
+GRANT SELECT, UPDATE ON public.document_signoffs TO pmis_reset_owner;
