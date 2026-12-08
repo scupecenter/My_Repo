@@ -11,7 +11,7 @@ import { jiraRunSchema } from "./jira-sync.schema";
 
 const TICK_MS = 60_000;
 const TIMEOUT_MS = 10_000;
-const USER_AGENT = "GSDN-Workspace-jira-sync/1.0 (issue mirror; non-personal)";
+const USER_AGENT = "sham-jira-sync/1.0 (issue mirror; non-personal)";
 
 interface JiraConfig {
   enabled: boolean;
