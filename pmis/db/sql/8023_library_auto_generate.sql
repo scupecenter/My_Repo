@@ -26,6 +26,7 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE
   cfg jsonb; codes text[]; r record; gid uuid; num text; ctx jsonb; n integer := 0; sysu uuid := public.system_user_id();
 BEGIN
+  -- grant-gate: runs only from the hourly job, behind the library.auto_generate setting (off by default); no caller input, writes as the system user
   SELECT value INTO cfg FROM public.settings WHERE key = 'library.auto_generate';
   IF cfg IS NULL OR jsonb_typeof(cfg) <> 'object' OR coalesce((cfg ->> 'enabled')::boolean, false) IS NOT TRUE THEN RETURN 0; END IF;
   IF jsonb_typeof(cfg -> 'codes') IS DISTINCT FROM 'array' THEN RETURN 0; END IF;
