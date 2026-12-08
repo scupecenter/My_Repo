@@ -1,10 +1,14 @@
 openapi: 3.1.0
 info:
   title: Sham PMIS API
-  version: 0.15.9351
+  version: 0.15.9417
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9417 (2026-12-08, audit batch 5): two integration doors gain a caller check (migration 9417, mirror `db/sql/9417_integration_doors_gate.sql`, no table, no permission key, no new function): `esign_mark_sent` needs the e-signature integration on and write rights, `sync_event_mark` needs a System Admin with a step-up and marks only a queued outbound event. (`saml_assertion_seen` is already gated to the signed saml_callback job context by 4264.) No endpoint changes.
     - 0.15.9351 (2026-12-08, review batch 4): the OIDC sign-in binds an account by issuer and subject and links an existing account by email only with an admin consent (migration 9351, mirror `db/sql/9351_oidc_identity_binding.sql`). Additive. New columns `users.oidc_issuer` and `users.oidc_link_allowed`; new `PUT` `/settings/sso/users/{user_id}/link` (`allowed`, `reason`; System Admin only, fresh step-up; a System Admin account is never a target; audited `oidc_link_allow`); `oidc_user_upsert` takes the issuer (the callback passes the token's `iss`), signs a bound (issuer, subject) in, links an existing account by its email claim only while `oidc_link_allowed` is true and the account is not bound (the door writes the audit row `oidc_link` itself), and refuses a System Admin account on every branch. The state doors take a signed job context (`oidc_state_create`: `oidc_start`; `oidc_state_load`, `oidc_state_consume`, `oidc_state_finish`, `oidc_user_upsert`: `oidc_callback`). No permission key.
+    - 0.15.9348 (2026-12-08, GAP2-05): P-L2, the public SAML surface and the sign-in definer doors (migration 9348, mirror `db/sql/9348_saml_acs_repair.sql`). `GET` `/auth/saml/providers` answers id and label only (the entity id is no longer public); the public SAML answers (providers, metadata, login start) are rate-limited per IP (30/minute). `saml_link_user` keeps the 9336 gate (signed `saml_callback` job context, fresh accepted assertion within 5 minutes); the OIDC doors stay as 9336 left them. An OIDC token without `email_verified: true` is refused for every issuer (the tenant-specific Entra exception is removed). No table, permission key or role. `saml_link_user` moves from `pmis_definer` to `pmis_identity_owner` (4264 left a writer of `users` with a role that may only read it; EXECUTE unchanged) and that role now reads `saml_idps` and `saml_used_assertions` (SELECT); its audit rows (`saml_link`, `saml_provision`) are written by the door itself with the linked account as actor (the ACS has no signed-in actor, the 0009 idm pattern). `auth_session_create` learns the SAML sign-in (4264 added the enum value without the branch, so the ACS could never finish): the proof mirrors the OIDC branch (a fresh consumed assertion of the IdP the account links to, plus the `security.signin_block` pause) and the ACS applies the signing-in user's context before creating the session. `saml_link_user` also refuses a System Admin account when the subject already matches, and `oidc_states` and `saml_used_assertions` are not readable or writable by `pmis_app` (REVOKE in `app_grants.sql`).
+    - 0.15.9202 (2026-12-08, GAP2-05): P-H2, SAML administration takes a System Admin (migration 9202, mirror `db/sql/9202_saml_admin_system_admin.sql`). No route change: the four doors (`PUT` `/settings/integrations/saml/sp`, `PUT` `/settings/integrations/saml/idps/{id}`, `PUT` `/settings/integrations/saml/users/{id}/link`, `DELETE` `/settings/integrations/saml/idps/{id}`) refuse anyone who is not a System Admin (a delegation of `admin.settings` edit no longer reaches them), the service asks for a fresh step-up, and `admin_allow_saml_link` refuses a System Admin account as its target. `admin_allow_saml_link` moves from `pmis_definer` to `pmis_identity_owner` (4264 left a writer of `users` with a role that may only read it, so the door could never run; EXECUTE unchanged: `pmis_definer` and `pmis_app`).
+    - 0.15.8910 (2026-12-07, GAP2-05): the Microsoft 365 / Entra ID preset gets a Settings door (migration 8910, mirror `db/sql/8910_m365_sso_door.sql`). Additive. `GET`/`PUT /settings/m365-sso` read and change the setting `security.m365_sso` (seeded off by 8109, default unchanged): System Admin only for the change, with a reason, a step-up and If-Match; audited `m365_sso_update`; the read needs a System Admin or `admin.settings` view. Functions `m365_sso_state` and `admin_set_m365_sso` (EXECUTE to `pmis_app` only). No table, permission key or role. The preset does not switch a sign-in carrier on by itself.
     - 0.15.8857 (2026-12-07): the UI design list and the delay-party list (migration 8857, mirror `db/sql/8857_sham_brand_delay_party.sql`). Non-additive. `UiBrand` is `current`, `sham`, `executive`, `field`, `obsidian`, `sahara` (users.ui_brand, `ui.identity` default_brand, `PATCH /me/profile`) and `DelayParty` is `gecol`, `hlc`, `client`, `contractor`, `external`, `sham` (`POST /tasks/{task_id}/delay-periods`). The design changes the sidebar, the accent, the page background, lines and type size only, never the status colours. A delay period is attributed to its party; the value is checked by `delay_period_propose`.
     - 0.15.9152 (2026-12-07): P-18, settings inheritance system > global > project > user (migration 9152, mirror `db/sql/9152_settings_inheritance.sql`). Additive. New table `settings_scoped` (one row per key and scope owner; scopes `system`, `project`, `user`, `device`; the `global` layer stays the `settings` table itself, so every existing reader and writer is unchanged). New `GET /settings/resolved` (`getResolvedSetting`, `admin.settings` view): the effective value of one key for the caller, with the scope it won at (user, then device, then project, then global, then system; a device override beats the project default but never the user's own choice). New `GET /settings/scoped` (`listScopedSettings`, `admin.settings` view): the rows of one list (admin, user, device or multi-project). New `PUT /settings/scoped` (`saveScopedSetting`) and `DELETE /settings/scoped` (`deleteScopedSetting`, both `admin.settings` edit, reason, audited `scoped_setting_update` / `scoped_setting_delete`); the global layer is not writable here — it stays owned by the existing per-setting doors. No permission, role or grant change; the new table, grants and functions are listed in the pull request for the owner.
     - 0.15.9120 (2026-12-06, GAP2-06..09): advanced operations (migration 9120, off by default): `GET`/`PUT /settings/advanced-ops`, approval quorum, vendor SLA, document review and incident investigation routes. Contract sync for PR #3425; no behaviour change.
@@ -13,6 +17,7 @@ info:
     - 0.15.8905 (2026-12-07, GAP2-07): the contractor watchlist (migration 8905, mirror `db/sql/8905_contractor_watch_settings.sql`). Additive, no table, no endpoint. `ui.features` gains the section `contractor_watch` {enabled, include_expiring, include_missing, min_score, min_late_tasks, show_ok}: Contractors Reports lists the companies that need attention from the document compliance and the company score they already read.
     - 0.15.8903 (2026-12-07): GAP2-03 critical path method (migration 8903, mirror `db/sql/8903_cpm_settings.sql`). Additive. `ui.features` gains the section `cpm` {enabled, show_float, near_days, deadline, deadline_offset_days, min_duration_days}. The site timeline computes float per open stage in the web app from dates it already has; no endpoint, no table, no grant, no permission key.
     - 0.15.8603 (2026-12-06, FT2-16): the knowledge base (migration 8603, mirror `db/sql/8603_knowledge_values.sql`). Additive, read only, no table: the Lessons Learned register read as a library. `GET /knowledge/lessons?q=&category=&site_id=&offset=&limit=` answers the lessons (title, category, what happened, the lesson, recommendation, where applied, site, link to the record) with a count per category. Needs `view` on the module `lessons_learned` and shows only its regions (plus global records). New System values group `knowledge` (`page_size` 5 to 50, `only_approved`). No grant, role or permission change.
+    - 0.15.5073 (2026-12-06): FT-32 PART 2, App Marketplace approval workflow and release records (migrations 9401 and 9402, mirrors `db/sql/9401_marketplace_releases.sql` and `db/sql/9402_marketplace_requests.sql`; spec `docs/specs/ft32-app-marketplace.md`). Additive. New tables `marketplace_releases` (version, fingerprint, compatibility window, changelog, scan record, settings snapshot) and `marketplace_requests` (requester, approver, installer, expiry), both with row-level security and no policy (only SECURITY DEFINER doors), classified KEEP in the data reset. No new permission key. New paths under `/settings/marketplace`: `GET`/`PUT approvals` (`getMarketplaceApprovals`/`putMarketplaceApprovals`; request lifetime, alerts, retention; System Admin writes, reason, If-Match, audited), `GET`/`POST requests` (`listMarketplaceRequests`/`createMarketplaceRequest`), `POST requests/{id}/withdraw`, `PUT requests/{id}/decision`, `POST requests/{id}/apply`, `GET`/`POST releases` and `PUT releases/{id}/enabled`. Role separation is enforced in the database: the requester cannot decide or apply an own request, the approver cannot apply an own decision, and deciding and applying are System Admin only; a request names only a part of the catalogue (module, custom register, interface feature or switch); an open request expires after `request_ttl_days` (default 30) and the requester may withdraw it. A release records the fingerprint, the scan result (`scan_pending`, `scan_pass`, `scan_fail`) and its date; enabling a release runs the compatibility check (the system contract range, dependencies with an enabled scanned release, conflicts) and a failed scan can never be enabled. A rollback request names a target release and restores its settings snapshot by update only (nothing is deleted).
     - 0.15.8073 (2026-12-05): Media gallery thumbnail rate override (AH-1, migration 8073, mirror `db/sql/8073_media_thumb_rate_override.sql`). Additive. `GET`/`PUT /media/settings` thumbnails take `rate_per_min` (0 to 2000, default 0): 0 keeps the system limit `media.thumbnails_per_minute`, 1 to 2000 replaces it for this gallery. No new settings key.
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
     - 0.15.4819 (2026-12-03): U-09 first slice and fold step 1 (migrations 4814 and 4819, mirrors `db/sql/4814_locks_one_view.sql`, `db/sql/4819_register_locks_mirror.sql`). Additive, database only: view `locks_open`, functions `lock_set`, `lock_parity`, kind `register_record` in `entity_locks`. No route or key.
@@ -4540,6 +4545,89 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
 
   # ------------------------------------------------------------------ sites
+  /scim/v2/Users/{id}:
+    patch:
+      tags: [integrations]
+      operationId: scimPatchUser
+      summary: SCIM 2.0 PATCH of one provisioned user (deprovision or reactivate, migration 8109)
+      description: |
+        The form Microsoft Entra ID sends: `Operations` with `replace` or `add` on `active`,
+        `displayName`, `userName` or `emails` (with or without a `path`). No session: the
+        `Authorization: Bearer` value is the configured SCIM secret, and the answer is 401 while
+        SCIM is off or the secret does not match. Setting `active` to false deprovisions the
+        account and revokes its live sessions. Other SCIM operations are not in this contract yet.
+      security: []
+      parameters:
+        - { name: id, in: path, required: true, description: 'The SCIM user id (the external id the provider holds).', schema: { type: string, minLength: 1, maxLength: 512 } }
+        - { name: Authorization, in: header, required: true, description: 'Bearer value of the configured SCIM secret.', schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/scim+json:
+            schema:
+              type: object
+              required: [Operations]
+              properties:
+                schemas:
+                  type: array
+                  items: { type: string }
+                  examples: [['urn:ietf:params:scim:api:messages:2.0:PatchOp']]
+                Operations:
+                  type: array
+                  minItems: 1
+                  maxItems: 50
+                  items:
+                    type: object
+                    required: [op]
+                    properties:
+                      op: { type: string, maxLength: 20, examples: [replace] }
+                      path: { type: string, maxLength: 120, examples: [active] }
+                      value: { description: 'The new value; for `active` a boolean, for `emails` a list of `{ value, primary }`.' }
+          application/json:
+            schema:
+              type: object
+              required: [Operations]
+              properties:
+                Operations:
+                  type: array
+                  minItems: 1
+                  maxItems: 50
+                  items:
+                    type: object
+                    required: [op]
+                    properties:
+                      op: { type: string, maxLength: 20 }
+                      path: { type: string, maxLength: 120 }
+                      value: {}
+      responses:
+        '200':
+          description: The SCIM user after the patch.
+          content:
+            application/scim+json:
+              schema:
+                type: object
+                properties:
+                  schemas: { type: array, items: { type: string } }
+                  id: { type: string }
+                  externalId: { type: string }
+                  userName: { type: string }
+                  displayName: { type: string }
+                  active: { type: boolean }
+                  emails:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        value: { type: string }
+                        primary: { type: boolean }
+                  meta:
+                    type: object
+                    properties:
+                      resourceType: { type: string, examples: [User] }
+                      created: { type: string, format: date-time }
+                      lastModified: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /search:
     get:
       tags: [search]
@@ -17786,6 +17874,248 @@ paths:
               schema: {$ref: '#/components/schemas/OutboundOverview'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/marketplace/approvals:
+    get:
+      tags: [settings]
+      operationId: getMarketplaceApprovals
+      summary: The approval settings of the App Marketplace (0.15.5073)
+      description: 0.15.5073. `admin.settings` view.
+      responses:
+        '200':
+          description: OK.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MarketplaceApprovals'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: putMarketplaceApprovals
+      summary: Save the approval settings (System Admin; reason, If-Match, audited)
+      description: 0.15.5073. System Admin only. Audited as `marketplace_approvals_update`.
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MarketplaceApprovalsInput'}
+      responses:
+        '200':
+          description: OK.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MarketplaceApprovals'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/marketplace/requests:
+    get:
+      tags: [settings]
+      operationId: listMarketplaceRequests
+      summary: The change requests of the App Marketplace (0.15.5073)
+      description: 0.15.5073. `admin.settings` view. Open requests past their lifetime are marked `expired` when read. `status` filters.
+      parameters:
+      - {name: status, in: query, required: false, schema: {type: string, enum: [open, approved, declined, withdrawn, expired, applied]}}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/MarketplaceRequest'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
+      operationId: createMarketplaceRequest
+      summary: Ask for a part to be installed, removed, suspended, resumed or rolled back
+      description: 0.15.5073. Any signed-in user. One open request per person, part and action (a repeat returns the open one). Approvers are told through the existing notice kind; audited as `marketplace_requested`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MarketplaceRequestInput'}
+      responses:
+        '201':
+          description: The request id.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                additionalProperties: false
+                properties:
+                  id: {type: string, format: uuid}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/marketplace/requests/{id}/withdraw:
+    post:
+      tags: [settings]
+      operationId: withdrawMarketplaceRequest
+      summary: The requester withdraws an open request
+      description: 0.15.5073. Only the requester, only while open. Audited as `marketplace_withdrawn`.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                reason: {type: [string, 'null'], minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                additionalProperties: false
+                properties:
+                  ok: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/marketplace/requests/{id}/decision:
+    put:
+      tags: [settings]
+      operationId: decideMarketplaceRequest
+      summary: Approve or decline an open request (System Admin, not the requester; reason, If-Match, audited)
+      description: 0.15.5073. Audited as `marketplace_decided`. The requester is told through the existing notice kind.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [approve, reason]
+              additionalProperties: false
+              properties:
+                approve: {type: boolean}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: OK.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MarketplaceRequestResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/marketplace/requests/{id}/apply:
+    post:
+      tags: [settings]
+      operationId: applyMarketplaceRequest
+      summary: Apply an approved request (System Admin, not the requester; If-Match, audited)
+      description: 0.15.5073. The flip of the part stays with the owning route's own door. A rollback restores the target release's settings snapshot by update only and needs the compatibility check to pass. Audited as `marketplace_applied`.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      responses:
+        '200':
+          description: OK.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MarketplaceRequestResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/marketplace/releases:
+    get:
+      tags: [settings]
+      operationId: listMarketplaceReleases
+      summary: The release records of the App Marketplace parts (0.15.5073)
+      description: 0.15.5073. `admin.settings` view. Each row carries the scan record and the live compatibility check. `card` filters by part key.
+      parameters:
+      - {name: card, in: query, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/MarketplaceRelease'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
+      operationId: recordMarketplaceRelease
+      summary: Record a release with its fingerprint and scan result (System Admin; reason, audited)
+      description: 0.15.5073. Audited as `marketplace_release_recorded`. A new release is not enabled.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MarketplaceReleaseInput'}
+      responses:
+        '201':
+          description: The release id.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                additionalProperties: false
+                properties:
+                  id: {type: string, format: uuid}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/marketplace/releases/{id}/enabled:
+    put:
+      tags: [settings]
+      operationId: setMarketplaceReleaseEnabled
+      summary: Enable or disable a release (System Admin; reason, If-Match, compatibility-checked, audited)
+      description: 0.15.5073. Enabling needs the compatibility check to pass (contract range, dependencies, conflicts); a release whose scan failed can never be enabled. Audited as `marketplace_release_enabled`.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled, reason]
+              additionalProperties: false
+              properties:
+                enabled: {type: boolean}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: OK.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MarketplaceRequestResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/integrations/outbound/enabled:
     put:
       tags: [settings]
@@ -18265,6 +18595,54 @@ paths:
               schema: {$ref: '#/components/schemas/MailPolicy'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/m365-sso:
+    get:
+      tags: [settings]
+      operationId: getM365Sso
+      summary: The Microsoft 365 / Entra ID preset (0.15.8910)
+      description: System Admin or `admin.settings` view. GAP2-05 (migration 8910). `can_edit` is true for a System Admin.
+      x-db-path: m365_sso_state
+      responses:
+        '200':
+          description: The preset.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/M365Sso'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setM365Sso
+      summary: Change the Microsoft 365 / Entra ID preset (System Admin, reason, step-up, If-Match, audited) (0.15.8910)
+      description: |
+        System Admin only (403 `action_forbidden`). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required.
+        Turning the preset on needs a tenant; a carrier (`oidc_enabled`, `saml_enabled`, `scim_enabled`) can be chosen only while it is on (422 `validation_failed`).
+        Saving the preset already in force is 409 `invalid_transition`. Audited `m365_sso_update` with before and after.
+      x-step-up: true
+      x-db-path: admin_set_m365_sso
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/M365SsoInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/M365Sso'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
@@ -38437,6 +38815,33 @@ components:
                 recommended: { type: boolean }
           updated_at: { type: [string, 'null'], format: date-time }
           updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    M365SsoConfig:
+      type: object
+      required: [enabled, tenant_id, issuer_template, oidc_enabled, saml_enabled, scim_enabled, jit_provision, allowed_domains]
+      properties:
+        enabled: {type: boolean}
+        tenant_id: {type: string, maxLength: 100}
+        issuer_template: {type: string, maxLength: 300}
+        oidc_enabled: {type: boolean}
+        saml_enabled: {type: boolean}
+        scim_enabled: {type: boolean}
+        jit_provision: {type: boolean}
+        allowed_domains: {type: array, maxItems: 50, items: {type: string}}
+    M365Sso:
+      type: object
+      required: [config, version, can_edit]
+      properties:
+        config: {$ref: '#/components/schemas/M365SsoConfig'}
+        version: {type: integer}
+        updated_at: {type: [string, 'null'], format: date-time}
+        can_edit: {type: boolean}
+    M365SsoInput:
+      type: object
+      required: [config, reason]
+      additionalProperties: false
+      properties:
+        config: {$ref: '#/components/schemas/M365SsoConfig'}
+        reason: {type: string, minLength: 3, maxLength: 1000}
     Sso:
       type: object
       additionalProperties: false
@@ -39107,6 +39512,110 @@ components:
           minimum: 1
           maximum: 30
           description: '0.15.29 (migration 0113): the working days a task may stay idle before the stale-task counter counts it (default 2). Optional on a save; absent keeps the stored value.'
+    MarketplaceApprovals:
+      type: object
+      required: [request_ttl_days, alerts, retention_days, version]
+      additionalProperties: false
+      properties:
+        request_ttl_days: {type: integer, minimum: 1, maximum: 365, description: '0.15.5073. Days an open request stays open before it expires.'}
+        alerts: {type: boolean, description: '0.15.5073. Approvers are told when a request arrives.'}
+        retention_days: {type: integer, minimum: 30, maximum: 3650, description: '0.15.5073. How long request records are kept (informational: records are never deleted).'}
+        version: {type: integer, description: '0.15.5073. The If-Match counter.'}
+    MarketplaceApprovalsInput:
+      allOf:
+      - {$ref: '#/components/schemas/WithReason'}
+      - type: object
+        required: [request_ttl_days, alerts, retention_days]
+        additionalProperties: false
+        properties:
+          request_ttl_days: {type: integer, minimum: 1, maximum: 365}
+          alerts: {type: boolean}
+          retention_days: {type: integer, minimum: 30, maximum: 3650}
+    MarketplaceRequestInput:
+      type: object
+      required: [card_key, action]
+      additionalProperties: false
+      properties:
+        card_key: {type: string, pattern: '^[a-z]+:[a-z0-9_.-]{1,79}$', description: '0.15.5073. A catalogue key such as switch:weather.'}
+        action: {type: string, enum: [install, remove, suspend, resume, rollback]}
+        note: {type: [string, 'null'], maxLength: 300}
+        release_id: {type: [string, 'null'], format: uuid, description: '0.15.5073. Required for a rollback: the release to return to.'}
+    MarketplaceRequest:
+      type: object
+      required: [id, card_key, action, release_id, requested_by, requester_name, note, status, created_at, expires_at, decided_by, decider_name, decided_at, decision_reason, applied_by, applier_name, applied_at, row_version]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        card_key: {type: string}
+        action: {type: string, enum: [install, remove, suspend, resume, rollback]}
+        release_id: {type: [string, 'null'], format: uuid}
+        requested_by: {type: string, format: uuid}
+        requester_name: {type: string}
+        note: {type: [string, 'null']}
+        status: {type: string, enum: [open, approved, declined, withdrawn, expired, applied]}
+        created_at: {type: string, format: date-time}
+        expires_at: {type: string, format: date-time}
+        decided_by: {type: [string, 'null'], format: uuid}
+        decider_name: {type: [string, 'null']}
+        decided_at: {type: [string, 'null'], format: date-time}
+        decision_reason: {type: [string, 'null']}
+        applied_by: {type: [string, 'null'], format: uuid}
+        applier_name: {type: [string, 'null']}
+        applied_at: {type: [string, 'null'], format: date-time}
+        row_version: {type: integer}
+    MarketplaceRequestResult:
+      type: object
+      required: [id, row_version]
+      additionalProperties: true
+      properties:
+        id: {type: string, format: uuid}
+        status: {type: string}
+        enabled: {type: boolean}
+        row_version: {type: integer}
+    MarketplaceReleaseInput:
+      allOf:
+      - {$ref: '#/components/schemas/WithReason'}
+      - type: object
+        required: [card_key, version, scan_status]
+        additionalProperties: false
+        properties:
+          card_key: {type: string, pattern: '^[a-z]+:[a-z0-9_.-]{1,79}$'}
+          version: {type: string, minLength: 1, maxLength: 40}
+          fingerprint: {type: [string, 'null'], minLength: 8, maxLength: 128, description: '0.15.5073. The release fingerprint (a content hash).'}
+          compat_min: {type: [string, 'null'], pattern: '^0\.15\.[0-9]+$'}
+          compat_max: {type: [string, 'null'], pattern: '^0\.15\.[0-9]+$'}
+          changelog_en: {type: [string, 'null'], maxLength: 1000}
+          changelog_ar: {type: [string, 'null'], maxLength: 1000}
+          scan_status: {type: string, enum: [scan_pending, scan_pass, scan_fail]}
+          scan_result: {type: [string, 'null'], maxLength: 1000}
+          scanned_at: {type: [string, 'null'], format: date-time}
+          depends_on: {type: [array, 'null'], items: {type: string}, maxItems: 50}
+          conflicts: {type: [array, 'null'], items: {type: string}, maxItems: 50}
+          settings_snapshot: {type: [object, 'null'], additionalProperties: true, description: '0.15.5073. Settings keys and values a rollback to this release restores (update only).'}
+    MarketplaceRelease:
+      type: object
+      required: [id, card_key, version, fingerprint, compat_min, compat_max, changelog_en, changelog_ar, scan_status, scan_result, scanned_at, depends_on, conflicts, enabled, released_by_name, released_at, row_version, compatible, compat_reasons]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        card_key: {type: string}
+        version: {type: string}
+        fingerprint: {type: [string, 'null']}
+        compat_min: {type: [string, 'null']}
+        compat_max: {type: [string, 'null']}
+        changelog_en: {type: [string, 'null']}
+        changelog_ar: {type: [string, 'null']}
+        scan_status: {type: string, enum: [scan_pending, scan_pass, scan_fail]}
+        scan_result: {type: [string, 'null']}
+        scanned_at: {type: [string, 'null'], format: date-time}
+        depends_on: {type: array, items: {type: string}}
+        conflicts: {type: array, items: {type: string}}
+        enabled: {type: boolean}
+        released_by_name: {type: [string, 'null']}
+        released_at: {type: string, format: date-time}
+        row_version: {type: integer}
+        compatible: {type: boolean, description: '0.15.5073. The live compatibility check passes.'}
+        compat_reasons: {type: array, items: {type: string}, description: '0.15.5073. Why the check fails or is unverified; empty when compatible.'}
     OutboundOverview:
       description: '0.15.475. The outbound switch and the destinations. `locked` is true while the disable_export lock is on.'
       type: object

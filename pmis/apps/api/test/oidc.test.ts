@@ -60,13 +60,19 @@ describe('OIDC identity token', () => {
     expect((await verifyIdToken(token({ preferred_username: 'b@corp.example' }), DISC, 'cid', 'n1')).email).toBe('a@corp.example');
     await expect(verifyIdToken(token({ email_verified: undefined }), DISC, 'cid', 'n1')).rejects.toThrow('email not verified');
   });
-  it('accepts a missing claim only for a tenant-specific Entra issuer', async () => {
+  it('refuses a missing email_verified claim for every issuer, a tenant-specific Entra issuer included (P-L2)', async () => {
     stubJwks();
     const iss = 'https://login.microsoftonline.com/11111111-2222-3333-4444-555555555555/v2.0';
     const d = { ...DISC, issuer: iss };
-    expect((await verifyIdToken(token({ email_verified: undefined, iss }), d, 'cid', 'n1')).email).toBe('a@corp.example');
+    await expect(verifyIdToken(token({ email_verified: undefined, iss }), d, 'cid', 'n1')).rejects.toThrow('email not verified');
+    expect((await verifyIdToken(token({ email_verified: true, iss }), d, 'cid', 'n1')).email).toBe('a@corp.example');
     const common = { ...DISC, issuer: 'https://login.microsoftonline.com/common/v2.0' };
     await expect(verifyIdToken(token({ email_verified: undefined, iss: common.issuer }), common, 'cid', 'n1')).rejects.toThrow('email not verified');
+  });
+  it('links by the email claim only: preferred_username is never a linking identifier (P-L3)', async () => {
+    stubJwks();
+    await expect(verifyIdToken(token({ email: undefined, preferred_username: 'b@corp.example' }), DISC, 'cid', 'n1')).rejects.toThrow('identity');
+    expect((await verifyIdToken(token({ preferred_username: 'b@corp.example' }), DISC, 'cid', 'n1')).email).toBe('a@corp.example');
   });
   it('refuses a wrong nonce, audience or issuer', async () => {
     stubJwks();

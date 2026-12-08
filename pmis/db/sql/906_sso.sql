@@ -177,6 +177,7 @@ CREATE OR REPLACE FUNCTION oidc_state_create(p_state_hash text, p_nonce text, p_
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE until timestamptz := clock_timestamp() + interval '10 minutes';
 BEGIN
+  -- grant-gate: pre-auth. Called by the SSO start page before any session exists, so there is no caller to check; it only stores a hashed one-time state with a 10 minute life.
   DELETE FROM public.oidc_states WHERE expires_at < clock_timestamp() OR used_at IS NOT NULL;
   INSERT INTO public.oidc_states (state_hash, nonce, return_to, registry_email, expires_at, ip)
   VALUES (lower(p_state_hash), p_nonce, coalesce(nullif(p_return_to, ''), '/my-work'), nullif(p_registry_email, ''), until, p_ip);
@@ -194,6 +195,7 @@ CREATE OR REPLACE FUNCTION oidc_state_consume(p_state_hash text) RETURNS boolean
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE n integer;
 BEGIN
+  -- grant-gate: pre-auth. Called by the SSO callback before the session exists; it only marks a hashed one-time state used, and a state is bound to a single sign-in.
   UPDATE public.oidc_states SET used_at = clock_timestamp()
    WHERE state_hash = lower(p_state_hash) AND used_at IS NULL AND expires_at > clock_timestamp();
   GET DIAGNOSTICS n = ROW_COUNT;
@@ -318,6 +320,20 @@ BEGIN
     -- The 0904 block pauses SSO sign-ins for everyone except a System Admin too. Tolerates the setting being absent.
     IF coalesce((SELECT coalesce((value ->> 'enabled')::boolean, false) FROM public.settings WHERE key = 'security.signin_block'), false)
        AND NOT coalesce(public.app_user_is_system_admin(p_user), false) THEN
+      RAISE EXCEPTION 'sign-in paused' USING ERRCODE = 'insufficient_privilege';
+    END IF;
+  ELSIF p_method = 'saml' THEN
+    -- The proof of a SAML sign-in: an assertion accepted by saml_assertion_seen in the last minute for this user's own IdP and subject
+    -- (the signature, audience, request id and replay checks happened in the API before it). A System Admin never signs in by SAML
+    -- (local sign-in with its own two-factor stays their door), and the 0904 block pauses SAML sign-ins for everyone.
+    IF NOT EXISTS (SELECT 1 FROM public.saml_used_assertions a JOIN public.users u ON u.saml_idp_id = a.idp_id AND u.saml_subject = a.subject
+                   WHERE u.id = p_user AND a.seen_at > now() - interval '1 minute') THEN
+      RAISE EXCEPTION 'no recent successful sign-in' USING ERRCODE = 'insufficient_privilege';
+    END IF;
+    IF coalesce(public.app_user_is_system_admin(p_user), false) THEN
+      RAISE EXCEPTION 'a System Admin account never signs in by SAML' USING ERRCODE = 'insufficient_privilege';
+    END IF;
+    IF coalesce((SELECT coalesce((value ->> 'enabled')::boolean, false) FROM public.settings WHERE key = 'security.signin_block'), false) THEN
       RAISE EXCEPTION 'sign-in paused' USING ERRCODE = 'insufficient_privilege';
     END IF;
   ELSE
