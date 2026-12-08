@@ -278,8 +278,13 @@ END $$;
 
 -- Read by the public API before it counts an address (no actor needed, the same value the doors use).
 CREATE OR REPLACE FUNCTION public.public_forms_config_public() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT jsonb_build_object('enabled', c -> 'enabled', 'honeypot', c -> 'honeypot', 'per_ip_per_hour', c -> 'per_ip_per_hour') FROM (SELECT public.public_forms_config_value() AS c) x
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF coalesce(public.app_ctx() ->> 'via', '') <> 'job' OR public.app_ctx_get('job_name') IS DISTINCT FROM 'public_form' THEN
+    RAISE EXCEPTION 'public_forms_config_public: the signed public_form job is required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN (SELECT jsonb_build_object('enabled', c -> 'enabled', 'honeypot', c -> 'honeypot', 'per_ip_per_hour', c -> 'per_ip_per_hour') FROM (SELECT public.public_forms_config_value() AS c) x);
+END
 $$;
 
 CREATE OR REPLACE FUNCTION public.public_forms_config_state() RETURNS jsonb

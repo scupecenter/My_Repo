@@ -11,6 +11,7 @@ import { parseIfMatch } from '../common/etag';
 import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { applyContext, jobContext } from '../logs/context';
 
 /**
  * I-5 (migration 4243): public intake forms. The public side (no session) is two calls: read a form by its token, submit to it. Both are limited per address
@@ -69,8 +70,17 @@ export class PublicFormsService {
     return this.q(Prisma.sql`SELECT public_form_json(${token}::text) AS r`);
   }
 
+  /** The public flags (enabled, honeypot, per-IP limit) are read under the signed public_form job: the database refuses the read outside it (door rule). */
+  private async publicConfig(): Promise<{ enabled: boolean; honeypot: boolean; per_ip_per_hour: number }> {
+    const rows = await this.db.client.$transaction(async (tx) => {
+      await applyContext(tx, jobContext('public_form'));
+      return tx.$queryRaw<{ r: { enabled: boolean; honeypot: boolean; per_ip_per_hour: number } }[]>(Prisma.sql`SELECT public_forms_config_public() AS r`);
+    });
+    return rows[0]!.r;
+  }
+
   async publicSubmit(token: string, ip: string | null, raw: unknown): Promise<{ id: string; status: string }> {
-    const cfg = await this.q<{ enabled: boolean; honeypot: boolean; per_ip_per_hour: number }>(Prisma.sql`SELECT public_forms_config_public() AS r`);
+    const cfg = await this.publicConfig();
     if (!cfg.enabled || !/^[0-9a-f]{32}$/.test(token)) throw problems.notFound('There is no such form.');
     const wait = await this.limiter.hit(`public-form-submit:ip:${ip ?? 'unknown'}`, cfg.per_ip_per_hour, HOUR_MS);
     if (wait) throw problems.rateLimited(wait);
