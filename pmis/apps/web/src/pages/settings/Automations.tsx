@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { getAutomationRuleLog, getAutomationRulePreview, useAutomationRules, useCreateAutomationRule, useUpdateAutomationRule } from '@/api/settings';
