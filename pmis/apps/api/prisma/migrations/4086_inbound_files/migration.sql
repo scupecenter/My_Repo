@@ -24,11 +24,35 @@ CREATE UNIQUE INDEX IF NOT EXISTS inbound_files_dup_uq ON inbound_files (request
 CREATE INDEX IF NOT EXISTS inbound_files_source_idx ON inbound_files (source_id, created_at DESC);
 REVOKE ALL ON inbound_files FROM PUBLIC;
 
+
+-- Claude audit on #2142: inbound_store_file and inbound_files_purge are SECURITY DEFINER writers granted to the application role (the receiver is
+-- public and the purge runs from the retry timer), and the HMAC/key proof lived only in the Node layer. SQL running as the application role could
+-- hold a file against any accepted push, or purge every held file, without the signature ever being verified. The gate is the signed job context
+-- of 0069: the API opens job_name 'inbound_receive' only after the key, timestamp and HMAC are verified (inbound.service.ts inJob, which also
+-- wraps the purge); the application role cannot mint that context itself. REVOKE EXECUTE is not possible: the public receiver and the timer run
+-- as the application role.
+CREATE OR REPLACE FUNCTION inbound_require_files() RETURNS void
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'inbound_receive' THEN
+    RAISE EXCEPTION 'inbound files: a verified inbound_receive job context is required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+END;
+$$;
+
+DO $$
+BEGIN
+  ALTER FUNCTION inbound_require_files() OWNER TO pmis_definer;
+  REVOKE ALL ON FUNCTION inbound_require_files() FROM PUBLIC;
+  GRANT EXECUTE ON FUNCTION inbound_require_files() TO pmis_definer;
+END $$;
+
 -- Receiver door (no user). The signature was checked by the API. Returns {http, status, reason, file_id}.
 CREATE OR REPLACE FUNCTION inbound_store_file(p_source uuid, p_request_nonce text, p_name text, p_sha text, p_data bytea) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE r public.inbound_requests%ROWTYPE; s public.inbound_sources%ROWTYPE; fid uuid; nm text := btrim(coalesce(p_name, ''));
 BEGIN
+  PERFORM public.inbound_require_files();
   SELECT * INTO s FROM public.inbound_sources WHERE id = p_source AND enabled AND archived_at IS NULL;
   IF NOT FOUND THEN RETURN jsonb_build_object('http', 403, 'status', 'rejected', 'reason', 'source_off'); END IF;
   IF p_data IS NULL OR octet_length(p_data) < 1 OR octet_length(p_data) > 8388608 THEN RETURN jsonb_build_object('http', 413, 'status', 'rejected', 'reason', 'file_size'); END IF;
@@ -85,6 +109,7 @@ CREATE OR REPLACE FUNCTION inbound_files_purge() RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE n integer;
 BEGIN
+  PERFORM public.inbound_require_files();
   UPDATE public.inbound_files SET status = 'purged', data = NULL, decided_at = now(), decision_reason = 'not decided within 30 days' WHERE status = 'held' AND created_at < now() - interval '30 days';
   GET DIAGNOSTICS n = ROW_COUNT;
   RETURN n;

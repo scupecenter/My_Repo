@@ -29,6 +29,8 @@ async function setup() {
   const [key, note] = r.fields as [string, string];
   await db.query('BEGIN');
   await beginAs(db, adminId);
+  // inbound_store_file / inbound_files_purge need the verified 'inbound_receive' job context (Claude-audit gate in 4086); the superuser test session names it with the plain setting (legacy path).
+  await db.query(`SELECT set_config('app.job_name', 'inbound_receive', true)`);
   const site = r.site_scoped ? await makeSite(db, REGION, { prefix: 'INX' }) : null;
   const sid = randomUUID();
   const map = JSON.stringify([{ from: 'po.number', to: key }, { from: 'po.note', to: note }]);
@@ -96,5 +98,19 @@ describe('inbound integrations, attachments (migration 4086)', () => {
     expect((await db.query(`SELECT status, data FROM inbound_files WHERE id = $1`, [old.file_id])).rows[0]).toMatchObject({ status: 'purged', data: null });
     expect((await db.query(`SELECT status FROM inbound_files WHERE id = $1`, [young.file_id])).rows[0].status).toBe('held');
     await db.query('ROLLBACK');
+  });
+
+  it('the app role cannot call inbound_store_file or inbound_files_purge without the verified job context (4086 gate)', async () => {
+    await db.query('SET ROLE pmis_app');
+    try {
+      await expect(db.query(`SELECT inbound_store_file(gen_random_uuid(), 'nonce-gate-01', 'a.pdf', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', '\\x01'::bytea)`)).rejects.toThrow(/inbound_receive job context/);
+      await expect(db.query(`SELECT inbound_files_purge()`)).rejects.toThrow(/inbound_receive job context/);
+      // a plain setting does not stand in for the signed context
+      await db.query(`SELECT set_config('app.job_name', 'inbound_receive', false)`);
+      await expect(db.query(`SELECT inbound_files_purge()`)).rejects.toThrow(/inbound_receive job context/);
+    } finally {
+      await db.query(`SELECT set_config('app.job_name', '', false)`);
+      await db.query('RESET ROLE');
+    }
   });
 });
