@@ -34534,6 +34534,7 @@ components:
         records: { $ref: '#/components/schemas/UiRecords' }
         charts: { $ref: '#/components/schemas/UiCharts' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
+        print: { $ref: '#/components/schemas/UiPrint' }
         triage: { $ref: '#/components/schemas/UiTriage' }
         cpm: { $ref: '#/components/schemas/UiCpm' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
@@ -34565,6 +34566,7 @@ components:
         records: { $ref: '#/components/schemas/UiRecords' }
         charts: { $ref: '#/components/schemas/UiCharts' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
+        print: { $ref: '#/components/schemas/UiPrint' }
         triage: { $ref: '#/components/schemas/UiTriage' }
         cpm: { $ref: '#/components/schemas/UiCpm' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
