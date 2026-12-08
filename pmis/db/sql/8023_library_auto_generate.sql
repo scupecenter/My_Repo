@@ -26,7 +26,8 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE
   cfg jsonb; codes text[]; r record; gid uuid; num text; ctx jsonb; n integer := 0; sysu uuid := public.system_user_id();
 BEGIN
-  -- grant-gate: runs only from the hourly job, behind the library.auto_generate setting (off by default); no caller input, writes as the system user
+  -- grant-gate: signed job context. The hourly job (JobRunsService, job_name library_auto_generate) is the only caller; it runs behind the library.auto_generate setting (off by default), no caller input, writes as the system user
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'library_auto_generate' THEN RAISE EXCEPTION 'lib_auto_generate_run: runs only as the library_auto_generate job' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT value INTO cfg FROM public.settings WHERE key = 'library.auto_generate';
   IF cfg IS NULL OR jsonb_typeof(cfg) <> 'object' OR coalesce((cfg ->> 'enabled')::boolean, false) IS NOT TRUE THEN RETURN 0; END IF;
   IF jsonb_typeof(cfg -> 'codes') IS DISTINCT FROM 'array' THEN RETURN 0; END IF;

@@ -35,6 +35,7 @@ const docsOf = async (siteId: string) => (await db.query(
 beforeAll(async () => {
   app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_DOCS as string });
   db = await superDbDocs();
+  await db.query(`SELECT set_config('app.job_name', 'library_auto_generate', false)`);  // the job context the hourly run opens (the door refuses any other caller)
   admin = await plainAdmin(app, db);
   flow = await docFlow(app, db, 'A2', { region: R });
   const c = await saveTpl({ code: CODE, name_en: 'Auto form', name_ar: 'نموذج تلقائي', doc_code: 'A2', trigger_task_code: 'A2', numbering_pattern: 'AUTO-{YYYY}-{SEQ:4}', html: HTML, bindings: {}, reason: 'AUTO test form' });
