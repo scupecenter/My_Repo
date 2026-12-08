@@ -71,4 +71,10 @@ describe('stored_object_meta through the storage_* functions (migration 0048)', 
     };
     await expect(m.put(row, false)).rejects.toThrow(/storage meta/);
   });
+  it('9460: a session without the signed storage context cannot reach the metadata doors', async () => {
+    await expect(db.client.$queryRaw`SELECT * FROM storage_meta_get('docs/none')`).rejects.toThrow(/storage_object context is required/);
+    await expect(db.client.$queryRaw`SELECT * FROM storage_meta_list(NULL, 5)`).rejects.toThrow(/storage_maintenance context is required/);
+    await expect(db.client.$queryRaw`SELECT * FROM storage_meta_rotation_batch('k', 5)`).rejects.toThrow(/storage_maintenance context is required/);
+    await expect(db.client.$queryRaw`SELECT * FROM storage_scan_states(ARRAY['docs/none'])`).rejects.toThrow(/signed storage_object context or a signed-in actor/);
+  });
 });
