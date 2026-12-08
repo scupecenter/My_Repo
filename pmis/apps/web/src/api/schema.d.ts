@@ -320,7 +320,7 @@ export interface paths {
          *     unauthenticated caller cannot learn anyone's email. Status, headers and timing are the same whether or not the identifier
          *     matches. The lookup is rate limited per IP and per identifier (429 `rate_limited`). On the callback, when the identifier
          *     resolved to a registry row, the token account must equal that row's email or sign-in is refused and logged (ADR 0002 §9b).
-         *     PMIS never stores passwords; local sign-in is deferred.
+         *     Sham never stores passwords; local sign-in is deferred.
          */
         get: operations["authLogin"];
         put?: never;
@@ -360,7 +360,7 @@ export interface paths {
         };
         /**
          * Current session state and CSRF token
-         * @description A timer-driven call sends `X-PMIS-Live: 1`; it does not extend the idle timeout.
+         * @description A timer-driven call sends `X-Sham-Live: 1`; it does not extend the idle timeout.
          */
         get: operations["getSession"];
         put?: never;
@@ -484,12 +484,12 @@ export interface paths {
          *     same 401 `invalid_credentials` with the same text and similar timing, whether the identifier is unknown, the password is
          *     wrong, the account is locked (5 failures lock it for 15 minutes) or local sign-in is off for it, so the response never
          *     tells who is registered. Rate limited per IP and per identifier (429 `rate_limited`). On success the session cookie
-         *     `pmis_session` is set (`HttpOnly`, `Secure`, `SameSite=Strict`, path `/api`). When the password was set by an admin,
+         *     `sham_session` is set (`HttpOnly`, `Secure`, `SameSite=Strict`, path `/api`). When the password was set by an admin,
          *     `must_change_password` is true and every call except `/auth/*` and `GET /me` answers 403 `password_change_required`
          *     until `POST /auth/local/password` succeeds. A suspended or disabled account gets 401 `invalid_credentials` too.
          *
          *     **Two-factor (0.5.0).** When the user's two-factor is on, a right password does not create a session: the answer is 200 `PendingSignIn`
-         *     and the cookie `pmis_2fa` (HttpOnly, SameSite=Strict, path `/api/v1/auth/local/2fa`, 5 minutes, single use). `next` = `two_factor`
+         *     and the cookie `sham_2fa` (HttpOnly, SameSite=Strict, path `/api/v1/auth/local/2fa`, 5 minutes, single use). `next` = `two_factor`
          *     (call `POST /auth/local/2fa`) or `enrol` (the user has no authenticator yet: call the enrolment endpoints). Nothing else is reachable
          *     with that cookie. The database refuses to create the session until a code success is recorded after the password check.
          */
@@ -629,9 +629,9 @@ export interface paths {
         put?: never;
         /**
          * Second step of sign-in - the code from the authenticator app (or one recovery code)
-         * @description Needs the pending sign-in cookie `pmis_2fa` from `POST /auth/local/login` (kind `two_factor`). Send `code` (6 digits, RFC 6238, SHA-1,
+         * @description Needs the pending sign-in cookie `sham_2fa` from `POST /auth/local/login` (kind `two_factor`). Send `code` (6 digits, RFC 6238, SHA-1,
          *     30 seconds, one step of tolerance either side) or `recovery_code` (one of the 10 codes, each works once), not both. On success the
-         *     pending sign-in is used up, the session cookie `pmis_session` is set and `Session.mfa` is true. A time step is accepted once: the
+         *     pending sign-in is used up, the session cookie `sham_session` is set and `Session.mfa` is true. A time step is accepted once: the
          *     code that signed in cannot be used again (401 `invalid_code`, the detail says it was already used). A wrong code is 401 `invalid_code`
          *     and counts toward the lock: 5 wrong codes in a row lock the account for 15 minutes, the same lock as passwords, and end every pending
          *     sign-in. The code counter is separate from the password counter. A missing, expired, used or wrong-kind pending cookie is 401
@@ -655,9 +655,9 @@ export interface paths {
         put?: never;
         /**
          * Second step of a sign-in from a new browser - the 6-digit code mailed to the account (0.15.192)
-         * @description Needs the pending sign-in cookie `pmis_2fa` from `POST /auth/local/login` when it answered `next` = `device_code`. Only exists while an admin has turned the
+         * @description Needs the pending sign-in cookie `sham_2fa` from `POST /auth/local/login` when it answered `next` = `device_code`. Only exists while an admin has turned the
          *     new-device code on (it is off by default). The code works once and ends after `code_minutes`. A wrong code is 422 `invalid_code`; the fifth wrong code ends the
-         *     challenge (401 `unauthenticated`: sign in again). On success the browser is remembered for this account (a hash of the `pmis_dev` cookie), the session cookie
+         *     challenge (401 `unauthenticated`: sign in again). On success the browser is remembered for this account (a hash of the `sham_dev` cookie), the session cookie
          *     is set. Rate limited (429). Failures are written to the security log.
          */
         post: operations["localDeviceCode"];
@@ -678,7 +678,7 @@ export interface paths {
         put?: never;
         /**
          * The passkey challenge for the pending two-step sign-in (0.15.194)
-         * @description Needs the pending sign-in cookie `pmis_2fa` (`next` = `two_factor`). Answers `available` false and `options` null when passkeys are off or the account has none: the page then shows only the code. Otherwise `options` is the WebAuthn request (challenge valid 5 minutes, single use, user verification required). Rate limited (429).
+         * @description Needs the pending sign-in cookie `sham_2fa` (`next` = `two_factor`). Answers `available` false and `options` null when passkeys are off or the account has none: the page then shows only the code. Otherwise `options` is the WebAuthn request (challenge valid 5 minutes, single use, user verification required). Rate limited (429).
          */
         post: operations["localPasskeyOptions"];
         delete?: never;
@@ -1109,7 +1109,7 @@ export interface paths {
         };
         /**
          * Announcements I have not answered yet, oldest first (the web app shows them as a blocking pop-up)
-         * @description Pending and must-change-password accounts may call it too. A timer-driven call sends `X-PMIS-Live: 1`.
+         * @description Pending and must-change-password accounts may call it too. A timer-driven call sends `X-Sham-Live: 1`.
          */
         get: operations["listMyPendingAnnouncements"];
         put?: never;
@@ -1704,6 +1704,120 @@ export interface paths {
          * @description Needs `create` on `users` (all regions). 409 `invalid_transition` unless the invitation is pending.
          */
         post: operations["revokeUserInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intake-forms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The public intake forms the caller manages (all of them for a System Admin)
+         * @description 0.15.600. A form's owner and creator and a System Admin see it. `sharing_locked` is true while the lock `block_public_sharing` is on (links then answer like unknown links). The token is never listed (only its last 4 characters, `token_hint`).
+         */
+        get: operations["listIntakeForms"];
+        put?: never;
+        /**
+         * Make a public intake form and its link
+         * @description 0.15.600. The caller becomes the owner: the records of the form are created as this person, so the caller must hold the create right of the register and be an entry holder of its Matrix row (403 `action_forbidden`, 403 `not_eligible_holder`). Only a register with a triage queue (422 `validation_failed`, code `no_triage`). `field_codes` are the asked fields (active, typed by a person: text, number, date, list, yes/no). `fixed` presets other fields (a date field accepts the word `@today`). Refused with 403 `action_forbidden` (`sharing_locked`) while the admin lock `block_public_sharing` is on. The answer carries `token` once: only its hash is stored, it cannot be shown again (replace the link instead).
+         */
+        post: operations["createIntakeForm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intake-forms/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a form that is switched off
+         * @description 0.15.600. 409 `invalid_transition` while the form is on. The records it created stay.
+         */
+        delete: operations["deleteIntakeForm"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a form, switch it off or on, set its expiry and limits
+         * @description 0.15.600. The register and the site never change (make a new form). Switching a form on is refused while the lock `block_public_sharing` is on. Switching it off ends the link at once.
+         */
+        patch: operations["updateIntakeForm"];
+        trace?: never;
+    };
+    "/intake-forms/{id}/replace-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a new link; the old one stops working at once
+         * @description 0.15.600. The new `token` is in this answer only. Refused while the lock `block_public_sharing` is on.
+         */
+        post: operations["replaceIntakeFormLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intake-forms/{id}/submissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The last 50 submissions of a form
+         * @description 0.15.600. Who sent it (name and contact as typed, both optional), when, the record created and its triage state.
+         */
+        get: operations["listIntakeSubmissions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/intake/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the shared page shows (public, no session)
+         * @description 0.15.600. Answers only the name, the texts and the asked fields; never the site, the register, the owner or any record. An unknown, switched-off, expired or malformed link, an owner who is no longer active, and any link while the lock `block_public_sharing` is on, all answer the same 404 `not_found`. Rate limited per client address (429 `rate_limited`). No cookie is read or set.
+         */
+        get: operations["getPublicIntakeForm"];
+        put?: never;
+        /**
+         * Send the form (public, no session)
+         * @description 0.15.600. Only the asked fields count, each checked by its type (422 `validation_failed` with `errors[]`; plain text only: `<`, `>` and HTML entities are refused). The hidden field `website` is the honeypot: when it is filled the answer is the same 201 and nothing is written. The record is created as the form owner by the register's own create function (so its rules, the owner's live rights, the audit and the triage queue apply); when that fails for any reason about the owner or the register the sender gets the same 404 as an unknown link. Limits: the form's `max_per_hour`, a share of it per sender, and 10 sends an hour per address (429 `rate_limited`, `Retry-After`).
+         */
+        post: operations["submitPublicIntakeForm"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4699,7 +4813,7 @@ export interface paths {
         };
         /**
          * Online now, for the logs screens (device, sign-in method, MFA)
-         * @description Same rights and polling rule as `GET /sessions/active` (System Admin or `manage_users`; `X-PMIS-Live: 1` never extends the idle timeout). The raw `ip` is returned to System Admins only. At most 500 live sessions, most recent activity first.
+         * @description Same rights and polling rule as `GET /sessions/active` (System Admin or `manage_users`; `X-Sham-Live: 1` never extends the idle timeout). The raw `ip` is returned to System Admins only. At most 500 live sessions, most recent activity first.
          */
         get: operations["listAdminSessions"];
         put?: never;
@@ -4954,7 +5068,7 @@ export interface paths {
         };
         /**
          * Who is online now
-         * @description Needs a System Admin or the grant `manage_users`. The screen polls this with `X-PMIS-Live: 1`; polling never counts as user activity, so it cannot keep a session alive. `status` is `online` when the person had real activity inside the presence window (server setting, default 5 minutes), otherwise `idle`. The raw `ip` is returned to System Admins only; for everyone else it is null.
+         * @description Needs a System Admin or the grant `manage_users`. The screen polls this with `X-Sham-Live: 1`; polling never counts as user activity, so it cannot keep a session alive. `status` is `online` when the person had real activity inside the presence window (server setting, default 5 minutes), otherwise `idle`. The raw `ip` is returned to System Admins only; for everyone else it is null.
          */
         get: operations["listActiveSessions"];
         put?: never;
@@ -8836,6 +8950,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/field-forms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The field form kinds (0.15.1496)
+         * @description Every signed-in user may read it (Field mode lists the enabled kinds). `can_edit` is true for a System Admin or a delegate of `settings` edit for all regions.
+         */
+        get: operations["getFieldForms"];
+        /**
+         * Set the field form kinds (reason, step-up, If-Match, audited) (0.15.1496)
+         * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required. Unknown keys and invalid values are 422 (codes and field keys are unique, a choice field has 2 to 20 options); saving the values in force is 409 `invalid_transition`. Audited `field_forms_update`.
+         */
+        put: operations["setFieldForms"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sites/{site_id}/field-forms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The filled field forms of a site, newest first, at most 100 (0.15.1496)
+         * @description Needs the view right on `sites` in the region of the site (403 `action_forbidden`). The signature image is not included; `GET /field-forms/{id}/signature` reads it.
+         */
+        get: operations["listFieldForms"];
+        put?: never;
+        /**
+         * Fill a field form (0.15.1496)
+         * @description Needs the view right on `sites` in the region of the site. `client_id` is the id of the queued action on the device: a replay returns the first row with `replayed` true and writes nothing. The answers are checked against the form kind (unknown key, required, type, option) and a kind with a signature needs `signature` and `signer_name` (422). Answers are never changed afterwards.
+         */
+        post: operations["submitFieldForm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/field-forms/{id}/signature": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The signature image of a filled field form (0.15.1496)
+         * @description Needs the view right on `sites` in the region of the form (404 otherwise).
+         */
+        get: operations["getFieldFormSignature"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/capacity/plan": {
         parameters: {
             query?: never;
@@ -10966,6 +11150,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/dashboard/site-complexity-weighting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The site-complexity weighting switch (0.15.4682)
+         * @description 0.15.4682. The setting `dashboard.site_complexity_weighting`: whether the cross-site progress figures weigh each site by its derived complexity coefficient (0.15.593). Default on.
+         *     `version` is 0 until the first save and moves on every save (the ETag). Reads need `dashboard.view` (403 `module_forbidden` otherwise).
+         */
+        get: operations["getSiteComplexityWeighting"];
+        /**
+         * Switch the site-complexity weighting on or off (reason, If-Match, audited)
+         * @description 0.15.4682. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field error (422 `validation_failed`): `required`
+         *     on `/enabled`. One audit row with before and after values and the reason. The figures follow from the next read of the dashboard; saved snapshots are not rewritten.
+         */
+        put: operations["setSiteComplexityWeighting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/dashboard/forecast-window": {
         parameters: {
             query?: never;
@@ -11013,6 +11223,61 @@ export interface paths {
         put: operations["setWarrantyDefaultMonths"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/resolved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The effective value of one setting key (P-18, 0.15.9152)
+         * @description 0.15.9152. The effective value of one key for the caller, with the scope it won at: user (the caller), then device, then project,
+         *     then global (the `settings` table), then system. `project` and `device` are query parameters; the user is always the caller. Needs
+         *     `admin.settings` view (403 `action_forbidden`). 404 `not_found` when no layer holds the key. Read only; nothing is stored.
+         */
+        get: operations["getResolvedSetting"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/scoped": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The rows of one settings list (P-18, 0.15.9152)
+         * @description 0.15.9152. The rows of one list: `system` (the platform defaults), `global` (the `settings` table), `project` (one project code),
+         *     `user` (one user id) or `device` (one device id). Needs `admin.settings` view (403 `action_forbidden`). Read only; nothing is stored.
+         */
+        get: operations["listScopedSettings"];
+        /**
+         * Save one scoped setting value (P-18, 0.15.9152)
+         * @description 0.15.9152. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). A scope takes only
+         *     its own owner: system none, project a project code, user a user id, device a device id. Field errors (422 `validation_failed`): `invalid`
+         *     (bad key, scope or owner), `required` (no value), `not_found` (no user with this id). The global layer is not writable here — it stays owned
+         *     by the existing per-setting doors. One audit row `scoped_setting_update` with before and after values and the reason.
+         */
+        put: operations["saveScopedSetting"];
+        post?: never;
+        /**
+         * Delete one scoped setting value (P-18, 0.15.9152)
+         * @description 0.15.9152. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). A missing row is a
+         *     no-op that reports `deleted` false and writes no audit row. One audit row `scoped_setting_delete` with the reason when a row is deleted.
+         */
+        delete: operations["deleteScopedSetting"];
         options?: never;
         head?: never;
         patch?: never;
@@ -15332,7 +15597,7 @@ export interface paths {
         };
         /**
          * My in-app notifications
-         * @description The bell polls this with `X-PMIS-Live: 1`; such a call does not extend the idle timeout. Only the caller's own notifications; one that points at a task or a register record is left out (with its count) once the caller can no longer read that module in that region (0.6.0).
+         * @description The bell polls this with `X-Sham-Live: 1`; such a call does not extend the idle timeout. Only the caller's own notifications; one that points at a task or a register record is left out (with its count) once the caller can no longer read that module in that region (0.6.0).
          */
         get: operations["listNotifications"];
         put?: never;
@@ -19610,7 +19875,7 @@ export interface components {
             /** Format: date-time */
             expires_at?: string;
         };
-        /** @description 0.5.0. The password was right; no session exists yet. The cookie `pmis_2fa` (5 minutes, single use) says who is signing in. */
+        /** @description 0.5.0. The password was right; no session exists yet. The cookie `sham_2fa` (5 minutes, single use) says who is signing in. */
         PendingSignIn: {
             /** @constant */
             authenticated: false;
@@ -22359,6 +22624,130 @@ export interface components {
             revoked_at?: string | null;
             revoke_reason?: string | null;
         };
+        IntakeFormCreate: {
+            name: string;
+            /** @description A register with a triage queue (issues, change_control). */
+            register_key: string;
+            /** Format: uuid */
+            site_id: string;
+            record_type?: string | null;
+            /** @description The asked fields, in this order. */
+            field_codes: string[];
+            /** @description Preset values of other fields; `@today` in a date field. */
+            fixed?: {
+                [key: string]: string | number | boolean;
+            };
+            intro_en?: string | null;
+            intro_ar?: string | null;
+            thanks_en?: string | null;
+            thanks_ar?: string | null;
+            /** Format: date-time */
+            expires_at?: string | null;
+            /** @default 20 */
+            max_per_hour: number;
+            /**
+             * @description Ask the sender for a name and a way to reach them (both optional).
+             * @default true
+             */
+            ask_contact: boolean;
+        };
+        IntakeFormPatch: {
+            name?: string;
+            record_type?: string | null;
+            field_codes?: string[];
+            fixed?: {
+                [key: string]: string | number | boolean;
+            };
+            intro_en?: string | null;
+            intro_ar?: string | null;
+            thanks_en?: string | null;
+            thanks_ar?: string | null;
+            /** Format: date-time */
+            expires_at?: string | null;
+            max_per_hour?: number;
+            ask_contact?: boolean;
+            is_active?: boolean;
+        };
+        IntakeForm: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            register_key: string;
+            register_name_en?: string;
+            register_name_ar?: string | null;
+            /** Format: uuid */
+            site_id: string;
+            site_code: string;
+            record_type?: string | null;
+            field_codes: string[];
+            fixed: {
+                [key: string]: unknown;
+            };
+            intro_en?: string | null;
+            intro_ar?: string | null;
+            thanks_en?: string | null;
+            thanks_ar?: string | null;
+            /** Format: uuid */
+            owner_id: string;
+            owner_name: string;
+            /** @description The last 4 characters of the link token. */
+            token_hint: string;
+            is_active: boolean;
+            /** Format: date-time */
+            expires_at?: string | null;
+            max_per_hour: number;
+            ask_contact: boolean;
+            version: number;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            updated_at?: string;
+            submissions_total: number;
+            submissions_24h: number;
+            /** Format: date-time */
+            last_submission_at?: string | null;
+        };
+        IntakeFormWithToken: components["schemas"]["IntakeForm"] & {
+            /** @description The link token. Present only in the answer of create and replace-link; it is not stored and cannot be shown again. */
+            token?: string;
+        };
+        IntakeSubmission: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            created_at: string;
+            reporter_name?: string | null;
+            reporter_contact?: string | null;
+            /** Format: uuid */
+            record_id?: string | null;
+            /** @enum {string|null} */
+            triage_state?: "pending" | "accepted" | "rejected" | "duplicate" | "deferred" | null;
+            state?: string | null;
+        };
+        PublicIntakeForm: {
+            name: string;
+            intro_en?: string | null;
+            intro_ar?: string | null;
+            ask_contact: boolean;
+            fields: {
+                code: string;
+                label_en: string;
+                label_ar?: string | null;
+                /** @enum {string} */
+                type: "text" | "number" | "date" | "list" | "yes_no";
+                required: boolean;
+                options?: string[] | null;
+            }[];
+        };
+        PublicIntakeSubmit: {
+            values: {
+                [key: string]: string | number | boolean | null;
+            };
+            reporter_name?: string;
+            reporter_contact?: string;
+            /** @description The honeypot. Leave it empty. */
+            website?: string;
+        };
         InvitationPreview: {
             display_name: string;
             email: string;
@@ -24236,6 +24625,10 @@ export interface components {
             width: "narrow" | "medium" | "wide";
             show_tabs: boolean;
         };
+        /** @description 0.15.1502: the registers open for offline entry in Field mode (Settings > Screens > Field mode). Empty by default. */
+        UiFieldRegisters: {
+            keys?: string[];
+        };
         /** @description 0.15.1068: 0.15.1068: hover quick actions on a list row and key C for a new row (Settings > Screens > Interface). */
         UiRowQuick: {
             hover_actions?: boolean;
@@ -24358,6 +24751,7 @@ export interface components {
             derived_dates?: components["schemas"]["UiDerivedDates"];
             acceptance?: components["schemas"]["UiAcceptance"];
             field_pwa: components["schemas"]["UiFieldPwa"];
+            field_registers: components["schemas"]["UiFieldRegisters"];
             map: components["schemas"]["UiMap"];
             finance_hub: components["schemas"]["UiFinanceHub"];
             panel: components["schemas"]["UiPanel"];
@@ -24385,6 +24779,7 @@ export interface components {
             derived_dates?: components["schemas"]["UiDerivedDates"];
             acceptance?: components["schemas"]["UiAcceptance"];
             field_pwa?: components["schemas"]["UiFieldPwa"];
+            field_registers?: components["schemas"]["UiFieldRegisters"];
             map?: components["schemas"]["UiMap"];
             finance_hub?: components["schemas"]["UiFinanceHub"];
             panel?: components["schemas"]["UiPanel"];
@@ -24409,7 +24804,7 @@ export interface components {
             code: string;
             /** @enum {string} */
             kind: "weekly_status_missing" | "record_idle" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans" | "sla_breach" | "link_empty" | "dlp_ending" | "result_failed" | "date_approaching" | "stock_below_reorder" | "region_progress_drop" | "stuck_site" | "contractor_rejection_spike" | "link_conflict" | "company_doc_expiry";
-            /** @description Per kind: sla_breach {party_type?, min_late_days?, min_snags?}, link_empty {register_key?, field_code?, min_rows 1..100000}, dlp_ending {days_before 0..365}, result_failed {register_key, field_code, fail_values[1..20], snag_field?, auto_snag? {snag_type, severity, scope CW|TE} (1368, off when absent)}, weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}, stock_below_reorder {}. 0.15.801: region_progress_drop {points 0.1..100 default 2, days 1..90 default 7}, stuck_site {days 1..365 default 14}, contractor_rejection_spike {days 1..90 default 7, min_rejections 1..1000 default 3, factor 1..100 default 2}, link_conflict {register_key?, field_code?, min_rows 1..100000} (1477), company_doc_expiry {type_code?, days? 0..365} (8035). */
+            /** @description Per kind: sla_breach {party_type?, min_late_days?, min_snags?}, link_empty {register_key?, field_code?, min_rows 1..100000}, dlp_ending {days_before 0..365}, result_failed {register_key, field_code, fail_values[1..20], snag_field?, auto_snag? {snag_type, severity, scope CW|TE} (1368, off when absent)}, weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}, stock_below_reorder {}. 0.15.801: region_progress_drop {points 0.1..100 default 2, days 1..90 default 7}, stuck_site {days 1..365 default 14}, contractor_rejection_spike {days 1..90 default 7, min_rejections 1..1000 default 3, factor 1..100 default 2}, link_conflict {register_key?, field_code?, min_rows 1..100000} (1477), company_doc_expiry {type_code?, days? 0..365, repeat_weekly? boolean} (8035, 8855). */
             params: {
                 [key: string]: unknown;
             };
@@ -26588,6 +26983,8 @@ export interface components {
             /** @enum {string} */
             format: "webp" | "jpeg";
             max_source_mb: number;
+            /** @description Optional (migration 8073). Thumbnails one person may make per minute in this gallery. 0 (default, also when absent): the system limit media.thumbnails_per_minute applies; 1 to 2000 replaces it. */
+            rate_per_min?: number;
         };
         /** @description 0.15.538. Setting `data_quality.report` (migration 0476). */
         DataQualitySettings: {
@@ -26800,7 +27197,70 @@ export interface components {
         MediaItemPage: {
             enabled: boolean;
             items: components["schemas"]["MediaItem"][];
-            page: {
+        };
+        FieldFormField: {
+            key: string;
+            label_en: string;
+            label_ar: string;
+            /** @enum {string} */
+            type: "text" | "longtext" | "number" | "yesno" | "choice";
+            required: boolean;
+            /** @description The choices of a `choice` field (2 to 20); empty for the other types. */
+            options: string[];
+        };
+        FieldFormKind: {
+            code: string;
+            name_en: string;
+            name_ar: string;
+            enabled: boolean;
+            /** @description The form is signed on the screen. */
+            signature: boolean;
+            fields: components["schemas"]["FieldFormField"][];
+        };
+        /** @description 0.15.1496. Setting `field.forms` (migration 1496). */
+        FieldForms: {
+            forms: components["schemas"]["FieldFormKind"][];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        };
+        FieldFormsInput: components["schemas"]["WithReason"] & {
+            forms: components["schemas"]["FieldFormKind"][];
+        };
+        FieldFormSubmit: {
+            /** Format: uuid */
+            client_id: string;
+            form_code: string;
+            answers: {
+                [key: string]: unknown;
+            };
+            /** @description A PNG data URL (data:image/png;base64,...). */
+            signature?: string | null;
+            signer_name?: string | null;
+            /**
+             * Format: date-time
+             * @description The moment the form was signed or filled on the device.
+             */
+            captured_at: string;
+        };
+        FieldFormSubmission: {
+            /** Format: uuid */
+            id: string;
+            form_code: string;
+            answers: {
+                [key: string]: unknown;
+            };
+            signed: boolean;
+            signer_name?: string | null;
+            /** Format: date-time */
+            captured_at: string;
+            /** Format: date-time */
+            submitted_at: string;
+            submitted_by?: components["schemas"]["UserRef"] | null;
+            page?: {
                 limit: number;
                 next_cursor: string | null;
             };
@@ -28378,6 +28838,17 @@ export interface components {
                 count: number;
             }[];
         };
+        SiteComplexityWeightingInput: {
+            /** @description True: the cross-site figures weigh each site by its derived complexity coefficient (0.15.593). False: every coefficient is 1, exactly the previous behaviour. */
+            enabled: boolean;
+        };
+        /** @description 0.15.4682. The setting dashboard.site_complexity_weighting (default on). */
+        SiteComplexityWeighting: components["schemas"]["SiteComplexityWeightingInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+        };
         TabActivitiesInput: {
             /** @description Activity codes the CW tab counts. */
             cw: string[];
@@ -28474,6 +28945,58 @@ export interface components {
                 fetched_at: string;
                 days: components["schemas"]["WeatherDay"][];
             }[];
+        };
+        ResolvedSetting: {
+            /** @description 0.15.9152 (P-18). The effective value of one setting key, with the scope it won at. */
+            key: string;
+            found: boolean;
+            value?: unknown;
+            /** @enum {string|null} */
+            scope: "user" | "device" | "project" | "global" | "system" | null;
+        };
+        ScopedSettingDeleteInput: {
+            reason: string;
+            key: string;
+            scope: "system" | "project" | "user" | "device";
+            project?: string;
+            user?: string;
+            device?: string;
+        };
+        ScopedSettingDeleteResult: {
+            key: string;
+            scope: "system" | "project" | "user" | "device";
+            deleted: boolean;
+        };
+        ScopedSettingItem: {
+            key: string;
+            value?: unknown;
+            scope_project?: string | null;
+            /** Format: uuid */
+            scope_user?: string | null;
+            scope_device?: string | null;
+            /** Format: date-time */
+            updated_at?: string | null;
+            /** Format: uuid */
+            updated_by?: string | null;
+        };
+        ScopedSettingSaveInput: {
+            reason: string;
+            key: string;
+            scope: "system" | "project" | "user" | "device";
+            project?: string;
+            user?: string;
+            device?: string;
+            value?: unknown;
+        };
+        ScopedSettingSaveResult: {
+            key: string;
+            scope: "system" | "project" | "user" | "device";
+            value?: unknown;
+        };
+        ScopedSettingsList: {
+            /** @description 0.15.9152 (P-18). The rows of one settings list. */
+            scope: "system" | "global" | "project" | "user" | "device";
+            items: components["schemas"]["ScopedSettingItem"][];
         };
         SystemValuesInput: {
             values: {
@@ -33745,7 +34268,7 @@ export interface operations {
             query?: never;
             header?: {
                 /** @description Sent as `1` by timer-driven polling (notification bell, online-now list). The server does not count the request as user activity: it neither extends the idle timeout nor updates `last_activity_at`. Only real user activity does. */
-                "X-PMIS-Live"?: components["parameters"]["LivePoll"];
+                "X-Sham-Live"?: components["parameters"]["LivePoll"];
             };
             path?: never;
             cookie?: never;
@@ -33909,7 +34432,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Signed in (`Session`), or the password was right and a code or an enrolment is still needed (`PendingSignIn`, cookie `pmis_2fa`). */
+            /** @description Signed in (`Session`), or the password was right and a code or an enrolment is still needed (`PendingSignIn`, cookie `sham_2fa`). */
             200: {
                 headers: {
                     "Set-Cookie"?: string;
@@ -34782,7 +35305,7 @@ export interface operations {
             query?: never;
             header?: {
                 /** @description Sent as `1` by timer-driven polling (notification bell, online-now list). The server does not count the request as user activity: it neither extends the idle timeout nor updates `last_activity_at`. Only real user activity does. */
-                "X-PMIS-Live"?: components["parameters"]["LivePoll"];
+                "X-Sham-Live"?: components["parameters"]["LivePoll"];
             };
             path?: never;
             cookie?: never;
@@ -35667,6 +36190,238 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    listIntakeForms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The forms. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        sharing_locked: boolean;
+                        items: components["schemas"]["IntakeForm"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createIntakeForm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntakeFormCreate"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntakeFormWithToken"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteIntakeForm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateIntakeForm: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntakeFormPatch"];
+            };
+        };
+        responses: {
+            /** @description Updated. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntakeFormWithToken"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    replaceIntakeFormLink: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The form with its new token. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntakeFormWithToken"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listIntakeSubmissions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The submissions, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["IntakeSubmission"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getPublicIntakeForm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The form. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicIntakeForm"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    submitPublicIntakeForm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicIntakeSubmit"];
+            };
+        };
+        responses: {
+            /** @description Received. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        ok: true;
+                        thanks_en?: string | null;
+                        thanks_ar?: string | null;
+                    };
+                };
+            };
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
     getInvitationByToken: {
@@ -41159,7 +41914,7 @@ export interface operations {
             };
             header?: {
                 /** @description Sent as `1` by timer-driven polling (notification bell, online-now list). The server does not count the request as user activity: it neither extends the idle timeout nor updates `last_activity_at`. Only real user activity does. */
-                "X-PMIS-Live"?: components["parameters"]["LivePoll"];
+                "X-Sham-Live"?: components["parameters"]["LivePoll"];
             };
             path?: never;
             cookie?: never;
@@ -41282,7 +42037,7 @@ export interface operations {
             };
             header?: {
                 /** @description Sent as `1` by timer-driven polling (notification bell, online-now list). The server does not count the request as user activity: it neither extends the idle timeout nor updates `last_activity_at`. Only real user activity does. */
-                "X-PMIS-Live"?: components["parameters"]["LivePoll"];
+                "X-Sham-Live"?: components["parameters"]["LivePoll"];
             };
             path?: never;
             cookie?: never;
@@ -41577,7 +42332,7 @@ export interface operations {
             };
             header?: {
                 /** @description Sent as `1` by timer-driven polling (notification bell, online-now list). The server does not count the request as user activity: it neither extends the idle timeout nor updates `last_activity_at`. Only real user activity does. */
-                "X-PMIS-Live"?: components["parameters"]["LivePoll"];
+                "X-Sham-Live"?: components["parameters"]["LivePoll"];
             };
             path?: never;
             cookie?: never;
@@ -48649,6 +49404,151 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    getFieldForms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The form kinds. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldForms"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setFieldForms: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldFormsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldForms"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listFieldForms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The forms. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["FieldFormSubmission"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    submitFieldForm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldFormSubmit"];
+            };
+        };
+        responses: {
+            /** @description Saved (or the first answer of a replay). */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        replayed: boolean;
+                        /** Format: date-time */
+                        submitted_at: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getFieldFormSignature: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The image as a PNG data URL. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        signature: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     getCapacityPlan: {
         parameters: {
             query?: {
@@ -52268,6 +53168,62 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getSiteComplexityWeighting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The switch. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteComplexityWeighting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setSiteComplexityWeighting: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["SiteComplexityWeightingInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteComplexityWeighting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     getForecastWindow: {
         parameters: {
             query?: never;
@@ -52378,6 +53334,116 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getResolvedSetting: {
+        parameters: {
+            query: {
+                key: string;
+                project?: string;
+                device?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The resolved value. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResolvedSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listScopedSettings: {
+        parameters: {
+            query: {
+                scope: "system" | "global" | "project" | "user" | "device";
+                project?: string;
+                user?: string;
+                device?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScopedSettingsList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveScopedSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScopedSettingSaveInput"];
+            };
+        };
+        responses: {
+            /** @description The saved value. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScopedSettingSaveResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteScopedSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScopedSettingDeleteInput"];
+            };
+        };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScopedSettingDeleteResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getSystemValues: {
@@ -60530,7 +61596,7 @@ export interface operations {
             };
             header?: {
                 /** @description Sent as `1` by timer-driven polling (notification bell, online-now list). The server does not count the request as user activity: it neither extends the idle timeout nor updates `last_activity_at`. Only real user activity does. */
-                "X-PMIS-Live"?: components["parameters"]["LivePoll"];
+                "X-Sham-Live"?: components["parameters"]["LivePoll"];
             };
             path?: never;
             cookie?: never;

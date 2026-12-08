@@ -5,7 +5,7 @@ import type { Tx } from './db.service';
  * The verified session context (migration 0069, ADR 0003 section 6).
  *
  * Every transaction that needs the database to know who acts starts with `app_begin(ctx, sig)`. The signature is an HMAC-SHA256 with the secret context
- * key (PMIS_CONTEXT_KEY, hex) over the canonical text of the context and the transaction id, so it is valid in this transaction only. The database derives
+ * key (SHAM_CONTEXT_KEY, hex) over the canonical text of the context and the transaction id, so it is valid in this transaction only. The database derives
  * the user's regions, admin status and delegation from its own data; nothing the API says about rights is trusted.
  *
  * This file is the only place that builds and signs a context. The key is never logged or printed.
@@ -46,7 +46,7 @@ export function parseContextKey(hex: string | undefined | null): Buffer | null {
   return Buffer.from(hex.trim(), 'hex');
 }
 
-/** Called once by DbService with PMIS_CONTEXT_KEY. */
+/** Called once by DbService with SHAM_CONTEXT_KEY. */
 export function setContextKey(key: Buffer): void {
   contextKey = key;
 }
@@ -100,7 +100,7 @@ export interface BeganContext {
  * caller's rights (the database refuses a context that is older than 30 seconds). Throws when the key is not configured or the database refuses.
  */
 export async function beginContext(tx: Tx, input: ContextInput, key: Buffer | null = contextKey): Promise<BeganContext> {
-  if (!key) throw new Error('PMIS_CONTEXT_KEY is not configured: the database context cannot be signed');
+  if (!key) throw new Error('SHAM_CONTEXT_KEY is not configured: the database context cannot be signed');
   const t = await tx.$queryRaw<{ txid: string }[]>`SELECT txid_current()::text AS txid`;
   const txid = t[0]?.txid;
   if (!txid) throw new Error('cannot read the transaction id');
