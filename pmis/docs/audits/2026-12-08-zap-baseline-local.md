@@ -52,3 +52,9 @@ cd pmis/apps/api && npm ci && npm run build && node --env-file=$HOME/walk/api.en
 cd pmis/apps/web && npm ci && VITE_USE_MOCKS=false VITE_PROXY_TARGET=http://127.0.0.1:3000 npx vite --port 5174 --host 127.0.0.1
 zap.sh -daemon -host 127.0.0.1 -port 8090 -config api.key=<key>   # then spider + passive scan over the ZAP API
 ```
+
+## Follow-up, same day: authenticated API sweep (12:20 EET)
+
+The authenticated run this report owed: a local sign-in (`9001`, the walkthrough admin) and one authenticated GET for every GET path of `contracts/openapi.yaml` through the ZAP proxy - 461 of 488 paths (the 27 export/bundle/download/file/pdf paths skipped as heavy), placeholders filled with the admin's own ids. Status mix across the slices: about 55-70% 200, the rest 404/409/422 from placeholder parameters; no 5xx and no 429 in any slice. **Zero passive alerts** (`2026-12-08-zap-baseline-local-api-authenticated.json`): every response carries the API's own hardening headers (`request-id.ts`), and no passive rule (cookie, disclosure, CORS, cache, timestamp) fired on any authenticated answer.
+
+Scope honesty: passive scan only, GETs only, one placeholder set - it is the authenticated complement of the baseline, not a substitute for an active scan or for the production-built bundle behind nginx.

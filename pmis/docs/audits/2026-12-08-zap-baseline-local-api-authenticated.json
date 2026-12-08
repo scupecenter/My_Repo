@@ -1,0 +1,11 @@
+{
+ "target": "http://127.0.0.1:3000/api/v1 (authenticated GET sweep of the OpenAPI paths)",
+ "date": "2026-12-08",
+ "coverage": {
+  "openapi_get_paths": 488,
+  "swept": 461,
+  "skipped_heavy_export_download": 27
+ },
+ "alert_count": 0,
+ "alerts": []
+}
