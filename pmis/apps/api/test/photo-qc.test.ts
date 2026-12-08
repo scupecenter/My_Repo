@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { adminApi, startApp, superDbDocs } from './helpers';
+import { adminApi, beginAs, startApp, superDbDocs } from './helpers';
 import { DOC_GRANTS, PDF, PNG, docFlow, slots, submit, upload } from './doc-helpers';
 import { actor } from './wf-helpers';
 
@@ -22,6 +22,18 @@ beforeAll(async () => {
   expect(p.status).toBe(200);
 });
 afterAll(async () => { await db.end(); await app.close(); });
+
+/** Door rule: the reader proves a signed job inside the database, so this test signs one (beginAs) in a transaction that is rolled back. */
+const asJob = async <T>(run: () => Promise<T>): Promise<T> => {
+  await db.query('BEGIN');
+  try {
+    await beginAs(db, null, { jobName: 'door_test' });
+    return await run();
+  } finally {
+    await db.query('ROLLBACK');
+  }
+};
+
 
 const photoSlot = async (api: Parameters<typeof slots>[0], task: string) => (await slots(api, task)).find((s) => s.doc_code === CODE)!;
 const ready = async () => {
@@ -86,7 +98,7 @@ describe('per-photo QC review', () => {
 
   it('the switch off changes nothing: a plain photo type never blocks', async () => {
     const f = await docFlow(app, db, 'A2');
-    const ids = (await db.query(`SELECT doc_photo_qc_open($1) AS n`, [f.taskId])).rows;
+    const ids = (await asJob(() => db.query(`SELECT doc_photo_qc_open($1) AS n`, [f.taskId]))).rows;
     expect(ids[0]!.n).toBe(0);
   });
 });
