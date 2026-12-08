@@ -122,12 +122,12 @@ describe('storage protection', () => {
     if (envRoot) {
       testTmpRoot = envRoot;
     } else if (freeMb(sysTmp) < NEED_MB) {
-      testTmpRoot = mkdtempSync(join(process.cwd(), '.tmp-pmis-store-'));
+      testTmpRoot = mkdtempSync(join(process.cwd(), '.tmp-sham-store-'));
       savedTmpdir = process.env.TMPDIR;
       process.env.TMPDIR = testTmpRoot;
       redirectedTmpdir = true;
     }
-    sockDir = mkdtempSync(join(sysTmp, 'pmis-clamd-'));
+    sockDir = mkdtempSync(join(sysTmp, 'sham-clamd-'));
     clamd = await startFakeClamd(join(sockDir, 'clamd.sock'));
   });
 
@@ -145,7 +145,7 @@ describe('storage protection', () => {
   });
 
   beforeEach(() => {
-    dir = testTempDir('pmis-store-');
+    dir = testTempDir('sham-store-');
     meta = new MemoryMeta();
     ev = events();
     clamd.mode = 'normal';
@@ -228,15 +228,15 @@ describe('storage protection', () => {
     const s = store({ scanner: false });
     const body = randomBytes(5 * 1024 * 1024 + 123);        // above the in-memory limit
     await s.put(KEY, body);
-    const before = readdirSync(tmpdir()).filter((n) => n.startsWith('pmis-dec-')).length;
+    const before = readdirSync(tmpdir()).filter((n) => n.startsWith('sham-dec-')).length;
     const got = await readAll(await s.get(KEY));
     expect(got.equals(body)).toBe(true);
-    expect(readdirSync(tmpdir()).filter((n) => n.startsWith('pmis-dec-')).length).toBe(before);   // the spool is unlinked at once
+    expect(readdirSync(tmpdir()).filter((n) => n.startsWith('sham-dec-')).length).toBe(before);   // the spool is unlinked at once
     const raw = await fs.readFile(rawPath());
     raw[raw.length - 10]! ^= 0x01;                          // a byte near the end: GCM only notices at the tag
     await fs.writeFile(rawPath(), raw);
     await expect(s.get(KEY)).rejects.toThrow(/integrity/);
-    expect(readdirSync(tmpdir()).filter((n) => n.startsWith('pmis-dec-')).length).toBe(before);
+    expect(readdirSync(tmpdir()).filter((n) => n.startsWith('sham-dec-')).length).toBe(before);
   });
 
   it('a changed envelope tag also fails the read', async () => {
@@ -255,10 +255,10 @@ describe('storage protection', () => {
     const KEY2 = 'docs/2026/11/0c8f1d3e-1111-4222-8333-aaaabbbbcccc';
     const big = randomBytes(4 * 1024 * 1024 + 99);
     await s.put(KEY2, big);
-    const before = readdirSync(tmpdir()).filter((n) => n.startsWith('pmis-dec-')).length;
+    const before = readdirSync(tmpdir()).filter((n) => n.startsWith('sham-dec-')).length;
     (meta.rows.get(KEY2) as Envelope).plain_sha256 = 'cd'.repeat(32);
     await expect(s.get(KEY2)).rejects.toThrow(/integrity/);
-    expect(readdirSync(tmpdir()).filter((n) => n.startsWith('pmis-dec-')).length).toBe(before);
+    expect(readdirSync(tmpdir()).filter((n) => n.startsWith('sham-dec-')).length).toBe(before);
   });
 
   it('Q195: generated content (CSV log exports) is stored without the scanner, even when clamd is down under fail_closed', async () => {
