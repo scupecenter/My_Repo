@@ -84,7 +84,7 @@ CREATE OR REPLACE FUNCTION record_lock_guard() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE rid uuid; s jsonb; col text;
 BEGIN
-  s := public.record_locks_json();
+  s := public.record_locks_json_worker();
   IF coalesce((s ->> 'enabled')::boolean, false) AND NOT (coalesce(s -> 'excluded_kinds', '[]'::jsonb) ? TG_ARGV[0]) THEN
     rid := (to_jsonb(OLD) ->> TG_ARGV[1])::uuid;
     IF EXISTS (SELECT 1 FROM public.record_locks l WHERE l.target_kind = TG_ARGV[0] AND l.target_id = rid AND l.unlocked_at IS NULL) THEN
