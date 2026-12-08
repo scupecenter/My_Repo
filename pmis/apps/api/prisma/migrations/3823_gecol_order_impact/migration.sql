@@ -43,6 +43,10 @@ END $$;
 CREATE OR REPLACE FUNCTION gecol_order_warnings(p_data jsonb) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
+  -- grant-gate: a signed-in actor, or a signed job context (via = job with a job_name); nothing else.
+  IF public.app_actor() IS NULL AND (public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'gecol_order_warnings: sign in or job context required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   RETURN public.gecol_order_warnings_as(p_data, public.gecol_order_cfg());
 END $$;
 
