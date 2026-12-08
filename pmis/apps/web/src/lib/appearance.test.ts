@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
-import { APPEARANCE_DEFAULTS, APPEARANCE_PRESETS, applyAppearance, paint, sanitizeAppearance, savedAppearance, TOGGLE_KEYS } from './appearance';
+import { APPEARANCE_DEFAULTS, APPEARANCE_PRESETS, appearanceUser, applyAppearance, clearAppearanceUser, paint, sanitizeAppearance, savedAppearance, TOGGLE_KEYS } from './appearance';
 
 describe('appearance profiles (0241)', () => {
   beforeEach(() => {
@@ -24,11 +24,31 @@ describe('appearance profiles (0241)', () => {
   });
 
   it('apply remembers the set and savedAppearance returns it; the standard set removes every attribute', () => {
-    applyAppearance({ font_scale: 'large', icon_style: 'bold' });
+    applyAppearance({ font_scale: 'large', icon_style: 'bold' }, 'u1');
     expect(savedAppearance()).toEqual({ font_scale: 'large', icon_style: 'bold' });
-    applyAppearance({});
+    applyAppearance({}, 'u1');
     expect(savedAppearance()).toEqual({});
     expect(document.documentElement.hasAttribute('data-ui-font-scale')).toBe(false);
+  });
+
+  it('the cache is bound to the account: one account never reads another account\'s set on the same browser', () => {
+    applyAppearance({ accent: 'violet' }, 'u1');
+    applyAppearance({ accent: 'teal' }, 'u2');
+    // the pointer follows the last applied account
+    expect(appearanceUser()).toBe('u2');
+    expect(savedAppearance()).toEqual({ accent: 'teal' });
+    expect(savedAppearance('u1')).toEqual({ accent: 'violet' });
+    // sign-out drops the pointer: the next boot paints the standard set, never u2's cache
+    clearAppearanceUser();
+    expect(appearanceUser()).toBeNull();
+    expect(savedAppearance()).toEqual({});
+    // u1 signing in again still finds its own cached set (no flash on a same-account reload)
+    expect(savedAppearance('u1')).toEqual({ accent: 'violet' });
+  });
+
+  it('the legacy unscoped pmis.appearance key is inert: never read', () => {
+    localStorage.setItem('pmis.appearance', JSON.stringify({ accent: 'red' }));
+    expect(savedAppearance()).toEqual({});
   });
 
   it('every preset fills all seven dimensions', () => {

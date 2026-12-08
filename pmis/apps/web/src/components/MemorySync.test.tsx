@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, renderHook } from '@testing-library/react';
 import { MemorySync } from './MemorySync';
-import { resetRecordMemory, visitRecord, type RecRef } from '@/lib/recordMemory';
+import { resetRecordMemory, useRecordMemory, visitRecord, type RecRef } from '@/lib/recordMemory';
 import { recentLegacyKey } from '@/lib/recentFilters';
 
 const ref: RecRef = { kind: 'site', id: 's1', code: 'S-1', name: 'Site One', path: '/sites/s1' };
@@ -38,22 +39,28 @@ describe('MemorySync (UX-13 phase 3)', () => {
     expect(localStorage.getItem(recentLegacyKey('sites'))).toContain('old');
   });
 
-  it('takes the server memory as the truth and saves later changes', async () => {
+  it('takes the server memory as the truth (without writing it into the legacy keys) and saves later changes', async () => {
     mockMemoryApi({ records: { pins: [], recent: [ref], seen: { s1: 'sig-old' } } });
+    const hook = renderHook(() => useRecordMemory());
     renderSync('u1');
-    await waitFor(() => expect(localStorage.getItem('pmis.records.seen') ?? '').toContain('sig-old')); // hydrated from the server
+    await waitFor(() => expect(hook.result.current.seen.s1).toBe('sig-old')); // hydrated from the server
+    expect(localStorage.getItem('pmis.records.seen')).toBeNull(); // server data is never written into the shared keys
     visitRecord({ ...ref, id: 's2', code: 'S-2', path: '/sites/s2' }, 'sig-new');
     await waitFor(() => expect(calls.some((c) => c.startsWith('PUT ') && c.includes('/me/memory/records'))).toBe(true), { timeout: 3000 });
   });
 
-  it('is local-only when the server has no records: no writes to the server, legacy keys kept, same as before the feature', async () => {
+  it('is server-backed even when the server has no records yet: changes save to the server and the legacy keys are never read for state or written', async () => {
+    localStorage.setItem('pmis.records.recent', JSON.stringify([{ ...ref, id: 'legacy-1', name: 'Someone Elses' }]));
     mockMemoryApi({});
     renderSync('u1');
     await waitFor(() => expect(calls.some((c) => c.startsWith('GET '))).toBe(true));
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); }); // let the effect hydrate and bind the persist hook
+    expect(localStorage.getItem('pmis.records.recent')).toContain('legacy-1'); // untouched on disk
     visitRecord(ref, 'sig');
-    await new Promise((r) => setTimeout(r, 600));
-    expect(calls.filter((c) => !c.startsWith('GET '))).toEqual([]);
-    expect(localStorage.getItem('pmis.records.recent')).toContain('s1'); // local behavior unchanged
+    await waitFor(() => expect(calls.some((c) => c.startsWith('PUT ') && c.includes('/me/memory/records'))).toBe(true), { timeout: 3000 });
+    const stored = localStorage.getItem('pmis.records.recent') ?? '';
+    expect(stored).toContain('legacy-1');
+    expect(stored).not.toContain('"s1"'); // the live visit never writes the shared legacy key
   });
 
   it('keeps the legacy keys and permits a retry when the memory request fails', async () => {

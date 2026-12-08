@@ -51,7 +51,24 @@ export const APPEARANCE_PRESETS: Record<'classic' | 'comfortable' | 'night' | 'c
   compact: { theme: 'light', prefs: { density: 'compact', font_scale: 'small', radius: 'sharp', motion: 'reduced', icon_style: 'light', menu_style: 'rail', accent: 'default', contrast: 'standard' } },
 };
 
-const KEY = 'pmis.appearance';
+// 1403 (UX-13 hardening, owner decision 2026-11-30): the cache is bound to the account. The last effective set is kept per
+// user id (pmis.appearance.<userId>) with an unscoped pointer (pmis.appearance.user) to the account it belongs to, so a reload
+// of the same session still skips the flash while a different account on this browser never sees the previous account's
+// values. The old unscoped pmis.appearance key is inert (never read, never written; left untouched) - it is not part of the
+// migration dialog because the appearance profile re-downloads from the server on every sign-in anyway.
+// (the legacy key name 'pmis.appearance' is intentionally never referenced in code)
+const POINTER = 'pmis.appearance.user';
+const scopedKey = (userId: string) => `pmis.appearance.${userId}`;
+
+/** The account this browser's appearance cache belongs to, or null after sign-out / before the first server answer. */
+export function appearanceUser(): string | null {
+  try { return localStorage.getItem(POINTER); } catch { return null; }
+}
+
+/** Drops the account pointer (sign-out): the next boot paints the standard set until the new account's server answer. */
+export function clearAppearanceUser(): void {
+  try { localStorage.removeItem(POINTER); } catch { /* storage blocked */ }
+}
 
 export const isAppearanceValue = (k: AppearanceKey, v: unknown): v is string =>
   typeof v === 'string' && (APPEARANCE_OPTIONS[k] as readonly string[]).includes(v);
@@ -68,9 +85,15 @@ export function sanitizeAppearance(raw: unknown): Appearance {
 }
 
 /** Sets the data-ui-* attributes on <html> (a dimension at its standard has no attribute, so the base tokens apply exactly as before) and remembers the set. */
-export function applyAppearance(prefs: Appearance | null | undefined): void {
+export function applyAppearance(prefs: Appearance | null | undefined, userId?: string): void {
   const p = sanitizeAppearance(prefs ?? {});
-  try { localStorage.setItem(KEY, JSON.stringify(p)); } catch { /* storage blocked: the attributes still apply */ }
+  const id = userId ?? appearanceUser();
+  if (id) {
+    try {
+      localStorage.setItem(scopedKey(id), JSON.stringify(p));
+      localStorage.setItem(POINTER, id);
+    } catch { /* storage blocked: the attributes still apply */ }
+  }
   paint(p);
 }
 
@@ -91,10 +114,13 @@ export function paint(prefs: Appearance): void {
   }
 }
 
-/** The set used before /me answers (the last one seen on this browser), so a reload does not flash the default. */
-export function savedAppearance(): Appearance {
+/** The set used before /me answers: the cache of the account this browser belongs to, so a reload does not flash the
+ * default. With no bound account (signed out, first visit) it is the standard set - never another account's cache. */
+export function savedAppearance(userId?: string): Appearance {
+  const id = userId ?? appearanceUser();
+  if (!id) return {};
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(scopedKey(id));
     return raw ? sanitizeAppearance(JSON.parse(raw)) : {};
   } catch { return {}; }
 }

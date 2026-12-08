@@ -250,6 +250,7 @@ describe("Site Master grid", () => {
 
   it("with the switch table_options off, the column menu has no then-sort and rows are not pinnable", () => {
     const rows = [{ id: "a", site_code: "S-A", values: { "3": "2026-03-10", "4": "Synthetic A" } }];
+    localStorage.setItem('pmis.appearance.user', 'u1'); // the signed-in shell binds the account before any switch flips
     setExtra("table_options", false);
     try {
       renderApp(<SiteMasterGrid menu={cw} rows={rows} />);
