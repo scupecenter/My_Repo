@@ -1,4 +1,4 @@
--- BR2 (P-M15 + P-L6): the field-events door needs the sites edit right, repeats the GPS accuracy and fix-age gates,
+-- BR2 (P-M15 + P-L6): the field-events door needs the sites edit right, repeats the GPS accuracy (a fix needs a numeric accuracy_m) and fix-age gates (a fix cannot be dated more than 5 minutes ahead of the server),
 -- checks crew members against the site's region (the error names no id) and bounds the payload (128 KB).
 -- Body as in 3404 plus these checks. No new table, key or grant.
 SELECT set_config('app.region_ids', '*', true);
@@ -31,6 +31,11 @@ BEGIN
   max_age := coalesce((cfg ->> 'max_gps_age_seconds')::numeric, 300);
   FOR src IN SELECT x FROM (VALUES (CASE WHEN p_kind = 'crew_checkin' THEN p_payload END),
                                    (CASE WHEN p_kind = 'field_completion' THEN p_payload -> 'checkin' END)) v(x) WHERE x IS NOT NULL AND jsonb_typeof(x) = 'object' LOOP
+    -- a fix (lat and lon) without a numeric accuracy_m is refused: the precision gate cannot be skipped by leaving the accuracy out (SEC-PL-3404)
+    IF jsonb_typeof(src -> 'lat') = 'number' AND jsonb_typeof(src -> 'lon') = 'number' AND jsonb_typeof(src -> 'accuracy_m') IS DISTINCT FROM 'number' THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(
+        jsonb_build_object('path', '/payload/accuracy_m', 'code', 'geofence_inaccurate', 'message', 'The GPS accuracy is required.'))));
+    END IF;
     IF jsonb_typeof(src -> 'accuracy_m') = 'number' THEN
       acc := (src ->> 'accuracy_m')::numeric;
       IF acc < 0 OR acc > max_acc THEN
@@ -41,7 +46,8 @@ BEGIN
     IF jsonb_typeof(src -> 'lat') = 'number' AND jsonb_typeof(src -> 'lon') = 'number' THEN
       BEGIN cap := (src ->> 'gps_captured_at')::timestamptz; at_ts := (src ->> 'checked_in_at')::timestamptz;
       EXCEPTION WHEN others THEN cap := NULL; END;
-      IF cap IS NULL OR at_ts IS NULL OR extract(epoch FROM (at_ts - cap)) > max_age OR extract(epoch FROM (at_ts - cap)) < -60 THEN
+      IF cap IS NULL OR at_ts IS NULL OR extract(epoch FROM (at_ts - cap)) > max_age OR extract(epoch FROM (at_ts - cap)) < -60
+         OR cap > now() + interval '5 minutes' THEN
         PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(
           jsonb_build_object('path', '/payload/gps_captured_at', 'code', 'geofence_stale', 'message', 'The GPS fix is missing or too old.'))));
       END IF;

@@ -47,6 +47,11 @@ describe('field events 9172 doors', () => {
       await fails(() => call(checkin([adminId], { accuracy_m: 5000 })), /geofence_inaccurate|validation/);
       await fails(() => call(checkin([adminId], { gps_captured_at: new Date(Date.now() - 3_600_000).toISOString() })), /geofence_stale|validation/);
       await fails(() => call(checkin([adminId], { gps_captured_at: null })), /geofence_stale|validation/);
+      // parity with the TypeScript gate: a fix without a numeric accuracy, and a fix from the server's future, are refused at the door too
+      await fails(() => call(checkin([adminId], { accuracy_m: null })), /geofence_inaccurate|validation/);
+      await fails(() => call({ ...checkin([adminId]), accuracy_m: undefined }), /geofence_inaccurate|validation/);
+      await fails(() => call(checkin([adminId], { accuracy_m: '20' })), /geofence_inaccurate|validation/);
+      await fails(() => call(checkin([adminId], { checked_in_at: new Date(Date.now() + 600_000).toISOString(), gps_captured_at: new Date(Date.now() + 600_000).toISOString() })), /geofence_stale|validation/);
       await db.query('SAVEPOINT c');
       let msg = '';
       try { await call(checkin([outsiderId])); } catch (e) { msg = String((e as Error).message); }
