@@ -54,7 +54,7 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly outlook: OutlookMail | null;
 
   constructor(private readonly db: DbService, @Inject(APP_CONFIG) private readonly config: AppConfig, private readonly runs: JobRunsService) {
-    this.cfg = config.mail ?? { enabled: false, provider: 'smtp', host: '', port: 587, tls: 'starttls', fromAddress: '', fromHeader: '', rejectUnauthorized: true, timeoutMs: 15_000, heloName: 'pmis.localdomain' };
+    this.cfg = config.mail ?? { enabled: false, provider: 'smtp', host: '', port: 587, tls: 'starttls', fromAddress: '', fromHeader: '', rejectUnauthorized: true, timeoutMs: 15_000, heloName: 'sham.localdomain' };
     this.outlook = this.cfg.provider === 'outlook' && this.cfg.outlook ? new OutlookMail(this.cfg.outlook) : null;
   }
 
@@ -149,10 +149,10 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy {
       const text = m.body_text.split('{{app_url}}').join(this.config.appBaseUrl ?? '');
       if (this.cfg.provider === 'outlook') {
         if (!this.outlook) return { outcome: 'failed', error: 'Outlook mail is not configured', messageId: null };
-        await this.outlook.send({ to: m.to_address, subject: m.subject, text, kind: m.kind, messageId: `${m.id}@${this.cfg.fromAddress.split('@')[1] ?? 'pmis'}` });
+        await this.outlook.send({ to: m.to_address, subject: m.subject, text, kind: m.kind, messageId: `${m.id}@${this.cfg.fromAddress.split('@')[1] ?? 'sham'}` });
         return { outcome: 'sent', error: null, messageId: null };
       }
-      const r = await smtpSend(this.cfg, { to: m.to_address, subject: m.subject, text, kind: m.kind, messageId: `${m.id}@${this.cfg.fromAddress.split('@')[1] ?? 'pmis'}` });
+      const r = await smtpSend(this.cfg, { to: m.to_address, subject: m.subject, text, kind: m.kind, messageId: `${m.id}@${this.cfg.fromAddress.split('@')[1] ?? 'sham'}` });
       return { outcome: 'sent', error: null, messageId: r.messageId };
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'failed';
@@ -204,7 +204,7 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy {
       : 'SMTP is not configured on the server (SMTP_HOST and SMTP_FROM in the env file).' });
     const subject = '[Workspace] Test mail / رسالة اختبار';
     const server = this.cfg.provider === 'outlook' ? `Outlook (Microsoft 365, sender ${this.cfg.fromAddress})` : `${this.cfg.host}:${this.cfg.port} (${this.cfg.tls})`;
-    const text = `This is a test mail of GSDN Workspace, sent by ${auth.user.displayName}.\nهذه رسالة اختبار من نظام GSDN Workspace.\n\nServer: ${server}\nTime: ${new Date().toISOString()}`;
+    const text = `This is a test mail of Sham PMIS, sent by ${auth.user.displayName}.\nهذه رسالة اختبار من نظام Sham PMIS.\n\nServer: ${server}\nTime: ${new Date().toISOString()}`;
     const id = (await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT mail_test_enqueue(${this.fingerprint()}::text, ${subject}::text, ${text}::text)::text AS id`))[0]!.id;
     const claimed = await this.db.tx.$queryRaw<{ id: string; kind: string; to_address: string; subject: string; body_text: string; attempts: number }[]>(Prisma.sql`
       SELECT id::text AS id, kind, to_address, subject, body_text, attempts FROM mail_claim(1, 60, ${id}::uuid)`);
