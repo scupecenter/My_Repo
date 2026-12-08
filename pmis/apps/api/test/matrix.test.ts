@@ -329,6 +329,19 @@ describe('GET /matrix', () => {
       expect((await scratch.query('SELECT count(*)::int AS n FROM matrix_cell_assignees')).rows[0].n).toBe(before);
       expect((await scratch.query('SELECT revision FROM matrix_state')).rows[0].revision).toBe(rev);
       expect((await scratch.query(`SELECT count(*)::int AS n FROM audit_log WHERE action = 'matrix_holders_r_g16_seeded'`)).rows[0].n).toBe(1);
+
+      // 9176 (P-L31): the approve step differs from the entry step for the two registers that had the same role on both
+      expect(got['car_dispatcher:3']).toBe('FLEET_DISPATCHER');
+      expect(got['financial_advances:3']).toBe('FIN_OFFICER');
+      const sod = readFileSync(join(dir, '9176_matrix_holders_distinct_l2', 'migration.sql'), 'utf8');
+      await scratch.query(sod);
+      expect(await holdersOf('car_dispatcher', 1)).toBe('FLEET_DISPATCHER');
+      expect(await holdersOf('car_dispatcher', 3)).toBe('CW_TL');
+      expect(await holdersOf('financial_advances', 1)).toBe('FIN_OFFICER');
+      expect(await holdersOf('financial_advances', 3)).toBe('PM');
+      expect(await holdersOf('incidents', 3)).toBe('CW_TL,TE_TL'); // other registers untouched
+      await scratch.query(sod); // a second run changes nothing
+      expect((await scratch.query(`SELECT count(*)::int AS n FROM audit_log WHERE action = 'matrix_holders_distinct_l2'`)).rows[0].n).toBe(1);
     } finally {
       await scratch.end().catch(() => undefined);
       await admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
