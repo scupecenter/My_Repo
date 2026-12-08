@@ -15392,6 +15392,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tasks/{id}/follow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Follow a issue (0.15.3953, LNK-3)
+         * @description Off by default (ui.features section `follow_more`): 422 `validation_failed` while the switch or this kind is off. Needs `view` on `sites` for the item's region (404 outside it). Idempotent. A change of status, date or owner sends the follower ONE `followed_change` notice from the hourly step.
+         */
+        put: operations["followTask"];
+        post?: never;
+        /**
+         * Stop following a issue (0.15.3953, LNK-3)
+         * @description Needs only a session; removes the caller's own follow.
+         */
+        delete: operations["unfollowTask"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/document-slots/{id}/follow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Follow a issue (0.15.3953, LNK-3)
+         * @description Off by default (ui.features section `follow_more`): 422 `validation_failed` while the switch or this kind is off. Needs `view` on `sites.documents` for the item's region (404 outside it). Idempotent. A change of status, date or owner sends the follower ONE `followed_change` notice from the hourly step.
+         */
+        put: operations["followDocument"];
+        post?: never;
+        /**
+         * Stop following a issue (0.15.3953, LNK-3)
+         * @description Needs only a session; removes the caller's own follow.
+         */
+        delete: operations["unfollowDocument"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/risks/{id}/follow": {
         parameters: {
             query?: never;
@@ -17741,7 +17793,7 @@ export interface components {
         };
         LabelLink: {
             /** @enum {string} */
-            kind: "site" | "register_record" | "task" | "document";
+            kind: "site" | "register_record" | "snag" | "issue" | "risk" | "task" | "document";
             /** Format: uuid */
             ref_id: string;
             /** @description The register key; only for a register_record. */
@@ -24042,6 +24094,8 @@ export interface components {
             snag?: boolean;
             issue?: boolean;
             risk?: boolean;
+            task?: boolean;
+            document?: boolean;
         };
         /** @description 0.15.1421: G-2 follow-ups of the Acceptance Tests register, each one off by default (Settings > Registers > Acceptance tests). `fail_opens_snag` opens a QC snag for a saved test with result Fail (needs `snag_type_id`, `snag_severity`; `snag_scope` is CW or TE); `gate_requires_pass` keeps the gates in `gate_codes` blocked until the site has an approved test with result Pass; `pass_rate_in_report` adds the first-time pass rate to the contractor performance report (amber and red below the given percentages). */
         UiAcceptance: {
@@ -30959,7 +31013,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            entity_type: "site" | "register_record" | "task" | "document";
+            entity_type: "site" | "register_record" | "snag" | "issue" | "risk" | "task" | "document";
             /**
              * Format: uuid
              * @description The site id, or the record entity id (stable across versions).
@@ -60403,6 +60457,102 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    followTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Following. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Follow"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    unfollowTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Not following (also when it was not followed). */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    followDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Following. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Follow"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    unfollowDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Not following (also when it was not followed). */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     followRisk: {
         parameters: {
             query?: never;
@@ -63274,7 +63424,7 @@ export interface operations {
     listLabelLinks: {
         parameters: {
             query: {
-                kind: "site" | "register_record" | "task" | "document";
+                kind: "site" | "register_record" | "snag" | "issue" | "risk" | "task" | "document";
                 ref_id?: string;
             };
             header?: never;
@@ -63385,7 +63535,7 @@ export interface operations {
                         /** Format: uuid */
                         label_id: string;
                         /** @enum {string} */
-                        kind: "site" | "register_record" | "task" | "document";
+                        kind: "site" | "register_record" | "snag" | "issue" | "risk" | "task" | "document";
                         /** Format: uuid */
                         ref_id: string;
                         on: boolean;
@@ -63423,7 +63573,7 @@ export interface operations {
                         /** Format: uuid */
                         label_id: string;
                         /** @enum {string} */
-                        kind: "site" | "register_record" | "task" | "document";
+                        kind: "site" | "register_record" | "snag" | "issue" | "risk" | "task" | "document";
                         /** Format: uuid */
                         ref_id: string;
                         on: boolean;
