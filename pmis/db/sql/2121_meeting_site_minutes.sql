@@ -29,7 +29,7 @@ BEGIN
   SELECT coalesce(jsonb_agg(jsonb_build_object(
            'id', m.id, 'title', m.title, 'starts_at', m.starts_at, 'ends_at', m.ends_at, 'status', m.status,
            'has_minutes', m.minutes IS NOT NULL AND btrim(m.minutes) <> '', 'minutes_at', m.minutes_at,
-           'mine', m.created_by = a OR EXISTS (SELECT 1 FROM public.meeting_participants mp WHERE mp.meeting_id = m.id AND mp.user_id = a)
+           'mine', m.created_by = a OR EXISTS (SELECT 1 FROM public.connect_meeting_participants mp WHERE mp.meeting_id = m.id AND mp.user_id = a)
          ) ORDER BY m.starts_at DESC), '[]'::jsonb),
          coalesce(jsonb_agg(m.id ORDER BY m.starts_at DESC), '[]'::jsonb)
     INTO items, ids
@@ -70,3 +70,15 @@ END $$;
 GRANT EXECUTE ON FUNCTION public.meeting_site_can_view(uuid) TO pmis_app;
 GRANT EXECUTE ON FUNCTION public.meeting_site_minutes_list(uuid) TO pmis_app;
 GRANT EXECUTE ON FUNCTION public.meeting_site_minutes_read(uuid) TO pmis_app;
+
+-- Ownership: the doors belong to the definer role (0166 pattern, as 2100 and 2120).
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['meeting_site_can_view(uuid)', 'meeting_site_minutes_list(uuid)', 'meeting_site_minutes_read(uuid)'] LOOP
+    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
+  END LOOP;
+END $$;

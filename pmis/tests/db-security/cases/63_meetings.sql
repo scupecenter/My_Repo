@@ -16,7 +16,7 @@ SELECT count(*) FROM connect_meetings WHERE id = '{{MTG_ALICE}}';
 -- @actor CAROL
 -- @region 1
 -- @expect output 0
-SELECT count(*) FROM meeting_participants WHERE meeting_id = '{{MTG_ALICE}}';
+SELECT count(*) FROM connect_meeting_participants WHERE meeting_id = '{{MTG_ALICE}}';
 -- @end
 
 -- @case MT-03
@@ -25,7 +25,7 @@ SELECT count(*) FROM meeting_participants WHERE meeting_id = '{{MTG_ALICE}}';
 -- @actor CAROL
 -- @region 1
 -- @expect output 0
-SELECT count(*) FROM meeting_decisions WHERE meeting_id = '{{MTG_ALICE}}';
+SELECT count(*) FROM connect_meeting_decisions WHERE meeting_id = '{{MTG_ALICE}}';
 -- @end
 
 -- @case MT-04
@@ -43,7 +43,7 @@ INSERT INTO connect_meetings (title, starts_at, ends_at, created_by) VALUES ('In
 -- @actor CAROL
 -- @region 1
 -- @expect error 42501
-INSERT INTO meeting_participants (meeting_id, user_id, role) VALUES ('{{MTG_ALICE}}', '{{CAROL}}', 'required');
+INSERT INTO connect_meeting_participants (meeting_id, user_id, role) VALUES ('{{MTG_ALICE}}', '{{CAROL}}', 'required');
 -- @end
 
 -- @case MT-06

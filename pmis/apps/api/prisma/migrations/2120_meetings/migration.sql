@@ -113,7 +113,7 @@ CREATE TABLE public.connect_meetings (
 CREATE INDEX connect_meetings_starts ON public.connect_meetings (starts_at);
 CREATE INDEX connect_meetings_site ON public.connect_meetings (site_id) WHERE site_id IS NOT NULL;
 
-CREATE TABLE public.meeting_participants (
+CREATE TABLE public.connect_meeting_participants (
   meeting_id  uuid NOT NULL REFERENCES public.connect_meetings(id) ON UPDATE CASCADE ON DELETE CASCADE,
   user_id     uuid NOT NULL REFERENCES public.users(id) ON UPDATE CASCADE ON DELETE CASCADE,
   role        text NOT NULL DEFAULT 'required' CHECK (role IN ('organizer', 'required', 'optional')),
@@ -123,9 +123,9 @@ CREATE TABLE public.meeting_participants (
   added_at    timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (meeting_id, user_id)
 );
-CREATE INDEX meeting_participants_user ON public.meeting_participants (user_id);
+CREATE INDEX meeting_participants_user ON public.connect_meeting_participants (user_id);
 
-CREATE TABLE public.meeting_decisions (
+CREATE TABLE public.connect_meeting_decisions (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   meeting_id  uuid NOT NULL REFERENCES public.connect_meetings(id) ON UPDATE CASCADE ON DELETE CASCADE,
   position    integer NOT NULL,
@@ -137,7 +137,7 @@ CREATE TABLE public.meeting_decisions (
   linked_at   timestamptz,
   UNIQUE (meeting_id, position)
 );
-CREATE INDEX meeting_decisions_meeting ON public.meeting_decisions (meeting_id);
+CREATE INDEX meeting_decisions_meeting ON public.connect_meeting_decisions (meeting_id);
 
 CREATE TABLE public.user_presence (
   user_id     uuid PRIMARY KEY REFERENCES public.users(id) ON UPDATE CASCADE ON DELETE CASCADE,
@@ -152,23 +152,23 @@ ALTER TABLE public.connect_meetings FORCE ROW LEVEL SECURITY;
 CREATE POLICY rls_select ON public.connect_meetings FOR SELECT USING (
   public.app_is_seeding()
   OR created_by = public.app_actor()
-  OR EXISTS (SELECT 1 FROM public.meeting_participants mp WHERE mp.meeting_id = id AND mp.user_id = public.app_actor()));
+  OR EXISTS (SELECT 1 FROM public.connect_meeting_participants mp WHERE mp.meeting_id = id AND mp.user_id = public.app_actor()));
 CREATE POLICY rls_seed_write ON public.connect_meetings FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
 
-ALTER TABLE public.meeting_participants ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.meeting_participants FORCE ROW LEVEL SECURITY;
-CREATE POLICY rls_select ON public.meeting_participants FOR SELECT USING (
+ALTER TABLE public.connect_meeting_participants ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.connect_meeting_participants FORCE ROW LEVEL SECURITY;
+CREATE POLICY rls_select ON public.connect_meeting_participants FOR SELECT USING (
   public.app_is_seeding()
   OR user_id = public.app_actor()
-  OR EXISTS (SELECT 1 FROM public.meeting_participants mine WHERE mine.meeting_id = meeting_participants.meeting_id AND mine.user_id = public.app_actor()));
-CREATE POLICY rls_seed_write ON public.meeting_participants FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
+  OR EXISTS (SELECT 1 FROM public.connect_meeting_participants mine WHERE mine.meeting_id = connect_meeting_participants.meeting_id AND mine.user_id = public.app_actor()));
+CREATE POLICY rls_seed_write ON public.connect_meeting_participants FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
 
-ALTER TABLE public.meeting_decisions ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.meeting_decisions FORCE ROW LEVEL SECURITY;
-CREATE POLICY rls_select ON public.meeting_decisions FOR SELECT USING (
+ALTER TABLE public.connect_meeting_decisions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.connect_meeting_decisions FORCE ROW LEVEL SECURITY;
+CREATE POLICY rls_select ON public.connect_meeting_decisions FOR SELECT USING (
   public.app_is_seeding()
-  OR EXISTS (SELECT 1 FROM public.meeting_participants mp WHERE mp.meeting_id = meeting_decisions.meeting_id AND mp.user_id = public.app_actor()));
-CREATE POLICY rls_seed_write ON public.meeting_decisions FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
+  OR EXISTS (SELECT 1 FROM public.connect_meeting_participants mp WHERE mp.meeting_id = connect_meeting_decisions.meeting_id AND mp.user_id = public.app_actor()));
+CREATE POLICY rls_seed_write ON public.connect_meeting_decisions FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
 
 ALTER TABLE public.user_presence ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.user_presence FORCE ROW LEVEL SECURITY;
@@ -184,7 +184,7 @@ CREATE POLICY rls_seed_write ON public.user_presence FOR ALL USING (public.app_i
 CREATE OR REPLACE FUNCTION public.meeting_is_participant(p_meeting uuid) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT EXISTS (SELECT 1 FROM public.connect_meetings m WHERE m.id = p_meeting AND m.created_by = public.app_actor())
-      OR EXISTS (SELECT 1 FROM public.meeting_participants mp WHERE mp.meeting_id = p_meeting AND mp.user_id = public.app_actor())
+      OR EXISTS (SELECT 1 FROM public.connect_meeting_participants mp WHERE mp.meeting_id = p_meeting AND mp.user_id = public.app_actor())
 $$;
 
 CREATE OR REPLACE FUNCTION public.meeting_create(
@@ -221,7 +221,7 @@ BEGIN
   VALUES (btrim(p_title), left(coalesce(p_body, ''), 5000), p_site, p_starts, p_ends, coalesce(p_provider, 'none'),
           NULLIF(btrim(coalesce(p_join_url, '')), ''), NULLIF(btrim(coalesce(p_location, '')), ''), a)
   RETURNING id INTO mid;
-  INSERT INTO public.meeting_participants (meeting_id, user_id, role, rsvp, responded_at, added_by)
+  INSERT INTO public.connect_meeting_participants (meeting_id, user_id, role, rsvp, responded_at, added_by)
   VALUES (mid, a, 'organizer', 'yes', now(), a);
   IF p_participants IS NOT NULL AND jsonb_typeof(p_participants) = 'array' THEN
     FOR part IN SELECT * FROM jsonb_array_elements(p_participants) LOOP
@@ -234,7 +234,7 @@ BEGIN
       IF NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = uid AND u.status = 'active') THEN
         PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'Every participant must be an active user.'));
       END IF;
-      INSERT INTO public.meeting_participants (meeting_id, user_id, role, added_by) VALUES (mid, uid, urole, a)
+      INSERT INTO public.connect_meeting_participants (meeting_id, user_id, role, added_by) VALUES (mid, uid, urole, a)
       ON CONFLICT (meeting_id, user_id) DO NOTHING;
       n := n + 1;
     END LOOP;
@@ -245,7 +245,7 @@ BEGIN
   INSERT INTO public.notifications (user_id, channel, kind, title, body, link)
   SELECT mp.user_id, 'in_app', 'meeting_invite', btrim(p_title),
          left(coalesce(p_body, ''), 140), '/connect/meetings/' || mid::text
-  FROM public.meeting_participants mp WHERE mp.meeting_id = mid AND mp.user_id <> a;
+  FROM public.connect_meeting_participants mp WHERE mp.meeting_id = mid AND mp.user_id <> a;
   PERFORM public.log_audit_write('meeting_create', 'meeting', mid::text, NULL,
     jsonb_build_object('title', btrim(p_title), 'starts_at', p_starts, 'ends_at', p_ends, 'site_id', p_site, 'participants', n), NULL);
   RETURN mid;
@@ -280,7 +280,7 @@ BEGIN
   WHERE id = p_meeting;
   INSERT INTO public.notifications (user_id, channel, kind, title, body, link)
   SELECT mp.user_id, 'in_app', 'meeting_invite', 'Updated: ' || btrim(p_title), NULL, '/connect/meetings/' || p_meeting::text
-  FROM public.meeting_participants mp WHERE mp.meeting_id = p_meeting AND mp.user_id <> a;
+  FROM public.connect_meeting_participants mp WHERE mp.meeting_id = p_meeting AND mp.user_id <> a;
   PERFORM public.log_audit_write('meeting_update', 'meeting', p_meeting::text, to_jsonb(m), NULL, NULL);
 END $$;
 
@@ -296,7 +296,7 @@ BEGIN
   UPDATE public.connect_meetings SET status = 'cancelled', cancelled_at = now(), updated_at = now(), version = version + 1 WHERE id = p_meeting;
   INSERT INTO public.notifications (user_id, channel, kind, title, body, link)
   SELECT mp.user_id, 'in_app', 'meeting_invite', 'Cancelled: ' || m.title, left(coalesce(p_reason, ''), 140), '/connect/meetings/' || p_meeting::text
-  FROM public.meeting_participants mp WHERE mp.meeting_id = p_meeting AND mp.user_id <> a;
+  FROM public.connect_meeting_participants mp WHERE mp.meeting_id = p_meeting AND mp.user_id <> a;
   PERFORM public.log_audit_write('meeting_cancel', 'meeting', p_meeting::text, to_jsonb(m), NULL, NULLIF(btrim(coalesce(p_reason, '')), ''));
 END $$;
 
@@ -311,7 +311,7 @@ BEGIN
   END IF;
   SELECT * INTO m FROM public.connect_meetings WHERE id = p_meeting;
   IF m.id IS NULL THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'Unknown meeting.')); END IF;
-  UPDATE public.meeting_participants SET rsvp = p_rsvp, responded_at = now()
+  UPDATE public.connect_meeting_participants SET rsvp = p_rsvp, responded_at = now()
   WHERE meeting_id = p_meeting AND user_id = a;
   IF NOT FOUND THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only an invited person answers.')); END IF;
   INSERT INTO public.notifications (user_id, channel, kind, title, body, link)
@@ -350,8 +350,8 @@ BEGIN
   IF p_body IS NULL OR char_length(btrim(p_body)) > 500 OR btrim(p_body) = '' THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'A decision of 1 to 500 characters.'));
   END IF;
-  INSERT INTO public.meeting_decisions (meeting_id, position, body, created_by)
-  VALUES (p_meeting, coalesce((SELECT max(position) FROM public.meeting_decisions d WHERE d.meeting_id = p_meeting), 0) + 1, btrim(p_body), a)
+  INSERT INTO public.connect_meeting_decisions (meeting_id, position, body, created_by)
+  VALUES (p_meeting, coalesce((SELECT max(position) FROM public.connect_meeting_decisions d WHERE d.meeting_id = p_meeting), 0) + 1, btrim(p_body), a)
   RETURNING id INTO did;
   RETURN did;
 END $$;
@@ -361,10 +361,10 @@ END $$;
 -- any visible task.
 CREATE OR REPLACE FUNCTION public.meeting_decision_link_task(p_decision uuid, p_task uuid) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE a uuid := public.app_actor(); d public.meeting_decisions%ROWTYPE; m public.connect_meetings%ROWTYPE; ts uuid;
+DECLARE a uuid := public.app_actor(); d public.connect_meeting_decisions%ROWTYPE; m public.connect_meetings%ROWTYPE; ts uuid;
 BEGIN
   IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
-  SELECT * INTO d FROM public.meeting_decisions WHERE id = p_decision;
+  SELECT * INTO d FROM public.connect_meeting_decisions WHERE id = p_decision;
   IF d.id IS NULL THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'Unknown decision.')); END IF;
   IF NOT public.meeting_is_participant(d.meeting_id) THEN
     PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only a participant links a task.'));
@@ -375,7 +375,7 @@ BEGIN
   IF m.site_id IS NOT NULL AND ts IS DISTINCT FROM m.site_id THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'The task belongs to another site.'));
   END IF;
-  UPDATE public.meeting_decisions SET task_id = p_task, linked_by = a, linked_at = now() WHERE id = p_decision;
+  UPDATE public.connect_meeting_decisions SET task_id = p_task, linked_by = a, linked_at = now() WHERE id = p_decision;
   PERFORM public.log_audit_write('meeting_decision_link_task', 'meeting', d.meeting_id::text, NULL,
     jsonb_build_object('decision_id', p_decision, 'task_id', p_task), NULL);
 END $$;
@@ -417,7 +417,7 @@ DECLARE
     SELECT jsonb_build_object('uid', 'mtg-' || mt.id::text, 'kind', 'meeting', 'date', (mt.starts_at AT TIME ZONE 'UTC')::date::text, 'site_code', coalesce(s.site_code, ''), 'title', left(mt.title, 80), 'code', '')
     FROM public.connect_meetings mt LEFT JOIN public.sites s ON s.id = mt.site_id
     WHERE public.calendar_feed_kind_on('meeting') AND public.meetings_open() AND mt.status = 'scheduled'
-      AND (mt.created_by = v_user OR EXISTS (SELECT 1 FROM public.meeting_participants mp WHERE mp.meeting_id = mt.id AND mp.user_id = v_user))
+      AND (mt.created_by = v_user OR EXISTS (SELECT 1 FROM public.connect_meeting_participants mp WHERE mp.meeting_id = mt.id AND mp.user_id = v_user))
 $blk$;
 BEGIN
   def := pg_get_functiondef('public.calendar_feed_events(text)'::regprocedure);
@@ -456,3 +456,21 @@ GRANT EXECUTE ON FUNCTION public.meeting_decision_add(uuid, text) TO pmis_app;
 GRANT EXECUTE ON FUNCTION public.meeting_decision_link_task(uuid, uuid) TO pmis_app;
 GRANT EXECUTE ON FUNCTION public.presence_set(text, text, timestamptz) TO pmis_app;
 GRANT EXECUTE ON FUNCTION public.presence_of(uuid[]) TO pmis_app;
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- 7. Ownership: the doors belong to the definer role, the definer reaches the tables, nobody else does (0166 pattern, as 2100)
+-- ---------------------------------------------------------------------------------------------------------------------
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.connect_meetings, public.connect_meeting_participants, public.connect_meeting_decisions, public.user_presence TO pmis_definer;
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['meetings_features()', 'meetings_open()', 'meetings_features_state()', 'admin_set_meetings_features(jsonb,text,integer)', 'meeting_is_participant(uuid)',
+    'meeting_create(text,text,uuid,timestamptz,timestamptz,text,text,text,jsonb)', 'meeting_update(uuid,text,text,uuid,timestamptz,timestamptz,text,text,text,integer)',
+    'meeting_cancel(uuid,text)', 'meeting_respond(uuid,text)', 'meeting_minutes_set(uuid,text,integer)', 'meeting_decision_add(uuid,text)', 'meeting_decision_link_task(uuid,uuid)',
+    'presence_set(text,text,timestamptz)', 'presence_of(uuid[])'] LOOP
+    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
+  END LOOP;
+END $$;
