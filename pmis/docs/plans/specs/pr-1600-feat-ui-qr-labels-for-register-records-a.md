@@ -10,7 +10,7 @@ No separate spec document covers this slice; this note is its spec.
 - Base branch: `main`
 - Size: 80 files changed, 4087 insertions(+), 132 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
-- Migration: 1470_entity_locks_site_document.sql, 1471_document_text_ocr.sql, 1490_locks_overview.sql, 1491_warehouse_item_bins.sql, 1519_ui_qr_labels.sql, app_grants.sql
+- Migration: 1470_entity_locks_site_document.sql, 1471_document_ocr_options.sql, 1490_locks_overview.sql, 1491_warehouse_item_bins.sql, 1519_ui_qr_labels.sql, app_grants.sql
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 
@@ -123,7 +123,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Files
 Code:
 - `apps/api/prisma/migrations/1470_entity_locks_site_document/migration.sql`
-- `apps/api/prisma/migrations/1471_document_text_ocr/migration.sql`
+- `apps/api/prisma/migrations/1471_document_ocr_options/migration.sql`
 - `apps/api/prisma/migrations/1490_locks_overview/migration.sql`
 - `apps/api/prisma/migrations/1491_warehouse_item_bins/migration.sql`
 - `apps/api/prisma/migrations/1519_ui_qr_labels/migration.sql`
@@ -177,7 +177,7 @@ Code:
 - `apps/web/src/styles/index.css`
 - `contracts/openapi.yaml`
 - `db/sql/1470_entity_locks_site_document.sql`
-- `db/sql/1471_document_text_ocr.sql`
+- `db/sql/1471_document_ocr_options.sql`
 - `db/sql/1490_locks_overview.sql`
 - `db/sql/1491_warehouse_item_bins.sql`
 - `db/sql/1519_ui_qr_labels.sql`
