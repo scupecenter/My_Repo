@@ -26,7 +26,7 @@ describe('Mail delivery screen', () => {
     const u = userEvent.setup();
     renderApp(<MailDelivery />);
     expect(await screen.findByTestId('mail-state')).toHaveAttribute('data-state', 'unverified');
-    expect(screen.getByTestId('mail-settings')).toHaveTextContent('relay.aljeel.local:587');
+    expect(screen.getByTestId('mail-settings')).toHaveTextContent('relay.sham.local:587');
     await u.click(screen.getByTestId('mail-test'));
     await waitFor(() => expect(screen.getByTestId('mail-state')).toHaveAttribute('data-state', 'verified'));
     expect(screen.getByTestId('mail-verified-at')).not.toHaveTextContent('—');
@@ -77,7 +77,7 @@ describe('Mail delivery screen', () => {
   });
 
   it('REP2-A4: says mail is off by policy, and names the kinds switched off', async () => {
-    server.use(http.get(`${API_BASE}/admin/mail/status`, () => HttpResponse.json({ enabled: true, state: 'verified', policy: { enabled: false, mode: 'internal_only', kinds_off: ['expiry_radar', 'weekly_digest'] }, settings: { host: 'relay.aljeel.local', port: 587, tls: 'starttls', from: 'PMIS Workspace <pmis@example.com>', auth: true, verify_certificate: true }, verified_at: '2026-11-03T08:00:00.000000Z', counts: { suppressed_24h: 3 }, last_sent_at: null, last_error: null })));
+    server.use(http.get(`${API_BASE}/admin/mail/status`, () => HttpResponse.json({ enabled: true, state: 'verified', policy: { enabled: false, mode: 'internal_only', kinds_off: ['expiry_radar', 'weekly_digest'] }, settings: { host: 'relay.sham.local', port: 587, tls: 'starttls', from: 'Sham PMIS <pmis@example.com>', auth: true, verify_certificate: true }, verified_at: '2026-11-03T08:00:00.000000Z', counts: { suppressed_24h: 3 }, last_sent_at: null, last_error: null })));
     await signIn('pm');
     renderApp(<MailDelivery />);
     expect(await screen.findByTestId('mail-policy-off')).toHaveTextContent(en.mail.policy_off);
