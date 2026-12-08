@@ -1503,7 +1503,7 @@ END $$;
 SELECT public.wh_sync_all_installed();
 
 -- ---------------------------------------------------------------------------------------------------------------------
--- The archive (CLAUDE-2689-NOTE, data retention): a retired table is MOVED to the closed schema legacy_archive, never dropped.
+-- The archive (AGENT-2689-NOTE, data retention): a retired table is MOVED to the closed schema legacy_archive, never dropped.
 -- legacy_archive_move(table) moves public.<table> there with its rows, its indexes and owned sequences; drops the foreign keys of the table (an
 -- archive row must not hold a live site, user or record in place), its triggers and its row-security policies; makes row security ENABLED and FORCED
 -- (no policy: closed to every role without BYPASSRLS); sets the owner pmis_definer; and removes every other right (PUBLIC and each grantee), including
@@ -1567,6 +1567,6 @@ SELECT public.legacy_archive_move('as_built_records');
 
 -- PENDING (next commits on this branch, before the PR opens): [3b-5 DONE: all SQL repoints + patches + drops + prisma models]
 --   4. site_merge_tables() loses the ten retired tables; data_reset_plan()/data_reset_core() lose the eleven (anchor-checked in-place patch).
---   5. ARCHIVE (move to legacy_archive, rows kept; CLAUDE-2689-NOTE) meeting_actions, meetings, rf_design_records, acquisition_candidates, procurement_records, gecol_records, hlc_records,
+--   5. ARCHIVE (move to legacy_archive, rows kept; AGENT-2689-NOTE) meeting_actions, meetings, rf_design_records, acquisition_candidates, procurement_records, gecol_records, hlc_records,
 --      permit_records, quality_inspections, readiness_handover, as_built_records; prisma models removed; API readers repointed; tests re-seeded.
 -- ---------------------------------------------------------------------------------------------------------------------

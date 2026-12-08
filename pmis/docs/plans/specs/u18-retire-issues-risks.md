@@ -34,7 +34,7 @@ Stacks on PR 1 (#2140, migration 3991) and finishes U-18: the last two typed pro
 
 ON HOLD: merge only with #2140 on the owner's go-ahead after a fresh backup. The drops are irreversible.
 
-## Archive instead of DROP (CLAUDE-2689-NOTE, data retention)
+## Archive instead of DROP (AGENT-2689-NOTE, data retention)
 
 The thirteen retired tables (the eleven of 3991 and issues, risks of 3992) are not dropped. `legacy_archive_move(table)` (3991) moves each one to the schema
 `legacy_archive` with its rows, indexes and sequences. On the way it removes the table's foreign keys, triggers and row-security policies, enables and

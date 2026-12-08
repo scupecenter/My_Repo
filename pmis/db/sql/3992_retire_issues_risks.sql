@@ -1,13 +1,13 @@
 -- 3992_retire_issues_risks (U-18, part 2 of 2): drops the last two typed projection tables, issues and risks. Same contract as 3991:
 -- NO DATA IS LOST: reg_projection_guard (3991) proves every typed row still has its register_records projection before any DDL.
--- ON HOLD FOR MERGE with 3991 (owner go-ahead + fresh backup; both now end in a MOVE of the tables to legacy_archive (rows kept, CLAUDE-2689-NOTE), not a DROP).
+-- ON HOLD FOR MERGE with 3991 (owner go-ahead + fresh backup; both now end in a MOVE of the tables to legacy_archive (rows kept, AGENT-2689-NOTE), not a DROP).
 --
 --   1. Preflight: reg_projection_guard over both tables ('link' mode: register_record_id -> register_records.id, key match).
 --   2. Writers: the p4a_feed_on_approved arm and trigger WHEN clause lose issues/risks; p4a_feed_issue_risk(uuid) is dropped.
 --   3. Readers: the issue branch (GA:GE) of site360_master_values reads the register (same feed mapping as p4a_feed_issue_risk had);
 --      field_table maps 'issue'/'risk' to register_records like the nine PR-1 entity types; site_merge_tables drops 'issues'.
 --   4. data_reset_plan() / data_reset_core() lose both names (patched in place, anchor-checked, 1629 pattern).
---   5. ARCHIVE issues, risks (moved to legacy_archive with their rows, CLAUDE-2689-NOTE). Their RLS policies and foreign keys are removed on the way; the 0003 check constraint stays with the archived table. The b_reg_issue_no trigger
+--   5. ARCHIVE issues, risks (moved to legacy_archive with their rows, AGENT-2689-NOTE). Their RLS policies and foreign keys are removed on the way; the 0003 check constraint stays with the archived table. The b_reg_issue_no trigger
 --      lives on register_records and stays. delay_days was never fed by the projection (always NULL), so nothing carries it over.
 
 -- ---------------------------------------------------------------------------------------------------------------------
@@ -590,6 +590,6 @@ REVOKE ALL ON FUNCTION meeting_action_followup() FROM PUBLIC;
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 5. The drops (no external FKs reference either table, verified; policies and constraints go with them)
 -- ---------------------------------------------------------------------------------------------------------------------
--- archived, not dropped (CLAUDE-2689-NOTE): the rows stay in legacy_archive (helper from 3991)
+-- archived, not dropped (AGENT-2689-NOTE): the rows stay in legacy_archive (helper from 3991)
 SELECT public.legacy_archive_move('issues');
 SELECT public.legacy_archive_move('risks');

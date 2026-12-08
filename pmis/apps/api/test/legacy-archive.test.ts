@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { superDb } from './helpers';
 
 /**
- * CLAUDE-2689-NOTE (U-18, migrations 3991 and 3992): the retired projection tables are MOVED to the closed schema legacy_archive with their rows,
+ * AGENT-2689-NOTE (U-18, migrations 3991 and 3992): the retired projection tables are MOVED to the closed schema legacy_archive with their rows,
  * not dropped. legacy_archive_move() is the one helper; this test runs it on a probe table (rows, a foreign key, a trigger, a policy, a grant) and
  * checks the rows survive and no application role can reach them. It also checks the thirteen real tables are in the archive and gone from public.
  */
