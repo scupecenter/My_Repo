@@ -1,5 +1,7 @@
 # Spec: consolidated site acceptance pack (field mode phase 4)
 Status: not built. Source: standing order from Main 19:06 (from the owner): all remaining work implemented as PRs.
+
+Carrier check (2026-12-04, against main and open PR heads): built and merged, #557 (consolidated site acceptance pack).
 ## Agreed requirements
 - One consolidated site acceptance pack for the client, built from the existing PAC, FAC and HOTO documents of a site.
 - Built with the existing zip.service (no new dependency); output is one archive per site with an index.
