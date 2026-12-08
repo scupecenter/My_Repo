@@ -77,7 +77,7 @@ const SELECT = Prisma.sql`
   FROM document_types dt LEFT JOIN document_type_drafts d ON d.doc_type_id = dt.id`;
 
 /**
- * The Document Library (CLAUDE.md "Document Library (admin)"): every document is data. Edits save a draft; "publish" makes the draft live, writes an immutable
+ * The Document Library (owner-answers-2026-11-04.md "Document Library (admin)"): every document is data. Edits save a draft; "publish" makes the draft live, writes an immutable
  * version and chooses whether open tasks follow. Written by the System Admin or a delegate of documents.edit (the database checks it again), with a reason.
  */
 @Injectable()

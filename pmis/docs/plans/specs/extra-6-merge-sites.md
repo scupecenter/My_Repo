@@ -1,5 +1,7 @@
 # Extra 6: merge duplicate sites (Telecom Site Delivery Workspace)
 
+Status (checked against main 2026-12-04): appears built, 7 of 7 identifiers and paths it names exist in the code.
+
 Settings > Data > Imports > "Merge duplicate sites" (System Admin only). Migration 0823, contract 0.15.823. Merging duplicate companies is with the K items, not here.
 
 - The user picks the Site ID that stays and the duplicate. `GET /settings/site-merge/preview` is read only: rows that move per table, what stays on the duplicate, the rows both sites hold (clashes) and the conflicts.

@@ -526,7 +526,7 @@ export const adminHandlers = [
     const b = (await request.json()) as { scope: 'task' | 'site' | 'person'; task_id?: string; site_id?: string; from_user_id?: string; decision: 'reassign' | 'act_on_behalf' | 'keep'; to_user_id?: string; reason?: string; dry_run?: boolean };
     const r = noReason(b); if (r) return r;
     const from = b.from_user_id ? eOf(b.from_user_id) : undefined;
-    let tasks: MockTask[] = [];
+    let tasks: MockTask[];
     if (b.scope === 'task') { const t = b.task_id ? find(b.task_id) : undefined; if (!t) return problem(404, 'not_found', 'Task not found'); tasks = [t]; }
     else if (!from) return bad('/from_user_id', 'required');
     else tasks = tasksAll().filter((t) => heldBy(t, from) && t.state !== 'approved' && (b.scope === 'person' || t.site_id === b.site_id));
