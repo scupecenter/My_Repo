@@ -9,9 +9,10 @@ import { DbService } from '../db/db.service';
 import type { AuthMethod, SessionRow, UserRow, UserStatus } from './auth.types';
 import { decryptSecret, encryptSecret, parseEncKey } from './totp';
 
-export const COOKIE_NAME = 'pmis_session';
+export const COOKIE_NAME = 'sham_session';
+export const LEGACY_COOKIE_NAME = 'pmis_session';
 /** __Host- form (Secure, Path=/, no Domain): a subdomain cannot plant or overwrite the session cookie. */
-export const HOST_COOKIE_NAME = '__Host-pmis_session';
+export const HOST_COOKIE_NAME = '__Host-sham_session';
 /** Authenticated data for the session-cookie envelope: binds the ciphertext to this use, so a TOTP envelope cannot be replayed as a cookie. */
 const COOKIE_AAD = 'pmis-session-cookie';
 
@@ -135,7 +136,7 @@ export class SessionService {
     return { id: r.user_id, email: r.email, displayName: r.display_name, employeeId: r.employee_id?.trim() || null, phone: r.phone, status: r.user_status, locale: r.locale, theme: r.theme, uiBrand: r.ui_brand, brand: r.brand };
   }
 
-  /** Real user activity slides the idle window. Timer polling (X-PMIS-Live: 1) never calls this. */
+  /** Real user activity slides the idle window. Timer polling (X-Sham-Live: 1) never calls this. */
   async touch(id: string, screen?: string | null): Promise<void> {
     if (screen) {
       await this.db.client.$executeRaw`UPDATE user_sessions SET last_activity_at = now(), current_screen = ${screen} WHERE id = ${id}::uuid AND revoked_at IS NULL`;
@@ -180,7 +181,7 @@ export class SessionService {
   }
 
   /**
-   * With Secure cookies (the default) the session cookie is __Host-pmis_session at Path=/, which is
+   * With Secure cookies (the default) the session cookie is __Host-sham_session at Path=/, which is
    * what the __Host- prefix requires. Without Secure (local http development only) a __Host- cookie
    * would be rejected by the browser, so the plain name at Path=/api is kept there. The guard reads
    * both names, so sessions issued before this change keep working until they end.
@@ -201,6 +202,7 @@ export class SessionService {
   clearCookie(res: Response): void {
     res.clearCookie(HOST_COOKIE_NAME, { httpOnly: true, secure: true, sameSite: 'strict', path: '/' });
     res.clearCookie(COOKIE_NAME, { httpOnly: true, secure: this.config.cookieSecure, sameSite: 'strict', path: '/api' });
+    res.clearCookie(LEGACY_COOKIE_NAME, { httpOnly: true, secure: this.config.cookieSecure, sameSite: 'strict', path: '/api' });
   }
 
   /** Decrypts a session-cookie envelope; null when it is not a cookie this key issued (tampered, or another key). */
