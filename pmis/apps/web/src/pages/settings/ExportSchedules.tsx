@@ -64,7 +64,7 @@ export function ExportSchedulesScreen() {
                 onClick={() => setSkip.mutate({ version: sw.data.notify_version ?? 0, enabled: !sw.data.notify, reason: reason.trim() }, { onSuccess: () => { setReason(''); toast(t('exportSchedules.switch_saved')); } })} data-testid="es-skip-notify-toggle">
                 {sw.data.notify ? t('exportSchedules.switch_turn_off') : t('exportSchedules.switch_turn_on')}
               </button>
-              {setSkip.error && <span className="text-bad" data-testid="es-skip-notify-error">{errText(setSkip.error, t)}</span>}
+              {setSkip.error && <span role="alert" className="text-bad" data-testid="es-skip-notify-error">{errText(setSkip.error, t)}</span>}
             </div>
           )}
         </div>
@@ -107,7 +107,7 @@ export function ExportSchedulesScreen() {
           {f.spec?.pack === 'weekly' && (
             <label className="flex items-center gap-2" title={t('exportSchedules.pack_format_hint')}>{t('exportSchedules.pack_format')}
               <select className="input" value={f.spec.format ?? 'xlsx'} data-testid="es-pack-format" onChange={(e) => setF({ ...f, spec: { pack: 'weekly', format: e.target.value === 'pdf' ? 'pdf' : 'xlsx' } })}>
-                <option value="xlsx">Excel (xlsx)</option><option value="pdf">PDF</option>
+                <option value="xlsx">Spreadsheet (xlsx)</option><option value="pdf">PDF</option>
               </select>
             </label>
           )}
