@@ -30646,7 +30646,7 @@ export interface components {
              */
             state: "disabled" | "unverified" | "verified" | "failing";
             /**
-             * @description 0.15.9155 (REP2-A4): the mail policy (0364) as the status sees it. When `enabled` is false, notification mail is held (suppressed at enqueue) even though SMTP is set; mandatory mail is never stopped.
+             * @description 0.15.9346 (REP2-A4): the mail policy (0364) as the status sees it. When `enabled` is false, notification mail is held (suppressed at enqueue) even though SMTP is set; mandatory mail is never stopped.
              */
             policy: {
                 /** @description The `mail.policy` switch. */

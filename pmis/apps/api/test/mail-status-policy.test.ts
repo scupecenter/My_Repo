@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { adminApi, loggedIn, makeUser, startApp, superDb } from './helpers';
 
 /**
- * REP2-A4 (contract 0.15.9155, no migration): GET /admin/mail/status reports the mail policy. With SMTP set and the
+ * REP2-A4 (contract 0.15.9346, no migration): GET /admin/mail/status reports the mail policy. With SMTP set and the
  * policy off, the screen used to call the channel verified while every notification mail was suppressed at enqueue;
  * the status now carries `policy` (the `mail.policy` switch, the mode, the kinds switched off) so the off state is
  * visible. Mandatory mail (security alerts, test mail) is unchanged: the policy never stops it (0364).
