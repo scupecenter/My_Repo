@@ -1,6 +1,6 @@
 # Spec: company document expiry rule
 
-Alert kind `company_doc_expiry` of the generic alert rules (Settings > Automation > Rules), migration 7231.
+Alert kind `company_doc_expiry` of the generic alert rules (Settings > Automation > Rules), migration 9359.
 
 - Params: `type_code` optional (any type when empty), `days` optional 0 to 365 (empty means the lead days of each document type).
 - Fires once per active document of an active company and expiry date, including already expired ones. A renewed document is skipped.

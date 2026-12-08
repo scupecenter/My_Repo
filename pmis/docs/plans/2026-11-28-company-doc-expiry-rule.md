@@ -15,4 +15,4 @@ Owner approval relayed by Main on 2026-11-28 (automation 1). Depends on the comp
 - Not built: sending to the company itself (stays OFF, belongs to the Report Center contact work).
 
 ## Build
-Migration 7231 (mirror `db/sql/7231`), `alert-rules.service.ts` catalogue, web form fields, EN/AR i18n, mock handler, schema types, openapi enum and history line, API test, web test, Playwright EN/AR spec.
+Migration 9359 (mirror `db/sql/9359`), `alert-rules.service.ts` catalogue, web form fields, EN/AR i18n, mock handler, schema types, openapi enum and history line, API test, web test, Playwright EN/AR spec.
