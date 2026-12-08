@@ -2,7 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { q } from './calc-helpers';
-import { startApp, superDb } from './helpers';
+import { beginAs, startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 
@@ -71,6 +71,8 @@ describe('the m365 door', () => {
     expect(trg.map((r) => r.tgname)).toEqual(['b_settings_m365_sso', 'b_settings_m365_sso_delete', 'b_settings_m365_sso_update']);
     await db.query('BEGIN');
     try {
+      // A signed-in System Admin passes the row policy of settings (edit right), so the refusal below is the trigger's, not an empty UPDATE.
+      await beginAs(db, admin.user.id);
       await db.query('SET LOCAL ROLE pmis_app');
       await expect(db.query(`UPDATE settings SET value = '{"enabled": true}'::jsonb WHERE key = 'security.m365_sso'`)).rejects.toThrow(/permission denied|changes only through/);
     } finally {
