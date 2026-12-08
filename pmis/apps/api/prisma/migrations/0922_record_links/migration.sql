@@ -26,6 +26,12 @@ CREATE TABLE link_types (
   updated_by  uuid
 );
 COMMENT ON TABLE link_types IS '0922 (FR-2): the kinds of link kept in record_links. Seeded by migration; labels, active flag and order are edited in Settings > Registers > Link types through admin_save_link_type.';
+-- Review audit batch 6: row-level security on, like every other table (tools/check-rls.mjs). link_types is a global catalogue with no site data:
+-- the app role reads it (record_links_of runs as the caller), nothing else changes. The owner pmis_definer is not subject to the policies and does the writes
+-- (admin_save_link_type); the data reset (app_is_seeding()) may write it. No grant is added.
+ALTER TABLE link_types ENABLE ROW LEVEL SECURITY;
+CREATE POLICY rls_select ON link_types FOR SELECT USING (true);
+CREATE POLICY rls_seed_write ON link_types FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 INSERT INTO link_types (code, name_en, name_ar, from_kind, to_kind, source, sort_order) VALUES
   ('register_field', 'Register link field', 'حقل ربط سجل', 'register_record', 'register_record', 'register_field', 10);
 
@@ -121,12 +127,14 @@ $$;
 
 -- Settings read and write (name, Arabic name, active flag, order only).
 CREATE OR REPLACE FUNCTION link_types_json() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT coalesce(jsonb_agg(jsonb_build_object('code', t.code, 'name_en', t.name_en, 'name_ar', t.name_ar, 'from_kind', t.from_kind, 'to_kind', t.to_kind,
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule
+  RETURN (SELECT coalesce(jsonb_agg(jsonb_build_object('code', t.code, 'name_en', t.name_en, 'name_ar', t.name_ar, 'from_kind', t.from_kind, 'to_kind', t.to_kind,
     'source', t.source, 'is_active', t.is_active, 'sort_order', t.sort_order, 'version', t.version,
     'link_count', (SELECT count(*) FROM public.record_links l WHERE l.link_type = t.code)) ORDER BY t.sort_order, t.code), '[]'::jsonb)
-  FROM public.link_types t
-$$;
+  FROM public.link_types t);
+END $$;
 
 CREATE OR REPLACE FUNCTION admin_save_link_type(p_code text, p_patch jsonb, p_reason text, p_version integer) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
