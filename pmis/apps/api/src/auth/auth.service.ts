@@ -578,7 +578,7 @@ export class AuthService {
       employee_id_hmac: this.hmac.mask(employee_id), auth_method: auth.session.authMethod, reason: auth.session.authMethod === 'm365' ? 'registry_unavailable' : 'not_m365',
     }, auth.user.id);
     throw new ProblemException(409, 'invalid_transition', {
-      detail: 'The employee-ID link is part of the first Microsoft 365 sign-in, which is not available yet. An administrator sets the employee ID of a local account in Users & Roles.',
+      detail: 'The employee-ID link is part of the first company sign-in, which is not available yet. An administrator sets the employee ID of a local account in Users & Roles.',
       commit: true, // the System Log row of the refusal stays
     });
   }
