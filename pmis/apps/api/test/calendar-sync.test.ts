@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Api, startApp, superDb } from './helpers';
+import { Api, beginAs, startApp, superDb } from './helpers';
 import { actor } from './wf-helpers';
 import {
   GRAPH_HOSTS, assertProviderUrl, fromGoogleEvent, fromOutlookEvent, planPull, planPush, signState, toGoogleEvent, toOutlookEvent, verifyState,
@@ -123,5 +123,30 @@ describe('provider links followed with the Bearer token', () => {
     ]) {
       expect(() => assertProviderUrl(bad, GRAPH_HOSTS, 't'), bad).toThrow();
     }
+  });
+});
+
+describe('calendar_connection_save (4252)', () => {
+  it('creates, updates by id, keeps stored tokens on a plain save, and refuses a duplicate calendar (no id/column clash)', async () => {
+    const me = await actor(app, db, { level: 'entry', grants: [], regions: [5], modules: null });
+    const save = async (item: Record<string, unknown>) => {
+      await db.query('BEGIN');
+      try {
+        await beginAs(db, me.user.id);
+        const r = await db.query('SELECT public.calendar_connection_save($1::jsonb) AS r', [JSON.stringify(item)]);
+        await db.query('COMMIT');
+        return r.rows[0].r as { id: string; display_name: string; enabled: boolean };
+      } catch (e) {
+        await db.query('ROLLBACK');
+        throw e;
+      }
+    };
+    const first = await save({ provider: 'google', calendar_id: 'primary-clash-test', display_name: 'Work', access_token_enc: 'enc-a', refresh_token_enc: 'enc-r', enabled: true });
+    expect(first.id).toMatch(/^[0-9a-f-]{36}$/);
+    const again = await save({ id: first.id, provider: 'google', calendar_id: 'primary-clash-test', display_name: 'Renamed', enabled: false });
+    expect(again).toMatchObject({ id: first.id, display_name: 'Renamed', enabled: false });
+    const row = await db.query('SELECT access_token_enc, refresh_token_enc FROM calendar_connections WHERE id = $1', [first.id]);
+    expect(row.rows[0]).toEqual({ access_token_enc: 'enc-a', refresh_token_enc: 'enc-r' });
+    await expect(save({ provider: 'google', calendar_id: 'primary-clash-test', display_name: 'Dup' })).rejects.toThrow();
   });
 });
