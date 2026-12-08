@@ -41,6 +41,11 @@ describe('field events server re-check (3404)', () => {
     expect(codes('crew_checkin', checkin({ accuracy_m: 500 }))).toContain('geofence_inaccurate');
     expect(codes('crew_checkin', checkin({ gps_captured_at: '2026-12-06T10:00:00Z' }))).toContain('geofence_stale');
     expect(codes('crew_checkin', checkin({ gps_captured_at: null }))).toContain('geofence_stale');
+    // the precision gate cannot be skipped by leaving the accuracy out, and a fix from the server's future is stale
+    expect(codes('crew_checkin', checkin({ accuracy_m: null }))).toContain('geofence_inaccurate');
+    expect(codes('crew_checkin', { ...checkin(), accuracy_m: undefined })).toContain('geofence_inaccurate');
+    expect(codes('field_completion', { kind: 'field_completion', checkin: { ...checkin(), accuracy_m: undefined }, signoff: signoff() })).toContain('geofence_inaccurate');
+    expect(codes('crew_checkin', checkin({ checked_in_at: '2026-12-06T12:03:00Z', gps_captured_at: '2026-12-06T12:10:00Z' }))).toContain('geofence_stale');
   });
 
   it('refuses an empty crew, another site, a disabled switch and stale or future times', () => {

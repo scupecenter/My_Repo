@@ -94,14 +94,18 @@ function checkCrewCheckin(errors: FieldEventError[], base: string, raw: unknown,
   eventTime(errors, `${base}/checked_in_at`, p.checked_in_at, now);
   const lat = num(p.lat), lon = num(p.lon), acc = num(p.accuracy_m);
   const hasFix = lat !== null && lon !== null && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
-  if (acc !== null && (acc < 0 || acc > s.max_gps_accuracy_m)) {
+  // The precision gate needs the accuracy the device reports: a fix without one (the key deleted or null) is refused, not waved through.
+  if (hasFix && acc === null) {
+    errors.push({ path: `${base}/accuracy_m`, code: 'geofence_inaccurate', message: `The GPS accuracy is required and must be within ${s.max_gps_accuracy_m} m.` });
+  } else if (acc !== null && (acc < 0 || acc > s.max_gps_accuracy_m)) {
     errors.push({ path: `${base}/accuracy_m`, code: 'geofence_inaccurate', message: `GPS accuracy must be within ${s.max_gps_accuracy_m} m.` });
   }
   if (hasFix) {
     const cap = typeof p.gps_captured_at === 'string' ? new Date(p.gps_captured_at).getTime() : NaN;
     const at = typeof p.checked_in_at === 'string' ? new Date(p.checked_in_at).getTime() : NaN;
     const age = (at - cap) / 1000;
-    if (!Number.isFinite(age) || age < -60 || age > s.max_gps_age_seconds) {
+    // The age is the check-in time minus the fix time (a queued event syncs late), and the fix itself cannot come from the future of the server clock.
+    if (!Number.isFinite(age) || age < -60 || age > s.max_gps_age_seconds || cap - now.getTime() > MAX_FUTURE_MS) {
       errors.push({ path: `${base}/gps_captured_at`, code: 'geofence_stale', message: `The GPS fix must be at most ${s.max_gps_age_seconds} s old.` });
     }
   }

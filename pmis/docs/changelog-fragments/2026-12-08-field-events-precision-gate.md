@@ -1,0 +1,5 @@
+## 2026-12-08 (SEC-PL-3404): Field check-in: the precision gate cannot be skipped
+**Security fix (Low).** A queued crew check-in with a GPS fix but no `accuracy_m` passed the precision gate, and the fix time was only compared with the device's own check-in time. Now a fix without an accuracy is refused (`geofence_inaccurate`), and a fix captured after the server's clock (more than 5 minutes ahead) is refused as stale. The crew region check, the id-free error and the 128 KB payload bound of the other findings are already in migration 9172 of this PR. No migration, no contract change.
+
+## العربية
+**إصلاح أمني (منخفض).** كان تسجيل حضور الطاقم المؤجَّل الذي يحمل موقعًا بلا `accuracy_m` يتجاوز بوابة الدقة، وكان عمر الموقع يُقارن بوقت الجهاز نفسه فقط. الآن يُرفض الموقع بلا دقة (`geofence_inaccurate`)، ويُرفض الموقع الملتقط بعد ساعة الخادم بأكثر من 5 دقائق على أنه قديم. فحص منطقة الطاقم والخطأ بلا معرّف وحدّ الحمولة 128 كيلوبايت (باقي البنود) موجودة أصلًا في الهجرة 9172 ضمن هذا الطلب. بلا هجرة وبلا تغيير في العقد.
