@@ -480,3 +480,55 @@ BEGIN
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
   END LOOP;
 END $$;
+
+-- Data reset coverage (0152): configuration (KEEP). data_reset_plan() is patched in place (0361 pattern), never redefined.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''connect_meetings''' IN def) = 0 THEN
+    IF position('''register_links''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the anchor register_links was not found'; END IF;
+    def := replace(def, '''register_links''', '''register_links'', ''connect_meetings''');
+  END IF;
+  EXECUTE def;
+END $$;
+GRANT SELECT, UPDATE ON public.connect_meetings TO pmis_reset_owner;
+
+-- Data reset coverage (0152): configuration (KEEP). data_reset_plan() is patched in place (0361 pattern), never redefined.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''connect_meeting_participants''' IN def) = 0 THEN
+    IF position('''register_links''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the anchor register_links was not found'; END IF;
+    def := replace(def, '''register_links''', '''register_links'', ''connect_meeting_participants''');
+  END IF;
+  EXECUTE def;
+END $$;
+GRANT SELECT, UPDATE ON public.connect_meeting_participants TO pmis_reset_owner;
+
+-- Data reset coverage (0152): configuration (KEEP). data_reset_plan() is patched in place (0361 pattern), never redefined.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''connect_meeting_decisions''' IN def) = 0 THEN
+    IF position('''register_links''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the anchor register_links was not found'; END IF;
+    def := replace(def, '''register_links''', '''register_links'', ''connect_meeting_decisions''');
+  END IF;
+  EXECUTE def;
+END $$;
+GRANT SELECT, UPDATE ON public.connect_meeting_decisions TO pmis_reset_owner;
+
+-- Data reset coverage (0152): configuration (KEEP). data_reset_plan() is patched in place (0361 pattern), never redefined.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''user_presence''' IN def) = 0 THEN
+    IF position('''register_links''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the anchor register_links was not found'; END IF;
+    def := replace(def, '''register_links''', '''register_links'', ''user_presence''');
+  END IF;
+  EXECUTE def;
+END $$;
+GRANT SELECT, UPDATE ON public.user_presence TO pmis_reset_owner;

@@ -315,3 +315,16 @@ GRANT EXECUTE ON FUNCTION public.msg_channel_rename(uuid, text) TO pmis_app;
 GRANT EXECUTE ON FUNCTION public.msg_channel_archive(uuid, boolean) TO pmis_app;
 GRANT EXECUTE ON FUNCTION public.msg_set_thread_pref(uuid, boolean, timestamptz) TO pmis_app;
 GRANT EXECUTE ON FUNCTION public.msg_reply(uuid, text, uuid[], jsonb) TO pmis_app;
+
+-- Data reset coverage (0152): configuration (KEEP). data_reset_plan() is patched in place (0361 pattern), never redefined.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''message_thread_prefs''' IN def) = 0 THEN
+    IF position('''register_links''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the anchor register_links was not found'; END IF;
+    def := replace(def, '''register_links''', '''register_links'', ''message_thread_prefs''');
+  END IF;
+  EXECUTE def;
+END $$;
+GRANT SELECT, UPDATE ON public.message_thread_prefs TO pmis_reset_owner;

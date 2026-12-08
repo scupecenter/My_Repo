@@ -10,7 +10,8 @@ CREATE OR REPLACE FUNCTION public.meeting_site_can_view(p_meeting uuid) RETURNS 
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT EXISTS (
     SELECT 1 FROM public.connect_meetings m JOIN public.sites s ON s.id = m.site_id
-    WHERE m.id = p_meeting AND public.app_region_check(s.region_id))
+    WHERE m.id = p_meeting AND public.app_region_check(s.region_id)
+      AND (public.app_actor() IS NOT NULL OR public.app_ctx_get('job_name') IS NOT NULL))  -- door rule: a signed person or a signed job
 $$;
 
 -- The meetings of one site for any site viewer (the Site page section): the header of every meeting of the site, with a

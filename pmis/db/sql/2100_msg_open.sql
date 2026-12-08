@@ -504,3 +504,29 @@ BEGIN
     END LOOP;
   END IF;
 END $$;
+
+-- Data reset coverage (0152): configuration (KEEP). data_reset_plan() is patched in place (0361 pattern), never redefined.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''message_attachments''' IN def) = 0 THEN
+    IF position('''register_links''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the anchor register_links was not found'; END IF;
+    def := replace(def, '''register_links''', '''register_links'', ''message_attachments''');
+  END IF;
+  EXECUTE def;
+END $$;
+GRANT SELECT, UPDATE ON public.message_attachments TO pmis_reset_owner;
+
+-- Data reset coverage (0152): the other three tables of this migration are configuration (KEEP) like message_attachments above.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''message_links''' IN def) = 0 THEN
+    IF position('''register_links''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the anchor register_links was not found'; END IF;
+    def := replace(def, '''register_links''', '''register_links'', ''message_links'', ''message_versions'', ''message_reads''');
+  END IF;
+  EXECUTE def;
+END $$;
+GRANT SELECT, UPDATE ON public.message_links, public.message_versions, public.message_reads TO pmis_reset_owner;
