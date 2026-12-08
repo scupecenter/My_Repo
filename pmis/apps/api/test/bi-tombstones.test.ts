@@ -28,7 +28,7 @@ afterAll(async () => {
   await app.close();
 });
 
-/** Door rule: the reader proves a signed job inside the database, so this test signs one (beginAs) in a transaction that is committed (the test reads the rows back and cleans up). */
+/** Door rule: the reader proves a signed job inside the database, so this test signs one (beginAs) in a transaction that is committed (the rows are read back and cleaned up by the test). */
 const asJob = async <T>(run: () => Promise<T>): Promise<T> => {
   await db.query('BEGIN');
   try {

@@ -136,7 +136,7 @@ export class BiODataService {
     const clientTop = typeof raw.$top === 'string' ? Number(raw.$top) : undefined;
     const pageSize = Math.min(clientTop ?? cap, cap);
     const page = applyQuery(rows, { ...q, top: pageSize });
-    const body: Record<string, unknown> = { '@odata.context': `${base}/$metadata#${setName}`, '@gsdn.watermark': run.as_of, value: page.rows };
+    const body: Record<string, unknown> = { '@odata.context': `${base}/$metadata#${setName}`, '@sham.watermark': run.as_of, value: page.rows };
     if (q.count) body['@odata.count'] = page.total;
     const remaining = clientTop === undefined ? undefined : clientTop - pageSize;
     if (page.more && (remaining === undefined || remaining > 0)) body['@odata.nextLink'] = nextLink(base, setName, raw, q.skip + pageSize, remaining);
