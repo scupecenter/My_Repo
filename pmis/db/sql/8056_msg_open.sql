@@ -44,6 +44,8 @@ DECLARE v jsonb;
     "allow_record_links": true, "max_record_links": 5, "show_read_state": true, "recipient_id_display": "employee_id"}'::jsonb;
   k text; out jsonb := d;
 BEGIN
+  IF public.app_actor() IS NULL THEN
+    RAISE EXCEPTION 'unauthenticated' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT value INTO v FROM public.settings WHERE key = 'messaging.features';
   IF v IS NULL OR jsonb_typeof(v) <> 'object' THEN RETURN d; END IF;
   FOREACH k IN ARRAY b LOOP
@@ -63,9 +65,12 @@ BEGIN
 END $$;
 
 CREATE OR REPLACE FUNCTION messaging_open() RETURNS boolean
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT (public.messaging_features() ->> 'enabled')::boolean
-$$;
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN
+    RAISE EXCEPTION 'unauthenticated' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN (public.messaging_features() ->> 'enabled')::boolean;
+END $$;
 
 CREATE OR REPLACE FUNCTION messaging_features_state() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
