@@ -11,6 +11,7 @@ import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
+import { inSsoDoor } from '../auth/sso-door';
 
 /** AAD of the client-secret envelope: binds it to this setting (encryptSecret, auth/totp.ts). */
 export const SSO_SECRET_AAD = 'security.sso';
@@ -76,7 +77,7 @@ export class SsoService {
   async publicConfig(ip: string | null): Promise<SsoPublicDto> {
     const wait = await this.limiter.hit(`sso-public:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT_PER_IP, PUBLIC_WINDOW_MS);
     if (wait) throw problems.rateLimited(wait);
-    const r = await this.db.tx.$queryRaw<{ j: SsoPublicDto }[]>(Prisma.sql`SELECT sso_public() AS j`);
+    const r = await inSsoDoor(this.db, 'sso_login', (tx) => tx.$queryRaw<{ j: SsoPublicDto }[]>(Prisma.sql`SELECT sso_public() AS j`));
     return r[0]!.j;
   }
 
