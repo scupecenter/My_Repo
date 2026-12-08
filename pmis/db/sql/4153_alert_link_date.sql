@@ -45,9 +45,11 @@ $$;
 COMMENT ON FUNCTION public.alert_link_date_ref_valid(text, text) IS '4153: a lk_<link>__<target> date reference is valid when the link and the target date field are live.';
 
 CREATE OR REPLACE FUNCTION public.alert_link_fields_state() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT jsonb_build_object('enabled', public.alert_link_fields_on())
-$$;
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: a signed-in person or a signed job
+  RETURN (SELECT jsonb_build_object('enabled', public.alert_link_fields_on()));
+END $$;
 
 CREATE OR REPLACE FUNCTION public.admin_set_alert_link_fields(p_enabled boolean, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
