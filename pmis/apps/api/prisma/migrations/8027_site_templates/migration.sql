@@ -26,21 +26,27 @@ CREATE TRIGGER b_settings_site_templates_delete BEFORE DELETE ON settings FOR EA
   WHEN (OLD.key = 'site.templates') EXECUTE FUNCTION settings_guarded_keys();
 
 CREATE OR REPLACE FUNCTION site_templates_json() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT jsonb_build_object(
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_actor() IS NULL AND pg_trigger_depth() = 0 AND coalesce(current_setting('is_superuser', true), 'off') <> 'on' AND public.app_ctx_get('via') IS DISTINCT FROM 'job' THEN
+    RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN (SELECT jsonb_build_object(
     'templates', coalesce((SELECT s.value -> 'templates' FROM public.settings s WHERE s.key = 'site.templates'), '[]'::jsonb),
     'version', coalesce((SELECT (s.value ->> 'version')::int FROM public.settings s WHERE s.key = 'site.templates'), 0),
     'updated_at', (SELECT s.updated_at FROM public.settings s WHERE s.key = 'site.templates'),
-    'updated_by', (SELECT s.updated_by FROM public.settings s WHERE s.key = 'site.templates'))
-$$;
+    'updated_by', (SELECT s.updated_by FROM public.settings s WHERE s.key = 'site.templates')));
+END $$;
 
 -- What the New site form offers: the enabled templates only. Template values are not private (no identity, no contact data).
 CREATE OR REPLACE FUNCTION site_templates_options() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT coalesce(jsonb_agg(t - 'enabled' ORDER BY lower(t ->> 'name')), '[]'::jsonb)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_actor() IS NULL AND pg_trigger_depth() = 0 AND coalesce(current_setting('is_superuser', true), 'off') <> 'on' AND public.app_ctx_get('via') IS DISTINCT FROM 'job' THEN
+    RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN (SELECT coalesce(jsonb_agg(t - 'enabled' ORDER BY lower(t ->> 'name')), '[]'::jsonb)
   FROM public.settings s, jsonb_array_elements(coalesce(s.value -> 'templates', '[]'::jsonb)) t
-  WHERE s.key = 'site.templates' AND coalesce((t ->> 'enabled')::boolean, false)
-$$;
+  WHERE s.key = 'site.templates' AND coalesce((t ->> 'enabled')::boolean, false));
+END $$;
 
 CREATE OR REPLACE FUNCTION admin_save_site_templates(p_config jsonb, p_reason text, p_version integer) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
