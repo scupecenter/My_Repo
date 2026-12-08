@@ -103,6 +103,10 @@ describe('inbound integrations (migration 4084)', () => {
     try {
       const call = `SELECT inbound_receive(gen_random_uuid(), 'k', '203.0.113.7', 'nonce-gate-01', 'abc', '{}'::jsonb)`;
       await expect(db.query(call)).rejects.toThrow(/inbound_receive job context/);
+      // the rejection log door carries the same gate
+      await expect(db.query(`SELECT inbound_reject(gen_random_uuid(), 'k', '203.0.113.7', 'bad_signature')`)).rejects.toThrow(/inbound_receive job context/);
+      // the overview reader needs the System Admin right, not just a session
+      await expect(db.query(`SELECT inbound_overview_json()`)).rejects.toThrow(/admin.settings/);
       // a plain setting does not stand in for the signed context
       await db.query(`SELECT set_config('app.job_name', 'inbound_receive', false)`);
       await expect(db.query(call)).rejects.toThrow(/inbound_receive job context/);
