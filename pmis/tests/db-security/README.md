@@ -60,7 +60,7 @@ database, runs the cases and reports.
 | `cases/E7_settings_screens_api.sql` | Settings screens on the real API (migration 0145, contract 0.15.61): the System Admin writing the settings `notifications.policy` and `tasks.idle_alert` directly or renaming the saved policy row away (guarded by `settings_guarded_keys`); Alice inserting a DLP version and the System Admin rewriting the seeded one directly; Alice publishing a DLP version, changing the idle-task alert or importing holidays with a forged all-regions setting; the System Admin publishing a DLP version without a step-up or back-dated with one (`in_the_past`); a delegate without a settings right saving the policy; Alice reading the policy and its catalogue; the policy with an unknown key, the escalation before the reminder, a rate cap change without a step-up and the e-mail of a mandatory security type switched off; the policy switched off without a step-up, or by an all-regions settings delegate (only a System Admin may change the switch, timezone, digest hour or working days); the System Admins column removed; Alice calling the internal helpers (`notif_policy_view`, `notif_catalogue`, `notif_admins_group`, `sla_resolve_start_pre_0145`); a session without a verified context reading the DLP or the idle alert; a holidays file with a bad row. Control: Alice reads the DLP in force and the idle alert; the shape of the eighteen functions (SECURITY DEFINER, search_path ending in pg_temp, owner pmis_definer, PUBLIC revoked), the ten doors of `pmis_app`, and no write right on `dlp_versions`. |
 | `cases/E11_daily_plan.sql` | My Work > Daily Plan (migration 0149, plan W7, contract 0.15.67): Alice inserting a plan, reading the stored rows, and the System Admin unlocking a plan or rewriting a row by a direct write on `daily_plans` / `daily_plan_rows` (no right for `pmis_app`); Alice, with Region A in her scope but no view on Daily Plan or Sites, reading or exporting the Region A plan (gate parity with the menu, security review 2026-11-24), and changing a row, adding a site or locking it through the doors (`action_forbidden`); Alice given Sites view for Region A by a delegation exporting it without the export right, or changing a row without being an L1 holder of the Matrix row `daily_plan`; Alice reopening a day the System Admin locked; the System Admin reopening without a step-up or without a reason; a change of a locked day (`plan_locked`); Alice with a forged all-regions setting on the Region B plan (`not_found`); a stale version under the row lock; the guarded setting `daily_plan.settings` written directly, changed by Alice with a forged all-regions setting, or with an unknown key and an unknown column; Alice calling the internal helpers `dp_freeze` and `dp_holders`; a session without a verified context reading the plans. Controls: Alice with Sites view for Region A reads the Region A plan (version 0, not editable) and the default columns; the System Admin with a step-up locks and reopens a day (one audit row flagged admin override); the shape of the 32 functions (SECURITY DEFINER, search_path ending in pg_temp, owner pmis_definer, PUBLIC revoked), the ten doors of `pmis_app` and no table right. |
 | `cases/E10_settings_data_reset.sql` | The project data reset in Settings (migration 0146, contract 0.15.62): `pmis_app` reading or inserting `data_reset_requests` (a forged approved request), writing the marker `data_reset_marker` that opens the delete guards, deleting `document_files`; calling the core `data_reset_core` or `data_reset_delete_unkept` (owner `pmis_reset_owner`) directly; Alice with a forged all-regions setting and a delegate of the System Admin requesting the reset; the System Admin with a step-up but without a live session of their own; Alice reading the state or approving, starting, running or recording files of a request; `pmis_app` writing a successful backup into the System Log (source `backup` is reserved for the server's scripts); the System Admin widening the backup window or the expiry in `settings` directly; the internal helpers. Controls: outside a running reset `data_reset_deleting` and `data_reset_maintenance` are false; the shape of the functions (owners, SECURITY DEFINER, search_path ending in pg_temp, PUBLIC revoked), the twelve doors of `pmis_app` and no table right on the three tables. |
-| `cases/F4_site_master_column_admin.sql` | Site Master column administration (migration 0133, S2): `pmis_app` writing `master_columns` or `template_task_fields` directly; the shape of the nine doors and twelve helpers (SECURITY DEFINER, owner, fixed search_path, PUBLIC revoked, grantees); a plain user, a Region A-only `fields` delegate, a request with no context and a forged region refused on every door; the System Admin and an all-regions `fields` delegate succeeding; reason required; stale ETag; protected and original columns; a column that held a value never deleted; one audit row per write with before and after. |
+| `cases/F4_site360_column_admin.sql` | Site Master column administration (migration 0133, S2): `pmis_app` writing `master_columns` or `template_task_fields` directly; the shape of the nine doors and twelve helpers (SECURITY DEFINER, owner, fixed search_path, PUBLIC revoked, grantees); a plain user, a Region A-only `fields` delegate, a request with no context and a forged region refused on every door; the System Admin and an all-regions `fields` delegate succeeding; reason required; stale ETag; protected and original columns; a column that held a value never deleted; one audit row per write with before and after. |
 | `cases/E12_library.sql` | The Library menu, Forms and Archive (migration 0151, W5, contract 0.15.70): `pmis_app` reading the file or the data of a generated document, writing a form template, a generated document or the setting `library.archive` directly (also as the System Admin); Alice and a users-and-groups delegate saving or approving a form template (also with a forged all-regions setting); a template with a script, and the deny-list behind the API allow-list against `<svg/onload>`, an encoded `javascript:` scheme, `srcdoc`, `@import`, a `data:text/html` image, `expression`, `link` and `form` (LIB-19); Alice generating for a task she does not hold at L1 and has no "Documents: generate" right for, or for a Region B site with a forged all-regions setting; attaching a file to a document someone else generated, or twice; downloading a Region B document; voiding a document she may not generate; changing the Archive setting; calling the internal helpers; a positive control; the shape of the 18 new functions (SECURITY DEFINER, owner, search_path, PUBLIC revoked, pmis_app on the doors only). |
 | `cases/F5_grants_rls_inventory.sql` | Grants and RLS inventory (security review 2026-11-26, test only, no behaviour change): every public table has RLS or is in an explicit exemption list (and a listed table that gains RLS or is dropped fails, so the list cannot rot); `pmis_app` holds no TRUNCATE, REFERENCES or TRIGGER anywhere; the account tables (`local_credentials`, `user_totp`, `user_recovery_codes`, `auth_pending`, the two change-request tables, `pmis_context_keys`) have no RLS and no grant at all, at table or column level; the tables `pmis_app` may write at table level are an explicit allowlist, every one has RLS (but the two register lock tables), and column-level write grants exist on four reviewed tables only. A new table without RLS, or a new write grant, fails until it is reviewed and listed in the case. |
 
@@ -177,3 +177,39 @@ node tests/db-security/run.mjs
 ```
 
 The job must fail on exit code 1 and on exit code 2. Keep `results/last-run.json` as a build artifact.
+
+## Other cases in `cases/`
+
+Cases present in the folder that the table above does not describe (checked against the folder on 2026-12-04). Each file starts with its own comment header.
+
+- `cases/91_hlc_procurement.sql`
+- `cases/92_gates_scope_match.sql`
+- `cases/94_logs_core.sql`
+- `cases/95_dashboard_owner_answers.sql`
+- `cases/96_documents_registers_snags.sql`
+- `cases/97_storage_protection.sql`
+- `cases/99_levels_permits.sql`
+- `cases/A0_p1.sql`
+- `cases/A1_p9.sql`
+- `cases/A2_p6.sql`
+- `cases/A3_p7.sql`
+- `cases/A4_p10.sql`
+- `cases/A5_p5.sql`
+- `cases/A6_p8.sql`
+- `cases/A8_p4b.sql`
+- `cases/A9_p4a.sql`
+- `cases/B0_p2.sql`
+- `cases/B1_p3.sql`
+- `cases/B2_p4c.sql`
+- `cases/C0_followup_a.sql`
+- `cases/C11_nav_layout.sql`
+- `cases/C12_async_staging.sql`
+- `cases/C15_batch_counts.sql`
+- `cases/D0_f2_ball_in_court.sql`
+- `cases/D11_historical_manual_ms.sql`
+- `cases/D1_f5_kanban.sql`
+- `cases/D2_p0_value_fixes.sql`
+- `cases/D4_master_sources.sql`
+- `cases/D6_historical_register_tasks.sql`
+- `cases/E13_master_create_sites.sql`
+- `cases/F3_view_filters.sql`
