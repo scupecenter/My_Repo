@@ -82,6 +82,7 @@ describe('0.15.825 weekly site status draft', () => {
     expect(b.progress).toEqual({ done_tasks: exp.done, total_tasks: exp.total, progress_pct: exp.total ? Math.round((exp.done * 1000) / exp.total) / 10 : null });
     expect(b.open_issues.map((i: { title: string }) => i.title)).toEqual(['Access blocked']);
     expect(b.open_issues[0]).toMatchObject({ status: 'open', age_days: 5, owner: 'Landlord' });
+    expect(b.open_issues[0]).toHaveProperty('register_entity_id');
     expect(b.stopped_at).toBeNull();
     expect(b.text_en).toContain('DRAFT weekly status - WD-1');
     expect(b.text_en).toContain('Access blocked');
@@ -98,6 +99,7 @@ describe('0.15.825 weekly site status draft', () => {
     const r = await (await reader()).api.call('get', `/sites/${siteId}/weekly-status-draft`);
     expect(r.status).toBe(200);
     expect(r.body.stopped_at).toMatchObject({ task_code: 'A2', why: 'rejected', open_blocking_tasks: 1 });
+    expect(r.body.stopped_at.task_id).toMatch(/^[0-9a-f-]{36}$/);
     expect(r.body.text_en).toContain('Stopped at: A2');
     await db.query(
       `UPDATE task_instances SET state = 'open'::"TaskState" FROM task_definitions td
