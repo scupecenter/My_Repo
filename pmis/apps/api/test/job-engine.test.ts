@@ -1,16 +1,22 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { JobEngineService } from '../src/jobs/job-engine.service';
+import { setContextKey } from '../src/db/session-context';
 
 /** ENG-25: the engine rules without a database (a stub DbService answers the switch, the registry and the lock). */
-type State = { engine: boolean; enabled: boolean; lock: boolean; gateFails?: boolean };
+type State = { engine: boolean; enabled: boolean; lock: boolean; gateFails?: boolean; strict?: boolean };
 
 function make(state: State) {
   const calls: string[] = [];
   const text = (strings: TemplateStringsArray): string => strings.join('?');
-  const q = (strings: TemplateStringsArray): Promise<unknown[]> => {
+  let signedJob: string | null = null;
+  const q = (strings: TemplateStringsArray, ...vals: unknown[]): Promise<unknown[]> => {
     const t = text(strings);
+    if (t.includes('txid_current')) return Promise.resolve([{ txid: '1' }]);
+    if (t.includes('app_begin')) { signedJob = (JSON.parse(String(vals[0])) as { job_name?: string }).job_name ?? null; return Promise.resolve([{ ctx: { user_id: null, admin: false, regions: '' } }]); }
     if (t.includes('job_engine_on()')) {
       calls.push('gate');
+      // door rule: the real function refuses a caller that is neither a signed person nor a signed job
+      if (state.strict && !signedJob) return Promise.reject(new Error('no signed-in actor'));
       if (state.gateFails) return Promise.reject(new Error('no function'));
       return Promise.resolve([{ eng: state.engine, en: state.enabled }]);
     }
@@ -28,7 +34,7 @@ function make(state: State) {
 }
 
 describe('JobEngineService', () => {
-  beforeEach(() => { vi.useFakeTimers(); });
+  beforeEach(() => { vi.useFakeTimers(); setContextKey(Buffer.alloc(32, 7)); });
   afterEach(() => { vi.useRealTimers(); });
 
   it('OFF: runs the handler as before, with no lock and no run row', async () => {
@@ -37,6 +43,14 @@ describe('JobEngineService', () => {
     expect(await engine.dispatch('mail_queue', fn)).toBe(3);
     expect(fn).toHaveBeenCalledTimes(1);
     expect(calls).toEqual(['gate']);
+  });
+
+  it('the switch is read inside a signed job context, so the legacy fallback is not hit (door rule)', async () => {
+    const { engine, calls } = make({ engine: true, enabled: true, lock: true, strict: true });
+    const fn = vi.fn(async () => 1);
+    await engine.dispatch('mail_queue', fn);
+    expect(fn).toHaveBeenCalledTimes(1);
+    expect(calls).toEqual(['gate', 'lock', 'run_start', 'run_finish']);
   });
 
   it('an unreadable switch counts as OFF', async () => {

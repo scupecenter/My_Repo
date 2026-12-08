@@ -2,6 +2,7 @@ import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { hostname } from 'node:os';
 import { DbService } from '../db/db.service';
+import { applyContext, jobContext } from '../logs/context';
 
 /**
  * ENG-25: the one shared job engine. Every timer of the API registers here (code, cadence, handler) instead of owning a `setInterval` or a `setTimeout`.
@@ -103,7 +104,11 @@ export class JobEngineService implements OnModuleDestroy {
   /** 'legacy' = engine OFF (or unreadable): run as before; 'off' = the registry switched this code off; 'run' = go through the engine. */
   private async gate(code: string): Promise<'legacy' | 'off' | 'run'> {
     try {
-      const r = await this.db.client.$queryRaw<{ eng: boolean; en: boolean }[]>`SELECT job_engine_on() AS eng, job_enabled(${code}::text) AS en`;
+      // door rule: job_engine_on() is a signed-context reader, so the switch is read inside a signed job context (boot_config), never on the bare client
+      const r = await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext('boot_config'));
+        return tx.$queryRaw<{ eng: boolean; en: boolean }[]>`SELECT job_engine_on() AS eng, job_enabled(${code}::text) AS en`;
+      });
       if (!r[0]?.eng) return 'legacy';
       return r[0].en ? 'run' : 'off';
     } catch (e) {

@@ -52,9 +52,11 @@ CREATE TRIGGER b_settings_jobs_engine_delete BEFORE DELETE ON settings FOR EACH 
   WHEN (OLD.key = 'jobs.engine') EXECUTE FUNCTION settings_guarded_keys();
 
 CREATE OR REPLACE FUNCTION job_engine_on() RETURNS boolean
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT coalesce((SELECT (s.value ->> 'enabled')::boolean FROM public.settings s WHERE s.key = 'jobs.engine'), false)
-$$;
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: a signed-in person or a signed job
+  RETURN (SELECT coalesce((SELECT (s.value ->> 'enabled')::boolean FROM public.settings s WHERE s.key = 'jobs.engine'), false));
+END $$;
 
 CREATE OR REPLACE FUNCTION job_registry_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
