@@ -153,6 +153,8 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
       {children}
       <div className="card overflow-x-auto" role="table" aria-label={testid} {...displayAttrs(tbl.display)}>
         <HeaderRow api={tbl} label={label} select={sel ? { checked: allOn, indeterminate: picked.size > 0 && !allOn, onChange: () => setPicked(allOn ? new Set() : new Set(idsShown)), label: t('tstd.select_all'), testid: `${testid}-select-all` } : undefined} testid={`${testid}-head`} colTestId={headTestId} />
+      <div className="card overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" role="table" tabIndex={0} aria-label={testid} {...displayAttrs(tbl.display)}>
+        <HeaderRow api={tbl} label={label} testid={`${testid}-head`} colTestId={headTestId} />
         <div role="rowgroup" data-testid={`${testid}-body`}>
           {view.map((r, ix) => {
             const id = rowId(r), on = id === activeId, rr = liveRules?.length ? rowRule(liveRules, (col) => valueOf(r, col), fmtNow) : undefined;
