@@ -16,19 +16,24 @@ INSERT INTO settings (key, value, description, updated_at) VALUES
 ON CONFLICT (key) DO NOTHING;
 
 CREATE OR REPLACE FUNCTION hlc_order_cfg() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT '{"enabled": false, "chains": [], "version": 0}'::jsonb || coalesce(public.calc_setting('hlc.order_warnings', '{}'::jsonb), '{}'::jsonb)
-$$;
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN '{"enabled": false, "chains": [], "version": 0}'::jsonb || coalesce(public.calc_setting('hlc.order_warnings', '{}'::jsonb), '{}'::jsonb);
+END $$;
 
 CREATE OR REPLACE FUNCTION hlc_field_label(p_code text) RETURNS text
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT coalesce((SELECT f.label_en FROM public.register_fields f WHERE f.register_key = 'hlc' AND f.code = p_code), p_code)
-$$;
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN coalesce((SELECT f.label_en FROM public.register_fields f WHERE f.register_key = 'hlc' AND f.code = p_code), p_code);
+END $$;
 
 CREATE OR REPLACE FUNCTION hlc_order_warnings(p_data jsonb) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE cfg jsonb := public.hlc_order_cfg(); w jsonb := '[]'::jsonb; chain jsonb; code text; d date; prev date; prev_code text;
 BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF NOT coalesce((cfg ->> 'enabled')::boolean, false) THEN RETURN w; END IF;
   FOR chain IN SELECT * FROM jsonb_array_elements(CASE WHEN jsonb_typeof(cfg -> 'chains') = 'array' THEN cfg -> 'chains' ELSE '[]'::jsonb END) LOOP
     prev := NULL; prev_code := NULL;
@@ -53,23 +58,27 @@ BEGIN
   IF to_regprocedure('public.reg_warnings_pre_4206(uuid)') IS NULL THEN
     ALTER FUNCTION reg_warnings(uuid) RENAME TO reg_warnings_pre_4206;
     CREATE FUNCTION reg_warnings(p_record uuid) RETURNS jsonb
-    LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $f$
-      SELECT public.reg_warnings_pre_4206(p_record)
+    LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $f$
+    BEGIN
+      IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+      RETURN public.reg_warnings_pre_4206(p_record)
              || coalesce((SELECT public.hlc_order_warnings(r.data) FROM public.register_records r
-                           WHERE r.id = p_record AND r.register_key = 'hlc' AND public.app_region_read(r.is_global, r.region_id)), '[]'::jsonb)
-    $f$;
+                           WHERE r.id = p_record AND r.register_key = 'hlc' AND public.app_region_read(r.is_global, r.region_id)), '[]'::jsonb);
+    END $f$;
   END IF;
 END $$;
 
 CREATE OR REPLACE FUNCTION hlc_order_warnings_json() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT jsonb_build_object('enabled', coalesce((c ->> 'enabled')::boolean, false), 'chains', coalesce(c -> 'chains', '[]'::jsonb),
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN (SELECT jsonb_build_object('enabled', coalesce((c ->> 'enabled')::boolean, false), 'chains', coalesce(c -> 'chains', '[]'::jsonb),
     'version', coalesce((c ->> 'version')::int, 0), 'updated_at', (SELECT s.updated_at FROM public.settings s WHERE s.key = 'hlc.order_warnings'),
     'updated_by', (SELECT s.updated_by FROM public.settings s WHERE s.key = 'hlc.order_warnings'),
     'fields', (SELECT coalesce(jsonb_agg(jsonb_build_object('code', f.code, 'label_en', f.label_en, 'label_ar', f.label_ar) ORDER BY f.sort_order), '[]'::jsonb)
                FROM public.register_fields f WHERE f.register_key = 'hlc' AND f.field_type = 'date' AND f.is_active))
-  FROM (SELECT public.hlc_order_cfg() AS c) x
-$$;
+  FROM (SELECT public.hlc_order_cfg() AS c) x);
+END $$;
 
 CREATE OR REPLACE FUNCTION admin_save_hlc_order_warnings(p_config jsonb, p_reason text, p_version integer) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$

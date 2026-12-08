@@ -53,4 +53,15 @@ describe('HLC order warnings (G-C6)', () => {
       await admin.api.call('put', '/settings/hlc-order-warnings', { reason: 'test reset to the default', enabled: false, chains: cur.body.chains }, { 'If-Match': now.headers.etag as string });
     }
   });
+
+  it('the order-warning readers refuse a session with no signed-in actor', async () => {
+    const bare = await superDb();
+    try {
+      for (const call of ['hlc_order_cfg()', "hlc_field_label('x')", 'hlc_order_warnings_json()', "hlc_order_warnings('{}'::jsonb)", 'reg_warnings(gen_random_uuid())']) {
+        await expect(bare.query(`SELECT ${call}`), call).rejects.toThrow(/no signed-in actor/);
+      }
+    } finally {
+      await bare.end();
+    }
+  });
 });

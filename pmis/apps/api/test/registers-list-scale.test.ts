@@ -81,6 +81,7 @@ describe('registers list at scale', () => {
   });
 
   it('logs the EXPLAIN ANALYZE times: functions per row before the limit (old shape) against the page first (new shape)', async () => {
+    await db.query(`SELECT set_config('app.user_id', $1, false)`, [admin.user.id]); // reg_warnings is a signed-in door
     const fns = `reg_levels(r.id) AS n_levels, reg_warnings(r.id) AS warnings, reg_data_for(r.id, r.register_key, r.record_type, r.entity_id, r.data) AS data`;
     const oldMs = await explainMs(`SELECT r.id, ${fns} FROM register_records r LEFT JOIN LATERAL (SELECT 1) k ON true WHERE r.register_key = '${KEY}' ORDER BY r.created_at DESC, r.id DESC LIMIT 51`);
     const newMs = await explainMs(`SELECT r.id, ${fns} FROM register_records r WHERE r.id = ANY (ARRAY(SELECT x.id FROM register_records x WHERE x.register_key = '${KEY}' ORDER BY x.created_at DESC, x.id DESC LIMIT 51))`);
