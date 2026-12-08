@@ -38,7 +38,7 @@ function nextDay(iso: string): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** Legacy UID suffixes, frozen on purpose. A subscribed calendar matches events by UID, so a renamed suffix shows every event twice. Emitting both spellings would also duplicate them, so there is one spelling and it does not change. The product name in PRODID and X-WR-CALNAME is the only part that was renamed. */
+/** UID suffixes, fixed on purpose. A subscribed calendar matches events by UID, so changing a suffix shows every event twice. Emitting two spellings would also duplicate them, so there is one spelling and it does not change. */
 export const TASK_UID_SUFFIX = '@gsdn-workspace';
 export const FEED_UID_SUFFIX = '@gsdn-feed';
 
@@ -49,7 +49,7 @@ export function buildIcs(tasks: IcsTask[], stamp: Date): string {
     if (!t.due || !/^\d{4}-\d{2}-\d{2}$/.test(t.due)) continue;
     lines.push(
       'BEGIN:VEVENT',
-      // The UID suffixes keep their old spelling on purpose: a changed UID shows up as a duplicate event in calendar clients that already subscribed.
+      // The UID suffixes stay as they are on purpose: a changed UID shows up as a duplicate event in calendar clients that already subscribed.
       `UID:${t.id}${TASK_UID_SUFFIX}`,
       `DTSTAMP:${dtstamp}`,
       `DTSTART;VALUE=DATE:${compact(t.due)}`,
