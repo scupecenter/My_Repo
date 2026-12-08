@@ -1,5 +1,5 @@
 -- Site identity changes (migration 0071, technical decision Q473; contract 0.14.1). The identity of a site (Site ID, English and Arabic name, coordinates, region,
--- cluster) changes only through an approved Change Control proposal (p4a_apply_site_change, owner pmis_definer) and is set at creation by site_create_apply. The
+-- cluster) changes only through an approved Change Control proposal (p4a_apply_site_change, owner sham_definer) and is set at creation by site_create_apply. The
 -- application role cannot update those columns, not even a System Admin through it, cannot call the old region-transfer function (dropped) or the internal
 -- writers, and the proposal function refuses the Site ID, and a region or a cluster for anybody who is not a System Admin.
 -- Alice: CW Team Lead in Tripoli (sites view and edit there), not a System Admin. SITE_TRI (Tripoli) and SITE_BEN (Benghazi) come from the fixtures.
@@ -257,8 +257,8 @@ SELECT site_propose_identity('{{SITE_TRI}}', '{"name": "No reason"}'::jsonb, '  
 -- @actor ALICE
 -- @region 1
 -- @expect output true|false|false|false
-SELECT has_column_privilege('pmis_app', 'sites', 'custom', 'UPDATE') || '|' || has_table_privilege('pmis_app', 'sites', 'UPDATE')
-  || '|' || has_column_privilege('pmis_app', 'sites', 'name', 'UPDATE') || '|' || has_column_privilege('pmis_app', 'sites', 'region_id', 'UPDATE');
+SELECT has_column_privilege('sham_app', 'sites', 'custom', 'UPDATE') || '|' || has_table_privilege('sham_app', 'sites', 'UPDATE')
+  || '|' || has_column_privilege('sham_app', 'sites', 'name', 'UPDATE') || '|' || has_column_privilege('sham_app', 'sites', 'region_id', 'UPDATE');
 -- @end
 
 -- @case SI-91
@@ -267,11 +267,11 @@ SELECT has_column_privilege('pmis_app', 'sites', 'custom', 'UPDATE') || '|' || h
 -- @actor ALICE
 -- @region 1
 -- @expect output 1|true
-SELECT (SELECT count(*) FROM sites WHERE id = '{{SITE_TRI}}') || '|' || has_function_privilege('pmis_app', 'site_propose_identity(uuid,jsonb,text)', 'EXECUTE');
+SELECT (SELECT count(*) FROM sites WHERE id = '{{SITE_TRI}}') || '|' || has_function_privilege('sham_app', 'site_propose_identity(uuid,jsonb,text)', 'EXECUTE');
 -- @end
 
 -- @case SI-92
--- @title Every function of migration 0071 is SECURITY DEFINER with a fixed search path, owned by pmis_definer, closed to PUBLIC (the guard trigger runs as the caller by design)
+-- @title Every function of migration 0071 is SECURITY DEFINER with a fixed search path, owned by sham_definer, closed to PUBLIC (the guard trigger runs as the caller by design)
 -- @category site-identity
 -- @actor ALICE
 -- @region 1
@@ -279,9 +279,9 @@ SELECT (SELECT count(*) FROM sites WHERE id = '{{SITE_TRI}}') || '|' || has_func
 SELECT count(*) FROM pg_proc p
 WHERE p.pronamespace = 'public'::regnamespace
   AND (p.proname LIKE 'si\_%' OR p.proname IN ('site_propose_identity', 'p4a_site_current', 'p4a_site_change_errors', 'p4a_apply_site_change') OR (p.proname = 'p4a_site_parse' AND p.pronargs = 3))
-  AND NOT (p.prosecdef AND pg_get_userbyid(p.proowner) = 'pmis_definer' AND p.proconfig @> ARRAY['search_path=pg_catalog, public, pg_temp']
+  AND NOT (p.prosecdef AND pg_get_userbyid(p.proowner) = 'sham_definer' AND p.proconfig @> ARRAY['search_path=pg_catalog, public, pg_temp']
            AND NOT has_function_privilege('public', p.oid, 'EXECUTE')
-           AND (has_function_privilege('pmis_app', p.oid, 'EXECUTE') = (p.proname = 'site_propose_identity')));
+           AND (has_function_privilege('sham_app', p.oid, 'EXECUTE') = (p.proname = 'site_propose_identity')));
 -- @end
 
 -- @case SI-93
