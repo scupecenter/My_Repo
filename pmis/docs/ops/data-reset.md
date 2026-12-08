@@ -435,6 +435,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | doc_sequence_counters | KEEP | Counters: kept so a number is never issued twice ("Numbers are never reused"). |
 | doc_number_issues | KEEP | Every number issued, also of deleted forms: kept so a number is never reused. |
 | warehouse_items | KEEP | Warehouse item master. |
+| warehouse_item_bins | KEEP | Bin or shelf text per item per store (1491; like entity_locks). |
 | warehouse_item_need_rules | KEEP | Design-based need rules. |
 | warehouse_region_vendors | KEEP | Setting tblRegionVendor. |
 | as_built_items | KEEP | As-Built item list. |
