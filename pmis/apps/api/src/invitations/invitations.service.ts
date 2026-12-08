@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../generated/prisma/client";
 import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
 import { AccessService } from "../access/access.service";
@@ -164,12 +164,12 @@ const toDto = (r: Row): InvitationDto => ({
 export const INVITE_MAIL = {
   invite: (name: string, token: string, until: Date) => ({
     kind: "identity.user_invitation",
-    subject: "GSDN Workspace: you are invited to join",
+    subject: "Sham PMIS: you are invited to join",
     sensitive: true,
     text:
-      `Hello ${name},\n\nYou are invited to GSDN Workspace. Open this link once and choose your password; your account is created with the access an administrator prepared for you:\n` +
+      `Hello ${name},\n\nYou are invited to Sham PMIS. Open this link once and choose your password; your account is created with the access an administrator prepared for you:\n` +
       `{{app_url}}/invite/${token}\n\nThe link works once and expires at ${until.toISOString()}. If you did not expect this invitation, ignore this message.\n\n` +
-      `تمت دعوتك للانضمام إلى نظام GSDN Workspace. افتح الرابط أعلاه مرة واحدة واختر كلمة المرور، وسيُنشأ حسابك بالصلاحيات التي جهّزها لك المسؤول. ` +
+      `تمت دعوتك للانضمام إلى نظام Sham PMIS. افتح الرابط أعلاه مرة واحدة واختر كلمة المرور، وسيُنشأ حسابك بالصلاحيات التي جهّزها لك المسؤول. ` +
       "الرابط يعمل مرة واحدة وينتهي في الموعد المذكور أعلاه. إن لم تتوقع هذه الدعوة فتجاهل الرسالة.\n",
   }),
 };
@@ -390,19 +390,30 @@ export class InvitationsService {
     fn: () => Promise<T | null>,
   ): Promise<T> {
     const key = `invite:ip:${ip ?? "unknown"}`;
-    const wait = this.limiter.progressiveWait(
-      key,
-      loginLimits().perIp,
-      loginLimits().windowMs,
-      loginLimits().baseSeconds,
-      loginLimits().maxSeconds,
-    );
-    if (wait) throw problems.rateLimited(wait);
+    // Reserved before the first await, so parallel attempts from one address count as failures until they end.
     const release = this.limiter.progressiveBegin(key);
+    let wait = 0;
+    try {
+      wait = await this.limiter.progressiveWait(
+        key,
+        loginLimits().perIp,
+        loginLimits().windowMs,
+        loginLimits().baseSeconds,
+        loginLimits().maxSeconds,
+        1,
+      );
+    } catch (e) {
+      release();
+      throw e;
+    }
+    if (wait) {
+      release();
+      throw problems.rateLimited(wait);
+    }
     try {
       const r = await fn();
       if (r === null) {
-        this.limiter.progressiveFail(key, loginLimits().windowMs);
+        await this.limiter.progressiveFail(key, loginLimits().windowMs);
         throw InvitationsService.invalid();
       }
       return r;
