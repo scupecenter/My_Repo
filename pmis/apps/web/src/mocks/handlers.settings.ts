@@ -1458,10 +1458,6 @@ export const settingsHandlers = [
     const g = needAdmin(); if (g) return g;
     return HttpResponse.json({ items: [{ duplicate_id: '00000000-0000-4000-8000-0000000000c3', duplicate_name: 'Acme Telecom Ltd', keep_id: '00000000-0000-4000-8000-0000000000c1', keep_name: 'Acme Telecom', merged_at: '2026-11-20T10:00:00Z', merged_by: 'Admin' }] });
   }),
-  http.get(`${B}/settings/site-merge/log`, () => {
-    const g = needAdmin(); if (g) return g;
-    return HttpResponse.json({ items: [{ duplicate_id: '00000000-0000-4000-8000-0000000000a1', duplicate_code: 'TRP-001-DUP', duplicate_name: 'Tripoli Central', keep_id: '00000000-0000-4000-8000-000000000001', keep_code: 'TRP-001', keep_name: 'Tripoli Central', merged_at: '2026-11-20T09:00:00Z', merged_by: 'Project Manager' }] });
-  }),
   http.post(`${B}/settings/imports/match/test`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const b = await body<{ kind?: string; values?: string[] }>(request);

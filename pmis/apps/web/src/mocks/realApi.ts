@@ -795,7 +795,6 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/search/site-ids'],
   ['get', '/settings/site-merge/preview'],
   ['post', '/settings/site-merge'],
-  ['get', '/settings/site-merge/log'],
   ['get', '/settings/contractor-merge/preview'],
   ['post', '/settings/contractor-merge'],
   ['get', '/settings/contractor-merge/log'],
