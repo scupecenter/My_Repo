@@ -32,6 +32,7 @@ DECLARE v jsonb;
   d CONSTANT jsonb := '{"enabled": false, "max_members": 50, "member_add": "creator_admin", "allow_rename": true, "allow_archive": true}'::jsonb;
   k text; out jsonb := d;
 BEGIN
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: a signed-in person or a signed job
   SELECT value INTO v FROM public.settings WHERE key = 'channels.features';
   IF v IS NULL OR jsonb_typeof(v) <> 'object' THEN RETURN d; END IF;
   FOREACH k IN ARRAY ARRAY['enabled','allow_rename','allow_archive'] LOOP
@@ -44,9 +45,11 @@ BEGIN
 END $$;
 
 CREATE OR REPLACE FUNCTION public.channels_open() RETURNS boolean
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT (public.channels_features() ->> 'enabled')::boolean
-$$;
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: a signed-in person or a signed job
+  RETURN (SELECT (public.channels_features() ->> 'enabled')::boolean);
+END $$;
 
 CREATE OR REPLACE FUNCTION public.channels_features_state() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -315,12 +318,13 @@ GRANT EXECUTE ON FUNCTION public.msg_reply(uuid, text, uuid[], jsonb) TO pmis_ap
 
 -- Data reset coverage: KEEP (per-user mute choices of message threads, with the messages), next to rate_limit_events. data_reset_plan() is patched in place, once (a no-op when a base already added it), and raises when the anchor is gone.
 DO $$
-DECLARE def text;
+DECLARE def text; anchor CONSTANT text := '''rate_limit_events'','; hits integer;
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
   IF position('''message_thread_prefs''' IN def) = 0 THEN
-    IF position('''rate_limit_events'',' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the anchor rate_limit_events was not found'; END IF;
-    EXECUTE replace(def, '''rate_limit_events'',', '''rate_limit_events'', ''message_thread_prefs'',');
+    hits := (length(def) - length(replace(def, anchor, ''))) / length(anchor);
+    IF hits <> 1 THEN RAISE EXCEPTION 'data_reset_plan: expected one rate_limit_events row to patch, found %', hits; END IF;
+    EXECUTE replace(def, anchor, anchor || ' ''message_thread_prefs'',');
   END IF;
 END $$;
 GRANT SELECT, UPDATE ON public.message_thread_prefs TO pmis_reset_owner;
