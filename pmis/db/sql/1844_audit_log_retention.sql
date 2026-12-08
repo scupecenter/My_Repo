@@ -192,9 +192,11 @@ BEGIN
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
-  -- the purge runs as pmis_definer: it deletes the live prefix, reads the chain, writes the archive
+  -- the archive's doors run as pmis_definer: the definer owns the table (RLS stays on for everyone else; no FORCE), the purge
+  -- deletes the live prefix of audit_log (its table keeps the migration role's ownership)
+  ALTER TABLE public.audit_log_archive OWNER TO pmis_definer;
   GRANT DELETE ON public.audit_log TO pmis_definer;
-  GRANT INSERT ON public.audit_log_archive TO pmis_definer;
+  GRANT SELECT, INSERT ON public.audit_log_archive TO pmis_definer;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION log_retention_json(), log_set_retention(integer,integer,integer,text,integer),
       log_purge_audit_log(), audit_archive_read(jsonb,integer) TO pmis_app;
