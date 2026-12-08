@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS inbound_reject_overflow (
   PRIMARY KEY (source_id, day)
 );
 REVOKE ALL ON inbound_reject_overflow FROM PUBLIC;
+GRANT SELECT, INSERT, UPDATE ON public.inbound_reject_overflow TO pmis_definer;
 
 -- Logs a rejection of a known source (no nonce, no payload). A flood guard: at most 2000 rejected rows per source and day;
 -- past the cap the rejection is not written but counted (L-8).
