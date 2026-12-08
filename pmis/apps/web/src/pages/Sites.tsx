@@ -4,7 +4,8 @@ import { SiteMasterGrid, type SiteMasterGridRow } from '@/components/SiteMasterG
 import { SiteMasterSourcePanel } from '@/components/SiteMasterSource';
 import { useRefreshSiteMasterRows, useSaveSiteMasterCell, useSiteMasterRowsPaged, useSiteMasterSections } from '@/api/siteMaster';
 import { SitesBulkEdit } from '@/components/SitesBulkEdit';
-import { CalendarDays, CalendarRange, Columns3, Grid3x3, FileDown, FilePlus2, FileUp, Map as MapIcon, Pencil, RotateCcw, Table2, TableProperties } from 'lucide-react';
+import { FileDown, FilePlus2, FileUp, Pencil, RotateCcw } from 'lucide-react';
+import { menuLayoutParam, menuLayoutSaved, viewOptions as kindOptions } from '@/components/viewKinds';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
@@ -153,15 +154,15 @@ export function Sites() {
   const setParams = (kv: Record<string, string>) => setSp((p) => { const n = new URLSearchParams(p); for (const [k, v] of Object.entries(kv)) { if (v) n.set(k, v); else n.delete(k); } return n; }, { replace: true });
   const set = (k: keyof typeof f) => (v: string) => setParams({ [k]: v, sel: '' });
   // One View menu replaces the row of layout buttons (list, wide table, grid, board, map); the choice is kept per user on the server.
-  const viewOptions: ViewOption[] = [
-    { id: 'list', label: t('view.list'), hint: t('view.list_hint'), icon: <Table2 size={14} />, testid: 'sites-layout-list' },
-    { id: 'wide', label: t('sites.wide'), hint: t('view.wide_hint'), icon: <TableProperties size={14} />, testid: 'sites-layout-wide' },
-    { id: 'grid', label: t('view.grid'), hint: t('view.grid_hint'), icon: <Grid3x3 size={14} />, testid: 'sites-layout-grid' },
-    { id: 'board', label: t('board.board'), hint: t('view.board_hint'), icon: <Columns3 size={14} />, testid: 'sites-layout-board' },
-    { id: 'timeline', label: t('timeline.title'), hint: t('timeline.view_hint'), icon: <CalendarRange size={14} />, testid: 'sites-layout-timeline' },
-    { id: 'calendar', label: t('calview.title'), hint: t('view.calendar_hint'), icon: <CalendarDays size={14} />, testid: 'sites-layout-calendar' },
-    { id: 'map', label: t('sites.map'), hint: t('view.map_hint'), icon: <MapIcon size={14} />, testid: 'sites-layout' },
-  ];
+  const viewOptions: ViewOption[] = kindOptions(t, [
+    { kind: 'list', testid: 'sites-layout-list' },
+    { kind: 'wide', testid: 'sites-layout-wide' },
+    { kind: 'grid', testid: 'sites-layout-grid' },
+    { kind: 'board', testid: 'sites-layout-board' },
+    { kind: 'timeline', testid: 'sites-layout-timeline', hint: 'timeline.view_hint' },
+    { kind: 'calendar', testid: 'sites-layout-calendar' },
+    { kind: 'map', testid: 'sites-layout' },
+  ]);
   const applyView = (id: string) => setParams({ layout: id === 'list' ? '' : id, sel: '' });
   const remember = useRememberedView('sites', sp.has('layout') || !!section, (l) => viewOptions.some((o) => o.id === l), applyView);
   const pickView = (id: string) => { applyView(id); remember(id); };
@@ -348,14 +349,14 @@ export function Sites() {
         views={/* a menu keeps its own saved views (contract 0.15.49): the tree, the quick filters, the layout and the column order of the list */
         <SavedViews screen={savedScreen} sharedScreen={savedScreen.startsWith('site360-')}
           value={siteMenu
-            ? { q: f.q, region_id: f.region_id, scenario: f.scenario, overall_status: f.overall_status, site_codes: siteCodes || sp.get('site_code') || '', layout: asWide ? 'wide' : 'list', ...(advTree ? { advanced: advTree } : {}) }
+            ? { q: f.q, region_id: f.region_id, scenario: f.scenario, overall_status: f.overall_status, site_codes: siteCodes || sp.get('site_code') || '', layout: menuLayoutSaved(asWide), ...(advTree ? { advanced: advTree } : {}) }
             : { ...f, bucket, ...(advTree ? { advanced: advTree } : {}) }}
           empty={siteMenu ? MENU_VIEW_EMPTY : VIEW_EMPTY} table={siteMenu && layout === 'grid' ? undefined : tbl}
           onApply={(v) => {
             const r = v as Record<string, unknown>;
             const pick = (keys: string[]) => Object.fromEntries(keys.map((k) => [k, String(r[k] ?? '')]));
             setParams(siteMenu
-              ? { ...pick(['q', 'region_id', 'scenario', 'overall_status', 'site_codes']), site_code: '', layout: r.layout === 'wide' ? 'wide' : '', adv: encodeFilter(r.advanced as FilterTree | undefined), sel: '' }
+              ? { ...pick(['q', 'region_id', 'scenario', 'overall_status', 'site_codes']), site_code: '', layout: menuLayoutParam(r.layout), adv: encodeFilter(r.advanced as FilterTree | undefined), sel: '' }
               : { ...pick(Object.keys(VIEW_EMPTY)), adv: encodeFilter(r.advanced as FilterTree | undefined), sel: '' });
           }} />}
         search={<SearchBox testid="sites-search" value={f.q} onChange={set('q')} />}
