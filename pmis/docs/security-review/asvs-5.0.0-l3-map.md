@@ -369,7 +369,7 @@ Scope: the whole application at Level 3 (all 345 requirements; L3 includes every
 ### V6.4 Authentication Factor Lifecycle and Recovery
 
 - Applies: Yes. Password reset and recovery-code flows exist.
-- Where: apps/api/src/auth/password-reset; two-factor recovery codes
+- Where: apps/api/src/auth/password-reset.service.ts; two-factor recovery codes
 
 | Requirement | Description | Level | Evidence |
 |---|---|---|---|
@@ -411,7 +411,7 @@ Scope: the whole application at Level 3 (all 345 requirements; L3 includes every
 ### V6.7 Cryptographic authentication mechanism
 
 - Applies: Yes. Passkeys/WebAuthn supported.
-- Where: apps/api/src/security/passkeys (webauthn)
+- Where: apps/api/src/security/passkeys.service.ts and webauthn.ts
 
 | Requirement | Description | Level | Evidence |
 |---|---|---|---|
@@ -458,7 +458,7 @@ Scope: the whole application at Level 3 (all 345 requirements; L3 includes every
 ### V7.3 Session Timeout
 
 - Applies: Yes. Idle 8 h / absolute 12 h timeouts in ops limits.
-- Where: apps/api ops-limits.ts (session.idle_hours 8, session.absolute_hours 12)
+- Where: apps/api/src/ops/ops-limits.ts (session.idle_hours 8, session.absolute_hours 12)
 
 | Requirement | Description | Level | Evidence |
 |---|---|---|---|
@@ -732,7 +732,7 @@ Not applicable today. If the M365 sign-in is registered, this chapter needs a ne
 ### V11.6 Public Key Cryptography
 
 - Applies: Conditional. Public-key crypto only via WebAuthn passkeys.
-- Where: apps/api/src/security/passkeys
+- Where: apps/api/src/security/passkeys.service.ts and webauthn.ts
 
 | Requirement | Description | Level | Evidence |
 |---|---|---|---|
@@ -857,7 +857,7 @@ Not applicable today. If the M365 sign-in is registered, this chapter needs a ne
 ### V14.2 General Data Protection
 
 - Applies: Yes. Masked fields mechanism, DLP alerts, retention sweeps, backups.
-- Where: apps/api/src/common (masked-fields); infra/backup (db, files); infra/RUNBOOK.md
+- Where: apps/api/src/common/redact.ts (masked-fields); infra/backup (db, files); infra/RUNBOOK.md
 
 | Requirement | Description | Level | Evidence |
 |---|---|---|---|
