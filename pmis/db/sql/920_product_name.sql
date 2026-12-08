@@ -1,6 +1,6 @@
 -- 0920: the product name in the identity (Settings > Identity), used by the browser tab title and the app manifest (contract 0.15.920).
 --
--- WHY. The browser tab said "GSDN Workspace" on every page and the installed-app manifest carried its own copy of the name. The name is now one
+-- WHY. The browser tab said "Sham PMIS" on every page and the installed-app manifest carried its own copy of the name. The name is now one
 -- organization setting that a System Admin (or an all-regions delegate of `settings` edit) edits in Settings > Identity; the tab shows
 -- "<page> | <product name>" and the manifest name and short_name come from the same setting. Default: Telecom Site Delivery Workspace.
 --
