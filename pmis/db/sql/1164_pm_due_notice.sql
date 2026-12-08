@@ -42,6 +42,8 @@ CREATE OR REPLACE FUNCTION pm_due_notice_run(p_day date DEFAULT NULL) RETURNS in
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE d date := coalesce(p_day, public.cal_today()); cur jsonb; s jsonb; n integer := 0; k integer; m text; ttl text;
 BEGIN
+  -- grant-gate: signed job context. The daily job is the only caller: app_ctx() (signed, set by app_begin) must name job_name pm_due_notice.
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'pm_due_notice' THEN RAISE EXCEPTION 'pm_due_notice_run: runs only as the pm_due_notice background job' USING ERRCODE = 'insufficient_privilege'; END IF;
   cur := public.pm_schedules_json();
   IF NOT (cur ->> 'notify_due')::boolean THEN RETURN 0; END IF;
   FOR s IN SELECT e FROM jsonb_array_elements(cur -> 'schedules') e
