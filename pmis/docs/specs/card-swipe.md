@@ -1,5 +1,7 @@
 # Swipe on cards
 
+Status (checked against main 2026-12-04): built, code found: `apps/web/src/components/CardSwipe.tsx`.
+
 On a touch screen, a finger swipe on a board card:
 - toward the end of the line (right in English, left in Arabic) runs the card's own main control (task board: open the task; site board: the card's action), only if that control is enabled;
 - toward the start opens the standard context menu of the card.
