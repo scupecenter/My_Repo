@@ -131,7 +131,7 @@ export class ProjectStatusService {
       ...(group === 'phase'
         ? { rows: phaseRows }
         : group !== 'none'
-          ? { rows: ((ps.rows ?? []) as Json[]).map((x) => ({ key: x.key, label: x.label, progress_pct: x.progress_pct, planned_pct: x.planned_pct ?? null, forecast_date: x.forecast_date ?? null, activities: x.activities ?? {} })) }
+          ? { rows: ((ps.rows ?? []) as Json[]).map((x) => ({ key: x.key, label: x.label, progress_pct: x.progress_pct, planned_pct: x.planned_pct ?? null, forecast_date: x.forecast_date ?? null, late_tasks: x.late_tasks ?? 0, blocked_tasks: x.blocked_tasks ?? 0, activities: x.activities ?? {} })) }
           : {}),
     };
   }

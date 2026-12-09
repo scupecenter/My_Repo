@@ -4624,7 +4624,14 @@
       "central_hint": "They count in the project-wide figure only.",
       "by_phase": "By phase",
       "by_phase_hint": "The same Project Status computed once per project phase.",
-      "phase_planned": "plan {{n}}%"
+      "phase_planned": "plan {{n}}%",
+      "by_region": "By region",
+      "by_region_hint": "A row per region: progress, plan, late and blocked tasks.",
+      "col_region": "Region",
+      "col_progress": "Progress",
+      "col_planned": "Plan",
+      "col_late": "Late",
+      "col_blocked": "Blocked"
     },
     "streams": {
       "title": "Streams",

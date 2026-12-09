@@ -102,6 +102,18 @@ export const useProjectStatusByPhase = (q: DashboardQuery, enabled = true) => {
   });
 };
 
+// 9543 (B11): the same Project Status once per region, with the late and blocked counts of each region
+export const useProjectStatusByRegion = (q: DashboardQuery, enabled = true) => {
+  const query = clean({ group_by: 'region', region_id: q.region_id, project_phase: q.project_phase, filter: q.filter } as Record<string, string>);
+  return useQuery({
+    queryKey: ['project-status-by-region', query],
+    staleTime: 30_000,
+    enabled,
+    placeholderData: keepPreviousData,
+    queryFn: () => api.get<ProjectStatus>('/project-status', { query }),
+  });
+};
+
 // ---------------------------------------------------------------- 0.14.5: the site map (OV-12, SC-10)
 export type SiteMap = S['SiteMap'];
 export type SiteMapItem = S['SiteMapItem'];
