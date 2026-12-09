@@ -3609,4 +3609,4 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | s13p | Done | #792 merged |
 | fr5-1 | In review | #3722 open (migration 9528: typed dependency links FS/SS/FF/SF, working-day lag, planning mode; features-review batch 5 PR 1/7) |
 | fr5-2 | In review | #3731 open (migration 9531: publish quality checks - orphan/lag warnings, milestone-order and grandfathered milestone-task refusals; migration-plan dependency_change tag; TaskDetail.driving_task; features-review batch 5 PR 2/7) |
-| fr5-4 | In review | analytics-reads PR open (no migration: B7 cycle time in task time-in-state; ق9 default-link parity test; B1 ball-since already on main - carried; features-review batch 5 PR 4/7) |
+| fr5-4 | In review | #3745 open (no migration: B7 cycle time in task time-in-state; ق9 default-link parity test; B1 ball-since already on main - carried; features-review batch 5 PR 4/7) |
