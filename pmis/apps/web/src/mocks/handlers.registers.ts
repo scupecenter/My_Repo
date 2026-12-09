@@ -125,6 +125,10 @@ async function setColumnLock(params: { key?: unknown; code?: unknown }, request:
   return HttpResponse.json({ register_key: params.key, field_code: params.code, locked });
 }
 
+function failedInspection(r: MockRecord): boolean {
+  return r.register_key === 'quality' && (r.record_type === 'qc' || r.record_type === 'itp') && ['fail', 'rejected'].includes(String((r.data as Record<string, unknown>).result ?? '').trim().toLowerCase());
+}
+
 function actions(r: MockRecord): RegisterRecord['allowed_actions'] {
   const out: NonNullable<RegisterRecord['allowed_actions']> = [];
   const L = r.levels_required ?? levelsOf(r.register_key), row = rk(r);
@@ -133,6 +137,8 @@ function actions(r: MockRecord): RegisterRecord['allowed_actions'] {
   if (r.state === 'in_approval' && canAt(row, L, L)) out.push('approve', 'reject');
   if (r.state === 'approved' && isCurrent(r) && !hasOpenVersion(r) && canAt(row, 1, L)) out.push('new_version');
   if (r.state !== 'voided' && viewer()?.key === 'pm') out.push('void');
+  // B14 (F12): a failed QC or ITP inspection can be re-inspected by an entry holder of its row
+  if (failedInspection(r) && isCurrent(r) && r.state !== 'voided' && (viewer()?.key === 'pm' || canAt(row, 1, L))) out.push('reinspect');
   // contract 0.13.2 (Q267): a System Admin (the `pm` account in the mock) cancels an approved Quality snag record entered by mistake
   if (viewer()?.key === 'pm' && r.register_key === 'quality' && r.record_type === 'snag' && isCurrent(r) && !hasOpenVersion(r)) out.push('cancel_snag');
   // Q221: a permit draft whose holder no longer holds L1 of its stream row is handed over (contract 0.12.2)
@@ -352,6 +358,26 @@ export const registerHandlers = [
     if (!stepUpValid()) return stepUp();
     r.state = 'voided'; step(r, 'void', r.current_level, body.reason!.trim()); touch(r); save();
     return tag(r);
+  }),
+
+  // B14 (F12): re-inspection of a failed QC or ITP inspection: a new linked record, result Pending, one open at a time
+  http.post(`${B}/registers/quality/records/:id/reinspect`, async ({ params }) => {
+    const g = guard(); if (g) return g;
+    const o = R().records.find((x) => x.id === params.id && x.register_key === 'quality');
+    if (!o) return problem(404, 'not_found', 'Record not found');
+    if (!failedInspection(o) || !isCurrent(o)) return invalid([{ path: '/data/result', code: 'invalid' }]);
+    const code = String((o.data as Record<string, unknown>).record_code ?? '');
+    const kids = R().records.filter((x) => x.register_key === 'quality' && x.state !== 'voided' && (x.data as Record<string, unknown>).linked_record === code);
+    if (kids.some((x) => ['', 'pending'].includes(String((x.data as Record<string, unknown>).result ?? '').toLowerCase()))) return problem(409, 'conflict', 'This inspection already has a re-inspection that is still pending.');
+    const d = o.data as Record<string, unknown>;
+    const data: Record<string, unknown> = { record_code: `${code}-R${kids.length + 1}`, result: 'Pending', linked_record: code };
+    for (const k of ['title', 'stage', 'activity', 'point_type', 'description', 'severity', 'team_id']) if (d[k] !== undefined && d[k] !== null && d[k] !== '') data[k] = d[k];
+    const now = new Date().toISOString();
+    const id = recId(++R().seq);
+    const r: MockRecord = { ...o, id, entity_id: id, version_no: 1, state: 'entry', current_level: 1, data, version: 1, return_count: 0, last_return_note: null, created_by: viewer()!.employee_id ?? '9999', created_at: now, updated_at: now, steps: [] };
+    step(r, 'create', 1);
+    R().records.unshift(r); save();
+    return HttpResponse.json(toRecord(r), { status: 201, headers: { ETag: `"${r.version}"` } });
   }),
 
   // 0.15.240: one intake-triage decision (accept / reject / merge as a duplicate / defer) of the reviewer (L2)

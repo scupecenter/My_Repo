@@ -119,6 +119,16 @@ export function useCancelSnagRecord() {
   });
 }
 
+/** B14 (F12): a new Quality inspection for a failed QC or ITP one, linked to it (the normal create rules and L1/L2 route apply). */
+export function useReinspect() {
+  const qc = useQueryClient();
+  return useMutation<RegisterRecord, ApiError, RegisterRecord>({
+    mutationFn: (record) => api.post(`/registers/quality/records/${record.id}/reinspect`, { body: {} }),
+    onSuccess: (r) => qc.setQueryData(['register-record', 'quality', r.id], r),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['register-records', 'quality'] }),
+  });
+}
+
 /** `POST .../claim` and `.../release` (contract 0.4.5): one member of a group level takes the level, or gives it back. If-Match = record version. */
 export function useRecordClaim(key: string) {
   const qc = useQueryClient();

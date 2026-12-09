@@ -767,6 +767,9 @@ export class RegistersService {
       // Q267: a System Admin cancels an approved Quality snag record entered by mistake (its QC snag is cancelled with it; a closed QC snag is history)
       if (auth.state.isAdmin && r.register_key === 'quality' && r.record_type === 'snag' && r.state === 'approved' && r.is_current && !r.has_open
         && qcSnags.get(r.entity_id)?.status !== 'closed') actions.push('cancel_snag');
+      // B14 (F12): a failed QC or ITP inspection is re-inspected by whoever may create Quality records in its region (the create door decides again)
+      if (r.register_key === 'quality' && (r.record_type === 'qc' || r.record_type === 'itp') && r.is_current && r.state === 'approved'
+        && ['fail', 'rejected'].includes(String(r.data?.result ?? '').trim().toLowerCase()) && (await can(module, 'create', r.region_id))) actions.push('reinspect');
       // 0103 (0.15.22): a locked record is read-only for everyone but a System Admin (the database decides again)
       dto.locked = r.locked === true;
       dto.allowed_actions = dto.locked && !auth.state.isAdmin ? actions.filter((a) => !['edit', 'submit', 'void', 'new_version'].includes(a)) : actions;
@@ -1131,6 +1134,32 @@ export class RegistersService {
     const stepOk = Boolean(await this.stepUp.validUntil(auth));
     await this.call(auth, Prisma.sql`SELECT qc_cancel_snag_record(${id}::uuid, ${version}::int, ${body.reason}::text, ${stepOk}::boolean) AS r`);
     return this.get(auth, 'quality', id);
+  }
+
+  /**
+   * B14 (F12): re-inspection of a failed Quality inspection. A QC or ITP record whose result is Fail or Rejected gets a NEW record of the same type, site, party and
+   * description (stage, activity, point type, severity and team copied), result Pending, and `linked_record` naming the failed one. It goes through the normal create
+   * (reg_save_record), so every right, region, field rule and the L1/L2 route of a new record apply; the failed record is not touched (no state, owner or date change).
+   * Only the approved version in force is re-inspected. One open re-inspection per failed record: a second call while the first is still Pending answers 409.
+   */
+  async reinspect(auth: AuthContext, id: string): Promise<Record<string, unknown>> {
+    const { row } = await this.rowFor(auth, 'quality', id);
+    const d = row.data;
+    const str = (k: string): string => (typeof d[k] === 'string' ? (d[k] as string).trim() : '');
+    if (row.record_type !== 'qc' && row.record_type !== 'itp') throw problems.validation([{ path: '/record_type', code: 'invalid', message: 'Only a QC or ITP inspection is re-inspected.' }]);
+    if (!['fail', 'rejected'].includes(str('result').toLowerCase())) throw problems.validation([{ path: '/data/result', code: 'invalid', message: 'Only an inspection with result Fail or Rejected is re-inspected.' }]);
+    if (row.state !== 'approved' || !row.is_current) throw problems.validation([{ path: '/state', code: 'invalid', message: 'Only an approved inspection (the version in force) is re-inspected.' }]);
+    const code = str('record_code');
+    if (!code) throw problems.validation([{ path: '/data/record_code', code: 'required', message: 'The inspection has no Record ID.' }]);
+    const prior = await this.db.tx.$queryRaw<{ code: string; pending: boolean }[]>(Prisma.sql`
+      SELECT r.data ->> 'record_code' AS code, lower(coalesce(r.data ->> 'result', '')) IN ('', 'pending') AS pending
+      FROM register_records r WHERE r.register_key = 'quality' AND r.is_current AND r.state <> 'voided' AND r.data ->> 'linked_record' = ${code}::text
+        AND r.record_type IN ('qc', 'itp') AND app_region_read(r.is_global, r.region_id)`);
+    if (prior.some((x) => x.pending)) throw new ProblemException(409, 'conflict', { detail: 'This inspection already has a re-inspection that is still pending.' });
+    const next = `${code}-R${prior.length + 1}`.slice(0, 100);
+    const data: Record<string, unknown> = { record_code: next, result: 'Pending', linked_record: code };
+    for (const k of ['stage', 'activity', 'point_type', 'description', 'severity', 'team_id']) if (d[k] !== undefined && d[k] !== null && d[k] !== '') data[k] = d[k];
+    return this.create(auth, 'quality', { site_id: row.site_id ?? undefined, record_type: row.record_type, data, external_party_id: row.external_party_id });
   }
 
   // ------------------------------------------------------------------ Q111: the explicit conversion of the old free text of a meeting

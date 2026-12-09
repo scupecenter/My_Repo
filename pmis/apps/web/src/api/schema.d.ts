@@ -13241,6 +13241,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/quality/records/{record_id}/reinspect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Re-inspect a failed Quality inspection (0.15.9544)
+         * @description 0.15.9544. Creates a new Quality record for a QC or ITP record whose result is Fail or Rejected: same type, site and party; stage, activity, point type,
+         *     description, severity and team copied; result Pending; `linked_record` = the failed record's Record ID; Record ID `<old>-R<n>`. The create runs through the
+         *     normal create (every right, region and field rule, then the L1/L2 route of a new record). The failed record is not changed. 409 `conflict` while an
+         *     earlier re-inspection of it is still Pending. 422: not a QC or ITP record, result not Fail or Rejected, or not the approved version in force. 404: not visible to the caller.
+         */
+        post: operations["reinspectQualityRecord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/quality/records/{record_id}/cancel-snag": {
         parameters: {
             query?: never;
@@ -27000,7 +27026,7 @@ export interface components {
             external_party?: components["schemas"]["ExternalPartyRef"];
             return_count?: number;
             last_return_note?: string | null;
-            allowed_actions?: ("edit" | "submit" | "review" | "approve" | "reject" | "void" | "claim" | "release" | "new_version" | "transfer" | "cancel_snag" | "triage")[];
+            allowed_actions?: ("edit" | "submit" | "review" | "approve" | "reject" | "void" | "claim" | "release" | "new_version" | "transfer" | "cancel_snag" | "triage" | "reinspect")[];
             /** @description 0.15.240. The intake triage of a record of a triage-enabled register (absent while the record was never queued). */
             triage?: {
                 state: components["schemas"]["TriageState"];
@@ -58536,6 +58562,35 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    reinspectQualityRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The new record, in entry. */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterRecord"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
         };
     };
