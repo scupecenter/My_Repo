@@ -41,17 +41,17 @@ describe('Pages wiki', () => {
     window.confirm = () => true;
     await u.click(screen.getByTestId('wiki-hide'));
     await waitFor(() => expect(screen.queryByTestId('wiki-page')).toBeNull());
-    const list = await api.get<{ items: WikiPage[] }>('/wiki-pages');
+    const list = await api.get<{ items: WikiPage[] }>('/wiki');
     expect(list.items.map((p) => p.title)).not.toContain('Tower climb SOP');
     unmount();
   });
 
   it('refuses a stale version and a long title, and a non-writer sees no writing buttons', async () => {
     await signIn('pm');
-    const made = await api.post<WikiPage>('/wiki-pages', { body: { title: 'Rule', body: 'a' } });
-    await api.put(`/wiki-pages/${made.id}`, { body: { title: 'Rule', body: 'b', version: 1 } });
-    await expect(api.put(`/wiki-pages/${made.id}`, { body: { title: 'Rule', body: 'c', version: 1 } })).rejects.toMatchObject({ status: 412 });
-    await expect(api.post('/wiki-pages', { body: { title: 'x'.repeat(121) } })).rejects.toMatchObject({ status: 422 });
+    const made = await api.post<WikiPage>('/wiki', { body: { team: 'Field', title: 'Rule', body: [{ text: 'a' }] } });
+    await api.put(`/wiki/${made.id}`, { body: { team: 'Field', title: 'Rule', body: [{ text: 'b' }] }, version: 1 });
+    await expect(api.put(`/wiki/${made.id}`, { body: { team: 'Field', title: 'Rule', body: [{ text: 'c' }] }, version: 1 })).rejects.toMatchObject({ status: 412 });
+    await expect(api.post('/wiki', { body: { team: 'Field', title: 'x'.repeat(121), body: [{ text: 'a' }] } })).rejects.toMatchObject({ status: 422 });
     await signIn('engineer');
     renderPages(`/library/pages/${made.id}`);
     await screen.findByTestId('wiki-page');
@@ -71,7 +71,7 @@ describe('Pages wiki', () => {
     await u.type(await screen.findByTestId('wiki-dialog-reason'), REASON);
     await u.click(screen.getByTestId('wiki-dialog-submit'));
     await waitFor(async () => expect((await api.get<WikiPagesSettings>('/settings/wiki-pages')).enabled).toBe(false));
-    await expect(api.post('/wiki-pages', { body: { title: 'x' } })).rejects.toMatchObject({ status: 409 });
+    await expect(api.post('/wiki', { body: { team: 'Field', title: 'x' } })).rejects.toMatchObject({ status: 409 });
     unmount();
     renderPages();
     expect(await screen.findByTestId('wiki-off')).toBeInTheDocument();

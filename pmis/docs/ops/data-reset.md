@@ -472,9 +472,6 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | announcement_responses | KEEP | Answers (append-only). |
 | email_in_drafts | KEEP | Inbound mail staged for review (0901). Discarding one is a review decision, not a reset. |
 | saved_views | KEEP | Saved views (user preferences). |
-| wiki_pages | KEEP | Wiki pages of Library > Pages (SOPs and site rules, migration 8042): shared reference pages, kept like saved views. A reset does not remove them; a page is only ever hidden. |
-| wiki_page_versions | KEEP | Wiki page version history (append-only, 8042). |
-| wiki_page_sites | KEEP | Wiki page to site links (8042). |
 | intake_forms | KEEP | Public intake forms (configuration, token stored as a hash; 0730). |
 | intake_submissions | KEEP | Public intake submissions log (sender hash, reporter name and contact; 0730). |
 | home_view_pins | KEEP | Saved views pinned as home dashboard cards (personal display preference, 0344). |
