@@ -1,4 +1,4 @@
-# AI library documents reader (contract 0.15.9587)
+# AI library documents reader (contract 0.15.9591)
 
 EN: the AI record reader answers the text already extracted from a library document (`text_status`, `text_chars`, `text_truncated`, `text`, first 20000 characters), under the caller's row security, masked fields and the documents view right. No new path, table or grant.
 

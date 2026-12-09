@@ -18,7 +18,7 @@ Status: built in this PR. One read path from the AI features to the workspace re
 - company: name, type, company_type, contract_ref, contract_start, contract_end, is_active, plus `custom.*`.
 - warehouse-item: item_code, item_group, name, unit, serialised, expiry_date, plus `custom.*`.
 
-## Library documents (AI-INT-F, contract 0.15.9587)
+## Library documents (AI-INT-F, contract 0.15.9591)
 The `document` kind also answers the text already extracted from the file (`document_texts`, the same text global search reads, OCR included when that switch is on). Nothing is extracted by the reader: the background pass owns extraction.
 - Fields added: `text_status` (`done`, `ocr`, `pending` when no row exists yet, `empty`, `unsupported`, `too_large`, `failed`); when status is done or ocr also `text_chars`, `text_truncated` and `text` (the first 20000 characters).
 - Same gates as the rest of the reader: caller row security on the file, slot and text rows (no definer bypass), and `privacy.masked_fields` (a masked `text` or `text_status` is omitted). The content is more sensitive than the file name, so it also needs the documents view right (`sites.documents`) in the file's region, and only site documents (no register slot) carry text, the same reach as global search. A caller without that right still gets the file fields, with no text fields.
