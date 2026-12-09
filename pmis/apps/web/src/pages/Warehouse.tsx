@@ -378,7 +378,7 @@ function ExitDialog({ row, onClose }: { row: StockLevel; onClose: () => void }) 
 }
 
 /**
- * Serial lookup (1497, item 8): one serial with its state (in stock, issued, faulty, scrapped), its history from the documents that name it, and the
+ * Serial lookup (9488, item 8): one serial with its state (in stock, issued, faulty, scrapped), its history from the documents that name it, and the
  * Tools & Equipment record with the same Serial No. (stock and custody in one scan). Reads GET /warehouse/serials/{serial}; no second record is kept.
  */
 function SerialPanel() {
@@ -420,7 +420,7 @@ function SerialPanel() {
   );
 }
 
-/** The valuation switch (1497, item 9): off by default; a System Admin turns it on with a reason. */
+/** The valuation switch (9488, item 9): off by default; a System Admin turns it on with a reason. */
 function ValuationSwitch({ enabled, version }: { enabled: boolean; version: number }) {
   const { t } = useTranslation();
   const toast = useToast();
@@ -438,7 +438,7 @@ function ValuationSwitch({ enabled, version }: { enabled: boolean; version: numb
 }
 
 /** One line of a receipt. Extra per-line fields (for example a lot) are added as keys of the line and one input each here. */
-/** One receipt line (3822 lots, 1497 cost and serials): the lots add up to at most the line quantity; the rest stays unlotted. */
+/** One receipt line (3822 lots, 9488 cost and serials): the lots add up to at most the line quantity; the rest stays unlotted. */
 type RLot = { lot_no: string; expiry_date: string; qty: string };
 type RLine = { item_id: string; qty: string; unit_cost: string; serials: string; lots: RLot[] };
 const NEW_LINE: RLine = { item_id: '', qty: '', unit_cost: '', serials: '', lots: [] };
@@ -472,7 +472,7 @@ function ReceiptLineFields({ line, items, costOn, lotsOn, onChange, idx }: { lin
   );
 }
 
-/** Receive stock (1497): a packing list (PL) or opening balance (OPEN) through the existing POST /warehouse/movements, with an optional unit cost per line while the valuation is on. */
+/** Receive stock (9488): a packing list (PL) or opening balance (OPEN) through the existing POST /warehouse/movements, with an optional unit cost per line while the valuation is on. */
 function ReceiveDialog({ items, costOn, lotsOn, onClose }: { items: StockLevel[]; costOn: boolean; lotsOn: boolean; onClose: () => void }) {
   const { t } = useTranslation();
   const toast = useToast();

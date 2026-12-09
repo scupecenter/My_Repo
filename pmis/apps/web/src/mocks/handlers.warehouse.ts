@@ -19,7 +19,7 @@ const GATE_LOG: { id: string; movement_id: string; direction: 'in' | 'out'; site
 const RMA_SUPPLIERS = [{ id: '00000000-0000-4000-8000-0000000000a1', name: 'Acme Telecom Supply' }, { id: '00000000-0000-4000-8000-0000000000a2', name: 'Delta Cables' }];
 const RMAS: { id: string; rma_no: string; item_id: string; item_code: string; item_name: string; qty: number; supplier: string; supplier_party_id: string | null; status: string; reason: string; movement_id: string | null; sent_on: string; resolved_on: null; resolution_note: null; version: number; created_at: string }[] = [];
 
-/** 1497: the valuation setting of the mock (off by default). */
+/** 9488: the valuation setting of the mock (off by default). */
 const VAL = { enabled: false, v: 1 };
 const PAC = { src: 'as_built' as 'as_built' | 'net', n: 0 };
 const VENDORS = new Map<number, { v: string | null; n: number }>();
@@ -175,7 +175,7 @@ export const warehouseHandlers = [
     it.is_active = false; it.version += 1;
     return HttpResponse.json({ id: it.id, deleted: true, hidden: true });
   }),
-  // 1497: the valuation switch (off by default), the serial lookup and a receipt with unit costs.
+  // 9488: the valuation switch (off by default), the serial lookup and a receipt with unit costs.
   http.get(`${B}/warehouse/valuation`, () => {
     const g = guard(); if (g) return g;
     return HttpResponse.json({ enabled: VAL.enabled, updated_at: null, updated_by: null, version: VAL.v, can_edit: admin() }, tag(VAL.v));
