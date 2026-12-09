@@ -7512,6 +7512,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/env": {
     "/settings/notifications-module": {
         parameters: {
             query?: never;
@@ -7520,6 +7521,13 @@ export interface paths {
             cookie?: never;
         };
         /**
+         * The environment settings, set or not set (0.15.3271)
+         * @description 0.15.3271 (Settings deep review item 13). System Admin only (403 `action_forbidden` otherwise). Every setting the API reads from its environment:
+         *     the `name`, the `group`, whether it is `required` for the server to start, whether it is a `secret`, and only whether it is `set`. The value is
+         *     never returned, for secret and non-secret rows alike. Read only; nothing is stored, changed or sent.
+         */
+        get: operations["getEnvSettings"];
+        put?: never;
          * The unified notifications switch (ENG-24, off by default)
          * @description Needs `view` on `admin.settings`. While OFF nothing changes anywhere; while ON every in-app notification is written by the shared engine.
          */
@@ -29065,6 +29073,22 @@ export interface components {
                 updated_by_name: string | null;
             }[];
         };
+        /** @description 0.15.3271. One environment setting: the name, the group and the state only, never the value. */
+        EnvSetting: {
+            name: string;
+            /** @enum {string} */
+            group: "core" | "database" | "security" | "storage" | "scan" | "push" | "mail" | "links" | "logs" | "imports" | "pdf" | "dashboard" | "setup";
+            /** @description The server refuses to start without it. */
+            required: boolean;
+            /** @description A key, password or connection string. The value is never returned, for secret and non-secret rows alike. */
+            secret: boolean;
+            /** @description A non-empty value is present in the environment. */
+            set: boolean;
+        };
+        /** @description 0.15.3271. The read-only catalogue of the environment settings (Settings deep review item 13). */
+        EnvSettings: {
+            items: components["schemas"]["EnvSetting"][];
+        };
         MailPolicyInput: {
             enabled: boolean;
             /** @enum {string} */
@@ -48428,6 +48452,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    getEnvSettings: {
     getNotificationsModule: {
         parameters: {
             query?: never;
@@ -48437,6 +48462,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description The list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvSettings"];
+                };
+            };
             /** @description The module state. */
             200: {
                 headers: {

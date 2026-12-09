@@ -18,6 +18,18 @@ describe('Settings > Data > System health', () => {
     expect(screen.queryByTestId('lp-save')).not.toBeInTheDocument();
   });
 
+  it('lists the environment settings grouped, set or not set, with no value and no write action (item 13)', async () => {
+    await signIn('pm');
+    page();
+    expect(await screen.findByTestId('health-env')).toBeInTheDocument();
+    expect(screen.getByTestId('health-env-group-database')).toBeInTheDocument();
+    expect(screen.getByTestId('health-env-DATABASE_URL')).toHaveTextContent('DATABASE_URL');
+    expect(screen.getByTestId('health-env-DATABASE_URL-set')).toHaveTextContent(/Set|مضبوط/);
+    expect(screen.getByTestId('health-env-PORT-set')).toHaveTextContent(/Not set|غير مضبوط/);
+    expect(screen.getByTestId('health-env-DATABASE_URL').textContent).not.toContain('postgres');
+    expect(screen.getByTestId('health-env-DATABASE_URL')).toHaveTextContent(/Required|مطلوب/);
+  });
+
   it('is listed under the Data tab for a System Admin', async () => {
     await signIn('pm');
     renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/data' });
