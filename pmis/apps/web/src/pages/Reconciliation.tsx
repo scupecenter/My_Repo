@@ -269,7 +269,7 @@ function RunDetail({ id }: { id: string }) {
                 <td className="mono p-2">{d.master_col ?? '—'}</td>
                 <td className="p-2">{d.header ?? d.field ?? '—'}</td>
                 <td className="p-2">{d.master_value ?? '—'}</td>
-                <td className="p-2">{d.pmis_value ?? '—'}</td>
+                <td className="p-2">{d.sham_value ?? '—'}</td>
                 <td className="p-2"><span className={`chip ${KIND_TONE[d.kind] ?? ''}`}>{t(`mi.kind_${d.kind}`)}</span></td>
                 <td className="p-2 text-mute">{t(`mi.reason_${d.reason}`, { defaultValue: d.reason })}
                   {d.reason === 'site_not_in_pmis' && <span className="block text-xs" data-testid="mi-diff-create-hint">{t('mi.reason_site_not_in_pmis_hint')}</span>}</td>
@@ -355,7 +355,7 @@ function ApplyDialog({ run, reapply = false, onClose }: { run: MasterImportRun; 
   // 0.15.11 (owner decision 2026-11-12, "Everything from the one file"): also load the register sheets of the same file; only with the historical option
   const [registersChoice, setRegisters] = useState(reapply);
   const registers = !!offer && hist.on && registersChoice;
-  // 0.15.73 (owner request 2026-11-25): create the sites of the file that are not in GSDN Workspace first; offered by the server to a System Admin or the holder
+  // 0.15.73 (owner request 2026-11-25): create the sites of the file that are not in Sham PMIS first; offered by the server to a System Admin or the holder
   // of both L1 and L2 of the Matrix row site_creation (the database checks it again), disabled with the reason otherwise
   const csOffer = run.create_sites_offer;
   const missingSites = num(run.summary, 'missing_in_pmis');
