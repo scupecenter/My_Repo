@@ -230,9 +230,9 @@ function RunDetail({ id }: { id: string }) {
 <>
 {d.master_value ?? '—'}
 </>) },
-    { id: 'pmis', label: t('mi.col_pmis'), w: 160, card: 'line', text: (d) => String(d.pmis_value ?? '—'), cell: (d) => (
+    { id: 'pmis', label: t('mi.col_pmis'), w: 160, card: 'line', text: (d) => String(d.sham_value ?? '—'), cell: (d) => (
 <>
-{d.pmis_value ?? '—'}
+{d.sham_value ?? '—'}
 </>) },
     { id: 'kind', label: t('mi.col_kind'), w: 130, card: 'status', text: (d) => t(`mi.kind_${d.kind}`), cell: (d) => (
 <>
@@ -298,7 +298,6 @@ function RunDetail({ id }: { id: string }) {
       </div>
       <div className="card overflow-x-auto">
         <StandardTable<NonNullable<typeof diffs.data>['items'][number]> screen="master-import-diffs" testid="mi-diffs-table" cols={diffCols} rows={diffs.data?.items ?? []} rowId={(d) => String(d.id)} rowTestId={(d) => `mi-diff-${d.id}`} rowAttrs={(d) => ({ 'data-kind': d.kind, 'data-reason': d.reason })} noun="items" exportName="master-import-diffs" empty={t('mi.no_diffs')} />
-
         {diffs.isLoading && <LoadingSkeleton />}
       </div>
       {/* 0.15.4 (migration 0085): every site of the file with its status and its missing data; the sites opened by a historical load are locked again here */}
@@ -384,7 +383,7 @@ function ApplyDialog({ run, reapply = false, onClose }: { run: MasterImportRun; 
   // 0.15.11 (owner decision 2026-11-12, "Everything from the one file"): also load the register sheets of the same file; only with the historical option
   const [registersChoice, setRegisters] = useState(reapply);
   const registers = !!offer && hist.on && registersChoice;
-  // 0.15.73 (owner request 2026-11-25): create the sites of the file that are not in GSDN Workspace first; offered by the server to a System Admin or the holder
+  // 0.15.73 (owner request 2026-11-25): create the sites of the file that are not in Sham PMIS first; offered by the server to a System Admin or the holder
   // of both L1 and L2 of the Matrix row site_creation (the database checks it again), disabled with the reason otherwise
   const csOffer = run.create_sites_offer;
   const missingSites = num(run.summary, 'missing_in_pmis');
