@@ -44,6 +44,10 @@ function icsName(n: string): string {
   return c === '' ? 'Sham PMIS' : c;
 }
 
+/** UID suffixes, fixed on purpose. A subscribed calendar matches events by UID, so changing a suffix shows every event twice. Emitting two spellings would also duplicate them, so there is one spelling and it does not change. */
+export const TASK_UID_SUFFIX = '@gsdn-workspace';
+export const FEED_UID_SUFFIX = '@gsdn-feed';
+
 export function buildIcs(tasks: IcsTask[], stamp: Date, rawName = 'Sham PMIS'): string {
   const productName = icsName(rawName);
   const dtstamp = stamp.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
@@ -52,8 +56,8 @@ export function buildIcs(tasks: IcsTask[], stamp: Date, rawName = 'Sham PMIS'): 
     if (!t.due || !/^\d{4}-\d{2}-\d{2}$/.test(t.due)) continue;
     lines.push(
       'BEGIN:VEVENT',
-      // The UID suffixes keep their old spelling on purpose: a changed UID shows up as a duplicate event in calendar clients that already subscribed.
-      `UID:${t.id}@gsdn-workspace`,
+      // The UID suffixes stay as they are on purpose: a changed UID shows up as a duplicate event in calendar clients that already subscribed.
+      `UID:${t.id}${TASK_UID_SUFFIX}`,
       `DTSTAMP:${dtstamp}`,
       `DTSTART;VALUE=DATE:${compact(t.due)}`,
       `DTEND;VALUE=DATE:${compact(nextDay(t.due))}`,
@@ -86,7 +90,7 @@ export function buildFeedIcs(events: FeedEvent[], stamp: Date, rawName = 'Sham P
     if (!/^\d{4}-\d{2}-\d{2}$/.test(e.date)) continue;
     lines.push(
       'BEGIN:VEVENT',
-      `UID:${e.uid}@gsdn-feed`,
+      `UID:${e.uid}${FEED_UID_SUFFIX}`,
       `DTSTAMP:${dtstamp}`,
       `DTSTART;VALUE=DATE:${compact(e.date)}`,
       `DTEND;VALUE=DATE:${compact(nextDay(e.date))}`,
