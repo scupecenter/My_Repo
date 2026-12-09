@@ -50,3 +50,13 @@ export const useAiDataQuality = () => useMutation<AiAnswer, ApiError, { scope: '
 export const useAiDocReading = () => useMutation<AiAnswer, ApiError, { filename: string; mime: 'image/jpeg' | 'image/png' | 'image/webp'; content_base64: string; instruction?: string }>({
   mutationFn: (body) => api.post('/ai/doc-reading', { body }),
 });
+
+/** Contract 0.15.9586: GET /ai/records/{kind}/{id} - the AI record reader: one record of any of the five kinds, read as the caller; masked field codes omitted; a hidden record is a 404. */
+export type AiRecordKind = 'register-record' | 'task' | 'document' | 'company' | 'warehouse-item';
+export interface AiRecordField { code: string; value: string | number | boolean | null }
+export interface AiRecordView { kind: AiRecordKind; id: string; display: string; fields: AiRecordField[] }
+export const useAiRecord = (kind: AiRecordKind | null, id: string | null) => useQuery({
+  queryKey: ['ai-record', kind, id],
+  enabled: !!kind && !!id,
+  queryFn: () => api.get<AiRecordView>(`/ai/records/${kind}/${id}`),
+});
