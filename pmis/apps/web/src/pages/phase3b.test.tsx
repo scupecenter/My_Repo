@@ -169,13 +169,15 @@ describe('notification policy', () => {
 });
 
 describe('log retention', () => {
-  it('shows minimums and the fixed audit log, and warns on a reduction', async () => {
+  it('shows minimums including the audit log, and warns on a reduction', async () => {
     await signIn('pm');
     const u = userEvent.setup();
     settings('security/retention');
     expect(await screen.findByTestId('ret-system-min')).toHaveTextContent('90');
     expect(screen.getByTestId('ret-security-min')).toHaveTextContent('365');
-    expect(screen.getByTestId('ret-audit')).toHaveTextContent('10');
+    expect(screen.getByTestId('ret-audit')).toHaveValue(null); // 1844: empty = never purged (the default)
+    expect(screen.getByTestId('page-retention')).toHaveTextContent('never purged');
+    expect(screen.getByTestId('ret-audit-min')).toHaveTextContent('365');
     expect(screen.queryByTestId('ret-warning')).toBeNull();
     await u.clear(screen.getByTestId('ret-security')); await u.type(screen.getByTestId('ret-security'), '364');
     expect(screen.getByTestId('ret-save')).toBeDisabled();
@@ -192,9 +194,13 @@ describe('log retention', () => {
   it('raising needs no step-up; reducing without it is challenged; unknown keys are refused', async () => {
     await signIn('pm');
     const r = await api.get<{ version: number }>('/settings/log-retention');
-    expect(await errCode(api.put('/settings/log-retention', { version: r.version, body: { reason: 'raise', system_log_days: 400, security_log_days: 800 } }))).toBeNull();
+    // 1844: raising system/security while the audit log stays on never (null) needs no step-up
+    expect(await errCode(api.put('/settings/log-retention', { version: r.version, body: { reason: 'raise', system_log_days: 400, security_log_days: 800, audit_log_days: null } }))).toBeNull();
+    // setting an audit purge where none existed (never -> 400) is a reduction: challenged without step-up
+    expect(await errCode(api.put('/settings/log-retention', { body: { reason: 'set audit purge', system_log_days: 400, security_log_days: 800, audit_log_days: 400 } }))).toBe('401:step_up_required');
     await stepUpDone();
-    expect(await errCode(api.put('/settings/log-retention', { body: { reason: 'x1', system_log_days: 400, security_log_days: 800, audit_log_years: 5 } }))).toBe('422:validation_failed');
+    expect(await errCode(api.put('/settings/log-retention', { body: { reason: 'x1', system_log_days: 400, security_log_days: 800, audit_log_days: 400, audit_log_years: 5 } }))).toBe('422:validation_failed');
+    expect(await errCode(api.put('/settings/log-retention', { body: { reason: 'x1', system_log_days: 400, security_log_days: 800, audit_log_days: 300 } }))).toBe('422:validation_failed');
   });
 });
 
