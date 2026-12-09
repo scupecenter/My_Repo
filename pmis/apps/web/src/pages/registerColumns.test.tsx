@@ -180,11 +180,30 @@ describe('register columns (3071): the default width of a list column', () => {
     expect(await within(dlg).findByText('A whole number from 70 to 320, or empty.')).toBeInTheDocument();
     await u.clear(within(dlg).getByTestId('column-width-input'));
     await u.type(within(dlg).getByTestId('column-width-input'), '220');
-    await u.click(within(dlg).getByTestId('column-width-submit'));
     await waitFor(() => expect(screen.getByTestId('regcols-width-remark')).toHaveTextContent('220'));
     const { REGISTER_DEFS } = await import('@/mocks/registersData');
     expect((REGISTER_DEFS.find((d) => d.register_key === 'gecol')?.fields.find((f) => f.code === 'remark') as { list_width?: number }).list_width).toBe(220);
     await api.put('/registers/gecol/fields/remark/list-width', { body: { width: null, reason: 'Back to the default' } });
     expect((REGISTER_DEFS.find((d) => d.register_key === 'gecol')?.fields.find((f) => f.code === 'remark') as { list_width?: number }).list_width).toBeUndefined();
+describe('register columns (8005, C3-19): the duplicate warning of a text column', () => {
+  it('is admin only and text only, is seeded on for the numbers of B2, and is switched from the column list and served to the form', async () => {
+    expect(await errCode(api.put('/registers/gecol/fields/remark/warn-duplicates', { body: { enabled: true, reason: 'Warn on duplicates' } }))).toBe('403:action_forbidden');
+    const scr = await screenOf();
+    expect(scr.fields.find((f) => f.code === 'pr_no')?.warn_duplicates).toBe(true);
+    expect(scr.fields.find((f) => f.code === 'meter_no')?.warn_duplicates).toBe(true);
+    expect(scr.fields.find((f) => f.code === 'remark')?.warn_duplicates ?? false).toBe(false);
+    const dateCol = scr.fields.find((f) => f.type === 'date');
+    expect(await errCode(api.put(`/registers/gecol/fields/${dateCol?.code}/warn-duplicates`, { body: { enabled: true, reason: 'Warn on duplicates' } }))).toBe('422:validation_failed');
+    expect(await screen.findByTestId('regcols-dupwarn-pr_no')).toHaveTextContent('On');
+    expect(screen.queryByTestId(`regcols-dupwarn-edit-${dateCol?.code}`)).toBeNull();
+    await u.click(await screen.findByTestId('regcols-dupwarn-edit-remark'));
+    const dlg = await screen.findByTestId('column-dupwarn');
+    await u.type(within(dlg).getByTestId('column-dupwarn-reason'), 'Remarks must not repeat');
+    await u.click(within(dlg).getByTestId('column-dupwarn-submit'));
+    await waitFor(() => expect(screen.getByTestId('regcols-dupwarn-remark')).toHaveTextContent('On'));
+    expect((REGISTER_DEFS.find((d) => d.register_key === 'gecol')?.fields.find((f) => f.code === 'remark') as { warn_duplicates?: boolean }).warn_duplicates).toBe(true);
+    expect((await api.get<{ count: number }>('/registers/gecol/duplicate-check', { query: { field: 'remark', value: 'zzz-none' } })).count).toBe(0);
+    await api.put('/registers/gecol/fields/remark/warn-duplicates', { body: { enabled: false, reason: 'Not needed any more' } });
+    expect(await errCode(api.get('/registers/gecol/duplicate-check', { query: { field: 'remark', value: 'x' } }))).toBe('422:validation_failed');
   });
 });

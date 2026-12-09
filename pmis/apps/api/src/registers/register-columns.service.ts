@@ -50,6 +50,7 @@ const patchBody = z.object({ field_type: z.enum(COLUMN_TYPES).optional(), is_act
 const defaultBody = z.object({ value: z.union([z.string().max(2000), z.number(), z.boolean(), z.array(z.string().max(200)).max(200), z.null()]), reason }).strict();
 const prefillBody = z.object({ enabled: z.boolean(), reason }).strict();
 const widthBody = z.object({ width: z.number().int().min(70).max(320).nullable(), reason }).strict();
+const warnDuplicatesBody = z.object({ enabled: z.boolean(), reason }).strict();
 const deleteBody = z.object({ reason }).strict();
 const orderBody = z.object({ codes: z.array(code).min(1).max(500), reason }).strict();
 const sectionCreate = z.object({ name_en: label, name_ar: label.nullable().optional(), sort_order: z.number().int().min(0).max(100000).optional(), reason }).strict();
@@ -162,6 +163,10 @@ export class RegisterColumnsService {
     const b = parse(widthBody, raw);
     await this.access.requireAdmin('fields', 'edit');
     return this.door(Prisma.sql`SELECT admin_reg_field_width_set(${key}::text, ${field}::text, ${b.width}::int, ${b.reason}::text, ${this.optionalVersion(ifMatch)}::int) AS r`);
+  /** 8005 (C3-19): the warn_duplicates flag of a text column; the form and the record warn when another current record of the register holds the same value (warn only). */
+  async setWarnDuplicates(key: string, field: string, ifMatch: string | undefined, raw: unknown): Promise<Json> {
+    const b = parse(warnDuplicatesBody, raw);
+    return this.door(Prisma.sql`SELECT admin_reg_field_warn_duplicates_set(${key}::text, ${field}::text, ${b.enabled}::boolean, ${b.reason}::text, ${this.optionalVersion(ifMatch)}::int) AS r`);
   }
 
   /** Hard delete when no record ever held a value; otherwise the column is deactivated with the reason (the answer says which). */

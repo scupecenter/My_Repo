@@ -86,5 +86,9 @@ export function useSetColumnWidth(key: string) {
   const settle = useSettle(key);
   return useMutation<{ code: string; version: number; list_width: number | null }, ApiError, { code: string; version?: number; width: number | null; reason: string }>({
     mutationFn: ({ code, version, width, reason }) => api.put(`/registers/${key}/fields/${code}/list-width`, { version, body: { width, reason } }), onSettled: settle,
+/** 8005 (C3-19): the warn_duplicates flag of a text column; the form and the record warn when another current record of the register holds the same value (warn only). */
+export function useSetColumnWarnDuplicates(key: string) {
+  return useMutation<{ code: string; version: number; warn_duplicates: boolean }, ApiError, { code: string; version?: number; enabled: boolean; reason: string }>({
+    mutationFn: ({ code, version, enabled, reason }) => api.put(`/registers/${key}/fields/${code}/warn-duplicates`, { version, body: { enabled, reason } }), onSettled: settle,
   });
 }
