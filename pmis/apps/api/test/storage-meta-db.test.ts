@@ -4,7 +4,7 @@ import { DbService } from '../src/db/db.service';
 import { DbMetaStore, type Envelope } from '../src/documents/storage.service';
 import { testConfig } from './helpers';
 
-/** The envelope functions of migration 0048, called as the application role (pmis_app), which has no direct access to the table. */
+/** The envelope functions of migration 0048, called as the application role (sham_app), which has no direct access to the table. */
 describe('stored_object_meta through the storage_* functions (migration 0048)', () => {
   const db = new DbService(testConfig());
   afterAll(async () => {

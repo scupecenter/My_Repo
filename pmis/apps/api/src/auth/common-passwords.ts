@@ -1,6 +1,6 @@
 // Common passwords (normalised: lower case, letters and digits only) and the simple variants people build from them.
 // The policy compares the normalised candidate with this list. Edit by adding lines; nothing else reads it.
-// 378 entries, generated once from a short list of base words and suffixes.
+// 388 entries, generated once from a short list of base words and suffixes.
 export const COMMON_PASSWORDS: readonly string[] = [
   '000000000000',
   '0123456789012',
@@ -280,6 +280,16 @@ export const COMMON_PASSWORDS: readonly string[] = [
   'shadow123456',
   'shadow1234567',
   'shadow12345678',
+  'sham1234',
+  'sham12345',
+  'sham123456',
+  'sham1234567',
+  'sham12345678',
+  'sham2023',
+  'sham2024',
+  'sham2025',
+  'sham2026',
+  'shamshamsham',
   'siteadmin123',
   'siteadmin1234',
   'siteadmin12345',
