@@ -12537,6 +12537,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/{register_key}/fields/{code}/width": {
     "/registers/{register_key}/fields/{code}/warn-duplicates": {
         parameters: {
             query?: never;
@@ -12546,9 +12547,12 @@ export interface paths {
         };
         get?: never;
         /**
+         * Set the default display width of a register column (SUP-81)
+         * @description 0.15.3816 (SUP-81). System Admin or a delegate of `fields.edit` (403 otherwise). The register table uses `width` as the default display width of the column (px, 40 to 1200); `width` null clears the override and the table default applies. A per-user saved view still overrides it. If-Match (the column version) is optional. Audited (`register_field_width`). Setting it never changes a record and never issues a template version.
+         */
+        put: operations["setRegisterFieldWidth"];
          * Switch the duplicate-number warning of a register text column
          * @description 0.15.8005 (C3-19). System Admin or a delegate of `fields.edit` (403 otherwise). A flagged text column warns, on the form and on the saved record, when another current record of the register holds the same value (trimmed, case-insensitive). Warn only, nothing is refused; `enabled` true on a column that is not text answers 422. If-Match (the column version) is optional. Audited (`register_field_warn_duplicates`). Setting the flag never changes a record.
-         */
         put: operations["setRegisterFieldWarnDuplicates"];
         post?: never;
         delete?: never;
@@ -26541,6 +26545,8 @@ export interface components {
             default_value?: unknown;
             /** @description 0.15.731 (B3). On a new record the form prefills the column from the latest record of the chosen site (absent = no); never applied by the server. */
             prefill_from_last?: boolean;
+            /** @description 0.15.3816 (SUP-81). The default display width of the column in the register table (px, absent = the table default); a saved view still overrides it. */
+            display_width?: number | null;
             /** @description 0.15.8005 (C3-19). The form and the record warn when another current record of the register holds the same value (absent = no); warn only. */
             warn_duplicates?: boolean;
             is_active: boolean;
@@ -26689,6 +26695,8 @@ export interface components {
             default_value?: unknown;
             /** @description 0.15.731 (B3). On a new record the form prefills the field from the latest record of the chosen site (absent = no); never applied by the server. */
             prefill_from_last?: boolean;
+            /** @description 0.15.3816 (SUP-81). The default display width of the field in the register table (px, absent = the table default); a saved view still overrides it. */
+            display_width?: number | null;
             /** @description 0.15.8005 (C3-19). The form and the record warn when another current record of the register holds the same value (absent = no); warn only. */
             warn_duplicates?: boolean;
             is_custom?: boolean;
@@ -57171,6 +57179,7 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    setRegisterFieldWidth: {
     setRegisterFieldWarnDuplicates: {
         parameters: {
             query?: never;
@@ -57186,6 +57195,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    width: number | null;
                     enabled: boolean;
                     reason: components["schemas"]["Reason"];
                 };
@@ -57201,6 +57211,7 @@ export interface operations {
                     "application/json": {
                         code: string;
                         version: number;
+                        display_width: number | null;
                         warn_duplicates: boolean;
                     };
                 };

@@ -23,6 +23,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.3816 (2026-12-02): SUP-81, registers widening by config: the default display width of a register column is a setting (migration 3816, mirror `db/sql/3816_register_column_width.sql`). Additive. `register_fields` gains `display_width` (px, absent = the table default): the register table uses it as the default width of the column and a saved view still overrides it. New `PUT /registers/{register_key}/fields/{code}/width` (`setRegisterFieldWidth`, System Admin or a delegate of `fields.edit`, reason, optional If-Match, audited `register_field_width`; `width` null clears, 40 to 1200 px); `RegisterField` and `RegisterColumn` gain `display_width`. Setting it never changes a record and never issues a template version. The type change of a column with values (the door of 0095 with its conversion preview) is now offered on the Columns screen. No permission, visibility or grant change.
     - 0.15.3030 (2026-12-02): ENG-24, the unified notifications module (migration 3030, mirror `db/sql/3030_unified_notifications.sql`). Additive and off by default. `GET /settings/notifications-module` and `PUT /settings/notifications-module` read and change the `notifications.module` switch (System Admin only, a reason, a step-up and If-Match; audited, `notifications_module_update`). While OFF every notification path behaves exactly as before; while ON every in-app write goes through the shared engine (`notify_emit` / `notify_one`: kind check, loud log and delivery for an unknown kind, the unchanged per-user gate, quiet hours and digests). No endpoint is removed or narrowed.
     - 0.15.2200 (2026-12-02): M5, the Mail section (migration 2200, mirror `db/sql/2200_mail_section.sql`). Additive. New tag `mailbox` with the per-employee company mailbox (`/mailbox/*`: module switch, own account, on-demand sync, messages, send, sync log, shared inboxes), gated by the `mail.module` setting (off by default) and the `mail.self` key; the send honours the mail policy of 0364. See the Versions list.
     - 0.15.2770 (2026-12-02): N-136, the weather overlay (migration 2770, mirror `db/sql/2770_weather_overlay.sql`). Additive. The setting `weather.config` (off by default) with `GET`/`PUT /settings/weather`, and `GET /weather/forecast` (cached days per site, only sites the caller can see). One new table `site_weather` (cache, no direct grant). Free sources only: Open-Meteo and MET Norway.
@@ -19143,12 +19144,16 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-  /registers/{register_key}/fields/{code}/warn-duplicates:
+  /registers/{register_key}/fields/{code}/width:
     put:
       tags: [registers]
+      operationId: setRegisterFieldWidth
+      summary: Set the default display width of a register column (SUP-81)
+      description: |
+        0.15.3816 (SUP-81). System Admin or a delegate of `fields.edit` (403 otherwise). The register table uses `width` as the default display width of the column (px, 40 to 1200); `width` null clears the override and the table default applies. A per-user saved view still overrides it. If-Match (the column version) is optional. Audited (`register_field_width`). Setting it never changes a record and never issues a template version.
+  /registers/{register_key}/fields/{code}/warn-duplicates:
       operationId: setRegisterFieldWarnDuplicates
       summary: Switch the duplicate-number warning of a register text column
-      description: |
         0.15.8005 (C3-19). System Admin or a delegate of `fields.edit` (403 otherwise). A flagged text column warns, on the form and on the saved record, when another current record of the register holds the same value (trimmed, case-insensitive). Warn only, nothing is refused; `enabled` true on a column that is not text answers 422. If-Match (the column version) is optional. Audited (`register_field_warn_duplicates`). Setting the flag never changes a record.
       parameters:
         - { name: register_key, in: path, required: true, schema: { type: string } }
@@ -19160,8 +19165,10 @@ paths:
           application/json:
             schema:
               type: object
-              required: [enabled, reason]
+              required: [width, reason]
               properties:
+                width: { type: [integer, 'null'], minimum: 40, maximum: 1200 }
+              required: [enabled, reason]
                 enabled: { type: boolean }
                 reason: { $ref: '#/components/schemas/Reason' }
       responses:
@@ -19171,10 +19178,12 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [code, version, warn_duplicates]
+                required: [code, version, display_width]
                 properties:
                   code: { type: string }
                   version: { type: integer }
+                  display_width: { type: [integer, 'null'] }
+                required: [code, version, warn_duplicates]
                   warn_duplicates: { type: boolean }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -36332,6 +36341,7 @@ components:
         import_aliases: { type: array, items: { type: string, maxLength: 200 }, maxItems: 20, description: '0.15.520 (migration 0640). Other names of the column that the data upload accepts as its header (sorted, distinct). In a patch the list replaces the old one.' }
         default_value: { description: '0.15.154. Prefilled on a new record (null or absent = none).' }
         prefill_from_last: { type: boolean, description: '0.15.731 (B3). On a new record the form prefills the column from the latest record of the chosen site (absent = no); never applied by the server.' }
+        display_width: { type: [integer, 'null'], minimum: 40, maximum: 1200, description: '0.15.3816 (SUP-81). The default display width of the column in the register table (px, absent = the table default); a saved view still overrides it.' }
         warn_duplicates: { type: boolean, description: '0.15.8005 (C3-19). The form and the record warn when another current record of the register holds the same value (absent = no); warn only.' }
         is_active: { type: boolean }
         is_system: { type: boolean, description: 'Protected: code or a derived rule depends on it.' }
@@ -36492,6 +36502,7 @@ components:
         in_list: { type: boolean }
         default_value: { description: '0.15.154. Prefilled on a new record by the form (absent = none).' }
         prefill_from_last: { type: boolean, description: '0.15.731 (B3). On a new record the form prefills the field from the latest record of the chosen site (absent = no); never applied by the server.' }
+        display_width: { type: [integer, 'null'], minimum: 40, maximum: 1200, description: '0.15.3816 (SUP-81). The default display width of the field in the register table (px, absent = the table default); a saved view still overrides it.' }
         warn_duplicates: { type: boolean, description: '0.15.8005 (C3-19). The form and the record warn when another current record of the register holds the same value (absent = no); warn only.' }
         is_custom: { type: boolean }
         section: { type: [string, 'null'], description: '0.4.6. The form section of a base field (for example `Request`, `Validity`, `PTW checks`), in English, in the order of the fields. Absent for custom fields.' }

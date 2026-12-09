@@ -1,9 +1,9 @@
-import { AlertTriangle, ArrowDown, ArrowUp, Eye, EyeOff, GripVertical, History, Pencil, Plus, TextCursorInput, Trash2, Undo2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Eye, EyeOff, GripVertical, History, Pencil, Plus, Ruler, TextCursorInput, Trash2, Undo2, AlertTriangle } from 'lucide-react';
 import { InlineCell } from '@/components/InlineCell';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { useColumnImpact, useDeleteColumn, useDeleteSection, useRegisterColumns, useRenameRegister, useReorderColumns, useSaveSection, useSetColumnDefault, useSetColumnPrefill, useSetColumnWarnDuplicates, useUpdateColumn } from '@/api/registerColumns';
+import { useColumnImpact, useDeleteColumn, useDeleteSection, useRegisterColumns, useRenameRegister, useReorderColumns, useSaveSection, useSetColumnDefault, useSetColumnPrefill, useSetColumnWidth, useUpdateColumn, useSetColumnWarnDuplicates } from '@/api/registerColumns';
 import { useRegisterDefs } from '@/api/registers';
 import type { RegisterColumn, RegisterColumnPatch, RegisterColumnType, RegisterSection } from '@/api/types';
 import { FieldInput, showValue } from '@/components/RegisterFields';
@@ -22,7 +22,7 @@ import { isStreamKey, STREAM_MENUS, STREAM_PREFIX, StreamColumns, type StreamMen
 
 type Dlg =
   | { k: 'add'; place?: Place } | { k: 'edit'; c: RegisterColumn } | { k: 'delete'; c: RegisterColumn } | { k: 'react'; c: RegisterColumn }
-  | { k: 'section'; s?: RegisterSection } | { k: 'section-del'; s: RegisterSection } | { k: 'rename' } | { k: 'default'; c: RegisterColumn } | { k: 'prefill'; c: RegisterColumn } | { k: 'dupwarn'; c: RegisterColumn };
+  | { k: 'section'; s?: RegisterSection } | { k: 'section-del'; s: RegisterSection } | { k: 'rename' } | { k: 'default'; c: RegisterColumn } | { k: 'prefill'; c: RegisterColumn } | { k: 'width'; c: RegisterColumn } | { k: 'dupwarn'; c: RegisterColumn };
 
 /** 0.15.103: the column types that can carry a default value (the database refuses the others). */
 const DEFAULTABLE = ['text', 'long_text', 'email', 'phone', 'link', 'number', 'currency', 'percentage', 'date', 'yes_no', 'list', 'multi_list'];
@@ -123,6 +123,8 @@ function RegisterColumnsOf() {
   const regDefs = useRegisterDefs();
   const setDefault = useSetColumnDefault(key);
   const setPrefill = useSetColumnPrefill(key);
+  const setWidth = useSetColumnWidth(key);
+  const [wval, setWval] = useState('');
   const setDupWarn = useSetColumnWarnDuplicates(key);
   const [dval, setDval] = useState<unknown>('');
   const [dlg, setDlg] = useState<Dlg | null>(null);
@@ -204,6 +206,7 @@ function RegisterColumnsOf() {
           <table className="w-full text-sm" data-testid="regcols-table">
             <thead className="text-mute"><tr>
               <th className="p-2 text-start">{t('regcols.code')}</th><th className="p-2 text-start">{t('regcols.label_en')}</th><th className="p-2 text-start">{t('regcols.type')}</th>
+              <th className="p-2 text-start">{t('regcols.section')}</th><th className="p-2 text-start">{t('regcols.import_aliases')}</th><th className="p-2 text-start">{t('regcols.default_value')}</th><th className="p-2 text-start">{t('regcols.prefill_from_last')}</th><th className="p-2 text-start">{t('regcols.width_col')}</th><th className="p-2 text-start">{t('regcols.usage')}</th><th className="p-2 text-start">{t('lists.status')}</th><th className="p-2" />
               <th className="p-2 text-start">{t('regcols.section')}</th><th className="p-2 text-start">{t('regcols.import_aliases')}</th><th className="p-2 text-start">{t('regcols.default_value')}</th><th className="p-2 text-start">{t('regcols.prefill_from_last')}</th><th className="p-2 text-start">{t('regcols.warn_duplicates')}</th><th className="p-2 text-start">{t('regcols.usage')}</th><th className="p-2 text-start">{t('lists.status')}</th><th className="p-2" />
             </tr></thead>
             <tbody>
@@ -244,8 +247,13 @@ function RegisterColumnsOf() {
                         : null}
                     </span>
                   </td>
-                  <td className="p-2" data-testid={`regcols-dupwarn-${c.code}`}>
+                  <td className="p-2" data-testid={`regcols-width-${c.code}`}>
                     <span className="inline-flex items-center gap-1">
+                      <span className={(c as { display_width?: number | null }).display_width == null ? 'text-mute' : ''}>{(c as { display_width?: number | null }).display_width ?? '—'}</span>
+                      {c.is_active
+                        ? <button type="button" className="btn btn-ghost p-1" data-testid={`regcols-width-edit-${c.code}`} aria-label={t('regcols.width_edit', { code: c.code })} title={t('regcols.width_edit', { code: c.code })}
+                            onClick={() => { setWval(String((c as { display_width?: number | null }).display_width ?? '')); setDlg({ k: 'width', c }); }}><Ruler size={14} /></button>
+                  <td className="p-2" data-testid={`regcols-dupwarn-${c.code}`}>
                       <span className={c.warn_duplicates ? '' : 'text-mute'}>{c.warn_duplicates ? t('regcols.warn_duplicates_on') : '—'}</span>
                       {c.is_active && c.type === 'text'
                         ? <button type="button" className="btn btn-ghost p-1" data-testid={`regcols-dupwarn-edit-${c.code}`} aria-pressed={c.warn_duplicates === true} aria-label={t('regcols.warn_duplicates_edit', { code: c.code })} title={t('regcols.warn_duplicates_edit', { code: c.code })}
@@ -311,6 +319,11 @@ function RegisterColumnsOf() {
         <p className="text-sm text-mute" data-testid="column-prefill-note">{t('regcols.prefill_note')}</p>
       </FormDialog>
 
+      <FormDialog inline open={dlg?.k === 'width'} onClose={close} testid="column-width" title={dlg?.k === 'width' ? t('regcols.width_title', { code: dlg.c.code }) : ''} error={err} busy={setWidth.isPending}
+        onSubmit={(reason) => dlg?.k === 'width' && void run(() => setWidth.mutateAsync({ code: dlg.c.code, version: dlg.c.version, width: wval.trim() === '' ? null : Number(wval), reason }), t('regcols.saved'))}>
+        <p className="text-sm text-mute" data-testid="column-width-note">{t('regcols.width_note')}</p>
+        <input className="input w-32" type="number" min={40} max={1200} data-testid="column-width-value" aria-label={t('regcols.width_col')} value={wval} onChange={(e) => setWval(e.target.value)} />
+        <button type="button" className="btn btn-ghost text-sm" data-testid="column-width-clear" onClick={() => setWval('')}>{t('regcols.width_clear')}</button>
       <FormDialog inline open={dlg?.k === 'dupwarn'} onClose={close} testid="column-dupwarn" title={dlg?.k === 'dupwarn' ? t('regcols.warn_duplicates_title', { code: dlg.c.code }) : ''} error={err} busy={setDupWarn.isPending}
         submitLabel={dlg?.k === 'dupwarn' && dlg.c.warn_duplicates ? t('regcols.warn_duplicates_turn_off') : t('regcols.warn_duplicates_turn_on')}
         onSubmit={(reason) => dlg?.k === 'dupwarn' && void run(() => setDupWarn.mutateAsync({ code: dlg.c.code, version: dlg.c.version, enabled: !dlg.c.warn_duplicates, reason }), t('regcols.saved'))}>

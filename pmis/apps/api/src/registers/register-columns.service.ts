@@ -49,6 +49,8 @@ const createBody = z.object({ ...fieldBase, label_en: label, code, field_type: z
 const patchBody = z.object({ field_type: z.enum(COLUMN_TYPES).optional(), is_active: z.boolean().optional(), new_list: newList.optional(), confirm_conversion: z.boolean().optional(), reason, ...fieldBase }).strict();
 const defaultBody = z.object({ value: z.union([z.string().max(2000), z.number(), z.boolean(), z.array(z.string().max(200)).max(200), z.null()]), reason }).strict();
 const prefillBody = z.object({ enabled: z.boolean(), reason }).strict();
+// 0.15.3816 (SUP-81): the default display width of a column in px (null = the table default).
+const widthBody = z.object({ width: z.number().int().min(40).max(1200).nullable(), reason }).strict();
 const warnDuplicatesBody = z.object({ enabled: z.boolean(), reason }).strict();
 const deleteBody = z.object({ reason }).strict();
 const orderBody = z.object({ codes: z.array(code).min(1).max(500), reason }).strict();
@@ -157,10 +159,14 @@ export class RegisterColumnsService {
     return this.door(Prisma.sql`SELECT admin_reg_field_prefill_set(${key}::text, ${field}::text, ${b.enabled}::boolean, ${b.reason}::text, ${this.optionalVersion(ifMatch)}::int) AS r`);
   }
 
+  /** 0.15.3816 (SUP-81): the default display width of a column in the register table (null clears the override); a saved view still overrides it. */
+  async setWidth(key: string, field: string, ifMatch: string | undefined, raw: unknown): Promise<Json> {
+    const b = parse(widthBody, raw);
+    await this.access.requireAdmin('fields', 'edit');
+    return this.door(Prisma.sql`SELECT admin_reg_field_width_set(${key}::text, ${field}::text, ${b.width}::int, ${b.reason}::text, ${this.optionalVersion(ifMatch)}::int) AS r`);
   /** 8005 (C3-19): the warn_duplicates flag of a text column; the form and the record warn when another current record of the register holds the same value (warn only). */
   async setWarnDuplicates(key: string, field: string, ifMatch: string | undefined, raw: unknown): Promise<Json> {
     const b = parse(warnDuplicatesBody, raw);
-    await this.access.requireAdmin('fields', 'edit');
     return this.door(Prisma.sql`SELECT admin_reg_field_warn_duplicates_set(${key}::text, ${field}::text, ${b.enabled}::boolean, ${b.reason}::text, ${this.optionalVersion(ifMatch)}::int) AS r`);
   }
 

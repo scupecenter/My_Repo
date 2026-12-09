@@ -73,6 +73,14 @@ export function useSetColumnDefault(key: string) {
   });
 }
 
+/** 0.15.3816 (SUP-81): the default display width of a column in the register table (null = the table default); a saved view still overrides it. */
+export function useSetColumnWidth(key: string) {
+  const settle = useSettle(key);
+  return useMutation<{ code: string; version: number; display_width: number | null }, ApiError, { code: string; version?: number; width: number | null; reason: string }>({
+    mutationFn: ({ code, version, width, reason }) => api.put(`/registers/${key}/fields/${code}/width`, { version, body: { width, reason } }), onSettled: settle,
+  });
+}
+
 /** 0.15.731 (B3): the prefill_from_last flag of a column; the register form prefills the column from the latest record of the chosen site on a new record. */
 export function useSetColumnPrefill(key: string) {
   const settle = useSettle(key);
