@@ -22,6 +22,7 @@ const codes = (res: { body: any }): string[] => (res.body.errors ?? []).map((e: 
 beforeAll(async () => {
   app = await startApp({ googleMapsApiKey: KEY });
   db = await superDb();
+  await db.query(`DELETE FROM maps_google_usage WHERE month = to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM')`);
   admin = await plainAdmin(app, db);
   plain = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [4], modules: null });
   const real = globalThis.fetch;
@@ -126,6 +127,8 @@ describe('Google Maps provider', () => {
     expect(u.body).toMatchObject({ key_configured: true, since: 'month_start' });
     expect(u.body.usage.geocoding.cap).toBe(1);
     expect(used).toBeGreaterThan(0);
+    // the count is in the database table, so a restart of the API forgets nothing
+    expect(Number((await db.query(`SELECT used FROM maps_google_usage WHERE month = to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM') AND feature = 'geocoding'`)).rows[0].used)).toBe(u.body.usage.geocoding.used);
     expect((await plain.api.call('get', '/maps/google/usage')).status).toBe(403);
     expect((await save({ ...GOOG, cap_geocoding: 0, hard_stop: false })).status).toBe(200);
     expect((await plain.api.call('get', `/maps/google/geocode?q=c`)).status).toBe(200);

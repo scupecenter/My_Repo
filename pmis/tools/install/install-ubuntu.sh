@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GSDN Workspace: interactive installer and upgrader for Ubuntu 22.04 / 24.04.
+# Sham PMIS: interactive installer and upgrader for Ubuntu 22.04 / 24.04.
 #
 # Installs what the repository can run today (see HANDOVER.md §2 and ADR 0012):
 
