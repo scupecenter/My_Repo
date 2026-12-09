@@ -63,7 +63,7 @@ export const reportsHandlers = [
     ];
     const placed = (b.canvas ?? []).flatMap((i) => { const c = all.find((x) => x.code === i.code); return c ? [{ ...c, width: i.width ?? 'normal' }] : []; });
     const out: ReportRun = {
-      key: def.key, title_en: def.title_en, title_ar: def.title_ar, as_of: new Date().toISOString(), freshness: 'live', register: (def as { register?: string }).register ?? 'site_master',
+      key: def.key, title_en: def.title_en, title_ar: def.title_ar, as_of: new Date().toISOString(), freshness: 'live', register: (def as { register?: string }).register ?? 'site_master', brand: { logo: CFG.logo, header_en: CFG.header_en, header_ar: CFG.header_ar },
       params: { region_id: b.region_id ?? null, from: null, to: null, company_id: null, group_by: by },
       columns: placed.length ? placed : all, ...(placed.length ? { available_columns: all } : {}),
       cell_colours: b.colours?.length ? rows.map((_, i) => ({ row: i, column: 'qty', colour: b.colours![0]!.colour })) : undefined,
@@ -110,7 +110,7 @@ export const reportsHandlers = [
     if (!d) return problem(404, 'not_found', 'Not found');
     const def = ITEMS.find((i) => i.key === d.report_key)!;
     return HttpResponse.json({
-      key: def.key, title_en: def.title_en, title_ar: def.title_ar, as_of: d.as_of, freshness: 'live', params: { region_id: null, from: null, to: null, company_id: null, group_by: 'state' },
+      key: def.key, title_en: def.title_en, title_ar: def.title_ar, as_of: d.as_of, freshness: 'live', brand: { logo: CFG.logo, header_en: CFG.header_en, header_ar: CFG.header_ar }, params: { region_id: null, from: null, to: null, company_id: null, group_by: 'state' },
       columns: [{ code: 'site_code', label_en: 'Site ID', label_ar: 'رقم الموقع', kind: 'text' }], rows: [{ site_code: 'T-101' }], truncated: false,
       groups: [{ key: 'entry', label: 'entry', count: 1, sums: {} }], totals: { count: 1, sums: {} }, chart: { type: 'bar', series: [{ label: 'entry', value: 1 }] },
     } satisfies ReportRun);
