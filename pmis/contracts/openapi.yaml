@@ -5397,7 +5397,7 @@ paths:
                 full_name: {type: string, minLength: 3, maxLength: 200}
                 webhook_secret: {type: string, minLength: 16, maxLength: 200}
                 active: {type: boolean}
-                region_id: {type: integer, minimum: 1, nullable: true}
+                region_id: {type: [integer, 'null'], minimum: 1}
                 reason: {type: string, minLength: 3, maxLength: 500}
               additionalProperties: false
       responses:

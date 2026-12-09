@@ -7,7 +7,7 @@
 --
 -- WHAT THIS CHANGES. A real webhook delivery works as before.
 --   1. github_require_webhook(): refuses (42501) unless the transaction's verified context names the job 'github_webhook'
---      (app_ctx_get('job_name'), the HMAC-signed context of app_begin, see 0069). The signing key is held by the API process only, so the
+--      (the HMAC-signed context of app_begin read as app_ctx() ->> 'job', see 0069; a plain app.job_name setting never stands in, not even in a legacy session). The signing key is held by the API process only, so the
 --      application role cannot make that context by itself, the same protection as every other signed job context.
 --   2. The four writers call it first. The API opens that context only after the HMAC of the delivery has been verified against the
 --      repository secret (github.service.ts).
@@ -19,7 +19,7 @@
 CREATE OR REPLACE FUNCTION github_require_webhook() RETURNS void
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
-  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'github_webhook' THEN
+  IF public.app_ctx() ->> 'job' IS DISTINCT FROM 'github_webhook' THEN
     RAISE EXCEPTION 'github webhook writer: a verified webhook context is required' USING ERRCODE = 'insufficient_privilege';
   END IF;
 END;
