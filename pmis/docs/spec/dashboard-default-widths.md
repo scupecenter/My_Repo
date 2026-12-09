@@ -1,5 +1,7 @@
 # Default card width and headings in Settings > Dashboard (DB-R, part 2)
 
+Status (checked against main 2026-12-04): built, code found: `db/sql/1365_dash_default_widths.sql`.
+
 Display only. No grant, role, permission, visibility or audit change. The write rights, reason, If-Match and audit of Settings > Dashboard are those of F20 and are unchanged.
 
 ## Agreed
