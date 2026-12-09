@@ -41,6 +41,15 @@ uploader cannot approve-stamp their own file, minimum-reviewer state).
 Routes: `POST /document-review/compare`, `/stamps`,
 `GET /document-review/files/{file_id}/stamps`.
 
+UI (stacked on this backend): a Review button on every document file of a
+task or register-record slot while the `document_review` area is on; the
+panel lists stamps with their state (pending/approved/rejected against
+`min_reviewers`), adds a stamp per reviewer and round, and compares the
+file against another version of the slot (metadata diff, same-slot flag,
+added/removed-word redlines from the extracted text). The uploader is not
+offered the approve stamp on their own file; the server still refuses it
+(422). i18n EN+AR, mobile-wrap layout.
+
 ## B9 / GAP2-09 Incident investigation RCA, CAPA closure, safety indicators
 Existing: incidents register (0183) with root-cause/corrective-action text,
 HSE module in open PR #1946, NCR/CAPA register in open PRs #3099/#971.
@@ -70,3 +79,14 @@ repeat root-cause categories. Routes: `POST /incident-investigations`,
 - Quorum policy and vendor SLA rule changes are for a System Admin, or an admin whose settings (or contractors) edit right covers every region.
 - Incident investigation save, CAPA save and close check the region of the incident record: a System Admin, or an admin whose incidents (or settings) edit right covers that region.
 - A CAPA action of a closed investigation cannot be added or changed. No new table, no new permission key, no new grant.
+
+## Closed investigation freeze (migration 9344)
+
+- `incident_investigation_save` refuses an investigation that is already closed, and a trigger on `incident_investigations` refuses any change to a closed row. No new table, no new permission key, no new grant.
+
+## Review hardening (migration 9420)
+
+- `incident_capa_save` reads the investigation row `FOR UPDATE`, so a close that commits during a CAPA save cannot leave a CAPA on a closed investigation.
+- `document_review_stamp` needs the `sites.documents` edit right on the file's slot region, in addition to the view right. A view-only user cannot stamp. System Admin and global editors are unchanged.
+- `vendor_sla_assess` accepts client measured values only for the metrics of the party's active rules (the declared set), each a number from 0 to 1000000. An unknown metric, a non-object, a non-number or an out-of-range value is refused. `late_tasks` is still counted on the server and a sent value is ignored.
+- Tighten only: no table, no grant, no permission key.
