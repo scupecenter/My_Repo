@@ -47,6 +47,7 @@ CREATE OR REPLACE FUNCTION public.msg_notify_mentions(p_thread uuid, p_body text
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE m uuid;
 BEGIN
+  -- grant-gate: internal definer-to-definer helper. Reached only from msg_start / msg_reply, which check the participant; revoked from pmis_app below.
   FOR m IN SELECT unnest(public.msg_mentions(p_thread, p_mentions)) LOOP
     INSERT INTO public.notifications (user_id, channel, kind, title, body, task_id, link)
     VALUES (m, 'in_app', 'mention', 'You were mentioned', left(p_body, 200), NULL, '/messages/' || p_thread::text);
