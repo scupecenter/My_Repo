@@ -9,7 +9,7 @@ import { CompanyScoreReport } from '@/components/CompanyScoreReport';
 import { bestFirst, scoreTone, tradeSummary, typeSummary } from '@/lib/companyScoreGroups';
 import { MonthRanking } from '@/components/ScoreHistory';
 
-const VIEW_KEY = 'pmis.companyScoreView';
+const VIEW_KEY = 'sham.companyScoreView';
 
 /**
  * Company score ranking (K5, K6): best first; a row or card opens the figures behind its score. Two views (table, cards, kept on this device), a Print / PDF button (A4 landscape report of the chosen tab, CompanyScoreReport) and a tab per
