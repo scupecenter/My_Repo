@@ -61,6 +61,7 @@ CREATE POLICY rls_seed_write ON record_links FOR ALL USING (app_is_seeding()) WI
 CREATE OR REPLACE FUNCTION record_links_sync(p_register text, p_entity uuid) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
+  -- grant-gate: internal-only function. REVOKE ALL FROM PUBLIC; owner pmis_definer; never granted to pmis_app; called only by record_links_sync_trg().
   DELETE FROM public.record_links l
    WHERE l.link_type = 'register_field'
      AND (p_entity IS NULL OR l.from_id = p_entity)
