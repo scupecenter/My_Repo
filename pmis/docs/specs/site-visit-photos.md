@@ -1,6 +1,6 @@
 # Site-visit photo field (DAY1-39)
 
-Status: draft PR. Migration 1991, mirror `db/sql/1991_site_visit_photos.sql`, contract 0.15.1991.
+Status: draft PR. Migration 4904, mirror `db/sql/4904_site_visit_photos.sql`, contract 0.15.4904.
 
 ## What the owner asked
 The site-visit register gets photo fields: configurable required/optional with a minimum count, feeding the Gallery (dashboard proposals row DAY1-39; on top of #492 and #530).
