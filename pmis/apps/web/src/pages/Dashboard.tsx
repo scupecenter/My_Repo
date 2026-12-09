@@ -1197,7 +1197,7 @@ export function Dashboard() {
               {t("common.loading")}
             </span>
           )}
-          <span className="ms-auto print:hidden"><ScreenSettingsLink screen="dashboard" /></span>
+          <span className="ms-auto flex items-center gap-2 print:hidden"><Link to="/control-room" className="btn" data-testid="dash-go-control-room">{t("dash.control_room")}</Link><ScreenSettingsLink screen="dashboard" /></span>
         </div>
         <p className="text-mute">{t("dash.subtitle")}</p>
       </header>

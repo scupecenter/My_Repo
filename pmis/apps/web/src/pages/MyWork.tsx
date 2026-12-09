@@ -23,6 +23,7 @@ import { ColumnMenu, Empty, HeaderRow, pin, rowPad, totalWidth, tracks, Trunc, u
 import { displayAttrs, PastedChip, ROWNO_COL, RowNo, SearchBox, TableCount, TableToolbar } from '@/components/TableStandard';
 import { ExportMenu } from '@/components/RecordTools';
 import { decodeFilter, encodeFilter, type FilterTree } from '@/api/views';
+import { useMediaQuery } from '@/lib/useMediaQuery';
 import type { ColDef } from '@/lib/tablePrefs';
 
 const SLA_CHIP: Record<string, string> = { green: 'bg-doneBg text-doneInk', amber: 'bg-waitBg text-waitInk', red: 'bg-lateBg text-lateInk', none: 'bg-lockBg text-lockInk' };
@@ -108,6 +109,8 @@ export function MyWork() {
   const loaded = [late, doNow, waiting, pool].every((x) => x.isSuccess);
   const active = !!(q.trim() || adv);
   const tbl = useTablePrefs('my-work', DEFS);
+  // A15: on a phone the list turns into cards (the TaskCard above); the wide table is untouched
+  const narrow = useMediaQuery('(max-width: 640px)');
   const label = (id: string) => t(LABEL[id] ?? id);
   const clearAll = () => setParams({ q: '', adv: '' });
   const myViews: ViewOption[] = [
@@ -158,8 +161,8 @@ export function MyWork() {
           rows: () => { let i = 0; return BUCKETS.flatMap(([k]) => (qs[k].data?.items ?? []).map((x) => [++i, t(`myWork.${k}`), x.site_code, x.task_code, (i18n.language === 'ar' && x.name_ar) || x.name_en, x.sla?.colour ?? ''])); } }} />} />
       {pickedTasks.length > 0 && <MyWorkBulk picked={pickedTasks} onDone={() => setPick(new Set())} />}
       <div className="card gx relative overflow-auto" {...displayAttrs(tbl.display)} data-testid="my-work-table">
-        <div className="sticky top-0 z-20"><HeaderRow api={tbl} label={label} testid="my-work-head" /></div>
-        <div style={{ minWidth: totalWidth(tbl.cols, false) }}>
+        {!narrow && <div className="sticky top-0 z-20"><HeaderRow api={tbl} label={label} testid="my-work-head" /></div>}
+        <div style={narrow ? undefined : { minWidth: totalWidth(tbl.cols, false) }}>
           {BUCKETS.map(([id, Icon]) => {
             const all = qs[id].data?.items ?? [];
             const items = slaPick ? all.filter((x) => slaOf(x) === slaPick) : all;
@@ -170,7 +173,10 @@ export function MyWork() {
                   <h2 className="flex items-center gap-2 border-b border-line bg-card2 px-3 py-2 text-sm font-bold"><input type="checkbox" aria-label={t('mywork_bulk.select_group', { group: t(`myWork.${id}`) })} data-testid={`mywork-select-${id}`} checked={items.length > 0 && items.every((x) => pick.has(x.id))} onChange={() => setPick((c) => { const x = new Set(c); const all = items.every((y) => x.has(y.id)); for (const y of items) { if (all) x.delete(y.id); else x.add(y.id); } return x; })} /><Icon size={16} />{t(`myWork.${id}`)}
                     <span className="chip border border-line" data-testid={`my-work-count-${id}`}>{slaPick ? items.length : (qs[id].data?.counts?.filtered ?? items.length)}</span>
                     <GroupSummary testid={`my-work-summary-${id}`} group={t(`myWork.${id}`)} segments={segments} active={slaPick} onPick={(k) => setParams({ sla: k ?? '' })} show={tbl.display.groupbar} /></h2>
-                  {items.length ? <div role="list">{items.map((x) => <Row key={x.id} task={x} n={++n} tbl={tbl} onOpen={setOpen} checked={pick.has(x.id)} onCheck={() => flip(x.id)} />)}</div> : <p className="p-3 text-center text-sm text-mute">{t('myWork.nothing')}</p>}
+                  {items.length ? (narrow
+                    ? <ul className="space-y-2 p-2" data-testid={`my-work-cards-${id}`}>{items.map((x) => <TaskCard key={x.id} task={x} onOpen={setOpen} />)}</ul>
+                    : <div role="list">{items.map((x) => <Row key={x.id} task={x} n={++n} tbl={tbl} onOpen={setOpen} checked={pick.has(x.id)} onCheck={() => flip(x.id)} />)}</div>)
+                    : <p className="p-3 text-center text-sm text-mute">{t('myWork.nothing')}</p>}
                 </section>
               </Fragment>
             );
