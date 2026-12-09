@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BookmarkPlus, Columns2, LayoutGrid, RotateCcw, Square, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { UnsavedGuard } from "@/lib/unsavedGuard";
 import { useTranslation } from "react-i18next";
 import {
@@ -8,12 +8,18 @@ import {
   type WidgetTab,
 } from "@/api/dashboardWidgets";
 import {
+  CARD_SPANS,
+  FULL_SPAN,
+  compactWidths,
   effectiveLayout,
+  effectiveSpan,
+  presetWidths,
+  snapSpan,
+  stepSpan,
   moveRow,
   tabRows,
   templateLayouts,
   setSection,
-  toggleWidth,
   toLayout,
   type CardRow,
   type TabLayout,
@@ -32,12 +38,19 @@ export function DashboardWidgets({
   personal,
   versions,
   global,
+  draftWidths,
+  onDraftWidths,
+  onOpenChange,
 }: {
   tab: WidgetTab;
   cards: { code: string; label: string }[];
   personal: Record<string, TabLayout> | undefined;
   versions: Record<string, number>;
   global: Record<string, TabLayout> | undefined;
+  /** Card widths being edited (null = none); the dashboard shows them live and the resize handles change them. */
+  draftWidths: Record<string, number> | null;
+  onDraftWidths: (w: Record<string, number> | null) => void;
+  onOpenChange: (open: boolean) => void;
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -53,18 +66,38 @@ export function DashboardWidgets({
   const err = ops.save.error ?? ops.saveTemplate.error ?? ops.applyTemplate.error;
 
   const set = (next: CardRow[]) => setDraft(next);
-  const done = () => setDraft(null);
+  const done = () => {
+    setDraft(null);
+    onDraftWidths(null);
+  };
+  const widths = draftWidths ?? base?.widths ?? {};
+  const dirty = !!draft || !!draftWidths;
+  const payload = () => ({ tab, ...toLayout(rows), version: versions[tab] ?? 0, ...(draftWidths ? { widths: compactWidths(draftWidths) } : {}) });
+  // One width model: a card's own span wins; a half flag is the preset span 3. Choosing a span replaces the preset, choosing the preset replaces the span.
+  const spanNow = (r: CardRow) => effectiveSpan(widths, r.half ? [r.code] : [], r.code);
+  const setSpan = (code: string, span: number) => {
+    onDraftWidths({ ...widths, [code]: span });
+    set(rows.map((x) => (x.code === code ? { ...x, half: false } : x)));
+  };
+  const togglePreset = (r: CardRow) => {
+    const narrower = spanNow(r) < FULL_SPAN;
+    onDraftWidths(presetWidths(widths, r.code));
+    set(rows.map((x) => (x.code === r.code ? { ...x, half: !narrower } : x)));
+  };
 
   return (
     <div className="print:hidden" data-testid="dash-widgets">
-      <UnsavedGuard scope="inline" dirty={!!draft} label={t("dashWidgets.title")} onSave={() => new Promise<boolean>((res) => ops.save.mutate({ tab, ...toLayout(rows), version: versions[tab] ?? 0 }, { onSuccess: () => { done(); res(true); }, onError: () => res(false) }))} />
+      <UnsavedGuard scope="inline" dirty={dirty} label={t("dashWidgets.title")} onSave={() => new Promise<boolean>((res) => ops.save.mutate(payload(), { onSuccess: () => { done(); res(true); }, onError: () => res(false) }))} />
       <button
         type="button"
         className="btn"
         aria-expanded={open}
         title={t("dashWidgets.open_hint")}
         data-testid="dash-widgets-toggle"
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          onOpenChange(!open);
+          setOpen((v) => !v);
+        }}
       >
         <LayoutGrid size={16} aria-hidden />
         {t("dashWidgets.open")}
@@ -88,13 +121,27 @@ export function DashboardWidgets({
                     />
                     <span className={r.shown ? "" : "text-mute line-through"}>{labelOf[r.code] ?? r.code}</span>
                   </label>
+                  <select
+                    className="input w-28 py-0 text-xs"
+                    value={spanNow(r)}
+                    title={t("dashWidgets.width_hint")}
+                    aria-label={t("dashWidgets.width", { name: labelOf[r.code] ?? r.code })}
+                    data-testid={`dw-span-${r.code}`}
+                    onChange={(e) => setSpan(r.code, Number(e.target.value))}
+                  >
+                    {CARD_SPANS.map((n) => (
+                      <option key={n} value={n}>
+                        {t(`dashWidgets.span_${n}`)}
+                      </option>
+                    ))}
+                  </select>
                   <button type="button" className="btn btn-ghost p-1" disabled={i === 0} title={t("dashWidgets.up_hint")} aria-label={t("dashWidgets.up", { name: labelOf[r.code] ?? r.code })} data-testid={`dw-up-${r.code}`} onClick={() => set(moveRow(rows, i, -1))}>
                     <ArrowUp size={14} />
                   </button>
                   <button type="button" className="btn btn-ghost p-1" disabled={i === rows.length - 1} title={t("dashWidgets.down_hint")} aria-label={t("dashWidgets.down", { name: labelOf[r.code] ?? r.code })} data-testid={`dw-down-${r.code}`} onClick={() => set(moveRow(rows, i, 1))}>
                     <ArrowDown size={14} />
                   </button>
-                  {r.half && (
+                  {spanNow(r) < FULL_SPAN && (
                     <>
                       <button type="button" className="btn btn-ghost p-1" disabled={i === 0} title={t("dashWidgets.left_hint")} aria-label={t("dashWidgets.left", { name: labelOf[r.code] ?? r.code })} data-testid={`dw-left-${r.code}`} onClick={() => set(moveRow(rows, i, -1))}>
                         <ArrowLeft size={14} className="rtl:hidden" />
@@ -106,8 +153,8 @@ export function DashboardWidgets({
                       </button>
                     </>
                   )}
-                  <button type="button" className="btn btn-ghost p-1" aria-pressed={!!r.half} title={r.half ? t("dashWidgets.width_full_hint") : t("dashWidgets.width_half_hint")} aria-label={t("dashWidgets.width", { name: labelOf[r.code] ?? r.code })} data-testid={`dw-width-${r.code}`} onClick={() => set(toggleWidth(rows, r.code))}>
-                    {r.half ? <Columns2 size={14} /> : <Square size={14} />}
+                  <button type="button" className="btn btn-ghost p-1" aria-pressed={spanNow(r) < FULL_SPAN} title={spanNow(r) < FULL_SPAN ? t("dashWidgets.width_full_hint") : t("dashWidgets.width_half_hint")} aria-label={t("dashWidgets.width", { name: labelOf[r.code] ?? r.code })} data-testid={`dw-width-${r.code}`} onClick={() => togglePreset(r)}>
+                    {spanNow(r) < FULL_SPAN ? <Columns2 size={14} /> : <Square size={14} />}
                   </button>
                   <input
                     type="text"
@@ -127,14 +174,14 @@ export function DashboardWidgets({
               <button
                 type="button"
                 className="btn btn-accent"
-                disabled={!draft || ops.save.isPending}
+                disabled={!dirty || ops.save.isPending}
                 title={t("dashWidgets.save_hint")}
                 data-testid="dw-save"
-                onClick={() => ops.save.mutate({ tab, ...toLayout(rows), version: versions[tab] ?? 0 }, { onSuccess: done })}
+                onClick={() => ops.save.mutate(payload(), { onSuccess: done })}
               >
                 {t("dashWidgets.save")}
               </button>
-              <button type="button" className="btn" disabled={!draft} title={t("dashWidgets.discard_hint")} data-testid="dw-discard" onClick={done}>
+              <button type="button" className="btn" disabled={!dirty} title={t("dashWidgets.discard_hint")} data-testid="dw-discard" onClick={done}>
                 {t("dashWidgets.discard")}
               </button>
               <button type="button" className="btn" disabled={!mine || ops.reset.isPending} title={t("dashWidgets.reset_hint")} data-testid="dw-reset" onClick={() => ops.reset.mutate(tab, { onSuccess: done })}>
@@ -162,7 +209,7 @@ export function DashboardWidgets({
                 disabled={!name.trim() || ops.saveTemplate.isPending}
                 title={t("dashWidgets.template_save_hint")}
                 data-testid="dw-template-save"
-                onClick={() => ops.saveTemplate.mutate({ name: name.trim(), layouts: templateLayouts(TABS, personal, global, { tab, rows }) }, { onSuccess: () => setName("") })}
+                onClick={() => ops.saveTemplate.mutate({ name: name.trim(), layouts: templateLayouts(TABS, personal, global, { tab, rows, widths }) }, { onSuccess: () => setName("") })}
               >
                 <BookmarkPlus size={14} aria-hidden />
                 {t("dashWidgets.template_save")}
@@ -189,6 +236,66 @@ export function DashboardWidgets({
             </p>
           )}
         </section>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Item 12: one dashboard card in the 6 column grid. While the customize panel is open a handle on the inline-end edge resizes it: drag (the width snaps to a
+ * third, half, two thirds or full) or use the arrow keys on the handle. The handle only exists from the lg breakpoint up, where the grid has 6 columns.
+ */
+const SPAN_CLASS: Record<number, string> = { 2: "md:col-span-2", 3: "md:col-span-3", 4: "md:col-span-4", 6: "md:col-span-6" };
+export function CardFrame({ code, label, span, editing, onSpan, children }: { code: string; label: string; span: number; editing: boolean; onSpan: (n: number) => void; children: ReactNode }) {
+  const { t } = useTranslation();
+  const ref = useRef<HTMLDivElement>(null);
+  const start = useRef<{ x: number; w: number; sign: number } | null>(null);
+  const down = (e: PointerEvent<HTMLDivElement>) => {
+    const el = ref.current;
+    if (!el) return;
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    start.current = { x: e.clientX, w: el.getBoundingClientRect().width, sign: getComputedStyle(el).direction === "rtl" ? -1 : 1 };
+  };
+  const move = (e: PointerEvent<HTMLDivElement>) => {
+    const s = start.current;
+    const row = ref.current?.closest<HTMLElement>('[data-testid="dash-card-grid"]') ?? ref.current?.parentElement;
+    if (!s || !row) return;
+    onSpan(snapSpan(s.w + (e.clientX - s.x) * s.sign, row.clientWidth));
+  };
+  const up = () => {
+    start.current = null;
+  };
+  const key = (e: KeyboardEvent<HTMLDivElement>) => {
+    const rtl = ref.current ? getComputedStyle(ref.current).direction === "rtl" : false;
+    const wider = rtl ? "ArrowLeft" : "ArrowRight";
+    const narrower = rtl ? "ArrowRight" : "ArrowLeft";
+    if (e.key === wider) onSpan(stepSpan(span, 1));
+    else if (e.key === narrower) onSpan(stepSpan(span, -1));
+    else if (e.key === "Home") onSpan(FULL_SPAN);
+    else return;
+    e.preventDefault();
+  };
+  return (
+    <div ref={ref} className={`relative min-w-0 space-y-4 empty:hidden ${SPAN_CLASS[span] ?? SPAN_CLASS[FULL_SPAN]}`} data-testid={`dash-card-${code}`} data-span={span}>
+      {children}
+      {editing && (
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-valuemin={CARD_SPANS[0]}
+          aria-valuemax={FULL_SPAN}
+          aria-valuenow={span}
+          aria-label={t("dashWidgets.resize", { name: label })}
+          title={t("dashWidgets.resize_hint")}
+          tabIndex={0}
+          data-testid={`dash-resize-${code}`}
+          className="absolute inset-y-0 end-0 z-10 hidden w-2 cursor-ew-resize rounded bg-accent/30 hover:bg-accent/60 focus-visible:bg-accent md:block print:hidden"
+          onPointerDown={down}
+          onPointerMove={move}
+          onPointerUp={up}
+          onPointerCancel={up}
+          onKeyDown={key}
+        />
       )}
     </div>
   );

@@ -9,6 +9,8 @@ const layout = z
     // DB-R: the default width (half) and the heading above a card, for everyone without a layout of their own
     half: z.array(code).max(60).optional(),
     sections: z.record(code, z.string().min(1).max(60)).optional(),
+    // 3901: the default card widths (2, 3, 4 or 6 columns), for everyone without a layout of their own
+    widths: z.record(code, z.union([z.literal(2), z.literal(3), z.literal(4), z.literal(6)])).optional(),
   })
   .strict();
 const whole = z.number().int().min(0).max(100000).nullable();
