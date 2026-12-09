@@ -187,6 +187,8 @@ import { WeightsController } from './dashboard/weights.controller';
 import { WeightsService } from './dashboard/weights.service';
 import { TeamScopeMatchController } from './settings/team-scope-match.controller';
 import { TeamScopeMatchService } from './settings/team-scope-match.service';
+import { RegistersCopySettingsController } from './settings/registers-copy-settings.controller';
+import { RegistersCopySettingsService } from './settings/registers-copy-settings.service';
 import { GecolOrderWarningsController } from './settings/gecol-order-warnings.controller';
 import { GecolOrderWarningsService } from './settings/gecol-order-warnings.service';
 import { ImportsSettingsController } from './settings/imports-settings.controller';
@@ -401,6 +403,7 @@ StartChecklistController,
 LinkTriggersController, 
 GuestAccessController,
       CapacityController,
+      RegistersCopySettingsController, // m124 copy cap (own line)
       PartialCreditController, // 0.15.269 progress standards
       EmailInController, // email-in (own line)
       SigninBlockController, // sign-in block (own line)
@@ -488,6 +491,7 @@ StartChecklistService,
 LinkTriggersService, 
 GuestAccessService,
       CapacityService, HealthChecks,
+      RegistersCopySettingsService, // m124 copy cap (own line)
       PartialCreditService, // 0.15.269 progress standards
       EmailInService, // email-in (own line)
       SigninBlockService, // sign-in block (own line)
