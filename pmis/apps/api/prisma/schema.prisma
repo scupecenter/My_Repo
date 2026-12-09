@@ -690,6 +690,7 @@ model Site {
   workflow_version_id     String            @db.Uuid // the workflow version this site runs on; changed only by migration
   sub_region              String?
   cluster_id              String?           @db.Uuid
+  handover_engineer_id    String?           @db.Uuid
   latitude                Decimal?          @db.Decimal(9, 6)
   longitude               Decimal?          @db.Decimal(9, 6)
   address                 String?

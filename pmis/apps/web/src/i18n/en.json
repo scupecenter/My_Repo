@@ -10897,6 +10897,16 @@
     "note": "Preparing your workspace",
     "version": "Version {{v}}"
   },
+  "omset": {
+    "title": "O&M team",
+    "note": "Whether the operations and maintenance team is assigned. While off, the TE final acceptance (D18) shows in the TE view; once the O&M team is assigned, it shows in the O&M view instead. CW DLP and CW FAC always stay in the CW view.",
+    "on": "The O&M team is assigned: TE FAC shows in the O&M view.",
+    "off": "The O&M team is not assigned: TE FAC shows in the TE view.",
+    "turn_on": "Mark the O&M team as assigned",
+    "turn_off": "Mark the O&M team as not assigned",
+    "confirm_on": "TE FAC (D18) moves from the TE view to the O&M view for every site.",
+    "confirm_off": "TE FAC (D18) moves back from the O&M view to the TE view for every site."
+  },
   "capset": {
     "title": "Capacity planning",
     "note": "The crews of each region, their skills and the person-days a task needs. The Capacity screen compares them with the open tasks, week by week. Nothing here changes a task.",
