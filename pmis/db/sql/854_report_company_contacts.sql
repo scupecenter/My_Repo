@@ -78,6 +78,7 @@ CREATE TABLE IF NOT EXISTS report_delivery_contacts (
 );
 COMMENT ON TABLE report_delivery_contacts IS 'Report Center delivery log of company contacts (contract 0.15.854): one row per contact with the address as it was when the notice was queued. Door table.';
 ALTER TABLE report_delivery_contacts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE report_delivery_contacts FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'report_delivery_contacts' AND policyname = 'report_delivery_contacts_door') THEN
     CREATE POLICY report_delivery_contacts_door ON report_delivery_contacts FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
