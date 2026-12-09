@@ -8293,7 +8293,7 @@ export interface paths {
         };
         /**
          * The most sites one Copy to sites request may name
-         * @description m124, migration 1415. Every signed-in user may read it. Default 25, range 1 to 100. Decision by Instinct as tech lead (spec PR 1471).
+         * @description m124, migration 9524. Every signed-in user may read it. Default 25, range 1 to 100. Decision by Instinct as tech lead (spec PR 1471).
          */
         get: operations["getRegistersCopySettings"];
         /**
@@ -12931,10 +12931,10 @@ export interface paths {
         put?: never;
         /**
          * Copy a record to other sites (partial success)
-         * @description m124 (migrations 1415, 1416; decisions by Instinct as tech lead, spec PR 1471). Each target site goes through the register's own create path as the caller
+         * @description m124 (migration 9524; decisions by Instinct as tech lead, spec PR 1471). Each target site goes through the register's own create path as the caller
          *     (`reg_save_record`): rights per site, the entry-holder rule, locks, scope, duplicate checks and the create audit all apply per copy. A site that refuses
          *     is listed as `skipped` with the error code as `reason` (never copied); the others are kept, so the answer is 200 with both lists. The copy starts in
-         *     `entry` with `data.copied_from` (source id, request id). Fields: the active, non-derived ones, without the duplicate-warned numbers (PR No., PO / WO No.)
+         *     `entry` with `data.copied_from` (source id, request id). Fields: the active, non-derived ones, without the columns flagged to warn about a duplicate (Settings > Register columns)
          *     unless listed in `fields`; `fields` narrows the list (422 `not_copyable` for an unknown code). Document slots are not copied; non-site dates are.
          *     `site_ids` at most the Settings limit `registers.copy_max_sites` (default 25; 422 `too_many`). Registers without a site: 422 `not_site_scoped`.
          *     The same `request_id` again returns the copies already made (`already: true`). The source is never changed. No sync after creation.

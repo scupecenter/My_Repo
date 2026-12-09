@@ -19,7 +19,7 @@ vi.mock('./RegisterFieldTypes', () => ({
 }));
 
 const def = { register_key: 'procurement', site_scoped: true, fields: [
-  { code: 'pr_no', label_en: 'PR No.', label_ar: 'رقم الطلب', type: 'text' },
+  { code: 'pr_no', label_en: 'PR No.', label_ar: 'رقم الطلب', type: 'text', warn_duplicates: true },
   { code: 'pr_date', label_en: 'PR date', label_ar: 'تاريخ الطلب', type: 'date' },
   { code: 'total', label_en: 'Total', label_ar: 'الإجمالي', type: 'number', read_only: true },
   { code: 'file1', label_en: 'File', label_ar: 'ملف', type: 'file' },

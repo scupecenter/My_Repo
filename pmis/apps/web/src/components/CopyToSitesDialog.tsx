@@ -6,7 +6,6 @@ import { Link } from 'react-router-dom';
 import { useCopyToSites, useCopyToSitesLimit, type CopyToSitesResult } from '@/api/registers';
 import type { RegisterDefinition, RegisterRecord } from '@/api/types';
 import { registerErrorMessage } from '@/lib/registerErrors';
-import { DUPLICATE_WARNED_FIELDS } from './DuplicateNumberNote';
 import { fieldLabel } from './RegisterFields';
 import { MultiSiteInput } from './RegisterFieldTypes';
 import { useToast } from './Toast';
@@ -24,7 +23,7 @@ export function CopyToSitesDialog({ def, record, open, onClose }: { def: Registe
   const copy = useCopyToSites(def.register_key);
   const limit = useCopyToSitesLimit();
   const fields = copyableFields(def);
-  const skipByDefault = new Set(DUPLICATE_WARNED_FIELDS[def.register_key] ?? []);
+  const skipByDefault = new Set(fields.filter((f) => (f as { warn_duplicates?: boolean }).warn_duplicates).map((f) => f.code));
   const [sites, setSites] = useState<string[]>([]);
   const [off, setOff] = useState<Set<string>>(() => new Set(skipByDefault));
   const [reason, setReason] = useState('');

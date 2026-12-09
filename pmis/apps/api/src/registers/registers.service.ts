@@ -980,7 +980,7 @@ export class RegistersService {
    * m124 (migration 9524; spec PR 1471): copy one record to other sites. Each target goes through the register's own create path (reg_save_record, as the
    * caller), so rights, entry-holder rule, locks, scope, duplicate checks and the create audit apply per copy. A target that refuses is reported as skipped, never
    * copied; the others are kept (partial success). The copy starts in `entry`, with `copied_from` in its data. Fields: the active, non-derived ones, without the
-   * duplicate-warned numbers (PR No., PO / WO No.) unless the caller lists them; the caller may narrow the list. Document slots are not copied; non-site dates are.
+   * the columns flagged to warn about a duplicate (Settings > Register columns) unless the caller lists them; the caller may narrow the list. Document slots are not copied; non-site dates are.
    * Idempotent per (source, target site) within one `request_id`. One audit row per copy (create + register_record_copy) and one for the request.
    */
   async copyToSites(auth: AuthContext, key: string, id: string, rawBody: unknown): Promise<Record<string, unknown>> {
@@ -994,7 +994,7 @@ export class RegistersService {
     // a copy is made from the version in front of the caller; the source is never changed
     const { rows: fieldRows } = await this.fieldRows(key);
     const copyable = new Set(fieldRows.filter((f) => !f.derived).map((f) => f.code));
-    const numbers = new Set(DUPLICATE_WARNED_FIELDS[key] ?? []);
+    const numbers = new Set((await this.warnedFields([key])).get(key) ?? []);
     let codes: string[];
     if (body.fields) {
       const bad = body.fields.filter((c) => !copyable.has(c));
