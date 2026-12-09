@@ -57,7 +57,7 @@ export function IssueTaskMap() {
                 <td className="p-2">{r.stage_code}</td>
                 <td className="p-2">{r.is_active ? label('IssueCategory', r.category) : t('issueMap.not_classified')}</td>
                 <td className="p-2">{r.is_active ? label('BlockerReason', r.blocker_reason) || t('issueMap.not_classified') : ''}</td>
-                <td className="p-2"><button className="btn" data-testid={`issue-map-edit-${r.task_code}`} onClick={() => open(r)}>{t('issueMap.edit')}</button></td>
+                <td className="p-2"><button type="button" className="btn" data-testid={`issue-map-edit-${r.task_code}`} onClick={() => open(r)}>{t('issueMap.edit')}</button></td>
               </tr>
             ))}
           </tbody>
@@ -81,8 +81,8 @@ export function IssueTaskMap() {
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />{t('issueMap.active')}</label>
             <label className="block text-sm">{t('issueMap.why')}<input className="input mt-1 w-full" data-testid="issue-map-why" value={why} onChange={(e) => setWhy(e.target.value)} /></label>
             <div className="flex justify-end gap-2">
-              <button className="btn" onClick={() => setDlg(null)}>{t('issueMap.cancel')}</button>
-              <button className="btn btn-accent" data-testid="issue-map-save" disabled={why.trim().length < 3 || !cat || save.isPending} onClick={submit}>{t('issueMap.save')}</button>
+              <button type="button" className="btn" onClick={() => setDlg(null)}>{t('issueMap.cancel')}</button>
+              <button type="button" className="btn btn-accent" data-testid="issue-map-save" disabled={why.trim().length < 3 || !cat || save.isPending} onClick={submit}>{t('issueMap.save')}</button>
             </div>
           </div>
         </div>

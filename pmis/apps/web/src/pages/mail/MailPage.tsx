@@ -68,11 +68,11 @@ function Mailbox({ account }: { account: { status: string; last_error: string | 
           <p className="text-sm text-mute" data-testid="mail-account-line">{account.email_address} · {t(`mailbox.status_${account.status}`)}</p>
         </div>
         <div className="flex gap-2">
-          <button className="btn" data-testid="mail-sync" disabled={sync.isPending}
+          <button type="button" className="btn" data-testid="mail-sync" disabled={sync.isPending}
             onClick={() => sync.mutate(undefined, { onError: (e) => toast(e.problem.detail ?? e.problem.code), onSuccess: (r) => toast(t('mailbox.synced', { count: r.stored })) })}>
             {t('mailbox.syncNow')}
           </button>
-          <button className="btn btn-accent" data-testid="mail-compose" onClick={() => setCompose((v) => !v)}>{t('mailbox.compose')}</button>
+          <button type="button" className="btn btn-accent" data-testid="mail-compose" onClick={() => setCompose((v) => !v)}>{t('mailbox.compose')}</button>
         </div>
       </div>
       {account.status === 'error' && account.last_error && <p role="alert" className="rounded-md bg-waitBg p-2 text-sm text-waitInk" data-testid="mail-last-error">{account.last_error}</p>}
@@ -81,7 +81,7 @@ function Mailbox({ account }: { account: { status: string; last_error: string | 
       <ul className="divide-y divide-line" data-testid="mail-list">
         {(messages.data ?? []).map((m) => (
           <li key={m.id}>
-            <button className={`block w-full p-2 text-start hover:bg-hover ${m.is_read ? '' : 'font-bold'}`} data-testid={`mail-row-${m.id}`} onClick={() => setOpen(open === m.id ? null : m.id)}>
+            <button type="button" className={`block w-full p-2 text-start hover:bg-hover ${m.is_read ? '' : 'font-bold'}`} data-testid={`mail-row-${m.id}`} onClick={() => setOpen(open === m.id ? null : m.id)}>
               <span className="flex justify-between gap-2 text-sm"><span className="truncate">{m.from_address}</span><span className="text-xs text-mute">{new Date(m.received_at).toLocaleString()}</span></span>
               <span className="block truncate text-sm">{m.subject || t('mailbox.noSubject')}</span>
               <span className="block truncate text-xs text-mute">{m.snippet}</span>
@@ -133,7 +133,7 @@ function Compose({ onDone }: { onDone: () => void }) {
       <input className="input w-full" data-testid="mail-compose-to" placeholder={t('mailbox.to')} value={to} onChange={(e) => setTo(e.target.value)} required />
       <input className="input w-full" data-testid="mail-compose-subject" placeholder={t('mailbox.subject')} value={subject} onChange={(e) => setSubject(e.target.value)} required />
       <textarea className="input h-32 w-full" data-testid="mail-compose-body" placeholder={t('mailbox.body')} value={text} onChange={(e) => setText(e.target.value)} required />
-      <button className="btn btn-accent" data-testid="mail-compose-send" disabled={send.isPending}>{t('mailbox.send')}</button>
+      <button type="submit" className="btn btn-accent" data-testid="mail-compose-send" disabled={send.isPending}>{t('mailbox.send')}</button>
     </form>
   );
 }
@@ -152,7 +152,7 @@ function SharedQueue() {
       <h2 className="font-bold">{t('mailbox.sharedTitle')}</h2>
       <div className="flex flex-wrap gap-2" data-testid="mail-shared-list">
         {inboxes.data.map((i) => (
-          <button key={i.id} className={`btn ${sel === i.id ? 'btn-accent' : ''}`} data-testid={`mail-shared-${i.id}`} onClick={() => setSel(sel === i.id ? null : i.id)}>
+          <button type="button" key={i.id} className={`btn ${sel === i.id ? 'btn-accent' : ''}`} data-testid={`mail-shared-${i.id}`} onClick={() => setSel(sel === i.id ? null : i.id)}>
             {i.name} <span className="chip ms-1">{i.open_count}</span>
           </button>
         ))}
@@ -167,11 +167,11 @@ function SharedQueue() {
               <p className="whitespace-pre-wrap">{it.body_text}</p>
               <div className="flex gap-2">
                 {it.state === 'open' && (
-                  <button className="btn" data-testid={`mail-claim-${it.id}`} disabled={claim.isPending}
+                  <button type="button" className="btn" data-testid={`mail-claim-${it.id}`} disabled={claim.isPending}
                     onClick={() => claim.mutate(it.id, { onError: (e) => toast(e.problem.detail ?? e.problem.code) })}>{t('mailbox.claim')}</button>
                 )}
                 {it.state !== 'done' && (
-                  <button className="btn" data-testid={`mail-done-${it.id}`} disabled={done.isPending}
+                  <button type="button" className="btn" data-testid={`mail-done-${it.id}`} disabled={done.isPending}
                     onClick={() => done.mutate({ id: it.id, note: '' }, { onError: (e) => toast(e.problem.detail ?? e.problem.code) })}>{t('mailbox.done')}</button>
                 )}
               </div>

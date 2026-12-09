@@ -23,7 +23,7 @@ export function PhotoRulesSettingsCard() {
       <div><h2 className="font-bold">{t('photoRules.title')}</h2><p className="text-sm text-mute">{t('photoRules.note')}</p></div>
       <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" data-testid="dpg-in-app" checked={a} onChange={(e) => setInApp(e.target.checked)} />
         <span><span className="font-semibold">{t('photoRules.in_app')}</span><span className="block text-xs text-mute">{t('photoRules.in_app_note')}</span></span></label>
-      <button className="btn btn-accent" data-testid="dpg-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
+      <button type="button" className="btn btn-accent" data-testid="dpg-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="dpg-dialog" title={t('photoRules.title')} busy={save.isPending} error={save.isError ? errText(save.error, t) : null}
           onSubmit={(reason) => save.mutate({ version: cur.version, reason, require_in_app_camera: a }, { onSuccess: () => { toast(t('settings.audited')); done(); } })}>

@@ -62,7 +62,7 @@ export function DuplicateRowsCard() {
       </details>
       <p className="text-xs text-mute">{t('dupRows.excluded')}</p>
       {cur.can_edit
-        ? <button className="btn btn-accent" data-testid="duprows-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
+        ? <button type="button" className="btn btn-accent" data-testid="duprows-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
         : <p className="text-sm text-mute" data-testid="duprows-readonly">{t('importsSettings.readonly')}</p>}
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="duprows-dialog" title={t('dupRows.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}

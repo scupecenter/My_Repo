@@ -72,7 +72,7 @@ export function AsBuiltItems() {
         </select>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="asb-show-inactive" checked={inactive} onChange={(e) => setInactive(e.target.checked)} />{t('wh.show_inactive')}</label>
         <Link className="btn ms-auto" to="/registers/as_built">{t('asb.back')}</Link>
-        {admin && <button className="btn btn-primary" data-testid="asb-new" onClick={() => open({ mode: 'new' })}><Plus size={16} />{t('wh.new_item')}</button>}
+        {admin && <button type="button" className="btn btn-primary" data-testid="asb-new" onClick={() => open({ mode: 'new' })}><Plus size={16} />{t('wh.new_item')}</button>}
       </div>
       <div className="card overflow-x-auto">
         <table className="w-full text-sm">
@@ -84,8 +84,8 @@ export function AsBuiltItems() {
                 <td className="px-3 py-2">{(i18n.language === 'ar' && x.name_ar) || x.name_en}</td><td className="px-3 py-2">{x.unit}</td><td className="mono px-3 py-2">{x.warehouse_item_code ?? '—'}</td>
                 <td className="px-3 py-2"><span className={`chip ${x.is_active ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`}>{t(x.is_active ? 'wh.active' : 'wh.inactive')}</span></td>
                 <td className="px-3 py-2 text-end">{admin && x.is_active && <>
-                  <button className="btn" data-testid={`asb-edit-${x.code}`} onClick={() => open({ mode: 'edit', item: x })}>{t('wh.edit')}</button>{' '}
-                  <button className="btn" data-testid={`asb-off-${x.code}`} onClick={() => open({ mode: 'off', item: x })}>{t('wh.deactivate')}</button></>}</td>
+                  <button type="button" className="btn" data-testid={`asb-edit-${x.code}`} onClick={() => open({ mode: 'edit', item: x })}>{t('wh.edit')}</button>{' '}
+                  <button type="button" className="btn" data-testid={`asb-off-${x.code}`} onClick={() => open({ mode: 'off', item: x })}>{t('wh.deactivate')}</button></>}</td>
               </tr>
             ))}
           </tbody>

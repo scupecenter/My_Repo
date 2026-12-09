@@ -27,12 +27,12 @@ export function EnrolCodeDialog({ code, expiresAt, name, onClose }: { code: stri
           <Dialog.Description className="text-mute">{t('twoFactor.code_dialog_body', { name })}</Dialog.Description>
           <div className="flex items-center gap-2">
             <code className="mono flex-1 select-all break-all rounded-md border border-line bg-card2 p-3 text-center text-2xl font-bold tracking-widest" dir="ltr" data-testid="enrol-code-value">{code}</code>
-            <button className="btn" data-testid="enrol-code-copy" onClick={() => void copy()}>{copied ? <Check size={16} /> : <Copy size={16} />}{copied ? t('twoFactor.copied') : t('twoFactor.copy')}</button>
+            <button type="button" className="btn" data-testid="enrol-code-copy" onClick={() => void copy()}>{copied ? <Check size={16} /> : <Copy size={16} />}{copied ? t('twoFactor.copied') : t('twoFactor.copy')}</button>
           </div>
           {failed && <p role="alert" className="text-sm text-lateInk">{t('twoFactor.copy_failed')}</p>}
           <p className="text-sm" data-testid="enrol-code-expiry">{t('twoFactor.code_dialog_expires', { date: fmtDateTime(expiresAt, i18n.language) })}</p>
           <p role="alert" className="flex gap-2 rounded-md bg-waitBg p-3 text-sm text-waitInk" data-testid="enrol-code-warning"><TriangleAlert size={16} className="mt-0.5 shrink-0" />{t('twoFactor.code_dialog_warning')}</p>
-          <div className="flex justify-end"><button className="btn btn-accent" data-testid="enrol-code-done" onClick={onClose}>{t('twoFactor.code_dialog_done')}</button></div>
+          <div className="flex justify-end"><button type="button" className="btn btn-accent" data-testid="enrol-code-done" onClick={onClose}>{t('twoFactor.code_dialog_done')}</button></div>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

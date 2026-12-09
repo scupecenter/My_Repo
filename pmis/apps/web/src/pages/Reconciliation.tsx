@@ -70,7 +70,7 @@ export function ReconciliationPage() {
                 <label htmlFor="mi-file" className="text-sm font-semibold">{t('mi.file')}</label>
                 <input id="mi-file" type="file" accept=".xlsx" data-testid="mi-file" className="input mt-1" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setError(null); }} />
               </div>
-              <button className="btn btn-primary" data-testid="mi-upload" disabled={!file || upload.isPending} onClick={send}><FileUp size={16} />{t('mi.upload')}</button>
+              <button type="button" className="btn btn-primary" data-testid="mi-upload" disabled={!file || upload.isPending} onClick={send}><FileUp size={16} />{t('mi.upload')}</button>
             </div>
             {error && (
               <div role="alert" data-testid="mi-upload-error" data-reason={error.reason ?? ''} className="rounded-md bg-lateBg p-3 text-sm text-lateInk">
@@ -220,11 +220,11 @@ function RunDetail({ id }: { id: string }) {
         <h2 id="mi-run-title" className="text-lg font-bold">{r.file_name}</h2>
         <span className="mono text-xs text-mute" data-testid="mi-run-sha">{r.file_sha256}</span>
         <span className="ms-auto flex flex-wrap gap-1">
-          <button className="btn px-2 py-1 text-xs" data-testid="mi-export" onClick={() => void down(exportDiffs(r.id, f))}><FileSpreadsheet size={14} />{t('mi.export')}</button>
-          {r.has_file && <button className="btn px-2 py-1 text-xs" data-testid="mi-original" onClick={() => void down(downloadOriginal(r.id))}><FileDown size={14} />{t('mi.original')}</button>}
-          {r.status === 'previewed' && <button className="btn btn-primary px-2 py-1 text-xs" data-testid="mi-apply" onClick={() => setApplying('apply')}><Play size={14} />{t('mi.apply')}</button>}
+          <button type="button" className="btn px-2 py-1 text-xs" data-testid="mi-export" onClick={() => void down(exportDiffs(r.id, f))}><FileSpreadsheet size={14} />{t('mi.export')}</button>
+          {r.has_file && <button type="button" className="btn px-2 py-1 text-xs" data-testid="mi-original" onClick={() => void down(downloadOriginal(r.id))}><FileDown size={14} />{t('mi.original')}</button>}
+          {r.status === 'previewed' && <button type="button" className="btn btn-primary px-2 py-1 text-xs" data-testid="mi-apply" onClick={() => setApplying('apply')}><Play size={14} />{t('mi.apply')}</button>}
           {r.status === 'previewed' && r.applied_before && reapplyOffer && (
-            <button className="btn px-2 py-1 text-xs" data-testid="mi-reapply" onClick={() => setApplying('reapply')}><RotateCcw size={14} />{t('mi.reapply')}</button>
+            <button type="button" className="btn px-2 py-1 text-xs" data-testid="mi-reapply" onClick={() => setApplying('reapply')}><RotateCcw size={14} />{t('mi.reapply')}</button>
           )}
         </span>
       </div>
@@ -274,7 +274,7 @@ function RunDetail({ id }: { id: string }) {
                 <td className="p-2 text-mute">{t(`mi.reason_${d.reason}`, { defaultValue: d.reason })}
                   {d.reason === 'site_not_in_pmis' && <span className="block text-xs" data-testid="mi-diff-create-hint">{t('mi.reason_site_not_in_pmis_hint')}</span>}</td>
                 <td className="p-2">{t(`mi.res_${d.resolution}`)}{d.resolution_note && <span className="block text-xs text-mute">{d.resolution_note}</span>}</td>
-                <td className="p-2"><button className="btn px-2 py-1 text-xs" data-testid={`mi-resolve-${d.id}`} onClick={() => setResolving(d)}>{t('mi.resolve')}</button></td>
+                <td className="p-2"><button type="button" className="btn px-2 py-1 text-xs" data-testid={`mi-resolve-${d.id}`} onClick={() => setResolving(d)}>{t('mi.resolve')}</button></td>
               </tr>
             ))}
           </tbody>

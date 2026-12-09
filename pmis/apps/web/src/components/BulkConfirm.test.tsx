@@ -6,7 +6,7 @@ import { renderApp, signIn } from '@/test/utils';
 
 function Host({ n, run }: { n: number; run: () => void }) {
   const c = useBulkConfirm();
-  return <><button onClick={() => c.guard(n, run, 'Done')}>go</button>{c.dialog}</>;
+  return <><button type="button" onClick={() => c.guard(n, run, 'Done')}>go</button>{c.dialog}</>;
 }
 
 describe('bulk confirm (UX-2)', () => {

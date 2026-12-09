@@ -35,7 +35,7 @@ export function SiteComplexitySwitch() {
         <input type="checkbox" data-testid="site-complexity-enabled" checked={cur} onChange={(e) => setEnabled(e.target.checked)} />
         {t("siteComplexity.enabled")}
       </label>
-      <button className="btn btn-accent" data-testid="site-complexity-save" disabled={!changed} onClick={() => setOpen(true)}>
+      <button type="button" className="btn btn-accent" data-testid="site-complexity-save" disabled={!changed} onClick={() => setOpen(true)}>
         {t("scopeMatch.save")}
       </button>
       {open && (

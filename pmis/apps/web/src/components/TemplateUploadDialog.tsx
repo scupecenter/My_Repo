@@ -131,8 +131,8 @@ export function TemplateUploadDialog({ open, onClose, templateId, templateName, 
                 </div>
               )}
               <div className="flex justify-end gap-2">
-                <button className="btn" onClick={close}>{t('common.cancel')}</button>
-                <button className="btn btn-primary" data-testid="template-upload-submit" disabled={!file || upload.isPending || (!!offer && !historicalReady(hist))} onClick={send}><FileUp size={16} />{t('tpl.upload')}</button>
+                <button type="button" className="btn" onClick={close}>{t('common.cancel')}</button>
+                <button type="button" className="btn btn-primary" data-testid="template-upload-submit" disabled={!file || upload.isPending || (!!offer && !historicalReady(hist))} onClick={send}><FileUp size={16} />{t('tpl.upload')}</button>
               </div>
             </>
           )}
@@ -141,7 +141,7 @@ export function TemplateUploadDialog({ open, onClose, templateId, templateName, 
               {(result.counts.error ?? 0) > 0 && <CheckSummary batch={result} busy={reportBusy} onReport={() => { setReportBusy(true); downloadErrorReport(result.id).catch(() => undefined).finally(() => setReportBusy(false)); }} />}
               <UploadResult result={result} onOpen={() => { reset(); onClose(); }} />
               <div className="flex justify-end gap-2">
-                <button className="btn btn-primary" data-testid="template-upload-open" onClick={() => { const b = result; reset(); onDone(b); }}>{t('tpl.open_first')}</button>
+                <button type="button" className="btn btn-primary" data-testid="template-upload-open" onClick={() => { const b = result; reset(); onDone(b); }}>{t('tpl.open_first')}</button>
               </div>
             </div>
           )}

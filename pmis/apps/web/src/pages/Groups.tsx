@@ -25,26 +25,26 @@ export function Groups() {
     <div data-testid="page-groups">
       <div className="mb-4 flex items-center gap-3">
         <div className="me-auto"><h2 className="text-lg font-bold">{t('groups.title')}</h2><p className="text-mute">{t('groups.subtitle')}</p></div>
-        <button className="btn btn-accent" data-testid="group-new" onClick={() => setDlg('new')}><Plus size={16} />{t('groups.new')}</button>
+        <button type="button" className="btn btn-accent" data-testid="group-new" onClick={() => setDlg('new')}><Plus size={16} />{t('groups.new')}</button>
       </div>
       <div className="grid gap-4 md:grid-cols-[260px_1fr]">
         <ul className="card p-1" data-testid="groups-list">
           {(groups.data ?? []).map((x) => (
-            <li key={x.id}><button className={`flex w-full items-center justify-between rounded-md px-3 py-2 text-start text-sm ${x.id === sel ? 'bg-sideOn font-semibold' : 'hover:bg-hover'}`} data-testid={`group-${x.id}`} aria-current={x.id === sel} onClick={() => setOpen(x.id)}>
+            <li key={x.id}><button type="button" className={`flex w-full items-center justify-between rounded-md px-3 py-2 text-start text-sm ${x.id === sel ? 'bg-sideOn font-semibold' : 'hover:bg-hover'}`} data-testid={`group-${x.id}`} aria-current={x.id === sel} onClick={() => setOpen(x.id)}>
               <span>{x.name}</span><span className="chip bg-card2 text-mute">{x.member_count}</span></button></li>
           ))}
         </ul>
         <section className="card p-4" data-testid="group-detail">
           {g.data && (<>
             <div className="mb-2 flex items-center gap-2"><h2 className="me-auto text-lg font-bold" data-testid="group-name">{g.data.name}</h2>
-              <button className="btn" data-testid="group-add" onClick={() => setDlg('add')}><Plus size={16} />{t('groups.add_members')}</button></div>
+              <button type="button" className="btn" data-testid="group-add" onClick={() => setDlg('add')}><Plus size={16} />{t('groups.add_members')}</button></div>
             <ul className="divide-y divide-line">
               {(g.data.members ?? []).map((m) => (
                 <li key={m.user.id} className="flex items-center gap-2 py-2 text-sm" data-testid={`member-${m.user.employee_id}`}>
                   <span className="inline-flex items-baseline gap-1">{m.user.display_name}{m.user.employee_id && <IdBadge employeeId={m.user.employee_id} />}</span>
                   {m.status && <span className={`chip ${STATUS_TONE[m.status]}`}>{t(`userStatus.${m.status}`)}</span>}
                   <span className="flex-1" />
-                  <button className="btn" data-testid={`member-remove-${m.user.employee_id}`} onClick={() => setDlg({ id: m.user.id, name: m.user.display_name })}><UserMinus size={14} />{t('common.remove')}</button>
+                  <button type="button" className="btn" data-testid={`member-remove-${m.user.employee_id}`} onClick={() => setDlg({ id: m.user.id, name: m.user.display_name })}><UserMinus size={14} />{t('common.remove')}</button>
                 </li>
               ))}
               {!(g.data.members ?? []).length && <li className="py-3 text-mute">{t('groups.empty')}</li>}

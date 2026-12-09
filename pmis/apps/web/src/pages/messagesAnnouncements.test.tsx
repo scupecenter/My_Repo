@@ -138,7 +138,7 @@ describe('announcement pop-up', () => {
   it('cannot be dismissed, and a disagreement needs a note', async () => {
     await signIn('engineer');
     const u = userEvent.setup();
-    renderApp(<><AnnouncementPopup /><button data-testid="behind">behind</button></>);
+    renderApp(<><AnnouncementPopup /><button type="button" data-testid="behind">behind</button></>);
     const pop = await screen.findByTestId('ann-popup');
     expect(within(pop).getByTestId('ann-popup-title')).toHaveTextContent('Updated site access rules');
     expect(pop).toHaveTextContent('Demo User 01');

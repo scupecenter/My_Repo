@@ -32,8 +32,8 @@ function ProductNameCard({ canEdit }: { canEdit: boolean }) {
       <div className="flex flex-wrap items-center gap-2">
         <input className="input w-80 max-w-full" data-testid="identity-product-name" value={v} maxLength={60} disabled={!canEdit}
           aria-label={t('identity.product_title')} onChange={(e) => setDraft(e.target.value)} />
-        {canEdit && <button className="btn btn-accent" data-testid="identity-product-save" disabled={!dirty || !valid} onClick={() => setOpen(true)}>{t('common.save')}</button>}
-        {canEdit && !cur.is_default && <button className="btn" data-testid="identity-product-default" onClick={() => setDraft(DEFAULT_PRODUCT_NAME)}>{t('identity.product_default')}</button>}
+        {canEdit && <button type="button" className="btn btn-accent" data-testid="identity-product-save" disabled={!dirty || !valid} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+        {canEdit && !cur.is_default && <button type="button" className="btn" data-testid="identity-product-default" onClick={() => setDraft(DEFAULT_PRODUCT_NAME)}>{t('identity.product_default')}</button>}
       </div>
       {draft !== null && !valid && <p className="mt-1 text-xs text-lateInk" role="alert" data-testid="identity-product-invalid">{t('identity.product_invalid')}</p>}
       {open && (
@@ -157,8 +157,8 @@ export function Identity() {
                 <input type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" className="hidden" data-testid="identity-logo-file"
                   onChange={(e) => { const f = e.target.files?.[0] ?? null; if (f) { logoFile.current = f; setLogoDialog('upload'); } e.target.value = ''; }} />
               </label>
-              {cur.logo?.enabled && <button className="btn" data-testid="identity-logo-hide" onClick={() => setLogoDialog('hide')}>{t('identity.logo_hide')}</button>}
-              {cur.logo && !cur.logo.enabled && <button className="btn" data-testid="identity-logo-show" onClick={() => setLogoDialog('show')}>{t('identity.logo_show')}</button>}
+              {cur.logo?.enabled && <button type="button" className="btn" data-testid="identity-logo-hide" onClick={() => setLogoDialog('hide')}>{t('identity.logo_hide')}</button>}
+              {cur.logo && !cur.logo.enabled && <button type="button" className="btn" data-testid="identity-logo-show" onClick={() => setLogoDialog('show')}>{t('identity.logo_show')}</button>}
             </>
           )}
         </div>
@@ -198,7 +198,7 @@ export function Identity() {
       </p>
       {ro
         ? <p className="text-sm text-mute" data-testid="identity-readonly">{t('identity.readonly')}</p>
-        : <button className="btn btn-accent" data-testid="identity-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+        : <button type="button" className="btn btn-accent" data-testid="identity-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
       <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, default_brand: v.brand, allow_user_choice: v.allow, defaults: v.defaults, reason }, { onSuccess: () => res(true), onError: () => res(false) }))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="identity-dialog" title={t('identity.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}

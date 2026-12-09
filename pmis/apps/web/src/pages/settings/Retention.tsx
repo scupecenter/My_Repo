@@ -32,7 +32,7 @@ export function Retention() {
         <div className="text-sm font-semibold">{t('ret.audit')}<div className="input mt-1 bg-card2 font-normal" data-testid="ret-audit">{t('ret.audit_fixed', { years: cur.audit_log_years })}</div><span className="text-xs font-normal text-mute">{t('ret.audit_note')}</span></div>
       </div>
       {reduce && <div role="alert" className="flex gap-2 rounded-md bg-waitBg p-3 text-sm text-waitInk" data-testid="ret-warning"><AlertTriangle size={16} />{t('ret.warning')}</div>}
-      <button className="btn btn-accent" data-testid="ret-save" disabled={Object.keys(retentionErrors(next)).length > 0 || !f} onClick={() => setOpen(true)}>{t('common.save')}</button>
+      <button type="button" className="btn btn-accent" data-testid="ret-save" disabled={Object.keys(retentionErrors(next)).length > 0 || !f} onClick={() => setOpen(true)}>{t('common.save')}</button>
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="ret-dialog" title={t('ret.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
           onSubmit={(reason) => set.mutate({ version: cur.version, body: { reason, ...next } }, { onSuccess: () => { toast(t(reduce ? 'ret.saved_reduced' : 'settings.audited')); setOpen(false); setF(null); } })}>

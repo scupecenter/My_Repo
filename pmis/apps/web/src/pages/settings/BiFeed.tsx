@@ -52,7 +52,7 @@ export function BiFeed() {
           <p className="text-xs text-mute">{t('bifeed.owners_note')}</p>
           <PeoplePicker id="bi-owners" value={v.owners} onChange={(owners) => setDraft({ ...v, owners })} />
         </div>
-        <button className="btn btn-accent" data-testid="bi-save" disabled={!dirty || !valid} onClick={() => setConfirm(true)}>{t('bifeed.save')}</button>
+        <button type="button" className="btn btn-accent" data-testid="bi-save" disabled={!dirty || !valid} onClick={() => setConfirm(true)}>{t('bifeed.save')}</button>
       </div>
 
       <div className="space-y-2 border-t border-line pt-4">

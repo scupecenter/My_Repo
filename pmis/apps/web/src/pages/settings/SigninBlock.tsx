@@ -53,7 +53,7 @@ export function SigninBlockSettings() {
       <p className="text-xs text-mute" data-testid="sblock-updated">
         {cur.updated_by && cur.updated_at ? t('training.updated', { name: cur.updated_by.display_name, when: fmtDateTime(cur.updated_at, ar ? 'ar' : 'en') }) : t('sblock.never')}
       </p>
-      <button className="btn btn-accent" data-testid="sblock-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
+      <button type="button" className="btn btn-accent" data-testid="sblock-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
       <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('sblock.title')} onSave={(reason) => new Promise<boolean>((res) => save(reason, res))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="sblock-dialog" title={t('sblock.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}

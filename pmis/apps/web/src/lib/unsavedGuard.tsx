@@ -139,9 +139,9 @@ function LeaveDialog({ pending, onClose }: { pending: Pending | null; onClose: (
           )}
           {failed && <p role="alert" data-testid="unsaved-failed" className="text-lateInk">{t('unsaved.save_failed')}</p>}
           <div className="flex flex-wrap justify-end gap-2">
-            <button className="btn btn-accent" data-testid="unsaved-stay" onClick={onClose} title={t('unsaved.stay_hint')}>{t('unsaved.stay')}</button>
-            <button className="btn btn-danger" data-testid="unsaved-discard" onClick={go} title={t('unsaved.discard_hint')}>{t('unsaved.discard')}</button>
-            {canSave && <button className="btn" data-testid="unsaved-save" disabled={busy || shortReason} onClick={() => void save()} title={t('unsaved.save_hint')}>{t('unsaved.save')}</button>}
+            <button type="button" className="btn btn-accent" data-testid="unsaved-stay" onClick={onClose} title={t('unsaved.stay_hint')}>{t('unsaved.stay')}</button>
+            <button type="button" className="btn btn-danger" data-testid="unsaved-discard" onClick={go} title={t('unsaved.discard_hint')}>{t('unsaved.discard')}</button>
+            {canSave && <button type="button" className="btn" data-testid="unsaved-save" disabled={busy || shortReason} onClick={() => void save()} title={t('unsaved.save_hint')}>{t('unsaved.save')}</button>}
           </div>
         </Dialog.Content>
       </Dialog.Portal>

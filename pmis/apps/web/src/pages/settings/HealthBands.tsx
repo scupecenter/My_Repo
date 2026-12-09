@@ -111,7 +111,7 @@ export function HealthBands() {
           )
         }
       />
-      <button
+      <button type="button"
         className="btn btn-accent"
         data-testid="health-bands-save"
         disabled={!draft || !changed || invalid}

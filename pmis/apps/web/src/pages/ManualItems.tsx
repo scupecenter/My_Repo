@@ -177,15 +177,15 @@ export function ManualItems() {
                     </td>
                     <td className="whitespace-nowrap p-2 text-end">
                       {i.history.length > 0 && (
-                        <button className="btn px-2" data-testid={`manual-history-btn-${i.item_code}`} aria-expanded={hist === i.item_code} onClick={() => setHist(hist === i.item_code ? null : i.item_code)}>
+                        <button type="button" className="btn px-2" data-testid={`manual-history-btn-${i.item_code}`} aria-expanded={hist === i.item_code} onClick={() => setHist(hist === i.item_code ? null : i.item_code)}>
                           <History size={14} />{t('manual.history')}
                         </button>
                       )}
                       {q.data.can_edit && i.weight > 0 && (
-                        <button className="btn ms-1 px-2" data-testid={`manual-add-${i.item_code}`} onClick={() => setOpen(open === i.item_code ? null : i.item_code)}><Plus size={14} />{t('manual.add')}</button>
+                        <button type="button" className="btn ms-1 px-2" data-testid={`manual-add-${i.item_code}`} onClick={() => setOpen(open === i.item_code ? null : i.item_code)}><Plus size={14} />{t('manual.add')}</button>
                       )}
                       {q.data.can_edit && i.weight > 0 && (
-                        <button className="btn ms-1 px-2" data-testid={`plan-add-${i.item_code}`} onClick={() => setPlanOpen(planOpen === i.item_code ? null : i.item_code)}><Plus size={14} />{t('manual.plan_add')}</button>
+                        <button type="button" className="btn ms-1 px-2" data-testid={`plan-add-${i.item_code}`} onClick={() => setPlanOpen(planOpen === i.item_code ? null : i.item_code)}><Plus size={14} />{t('manual.plan_add')}</button>
                       )}
                     </td>
                   </tr>

@@ -48,7 +48,7 @@ export function TabActivities() {
         {t("tabActivities.te")}
         <input className="input mt-1 w-64" data-testid="tab-activities-te" value={curTe} onChange={(e) => setTe(e.target.value)} />
       </label>
-      <button className="btn btn-accent" data-testid="tab-activities-save" disabled={!changed} onClick={() => setOpen(true)}>
+      <button type="button" className="btn btn-accent" data-testid="tab-activities-save" disabled={!changed} onClick={() => setOpen(true)}>
         {t("scopeMatch.save")}
       </button>
       {open && (

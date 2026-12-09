@@ -42,7 +42,7 @@ export function Portal({ me }: { me: Me }) {
     <div className="mx-auto max-w-2xl p-6" data-testid="portal">
       <header className="mb-6 flex items-center justify-between gap-4">
         <h1 className="text-lg font-semibold">{t('app.name')}</h1>
-        <button className="btn" data-testid="portal-signout" onClick={() => logout.mutate(undefined, { onSuccess: () => nav('/login') })}>
+        <button type="button" className="btn" data-testid="portal-signout" onClick={() => logout.mutate(undefined, { onSuccess: () => nav('/login') })}>
           <LogOut size={14} aria-hidden />{t('top.sign_out')}
         </button>
       </header>

@@ -136,7 +136,7 @@ export function WarrantyDefaultMonths() {
         >
           {t("warrantyMonths.add")}
         </button>
-        <button className="btn btn-accent" data-testid="wdm-save" disabled={draft === null || invalid} onClick={() => setOpen(true)}>
+        <button type="button" className="btn btn-accent" data-testid="wdm-save" disabled={draft === null || invalid} onClick={() => setOpen(true)}>
           {t("scopeMatch.save")}
         </button>
       </div>

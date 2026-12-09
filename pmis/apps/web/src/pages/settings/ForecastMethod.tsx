@@ -79,7 +79,7 @@ export function ForecastMethod() {
           )
         }
       />
-      <button
+      <button type="button"
         className="btn btn-accent"
         data-testid="forecast-method-save"
         disabled={draft === null || !changed}

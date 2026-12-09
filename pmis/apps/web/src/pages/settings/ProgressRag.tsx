@@ -140,7 +140,7 @@ export function ProgressRag() {
           )
         }
       />
-      <button
+      <button type="button"
         className="btn btn-accent"
         data-testid="progress-rag-save"
         disabled={draft === null || !changed || invalid}

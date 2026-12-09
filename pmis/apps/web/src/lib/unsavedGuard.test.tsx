@@ -12,7 +12,7 @@ function Editor({ save }: { save: (reason: string) => void }) {
   const [dirty, setDirty] = useState(false);
   const nav = useNavigate();
   useUnsavedGuard({ scope: 'settings', dirty, needsReason: true, label: 'Test', onSave: (reason) => { save(reason); return true; } });
-  return <div><input data-testid="field" onChange={() => setDirty(true)} /><button data-testid="go" onClick={() => nav('/other')}>go</button></div>;
+  return <div><input data-testid="field" onChange={() => setDirty(true)} /><button type="button" data-testid="go" onClick={() => nav('/other')}>go</button></div>;
 }
 
 function setup(save = vi.fn()) {

@@ -26,7 +26,7 @@ export function PhotoProofSettingsCard() {
         <input type="number" min={50} max={5000} step={10} className="input mt-1 w-40" data-testid="pp-radius" value={val} onChange={(e) => setRadius(e.target.value)} />
         <span className="block font-normal">{t('photoProof.radius_note')}</span></label>
       {!valid && <p role="alert" className="text-sm text-lateInk" data-testid="pp-invalid">{t('photoProof.radius_invalid')}</p>}
-      <button className="btn btn-accent" data-testid="pp-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
+      <button type="button" className="btn btn-accent" data-testid="pp-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="pp-dialog" title={t('photoProof.title')} busy={save.isPending} error={save.isError ? errText(save.error, t) : null}
           onSubmit={(reason) => save.mutate({ version: cur.version, reason, geofence_radius_m: n }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setRadius(null); } })}>

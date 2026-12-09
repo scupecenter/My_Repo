@@ -39,7 +39,7 @@ function NotificationsModuleCard() {
           <p className="text-sm text-mute">{t('np.module_note')}</p>
           <p className="mt-1 text-sm" data-testid="npm-state">{t(on ? 'np.module_on' : 'np.module_off')}</p>
         </div>
-        {admin && <button className="btn" data-testid="npm-edit" onClick={() => { setEnabled(on); setOpen(true); save.reset(); }}>{t('common.edit')}</button>}
+        {admin && <button type="button" className="btn" data-testid="npm-edit" onClick={() => { setEnabled(on); setOpen(true); save.reset(); }}>{t('common.edit')}</button>}
       </div>
       {open && enabled !== null && (
         <InlinePanel testid="npm-panel" title={t('np.module_title')} onClose={() => setOpen(false)} busy={save.isPending} disabled={enabled === on}
@@ -140,8 +140,8 @@ export function Notifications() {
       <NotificationPersonalCard />
       <NotificationEscalationCard />
       <div className="flex gap-2">
-        <button className="btn btn-accent" data-testid="np-save" disabled={Object.keys(local).length > 0} onClick={() => setOpen(true)}>{t('common.save')}</button>
-        {draft && <button className="btn" onClick={() => setDraft(null)}>{t('common.cancel')}</button>}
+        <button type="button" className="btn btn-accent" data-testid="np-save" disabled={Object.keys(local).length > 0} onClick={() => setOpen(true)}>{t('common.save')}</button>
+        {draft && <button type="button" className="btn" onClick={() => setDraft(null)}>{t('common.cancel')}</button>}
       </div>
       <UnsavedGuard scope="settings" dirty={!!draft} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ version: p.version, body: body(reason) }, { onSuccess: () => res(true), onError: () => res(false) }))} />
       {open && (

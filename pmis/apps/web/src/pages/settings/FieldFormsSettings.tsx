@@ -90,7 +90,7 @@ export function FieldFormsSettings() {
       </p>
       {ro
         ? <p className="text-sm text-mute" data-testid="ffset-readonly">{t('ffset.readonly')}</p>
-        : <button className="btn btn-accent" data-testid="ffset-save" disabled={!dirty || !ok} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+        : <button type="button" className="btn btn-accent" data-testid="ffset-save" disabled={!dirty || !ok} onClick={() => setOpen(true)}>{t('common.save')}</button>}
       <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, forms: clean(forms), reason }, { onSuccess: () => res(true), onError: () => res(false) }))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="ffset-dialog" title={t('ffset.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null} onSubmit={save}>
