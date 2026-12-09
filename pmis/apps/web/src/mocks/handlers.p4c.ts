@@ -39,6 +39,14 @@ const deriveJson = () => {
     registers: REGISTER_DEFS.map((d) => ({ register_key: d.register_key, fields: d.fields.map((f) => ({ code: f.code, label_en: f.label_en, label_ar: f.label_ar ?? null })) })) };
 };
 
+type RelSched = { version: number; enabled: boolean; pairs: Record<string, unknown>[] };
+const relSchedCfg = () => ((db().cfg as { relationScheduling?: RelSched }).relationScheduling ??= { version: 0, enabled: false, pairs: [] });
+const relSchedJson = () => {
+  const c = relSchedCfg();
+  return { enabled: c.enabled, pairs: c.pairs, version: c.version, updated_at: null, updated_by: null,
+    registers: REGISTER_DEFS.map((d) => ({ register_key: d.register_key, name_en: d.name_en, name_ar: d.name_ar ?? null, fields: d.fields.filter((f) => f.type === 'date').map((f) => ({ code: f.code, label_en: f.label_en, label_ar: f.label_ar ?? null })) })) };
+};
+
 export const p4cHandlers = [
   http.put(`${B}/registers/hlc/records/:id/purchase-requests`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
@@ -247,6 +255,29 @@ export const p4cHandlers = [
     Object.assign(c, { rules: b.rules as Record<string, unknown>[], version: c.version + 1 });
     save();
     const j = deriveJson();
+    return HttpResponse.json(j, { headers: { ETag: `"${j.version}"` } });
+  }),
+  http.get(`${B}/settings/relation-scheduling`, () => { const g = guard(); if (g) return g; const j = relSchedJson(); return HttpResponse.json(j, { headers: { ETag: `"${j.version}"` } }); }),
+  http.put(`${B}/settings/relation-scheduling`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!isAdmin()) return problem(403, 'action_forbidden', 'Administrators only');
+    const m = ifMatch(request, relSchedCfg().version); if (m) return m;
+    const b = await body<{ reason?: string; enabled?: boolean; pairs?: Record<string, unknown>[] } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = [];
+    for (const k of Object.keys(b)) if (!['reason', 'enabled', 'pairs'].includes(k)) errs.push({ path: `/${k}`, code: 'unknown_key' });
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    const keys: string[] = REGISTER_DEFS.map((d) => d.register_key);
+    if (typeof b.enabled !== 'boolean' || !Array.isArray(b.pairs) || b.pairs.length > 20) errs.push({ path: '/', code: 'invalid' });
+    else b.pairs.forEach((p, i) => {
+      if (!keys.includes(String(p.blocker_register))) errs.push({ path: `/pairs/${i}/blocker_register`, code: 'unknown_register' });
+      if (!keys.includes(String(p.blocked_register))) errs.push({ path: `/pairs/${i}/blocked_register`, code: 'unknown_register' });
+      if (b.pairs!.findIndex((x) => x.key === p.key) !== i) errs.push({ path: `/pairs/${i}/key`, code: 'duplicate' });
+    });
+    if (errs.length) return fields(...errs);
+    const c = relSchedCfg();
+    Object.assign(c, { enabled: b.enabled as boolean, pairs: b.pairs as Record<string, unknown>[], version: c.version + 1 });
+    save();
+    const j = relSchedJson();
     return HttpResponse.json(j, { headers: { ETag: `"${j.version}"` } });
   }),
 ];
