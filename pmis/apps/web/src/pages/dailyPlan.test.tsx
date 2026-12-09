@@ -63,6 +63,19 @@ describe('My Work > Daily Plan', () => {
     expect(heads2).toEqual(OWNER_COLUMNS.tomorrow.map((c) => `daily-plan-th-${c}`));
   });
 
+  it('the Create-plan dialog flags the poor-access weather of the region (ML-04)', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    renderApp(<App />, { route: `/my-work/daily-plan?date=${DAY}` });
+    await screen.findByTestId('page-daily-plan');
+    await u.click(await screen.findByTestId('daily-plan-create'));
+    await screen.findByTestId('daily-plan-create-dialog');
+    const block = await screen.findByTestId('daily-plan-create-weather');
+    expect(block).toHaveTextContent('TR101');
+    expect(screen.getByTestId('daily-plan-create-weather-TR101-2026-11-23')).toBeInTheDocument();
+    expect(screen.getByTestId('daily-plan-create-weather-risk-TR101-rain')).toBeInTheDocument();
+  });
+
   it('saves a manual value with the reason, refuses the save without it, and marks the cell changed by hand', async () => {
     await signIn('pm');
     const u = userEvent.setup();

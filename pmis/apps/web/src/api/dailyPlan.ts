@@ -56,7 +56,9 @@ export const useDailyPlanSettings = () => useQuery({ queryKey: ['daily-plan-sett
 
 /** 0826: the Create-plan candidates of a region (every site that needs action) and the caller's discipline default view. */
 export type NeedsActionSite = { site_id: string; site_code: string; site_name: string | null; overall_status: string; why: ('open_work' | 'open_problem')[]; open_problems: number; blockers?: { procurement: boolean; access: boolean }; cw: boolean; te: boolean };
-export type NeedsAction = { discipline: { enabled: boolean; default: 'cw' | 'te' | 'all' }; sites: NeedsActionSite[] };
+/** ML-04 (migration 5070): the live sites of the region whose cached forecast blocks access today or tomorrow (rain or wind; heat alone does not block). */
+export type NeedsActionWeather = { site_id: string; site_code: string; day: string; risks: ('rain' | 'wind' | 'heat')[] };
+export type NeedsAction = { discipline: { enabled: boolean; default: 'cw' | 'te' | 'all' }; sites: NeedsActionSite[]; weather?: NeedsActionWeather[] };
 export const useNeedsAction = (region: number | null, enabled = true) =>
   useQuery({ queryKey: ['daily-plan-needs-action', region], enabled: enabled && region !== null, queryFn: () => api.get<NeedsAction>('/daily-plans/needs-action', { query: { region_id: region ?? undefined } }) });
 export const useSetDailyPlanSettings = () => {
