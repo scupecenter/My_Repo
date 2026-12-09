@@ -8,7 +8,7 @@ Status: DRAFT (audit + interface published; implementation waves land on this br
 1. `notifications` table (0001) + bell API (`notifications.controller/service`, `notification-personal.*`) + web `NotificationPanel`.
 2. Row triggers (every insert passes them): `z_notifications_user_gate` BEFORE INSERT (0583: personal prefs, mandatory kinds, 10-min dedupe, decision log `notification_decisions`), `z_mail_on_notification` AFTER INSERT (0055: governed mail fan-out), `notifications_outbound` AFTER INSERT (0613: webhooks, off by default).
 3. Policy layer: `admin_set_notification_policy` (0145), `notif_policy_tick`/`notifications_policy_fanout`/`notifications_policy_gate` (0530), digest frequency (1007), escalation (1008: `notif_escalation_tick/get/set/targets`), personal layer (0583: prefs/snooze/test doors), Settings > Notifications page.
-4. `notify()` (1097): a generic fan-out insert. **Zero callers anywhere: dead code.** Re-implemented over the engine here.
+4. `notify()` (1097): a generic fan-out insert. **Zero callers anywhere: dead code.** Not touched here; the caller gate is 9485's (main).
 
 ### B. Named producer functions (19; each hand-rolls recipients, suppression, dedupe, link, and which of task_id/region_id/module_key it sets)
 | Function | Latest def | Owns its INSERT | Distinct behavior to carry over |

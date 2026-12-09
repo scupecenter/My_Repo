@@ -2,7 +2,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, makeUser, superDb } from './helpers';
 
-/* Migration 3030: notify() proves its caller in the database: a signed-in person or a signed job (any job). No context is refused. */
+/* Migration 9485: notify() proves its caller in the database: a signed-in person or a signed job (any job). No context is refused. */
 
 let db: PgClient;
 let userId: string;

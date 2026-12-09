@@ -8,7 +8,7 @@
 --     modes the producers use today: none, title, title_window, task, module), notify_one (single recipient, returns the
 --     notification id or NULL when the user gate blocks the row, for the mail dedupe key of me_notify_admins) and
 --     notify_admin_ids (the one canonical system-admin set: active, not break-glass, not deleted). notify() (1097) is
---     re-implemented over notify_emit so exactly one engine remains; its validation and grants are unchanged.
+--     left untouched here; the caller gate (a signed-in person or a signed job) is 9485's.
 --   * The row triggers keep their role untouched: z_notifications_user_gate (personal prefs, mandatory kinds, dedupe,
 --     decision log), z_mail_on_notification (governed mail), notifications_outbound (webhooks, off by default).
 --   * Module ON adds exactly one rule, and it never drops a message: a kind missing from notif_catalogue() is logged
@@ -155,20 +155,7 @@ BEGIN
   RETURN nid;
 END $$;
 
--- 3. notify() (1097) re-implemented over the engine: same validation, same rows, same grants (kept by CREATE OR REPLACE).
-CREATE OR REPLACE FUNCTION notify(p_event text, p_entity text, p_entity_id uuid, p_recipients uuid[], p_title text, p_body text DEFAULT NULL, p_link text DEFAULT NULL) RETURNS integer
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-BEGIN
-  -- door proof in the database: a signed-in person or a signed job (any job; the ticks name their own). No context, no notification.
-  IF public.app_actor() IS NULL AND coalesce(public.app_ctx_get('job_name'), '') = '' THEN
-    RAISE EXCEPTION 'permission denied: notify needs a signed-in person or a signed job' USING ERRCODE = 'insufficient_privilege';
-  END IF;
-  IF p_event IS NULL OR p_event !~ '^[a-z][a-z0-9_]{1,60}$' THEN RAISE EXCEPTION 'bad event kind' USING ERRCODE = 'raise_exception'; END IF;
-  IF p_title IS NULL OR btrim(p_title) = '' THEN RAISE EXCEPTION 'a title is required' USING ERRCODE = 'raise_exception'; END IF;
-  RETURN public.notify_emit(p_recipients, p_event, btrim(p_title), p_body, p_link, CASE WHEN p_entity = 'task' THEN p_entity_id ELSE NULL END, NULL, NULL, 'none', NULL);
-END $$;
-
--- 4. grants: the door convention, nothing wider
+-- 3. grants: the door convention, nothing wider
 DO $$
 DECLARE f text;
 BEGIN
