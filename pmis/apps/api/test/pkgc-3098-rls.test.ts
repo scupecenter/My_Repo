@@ -4,14 +4,10 @@ import { superDb } from './helpers';
 
 /** Migration 9305 (package C, PR #3098): row-level security is enabled and forced and the application role holds no right on the closed tables. */
 let db: Client;
-let app: Client;
 beforeAll(async () => {
   db = await superDb();
-  app = new Client({ connectionString: process.env.DATABASE_URL });
-  await app.connect();
 });
 afterAll(async () => {
-  await app.end();
   await db.end();
 });
 
@@ -28,6 +24,12 @@ describe('pr3098 tables are closed to the application role', () => {
   });
 
   it('a direct read by the application role is refused', async () => {
-    await expect(app.query(`SELECT 1 FROM recurring_tasks LIMIT 1`)).rejects.toMatchObject({ code: '42501' });
+    await db.query('BEGIN');
+    try {
+      await db.query('SET LOCAL ROLE pmis_app');
+      await expect(db.query(`SELECT 1 FROM recurring_tasks LIMIT 1`)).rejects.toMatchObject({ code: '42501' });
+    } finally {
+      await db.query('ROLLBACK');
+    }
   });
 });

@@ -26,7 +26,7 @@ async function makeSiteTask(code: string, state: 'approved' | 'open'): Promise<{
   );
   const task = await db.query(
     `INSERT INTO task_instances (site_id, region_id, task_def_id, state, current_level, levels_required, planned_date, due_date, actual_date, approved_date, updated_at)
-     SELECT s.id, 1, td.id, $3, 2, 2, $4::date, $5::date, $6::date, $6::date, now()
+     SELECT s.id, 1, td.id, $2::"TaskState", 2, 2, $3::date, $4::date, $5::date, $5::date, now()
      FROM sites s JOIN task_definitions td ON td.workflow_id = s.workflow_version_id AND td.code = 'B9' WHERE s.site_code = $1
      RETURNING id, site_id`,
     [code, state, today(), plusDays(7), state === 'approved' ? today() : null],
