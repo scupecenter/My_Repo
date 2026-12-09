@@ -7,7 +7,7 @@ Type: Behavior change (API and/or web code).
 - docs: spec,plan for PR #2123 (spec/plan/HANDOVER/fragment completeness)
 - test(api): field trips dots test dates counted from today (same fix as #2693)
 - docs: HANDOVER row (PR #2123)
-- Drop the CLAUDE.md line (no instruction-file edits); the docs README and the contract line carry the rule
+- Drop the instruction-file line (no edits to instruction files); the docs README and the contract line carry the rule
 - docs: the system is the reference for the Master layout and templates, not an Excel file (DAY1-1 step 2)
 
 ## Where it changes
