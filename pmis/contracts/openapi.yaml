@@ -4,6 +4,10 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.921 (FR-1 entity registry, migration 0921): `GET /entity-kinds` lists the kinds of record that links, watches, labels and the related panel point at (site, company, task, snag, document, warehouse item, register record, person) with where each opens; `PATCH /settings/entity-kinds/{kind}` edits the name, Arabic name, active flag and order (reason, If-Match, audited). `watches.entity_type` and `user_label_links.kind` point at the catalogue instead of a fixed CHECK. SQL `entity_ref(kind, id)` resolves one record as the caller. Additive, no permission change.
+    - 0.15.1196 (LH-9 follow-up, migration 1196): the entity page groups carry `open`, `overdue` and `last_activity` (per kind: closed states, due date and last change from `entity_kinds`); `closed_states` is a field of an entity kind, edited with `PATCH /settings/entity-kinds/{kind}` in Settings. No permission change.
+    - 0.15.1194 (LH-9, no migration): `GET /entities/{kind}/{id}/page` is the page of any kind of record in the entity catalogue: label, state, the records linked to it through the link store grouped by kind and register, and the related groups for the kinds that have them. Read only; the rules of `GET /record-links` and `GET /entities/{kind}/{id}/related` apply unchanged. Additive.
+    - 0.15.922 (FR-2 record links, migration 0922): one link store `record_links` driven by the entity kinds catalogue, kept in step with the Register links fields (backfilled, then after every record change); `GET /link-types` lists the link types and `PATCH /settings/link-types/{code}` edits the name, Arabic name, active flag and order (reason, If-Match, audited); `GET /record-links?kind&id` returns both directions of one record, only links whose two ends the caller can read and whose module and region the caller holds. Additive, no permission change, the enforce switch is untouched.
     - 0.15.6021 (2026-12-04): item 29, recurrence of and the carry-over of open meeting actions (migration 6021, mirror `db/sql/6021_recurrence_carry_over.sql`; spec `docs/spec/recurrence-and-carry-over.md`). Additive. (1) `RegisterRecord.recurrence_of` (`id`, `state`; absent when empty): the previous occurrence of a recurring record, set by the schedule job (`pm_schedule_mark_generated`) when it opens the next one; read under the caller's own visibility. New column `register_records.recurrence_of_entity_id`. (2) The setting `meetings.carry_over` (`enabled`, default false) with `GET`/`PUT /settings/meeting-carry-over` (`admin.settings`, reason, If-Match, audit `meeting_carry_over_update`). (3) `GET /registers/meetings/records/{record_id}/carry-state` and `POST /registers/meetings/records/{record_id}/carry-actions`: the open rows of the child list `action_items_list` (status in the ActionStatus group `open`) of the previous meeting of the same title and region are copied into this meeting while it is in entry, through the register's own save (edit right, region, lock and field rules of a normal edit), once per source row, up to the list limit. New child column `carried_from` on `action_items_list` (text, `<entity id>#<row number>`). The POST needs the database EXECUTE of `meeting_carry_actions`, which is a separate step; until it is given the answer is 403 `action_forbidden`.
     - 0.15.8857 (2026-12-07): the UI design list and the delay-party list (migration 8857, mirror `db/sql/8857_sham_brand_delay_party.sql`). Non-additive. `UiBrand` is `current`, `sham`, `executive`, `field`, `obsidian`, `sahara` (users.ui_brand, `ui.identity` default_brand, `PATCH /me/profile`) and `DelayParty` is `gecol`, `hlc`, `client`, `contractor`, `external`, `sham` (`POST /tasks/{task_id}/delay-periods`). The design changes the sidebar, the accent, the page background, lines and type size only, never the status colours. A delay period is attributed to its party; the value is checked by `delay_period_propose`.
     - 0.15.9152 (2026-12-07): P-18, settings inheritance system > global > project > user (migration 9152, mirror `db/sql/9152_settings_inheritance.sql`). Additive. New table `settings_scoped` (one row per key and scope owner; scopes `system`, `project`, `user`, `device`; the `global` layer stays the `settings` table itself, so every existing reader and writer is unchanged). New `GET /settings/resolved` (`getResolvedSetting`, `admin.settings` view): the effective value of one key for the caller, with the scope it won at (user, then device, then project, then global, then system; a device override beats the project default but never the user's own choice). New `GET /settings/scoped` (`listScopedSettings`, `admin.settings` view): the rows of one list (admin, user, device or multi-project). New `PUT /settings/scoped` (`saveScopedSetting`) and `DELETE /settings/scoped` (`deleteScopedSetting`, both `admin.settings` edit, reason, audited `scoped_setting_update` / `scoped_setting_delete`); the global layer is not writable here — it stays owned by the existing per-setting doors. No permission, role or grant change; the new table, grants and functions are listed in the pull request for the owner.
@@ -28319,6 +28323,141 @@ paths:
         '409': {$ref: '#/components/responses/Conflict'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /entity-kinds:
+    get:
+      tags: [settings]
+      operationId: listEntityKinds
+      summary: The kinds of record that other records point at (0.15.921)
+      description: |
+        0.15.921 (FR-1). One catalogue for the polymorphic references: per kind the names, the permission module that governs reading it, where it opens (`href_template`, `{id}` and `{site_id}`), whether the related-records panel supports it, the active flag and the order. Holds no records. Anyone signed in reads it.
+      responses:
+        '200':
+          description: The kinds, in order.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EntityKindList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/entity-kinds/{kind}:
+    patch:
+      tags: [settings]
+      operationId: patchEntityKind
+      summary: Edit the name, active flag or order of an entity kind (reason, If-Match, audited)
+      description: |
+        0.15.921 (FR-1). System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Only `name_en`, `name_ar`, `is_active` and `sort_order` change; the table, expressions and module are code. A kind is hidden with `is_active` false, never deleted. 404 for an unknown kind. Field errors (422 `validation_failed`): `invalid`, `unknown_field`. One audit row with before and after.
+      x-db-path: admin_save_entity_kind
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_]{1,40}$'}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/EntityKindPatch'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EntityKind'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /link-types:
+    get:
+      tags: [settings]
+      operationId: listLinkTypes
+      summary: The kinds of link kept between records (0.15.922)
+      description: |
+        0.15.922 (FR-2). The link types of the one link store (`record_links`): names, the kinds at both ends, where the link comes from (`source`), the active flag, the order and how many links exist. Holds no records. Anyone signed in reads it.
+      responses:
+        '200':
+          description: The types, in order.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LinkTypeList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/link-types/{code}:
+    patch:
+      tags: [settings]
+      operationId: patchLinkType
+      summary: Edit the name, active flag or order of a link type (reason, If-Match, audited)
+      description: |
+        0.15.922 (FR-2). System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Only `name_en`, `name_ar`, `is_active` and `sort_order` change; the kinds and the source are code. A type is hidden with `is_active` false, never deleted. 404 for an unknown type. Field errors (422 `validation_failed`): `invalid`, `unknown_field`. One audit row with before and after.
+      x-db-path: admin_save_link_type
+      parameters:
+      - {name: code, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_]{1,40}$'}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/LinkTypePatch'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LinkType'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /record-links:
+    get:
+      tags: [registers]
+      operationId: listRecordLinks
+      summary: Both directions of the links of one record (0.15.922)
+      description: |
+        0.15.922 (FR-2). The links of the record `kind`/`id` from the one link store, `out` (this record points at it) and `in` (it points at this record). A link is returned only when the caller can read both ends (row-level security of each end) and holds the view right of the module of the other end for its region; links that fail the module or region check are counted in `hidden`, never described. 404 when the record is missing or the caller may not read it; 422 for an unknown kind or a bad id.
+      parameters:
+      - {name: kind, in: query, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_]{1,40}$'}}
+      - {name: id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The links.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordLinkList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /entities/{kind}/{id}/page:
+    get:
+      tags: [registers]
+      operationId: getEntityPage
+      summary: The page of any kind of record in the entity catalogue (0.15.1194)
+      description: |
+        0.15.1194 (LH-9). Read only. Needs the view right and region of the record's own module (404 otherwise). `link_groups` are the links of the link store grouped by the kind (and register) of the other end, only links whose two ends the caller can read and whose module and region the caller holds; `hidden` counts the ends left out. `related` is the same as `GET /entities/{kind}/{id}/related` and is empty for a kind that has none.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_]{1,40}$'}}
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The page.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
 components:
   securitySchemes:
     cookieAuth:
@@ -44385,3 +44524,84 @@ components:
               data_in: {type: object, additionalProperties: {type: array, items: {type: string}}}
               sort_order: {type: integer}
               is_active: {type: boolean}
+
+    EntityKind:
+      type: object
+      required: [kind, name_en, name_ar, module_key, has_related, is_active, sort_order, version, href_template, closed_states]
+      properties:
+        kind: {type: string}
+        name_en: {type: string}
+        name_ar: {type: [string, 'null']}
+        module_key: {type: string}
+        has_related: {type: boolean}
+        is_active: {type: boolean}
+        sort_order: {type: integer}
+        version: {type: integer}
+        href_template: {type: [string, 'null']}
+        closed_states: {type: array, items: {type: string}}
+    EntityKindList:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/EntityKind'}}
+    EntityKindPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        name_en: {type: string, minLength: 2, maxLength: 100}
+        name_ar: {type: [string, 'null'], maxLength: 100}
+        is_active: {type: boolean}
+        sort_order: {type: integer, minimum: 0, maximum: 99999}
+        closed_states: {type: array, maxItems: 30, items: {type: string, pattern: '^[a-z][a-z0-9_]{1,40}$'}}
+    LinkType:
+      type: object
+      required: [code, name_en, name_ar, from_kind, to_kind, source, is_active, sort_order, version, link_count]
+      properties:
+        code: {type: string}
+        name_en: {type: string}
+        name_ar: {type: [string, 'null']}
+        from_kind: {type: string}
+        to_kind: {type: string}
+        source: {type: string, enum: [register_field, foreign_key, json_ids, feature_table, manual]}
+        is_active: {type: boolean}
+        sort_order: {type: integer}
+        version: {type: integer}
+        link_count: {type: integer}
+    LinkTypeList:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/LinkType'}}
+    LinkTypePatch:
+      type: object
+      additionalProperties: false
+      properties:
+        name_en: {type: string, minLength: 2, maxLength: 100}
+        name_ar: {type: [string, 'null'], maxLength: 100}
+        is_active: {type: boolean}
+        sort_order: {type: integer, minimum: 0, maximum: 99999}
+    RecordLink:
+      type: object
+      required: [link_type, link_name_en, direction, source_ref, kind, id, label]
+      properties:
+        link_type: {type: string}
+        link_name_en: {type: string}
+        link_name_ar: {type: [string, 'null']}
+        direction: {type: string, enum: [out, in]}
+        source_ref: {type: string, description: 'Where the link is kept, e.g. `invoices.procurement_record_id`.'}
+        kind: {type: string, description: 'Kind of the record at the other end.'}
+        id: {type: string, format: uuid}
+        label: {type: [string, 'null']}
+        state: {type: [string, 'null']}
+        site_id: {type: [string, 'null'], format: uuid}
+        region_id: {type: [integer, 'null']}
+        register_key: {type: [string, 'null']}
+        href: {type: [string, 'null']}
+    RecordLinkList:
+      type: object
+      required: [kind, id, items, hidden]
+      properties:
+        kind: {type: string}
+        id: {type: string, format: uuid}
+        items: {type: array, items: {$ref: '#/components/schemas/RecordLink'}}
+        hidden: {type: integer}
