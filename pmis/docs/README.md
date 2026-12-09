@@ -40,6 +40,7 @@ Every document folder of the project and what it holds. Start with the first thr
 Outside this folder:
 
 - API contract: [`../contracts/openapi.yaml`](../contracts/openapi.yaml). Every path, field and error code. Lint with the Redocly config next to it (`redocly.yaml`); render it with any OpenAPI viewer. The web types come from it (`npm run gen:api` in `pmis/apps/web`).
+- Generated reference: [`generated/erd.md`](generated/erd.md) (every table and relation), [`generated/api.md`](generated/api.md) and [`generated/api.html`](generated/api.html) (every API operation). Rebuild with `python3 tools/docs/gen-docs.py`; CI fails when they are out of date.
 - Database: [`../db/README.md`](../db/README.md) (how migrations work) and [`../db/erd.md`](../db/erd.md) (entity diagrams).
 - Operations: [`../infra/README.md`](../infra/README.md) (CI and security checks), [`../infra/RUNBOOK.md`](../infra/RUNBOOK.md) (file protection, backups, restore), [`../infra/restore-drill.md`](../infra/restore-drill.md), [`../tools/install/README.md`](../tools/install/README.md).
 - Tests of database security: [`../tests/db-security/README.md`](../tests/db-security/README.md).
