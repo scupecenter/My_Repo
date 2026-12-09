@@ -150,3 +150,12 @@ BEGIN
   END LOOP;
   RETURN n;
 END $$;
+
+-- Order against the settings wiring (P-18, 9155): that migration rewrites the readers of `settings` to settings_eff, and this one replaces
+-- expiry_radar_notify. Whichever applies last, the reader ends up wired: run the rewire again when it exists (no-op when it does not yet).
+DO $$
+BEGIN
+  IF to_regprocedure('public.settings_rewire_readers()') IS NOT NULL THEN
+    PERFORM public.settings_rewire_readers();
+  END IF;
+END $$;
