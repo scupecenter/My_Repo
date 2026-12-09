@@ -398,6 +398,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | weight_items | KEEP | Weights per item. |
 | list_catalogues | KEEP | Dropdown lists. |
 | entity_kinds | KEEP | The entity kinds catalogue (Settings > Records). |
+| link_types | KEEP | The link types between records (0922, FR-2): configuration, chosen in Settings. |
+| record_links | KEEP | Derived mirror of the links between records (0922, FR-2): record_links_sync rebuilds it from the register records that remain, so a reset never leaves a dangling link. |
 | list_values | KEEP | List values. |
 | field_definitions | KEEP | Custom field definitions. |
 | field_list_values | KEEP | Custom field list values. |
