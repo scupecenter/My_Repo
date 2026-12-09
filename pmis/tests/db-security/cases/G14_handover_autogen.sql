@@ -26,3 +26,31 @@ SELECT handover_autogen_json();
 -- @expect error 42501 permission denied
 UPDATE library_generated_docs SET origin = 'auto', edit_count = 5;
 -- @end
+
+-- @case HOV-04
+-- @title The autogen config reader needs a signed-in actor or a signed job
+-- @category handover
+-- @expect error 42501 no signed-in actor
+SELECT handover_autogen_cfg();
+-- @end
+
+-- @case HOV-05
+-- @title Listing the due autogen items needs a signed-in actor or a signed job
+-- @category handover
+-- @expect error 42501 no signed-in actor
+SELECT * FROM handover_autogen_candidates();
+-- @end
+
+-- @case HOV-06
+-- @title Generating a handover document needs the verified handover_autogen job context
+-- @category handover
+-- @expect error 42501 handover_autogen job context
+SELECT handover_autogen_one('00000000-0000-0000-0000-000000000000', '00000000-0000-0000-0000-000000000000', '00000000-0000-0000-0000-000000000000');
+-- @end
+
+-- @case HOV-07
+-- @title Attaching the file of a generated document needs the verified handover_autogen job context
+-- @category handover
+-- @expect error 42501 handover_autogen job context
+SELECT handover_autogen_attach('00000000-0000-0000-0000-000000000000', '<p>x</p>');
+-- @end

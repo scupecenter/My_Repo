@@ -323,6 +323,7 @@ export type HandoverPackage = S['HandoverPackage'];
 export type EmailInSettings = S['EmailInSettings'];
 export type EmailInDrafts = S['EmailInDrafts'];
 export type EmailInDraft = EmailInDrafts['items'][number];
+
 export type WarehouseLots = S['WarehouseLots'];
 export type LotLevel = S['LotLevel'];
 export type StockMovementLot = S['StockMovementLot'];

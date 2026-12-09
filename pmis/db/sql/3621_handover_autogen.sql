@@ -47,16 +47,20 @@ END $$;
 
 -- 3. Reading the setting (with the state of each rule)
 CREATE OR REPLACE FUNCTION handover_autogen_cfg() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT coalesce((SELECT value FROM public.settings WHERE key = 'handover.autogen'), '{"enabled": false, "since": null, "rules": []}'::jsonb)
-$$;
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: a signed-in person or a signed job
+  RETURN (SELECT coalesce((SELECT value FROM public.settings WHERE key = 'handover.autogen'), '{"enabled": false, "since": null, "rules": []}'::jsonb));
+END $$;
 
 -- The due items: one row per (rule, site) whose approved template has no document yet for the site, task and type. Not limited by guards (those are
 -- checked when generating).
 CREATE OR REPLACE FUNCTION handover_autogen_candidates() RETURNS TABLE (template_id uuid, site_id uuid, task_id uuid, rule_on text, rule_code text)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE cfg jsonb := public.handover_autogen_cfg(); since timestamptz; rl jsonb; t public.library_form_templates%ROWTYPE;
+DECLARE cfg jsonb; since timestamptz; rl jsonb; t public.library_form_templates%ROWTYPE;
 BEGIN
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: a signed-in person or a signed job
+  cfg := public.handover_autogen_cfg();
   IF coalesce((cfg ->> 'enabled')::boolean, false) IS NOT TRUE THEN RETURN; END IF;
   BEGIN since := nullif(cfg ->> 'since', '')::timestamptz; EXCEPTION WHEN others THEN since := NULL; END;
   IF since IS NULL THEN RETURN; END IF;
