@@ -64,6 +64,7 @@ CREATE OR REPLACE FUNCTION public.ask_model_config() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v jsonb;
 BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   v := public.ask_features();
   IF NOT coalesce((v ->> 'enabled')::boolean, false) OR v ->> 'tier' <> 'local_model' THEN
     RETURN jsonb_build_object('endpoint', NULL);
