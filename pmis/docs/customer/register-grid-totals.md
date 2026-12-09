@@ -1,0 +1,5 @@
+# صف الإجماليات في جداول السجلات | Register grid totals row
+
+**عربي:** من لوحة التخطيط (زر «العرض» أو «التخطيط» فوق الجدول) فعّل «الإجماليات» في قسم العرض. يظهر صف تحت الجدول يعرض مجموع كل عمود رقمي ظاهر، وبتمرير المؤشر فوق أي مجموع يظهر المتوسط وعدد الخلايا المملوءة. الإجماليات تتبع التصفية والبحث والتبويب الحالي وتُحسَب ضمن ما يحق لك قراءته فقط. الاختيار يُحفَظ على جهازك. المفتاح في الإعدادات > الشاشات > الجداول، مشغَّل افتراضياً. يقتصر على الأعمدة الرقمية (حتى 12 عموداً)، والأرقام تُنسَّق بلغة الواجهة.
+
+**English:** In the Layout panel (the view/layout button above the grid) turn on "Totals" in the Display section. A strip under the grid shows the sum of every visible number column; hover any sum for the average and the count of filled cells. The totals follow the current filters, search and tab, and are computed only over the rows you may read. The choice is saved on your device. The switch is in Settings > Screens > Tables, on by default. Number columns only (up to 12), formatted in the interface language.
