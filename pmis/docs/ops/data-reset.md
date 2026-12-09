@@ -598,6 +598,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | hrf_stage_marks | Staging marks of a Master load (transient). |
 | hgd_marks | Transaction markers (transient). |
 | notifications | Inbox. |
+| template_downloads | Template download registry (9554). |
 | watches | Follows. |
 | progress_snapshots | Project Status snapshots. |
 | company_score_history | Frozen monthly company scores (part kpi). |
