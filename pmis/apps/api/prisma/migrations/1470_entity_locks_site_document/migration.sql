@@ -148,7 +148,10 @@ END $$;
 
 -- 6. the lock list labels the two new kinds
 CREATE OR REPLACE FUNCTION ent_lock_list(p_kind text) RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'ent_lock_list: needs a signed-in actor or a signed job context' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN (
   SELECT jsonb_build_object(
     'enabled', jsonb_build_object('site', public.ent_lock_enabled('site'), 'document', public.ent_lock_enabled('document')),
     'records', coalesce((SELECT jsonb_agg(to_jsonb(x) ORDER BY x.locked_at DESC) FROM (
@@ -165,6 +168,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
       SELECT c.id::text AS id, c.target_kind AS kind, c.field_code AS field, c.reason, c.locked_at::text AS locked_at, u.display_name AS locked_by
       FROM public.entity_column_locks c LEFT JOIN public.users u ON u.id = c.locked_by
       WHERE c.unlocked_at IS NULL AND (p_kind IS NULL OR c.target_kind = p_kind) ORDER BY c.locked_at DESC LIMIT 500) y), '[]'::jsonb))
+  );
+END
 $$;
 
 -- 5. writers: one ent_lock_check line after BEGIN; patched in place, idempotent (the stored text is the base)
