@@ -400,6 +400,8 @@ One row per variable the API reads. The file is `/etc/sham/sham.env` (mode 640, 
 | `CLAMD_PORT` | 3310 | clamd TCP port. | optional |
 | `CLAMD_TIMEOUT_MS` | 120000 | Time allowed to scan one file. | optional |
 | `SCAN_FAILURE` | fail_closed | When clamd is down: `fail_closed` refuses the upload (503); `fail_open` stores it and rescans at 04:00. | sham.env (installer) |
+| `SHAM_OCR_LANG_PATH` | (vendored) | Directory of the OCR language data (eng.traineddata.gz, ara.traineddata.gz); the default is the vendored apps/api/assets/ocr. `PMIS_OCR_LANG_PATH` is the old name, still read when this one is not set. | optional |
+| `PMIS_OCR_LANG_PATH` | (none) | Old name of `SHAM_OCR_LANG_PATH`, still read when the new name is not set. | old installs |
 | `VAPID_PUBLIC_KEY` | (none) | Web Push public key. Push is on only when all three `VAPID_*` are set. | sham.env (installer generates, keeps) |
 | `VAPID_PRIVATE_KEY` | (none) | Web Push private key. A new pair breaks every saved browser subscription: keep it. | sham.env (installer generates, keeps) |
 | `VAPID_SUBJECT` | (none) | Contact for the push service: `mailto:<address>` or an `https://` address. | sham.env |
@@ -414,12 +416,15 @@ One row per variable the API reads. The file is `/etc/sham/sham.env` (mode 640, 
 | `SMTP_ALLOW_PLAIN_AUTH` | false | `true` allows a password over `SMTP_TLS=none`, only for a relay on the same host. | optional |
 | `SMTP_TIMEOUT_MS` | 15000 | Relay timeout, 1000 to 120000. | optional |
 | `SMTP_HELO_NAME` | pmis.localdomain | Name sent in EHLO. | optional |
+| `MAIL_HOST_ALLOWLIST` | (none) | Exact hosts (comma-separated) a System Admin allowlists for on-prem mail servers on private or loopback addresses; every other private target of a user-supplied mail account stays refused. | optional |
 | `APP_BASE_URL` | (none) | Public address for the links in mails, no trailing slash. Wins over `APP_URL`. | optional |
 | `APP_URL` | (installer) | Public address, written by the installer; used when `APP_BASE_URL` is empty. | sham.env (installer) |
 | `LOG_ANCHOR_DIR` | (none) | Where the integrity check appends chain heads. Outside the database; copy it off the server. | sham.env (installer) |
 | `SHAM_IMPORT_MAX_BYTES` | 5242880 | Largest accepted template file. `PMIS_IMPORT_MAX_BYTES` is the old name, still read when this one is not set. | optional |
 | `PMIS_IMPORT_MAX_BYTES` | 5242880 | Largest accepted template file. | optional |
+| `SHAM_IMPORT_MAX_ROWS` | (built-in) | Default of the setting `import.max_rows` until an admin saves one. `PMIS_IMPORT_MAX_ROWS` is the old name, still read when this one is not set. | optional |
 | `PMIS_IMPORT_MAX_ROWS` | (built-in) | Default of the setting `import.max_rows` until an admin saves one. | optional |
+| `SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES` | 41943040 | Budget of the unzipped workbook. `PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES` is the old name, still read when this one is not set. | optional |
 | `PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES` | 41943040 | Budget of the unzipped workbook. | optional |
 | `PDF_CHROMIUM_PATH` | (auto) | Chromium binary for the PDF engine when it is not at a usual path. | optional |
 | `PDF_CHROMIUM_NO_SANDBOX` | (unset) | `1` only if the API runs as root. | optional |

@@ -10,7 +10,7 @@ const API = join(__dirname, '..');
 const SRC = join(API, 'src');
 
 /** Read by the CLI (first admin) or the runtime, not settings of the service. */
-const NOT_SETTINGS = new Set(['PATH', 'PMIS_EMAIL', 'PMIS_EMPLOYEE_ID', 'PMIS_PHONE']);
+const NOT_SETTINGS = new Set(['PATH', 'PMIS_EMAIL', 'PMIS_EMPLOYEE_ID', 'PMIS_PHONE', 'SHAM_EMAIL', 'SHAM_EMPLOYEE_ID', 'SHAM_PHONE']);
 
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap((n) => {
@@ -28,6 +28,10 @@ function declaredAndRead(): string[] {
     for (const m of t.matchAll(/process\.env\.([A-Z][A-Z0-9_]+)/g)) keys.add(m[1] as string);
     for (const m of t.matchAll(/process\.env\[['"]([A-Z][A-Z0-9_]+)['"]\]/g)) keys.add(m[1] as string);
     for (const m of t.matchAll(/envInt\('([A-Z][A-Z0-9_]+)'/g)) keys.add(m[1] as string);
+    for (const m of t.matchAll(/readEnvWithFallback\(\s*'([A-Z][A-Z0-9_]+)'(?:\s*,\s*'([A-Z][A-Z0-9_]+)')?/g)) {
+      keys.add(m[1] as string);
+      if (m[2]) keys.add(m[2] as string);
+    }
   }
   return [...keys].filter((k) => !NOT_SETTINGS.has(k)).sort();
 }
