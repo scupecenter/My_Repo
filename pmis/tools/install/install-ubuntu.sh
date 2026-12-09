@@ -234,7 +234,7 @@ UPGRADE=0; [[ -n $PREV_DB_NAME ]] && UPGRADE=1
 
 cat <<EOF
 
-GSDN Workspace installer
+Sham PMIS installer
 Repository: $SHAM_DIR
 Ubuntu:     $PRETTY_NAME
 Mode:       $( (( UPGRADE )) && echo "upgrade of the existing installation (previous answers are the defaults)" || echo "new installation" )
@@ -598,7 +598,7 @@ npm ci --no-audit --no-fund
 npx prisma generate >/dev/null
 npm run build
 # 2026-11-10 (owner report): with a strict root umask (077) "install -d" made /var/lib/sham 0700 root, so the API (the service user) could not
-# reach the document store below it (EACCES on mkdir). A service folder is created with umask 022, its own parent of the the workspace data root is
+# reach the document store below it (EACCES on mkdir). A service folder is created with umask 022, its own parent of the workspace data root is
 # made traversable (0755: it only holds the service folders, each 0700/0750 and owned by the service user), and the service user must be able to
 # write it before the installer goes on.
 service_dir() {
