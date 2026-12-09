@@ -1,6 +1,6 @@
 # DS-12: Field component in Settings and the Empty state pattern
 
-Status: primitives built and used on two screens; the rest of Settings follows in batches (DS-4 gradual migration). Product: Telecom Site Delivery Workspace. No migration, API or permission change.
+Status: primitives built and used on two screens; the rest of Settings follows in batches (DS-4 gradual migration). Product: Sham PMIS. No migration, API or permission change.
 
 ## Assumptions (no spec text was found in the repo or memory; the row title and the DS-4 stage list are the source)
 - "Field" is the DS-4 stage after Input, Select/Combobox and Badge: one component for label, control, hint and error.
