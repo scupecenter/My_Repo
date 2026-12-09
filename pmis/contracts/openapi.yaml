@@ -60,6 +60,8 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.1067 (2026-11-29): UX-6 step 2, the sub-items of a record's checklist from the record links of FR-2 (migration 1067, mirror `db/sql/1067_checklist_sub_items.sql`). Additive: `GET /checklists/{kind}/{entity_id}` gains `sub_items` (the records linked by the link types listed in the ui.features section `checklists.sub_item_link_types`, each with its state and `done`); they count in `done`, `total` and `pct`. A linked record is done when its state is in `checklists.done_states`. A linked record the caller may not see is neither counted nor listed. No permission of its own, no lock, no new route.
+    - 0.15.1066 (2026-11-29): UX-6 step 1, the checklist of #812 inside any record (migration 1066, mirror `db/sql/1066_record_checklists.sql`). Additive: `GET`/`POST /checklists/{kind}/{entity_id}` and `PATCH`/`DELETE /checklists/{kind}/{entity_id}/{item_id}` for kind task, snag or register_record, with a derived roll-up (`pct`: done / total, or by item weights for the kinds listed in the new ui.features section `checklists.weighted_kinds`). No permission of its own: the right that reads and edits the parent record. The task routes of 0887 are unchanged.
     - 0.15.2200 (2026-12-02): M5, the Mail section (migration 2200, mirror `db/sql/2200_mail_section.sql`). Additive. New paths: `GET`/`PUT /mailbox/module` (System Admin switch, off by default, reason + step-up + If-Match), `GET`/`PUT`/`DELETE /mailbox/account` (the caller's own mailbox; the secret is write-only and lands in the definer-only store), `POST /mailbox/sync`, `GET /mailbox/messages`, `GET /mailbox/messages/{id}`, `POST /mailbox/messages/{id}/read`, `POST /mailbox/send` (refused by `mail_send_guard` before the provider when the mail policy of 0364 blocks the address; audited as `mail_send`), `GET /mailbox/sync-log`, `GET`/`PUT /mailbox/shared` and the shared-inbox items (`claim`, `done`). New schemas MailModule, MailModuleInput, MailAccount, MailConnectInput, MailMessageRow, MailMessage, MailAttachmentRef, MailSendInput, MailSyncResult, MailSyncLogRow, MailSharedInbox, MailSharedInboxInput, MailSharedItem, MailSharedPostInput. Every door needs the `mail.module` setting on and the `mail.self` key; a mailbox section that is off answers 409 `mail_off`. New `ErrorCode` value `mail_off`. No grant is seeded; the admin assigns `mail.self` per role in Settings.
     - 0.15.1068 (2026-11-29): LI-7, row quick actions and key C (migration 1068, mirror `db/sql/1068_row_quick.sql`). Additive. The interface features setting gains the section `row_quick` {`hover_actions`, `add_key`}, both false by default. No other operation changes.
     - 0.15.1621 (2026-12-01): data intake DI-15, column names written in a file (migration 1621, mirror `db/sql/1621_header_aliases.sql`). Additive. `GET /import-header-aliases?register=` and `PUT /import-header-aliases`: a column name and the register column it means. The register import reads the file's own names first and then these; an alias never changes what a file already read. Same right as the other import aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); never a grant, switched off and never deleted. New table `register_header_aliases` (configuration, kept by the data reset).
@@ -179,6 +181,8 @@ info:
     - 0.15.320 (2026-11-27): list values export, download-edit-upload (owner decisions D54 and D55, 2026-11-27; no migration). Additive. (1) `GET /templates/TPL-LISTVALUES/download` takes `list=<catalogue code>`: the same template filled with the current active values of that list (code, labels, aliases, colour, parent value, sort order); without it the file stays empty as before. Same rights (System Admin or a delegate of `fields` edit, `download_documents` on `templates`), audited with the list code. (2) `POST /list-catalogues/{catalogue_code}/values/import` now updates a value whose code already exists (the code never changes; an empty cell leaves the value as it is; a row equal to the stored value is `unchanged`) and creates a new code, as before. The answer adds `created`, `updated` and `unchanged` next to `imported` (created plus updated). A code twice in the file is a 422 for that row. Every row applies or none does, as before. Values are never deleted or reactivated by a file.
     - 0.15.246 (2026-11-27): a soft "… is editing this record" notice (owner request 2026-11-27, item 17 of the 2026-11-27 batch; migration 0345; CHANGELOG RecordEditPresence). Additive and advisory only: nothing is locked. `POST /presence/editing` (`{kind, entity_id}`) is the editor's heartbeat (30 s; a row is stale after 2 minutes), `POST /presence/editing/stop` removes it at once, and `GET /presence/editing` (`kind`, `entity_id`) lists the other current editors of the entity (id, display name, since). Covers register records (kind `record`) and workflow tasks (kind `task`). No grant, role, permission, visibility or audit change.
     - 0.15.331 (2026-11-27): register rules in Settings and the order's PR / PO on an invoice (migration 0430, mirror `db/sql/429_invoice_rules.sql`; decisions L1 and L2 of the relations review, on top of D58 / 0407). Additive. (1) `GET /settings/register-rules` (`listRegisterRules`) and `PUT /settings/register-rules/{register_key}` (`setRegisterRules`): the editable rules of a register (invoices: `currency`, `order_required`, `supplier_required`), System Admin or a `fields.edit` delegate, reason required, audited. (2) An invoice reads `order_pr_no` and `order_po_wo_no` from its Procurement order (derived, never typed). (3) Errors `order_required`, `supplier_required`, `unknown_rule`. The order and supplier links themselves are 0407's (`supplier_party_id`, `invoices/order-options`, `invoices/supplier-options`).
+    - 0.15.921 (FR-1 entity registry, migration 0921): `GET /entity-kinds` lists the kinds of record that links, watches, labels and the related panel point at (site, company, task, snag, document, warehouse item, register record, person) with where each opens; `PATCH /settings/entity-kinds/{kind}` edits the name, Arabic name, active flag and order (reason, If-Match, audited). `watches.entity_type` and `user_label_links.kind` point at the catalogue instead of a fixed CHECK. SQL `entity_ref(kind, id)` resolves one record as the caller. Additive, no permission change.
+    - 0.15.922 (FR-2 record links, migration 0922): one link store `record_links` driven by the entity kinds catalogue, kept in step with the Register links fields (backfilled, then after every record change); `GET /link-types` lists the link types and `PATCH /settings/link-types/{code}` edits the name, Arabic name, active flag and order (reason, If-Match, audited); `GET /record-links?kind&id` returns both directions of one record, only links whose two ends the caller can read and whose module and region the caller holds. Additive, no permission change, the enforce switch is untouched.
 
     - 0.15.247 (2026-11-27): reactions on comments and a resolved flag (item 18 of the 2026-11-27 batch; migration 0346, mirror `db/sql/345_comment_reactions_resolve.sql`). Additive. New paths: `PUT`/`DELETE /comments/{comment_id}/reactions` (the emoji in the body, `👍` only, 422 `validation_failed` otherwise; a reaction of the caller on any comment they can read, a task comment or a register-record comment; idempotent both ways, 404 for a comment the caller cannot read) and `PUT`/`DELETE /comments/{comment_id}/resolved` (marks the point resolved or opens it again; records `resolved_at`/`resolved_by`). `Comment` gains `reactions` (`emoji`, `count`, `mine`) and `resolved` (`at`, `by`). The bar to react or resolve is the same as to comment: reading the thread. Not audited. No existing field or behaviour changes.
     - 0.15.245 (2026-11-27): pin a saved view as a personal card on the home dashboard (owner request 2026-11-27, item 16 of the 2026-11-27 batch; migration 0344; CHANGELOG HomeViewPins). Additive. `POST /saved-views/{view_id}/pin` and `POST /saved-views/{view_id}/unpin` manage the caller's pins (at most 12, position kept; a view the caller may not read answers 404, exactly like `GET /saved-views/{view_id}`) and `GET /me/home-pins` (`HomeViewPin`) lists them in order (inactive views drop out). The card shows each pin with a counter the screen's own list endpoint computes for the caller, so the counts stay inside the caller's permissions; the dashboard settings catalogue gains the card `pinned_views` (Settings > Dashboard, shown by default). Personal display preference: no grant, role, permission, visibility or audit change.
@@ -16438,6 +16442,122 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /entity-kinds:
+    get:
+      tags: [settings]
+      operationId: listEntityKinds
+      summary: The kinds of record that other records point at (0.15.921)
+      description: |
+        0.15.921 (FR-1). One catalogue for the polymorphic references: per kind the names, the permission module that governs reading it, where it opens (`href_template`, `{id}` and `{site_id}`), whether the related-records panel supports it, the active flag and the order. Holds no records. Anyone signed in reads it.
+      responses:
+        '200':
+          description: The kinds, in order.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EntityKindList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/entity-kinds/{kind}:
+    patch:
+      tags: [settings]
+      operationId: patchEntityKind
+      summary: Edit the name, active flag or order of an entity kind (reason, If-Match, audited)
+      description: |
+        0.15.921 (FR-1). System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Only `name_en`, `name_ar`, `is_active` and `sort_order` change; the table, expressions and module are code. A kind is hidden with `is_active` false, never deleted. 404 for an unknown kind. Field errors (422 `validation_failed`): `invalid`, `unknown_field`. One audit row with before and after.
+      x-db-path: admin_save_entity_kind
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_]{1,40}$'}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/EntityKindPatch'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EntityKind'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /link-types:
+    get:
+      tags: [settings]
+      operationId: listLinkTypes
+      summary: The kinds of link kept between records (0.15.922)
+      description: |
+        0.15.922 (FR-2). The link types of the one link store (`record_links`): names, the kinds at both ends, where the link comes from (`source`), the active flag, the order and how many links exist. Holds no records. Anyone signed in reads it.
+      responses:
+        '200':
+          description: The types, in order.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LinkTypeList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/link-types/{code}:
+    patch:
+      tags: [settings]
+      operationId: patchLinkType
+      summary: Edit the name, active flag or order of a link type (reason, If-Match, audited)
+      description: |
+        0.15.922 (FR-2). System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Only `name_en`, `name_ar`, `is_active` and `sort_order` change; the kinds and the source are code. A type is hidden with `is_active` false, never deleted. 404 for an unknown type. Field errors (422 `validation_failed`): `invalid`, `unknown_field`. One audit row with before and after.
+      x-db-path: admin_save_link_type
+      parameters:
+      - {name: code, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_]{1,40}$'}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/LinkTypePatch'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LinkType'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /record-links:
+    get:
+      tags: [registers]
+      operationId: listRecordLinks
+      summary: Both directions of the links of one record (0.15.922)
+      description: |
+        0.15.922 (FR-2). The links of the record `kind`/`id` from the one link store, `out` (this record points at it) and `in` (it points at this record). A link is returned only when the caller can read both ends (row-level security of each end) and holds the view right of the module of the other end for its region; links that fail the module or region check are counted in `hidden`, never described. 404 when the record is missing or the caller may not read it; 422 for an unknown kind or a bad id.
+      parameters:
+      - {name: kind, in: query, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_]{1,40}$'}}
+      - {name: id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The links.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordLinkList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /entities/{kind}/{id}/related:
     get:
       tags: [registers]
@@ -25911,6 +26031,92 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /checklists/{kind}/{entity_id}:
+    parameters:
+    - {name: kind, in: path, required: true, schema: {type: string, enum: [task, snag, register_record]}}
+    - {name: entity_id, in: path, required: true, schema: {type: string, format: uuid}, description: 'The task, the snag, or the logical record (entity_id) of a register record.'}
+    get:
+      tags: [tasks]
+      operationId: listRecordChecklist
+      summary: The checklist of a record with its roll-up percent (0.15.1066, UX-6)
+      description: No right of its own. Reading needs the right that reads the parent (task and snag `sites.view`, register record the view right of the register's module, in the record's region; otherwise 404). `can_edit` says whether the caller holds the matching edit right. `pct` is done / total, or by the item weights when the kind is listed in the Settings section `checklists.weighted_kinds`; null with no items.
+      responses:
+        '200':
+          description: The items in order, with the count done and the roll-up.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordChecklist'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      tags: [tasks]
+      operationId: addRecordChecklistItem
+      summary: Add an item to the checklist of a record (0.15.1066, UX-6)
+      description: Needs the edit right of the parent (403 `action_forbidden`). At most 50 items per record. `weight` (1 to 100, default 1) counts only where the kind is weighted in Settings. Not audited, like 0887.
+      x-db-path: checklist_add
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [label]
+              properties:
+                label: {type: string, minLength: 1, maxLength: 200}
+                weight: {type: integer, minimum: 1, maximum: 100}
+      responses:
+        '201':
+          description: The new item.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordChecklistItem'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /checklists/{kind}/{entity_id}/{item_id}:
+    parameters:
+    - {name: kind, in: path, required: true, schema: {type: string, enum: [task, snag, register_record]}}
+    - {name: entity_id, in: path, required: true, schema: {type: string, format: uuid}, description: 'The task, the snag, or the logical record (entity_id) of a register record.'}
+    - {name: item_id, in: path, required: true, schema: {type: string, format: uuid}}
+    patch:
+      tags: [tasks]
+      operationId: setRecordChecklistItem
+      summary: Tick or untick an item (0.15.1066, UX-6)
+      description: Needs the edit right of the parent. Records who ticked and when; unticking clears both. Idempotent.
+      x-db-path: checklist_set
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [done]
+              properties:
+                done: {type: boolean}
+      responses:
+        '200':
+          description: The item.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordChecklistItem'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [tasks]
+      operationId: removeRecordChecklistItem
+      summary: Remove an item from the checklist (0.15.1066, UX-6)
+      description: Needs the edit right of the parent. The later items move up one place.
+      x-db-path: checklist_remove
+      responses:
+        '204': {description: Removed.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /tasks/{task_id}/checklist:
     parameters:
     - {name: task_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -30370,6 +30576,22 @@ components:
         awaiting_my_approval: { type: integer, description: The items waiting for my review or approval. }
         followed_changed: { type: integer, description: followed_change notifications of the last change_days days. }
         change_days: { type: integer, description: The window of followed_changed (ui.features section my_day; 1 to 30). }
+    UiChecklists:
+      type: object
+      description: '0.15.1066 (UX-6): the checklist roll-up of a record (Settings > Screens).'
+      properties:
+        weighted_kinds:
+          type: array
+          description: The record kinds whose roll-up counts the item weights; the others count each item once.
+          items: { type: string, enum: [task, snag, register_record] }
+        sub_item_link_types:
+          type: array
+          description: '0.15.1067. The codes of the link types (FR-2) whose linked records count as sub-items of a record checklist. Empty means none.'
+          items: { type: string }
+        done_states:
+          type: array
+          description: '0.15.1067. The states of a linked record that count as done (default approved, closed, completed, done).'
+          items: { type: string }
     UiDerivedDates:
       type: object
       description: '0.15.1461: item 14: dates a form can work out from other dates, and template tokens (Settings > Interface). Off by default; the person can always override.'
@@ -32002,6 +32224,46 @@ components:
               id: {type: string, format: uuid}
               display_name: {type: string}
         done_at: {type: [string, 'null'], format: date-time}
+    RecordChecklistItem:
+      allOf:
+      - $ref: '#/components/schemas/TaskChecklistItem'
+      - type: object
+        required: [weight]
+        properties:
+          weight: {type: integer, minimum: 1, maximum: 100}
+    RecordChecklist:
+      type: object
+      description: 0.15.1066 (UX-6). The checklist of a task, a snag or a register record with its roll-up.
+      required: [kind, entity_id, can_edit, done, total, pct, weighted, items]
+      properties:
+        kind: {type: string, enum: [task, snag, register_record]}
+        entity_id: {type: string, format: uuid}
+        can_edit: {type: boolean}
+        done: {type: integer, minimum: 0}
+        total: {type: integer, minimum: 0}
+        pct: {type: [number, 'null'], description: 'done / total in percent, or by weights when the kind is weighted in Settings; null with no items.'}
+        weighted: {type: boolean}
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/RecordChecklistItem'}
+        sub_items:
+          type: array
+          description: '0.15.1067 (UX-6 step 2). The linked records that count as sub-items (empty unless Settings > Screens lists link types). They are included in done, total and pct.'
+          items: {$ref: '#/components/schemas/RecordChecklistSubItem'}
+    RecordChecklistSubItem:
+      type: object
+      description: 0.15.1067 (UX-6 step 2). A record linked to this one (FR-2) that counts as a sub-item of its checklist.
+      required: [link_type, link_name_en, link_name_ar, kind, id, label, state, href, done]
+      properties:
+        link_type: {type: string}
+        link_name_en: {type: string}
+        link_name_ar: {type: string}
+        kind: {type: string}
+        id: {type: string}
+        label: {type: string}
+        state: {type: [string, 'null']}
+        href: {type: [string, 'null']}
+        done: {type: boolean, description: The state of the linked record is listed in Settings checklists.done_states.}
     TaskChecklist:
       type: object
       required: [task_id, can_edit, done, total, items]
@@ -35482,7 +35744,7 @@ components:
     UiFeatures:
       type: object
       description: '0.15.185. The sections of the interface features setting; every section is complete.'
-      required: [avatars, new_badge, inbox, panel, data_hub, row_quick, dash_number_format, field_pwa, field_registers, map, unsaved_guard, finance_hub, polling, records, charts, my_day, field_first, triage, cpm, contractor_watch]
+      required: [avatars, new_badge, inbox, panel, data_hub, row_quick, dash_number_format, field_pwa, field_registers, map, unsaved_guard, finance_hub, polling, records, charts, my_day, checklists, field_first, triage, cpm, contractor_watch]
       properties:
         avatars: { $ref: '#/components/schemas/UiAvatars' }
         new_badge: { $ref: '#/components/schemas/UiNewBadge' }
@@ -35508,6 +35770,7 @@ components:
         records: { $ref: '#/components/schemas/UiRecords' }
         charts: { $ref: '#/components/schemas/UiCharts' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
+        checklists: { $ref: '#/components/schemas/UiChecklists' }
         triage: { $ref: '#/components/schemas/UiTriage' }
         contractor_watch: { $ref: '#/components/schemas/UiContractorWatch' }
         cpm: { $ref: '#/components/schemas/UiCpm' }
@@ -35540,6 +35803,7 @@ components:
         records: { $ref: '#/components/schemas/UiRecords' }
         charts: { $ref: '#/components/schemas/UiCharts' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
+        checklists: { $ref: '#/components/schemas/UiChecklists' }
         triage: { $ref: '#/components/schemas/UiTriage' }
         contractor_watch: { $ref: '#/components/schemas/UiContractorWatch' }
         cpm: { $ref: '#/components/schemas/UiCpm' }
@@ -39895,6 +40159,84 @@ components:
           version: { type: integer, minimum: 0 }
           updated_at: { type: [string, 'null'], format: date-time }
           updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    EntityKind:
+      type: object
+      required: [kind, name_en, name_ar, module_key, has_related, is_active, sort_order, version, href_template]
+      properties:
+        kind: {type: string}
+        name_en: {type: string}
+        name_ar: {type: [string, 'null']}
+        module_key: {type: string}
+        has_related: {type: boolean}
+        is_active: {type: boolean}
+        sort_order: {type: integer}
+        version: {type: integer}
+        href_template: {type: [string, 'null']}
+    EntityKindList:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/EntityKind'}}
+    EntityKindPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        name_en: {type: string, minLength: 2, maxLength: 100}
+        name_ar: {type: [string, 'null'], maxLength: 100}
+        is_active: {type: boolean}
+        sort_order: {type: integer, minimum: 0, maximum: 99999}
+    LinkType:
+      type: object
+      required: [code, name_en, name_ar, from_kind, to_kind, source, is_active, sort_order, version, link_count]
+      properties:
+        code: {type: string}
+        name_en: {type: string}
+        name_ar: {type: [string, 'null']}
+        from_kind: {type: string}
+        to_kind: {type: string}
+        source: {type: string, enum: [register_field, foreign_key, json_ids, feature_table, manual]}
+        is_active: {type: boolean}
+        sort_order: {type: integer}
+        version: {type: integer}
+        link_count: {type: integer}
+    LinkTypeList:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/LinkType'}}
+    LinkTypePatch:
+      type: object
+      additionalProperties: false
+      properties:
+        name_en: {type: string, minLength: 2, maxLength: 100}
+        name_ar: {type: [string, 'null'], maxLength: 100}
+        is_active: {type: boolean}
+        sort_order: {type: integer, minimum: 0, maximum: 99999}
+    RecordLink:
+      type: object
+      required: [link_type, link_name_en, direction, source_ref, kind, id, label]
+      properties:
+        link_type: {type: string}
+        link_name_en: {type: string}
+        link_name_ar: {type: [string, 'null']}
+        direction: {type: string, enum: [out, in]}
+        source_ref: {type: string, description: 'Where the link is kept, e.g. `invoices.procurement_record_id`.'}
+        kind: {type: string, description: 'Kind of the record at the other end.'}
+        id: {type: string, format: uuid}
+        label: {type: [string, 'null']}
+        state: {type: [string, 'null']}
+        site_id: {type: [string, 'null'], format: uuid}
+        region_id: {type: [integer, 'null']}
+        register_key: {type: [string, 'null']}
+        href: {type: [string, 'null']}
+    RecordLinkList:
+      type: object
+      required: [kind, id, items, hidden]
+      properties:
+        kind: {type: string}
+        id: {type: string, format: uuid}
+        items: {type: array, items: {$ref: '#/components/schemas/RecordLink'}}
+        hidden: {type: integer}
     SnapshotSchedule:
       description: '0.15.430. The setting dashboard.snapshot_weekday (default 4, Thursday).'
       allOf:

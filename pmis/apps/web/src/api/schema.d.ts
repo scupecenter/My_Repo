@@ -10604,6 +10604,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/entity-kinds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The kinds of record that other records point at (0.15.921)
+         * @description 0.15.921 (FR-1). One catalogue for the polymorphic references: per kind the names, the permission module that governs reading it, where it opens (`href_template`, `{id}` and `{site_id}`), whether the related-records panel supports it, the active flag and the order. Holds no records. Anyone signed in reads it.
+         */
+        get: operations["listEntityKinds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/entity-kinds/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit the name, active flag or order of an entity kind (reason, If-Match, audited)
+         * @description 0.15.921 (FR-1). System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Only `name_en`, `name_ar`, `is_active` and `sort_order` change; the table, expressions and module are code. A kind is hidden with `is_active` false, never deleted. 404 for an unknown kind. Field errors (422 `validation_failed`): `invalid`, `unknown_field`. One audit row with before and after.
+         */
+        patch: operations["patchEntityKind"];
+        trace?: never;
+    };
+    "/link-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The kinds of link kept between records (0.15.922)
+         * @description 0.15.922 (FR-2). The link types of the one link store (`record_links`): names, the kinds at both ends, where the link comes from (`source`), the active flag, the order and how many links exist. Holds no records. Anyone signed in reads it.
+         */
+        get: operations["listLinkTypes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/link-types/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit the name, active flag or order of a link type (reason, If-Match, audited)
+         * @description 0.15.922 (FR-2). System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Only `name_en`, `name_ar`, `is_active` and `sort_order` change; the kinds and the source are code. A type is hidden with `is_active` false, never deleted. 404 for an unknown type. Field errors (422 `validation_failed`): `invalid`, `unknown_field`. One audit row with before and after.
+         */
+        patch: operations["patchLinkType"];
+        trace?: never;
+    };
+    "/record-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Both directions of the links of one record (0.15.922)
+         * @description 0.15.922 (FR-2). The links of the record `kind`/`id` from the one link store, `out` (this record points at it) and `in` (it points at this record). A link is returned only when the caller can read both ends (row-level security of each end) and holds the view right of the module of the other end for its region; links that fail the module or region check are counted in `hidden`, never described. 404 when the record is missing or the caller may not read it; 422 for an unknown kind or a bad id.
+         */
+        get: operations["listRecordLinks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/entities/{kind}/{id}/related": {
         parameters: {
             query?: never;
@@ -17015,6 +17115,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/checklists/{kind}/{entity_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "task" | "snag" | "register_record";
+                /** @description The task, the snag, or the logical record (entity_id) of a register record. */
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The checklist of a record with its roll-up percent (0.15.1066, UX-6)
+         * @description No right of its own. Reading needs the right that reads the parent (task and snag `sites.view`, register record the view right of the register's module, in the record's region; otherwise 404). `can_edit` says whether the caller holds the matching edit right. `pct` is done / total, or by the item weights when the kind is listed in the Settings section `checklists.weighted_kinds`; null with no items.
+         */
+        get: operations["listRecordChecklist"];
+        put?: never;
+        /**
+         * Add an item to the checklist of a record (0.15.1066, UX-6)
+         * @description Needs the edit right of the parent (403 `action_forbidden`). At most 50 items per record. `weight` (1 to 100, default 1) counts only where the kind is weighted in Settings. Not audited, like 0887.
+         */
+        post: operations["addRecordChecklistItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/checklists/{kind}/{entity_id}/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "task" | "snag" | "register_record";
+                /** @description The task, the snag, or the logical record (entity_id) of a register record. */
+                entity_id: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove an item from the checklist (0.15.1066, UX-6)
+         * @description Needs the edit right of the parent. The later items move up one place.
+         */
+        delete: operations["removeRecordChecklistItem"];
+        options?: never;
+        head?: never;
+        /**
+         * Tick or untick an item (0.15.1066, UX-6)
+         * @description Needs the edit right of the parent. Records who ticked and when; unticking clears both. Idempotent.
+         */
+        patch: operations["setRecordChecklistItem"];
+        trace?: never;
+    };
     "/tasks/{task_id}/checklist": {
         parameters: {
             query?: never;
@@ -20326,6 +20483,15 @@ export interface components {
             /** @description The window of followed_changed (ui.features section my_day; 1 to 30). */
             change_days: number;
         };
+        /** @description 0.15.1066 (UX-6): the checklist roll-up of a record (Settings > Screens). */
+        UiChecklists: {
+            /** @description The record kinds whose roll-up counts the item weights; the others count each item once. */
+            weighted_kinds?: ("task" | "snag" | "register_record")[];
+            /** @description 0.15.1067. The codes of the link types (FR-2) whose linked records count as sub-items of a record checklist. Empty means none. */
+            sub_item_link_types?: string[];
+            /** @description 0.15.1067. The states of a linked record that count as done (default approved, closed, completed, done). */
+            done_states?: string[];
+        };
         /** @description 0.15.1461: item 14: dates a form can work out from other dates, and template tokens (Settings > Interface). Off by default; the person can always override. */
         UiDerivedDates: {
             warranty_end?: boolean;
@@ -22066,6 +22232,38 @@ export interface components {
             };
             /** Format: date-time */
             done_at: string | null;
+        };
+        RecordChecklistItem: components["schemas"]["TaskChecklistItem"] & {
+            weight: number;
+        };
+        /** @description 0.15.1066 (UX-6). The checklist of a task, a snag or a register record with its roll-up. */
+        RecordChecklist: {
+            /** @enum {string} */
+            kind: "task" | "snag" | "register_record";
+            /** Format: uuid */
+            entity_id: string;
+            can_edit: boolean;
+            done: number;
+            total: number;
+            /** @description done / total in percent, or by weights when the kind is weighted in Settings; null with no items. */
+            pct: number | null;
+            weighted: boolean;
+            items: components["schemas"]["RecordChecklistItem"][];
+            /** @description 0.15.1067 (UX-6 step 2). The linked records that count as sub-items (empty unless Settings > Screens lists link types). They are included in done, total and pct. */
+            sub_items?: components["schemas"]["RecordChecklistSubItem"][];
+        };
+        /** @description 0.15.1067 (UX-6 step 2). A record linked to this one (FR-2) that counts as a sub-item of its checklist. */
+        RecordChecklistSubItem: {
+            link_type: string;
+            link_name_en: string;
+            link_name_ar: string;
+            kind: string;
+            id: string;
+            label: string;
+            state: string | null;
+            href: string | null;
+            /** @description The state of the linked record is listed in Settings checklists.done_states. */
+            done: boolean;
         };
         TaskChecklist: {
             /** Format: uuid */
@@ -25650,6 +25848,7 @@ export interface components {
             records: components["schemas"]["UiRecords"];
             charts: components["schemas"]["UiCharts"];
             my_day: components["schemas"]["UiMyDay"];
+            checklists: components["schemas"]["UiChecklists"];
             triage: components["schemas"]["UiTriage"];
             contractor_watch: components["schemas"]["UiContractorWatch"];
             cpm: components["schemas"]["UiCpm"];
@@ -25680,6 +25879,7 @@ export interface components {
             records?: components["schemas"]["UiRecords"];
             charts?: components["schemas"]["UiCharts"];
             my_day?: components["schemas"]["UiMyDay"];
+            checklists?: components["schemas"]["UiChecklists"];
             triage?: components["schemas"]["UiTriage"];
             contractor_watch?: components["schemas"]["UiContractorWatch"];
             cpm?: components["schemas"]["UiCpm"];
@@ -29970,6 +30170,75 @@ export interface components {
             /** Format: date-time */
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
+        };
+        EntityKind: {
+            kind: string;
+            name_en: string;
+            name_ar: string | null;
+            module_key: string;
+            has_related: boolean;
+            is_active: boolean;
+            sort_order: number;
+            version: number;
+            href_template: string | null;
+        };
+        EntityKindList: {
+            items: components["schemas"]["EntityKind"][];
+        };
+        EntityKindPatch: {
+            name_en?: string;
+            name_ar?: string | null;
+            is_active?: boolean;
+            sort_order?: number;
+        };
+        LinkType: {
+            code: string;
+            name_en: string;
+            name_ar: string | null;
+            from_kind: string;
+            to_kind: string;
+            /** @enum {string} */
+            source: "register_field" | "foreign_key" | "json_ids" | "feature_table" | "manual";
+            is_active: boolean;
+            sort_order: number;
+            version: number;
+            link_count: number;
+        };
+        LinkTypeList: {
+            items: components["schemas"]["LinkType"][];
+        };
+        LinkTypePatch: {
+            name_en?: string;
+            name_ar?: string | null;
+            is_active?: boolean;
+            sort_order?: number;
+        };
+        RecordLink: {
+            link_type: string;
+            link_name_en: string;
+            link_name_ar?: string | null;
+            /** @enum {string} */
+            direction: "out" | "in";
+            /** @description Where the link is kept, e.g. `invoices.procurement_record_id`. */
+            source_ref: string;
+            /** @description Kind of the record at the other end. */
+            kind: string;
+            /** Format: uuid */
+            id: string;
+            label: string | null;
+            state?: string | null;
+            /** Format: uuid */
+            site_id?: string | null;
+            region_id?: number | null;
+            register_key?: string | null;
+            href?: string | null;
+        };
+        RecordLinkList: {
+            kind: string;
+            /** Format: uuid */
+            id: string;
+            items: components["schemas"]["RecordLink"][];
+            hidden: number;
         };
         /** @description 0.15.430. The setting dashboard.snapshot_weekday (default 4, Thursday). */
         SnapshotSchedule: components["schemas"]["SnapshotScheduleInput"] & {
@@ -53798,6 +54067,149 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    listEntityKinds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The kinds, in order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntityKindList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    patchEntityKind: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["EntityKindPatch"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntityKind"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listLinkTypes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The types, in order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkTypeList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    patchLinkType: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["LinkTypePatch"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkType"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listRecordLinks: {
+        parameters: {
+            query: {
+                kind: string;
+                id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The links. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordLinkList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     listEntityRelated: {
         parameters: {
             query?: never;
@@ -65354,6 +65766,128 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ManualPlan"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listRecordChecklist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "task" | "snag" | "register_record";
+                /** @description The task, the snag, or the logical record (entity_id) of a register record. */
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The items in order, with the count done and the roll-up. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordChecklist"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    addRecordChecklistItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "task" | "snag" | "register_record";
+                /** @description The task, the snag, or the logical record (entity_id) of a register record. */
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    label: string;
+                    weight?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The new item. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordChecklistItem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    removeRecordChecklistItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "task" | "snag" | "register_record";
+                /** @description The task, the snag, or the logical record (entity_id) of a register record. */
+                entity_id: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setRecordChecklistItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "task" | "snag" | "register_record";
+                /** @description The task, the snag, or the logical record (entity_id) of a register record. */
+                entity_id: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    done: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The item. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordChecklistItem"];
                 };
             };
             401: components["responses"]["Unauthorized"];
