@@ -77,6 +77,7 @@ export const MODULES: ModuleDef[] = [
       { key: 'admin.matrix', name_en: 'Responsibility Matrix' },
       { key: 'admin.workflow', name_en: 'Workflow' },
       { key: 'admin.settings', name_en: 'Settings' },
+      { key: 'admin.integrations', name_en: 'Integration' },
       { key: 'admin.security_log', name_en: 'Sign-in and security log' },
       { key: 'admin.online', name_en: 'Online now' },
       { key: 'admin.announcements', name_en: 'Announcements results' },
