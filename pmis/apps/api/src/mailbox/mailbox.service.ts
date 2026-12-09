@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { parseEncKey, encryptSecret, decryptSecret } from '../auth/totp';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { mapDbError } from '../common/db-errors';
