@@ -16,7 +16,7 @@ import type { NavItem } from './navItems';
 export const SIDEBAR_MIN = 200;
 export const SIDEBAR_MAX = 400;
 export const SIDEBAR_DEFAULT = 240;
-const K = { collapsed: 'pmis.nav.collapsed', sites: 'pmis.nav.sites_open', favs: 'pmis.nav.favs', recent: 'pmis.nav.recent' };
+const K = { collapsed: 'sham.nav.collapsed', sites: 'sham.nav.sites_open', favs: 'sham.nav.favs', recent: 'sham.nav.recent' };
 const RECENT_MAX = 5;
 
 /** Stored list of strings, tolerant of anything else that may sit in localStorage. */
@@ -64,7 +64,7 @@ function SubmenuFlyout({ enabled, onNavigate, children, panel, testid = 'nav-fly
       onKeyDown={(e) => { if (e.key === 'Escape') setPos(null); }}>
       {children}
       {enabled && pos && (
-        <div className="fixed z-50 min-w-48 rounded-md border border-line bg-card p-1 shadow-lg pop" style={pos} data-testid={testid}>
+        <div className="fixed z-50 min-w-48 rounded-md border border-line bg-card p-1 pop" style={pos} data-testid={testid}>
           {panel ? panel(() => { setPos(null); onNavigate?.(); }) : <SiteSubmenus onNavigate={() => { setPos(null); onNavigate?.(); }} />}
         </div>
       )}

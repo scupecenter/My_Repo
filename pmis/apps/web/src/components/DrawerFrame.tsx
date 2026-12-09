@@ -71,7 +71,7 @@ export function DrawerFrame({
   children: ReactNode;
 }) {
   const { t } = useTranslation();
-  const key = `pmis.drawer.${name}`;
+  const key = `sham.drawer.${name}`;
   const [size, setSize] = useState<Size>(() => {
     const s = loadPref<Partial<Size>>(key, {});
     return { w: clampW(s.w ?? wide), full: !!s.full };
@@ -153,7 +153,7 @@ export function DrawerFrame({
             e.preventDefault();
             if (opener.current?.isConnected) opener.current.focus();
           }}
-          className="fixed inset-y-0 end-0 z-[60] max-w-full border-s border-line bg-card shadow-lg"
+          className="fixed inset-y-0 end-0 z-[60] max-w-full border-s border-line bg-card pop"
           style={{ width: size.full ? "100vw" : size.w }}
         >
           {!size.full && (

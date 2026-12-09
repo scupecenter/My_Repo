@@ -40,7 +40,7 @@ export function StudioPending({ c, parent, parentSw, draftSw, changes, onClose }
   const mark = (id: string, on: boolean) => setGone((s) => { const n = new Map(s); if (on) n.set(id, c.etag); else n.delete(id); return n; });
 
   return (
-    <aside aria-label={t('studioPanel.title', { count: shown.length })} data-testid="studio-pending-panel" className="card fixed inset-y-0 end-0 z-[60] flex w-[min(440px,100vw)] flex-col rounded-none border-y-0 border-e-0 shadow-lg">
+    <aside aria-label={t('studioPanel.title', { count: shown.length })} data-testid="studio-pending-panel" className="card fixed inset-y-0 end-0 z-[60] flex w-[min(440px,100vw)] flex-col rounded-none border-y-0 border-e-0 pop">
       <header className="flex items-center justify-between gap-2 border-b border-line p-4">
         <h2 className="text-base font-bold" data-testid="studio-pending-title">{t('studioPanel.title', { count: shown.length })}</h2>
         <button ref={closeRef} type="button" className="btn min-h-11 min-w-11 px-0" aria-label={t('studioPanel.close')} data-testid="studio-pending-close" onClick={onClose}><X size={16} aria-hidden /></button>
