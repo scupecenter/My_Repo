@@ -24,6 +24,7 @@ export function useDocsGrid(filters: GridFilters) {
 export const useDocsGridView = () =>
   useQuery({ queryKey: ['docs-grid-view'], queryFn: () => api.get<{ columns: string[] }>('/documents/grid/view').then((r) => r.columns) });
 
+/** Unused since U-14 (the grid saves its columns as a saved view); the old door stays for the old column set, which is read once. */
 export function useSaveDocsGridView() {
   const qc = useQueryClient();
   return useMutation({
