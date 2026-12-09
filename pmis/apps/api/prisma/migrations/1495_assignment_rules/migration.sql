@@ -1,5 +1,5 @@
--- 1474_assignment_rules: auto-assign by rule, on top of the Responsibility Matrix (contract 0.15.1495). Additive. Mirror: db/sql/1474_assignment_rules.sql
--- (kept identical to prisma/migrations/1474_assignment_rules/migration.sql). Builds on the Automation centre (0614).
+-- 1495_assignment_rules: auto-assign by rule, on top of the Responsibility Matrix (contract 0.15.1495). Additive. Mirror: db/sql/1495_assignment_rules.sql
+-- (kept identical to prisma/migrations/1495_assignment_rules/migration.sql). Builds on the Automation centre (0614).
 --
 -- WHAT. A System Admin keeps a short list of rules such as "region X, this task or register, this level: person Y". When a level opens with the rule
 -- "any one" and nobody was named, the most specific matching rule names its person as the one holding the ball, and that person is told. This is the same
