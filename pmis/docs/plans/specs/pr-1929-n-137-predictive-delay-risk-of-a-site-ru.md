@@ -52,7 +52,7 @@ No separate spec document covers this slice; this note is its spec.
 - is off by default with the default weights, and the list is empty (`apps/api/test/delay-risk-api.test.ts`)
 - saves with a reason and If-Match, audits it, and refuses non-admins, stale versions and bad values (`apps/api/test/delay-risk-api.test.ts`)
 - scores every visible site between 0 and 100 with four parts once it is on (`apps/api/test/delay-risk-api.test.ts`)
-- RAG thresholds (contract 0.15.2860) (`apps/api/test/rag-thresholds.test.ts`)
+- RAG thresholds (contract 0.15.4917) (`apps/api/test/rag-thresholds.test.ts`)
 - reads the catalogue (all off, agreed defaults), writes admin-only with If-Match, validates, versions and audits (`apps/api/test/rag-thresholds.test.ts`)
 - the progress adapter stores the progress_* contexts and errors in the client's keys (no double prefix) (`apps/api/test/rag-thresholds.test.ts`)
 - the engine colours identically in SQL and keeps the historic vocabulary (`apps/api/test/rag-thresholds.test.ts`)

@@ -165,7 +165,7 @@ export class DashboardExtrasService {
     const where = Prisma.sql`
       ${scope === null ? Prisma.empty : Prisma.sql`AND (r.is_global OR r.region_id = ANY(${scope}::int[]))`}
       ${region ? Prisma.sql`AND (r.is_global OR r.region_id = ${region})` : Prisma.empty}`;
-    // ENG-19 (0.15.2860): the band edges come from the risk_matrix context of the shared thresholds store.
+    // ENG-19 (0.15.4917): the band edges come from the risk_matrix context of the shared thresholds store.
     const ctx = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT rag_contexts_resolved() AS j`);
     const riskTh = riskThresholdsOf(ctx[0]?.j);
     const rows = await this.db.tx.$queryRaw<RiskRow[]>(Prisma.sql`

@@ -12069,8 +12069,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The shared red/amber/green thresholds (ENG-19, 0.15.2860)
-         * @description 0.15.2860 (ENG-19). The setting `rag.thresholds`: every threshold context of the app in one store, grouped (`grp`): the dashboard KPIs (`kpi`), the progress figures (`progress`), the contractor
+         * The shared red/amber/green thresholds (ENG-19, 0.15.4917)
+         * @description 0.15.4917 (ENG-19). The setting `rag.thresholds`: every threshold context of the app in one store, grouped (`grp`): the dashboard KPIs (`kpi`), the progress figures (`progress`), the contractor
          *     performance measures (`contractor`), the risk matrix (`risk`), the site health figures (`site`), the milestone lateness (`milestone`) and the warehouse figures (`warehouse`). Each context carries
          *     `enabled`, `green`, `amber`, its `direction` (whether a higher or a lower value is better) and the suggestions `default_green` / `default_amber` (shown in the editor, not stored). A context colours
          *     only while `enabled` is true; nothing is enabled until an admin saves it. `version` is 0 until the first save and moves on every save (the ETag). Any signed-in user reads it: the numbers only colour
@@ -12079,7 +12079,7 @@ export interface paths {
         get: operations["getRagThresholds"];
         /**
          * Save the shared thresholds (reason, If-Match, audited)
-         * @description 0.15.2860 (ENG-19). System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Any subset of the catalogue contexts is sent; the rest stay as they are.
+         * @description 0.15.4917 (ENG-19). System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Any subset of the catalogue contexts is sent; the rest stay as they are.
          *     Field errors (422 `validation_failed`): `required` (`enabled` boolean, `green` and `amber` numbers), `invalid` (outside the range of the context), `invalid_order` (the green edge on the worse side of
          *     the amber edge for the direction of the context), `unknown_key`. One audit row (`rag_thresholds_update`) with before and after values and the reason. Nothing stored is rewritten: the colour is worked
          *     out when the figure is drawn.
@@ -25107,7 +25107,7 @@ export interface components {
             updated_by?: components["schemas"]["UserRef"] | null;
         };
         /**
-         * @description The single red/amber/green vocabulary (ENG-19, 0.15.2860): green, amber, red, or none below the least sample.
+         * @description The single red/amber/green vocabulary (ENG-19, 0.15.4917): green, amber, red, or none below the least sample.
          * @enum {string}
          */
         PerfLevel: "green" | "amber" | "red" | "none";
@@ -27541,7 +27541,7 @@ export interface components {
             /** @description Open tasks of the column past their SLA maximum. */
             late_count: number;
             /**
-             * @description ENG-19 (0.15.2860): the site health — the worst colour of the enabled site-health contexts of Settings > RAG thresholds (late tasks, open snags, missing required documents, SLA breaches of the open tasks). Null while every site context is off, so nothing changes on deploy.
+             * @description ENG-19 (0.15.4917): the site health — the worst colour of the enabled site-health contexts of Settings > RAG thresholds (late tasks, open snags, missing required documents, SLA breaches of the open tasks). Null while every site context is off, so nothing changes on deploy.
              * @enum {string|null}
              */
             health?: "green" | "amber" | "red" | null;

@@ -668,7 +668,7 @@ export class RegistersService {
         }
       }
     }
-    // ENG-19 (0.15.2860): the band edges of the derived risk level come from the risk_matrix context of the shared thresholds store.
+    // ENG-19 (0.15.4917): the band edges of the derived risk level come from the risk_matrix context of the shared thresholds store.
     const riskTh = rows.some((r) => r.register_key === 'risks')
       ? riskThresholdsOf((await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT rag_contexts_resolved() AS j`))[0]?.j)
       : RISK_DEFAULT;
@@ -1215,7 +1215,7 @@ export class RegistersService {
   }
 }
 
-/** A2 (0780): the derived risk score (probability x impact) and its band, added on read to the data of a risk; never stored, never typed. ENG-19 (0.15.2860): the band edges come from the risk_matrix context of the shared thresholds store. */
+/** A2 (0780): the derived risk score (probability x impact) and its band, added on read to the data of a risk; never stored, never typed. ENG-19 (0.15.4917): the band edges come from the risk_matrix context of the shared thresholds store. */
 export function withRiskScore(data: Record<string, unknown>, th: RiskThresholds = RISK_DEFAULT): Record<string, unknown> {
   const num = (v: unknown) => (typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN);
   const score = riskScore(num(data.probability), num(data.impact));

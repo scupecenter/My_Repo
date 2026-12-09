@@ -71,7 +71,7 @@ export interface SiteCardDto {
   at_l1: number;
   at_l2: number;
   late_count: number;
-  /** ENG-19 (0.15.2860): the site health, the worst colour of the enabled site-health contexts of the shared thresholds store (late tasks, open snags, missing documents, SLA breaches); null while every context is off, so nothing changes on deploy. */
+  /** ENG-19 (0.15.4917): the site health, the worst colour of the enabled site-health contexts of the shared thresholds store (late tasks, open snags, missing documents, SLA breaches); null while every context is off, so nothing changes on deploy. */
   health: 'green' | 'amber' | 'red' | null;
 }
 
@@ -312,13 +312,13 @@ export class KanbanService {
         count(*) FILTER (WHERE x.due_date IS NOT NULL AND x.due_date < cal_today()) AS due_late,
         coalesce(max(d.required), 0) AS slots_required, coalesce(max(d.filled), 0) AS slots_filled
       FROM x LEFT JOIN docs d ON d.site_id = x.site_id GROUP BY x.site_id`) : [];
-    // ENG-19 (0.15.2860): the open snags of the shown sites (the dashboard quality rule: open, fix_uploaded, in_review), for the site health.
+    // ENG-19 (0.15.4917): the open snags of the shown sites (the dashboard quality rule: open, fix_uploaded, in_review), for the site health.
     const snagRows = open.length ? await this.db.tx.$queryRaw<{ id: string; open: bigint }[]>(Prisma.sql`
       SELECT sn.site_id::text AS id, count(*) AS open FROM snags sn
       WHERE sn.site_id = ANY(${open.map((r) => r.id)}::uuid[]) AND sn.status::text IN ('open', 'fix_uploaded', 'in_review')
       GROUP BY 1`) : [];
     const snagsOf = new Map(snagRows.map((x) => [x.id, Number(x.open)]));
-    // ENG-19 (0.15.2860): the resolved site-health contexts of the shared thresholds store (each colours only while enabled).
+    // ENG-19 (0.15.4917): the resolved site-health contexts of the shared thresholds store (each colours only while enabled).
     const ragRows = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT rag_contexts_resolved() AS j`);
     const siteCtx = (Array.isArray(ragRows[0]?.j) ? ragRows[0].j : []) as { code?: unknown; enabled?: unknown; green?: unknown; amber?: unknown; direction?: unknown }[];
     const ctxOf = (code: string): { green: number; amber: number; direction: 'higher' | 'lower' } | null => {

@@ -1,4 +1,4 @@
--- 2860_rag_engine (contract 0.15.2860): ENG-19, the unified RAG thresholds engine. Mirror: db/sql/2860_rag_engine.sql (kept byte-identical).
+-- 4917_rag_engine (contract 0.15.4917): ENG-19, the unified RAG thresholds engine. Mirror: db/sql/4917_rag_engine.sql (kept byte-identical).
 --
 -- WHAT. One shared colouring engine and one Settings home (Settings > RAG thresholds) for every red/amber/green threshold of the product:
 --   1. rag_colour(value, green, amber, direction): the one engine, 'green'|'amber'|'red'|'none'. 'higher' means a higher value is better
@@ -78,7 +78,7 @@ $$;
 -- 3. The store, its readers and its writers
 -- ---------------------------------------------------------------------------------------------------------------------
 INSERT INTO public.settings (key, value, description, updated_at)
-VALUES ('rag.thresholds', '{}'::jsonb, 'ENG-19 (migration 2860): the RAG threshold contexts, one row per context {enabled, green, amber}. Read through rag_thresholds_json, changed only through admin_save_rag_thresholds / rag_thresholds_merge, audited.', now())
+VALUES ('rag.thresholds', '{}'::jsonb, 'ENG-19 (migration 4917): the RAG threshold contexts, one row per context {enabled, green, amber}. Read through rag_thresholds_json, changed only through admin_save_rag_thresholds / rag_thresholds_merge, audited.', now())
 ON CONFLICT (key) DO NOTHING;
 
 CREATE TRIGGER b_settings_rag_thresholds BEFORE INSERT ON settings FOR EACH ROW
@@ -145,7 +145,7 @@ BEGIN
   PERFORM public.calc_require_admin('admin.settings', true);
   PERFORM public.calc_require_reason(p_reason);
   INSERT INTO public.settings (key, value, description, updated_at)
-  VALUES ('rag.thresholds', '{}'::jsonb, 'ENG-19 (migration 2860): the RAG threshold contexts, one row per context {enabled, green, amber}. Read through rag_thresholds_json, changed only through admin_save_rag_thresholds / rag_thresholds_merge, audited.', now())
+  VALUES ('rag.thresholds', '{}'::jsonb, 'ENG-19 (migration 4917): the RAG threshold contexts, one row per context {enabled, green, amber}. Read through rag_thresholds_json, changed only through admin_save_rag_thresholds / rag_thresholds_merge, audited.', now())
   ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'rag.thresholds' FOR UPDATE;
   cur := public.rag_thresholds_json();
@@ -532,7 +532,7 @@ BEGIN
       count(*) FILTER (WHERE state = 'done' AND base IS NOT NULL AND d <= base) AS on_time,
       avg(var_wd) FILTER (WHERE state = 'done' AND base IS NOT NULL) AS avg_variance,
       avg(var_wd) FILTER (WHERE state = 'done' AND base IS NOT NULL AND d > base) AS avg_delay,
-      -- ENG-19 (2860): the mean calendar days past the planned date of the open sites past it, for the milestone RAG context
+      -- ENG-19 (4917): the mean calendar days past the planned date of the open sites past it, for the milestone RAG context
       avg(p_ref - base) FILTER (WHERE state = 'open' AND base < p_ref) AS avg_overdue_days_open
     FROM m GROUP BY code
   ), gates AS (
@@ -601,7 +601,7 @@ BEGIN
     WHERE m.kind IN ('receipt', 'issue', 'return') AND (m.posted_at AT TIME ZONE 'Africa/Tripoli')::date BETWEEN d_from AND d_to
       AND (m.kind = 'receipt' OR p_regions IS NULL OR m.region_id = ANY (p_regions))
   ), rc AS (
-    -- ENG-19 (0.15.2860): the receipts of the period and how many of them name a Procurement order (the document record of
+    -- ENG-19 (0.15.4917): the receipts of the period and how many of them name a Procurement order (the document record of
     -- the movement carries procurement_order_id, 0181/0320). Receipts are central, so p_regions does not limit them (as with received).
     SELECT count(*)::int AS receipts,
            count(*) FILTER (WHERE EXISTS (SELECT 1 FROM public.register_records rr

@@ -7,7 +7,7 @@ import { team, type Team } from "./reg-helpers";
 import { plainAdmin } from "./wf-helpers";
 
 /**
- * ENG-19 (contract 0.15.2860, migration 2860): the one home of every red/amber/green threshold. Any signed-in user reads the
+ * ENG-19 (contract 0.15.4917, migration 4917): the one home of every red/amber/green threshold. Any signed-in user reads the
  * catalogue (off by default, the agreed numbers as suggestions); the write needs admin.settings edit for all regions, a reason
  * and If-Match, and is audited as rag_thresholds_update. The engine rag_colour is checked directly in the database.
  * The suite restores every context it touches, so the shared test database keeps the all-off defaults.
@@ -27,7 +27,7 @@ afterAll(async () => {
 const codesOf = (body: { errors?: { code: string; path?: string }[] }): string[] =>
   (body.errors ?? []).map((e) => `${e.path}:${e.code}`).sort();
 
-describe("RAG thresholds (contract 0.15.2860)", () => {
+describe("RAG thresholds (contract 0.15.4917)", () => {
   it("reads the catalogue (all off, agreed defaults), writes admin-only with If-Match, validates, versions and audits", async () => {
     const admin = await plainAdmin(app, db);
     const g: Team = await team(app, db, "gecol", "gecol", 7);
