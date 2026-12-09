@@ -375,10 +375,13 @@ import { CustomWidgetsController } from './dashboard/custom-widgets.controller';
 import { MailboxController } from './mailbox/mailbox.controller';
 import { MailboxService } from './mailbox/mailbox.service';
 import { CustomWidgetsService } from './dashboard/custom-widgets.service';
+import { SupportTicketsController } from './support/support-tickets.controller';
+import { SupportTicketsService } from './support/support-tickets.service';
 
 export function appModuleFor(config: AppConfig) {
   @Module({
     controllers: [
+      SupportTicketsController,
       ...BI_CONTROLLERS,
       CustomWidgetsController, // 0.15.594 (own line)
       MailboxController, // 2200 (0.15.75, M5): the Mail section (own line)
@@ -466,6 +469,7 @@ GuestAccessController,
       FinanceBudgetController, // 0.15.673 (0673): budget and cost tracking
     ],
     providers: [
+      SupportTicketsService,
       ...BI_PROVIDERS,
       CustomWidgetsService, // 0.15.594 (own line)
       MailboxService, // 2200 (0.15.75, M5): the Mail section (own line)
