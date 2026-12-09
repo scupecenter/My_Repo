@@ -61,6 +61,7 @@ import { cellRule, colRange, databarColor, DEFAULT_REVIEW_RULE, isClosedRisk, ra
 import { FormDialog } from "@/components/FormDialog";
 import { ruleText, type FormatCol } from "@/components/FormatRulesEditor";
 import { useRegions } from "@/api/sites";
+import { useListCatalogues } from "@/api/lists";
 import type { ExtraField } from "@/components/UnifiedFilter";
 import type { RegisterDefinition, RegisterRecord } from "@/api/types";
 import { TemplateExportMenu } from "@/components/TemplateExportMenu";
@@ -70,7 +71,7 @@ import { LayoutPanel, type ViewOption } from "@/components/LayoutPanel";
 import type { ChartKind } from "@/components/ChartView";
 import { useRememberedView } from "@/lib/viewPreference";
 import { useOpenRecordMode } from "@/lib/openRecordPref";
-import { GridCellEditor, INLINE_TYPES } from "@/components/GridCellEditor";
+import { GridCellEditor, INLINE_TYPES, dependentGridField } from "@/components/GridCellEditor";
 import { FieldValue } from "@/components/FieldValue";
 import { RegisterGrid } from "@/components/RegisterGrid";
 import { RejectDialog } from "@/components/RejectDialog";
@@ -385,6 +386,8 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       : null;
   // The catalogue only lists fields the caller may see, so a permission-hidden field never becomes a column (plan G1).
   const fieldCols = def.fields.filter((x) => x.in_list);
+  // F17 follow-up: the inline editor of a dependent list offers only the children of the record's parent value.
+  const catalogues = useListCatalogues(false).data;
   const defs: ColDef[] = [
     ROWNO_COL,
     { id: "site", w: 100, min: 70, pinned: true },
@@ -1555,7 +1558,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             return (
               <GridCellEditor
                 key={`${r.id}-${cid}`}
-                field={fc}
+                field={dependentGridField(fc, def.fields, catalogues, r.data)}
                 value={r.data[fc.code]}
                 onClose={() => setEditing(null)}
                 onSave={(v) => {
