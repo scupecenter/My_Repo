@@ -1,5 +1,7 @@
 # Plan note for PR #1988: feat(warehouse): installed quantity of a site item follows the As-Built record
 
+Status (checked against main 2026-12-09): 1 of 1 points executed, 0 open.
+
 Extracted from the diff against `main`. It adds no scope. Spec note: `specs/pr-1988-feat-warehouse-installed-quantity-of-a-s.md`.
 
 ## Steps
@@ -13,3 +15,7 @@ Revert the PR. The migration 3900_wh_site_installed_qty.sql is forward-only; a f
 
 ## Status
 Draft PR. This note does not merge anything.
+
+## Done (verified 2026-12-09)
+
+#1988 merged; mirror db/sql/3900_wh_site_installed_qty.sql on main

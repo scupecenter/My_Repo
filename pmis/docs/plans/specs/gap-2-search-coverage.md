@@ -1,6 +1,6 @@
 # Gap 2 and extra 7: search coverage and link-aware search (Sham PMIS)
 
-Status (checked against main 2026-12-04): built, code found: `registerReach` in `apps/api/src/search/search.service.ts`, `apps/web/src/api/search.ts`.
+Status (checked against main 2026-12-09): 4 of 4 points executed, 0 open.
 
 Read only, no migration. `GET /search` (Ctrl+K) gains four groups and one change:
 
@@ -11,3 +11,10 @@ Read only, no migration. `GET /search` (Ctrl+K) gains four groups and one change
 Not covered on purpose: sub-tasks (open PR #586) and company contacts and documents (open PR #620) are not on main yet; each adds its own group in its PR, and the `linked` group already follows any link row added in Settings. No AI features.
 
 Web: `api/search.ts` types and order, EN/AR group names (`palette.group.*`). Contract 0.15.647.
+
+## Done (verified 2026-12-09)
+
+- risks, issues and invoices as their own search groups, left out of the generic registers group: apps/api/src/search/search.service.ts (the register reach helper).
+- The linked group, link-aware search with both ends readable and the matched target in the subtitle: apps/api/src/search/search.service.ts.
+- A register hit opens the record through /registers/{key}?record={id}: apps/api/src/search/search.service.ts and the web search.
+- Web types, order and EN/AR group names: apps/web/src/api/search.ts and the string files.

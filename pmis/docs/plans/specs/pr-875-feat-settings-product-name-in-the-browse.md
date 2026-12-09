@@ -1,5 +1,7 @@
 # feat(settings): product name in the browser tab title and the app manifest (0920, 0.15.920)
 
+Status (checked against main 2026-12-09): 5 of 5 points executed, 0 open.
+
 Spec note for PR #875, written in the verification pass from the diff against its base branch (main). It states what the PR contains and adds no scope.
 
 ## Covering spec
@@ -33,3 +35,11 @@ Web:
 - `apps/web/src/pages/localSignIn.test.tsx`
 - `apps/web/src/pages/productName.test.tsx`
 ## Docs
+
+## Done (verified 2026-12-09)
+
+- migration 0920_product_name
+- settings/ui-identity.controller.ts + .service.ts
+- lib/useProductName.ts wired into Shell, AuthShell, PageTitle, PrintSheet, Login, Identity
+- ui-identity.test.ts, productName.test.tsx, localSignIn.test.tsx
+- PR #875 MERGED

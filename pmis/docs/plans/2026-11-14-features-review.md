@@ -1,6 +1,34 @@
 # مراجعة مقترحات Workspace على الكود الحالي
 
-Status (checked against main 2026-12-04): historical record (brief, review or proposal for a point in time). It makes no build claim to check; the code is the current truth.
+Status (checked against main 2026-12-09): 30 of 66 points executed, 36 open.
+
+## Open points (checked 2026-12-09 against main 554222c87aaa)
+
+- A1 two-level sort
+- A2 row grouping
+- A6 text query language (deferred to A5)
+- A9 space-key preview
+- A15 phone cards
+- A17 picture gallery (deferred)
+- B1 duration next to the ball-in-court column (fields exist, duration not shown)
+- B7 cycle time (time-in-state exists)
+- B9 control-room screen
+- B10 map layers
+- B11 regional summary table
+- B13 point annotation inside a picture or file
+- C1 saved-view subscription (follow exists only for sites and records)
+- C3 Issue Log triage
+- C5 recurring leader questions
+- C7 personal reminder and checklist
+- C9 list-value delete with redirect
+- C10 conditions per task type or scenario
+- C11 admin-defined rollup fields
+- D1 dependency types
+- D2 lag in working days
+- D4 planning-only mode
+- D5 read-only publish warnings (cycle refusal exists)
+- D7 milestone driving task
+- rules 1-4 and 6-10 and 12-14 (dependency links still carry two ids only, no type or lag)
 
 التاريخ: 2026-11-14
 المرجع: الفرع main عند 4e4aa39 (PR #131 مدمج)
@@ -184,3 +212,9 @@ Status (checked against main 2026-12-04): historical record (brief, review or pr
 14. agent/grid-ui: الملف يذكر الصف الثابت والكثافة كشيء يُبنى، لكن main فيه الصف الثابت (TableKit.tsx، HeaderRow) والكثافة مريحة/مضغوطة (tablePrefs.ts وColumnMenu). الفرع يعدّل الملفات نفسها ويضيف العرض التلقائي، فيجب مراجعته قبل الدمج لتفادي التكرار.
 15. C1 وC2 وC3 وC7: الملف يعدّها «ضمن X»، وهي في المرحلة 8 من خطة الواجهة وليست منفذة، فالأصح جدولتها كعمل جديد.
 16. الأعداد: الملف يعطي في أ) 12 مقبولاً و3 بشروط و2 تأجيل، وفي ب) 9 مقبولاً وواحداً بشروط و3 تأجيل، وفي ج) 8 مقبولاً و3 بشروط، وفي د) 3 مقبولاً و3 بشروط و3 تأجيل واثنين رفض. أحكامنا تختلف في الأعداد أعلاه بسبب ما سبق.
+
+## Done (verified 2026-12-09)
+
+- grid totals (SiteMasterGrid.tsx), global search (search/search.service.ts), filter builder (api/views.ts), saved views (DefaultViewsSection.tsx), command palette (CommandPalette.tsx), in-cell editing (GridCellEditor.tsx), late-task colouring (TaskGrid.tsx), task boards (kanbanBoards tests), site board (api/boards.ts), calendars (sitesCalendar/registerCalendar tests), card pins/layout (dashboardCardPins), contractor performance (contractor-performance.service.ts), site code image (SiteQr.tsx), photo note (snags controller), offline drafts (1502 field mode), linked panel (LinkedRecordsPanel), progress curve (dashboardScurve), site daily log (daily-plan module), alert rules and personal notice settings (notification-personal.service.ts), daily digest (jobs + notification-personal), unsaved-changes warning (useReportDirty), out-of-sequence bypass flag (per review), critical path with float (lib/cpm.ts), read-only timeline (SiteGantt.tsx), server previews (workflow-editor.service.ts insert_preview)
+- the three rejected items and rule 5 are recorded decisions that main matches
+- rule 11 present per review

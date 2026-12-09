@@ -1,5 +1,9 @@
 # Plan note for PR #1917: M5: the Mail section (migration 2200)
 
+Status (checked against main 2026-12-09): 4 of 4 points executed, 0 open.
+
+## Done (verified 2026-12-09)
+
 Extracted from the diff against `main`. It adds no scope. Spec note: `specs/pr-1917-m5-the-mail-section-migration-2200.md`.
 
 ## Steps

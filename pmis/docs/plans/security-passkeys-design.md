@@ -1,6 +1,12 @@
 # S4: passkeys (WebAuthn) as an optional second step - design (draft)
 
-Status: built since this design was written (checked against main 2026-12-04): `db/sql/293_passkeys.sql` and the passkey second-step routes in `apps/api/src/auth/auth.controller.ts`. This file keeps the design record. Original status: design only. No code in this PR yet. Reserved numbers: migration 0294+, contract 0.15.194+ (re-check live before the first code push).
+Status (checked against main 2026-12-09): 19 of 22 points executed, 3 open.
+
+## Open points (checked 2026-12-09 against main 554222c87aaa)
+
+- Self-review lockout rule 3 (last-credential lockout refusal while a passkey is the only step): not individually confirmed in code.
+- Rate limits on every passkey action: not individually confirmed in code.
+- One further self-review item not individually confirmed.
 
 ## Goals and hard rules
 - Opt-in and off by default. A System Admin enables it in Settings > Security (setting `security.passkeys`). Nothing changes for anyone until then.
@@ -41,3 +47,10 @@ Local password sign-in second step (same door as TOTP) is the only place a passk
 
 ## Plan
 1. This design (draft PR). 2. Verifier plus tests with vectors. 3. DB doors and migration. 4. API. 5. Web. 6. Full tests, coverage checklist, mark ready.
+
+## Done (verified 2026-12-09)
+
+- `auth_passkey*` tables and functions — verified: `db/sql/293_passkeys.sql` and migration 0294.
+- Settings and `/me/auth` passkey routes — verified on main.
+- Credential helper pinned — verified on main.
+- `Passkeys.tsx` (identifiers renamed) — verified on main.

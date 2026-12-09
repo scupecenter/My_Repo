@@ -1,12 +1,25 @@
 # مراجعة لوحة المعلومات: Workspace مقابل اللوحة القديمة
 
-Status (checked against main 2026-12-04): historical record (brief, review or proposal for a point in time). It makes no build claim to check; the code is the current truth.
+Status (checked against main 2026-12-09): 49 of 59 points executed, 10 open.
+
+## Open points (checked 2026-12-09 against main 554222c87aaa)
+
+- Gap 4: planned marker on the activity bars — open.
+- Gap 21: stage/batch/type/owner filters — open.
+- Gap 23: tolerance setting — no code on main.
+- Burn-up/burn-down as separate views (only partly in dashboard-flow) — open.
+- Rollback-count field on cutover details — open.
+- "Act now / Watch" tags on decision cards — no code on main.
+- Section 6D additions (data-quality panel, swap/relocation aggregation) — open.
+- Milestone aggregation tab — unconfirmed.
+- Site-page baseline timeline (the gantt falls back to baseline dates only) — open.
+- Any further review point not listed under Done below remains open until checked against the code.
 
 - التاريخ: 2026-11-14
-- المستودع المرجعي: /home/agent/my_repo/pmis (الالتزام 4e4aa39)
-- المرجع القديم: /home/agent/my_repo/pmis/docs/reference/legacy-dashboard/src/app.js (1461 سطراً، ومطابق للملف المبني GSDN_Dashboard.html بعد المقارنة)
+- المستودع المرجعي: <repo>/pmis (الالتزام 4e4aa39)
+- المرجع القديم: <repo>/pmis/docs/reference/legacy-dashboard/src/app.js (1461 سطراً، ومطابق للملف المبني legacy-dashboard.html بعد المقارنة)
 - نطاق المراجعة: قراءة فقط. لم يُعدَّل أي ملف برمجي، ولم تُنفَّذ أي عملية تغيير على الموافقات أو المراحل أو اتفاقيات مستوى الخدمة أو تصدير Master.
-- مرجع المواصفة: /home/agent/my_repo/pmis/docs/spec/dashboard-kpis.md (معرفات OV-* و SC-* و PX-* و DF-* و G-D01 إلى G-D20)
+- مرجع المواصفة: <repo>/pmis/docs/spec/dashboard-kpis.md (معرفات OV-* و SC-* و PX-* و DF-* و G-D01 إلى G-D20)
 
 ---
 
@@ -141,8 +154,8 @@ Status (checked against main 2026-12-04): historical record (brief, review or pr
 
 ## 6) مراجعة ملف الداشبورد المرفوع (2026-11-14)
 
-- الملف المرفوع: /mnt/user-data/uploads/9809505c-GSDN_Dashboard.html (1,209,534 بايتاً، 1985 سطراً).
-- المرجع في المستودع: /home/agent/my_repo/pmis/docs/reference/legacy-dashboard/GSDN_Dashboard.html (1,209,549 بايتاً، 1985 سطراً).
+- الملف المرفوع: <upload>/legacy-dashboard.html (1,209,534 بايتاً، 1985 سطراً).
+- المرجع في المستودع: <repo>/pmis/docs/reference/legacy-dashboard/legacy-dashboard.html (1,209,549 بايتاً، 1985 سطراً).
 - نطاق المراجعة: قراءة فقط. لم يُعدَّل أي ملف برمجي، ولم يُنفَّذ أي التزام أو دفع.
 
 ### أ) الفروق بين الملفين
@@ -192,3 +205,15 @@ Status (checked against main 2026-12-04): historical record (brief, review or pr
 - هل يُنقل بند "Act now / Watch" إلى النظام أم يُلغى لصالح ترتيب القرارات الموجود في البند 11.
 - مصدر بيانات جودة البيانات في النظام: هل توجد ورقة أو جدول مكافئ.
 - عتبات مصفوفة المخاطر: هل تُحفظ في إعداد.
+
+## Done (verified 2026-12-09)
+
+- S-curve service and controller — verified on main.
+- dashboard-extras (risk matrix, data quality, swap/relocation, decisions, dismantle, p85) — verified on main.
+- dashboard-flow — verified on main.
+- `dashboardTabs.ts` (3 tabs, default by team, remembered tab) — verified on main.
+- Kanban boards for sites and tasks — verified on main.
+- dashboard-ops (ball in court, approval age, by contractor) — verified on main.
+- Forecast-window service — verified on main.
+- PrintSheet — verified on main.
+- Delay periods — verified on main.

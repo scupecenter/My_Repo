@@ -1,5 +1,7 @@
 # DB-M B UI: same-card Flow metrics and Settings controls
 
+Status (checked against main 2026-12-09): 5 of 5 points executed, 0 open.
+
 Spec note for PR #1465, extracted from the diff against its base branch (`main`). It states what the PR contains and adds no scope.
 
 ## Covering spec
@@ -64,3 +66,11 @@ Tests:
 Docs:
 - `docs/changelog-fragments/2026-12-01-dashboard-flow-metrics-ui.md`
 - `docs/spec/dashboard-flow-followup.md`
+
+## Done (verified 2026-12-09)
+
+- Same-card Flow metrics view on the dashboard: web pages/dashboardFlow.tsx, api/dashboardFlow.ts
+- Flow Settings controls (enabled, weeks, task toggle): web pages/settings/FlowSettings.tsx
+- Mocks for dashboard and settings: web mocks/handlers.dashboard.ts
+- Tests: dashboardFlow, integration, FlowSettings: files exist
+- Docs: fragment and dashboard-flow-followup spec: docs/changelog-fragments/2026-12-01-dashboard-flow-metrics-ui.md; docs/spec/dashboard-flow-followup.md

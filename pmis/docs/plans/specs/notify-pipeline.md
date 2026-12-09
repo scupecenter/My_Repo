@@ -1,6 +1,6 @@
 # FR-8: the notification pipeline (migration 1097, contract 0.15.1097)
 
-Status (checked against main 2026-12-04): appears built, 20 of 20 identifiers and paths it names exist in the code.
+Status (checked against main 2026-12-09): 7 of 7 points executed, 0 open.
 
 ## Scope
 
@@ -23,3 +23,10 @@ Status (checked against main 2026-12-04): appears built, 20 of 20 identifiers an
 ## Rollout
 
 Additive migration; RLS on `job_registry` (select for all, writes through the SECURITY DEFINER door). The data reset plan keeps the registry (config). No grant, role or permission change; enforcement switches nothing off by default.
+
+## Done (verified 2026-12-09)
+
+- migration 1097_notify_pipeline (job_registry table, RLS, doors)
+- jobs/job-registry.service.ts (job_registry_json, admin_save_job_registry, settings_registry_json)
+- toggles panel in pages/logs/JobRuns.tsx
+- the nine named ticks and the platform-tick exclusion match jobs.service.ts. The settings-registry UI panel and numbering are explicit exclusions in the spec

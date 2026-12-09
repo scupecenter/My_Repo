@@ -1,5 +1,7 @@
 # الشريط الجانبي الشخصي (البند 4) — 0242 / 0.15.231
 
+Status (checked against main 2026-12-09): 8 of 8 points executed, 0 open.
+
 Status (checked against main 2026-12-04): appears built, 5 of 5 identifiers and paths it names exist in the code.
 
 موافقة المالك 2026-11-27 على مقترح التحسينات: «يختار المستخدم ما يظهر في شريطه وترتيبه وأسلوب شاراته، ويُحفظ في ملف تعريفه» (مع تثبيت الاختصارات).
@@ -16,8 +18,19 @@ Status (checked against main 2026-12-04): appears built, 5 of 5 identifiers and 
 ## الاختبار
 
 - وحدة الواجهة: `lib/sidebarPrefs.test.ts` (الترشيح والترتيب والتراكب)؛ مكوّن: `sidebar.test.tsx` (إخفاء/ترتيب/تثبيت/شارة نقطة/انتقال المفضلات).
-- الخادم: `ui-identity.test.ts` (حفظ وتدقيق واستقلال عن الأبعاد، الرفضات، القفل)؛ والباب تحقق محليًا على PostgreSQL حقيقي قبل الرفع.
+- الخادم: `ui-identity.test.ts` (حفظ وتدقيق واستقلال عن الأبعاد، الرفضات، القفل)؛ والباب تحقق محليًا على قاعدة بيانات حقيقية قبل الرفع.
 
 ## Addendum: menu mode (migration 0527)
 
 `ui_prefs.sidebar.mode` is `pinned` (default, not stored) or `autohide`. Order of precedence in the Shell: the click on the pin button in this session, the profile mode, the pin kept in this browser, the menu style of the appearance profile. The pin button now also saves the mode in the profile. Auto-hide opens on hover, focus, Ctrl+B (not while typing in a field) and touch; Escape or a touch elsewhere closes it. Profile > Sidebar has the selector.
+
+## Done (verified 2026-12-09)
+
+- Storage: ui_prefs.sidebar (hidden, order, badge_style, pins up to 20): db/sql/241_sidebar_prefs.sql; migration 0242
+- Independence from appearance dimensions; design lock does not stop sidebar: db/sql/241; api/test/ui-identity.test.ts
+- Order: organisation order decides headings, user order inside a heading: web lib/sidebarPrefs.ts
+- Validation ui_nav_check and matching schema in the service: db/sql/241_sidebar_prefs.sql
+- UI: Sidebar section in My profile with live preview, pins from the menu star, favourites moved once: web components/Sidebar.tsx, sidebar.test.tsx
+- Badge styles full, dot, none: web lib/sidebarPrefs.ts
+- Tests: sidebarPrefs.test.ts, sidebar.test.tsx, ui-identity.test.ts: files exist
+- Addendum: menu mode pinned or autohide (migration 0527): migration 0527_sidebar_mode; web lib/sidebarPrefs.ts autohide

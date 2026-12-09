@@ -1,6 +1,8 @@
 # Site timeline: dependencies and a today line
 
-Status (checked against main 2026-12-04): built, code found: `apps/web/src/lib/gantt.ts`, `apps/web/src/components/SiteGantt.test.tsx`.
+Status (checked against main 2026-12-09): 2 of 2 points executed, 0 open.
+
+## Done (verified 2026-12-09)
 
 The read-only stage timeline on the site page (SiteGantt) gains two things. It stays read-only: no drag, no date edit.
 

@@ -1,6 +1,6 @@
 # Daily digest of what changed for me (data-entry item 12)
 
-Status (checked against main 2026-12-04): appears built, 8 of 8 identifiers and paths it names exist in the code.
+Status (checked against main 2026-12-09): 2 of 2 points executed, 0 open.
 
 Label: 0.15.732. Migration 0714 (mirror `db/sql/713_daily_digest_notify.sql`). Additive.
 
@@ -40,3 +40,8 @@ API: unit-level coverage of the job hook (calls the function once the digest hou
 ## Docs
 
 This plan-doc section, one README_AR row and one HANDOVER row ship with the feature PR.
+
+## Done (verified 2026-12-09)
+
+- migration 0714_daily_digest_notify
+- daily_digest_notify tick in jobs.service.ts

@@ -1,5 +1,15 @@
 # N-139 plan: native mobile app
 
+Status (checked against main 2026-12-09): 0 of 4 points executed, 4 open.
+
+## Open points (checked 2026-12-09 against main 554222c87aaa)
+
+- 1 Record decisions in the spec and STATUS.md (N-139, HOLD-MOBILE-APP rows): STATUS.md rows exist ("In progress"); owner decisions 1 to 8 not recorded as made
+- 2 Option A or C: PWA increments as separate PRs: not started
+- 3 Option B: native app PR chain: not started
+- 4 Keep qc.web_upload_allowed ON until a native app is live: setting not found in code; only named in the plan
+
+
 Spec: docs/plans/specs/n139-native-mobile-app.md
 
 This PR is docs only. The plan below starts only after the owner's decisions 1 to 8 in the spec.

@@ -1,5 +1,7 @@
 # R3-6: autosave of typed input plus the leave guard
 
+Status (checked against main 2026-12-09): 6 of 6 points executed, 0 open.
+
 ## Rule followed
 Owner answer Q115 and decision P10 (docs/spec/owner-answers-2026-11-04.md, docs/spec/open-questions.md Q426): unsaved work data is NOT kept in the browser (no localStorage); a draft is kept on the server for the user, with a "last saved" mark and an optional restore. The earlier browser-only version (PR 1003) is therefore not carried.
 
@@ -25,3 +27,12 @@ formDraft.test.tsx (collect and key, restore, dialog saves to the server and nev
 
 ## Retention (replaces the earlier local version)
 The earlier browser-only version (PR 1003) kept a draft in `localStorage` for 24 hours. That local expiry is replaced by the retention of the server draft store (P10): 30 days, 200 drafts per user, 64 KB each. Nothing about drafts remains in the browser.
+
+## Done (verified 2026-12-09)
+
+- Server draft store with the drafts routes, 30 days, 200 per user, 64 KB each: migration 0065_p10_saved_views.
+- Form draft library with the form.<id> keys, saved after typing stops, restore or discard, dropped after a real save: apps/web/src/lib/formDraft.ts and formDraft.test.tsx.
+- Dialogs and the inline panel covered: apps/web/src/lib/formDraft.ts and the dialog components.
+- DraftRegion around the settings tab sections except the security tab: apps/web/src/components/DraftRegion.tsx and DraftRegion.test.tsx.
+- Standalone typed pages under the pages guard area, default on: migration 1244_unsaved_guard_pages.
+- The shared draft line (saved time, typing hint, quiet error): apps/web/src/components/DraftBar.tsx.

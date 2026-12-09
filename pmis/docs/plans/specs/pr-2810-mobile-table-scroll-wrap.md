@@ -1,6 +1,6 @@
 # PR 2810: fix(web): wide tables in custom factors and site compare scroll inside their own box at 390px
 
-Status: built in this draft PR (branch `mobile/table-scroll-wrap`). CI is the gate; the writer of this note ran nothing locally.
+Status (checked against main 2026-12-09): 1 of 1 points executed, 0 open.
 Type: Behavior change (API and/or web code).
 
 ## What it does
@@ -29,3 +29,7 @@ New EN keys: 0. New AR keys: 0.
 
 ## Not covered
 Owner decisions and defaults are those in the code and the PR description. Nothing here replaces CI.
+
+## Done (verified 2026-12-09)
+
+#2810 merged; CustomFactorsSettings.tsx and SiteCompare.tsx with the scroll wrap; tableScrollWrap.test.ts on main

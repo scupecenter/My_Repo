@@ -1,5 +1,12 @@
 # REN-1 items 3 and 4: Expiry list, personal saved views, CSV of the view
 
+Status (checked against main 2026-12-09): 5 of 6 points executed, 1 open.
+
+## Open points (checked 2026-12-09 against main 554222c87aaa)
+
+- CSV of the view: not verified in code
+
+
 Spec note for PR #1585, extracted from the diff against its base branch (`main`). It states what the PR contains and adds no scope.
 
 ## Covering spec
@@ -65,3 +72,11 @@ Tests:
 Docs:
 - `docs/changelog-fragments/2026-12-01-expiry-list.md`
 - `docs/customer/README.md`
+
+## Done (verified 2026-12-09)
+
+- Expiry list section with filters: web pages/settings/ExpiryList.tsx, ExpiryRadar.tsx
+- Personal saved views bar: expiryRadar.test.tsx
+- Migration 4730 and mirror: db/sql/4730_ren_expiry_radar_warehouse.sql
+- Tests (counts days in project time zone, shows list): web pages/settings/expiryRadar.test.tsx
+- Docs fragment: docs/changelog-fragments/2026-12-01-expiry-list.md

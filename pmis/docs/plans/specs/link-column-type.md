@@ -1,5 +1,14 @@
 # Link column in the column dialog (LS-3, A14)
 
+Status (checked against main 2026-12-09): 0 of 3 points executed, 3 open.
+
+## Open points (checked 2026-12-09 against main 554222c87aaa)
+
+- Option "Make this column a link to a record of another register" in the column dialog: not found in RegisterColumns.tsx or en.json
+- Save creates the Text column then adds one register-links catalogue entry: not found
+- Only for System Admins with can_edit, on create, for Text only: not found
+
+
 Status (checked against main 2026-12-04): partly built or renamed since, 1 of 2 identifiers and paths it names exist in the code. Check the code before relying on the rest.
 
 No migration, no new route, no new column type. Web only.

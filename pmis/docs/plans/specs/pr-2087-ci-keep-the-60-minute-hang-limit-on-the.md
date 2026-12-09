@@ -1,5 +1,9 @@
 # CI: keep the 60 minute hang limit on the API and Web jobs (carry of #1665)
 
+Status (checked against main 2026-12-09): 7 of 7 points executed, 0 open.
+
+## Done (verified 2026-12-09)
+
 Spec note for PR #2087, written in the verification pass from the diff against its base branch (main). It states what the PR contains and adds no scope.
 
 ## Covering spec

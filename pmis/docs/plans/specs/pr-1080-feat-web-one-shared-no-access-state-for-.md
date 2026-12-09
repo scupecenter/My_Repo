@@ -1,5 +1,7 @@
 # feat(web): one shared No access state for hidden dashboard data (display only)
 
+Status (checked against main 2026-12-09): 1 of 1 points executed, 0 open.
+
 Spec note for PR #1080, extracted from the diff against its base branch (`main`). It states what the PR contains and adds no scope.
 
 ## Covering spec
@@ -56,3 +58,7 @@ Tests:
 - `apps/web/src/components/NoAccess.test.tsx`
 Docs:
 - `docs/changelog-fragments/2026-12-03-shared-no-access.md`
+
+## Done (verified 2026-12-09)
+
+#1080 merged; components/NoAccess.tsx + NoAccess.test.tsx on main; fragment 2026-12-03-shared-no-access.md

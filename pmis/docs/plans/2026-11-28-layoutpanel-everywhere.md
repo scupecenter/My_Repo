@@ -1,6 +1,6 @@
 # Layout panel on every remaining table screen (built)
 
-Status (checked against main 2026-12-04): built per its own title; `StandardTable` exists in code. Not re-verified screen by screen.
+Status (checked against main 2026-12-09): 6 of 6 points executed, 0 open.
 
 The Layout panel (display options: size, alignment, density, wrap, zebra rows, group bar, reset, link to the organization defaults) now sits on every table screen. Columns stay in the column menu next to it, as on My Work, Sites and Archive.
 
@@ -11,3 +11,7 @@ Extended on 2026-12-03 (the unified-panel decision of 2026-11-27, DAY1-12): the 
 Excluded: Messages and Inbox (cards and threads, not tables), Library forms (a list of cards with one search box, no columns), the registers' vertical layout (no table).
 
 Settings: the panel's Display values follow the existing per-screen choice and the organization default (Settings > Screens > Tables); nothing new is stored. No migration.
+
+## Done (verified 2026-12-09)
+
+StandardTable.tsx; dash.prefs and capacity.prefs in web code; Settings > Screens > Tables. Note: DashViewMenu.tsx still exists on main but is imported nowhere (dead file; the menu itself is removed as planned)

@@ -1,5 +1,7 @@
 # docs: external integrations completeness audit (AI-3)
 
+Status (checked against main 2026-12-09): 3 of 3 points executed, 0 open.
+
 Spec note for PR #1900, extracted from the diff against its base branch (`main`). It states what the PR contains and adds no scope.
 
 ## Covering spec
@@ -41,3 +43,9 @@ Tests:
 Docs:
 - `docs/audits/2026-12-02-external-integrations-completeness.md`
 - `docs/changelog-fragments/2026-12-03-external-integrations-audit.md`
+
+## Done (verified 2026-12-09)
+
+- Audit document: docs/audits/2026-12-02-external-integrations-completeness.md
+- Changelog fragment: docs/changelog-fragments/2026-12-03-external-integrations-audit.md
+- HANDOVER row: pmis/HANDOVER.md

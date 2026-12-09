@@ -1,6 +1,18 @@
 # Spec and plan: chart entrance animation (UX-14, with #1899 and #1905)
 
-Status: spec and plan only. Owner request relayed by main on 2026-12-04. Overlap checked against #1905 (head 294e12299) the same day.
+Status (checked against main 2026-12-09): 0 of 8 points executed, 8 open.
+
+## Open points (checked 2026-12-09 against main 554222c87aaa)
+
+- Prereq (#1905): first draw animates once, data refresh merges: EChart.tsx has only a reduced-motion switch; carrier not on main
+- Prereq (#1905): chart skeleton LoadingSkeleton variant chart: LoadingSkeleton on main has no variant prop (components/States.tsx)
+- Prereq (#1905): Settings switch loading polish and motion: not found
+- Plan 1 EChart optional kind prop (bar, line, pie): not built
+- Plan 2 Skeleton takes kind: bars, polyline, ring; same height, aria-busy: not built
+- Plan 3 Tests per kind, reduced motion, no layout shift: not built
+- Plan 4 No new setting, no change to animation: n/a until built
+- Plan 5 Docs line, Arabic fragment, HANDOVER row: not built
+
 
 ## What the owner asked
 Bars and lines fill once when a chart first appears. While the chart loads, a skeleton in the shape of the chart shows. It uses the same Settings switch as the rest of the loading and motion system.

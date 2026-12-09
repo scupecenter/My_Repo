@@ -1,6 +1,8 @@
 # Links for deliverables, tools and equipment, daily plan and risks (LS-1 item 1)
 
-Status (checked against main 2026-12-04): built, code found: `db/sql/1082_contractor_links.sql`.
+Status (checked against main 2026-12-09): 4 of 4 points executed, 0 open.
+
+## Done (verified 2026-12-09)
 
 Migration 1082 (mirror `db/sql/1082_contractor_links.sql`). Additive: optional fields and `register_links` rows only. No table, no grant, no permission change.
 

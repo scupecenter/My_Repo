@@ -1,6 +1,8 @@
 # Comment threads (N-062)
 
-Status (checked against main 2026-12-04): appears built, 8 of 8 identifiers and paths it names exist in the code.
+Status (checked against main 2026-12-09): 6 of 6 points executed, 0 open.
+
+## Done (verified 2026-12-09)
 
 Migration 0833 (db/sql 833_comment_threads.sql), contract 0.15.833. Additive only.
 

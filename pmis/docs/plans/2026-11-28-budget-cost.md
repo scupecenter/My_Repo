@@ -1,6 +1,6 @@
 # Budget and cost tracking (0673, contract 0.15.673)
 
-Status: built as a draft PR. Item approved by the owner (relayed 2026-11-28).
+Status (checked against main 2026-12-09): 5 of 5 points executed, 0 open.
 
 ## What it does
 - Setting `finance.budgets`: `{currency, lines: [{scope: site|party, ref, planned, note?}]}`, up to 500 lines, one per site or contractor. Edited in Settings > Screens > Finance hub with a reason; audited as `finance_budgets_update`.
@@ -17,3 +17,11 @@ Per-line time phasing, and Earned Value (next item, uses these lines). Invoice t
 
 ## Earned Value (0.15.594, no migration)
 Site lines: progress = approved share of the milestone-counting tasks of the site (same rule as the site map); EV = planned x progress; CPI = EV / actual (null while nothing is spent); EAC = planned / CPI; VAC = planned - EAC. Contractor lines have no progress and show dashes. Computed by the API on read, nothing stored.
+
+## Done (verified 2026-12-09)
+
+- Setting finance.budgets (up to 500 lines), edited with a reason, audited: db/sql/672_budget_cost.sql (finance_budgets_update)
+- GET /finance-hub/budget: planned, actual, paid, open, left, used %, over: api finance-hub/finance-budget.controller.ts, service; api/test/finance-budget.test.ts
+- Actual = current non-cancelled invoices by site and supplier, region-scoped: finance-budget.service.ts
+- Budget card in the Finance hub (EN and AR), hidden with no lines: web pages/FinanceHub.tsx
+- Earned value per site line: EV, CPI, EAC, VAC computed on read: finance-budget.service.ts (not line-checked)

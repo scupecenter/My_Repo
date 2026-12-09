@@ -1,6 +1,6 @@
 # Audit entity modules (links program, LH-17 follow-up)
 
-Status (checked against main 2026-12-04): built, code found: `db/sql/1085_audit_entity_modules.sql`.
+Status (checked against main 2026-12-09): 4 of 4 points executed, 0 open.
 
 Migration 1085 (mirror `db/sql/1085_audit_entity_modules.sql`). Additive: one setting value is extended. No table, grant, policy or reader change.
 
@@ -13,3 +13,9 @@ An entry already in the map wins. Rows already written keep their module (the au
 Not mapped (no clear owning module, stay full-reader only): cluster, absence, library_generated_doc, library_form_template, alert_rule, outbound_destination, ui_asset, register_* and master_* configuration types, list_catalogue, security types.
 
 Rollout: applies to every audit row of the mapped types written from now on. Does not apply to the unmapped types above, on purpose.
+
+## Done (verified 2026-12-09)
+
+- 1085_audit_entity_modules + mirror
+- the mapped-type list and the deliberately unmapped list are in the migration
+- append-only behaviour noted there

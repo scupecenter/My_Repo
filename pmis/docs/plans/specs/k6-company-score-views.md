@@ -1,6 +1,6 @@
 # Spec: company score views (K6), stacked on K5 (#651)
 
-Status: built in this PR. Product: Sham PMIS. Non-AI, additive, web only (no migration, no endpoint, no contract change). Reads the K5 API as it is.
+Status (checked against main 2026-12-09): 4 of 4 points executed, 0 open.
 
 ## What it does
 1. **Ranking cards.** Reports > Contractors > Company score gets a Table / Cards switch (kept on this device). A card shows the rank, the company, its type, the total with the "Manual" badge, and the eight factors as small bars (below 75 flagged). The details of a company open under its card, as under its table row.
@@ -15,3 +15,10 @@ The Companies PDF waits for the shared A4 layout (#618, #615). Dashboard card pl
 
 ## Tests
 `pages/companyScoreViews.test.tsx` (grouping and ranking helpers, cards and type tab, dashboard block). EN and AR strings with hover hints.
+
+## Done (verified 2026-12-09)
+
+- Ranking cards with Table/Cards switch: web pages/CompanyScoreRanking.tsx, components/CompanyScoreCard.tsx
+- Per-type tab with counts and averages: web pages/CompanyScoreRanking.tsx
+- Dashboard scorecard block (average, top 3, bottom 3, link): web pages/Dashboard.tsx
+- Test pages/companyScoreViews.test.tsx: file exists

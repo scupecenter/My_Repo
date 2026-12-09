@@ -1,6 +1,6 @@
 # Per-list column isolation
 
-Status (checked against main 2026-12-04): appears built, 3 of 3 identifiers and paths it names exist in the code.
+Status (checked against main 2026-12-09): 3 of 3 points executed, 0 open.
 
 Hiding, ordering, sizing and the density of columns are stored per user and per list (`pmis.table.<list>.<user>`, TableKit `useTablePrefs`). Audit of every list:
 
@@ -8,3 +8,7 @@ Hiding, ordering, sizing and the density of columns are stored per user and per 
 - Leak found and fixed: saved views carry the columns of the table that saved them, but one view screen is used by two tables in four places (Site tasks: grid and timeline; Library archive: set and seed; Daily Plan: its tabs; Site Master menus). A view saved on one list applied its column order, hidden columns and widths to the other. Fix: a view stamps the saving table's key (`_columns_for` inside its filters, no schema change) and applies columns only to that table; the filters still apply everywhere. Views saved before the stamp have no owner: on those shared screens their columns are skipped (filters kept), elsewhere they apply as before. The Display options and density are part of the columns and follow the same rule.
 - Rename: there is no per-user column rename. Renaming a column (Site Master, register and Warehouse item columns) is an administrator action on the shared schema, by design, audited, and applies to everyone; it is outside per-user preferences.
 - Not touched: the column menu, the export, permissions (hiding is display only).
+
+## Done (verified 2026-12-09)
+
+- lib/columnIsolation.test.ts; _columns_for in SavedViews.tsx and viewFolders.ts

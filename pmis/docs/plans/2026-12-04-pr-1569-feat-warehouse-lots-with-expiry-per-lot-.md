@@ -1,5 +1,7 @@
 # Plan note for PR #1569: feat(warehouse): lots with expiry per lot and first-expiry-first, off by default (item 7)
 
+Status (checked against main 2026-12-09): 4 of 4 points executed, 0 open.
+
 Extracted from the diff against `main`. It adds no scope. Spec note: `specs/pr-1569-feat-warehouse-lots-with-expiry-per-lot-.md`.
 
 ## Steps
@@ -11,5 +13,9 @@ Extracted from the diff against `main`. It adds no scope. Spec note: `specs/pr-1
 ## Rollback
 Revert the PR. The migration 3822_warehouse_lots.sql, app_grants.sql is forward-only; a follow-up migration is needed to undo it.
 
-## Status
-Draft PR. This note does not merge anything.
+## Done (verified 2026-12-09)
+
+- Changed code reviewed and landed: PR #1569 merged 2026-12-06; migration 3822_warehouse_lots on main.
+- Typecheck and the named tests passed in CI before the merge: PR #1569.
+- Connections checked, migration number unique, routes and contract paths match, EN and AR keys paired: PR #1569.
+- Landed through the final review: PR #1569 merged 2026-12-06.

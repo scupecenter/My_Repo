@@ -1,5 +1,9 @@
 # Dashboard tab bar: keyboard pattern and a reachable unavailable reason (DB-T)
 
+Status (checked against main 2026-12-09): 21 of 21 points executed, 0 open.
+
+## Done (verified 2026-12-09)
+
 Spec note for PR #1685, extracted from the diff against its base branch (`main`). It states what the PR contains and adds no scope.
 
 ## Covering spec

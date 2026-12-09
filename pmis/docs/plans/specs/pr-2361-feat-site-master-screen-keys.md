@@ -1,6 +1,6 @@
 # PR 2361: DAY1-6 code part: web sends site-master-<menu> screen keys (saved views + filter builder)
 
-Status: built in this draft PR (branch `feat/site-master-screen-keys`). CI is the gate; the writer of this note ran nothing locally.
+Status (checked against main 2026-12-09): 2 of 2 points executed, 0 open.
 Type: Behavior change (API and/or web code).
 
 ## What it does
@@ -34,3 +34,9 @@ New EN keys: 0. New AR keys: 0.
 
 ## Not covered
 Owner decisions and defaults are those in the code and the PR description. Nothing here replaces CI.
+
+## Done (verified 2026-12-09)
+
+- Sites.tsx sends site-master-<menu> screen keys for filter and saved views (lines 269, 272)
+- filterBuilder.test.tsx, savedViewsSiteMaster.test.tsx, siteWideView.test.tsx
+- PR #2361 MERGED

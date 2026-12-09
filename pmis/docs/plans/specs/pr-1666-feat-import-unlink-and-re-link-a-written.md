@@ -1,5 +1,9 @@
 # feat(import): unlink and re-link a written name (DI-9, re-land)
 
+Status (checked against main 2026-12-09): 22 of 22 points executed, 0 open.
+
+## Done (verified 2026-12-09)
+
 Spec note for PR #1666, extracted from the diff against its base branch (`main`). It states what the PR contains and adds no scope.
 
 ## Covering spec

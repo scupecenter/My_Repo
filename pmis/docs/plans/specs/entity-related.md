@@ -1,6 +1,6 @@
 # Related records of a site, company, task, snag, document and warehouse item (relations item 1)
 
-Status (checked against main 2026-12-04): built, code found: `apps/api/src/relations/entity-related.service.ts`, `apps/web/src/components/RelatedRecords.tsx`.
+Status (checked against main 2026-12-09): 5 of 5 points executed, 0 open.
 
 Contract 0.15.904. No migration, no table, no grant change.
 
@@ -23,3 +23,11 @@ Site page, Company page and task drawer show the panel inline (hidden when empty
 
 ## Not in this change
 Grouped counts in lists and the other items of the program.
+
+## Done (verified 2026-12-09)
+
+- GET /entities/{kind}/{id}/related reading the existing foreign keys: apps/api/src/relations/entity-related.service.ts.
+- Per-group right and region checks with whole-group omission and the 200-row cap: apps/api/src/relations/entity-related.service.ts and apps/api/test/entity-related-rules.test.ts.
+- Related records panel on the site page, the company page and the task drawer, hidden when empty: apps/web/src/components/RelatedRecords.tsx.
+- Related button on snag cards, document rows and warehouse item rows, reading only when opened: apps/web/src/components/RelatedRecords.tsx.
+- Tests: apps/api/test/entity-related-rules.test.ts and the web panel test.

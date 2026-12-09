@@ -1,6 +1,17 @@
 # Plan: Dismantle register, stream views, document section (owner decisions 2026-10-31)
 
-Status: agreed with the product owner, not yet built.
+Status (checked against main 2026-12-09): 16 of 23 points executed, 7 open.
+
+## Open points (checked 2026-12-09 against main 554222c87aaa)
+
+- 9 O&M role: no O&M role seed found in db/sql (plan row 2c "Not started")
+- 10 Handover engineer field (HOTO, delegated by TE lead): no handover-engineer field in code (row 2d)
+- 12 Settings screen for views.om_team_assigned (row 7): name only in web api/schema.d.ts and mocks; no settings page
+- 16 Where each document type appears (register, stage, task, field): not verified in code; no placement field found
+- 17 File naming rule per document type: no naming-rule field found in library or db/sql
+- 18 Allowed formats per document type (data, not code): not verified; no per-type format list found
+- 21 CPE / end-user installation module (later phase): no code; deferred by the plan
+
 Base: main @ 99638c3 (PR #47, contract 0.4.6, migration 0020).
 This plan amends the answers to Q37, Q40, Q41 and Q73 where they conflict. Record the changes in `docs/spec/open-questions.md` and `docs/spec/registers-and-streams.md` when the work starts.
 
@@ -57,7 +68,7 @@ Check: the spec exists (`stories-document-library-and-uploads.md`, ADR 0008); th
 
 ## 4. Source of truth and editing
 
-- Each register (Procurement, Permits & HSE, Warehouse, Dismantle, GECOL, HLC, ...) is the source of truth for its data.
+- Each register (Procurement, Permits & HSE, Warehouse, Dismantle, the utility company, HLC, ...) is the source of truth for its data.
 - Work views (Site Register, CW, TE, O&M) read from the registers and show progress per site.
 - **Owner decision (option 2):** a user may also edit from the work views. The change is saved to the source register, with the same permission checks, approvals and audit log as an edit made in the register. The view never keeps its own copy.
 - Fields that are still typed in tasks today (BU, EF, FO/FT) move to their source register under this rule.
@@ -116,3 +127,22 @@ Known follow-ups:
 - Warehouse register: built in the API (migration 0026); the Dismantle RN link to the real RN record is still to wire.
 - `matrix.test.ts` (MS9 `task_counts`): race with other suites on the shared test database; fixed in changelog 45.
 - Dismantle approved Excel template: not built.
+
+## Done (verified 2026-12-09)
+
+- 1 Dismantle register with CW and TE parts: db/sql/020_dismantle_register.sql
+- 2 RFD first; work start >= RFD date; end >= start: db/sql/020, 021_dismantle_rules_v2.sql
+- 3 Reason list, admin-editable: db/sql/020_dismantle_register.sql
+- 4 Mode, PR, PO/WO come from Procurement; Dismantle scopes accepted: db/sql/062_p4c_procurement_hlc_utility.sql (Q114), 320_dismantle_closing_rn_link.sql
+- 5 Dismantle permits live in Permits and HSE: db/sql/053_p11_levels_permits.sql
+- 6 Part closes with closed flag + RN reference; link to the real RN record: db/sql/320_dismantle_closing_rn_link.sql
+- 7 CW / TE / O&M views as tabs in the Site Register: db/sql/023_view_members_fac_dlp.sql, 029_om_view_fixed.sql; web pages/Site.tsx (view param)
+- 8 O&M view membership (D18 and Z1 in O&M, D18 out of TE): db/sql/029_om_view_fixed.sql
+- 11 FAC stays with stream holders until the O&M team is assigned (views.om_team_assigned): db/sql/023, 029
+- 13 Write-through edits from work views to the source register: db/sql/028_write_through_fields.sql
+- 14 BU, EF, FO/FT moved to their source registers: db/sql/028, 062 (Q114)
+- 15 Document section configurable: add, edit, retire types, publish scope, versions: apps/api/src/library/*, Settings Document Library
+- 19 .eml and .msg accepted for e-mail types; .html/.mht never: docs/adr/0008-file-storage.md line 65; api/test/documents.test.ts
+- 20 Export buttons pass the view filter (row 8): web pages/Site.tsx line 127 passes view; api exports master-export.service.ts accepts view
+- 22 Next step 1: spec and open questions match (Q98, Q99, Q100): docs/spec/open-questions.md rows Q98 to Q100 ANSWERED
+- 23 Next step 4: HANDOVER.md current: pmis/HANDOVER.md present

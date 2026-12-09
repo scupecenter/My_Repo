@@ -1,5 +1,11 @@
 # Table aids (TA-1 to TA-8)
 
+Status (checked against main 2026-12-09): 1 of 2 points executed, 1 open.
+
+## Open points (checked 2026-12-09 against main 554222c87aaa)
+
+- Rollout to the raw-table screens: the stacked batch PRs (#883 batch 1 through #1386 batch 17 and #1520 batches 18 to 37) are all still open; 122 files on main still contain a raw table element, and the 11 listed not-on-chooser screens still need one-by-one assessment.
+
 Web only, no migration, no contract change. One shared mechanism: `TableKit` (prefs per user and per table in the browser, `ColumnMenu`, `HeaderRow`) and its wrapper `StandardTable` (toolbar, header row, rows). Every aid is added to that mechanism, so a table gets it by using the wrapper.
 
 ## TA-1 Column chooser in every data table
@@ -14,3 +20,7 @@ Web only, no migration, no contract change. One shared mechanism: `TableKit` (pr
 
 ## Not included
 Any permission, visibility or export logic. The later aids (TA-2 to TA-8) are separate PRs.
+
+## Done (verified 2026-12-09)
+
+- TA-1 column chooser mechanism: apps/web/src/components/TableKit.tsx (column menu inside), apps/web/src/components/StandardTable.tsx, per-user per-table prefs via useTablePrefs (used in 16 files); pinned columns cannot be hidden or moved and hiding never changes a field, a permission or the export.

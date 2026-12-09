@@ -1,6 +1,6 @@
 # Spec: company score engine with factor settings and a bounded manual adjustment (K5)
 
-Status: DRAFT-SPEC (no code in this PR). Approved by the owner (relayed by Main 2026-11-28 15:32). Requirement text: docs/plans/2026-11-28-companies-report-center-automation.md, row K5: "Score engine with factor settings, manual factors, notes and a bounded manual adjustment with required reason; 'Manual' badge". Default weights from the same file: schedule 25, quality 25, snags 10, delays 10, cost of delay 10, completed work 10, compliance 5, responsiveness 5 (all editable, sum 100).
+Status (checked against main 2026-12-09): 4 of 4 points executed, 0 open.
 
 ## What exists (main)
 - `ContractorPerformanceService` (migration 0180): computed on read, nothing stored. Per company: issues and delay days, snags (total, open, overdue, returned), quality inspections (total, failed), orders (total, open), contract (active, end date, days left). Levels ok / amber / red / insufficient from thresholds in Settings (`contractors.performance`). The dashboard scorecard reads the same report.
@@ -39,3 +39,9 @@ No factor is typed. The manual factor input of the first draft (table `company_s
 
 ## Cap choice (2026-11-29)
 The cap of the manual adjustment is a choice in Settings > Contractors: plus or minus 5, 10 or 20 points, or no limit (stored as `adjust_bound` 5, 10, 20 or 100; default 10; the total stays between 0 and 100). The reason is always required, and every adjustment is audited and shown with the Manual badge. This replaces the free number 0 to 50.
+
+## Done (verified 2026-12-09)
+
+- migration 0878_company_score
+- contractors/company-score.controller.ts + company-score.service.ts (score read, settings read/write, adjustment endpoint)
+- the dropped inputs table is correctly absent

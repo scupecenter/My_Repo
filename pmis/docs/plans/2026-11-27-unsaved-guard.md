@@ -1,6 +1,6 @@
 # Unsaved-changes guard (Decision 11) / حماية التغييرات غير المحفوظة
 
-Status (checked against main 2026-12-04): partly built or renamed since, 2 of 3 identifiers and paths it names exist in the code. Check the code before relying on the rest.
+Status (checked against main 2026-12-09): 4 of 4 points executed, 0 open.
 
 **Setting:** `ui.features.unsaved_guard` (Settings > UI features). Migration 0401, contract 0.15.262. Component: `apps/web/src/lib/unsavedGuard.tsx`.
 
@@ -18,3 +18,10 @@ SlaRules, NavLayoutEditor, Profile password/email/phone forms, Matrix, Announcem
 
 ## Tests
 Vitest (provider, coverage map, updated Cancel flows), Playwright `e2e/unsaved-guard.spec.ts` EN and AR (screenshots with `SHOT_DIR`).
+
+## Done (verified 2026-12-09)
+
+- Setting ui.features.unsaved_guard with the guard component: migration 0401_ui_unsaved_guard, apps/web/src/lib/unsavedGuard.tsx.
+- Stay / Discard / Save behaviour with settle-after-save: apps/web/src/lib/unsavedGuard.tsx and the drawer settled hook.
+- Covered surfaces (dialogs, drawers, settings pages, composers, site edits, profile): apps/web/src/lib/unsavedGuardCoverage.test.ts and the e2e spec apps/web/e2e/unsaved-guard.spec.ts.
+- Follow-up gaps (SLA rules, navigation layout editor, profile forms, matrix, announcement composers): closed; the coverage test records none left.

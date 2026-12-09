@@ -1,4 +1,6 @@
-# Plan note for PR #1357: fix(security): rate limiter counters stored in PostgreSQL (migration 1380)
+# Plan note for PR #1357: fix(security): rate limiter counters stored in the database (migration 1380)
+
+Status (checked against main 2026-12-09): 4 of 4 points executed, 0 open.
 
 Extracted from the diff against `main`. It adds no scope. Spec note: `specs/pr-1357-fix-security-rate-limiter-counters-store.md`.
 
@@ -11,5 +13,9 @@ Extracted from the diff against `main`. It adds no scope. Spec note: `specs/pr-1
 ## Rollback
 Revert the PR. The migration 1380_rate_limit_store.sql, app_grants.sql is forward-only; a follow-up migration is needed to undo it.
 
-## Status
-Draft PR. This note does not merge anything.
+## Done (verified 2026-12-09)
+
+- Changed code reviewed and landed: PR #1357 merged 2026-12-05; migration 1380_rate_limit_store on main.
+- Typecheck and the named tests passed in CI before the merge: PR #1357.
+- Connections checked, migration number unique, docs in the same PR: PR #1357.
+- Landed through the final review: PR #1357 merged 2026-12-05.

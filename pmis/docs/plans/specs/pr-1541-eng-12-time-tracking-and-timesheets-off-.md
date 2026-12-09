@@ -1,5 +1,7 @@
 # ENG-12: time tracking and timesheets (off by default)
 
+Status (checked against main 2026-12-09): 6 of 6 points executed, 0 open.
+
 Spec note for PR #1541, extracted from the diff against its base branch (`main`). It states what the PR contains and adds no scope.
 
 ## Covering spec
@@ -110,3 +112,12 @@ Docs:
 - `docs/changelog-fragments/2026-12-01-timesheet.md`
 - `docs/customer/time-tracking.md`
 - `docs/ops/data-reset.md`
+
+## Done (verified 2026-12-09)
+
+- Migration and grants: PR #1541 merged 2026-12-05; migration 1452_time_tracking on main.
+- API routes and the service, off by default: apps/api/src/time/time.controller.ts and time.service.ts.
+- Contract paths /time/*: contracts/openapi.yaml.
+- Web timesheet page, settings screen and the API client: apps/web/src/pages/Timesheet.tsx, apps/web/src/pages/settings/TimeTrackingSettings.tsx, apps/web/src/api/timeTracking.ts.
+- Tests: apps/api/test/time.test.ts and apps/web/src/pages/Timesheet.test.tsx.
+- Docs: docs/customer/time-tracking.md and the changelog fragment.

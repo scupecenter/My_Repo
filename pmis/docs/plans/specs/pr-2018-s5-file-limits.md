@@ -1,6 +1,8 @@
 # PR 2018: S-5 files and exports limits
 
-Status: built. Setting `files.limits`, migration 2771, contract 0.15.2771. No table, no permission key.
+Status (checked against main 2026-12-09): 4 of 4 points executed, 0 open.
+
+## Done (verified 2026-12-09)
 
 ## Goal
 Four limits that sat in the code (company file size, media export items, online presence minutes, finance control rows) become one setting, edited in Settings > Data > Files and exports limits. Defaults are the former values, so nothing changes until an admin edits it. Security limits stay in Settings > Security > Limits.

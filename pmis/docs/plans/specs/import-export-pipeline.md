@@ -1,6 +1,6 @@
 # FR-9: the one import/export pipeline, loop closed (migration 1098, contract 0.15.1098)
 
-Status (checked against main 2026-12-04): appears built, 5 of 5 identifiers and paths it names exist in the code.
+Status (checked against main 2026-12-09): 6 of 6 points executed, 0 open.
 
 ## Reused, not rebuilt
 
@@ -22,3 +22,7 @@ Status (checked against main 2026-12-04): appears built, 5 of 5 identifiers and 
 ## Rollout
 
 Additive migration; no new table; no grant, role or permission change; the data reset plan is untouched (no new config).
+
+## Done (verified 2026-12-09)
+
+imp_undo_batch function; POST /import-batches/{batch_id}/undo in contract; import_batch_undo audit

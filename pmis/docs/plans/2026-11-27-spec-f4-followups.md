@@ -1,5 +1,14 @@
 # Spec: F4 Deliverables register follow-ups
-Status: not built. F4 itself is merged (#360, 975b83a5).
+Status (checked against main 2026-12-09): 0 of 5 points executed, 5 open.
+
+## Open points (checked 2026-12-09 against main 554222c87aaa)
+
+- (1) Project Status items read from the Deliverables register (accepted share of non-cancelled): carrier #548 not on main; no deliverables-driven status function found
+- (1a) Mapping and formula mode in Settings: not found
+- (1b) Per-item switch auto or manual-only: not found
+- (1c) Dashboard tooltip shows the source of the number: not found
+- (2) Overdue notifications through the shared date alert, register exposes due-date fields: date alert exists (db/sql/699_alert_date_approaching.sql) but no deliverables wiring found
+
 
 Carrier check (2026-12-04, against main and open PR heads): partly carried. Follow-up 1 (Project Status items read the Deliverables register) is open in #548. The other follow-ups have no carrier PR found: not built.
 ## (1) Project Status items read from the Deliverables register

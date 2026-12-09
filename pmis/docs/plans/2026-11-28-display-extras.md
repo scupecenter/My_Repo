@@ -1,6 +1,12 @@
 # Small display features (items 16, 14, 3, 4, 1, 7)
 
-Status (checked against main 2026-12-04): only the copy-link switch (`copy_link`) is in `apps/web/src/lib/uiExtras.ts` on main; `chart_png`, `last_updated`, `relative_due` and `totals_row` have no code on main yet (no `lib/chartPng.ts` or `lib/columnTotals.ts`). Original status: in build, one draft PR per feature, stacked in the order below. Owner approval: relayed by main on 2026-11-27 and 2026-11-28 (the owner's voice).
+Status (checked against main 2026-12-09): 3 of 5 points executed, 2 open.
+
+## Open points (checked 2026-12-09 against main 554222c87aaa)
+
+- `last_updated` (item 3): `LastUpdated` in `PageHeader` — reads the query cache, skips background query keys; the button refetches the page's data. No code on main.
+- `relative_due` (item 4): `RelDue` in `TaskGrid` and `TaskDrawer` — colour bands: overdue red, 0 to 2 days amber, within a week blue, later quiet; finished tasks show none. No code on main.
+
 Customer text: `docs/customer/display-extras.md`. Contract: no path change except item 7 (0.15.597).
 
 ## Shared mechanism
@@ -21,3 +27,9 @@ Every icon button has a tip and an aria-label. Arabic RTL and English. No migrat
 
 ## Not covered
 Server-side totals, totals on tables without number columns, scheduled export.
+
+## Done (verified 2026-12-09)
+
+- `copy_link` (item 16, order 1): `DrawerFrame` `link` prop, task and register drawers — verified on main in `apps/web/src/lib/uiExtras.ts`.
+- `chart_png` (item 14, order 2): `EChart` wrapper, `lib/chartPng.ts` — verified on main (`chartPng.ts` exists).
+- `totals_row` (item 1, order 5): `lib/columnTotals.ts`, `RegisterGrid` `totals` prop — verified on main (`columnTotals.ts` exists).

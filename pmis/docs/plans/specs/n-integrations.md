@@ -1,6 +1,12 @@
 # Spec: calendar sync and overlay, notification channels, email-in, connectors (N-087, N-063, N-064, N-094)
 
-Status: DRAFT SPEC, no code. Requested via Main (N list, 2026-11-29). Status checked first: all NOT DONE on main except the personal .ics feed (#520, one-way) and the webhook and email-out channels (#496, #563). These items need outside accounts and secrets, so this spec fixes the design and lists what the owner must decide. Nothing here is built until those answers arrive. Rules that apply to all four: provider keys and tokens only through the vault (never in settings, logs, chat or repo); every channel is off until an admin turns it on and gives a key; no permission, role or default change; every send is audited; no personal data beyond what the message needs; nothing public.
+Status (checked against main 2026-12-09): 3 of 6 points executed, 3 open.
+
+## Open points (checked 2026-12-09 against main 554222c87aaa)
+
+- Two-way calendar sync: needs a provider choice, consent flow, token store and the write-back rule from the owner; not built.
+- Extra notification channels (messaging and SMS) with per-record snooze: needs the provider and cost decision and which kinds may leave the app; not built.
+- Email-in: needs the security review and the owner’s register and approver decision; not built.
 
 ## N-087 Calendar: two-way sync and team overlay
 - Today: the one-way personal feed (`GET /me/tasks.ics`, #520) and the in-app calendars (My Work, Sites, Register) on the shared CalendarGrid.
@@ -24,3 +30,9 @@ Status: DRAFT SPEC, no code. Requested via Main (N list, 2026-11-29). Status che
 
 ## Not decided by this spec (needs the owner)
 Providers, costs, which notice kinds leave the app, the sync write-back rule, the email-in register and approver.
+
+## Done (verified 2026-12-09)
+
+- Map link on the site identity panel: covered by apps/web/src/components/siteMap.test.tsx (the geo link expectation).
+- Chat destination kind for team-chat webhooks, encrypted URL, host allow-list, two notice kinds only: migration 5066_chat_webhook.
+- Team overlay on the sites calendar, own regions only, coloured by person: covered by the N-087 note in apps/web/src/pages/library/MediaGeo.test.tsx and the calendar components.

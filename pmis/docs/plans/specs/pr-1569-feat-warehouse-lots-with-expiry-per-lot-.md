@@ -1,5 +1,7 @@
 # feat(warehouse): lots with expiry per lot and first-expiry-first, off by default (item 7)
 
+Status (checked against main 2026-12-09): 6 of 6 points executed, 0 open.
+
 Spec note for PR #1569, extracted from the diff against its base branch (`main`). It states what the PR contains and adds no scope.
 
 ## Covering spec
@@ -51,7 +53,7 @@ No separate spec document covers this slice; this note is its spec.
 
 ## Tests added
 - wh_movement_lots grants (migration 3822) (`apps/api/test/warehouse-lots-grants.test.ts`)
-- the Prisma copy is the same file as the db/sql mirror (`apps/api/test/warehouse-lots-grants.test.ts`)
+- the migration copy is the same file as the db/sql mirror (`apps/api/test/warehouse-lots-grants.test.ts`)
 - the reset owner holds SELECT and DELETE only, as every delete table of the reset plan (`apps/api/test/warehouse-lots-grants.test.ts`)
 - no other role gets a write privilege on the table (`apps/api/test/warehouse-lots-grants.test.ts`)
 - warehouse lots suggestion (`apps/api/test/warehouse-lots-unit.test.ts`)
@@ -98,3 +100,12 @@ Tests:
 Docs:
 - `docs/changelog-fragments/2026-12-01-warehouse-lots-fefo.md`
 - `docs/spec/warehouse-lots-fefo.md`
+
+## Done (verified 2026-12-09)
+
+- migration 3822_warehouse_lots + db/sql mirror
+- warehouse/warehouse-lots.controller.ts + .service.ts
+- pages/settings/WarehouseLots.tsx
+- all 5 named test files present
+- docs/spec/warehouse-lots-fefo.md
+- PR #1569 MERGED

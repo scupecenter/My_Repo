@@ -1,6 +1,6 @@
 # One-page printable site sheet EN/AR (data-entry item 13)
 
-Status (checked against main 2026-12-04): built, code found: `apps/web/src/components/SiteSheet.tsx`, `apps/web/src/pages/siteSheet.test.tsx`.
+Status (checked against main 2026-12-09): 7 of 7 points executed, 0 open.
 
 Label: 0.15.733. Web only: no migration, no contract change. Additive.
 
@@ -35,3 +35,7 @@ A footer carries the workspace name ("Sham PMIS"), the print date and the site c
 Web tests: the sheet renders the loaded site data in English and in Arabic (direction flips to rtl), the Print action calls the print pipeline, the print stylesheet hides the app chrome, and long content degrades to a second page gracefully (no clipped section). Existing site-page tests keep passing.
 
 Docs: this plan-doc section, one README_AR row and one HANDOVER row ship with the feature PR.
+
+## Done (verified 2026-12-09)
+
+SiteSheet.tsx with Print sheet action; pages/siteSheet.test.tsx

@@ -1,5 +1,7 @@
 # feat(warehouse): installed quantity of a site item follows the As-Built record
 
+Status (checked against main 2026-12-09): 4 of 4 points executed, 0 open.
+
 Spec note for PR #1988, extracted from the diff against its base branch (`main`). It states what the PR contains and adds no scope.
 
 ## Covering spec
@@ -51,3 +53,10 @@ Tests:
 Docs:
 - `docs/changelog-fragments/2026-12-02-g10-site-installed-qty.md`
 - `docs/specs/g10-site-installed-qty.md`
+
+## Done (verified 2026-12-09)
+
+- Migration 3900 and mirror: db/sql/3900_wh_site_installed_qty.sql
+- Materials-flow service reads installed quantity from the As-Built record: api warehouse/materials-flow.service.ts
+- Tests wh-installed-flow, wh-installed: api/test files exist
+- Spec and changelog fragment: docs/specs/g10-site-installed-qty.md; fragments/2026-12-02-g10-site-installed-qty.md

@@ -1,6 +1,16 @@
 # Site Master restructure, SLA and weight in the workflow editor, dropdown lists (F14 to F18)
 
-Status (checked against main 2026-12-04): mostly not in the code, 0 of 1 identifiers and paths it names exist in the code. Treat as superseded or not built until checked.
+Status (checked against main 2026-12-09): 27 of 34 points executed, 7 open.
+
+## Open points (checked 2026-12-09 against main 554222c87aaa)
+
+- F16: grid/vertical toggle on every register (Register.tsx does not use the shared grid)
+- F16: car dispatcher and financial advances as workflow steps
+- F17: dependent lists
+- F18: column value-checklist filter
+- undo/redo in the grid
+- cell comments with mentions
+- changed-since-last-visit highlight
 
 Owner request of 2026-11-15, based on the Master workbook (sheet Master: 187 columns, 3 header rows, frozen at column Z, SUBTOTAL row 4, 26 list validations, 24 conditional-format rules).
 Missing data in the workbook does not block work; it will be filled later.
@@ -9,7 +19,7 @@ Missing data in the workbook does not block work; it will be filled later.
 
 Every view below reads and writes the same records (site register, workflow steps, registers). An edit saved in Master shows in CW, TE, the task drawer and the dashboard without a refresh step, and the reverse. No view keeps its own copy. Lock/unlock, audit and permissions (B3 region and module) apply the same way in every view.
 
-Every Site Master list and register gets the same toolbar: Grid (Excel-like) / Vertical (current) toggle, multi Site ID paste search, multi-value filters (same set as the dashboard: region, sub region, phase, batch, scenario, delivery model, contractor, owner, status, milestone), lock/unlock, download, template upload, add column, saved views.
+Every Site Master list and register gets the same toolbar: Grid (spreadsheet-like) / Vertical (current) toggle, multi Site ID paste search, multi-value filters (same set as the dashboard: region, sub region, phase, batch, scenario, delivery model, contractor, owner, status, milestone), lock/unlock, download, template upload, add column, saved views.
 
 ## F14 SLA and project weight inside the workflow editor (branch from agent/wf-gaps)
 
@@ -28,7 +38,7 @@ New menu, each with Grid / Vertical toggle and the shared toolbar:
 | Master (was All sites) | All 187 columns, same 3-level headers as the Master sheet |
 | Design & Acquisition | RF & DESIGN up to Site Release Date (B to V) |
 | SOW | Site data after Site Release: Project Phase, Delivery Batch, Delivery Scenario, CW SOW, TE SOW (X to AF) |
-| CW | PRE-CW (from CW procurement) and ACTUAL CW with CW PAC, GECOL and HLC (AG to BY) |
+| CW | PRE-CW (from CW procurement) and ACTUAL CW with CW PAC, the utility company and HLC (AG to BY) |
 | TE | From RFI through TE installation, On-Air and TE PAC (BZ to EM) |
 | HOTO | After TE PAC up to handover to O&M: cluster optimization, launch, HOTO (EN to EZ) |
 | Dismantle | CW Dismantle and TE Dismantle as two bands (FN to FW) |
@@ -52,24 +62,24 @@ CHANGELOG 146, contract 0.15.21, migration 0101 (section metadata).
 
 ## F17 Dropdown lists (branch from agent/register-columns-admin, #132)
 
-- List admin: create, rename, edit values, reorder, colour, deactivate a value with a reason (hard delete only if unused), import values from Excel.
+- List admin: create, rename, edit values, reorder, colour, deactivate a value with a reason (hard delete only if unused), import values from spreadsheet.
 - Value types: text, date, number, person (staff registry), site, contractor/vendor.
 - Dependent lists (Region to Sub Region, Vendor to Team), default value, multi-select.
 - Bind a list to any column from the column dialog or from the list page ("where used").
 - CHANGELOG 148, contract 0.15.23, migration 0102.
 
-## F18 Excel-style working features (suggested, built into the F15/F16 grid)
+## F18 spreadsheet-style working features (suggested, built into the F15/F16 grid)
 
 From how the team used the Master sheet:
-1. Excel-style column filter: value checklist with search, blanks, date ranges, filter by status colour.
+1. spreadsheet-style column filter: value checklist with search, blanks, date ranges, filter by status colour.
 2. Saved views per user, shareable to a team (columns, order, filters, sort, frozen columns).
 3. Collapse/expand each phase band; hide empty columns.
-4. Fill down, paste a block from Excel, find and replace in the selection, bulk edit.
+4. Fill down, paste a block from spreadsheet, find and replace in the selection, bulk edit.
 5. Undo/redo for the last edits in the session.
 6. Cell comments with mentions, and per-cell history (who, when, old value).
 7. Highlight cells changed since my last visit.
 8. Conditional formatting rules managed by admins (overdue red, due soon amber, done green, gate passed).
-9. Download the current view to Excel with the same headers, colours and frozen panes.
+9. Download the current view to spreadsheet with the same headers, colours and frozen panes.
 10. Selection totals (count, sum, min, max) in the status bar.
 
 ## Settings placement rule (owner decision 2026-11-15)
@@ -88,7 +98,7 @@ One-word tab names, related items grouped, no duplicates (18 tabs become 11):
 | Workflow | Workflow editor, structural freeze, idle-task alert |
 | SLA | SLA rules with bulk edit, DLP months |
 | Weights | Weight sets |
-| Registers | Register columns, contractor rules, GECOL order warnings, team/scope match |
+| Registers | Register columns, contractor rules, the utility company order warnings, team/scope match |
 | DDL | Lists (dropdown values, types, dependent lists, import) |
 | Site360 | Column-to-menu mapping |
 | Documents | Document Library, mail kinds |
@@ -140,3 +150,15 @@ Next free: 0113.
 | F17 | 148 | 0.15.23 |
 
 If a PR merges out of this order, only the contract version is renumbered at merge time.
+
+## Done (verified 2026-12-09)
+
+- shared toolbar and one-source grid (SiteMasterGrid.tsx, siteMasterMenus.ts)
+- F14: 0109_sla_weight_editor + 0110_sla_weight_read + weight_group + the merged Settings SLA tab
+- F15: 0101_site360_sections + siteMasterMenus.ts
+- F16: As-Built and Dismantle tabs in Register.tsx
+- F17: 0102_dropdown_lists + value types + bind/where-used (lists tab in Settings.tsx)
+- F18: saved views, band collapse, fill down and paste, admin conditional-colour rules (FormatRulesEditor.tsx), download current view (useViewExport), selection totals
+- settings placement rule and F19 tab merge (Settings.tsx lines 139 and 192, owner-approved merge)
+- F20 targets and thresholds (api/dashboardSettings.ts), readiness and quality counters
+- late decisions: the two added scopes (0019/0043/0173), gate readiness (dashboardReadiness)

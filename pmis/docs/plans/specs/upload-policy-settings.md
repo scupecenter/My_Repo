@@ -1,6 +1,15 @@
 # Spec and plan: "ask an authorized uploader" mode of the imports upload policy
 
-Status: spec and plan only. No code in this PR. Owner request relayed by main on 2026-12-04.
+Status (checked against main 2026-12-09): 12 of 18 points executed, 6 open.
+
+## Open points (checked 2026-12-09 against main 554222c87aaa)
+
+- The `ask_authorized_uploader` value of `imports.upload_policy` — not on main.
+- The `import_held_uploads` table — not on main.
+- Held-uploads API (list, accept, reject endpoints) — not on main.
+- Held-uploads UI (fourth choice in Settings > Data > Imports, held-uploads list) — not on main.
+- `valid_rows_only` (#1486, migration 1410) — not on main.
+- The related test — not on main.
 
 ## Overlap check (done 2026-12-04, nothing duplicated)
 The owner asked for an upload policy in Settings with three choices. Most of it exists or is already drafted under m005 (D49 part 3):
@@ -29,3 +38,8 @@ One more value of the same setting `imports.upload_policy`: `ask_authorized_uplo
 4. Web: the fourth choice in Settings > Data > Imports; a held-uploads list; EN and AR strings.
 5. Tests: held instead of refused; accept applies like `accept_incomplete`; reject discards; only holders can decide; audit rows; other modes unchanged.
 6. Docs: customer doc, Arabic changelog fragment, HANDOVER row.
+
+## Done (verified 2026-12-09)
+
+- Base upload policy — merged: #456 (last row wins for a record appearing twice in a file) and #457 (`imports.upload_policy` with `enforce` and `accept_incomplete`, migration 0492, Settings > Data > Imports, audited, missing-data indicator).
+- Code verified on main: `imports-settings.service.ts`, `master-import.service.ts`, DB functions `imports_upload_policy_json` and `admin_set_imports_upload_policy`.

@@ -1,6 +1,6 @@
 # Workflow Studio: plan and progress (owner request 2026-11-22)
 
-Status (checked against main 2026-12-04): built, code found: `/workflow/versions/{v}` and `/workflow/site-migrations` routes, `apps/web/src/pages/settings/studio/`.
+Status (checked against main 2026-12-09): 6 of 6 points executed, 0 open.
 
 Owner request: one screen in Settings to see the whole workflow and edit it directly, simply and professionally: every milestone, gate, task, Site Master column and dropdown, plus adding new ones with their place, values, inputs and relations. Approved design: 4 artboards: task selected, gate selected, review and publish, add new).
 
@@ -41,8 +41,14 @@ Owner request: one screen in Settings to see the whole workflow and edit it dire
 ## Progress log
 - 2026-11-22: design approved; plan written; S1 and S2 started in parallel.
 - 2026-11-22: S2 committed (contract 0.15.43, migration 0132, later renumbered 0133), PR #174. Local DB tests 32/32 plus neighbours 129/129. Open: db-security cases for the new doors; unify `admin.settings` (menus) and `fields` (other writes) rights is an owner decision.
-- 2026-11-22: S1 committed, PR #175. vitest 1185/1185. Open: SLA-to-open-tasks option disabled (not in publish body), no optimistic undo yet (S4), closing-task action only in classic editor.
+- 2026-11-22: S1 committed, PR #175. unit tests 1185/1185. Open: SLA-to-open-tasks option disabled (not in publish body), no optimistic undo yet (S4), closing-task action only in classic editor.
 - 2026-11-22: main merged #172 and #173 (migration 0132, CHANGELOG 174/175). S2 renumbered to migration 0133 and CHANGELOG 177, S1 to CHANGELOG 176; both branches merged main.
 - 2026-11-22: S1 merged (#175). S3 (CHANGELOG 179), S4 (CHANGELOG 180) and the db-security cases for the S2 doors (branch agent/site360-columns-dbsec) started in parallel; Site Master navigation and dashboard tab names on branch agent/site-master-nav (CHANGELOG 178).
-- 2026-11-22: S2 merged (#174) with the owner decision "one right" for every column change. db-security cases PR #176. S3 PR #179 and S4 PR #180 committed from interrupted agent sessions (CI decides the fixes). Site Master navigation PR #177 (CHANGELOG 179, migration 0135 for the register page names). Re-import of the reviewed Site Master Excel dropped by the owner.
+- 2026-11-22: S2 merged (#174) with the owner decision "one right" for every column change. db-security cases PR #176. S3 PR #179 and S4 PR #180 committed from interrupted agent sessions (CI decides the fixes). Site Master navigation PR #177 (CHANGELOG 179, migration 0135 for the register page names). Re-import of the reviewed Site Master spreadsheet dropped by the owner.
 - 2026-11-22: all phases done. Merged: S1 #175, S2 #174, db-security #176, S3 #179, S4 #180, Site Master navigation #177 (Dismantle under Registers & Logs, six sub-menus with their own columns, no Grid button, register and dashboard tab renames, migration 0135). This plan merges last.
+
+## Done (verified 2026-12-09)
+
+- pages/settings/studio/Studio.tsx, StudioAdd.tsx, StudioAddColumn.tsx, StudioReview.tsx (typed version confirm)
+- migration 0133_site360_column_admin
+- PRs #170, #174-180 all MERGED (GraphQL-verified)

@@ -1,7 +1,9 @@
 # DLP ending and failed result alerts (decision 4)
 
 Two alert kinds in the existing alert rules (migration 1086, contract 0.15.1086). Notifications only.
-Status (checked against main 2026-12-04): appears built, 6 of 6 identifiers and paths it names exist in the code.
+Status (checked against main 2026-12-09): 2 of 2 points executed, 0 open.
+
+## Done (verified 2026-12-09)
 
 Two alert kinds in the existing alert rules (migration 1086, contract 0.15.930). Notifications only.
 

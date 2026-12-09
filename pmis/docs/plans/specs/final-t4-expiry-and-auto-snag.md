@@ -1,6 +1,6 @@
 # FINAL-T4: more alerts for new registers (decision 4, item 4)
 
-Status (checked against main 2026-12-04): appears built, 11 of 11 identifiers and paths it names exist in the code.
+Status (checked against main 2026-12-09): 5 of 5 points executed, 0 open.
 
 Decision 4, item 4. Two parts. Part 1 is built here. Part 2 is a spec of options only and is not built.
 
@@ -42,3 +42,8 @@ Open questions for the owner:
 - What happens when the result is later corrected: close the snag, notify, or leave it.
 
 Nothing in part 2 is built until the owner chooses.
+
+## Done (verified 2026-12-09)
+
+- 1367_warehouse_item_expiry + mirror: warehouse_items.expiry_date, the expiry.radar warehouse entry with lead days, the radar branch (49 identifier hits)
+- warehouse-item-expiry.test.ts. Part 2 is a declared options-only spec, not a build point

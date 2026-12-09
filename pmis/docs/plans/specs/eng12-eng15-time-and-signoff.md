@@ -1,6 +1,12 @@
 # ENG-12 time tracking and timesheets, ENG-15 sign-off with a stamp on documents
 
-Status: draft spec. Not built. Both items need new tables, which wait for an explicit yes (see "Database items").
+## Open points (checked 2026-12-09 against main 554222c87aaa)
+
+- ENG-15 document sign-off: not built (document_signoffs absent everywhere)
+- the spec itself blocks it on an explicit owner yes, so this is pending approval, not a defect
+
+
+Status (checked against main 2026-12-09): 1 of 2 points executed, 1 open.
 
 ## Checked against the repo (main at migration 1369)
 - No time entry, timesheet or work log exists (searched api src, migrations, web src, docs).
@@ -40,3 +46,7 @@ Built in migration 1452: tables time_entries (with the running-timer columns sta
 
 ### Hook for the capacity and cost reports
 `public.time_totals(p_from date, p_to date)` (1452, STABLE, EXECUTE to the app role) returns minutes and billable minutes per person, task and region in a day range - the feed the capacity plan (0666) and the budget/cost tracking (0672) read for actual hours. It returns only the rows the caller may already read (own rows; other people need time.view in the region), so the reports inherit the normal visibility rules. No new table; running timers are excluded until stopped.
+
+## Done (verified 2026-12-09)
+
+ENG-12: migration 1452_time_tracking (time_entries, timesheet_weeks, time doors, time_totals, grant time.view); contract 0.15.1452; Timesheet.tsx + test
