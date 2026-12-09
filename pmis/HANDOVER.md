@@ -81,7 +81,6 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | Sparklines | `apps/api/src/dashboard/dashboard-sparklines.service.ts`, `apps/web/src/pages/dashboardSpark.tsx`, `docs/spec/dashboard-sparklines.md` | `GET /dashboard/sparklines`: last 12 weekly progress points, project and per region, drawn next to the progress numbers. No migration. |
 | Activity heat calendar | `apps/api/src/dashboard/dashboard-activity.service.ts`, `db/sql/802_dash_activity_calendar.sql`, `docs/spec/dashboard-activity-calendar.md` | `GET /dashboard/activity-calendar`: deliveries, approvals and issues per day, 12 months, region and permission scoped. Built with migration 0803. |
 | CW forms | `design/forms/` | DN, RN, PAC, FAC as HTML templates rendered to A4 PDF |
-| Agents | `../.claude/agents/*.md`, `ORCHESTRATION.md` | 9 agents with their models and folders |
 | Delivery phases | `docs/reference/delivery-phases.md` | The phases P0 to P3 and the gate of each |
 | Personal coloured labels | `docs/specs/personal-labels.md` | Coloured labels on records and sites, personal, with filter and group (migration 0740, contract 0.15.620) |
 | Context menu | `docs/specs/standard-context-menu.md` | Right-click or Shift+F10 menu on rows, cards, Gantt rows and document rows; actions come from the row's own enabled controls |
@@ -353,7 +352,6 @@ Planned for the end of the build, after the open work above is merged: multi-pro
 | Calendar feed kinds (ENG-8) | `apps/web/src/pages/settings/InterfaceSettings.tsx`, `apps/api/src/workflow/ics.ts`; `db/sql/1444_calendar_feed_kinds.sql` | Six more feed kinds, off by default, own rows only. `docs/spec/calendar-feed-kinds.md`. |
 | Dashboard screen settings | `apps/web/src/lib/dashScreen.ts`, `pages/settings/DashboardScreenSettings.tsx` | No migration and no new section: it reads and resets the ui.features sections dash_number_format, dash_empty_state, dash_default_filter, dash_compare_all, dash_keyboard and dash_print through the normal save (reason, If-Match, audit row). The browser reset clears only the keys that start with `dash.`. |
 | Capacity planning | `docs/plans/2026-11-28-capacity-planning.md` | Migration 0666 views and functions; no new table. |
-| Agents | `ORCHESTRATION.md` | 9 agents with their folders (the agent definition files were removed from the repository) |
 | Quality inspection snag, same site (F5) | `docs/specs/f5-quality-snag-site.md` | Migration 0882: a trigger refuses a snag of another site; old rows untouched. |
 | Suggested links | `docs/specs/l2-link-suggest.md` | The record form proposes the closest records for an empty link field (migration 1625, contract 0.15.1625) |
 | Save warnings | `docs/specs/l7-save-warnings.md` | The order form warns early about team/scope, contract and expired permit conflicts (migration 1626, contract 0.15.1626) |
