@@ -28,6 +28,8 @@ export type ErrorCode =
   | 'thumbnail_unsupported' | 'thumbnails_unavailable'
   // 0371 (0.15.266): the archive before a project data reset
   | 'archive_required' | 'archive_expired' | 'cooloff_active'
+  // FT-15: the inbound mail endpoint (public per-address token)
+  | 'unauthorized' | 'mail_inbound_failed'
   // 2200 (0.15.75): the Mail section switch
   | 'mail_off';
 
@@ -97,6 +99,8 @@ const TITLES: Record<string, string> = {
   too_many_rows: 'Too many rows for one file',
   integrity_too_large: 'The check is too large for one request',
   mail_not_configured: 'Mail is not configured',
+  unauthorized: 'Not authorized',
+  mail_inbound_failed: 'The inbound mail could not be processed',
   email_in_disabled: 'Inbound mail is disabled',
   email_in_unauthorized: 'Inbound mail not authorized',
   email_in_sender_blocked: 'Sender not allowed',
