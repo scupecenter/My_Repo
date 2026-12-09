@@ -5,7 +5,7 @@
 -- create/edit for all regions, without users.administer. ADMIN: the System Admin. Each case is rolled back.
 
 -- @case USR-01
--- @title pmis_app reads the MFA exemptions directly, with no context
+-- @title sham_app reads the MFA exemptions directly, with no context
 -- @category users-groups-api
 -- @expect error 42501 permission denied
 SELECT * FROM user_mfa_exemptions;
@@ -175,7 +175,7 @@ SELECT idm_group_create('Crew with a ghost', NULL, ARRAY['{{DELETED}}'::uuid], '
 -- @end
 
 -- @case USR-21
--- @title pmis_app inserts a request row directly, as the System Admin (forges or resets the cooldown)
+-- @title sham_app inserts a request row directly, as the System Admin (forges or resets the cooldown)
 -- @category users-groups-api
 -- @actor ADMIN
 -- @region *
@@ -228,7 +228,7 @@ SELECT me_notify_admins('let me back in');
 -- @end
 
 -- @case USR-27
--- @title The shape of the new functions: SECURITY DEFINER, owner, fixed search_path, PUBLIC revoked, pmis_app only on the entry functions
+-- @title The shape of the new functions: SECURITY DEFINER, owner, fixed search_path, PUBLIC revoked, sham_app only on the entry functions
 -- @category users-groups-api
 -- @actor ALICE
 -- @region 1
@@ -238,7 +238,7 @@ WHERE n.nspname = 'public' AND p.prosecdef
   AND p.proconfig @> ARRAY['search_path=pg_catalog, public, pg_temp']
   AND NOT has_function_privilege('public', p.oid, 'EXECUTE')
   AND ((p.proname IN ('idm_mfa_exempt_now', 'idm_mfa_exemption_state', 'auth_mfa_required', 'idm_set_mfa_exempt', 'idm_group_create')
-        AND pg_get_userbyid(p.proowner) = 'pmis_identity_owner')
-    OR (p.proname = 'me_notify_admins' AND pg_get_userbyid(p.proowner) = 'pmis_definer'))
-  AND has_function_privilege('pmis_app', p.oid, 'EXECUTE') = (p.proname <> 'idm_mfa_exempt_now');
+        AND pg_get_userbyid(p.proowner) = 'sham_identity_owner')
+    OR (p.proname = 'me_notify_admins' AND pg_get_userbyid(p.proowner) = 'sham_definer'))
+  AND has_function_privilege('sham_app', p.oid, 'EXECUTE') = (p.proname <> 'idm_mfa_exempt_now');
 -- @end
