@@ -57,7 +57,7 @@ function WhyLocked({ task }: { task: TaskSummary }) {
     <Popover.Root>
       <Popover.Trigger asChild><button type="button" className="btn px-2 py-0.5 text-xs" data-testid={`why-locked-${task.id}`}><Lock size={12} />{t('grid.why_locked')}</button></Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content sideOffset={6} className="card z-50 w-72 p-3 text-sm" data-testid="why-locked-card">
+        <Popover.Content sideOffset={6} className="mo-popover card z-50 w-72 p-3 text-sm" data-testid="why-locked-card">
           <b>{t('grid.locked_title')}</b>
           {task.lock_reasons?.length ? <ul className="mt-1 list-disc ps-4">{task.lock_reasons.map((r, i) => <li key={i}>{r.message}</li>)}</ul> : <p className="text-mute">{t('grid.locked_none')}</p>}
         </Popover.Content>

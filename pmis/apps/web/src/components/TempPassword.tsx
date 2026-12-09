@@ -37,8 +37,8 @@ export function TempPasswordDialog({ password, title, subject, onClose }: { pass
   return (
     <Dialog.Root open onOpenChange={() => { /* closed only by the button */ }}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[80] bg-scrim/60" />
-        <Dialog.Content data-testid="temp-password-dialog" className="card fixed inset-x-0 top-[10vh] z-[80] mx-auto w-[min(480px,94vw)] space-y-3 p-5"
+        <Dialog.Overlay className="mo-overlay fixed inset-0 z-[80] bg-scrim/60" />
+        <Dialog.Content data-testid="temp-password-dialog" className="mo-dialog card fixed inset-x-0 top-[10vh] z-[80] mx-auto w-[min(480px,94vw)] space-y-3 p-5"
           onInteractOutside={(e) => e.preventDefault()} onEscapeKeyDown={(e) => e.preventDefault()}>
           <Dialog.Title className="text-lg font-bold">{title}</Dialog.Title>
           <Dialog.Description className="text-mute">{subject ? t('tempPw.body_for', { name: subject }) : t('tempPw.body')}</Dialog.Description>

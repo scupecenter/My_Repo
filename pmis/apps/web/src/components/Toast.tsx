@@ -35,7 +35,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <div role="status" aria-live="polite" className="fixed bottom-4 end-4 z-[60] flex flex-col gap-2 max-md:[[data-tabbar]_&]:bottom-20">
         {items.map((i) => (
-          <div key={i.id} data-testid="toast" data-kind={i.kind} className={`motion-rise card flex items-center gap-2 px-4 py-2 text-sm font-semibold ${i.kind === 'err' ? 'bg-lateBg text-lateInk' : 'bg-doneBg text-doneInk'}`}>
+          <div key={i.id} data-testid="toast" data-kind={i.kind} className={`mo-toast card flex items-center gap-2 px-4 py-2 text-sm font-semibold ${i.kind === 'err' ? 'bg-lateBg text-lateInk' : 'bg-doneBg text-doneInk'}`}>
             {i.kind === 'err' ? <AlertCircle size={16} aria-hidden className="shrink-0" /> : <CheckCircle2 size={16} aria-hidden className="shrink-0" data-testid="toast-check" />}
             <span>{i.text || t('toast.done')}</span>
             {i.action && <button type="button" className="btn ms-2 px-2 py-0.5 text-xs" data-testid="toast-action" onClick={() => { i.action?.onClick(); dismiss(i.id); }}>{i.action.label}</button>}
