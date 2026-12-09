@@ -635,6 +635,8 @@
       "risks": "المخاطر",
       "issues": "المشكلات",
       "invoices": "الفواتير",
+      "company_contacts": "جهات اتصال الشركات",
+      "company_documents": "مستندات الشركات",
       "linked": "سجلات مرتبطة"
     },
     "site_list": "أرقام المواقع في القائمة",
@@ -7429,6 +7431,10 @@
     "chart_donut": "دائري حسب الحالة",
     "date_from": "من تاريخ",
     "date_to": "إلى تاريخ"
+  },
+  "settingsPreview": {
+    "title": "معاينة هذا التغيير ({{count}} حقل)",
+    "when_default": "يسري التغيير فور حفظه على المواضع المذكورة أعلاه."
   },
   "settingsSearch": {
     "label": "بحث في الإعدادات",

@@ -7,6 +7,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { QueryFallback } from '@/components/States';
+import { SettingChangePreview } from './SettingChangePreview';
 
 type Pairs = 'snag_overdue_pct' | 'snag_return_pct' | 'quality_fail_pct' | 'contract_expiry_days';
 const PAIRS: Pairs[] = ['snag_overdue_pct', 'snag_return_pct', 'quality_fail_pct', 'contract_expiry_days'];
@@ -40,6 +41,7 @@ export function ContractorPerfThresholds() {
     contract_expiry_days: { amber: Number(v.contract_expiry_days_amber), red: Number(v.contract_expiry_days_red) },
   });
   const ro = !q.data.can_edit;
+  const saved = toForm(q.data.thresholds);
   return (
     <section className="card space-y-3 p-4" data-testid="page-contractor-perf">
       <h2 className="font-bold">{t('contractorPerf.thresholds_title')}</h2>
@@ -57,6 +59,7 @@ export function ContractorPerfThresholds() {
         </fieldset>
       ))}
       {!ro && <button className="btn btn-accent" data-testid="cperf-save" disabled={bad || !f} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+      <SettingChangePreview id="registers/contractors" testid="cperf-preview" before={saved} after={v} />
       <UnsavedGuard scope="settings" dirty={!!f} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: q.data.version, body: { reason, thresholds: body() } }, { onSuccess: () => res(true), onError: () => res(false) }))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="cperf-dialog" title={t('contractorPerf.thresholds_title')} busy={set.isPending}

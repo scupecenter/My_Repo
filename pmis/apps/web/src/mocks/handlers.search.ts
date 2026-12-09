@@ -4,7 +4,7 @@ import { API_BASE } from '@/api/client';
 
 const B = API_BASE;
 
-interface MockRecord { type: 'sites' | 'registers' | 'documents' | 'meetings' | 'people' | 'contractors'; id: string; title: string; subtitle: string | null; region_id: number | null; href: string }
+interface MockRecord { type: 'sites' | 'registers' | 'documents' | 'meetings' | 'people' | 'contractors' | 'company_contacts' | 'company_documents'; id: string; title: string; subtitle: string | null; region_id: number | null; href: string }
 
 const RECORDS: MockRecord[] = [
   { type: 'sites', id: '60000000-0000-4000-8000-000000000001', title: 'TR-101 - Tripoli test site one - موقع طرابلس التجريبي الأول', subtitle: null, region_id: 1, href: '/sites/60000000-0000-4000-8000-000000000001' },
@@ -15,6 +15,8 @@ const RECORDS: MockRecord[] = [
   { type: 'meetings', id: '60000000-0000-4000-8000-000000000005', title: 'Weekly coordination meeting', subtitle: '2026-11-10', region_id: null, href: '/registers/meetings' },
   { type: 'people', id: '60000000-0000-4000-8000-000000000006', title: 'Test Engineer One', subtitle: 'engineer.one@example.test', region_id: null, href: '/admin/users/60000000-0000-4000-8000-000000000006' },
   { type: 'contractors', id: '60000000-0000-4000-8000-000000000007', title: 'Demo Contractor Co', subtitle: 'cw_contractor', region_id: null, href: '/registers/contractors' },
+  { type: 'company_contacts', id: '60000000-0000-4000-8000-000000000008', title: 'Musa Test Contact', subtitle: 'Demo Contractor Co - Site manager', region_id: null, href: '/companies/60000000-0000-4000-8000-000000000007?tab=records' },
+  { type: 'company_documents', id: '60000000-0000-4000-8000-000000000009', title: 'Commercial registration - CR-TEST-55', subtitle: 'Demo Contractor Co', region_id: null, href: '/companies/60000000-0000-4000-8000-000000000007?tab=records' },
 ];
 
 /** Lower case, Latin accents and tashkeel removed, alef forms folded: a rough copy of the server rule, enough for the mock. */
@@ -28,7 +30,7 @@ export const searchHandlers = [
     const limit = Math.min(10, Math.max(1, Number(u.searchParams.get('limit') ?? '5')));
     const types = u.searchParams.getAll('types').flatMap((v) => v.split(',')).filter(Boolean);
     const needle = fold(q);
-    const groups = (types.length ? types : ['sites', 'registers', 'documents', 'meetings', 'people', 'contractors']).map((type) => {
+    const groups = (types.length ? types : ['sites', 'registers', 'documents', 'meetings', 'people', 'contractors', 'company_contacts', 'company_documents']).map((type) => {
       const all = RECORDS.filter((r) => r.type === type && fold(r.title + ' ' + (r.subtitle ?? '')).includes(needle));
       const items = all.slice(0, limit).map((r) => {
         const at = fold(r.title).indexOf(needle);

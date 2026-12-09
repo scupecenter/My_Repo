@@ -635,6 +635,8 @@
       "risks": "Risks",
       "issues": "Issues",
       "invoices": "Invoices",
+      "company_contacts": "Company contacts",
+      "company_documents": "Company documents",
       "linked": "Linked records"
     },
     "site_list": "Site ID in list",
@@ -7385,6 +7387,10 @@
     "chart_donut": "Donut by state",
     "date_from": "From date",
     "date_to": "To date"
+  },
+  "settingsPreview": {
+    "title": "Preview of this change ({{count}} field)",
+    "when_default": "A change applies as soon as it is saved, to the places listed above."
   },
   "settingsSearch": {
     "label": "Search settings",
