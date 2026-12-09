@@ -30582,6 +30582,7 @@ components:
         - thumbnails_unavailable
         - unauthorized
         - calendar_not_configured
+        - mail_off
     CalendarConnection:
       type: object
       required: [id, provider, calendar_id, display_name, enabled, last_sync_at, last_error, created_at]
@@ -30624,7 +30625,6 @@ components:
         starts_on: { type: string, format: date }
         ends_on: { type: string, format: date }
         provider: { type: string, enum: [google, outlook] }
-        - mail_off
     PageEnvelope:
       type: object
       required: [items, page]
