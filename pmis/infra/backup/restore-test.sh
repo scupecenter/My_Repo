@@ -6,7 +6,7 @@
 #
 # Settings (in db-backup.env, written by install-db-backup.sh):
 #   RESTORE_TEST_PGDATA   scratch data directory; must be empty or new, outside the live data directory
-#   RESTORE_TEST_PORT     scratch port; neither 5432 nor the live PMIS port
+#   RESTORE_TEST_PORT     scratch port; neither 5432 nor the live Sham PMIS port
 # The test is skipped (exit 0 with a note) when either is empty.
 #
 # Run by the sham-db-restore-test.timer (monthly) or by hand:
