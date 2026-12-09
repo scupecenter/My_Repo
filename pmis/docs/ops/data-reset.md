@@ -522,6 +522,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | comment_reactions | MIXED | Reactions on a comment; they follow the comment’s parts (0346). |
 | sub_tasks | MIXED | Sub-tasks under a task or a register record (migration 6002). A sub-task of a task goes with the sites part; one under a register record follows that record's entity parts and stays when the entity is kept. |
 | levels_conversions | conversions of kept records | Two-level conversions of tasks and project records go. |
+| sub_tasks | sub-tasks of kept tasks and kept records | Sub-tasks follow their parent task or record, like comments. |
 | import_batches | batches a kept record points at (`historical_direct_batch_id`) | Needed by the foreign key of the kept row; every other batch goes. |
 | import_batch_rows | rows of kept batches | Follow their batch. |
 | user_drafts | `form.*` drafts, `record.contractors.new` and drafts of kept records | Drafts of tasks and of project records point at deleted rows (the API shows a draft only while its target is readable). |
