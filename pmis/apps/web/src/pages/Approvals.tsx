@@ -1,5 +1,5 @@
 import { Check, Clock, Undo2 } from 'lucide-react';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
@@ -23,6 +23,7 @@ import { BallSince, ExternalParty, SlaOverrun, StaleBadge, TIMING_SORTS, sortByT
 import { useToast } from '@/components/Toast';
 import { taskErrorMessage } from '@/lib/taskErrors';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
+import { useMediaQuery } from '@/lib/useMediaQuery';
 
 const TABS = ['all', 'review', 'approve'] as const;
 const COLOURS = ['red', 'amber', 'green'] as const;
@@ -68,6 +69,8 @@ export function Approvals() {
   const decide = useDecide();
   const bulk = useBulk();
   const items = sortByTiming(list.data?.items ?? [], sort, (i) => i.task);
+  // A15: on a phone the panes stack and the detail opens inline below its card
+  const narrow = useMediaQuery('(max-width: 640px)');
   const current = items.find((i) => i.task.id === sel) ?? null;
 
   const onError = (e: unknown) => { const m = taskErrorMessage(t, e); if (m) toast(m, 'err'); };
@@ -153,7 +156,8 @@ export function Approvals() {
             {list.isError ? <li><ErrorState onRetry={() => void list.refetch()} testid="approvals-error" /></li>
               : list.isLoading ? <li><LoadingSkeleton rows={4} testid="approvals-loading" /></li> : null}
             {items.map((i, k) => (
-              <li key={i.task.id} data-testid={`approval-row-${i.task.id}`} data-site={i.task.site_code} aria-current={sel === i.task.id ? 'true' : undefined}
+              <Fragment key={i.task.id}>
+              <li data-testid={`approval-row-${i.task.id}`} data-site={i.task.site_code} aria-current={sel === i.task.id ? 'true' : undefined}
                 role="listitem" data-kbrow data-zebra={k % 2 ? '1' : '0'}
                 className={`flex items-center gap-3 border-b border-line ${tbl.display.density === 'compact' ? 'p-1.5' : tbl.display.density === 'normal' ? 'p-2' : 'p-3'} ${sel === i.task.id ? 'bg-openBg' : tbl.display.zebra && k % 2 ? 'bg-card2 hover:bg-hover' : 'hover:bg-hover'}`}>
                 <span data-col="rowno" className="w-6 shrink-0"><RowNo n={k + 1} /></span>
@@ -166,13 +170,17 @@ export function Approvals() {
                 </button>
                 <span className={`chip ${i.level_kind === 'approve' ? 'bg-waitBg text-waitInk' : 'bg-openBg text-openInk'}`}>{t(`approvals.level_${i.level_kind}`)}</span>
               </li>
+              {narrow && sel === i.task.id && current && (
+                <li className="border-b border-line" data-testid="approval-detail-inline"><Detail item={current} onAct={act} onReject={() => setRejecting(current)} busy={decide.isPending} /></li>
+              )}
+              </Fragment>
             ))}
             {list.isSuccess && !items.length && <li className="p-6 text-center text-mute" data-testid="approvals-empty">{t('approvals.empty')}</li>}
           </ul>
         </section>
-        <section className="card self-start" data-testid="approval-detail">
+        {!narrow && <section className="card self-start" data-testid="approval-detail">
           {current ? <Detail item={current} onAct={act} onReject={() => setRejecting(current)} busy={decide.isPending} /> : <p className="p-6 text-mute">{t('approvals.select_one')}</p>}
-        </section>
+        </section>}
       </div>
       <RejectDialog key={rejecting?.task.id} open={!!rejecting} title={t('approvals.reject_title', { site: rejecting?.task.site_code })} onClose={() => setRejecting(null)} onSend={(note) => rejecting && decide.mutate({ item: rejecting, op: 'reject', note }, { onSuccess: () => { setRejecting(null); toast(t('approvals.done')); }, onError })} />
     </div>

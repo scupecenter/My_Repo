@@ -697,6 +697,17 @@
     "failed": "The admins could not be notified. Try again later.",
     "id": "Employee ID"
   },
+  "controlRoom": {
+    "title": "Control Room",
+    "subtitle": "A read-only wallboard of the live dashboard figures, scoped to your regions.",
+    "progress": "Progress",
+    "on_air": "On-Air",
+    "open_late": "Late tasks",
+    "at_risk": "At risk",
+    "late_chip": "{{n}} late",
+    "sites": "{{n}} sites",
+    "open_dashboard": "Open the dashboard"
+  },
   "myWork": {
     "title": "My Work",
     "hello": "Hello {{name}}. Your tasks, newest first.",
@@ -4293,6 +4304,7 @@
     "saved_here": "These settings are saved in this browser and change only your own view."
   },
   "dash": {
+    "control_room": "Control room",
     "kpis": {
       "title": "KPI per discipline",
       "hint": "Sites that reached the last stage of each stream",
@@ -7835,6 +7847,7 @@
     "count": "{{shown}} drawn of {{total}} sites",
     "colour_by": "Colour by",
     "by_stream": "Stream",
+    "by_status": "Status",
     "by_milestone": "Milestone",
     "as_list": "List",
     "as_map": "Map",

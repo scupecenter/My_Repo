@@ -133,7 +133,7 @@ export function SiteMap({ outer: outerIn, height = 460, testid = 'site-map', leg
   const streamName = (code: string) => groupName(d?.streams.find((s) => s.code === code), code, 'stream');
   const msName = (code: string) => groupName(d?.milestones.find((s) => s.code === code), code, 'stage');
   const regionName = (id: number) => { const r = regions.data?.find((x) => x.id === id); return (ar && r?.name_ar) || r?.name_en || String(id); };
-  const catLabel = (c: string) => (c.startsWith('stream:') ? streamName(c.slice(7)) : c.startsWith('ms:') ? msName(c.slice(3)) : t(`siteMap.light.${c}`));
+  const catLabel = (c: string) => (c.startsWith('stream:') ? streamName(c.slice(7)) : c.startsWith('ms:') ? msName(c.slice(3)) : c.startsWith('status:') ? t(`status.${c.slice(7)}`) : t(`siteMap.light.${c}`));
 
   const shown = useMemo(() => applyFilters(items, f, outer), [items, f, outer]);
   const visible = useMemo(() => shown.filter((s) => !f.hide.includes(categoryOf(s, f.by))), [shown, f.hide, f.by]);
@@ -190,7 +190,7 @@ export function SiteMap({ outer: outerIn, height = 460, testid = 'site-map', leg
         <span className="ms-auto flex flex-wrap items-center gap-1">
           <span role="radiogroup" aria-label={t('siteMap.colour_by')} className="flex items-center gap-1 text-sm">
             <span className="text-mute">{t('siteMap.colour_by')}</span>
-            {(['stream', 'milestone'] as const).map((b) => (
+            {(['stream', 'milestone', 'status'] as const).map((b) => (
               <button key={b} type="button" role="radio" aria-checked={f.by === b} data-testid={`map-by-${b}`} onClick={() => set({ by: b, hide: [] })}
                 className={`btn px-2 py-0.5 text-xs ${f.by === b ? 'border-accent bg-accentSoft text-accentText' : ''}`}>{t(`siteMap.by_${b}`)}</button>
             ))}
@@ -228,7 +228,7 @@ export function SiteMap({ outer: outerIn, height = 460, testid = 'site-map', leg
       <div className="mb-2 flex flex-wrap gap-1" data-testid="map-legend" aria-label={t('siteMap.legend')}>
         {cats.map((c) => {
           const off = f.hide.includes(c);
-          const pulse = c.includes(':') && !reduced;
+          const pulse = (c.startsWith('stream:') || c.startsWith('ms:') || c === 'status:in_progress') && !reduced;
           return (
             <button key={c} type="button" aria-pressed={!off} data-testid={`map-legend-${c}`} data-pulse={pulse}
               onClick={() => set({ hide: off ? f.hide.filter((x) => x !== c) : [...f.hide, c] })}

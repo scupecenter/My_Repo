@@ -6,7 +6,7 @@ import { API_BASE } from '@/api/client';
 import { mapItem, MAP_MILESTONES, SITE_COUNT, STREAMS } from '@/mocks/sites';
 import { server } from '@/mocks/server';
 import { renderApp, signIn } from '@/test/utils';
-import { AIR_PULSE_MAX, applyFilters, buildMapOption, facet, lightOf, marks, readFilters, type SiteMapItem } from '@/lib/siteMap';
+import { AIR_PULSE_MAX, applyFilters, buildMapOption, categories, categoryOf, categoryToken, facet, filterParams, lightOf, marks, readFilters, type SiteMapItem } from '@/lib/siteMap';
 import { Sites } from '@/pages/Sites';
 import { hasValidCoords } from '@/mocks/sites';
 import { SiteMap } from './SiteMap';
@@ -86,6 +86,23 @@ describe('site map rules (lib/siteMap)', () => {
     const many = Array.from({ length: AIR_PULSE_MAX + 1 }, (_, i) => ({ ...ROWS.find((r) => r.site_code === 'MAP-AIR')!, id: `air-${i}`, site_code: `A${i}` }));
     expect(marks(many, { ...ctx, colour }).every((m) => !m.airPulse)).toBe(true);
     expect(marks(many.slice(0, AIR_PULSE_MAX), { ...ctx, colour }).every((m) => m.airPulse)).toBe(true);
+  });
+
+  it('B10: the status layer colours by the overall status, and the choice survives the URL', () => {
+    expect(categoryOf(ROWS[0]!, 'status')).toBe('status:in_progress');
+    expect(categoryOf(ROWS[3]!, 'status')).toBe('status:on_hold');
+    expect(categoryOf(ROWS[4]!, 'status')).toBe('status:not_started');
+    expect(categoryOf(ROWS[5]!, 'status')).toBe('status:cancelled');
+    const cats = categories('status', { streams: STREAMS, milestones: MAP_MILESTONES }, false);
+    expect(cats).toEqual(['status:in_progress', 'status:not_started', 'status:on_hold', 'status:completed']);
+    expect(categories('status', { streams: STREAMS, milestones: MAP_MILESTONES }, true)).toContain('status:cancelled');
+    expect(categoryToken('status:in_progress', [], [])).toBe('accent');
+    expect(categoryToken('status:completed', [], [])).toBe('done');
+    expect(categoryToken('status:on_hold', [], [])).toBe('map-hold');
+    expect(readFilters(new URLSearchParams('map_by=status')).by).toBe('status');
+    expect(readFilters(new URLSearchParams('map_by=zzz')).by).toBe('stream');
+    const params = filterParams({ ...readFilters(new URLSearchParams()), by: 'status' });
+    expect(params['map_by']).toBe('status');
   });
 
   it('filters: cancelled only when the status filter asks; faceted counts; the URL form', () => {
@@ -171,6 +188,21 @@ describe('SiteMap', () => {
     fireEvent.click(screen.getByTestId('map-by-milestone'));
     expect(await screen.findByTestId('map-legend-ms:cw')).toHaveTextContent('1');
     expect(screen.queryByTestId('map-legend-stream:CW')).toBeNull();
+  }, T);
+
+  it('B10: colour by status switches the legend to the five statuses', async () => {
+    await signIn('pm');
+    useRows();
+    page();
+    await screen.findByTestId('map-legend-stream:CW');
+    fireEvent.click(screen.getByTestId('map-by-status'));
+    expect(await screen.findByTestId('map-legend-status:in_progress')).toHaveTextContent('3');
+    expect(screen.getByTestId('map-legend-status:on_hold')).toHaveTextContent('1');
+    expect(screen.getByTestId('map-legend-status:not_started')).toHaveTextContent('1');
+    expect(screen.queryByTestId('map-legend-stream:CW')).toBeNull();
+    expect(screen.queryByTestId('map-legend-status:cancelled')).toBeNull();
+    fireEvent.click(screen.getByTestId('map-by-stream'));
+    expect(await screen.findByTestId('map-legend-stream:CW')).toBeInTheDocument();
   }, T);
 
   it('the list shows On-Air as steady and in-progress as pulsing; with reduced motion nothing pulses', async () => {

@@ -11,7 +11,7 @@ export type SiteMapGroup = components['schemas']['SiteMapGroup'];
 
 /** in progress in a stream or milestone (pulsing) · On-Air reached (steady green) · On Hold (steady amber) · not started (grey) · cancelled (dark grey, hidden by default) */
 export type Light = 'progress' | 'on_air' | 'hold' | 'idle' | 'cancelled';
-export type ColourBy = 'stream' | 'milestone';
+export type ColourBy = 'stream' | 'milestone' | 'status';
 
 export function lightOf(s: Pick<SiteMapItem, 'overall_status' | 'on_air_reached' | 'milestone_code'>): Light {
   if (s.overall_status === 'cancelled') return 'cancelled';
@@ -22,17 +22,21 @@ export function lightOf(s: Pick<SiteMapItem, 'overall_status' | 'on_air_reached'
   return 'progress';
 }
 
-/** The legend category of a site: its stream or milestone while in progress, otherwise its light. */
+/** The legend category of a site: its overall status on the status layer (B10), else its stream or milestone while in progress, otherwise its light. */
 export function categoryOf(s: SiteMapItem, by: ColourBy): string {
+  if (by === 'status') return `status:${s.overall_status ?? 'not_started'}`;
   const l = lightOf(s);
   if (l !== 'progress') return l;
   return by === 'stream' ? `stream:${s.stream_code ?? ''}` : `ms:${s.milestone_code ?? ''}`;
 }
 
 const STREAM_TOKEN: Record<string, string> = { DESIGN_ACQ: 'stream-design', CW: 'stream-cw', TE: 'stream-te', CLOSURE: 'stream-closure' };
+/** B10: the status layer colours: in progress in the accent, the rest in the same colours their lights use. */
+const STATUS_TOKEN: Record<string, string> = { not_started: 'map-idle', in_progress: 'accent', on_hold: 'map-hold', completed: 'done', cancelled: 'map-cancel' };
 const FALLBACK: Record<string, string> = {
   'stream-design': '#6d28d9', 'stream-cw': '#c2410c', 'stream-te': '#1d4ed8', 'stream-closure': '#0f766e', 'map-idle': '#8a8a8a', 'map-hold': '#b45309', 'map-cancel': '#3f3f3f',
   done: '#16a34a', late: '#dc2626', 'map-tower': '#555555', 'map-land': '#f2f2f2', 'map-sea': '#ffffff', 'map-line': '#c9c9c9', mute: '#6b7280', ink: '#1f2937',
+  'accent': '#1d4ed8',
   'ms-1': '#6d28d9', 'ms-2': '#c2410c', 'ms-3': '#9a3412', 'ms-4': '#7c2d12', 'ms-5': '#2563eb', 'ms-6': '#1e3a8a', 'ms-7': '#0f766e', 'ms-8': '#134e4a', 'ms-9': '#4c1d95', 'ms-10': '#2e1065',
 };
 
@@ -49,12 +53,14 @@ export function categoryToken(cat: string, streams: SiteMapGroup[], milestones: 
   if (cat === 'idle') return 'map-idle';
   if (cat === 'cancelled') return 'map-cancel';
   const [kind, code = ''] = cat.split(':');
+  if (kind === 'status') return STATUS_TOKEN[code] ?? 'map-idle';
   if (kind === 'stream') return STREAM_TOKEN[code] ?? `ms-${(Math.max(0, streams.findIndex((s) => s.code === code)) % 10) + 1}`;
   return `ms-${(Math.max(0, milestones.findIndex((m) => m.code === code)) % 10) + 1}`;
 }
 
 /** The categories of the legend, in order: the streams (or milestones), then On-Air, On Hold, not started and, when shown, cancelled. */
 export function categories(by: ColourBy, d: Pick<SiteMapData, 'streams' | 'milestones'>, withCancelled: boolean): string[] {
+  if (by === 'status') return ['status:in_progress', 'status:not_started', 'status:on_hold', 'status:completed', ...(withCancelled ? ['status:cancelled'] : [])];
   const groups = by === 'stream' ? d.streams.map((s) => `stream:${s.code}`) : d.milestones.map((m) => `ms:${m.code}`);
   return [...groups, 'on_air', 'hold', 'idle', ...(withCancelled ? ['cancelled'] : [])];
 }
@@ -83,7 +89,7 @@ const list = (sp: URLSearchParams, k: string): string[] => (sp.get(P + k) ?? '')
 export function readFilters(sp: URLSearchParams): MapFilters {
   return {
     status: list(sp, 'status'), region: list(sp, 'region'), sub: list(sp, 'sub'), owner: list(sp, 'owner'), scenario: list(sp, 'scenario'), stream: list(sp, 'stream'),
-    ms: list(sp, 'ms'), cluster: list(sp, 'cluster'), late: sp.get(`${P}late`) === '1', q: sp.get(`${P}q`) ?? '', by: sp.get(`${P}by`) === 'milestone' ? 'milestone' : 'stream',
+    ms: list(sp, 'ms'), cluster: list(sp, 'cluster'), late: sp.get(`${P}late`) === '1', q: sp.get(`${P}q`) ?? '', by: (() => { const b = sp.get(`${P}by`); return b === 'milestone' || b === 'status' ? b : 'stream'; })(),
     hide: list(sp, 'hide'),
   };
 }
@@ -93,7 +99,7 @@ export function filterParams(f: Partial<MapFilters>): Record<string, string> {
   for (const k of LIST_KEYS) if (f[k] !== undefined) out[P + k] = f[k]!.join(',');
   if (f.late !== undefined) out[`${P}late`] = f.late ? '1' : '';
   if (f.q !== undefined) out[`${P}q`] = f.q;
-  if (f.by !== undefined) out[`${P}by`] = f.by === 'milestone' ? 'milestone' : '';
+  if (f.by !== undefined) out[`${P}by`] = f.by === 'stream' ? '' : f.by;
   if (f.hide !== undefined) out[`${P}hide`] = f.hide.join(',');
   return out;
 }

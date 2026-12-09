@@ -3607,3 +3607,4 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | s13m | Done | #684 merged, #686 merged |
 | s13o | Done | #689 merged |
 | s13p | Done | #792 merged |
+| fr5-5 | In review | #3775 open (features-review batch 5 PR 5/7: A15 phone cards My Work + Approvals, B9 control-room screen, B10 map status layer; web only, no migration, no contract) |
