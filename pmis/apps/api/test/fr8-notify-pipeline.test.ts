@@ -44,6 +44,8 @@ describe('scheduler registry (1097)', () => {
     expect(r.rows.map((x) => x.code)).toEqual(expect.arrayContaining(['notification_policy', 'daily_digest', 'weekly_digest', 'sla_escalation', 'module_no_grants', 'expiry_radar', 'template_change_notice', 'approval_digest', 'contractor_alerts']));
     await db.query('BEGIN');
     await db.query(`UPDATE job_registry SET is_active = false WHERE code = 'daily_digest'`);
+    // job_enabled has the door (9506): the signed job, not a bare session.
+    await beginAs(db, null, { via: 'job', jobName: 'scheduler_tick' });
     expect((await db.query(`SELECT job_enabled('daily_digest') AS on`)).rows[0].on).toBe(false);
     expect((await db.query(`SELECT job_enabled('weekly_digest') AS on`)).rows[0].on).toBe(true);
     expect((await db.query(`SELECT job_enabled('not_a_tick') AS on`)).rows[0].on).toBe(true);
