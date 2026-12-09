@@ -31,6 +31,7 @@ export const UI_FEATURES_SEED: UiFeatures = {
   acceptance: { fail_opens_snag: false, snag_type_id: '', snag_severity: '', snag_scope: 'TE', gate_requires_pass: false, gate_codes: [], pass_rate_in_report: false, pass_rate_amber: 90, pass_rate_red: 75 },
   field_pwa: { enabled: false, cache_hours: 24, max_queue: 50, max_photo_mb: 8, sync_seconds: 60, show_distance: true, distance_unit: 'km' },
   contractor_hub: { widgets: { orders: true, teams: true, score: true, docs: true, snags: true, issues: true, ncr: true, delay: true }, keys: { orders: ['procurement'], issues: ['issues'], ncr: ['ncr'], delay: ['delay_damages'] } },
+  hse_hub: {widgets: {'quality': true, 'snags': true, 'ncr': true, 'incidents': true, 'permits': true, 'inspections': true}, keys: {'ncr': ['ncr'], 'incidents': ['incidents'], 'permits': ['permits'], 'inspections': ['inspections']}, fail_warn_pct: 10},
   map: { enabled: false, tile_url: '', min_zoom: 0, max_zoom: 18, attribution: '', center_lat: 32.9, center_lon: 13.2, default_zoom: 6, weather_mode: 'off', weather_note_en: '', weather_note_ar: '', route_link_url: '' },
   unsaved_guard: { enabled: true, settings: true, dialogs: true, drawers: true, inline: true, composers: true, navigation: true, pages: true },
   my_day: { enabled: true, change_days: 3 },
