@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## What the PR changes
 - Title: test(dashboard): layout answer carries half and sections (BRN-06)
 - Base branch: `main`
-- Migration: 5065_dash_card_widths 
+- Migration: 9594_dash_card_widths 
 - Contract (`contracts/openapi.yaml`): unchanged
 - Strings: no change
 
