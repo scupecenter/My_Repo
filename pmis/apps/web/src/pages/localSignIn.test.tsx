@@ -417,6 +417,8 @@ describe('hybrid mode list', () => {
       'DELETE /photo-slots/status-update/:id/files/:fid', 'GET /settings/data-quality', 'PUT /settings/data-quality', 'GET /reports/data-quality', 'GET /media/settings',
       'PUT /media/settings', 'GET /media/items', 'GET /media/facets', 'GET /media/items/:kind/:id/thumbnail',
       // contract 0.15.539: the media geotag
+      // contract 0.15.3270: the contract baseline switch
+      'GET /warehouse/contract-baseline/settings', 'PUT /warehouse/contract-baseline/settings',
       'GET /media/geo/settings', 'PUT /media/geo/settings', 'GET /media/geo/status', 'POST /media/geo/scan',
       'POST /media/exports', 'GET /media/exports/:id', 'GET /media/exports/:id/download',
       'GET /settings/dashboard-target-policy', 'PUT /settings/dashboard-target-policy', 'GET /settings/warehouse-lots', 'PUT /settings/warehouse-lots', 'GET /warehouse/stock/lots', 'GET /warehouse/lots/suggest', 'GET /settings/security-locks', 'PUT /settings/security-locks', 'GET /settings/access-explanation', 'GET /settings/access-review', 'GET /settings/view-log-settings', 'PUT /settings/view-log-settings', 'GET /settings/view-log', 'GET /settings/security-pages-access', 'GET /settings/security-role-access', 'PUT /settings/security-role-access', 'POST /email-in', 'GET /settings/email-in-settings', 'PUT /settings/email-in-settings', 'GET /settings/email-in-drafts', 'POST /settings/email-in-drafts/:id/review', 'GET /settings/download-locks', 'PUT /settings/download-locks', 'GET /settings/api-tokens', 'PUT /settings/api-tokens', 'GET /me/api-tokens', 'POST /me/api-tokens', 'POST /me/api-tokens/:id/revoke',

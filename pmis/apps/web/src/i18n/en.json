@@ -3403,7 +3403,14 @@
     "none": "No column is locked."
   },
   "wh": {
-    "rc_open": "Receive stock",    "rc_title": "Receive stock",    "rc_note": "A packing list (PL) or an opening balance (OPEN). It waits for the normal review and approval, and the stock changes when it is approved. While the lots option is on, a line can name its lots with their expiry dates.",    "rc_submit": "Create receipt",    "rc_pick_item": "Choose an item",    "rc_add_line": "Add a line",    "rc_add_lot": "Add a lot",    "rc_done": "Receipt {{doc_no}} created.",
+    "rc_open": "Receive stock",
+    "rc_title": "Receive stock",
+    "rc_note": "A packing list (PL) or an opening balance (OPEN). It waits for the normal review and approval, and the stock changes when it is approved. While the lots option is on, a line can name its lots with their expiry dates.",
+    "rc_submit": "Create receipt",
+    "rc_pick_item": "Choose an item",
+    "rc_add_line": "Add a line",
+    "rc_add_lot": "Add a lot",
+    "rc_done": "Receipt {{doc_no}} created.",
     "tab_gate": "Gate log",
     "tab_demand": "Demand",
     "gate_note": "Every time a posted delivery or return note passes the gate of its site, it is logged here.",
@@ -3646,7 +3653,9 @@
     "mv_reverse_title": "Reverse document {{doc}}",
     "mv_reverse_note": "Creates a {{type}} document with the same lines. It waits for the normal approval; the posted document is not changed. Stock changes only when the new document is posted.",
     "mv_reverse_remark": "Reversal of {{doc}}",
-    "mv_reverse_done": "Reversal {{doc}} created, waiting for approval"
+    "mv_reverse_done": "Reversal {{doc}} created, waiting for approval",
+    "contract_qty": "Contract qty",
+    "contract_qty_boq": "BOQ"
   },
   "asb": {
     "title": "As-Built items",
@@ -12649,5 +12658,13 @@
     "smtpTlsNone": "None",
     "smtpUsername": "SMTP username (optional: the mailbox user is used)",
     "smtpSecret": "SMTP password (optional: the mailbox password is used)"
+  },
+  "contractBaseline": {
+    "title": "Contract quantity baseline",
+    "note": "The Contract Quantities (BOQ) register is the one contract baseline. The warehouse item shows the quantity from its BOQ lines.",
+    "boq_wins": "Take the contract quantity from the BOQ register",
+    "boq_wins_note": "On by default. On: an item that has BOQ lines shows their total as its contract quantity; an item without BOQ lines keeps the quantity typed on the item. The typed quantity is never deleted. Off: the item shows its own typed quantity as before.",
+    "readonly": "Only a System Admin or a settings delegate can change this.",
+    "confirm": "The new value applies to the item list and the progress readings from now on."
   }
 }

@@ -99,6 +99,7 @@ import { PEOPLE_TABS, peopleTabAllowed } from '@/components/PeopleAdmin';
 import { TemplateMappingPanel } from '../TemplateMapping';
 import { LoginPageSettings } from './LoginPage';
 import { CapacitySettings } from './CapacitySettings';
+import { ContractBaselineSettingsCard } from './ContractBaselineSettings';
 import { MediaSettingsScreen } from './MediaSettings';
 import { MediaGeoSettingsCard } from './MediaGeoSettings';
 import { PhotoProofSettingsCard } from './PhotoProofSettings';
@@ -381,7 +382,7 @@ export function SettingsRoutes() {
           <Route path="board" element={<KanbanWip />} />
           <Route path="coverage" element={<MatrixCoverageScreen />} />
           <Route path="simulate" element={<MatrixSimulateScreen />} />
-          <Route path="levels" element={<ApprovalLevelsScreen />} />
+          <Route path="levels" element={<><ApprovalLevelsScreen /><ContractBaselineSettingsCard /></>} />
           <Route path="advanced-ops" element={<AdvancedOpsScreen />} />
         </Route>
         <Route path="sla" element={<TabFrame tab="sla" />}>
