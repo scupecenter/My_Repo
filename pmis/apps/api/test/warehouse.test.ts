@@ -127,7 +127,7 @@ const approveMovement = async (m: any): Promise<any> => {
 };
 const doc = (type: string, extra: Record<string, unknown> = {}) => ({
   record_type: type,
-  doc_no: `${type.toUpperCase()}-${U}-${randomBytes(2).toString("hex")}`,
+  doc_no: `${type.toUpperCase()}-${U}-${randomBytes(6).toString("hex")}`,
   doc_date: "2026-01-10",
   txn_status: "Approved",
   ...extra,
@@ -207,7 +207,7 @@ describe("item master: data, edited by the System Admin", () => {
       serial_tracked: true,
       contract_qty: 10,
       need_rules: [{ need_unit: "Router", quantity: 2 }],
-      reason: "New item for the pilot",
+      reason: "New item for the site",
     });
     expect(c.status, JSON.stringify(c.body)).toBe(201);
     expect(c.headers.etag).toBeTruthy();

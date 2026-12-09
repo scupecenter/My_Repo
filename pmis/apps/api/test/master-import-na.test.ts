@@ -74,7 +74,7 @@ async function masterFile(masterRows: Record<string, Cell>[], sheets: Sheet[] = 
 const uploadMaster = (api: Api, buf: Buffer): request.Test => {
   const r = api.raw('post', '/master-import/runs');
   if (api.csrf) r.set('X-CSRF-Token', api.csrf);
-  return r.attach('file', buf, { filename: 'GSDN_Site_Master.xlsx', contentType: 'application/octet-stream' });
+  return r.attach('file', buf, { filename: 'PMIS_Site_Master.xlsx', contentType: 'application/octet-stream' });
 };
 async function applyFile(admin: Actor, buf: Buffer, historical?: Record<string, unknown>): Promise<Record<string, any>> {
   const run = await uploadMaster(admin.api, buf);
@@ -211,7 +211,7 @@ describe('0144: the Master sheet reads "Pending" and "N/A" as the owner means th
     await db.query('BEGIN');
     try {
       await db.query(`SELECT set_config('pmis.mina_task', $1, true)`, [d8]);
-      await db.query('SET LOCAL ROLE pmis_definer');
+      await db.query('SET LOCAL ROLE sham_definer');
       await expect(db.query(`UPDATE task_instances SET state = 'na', is_na = true, master_na = true, master_na_at = now() WHERE id = $1`, [d8]))
         .rejects.toThrow(/written only by GSDN Workspace/);
     } finally {
