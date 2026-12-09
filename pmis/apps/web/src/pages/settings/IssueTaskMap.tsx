@@ -1,3 +1,4 @@
+import { ChooserSelect } from "@/components/ui";
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useListCatalogues } from '@/api/lists';
@@ -68,17 +69,12 @@ export function IssueTaskMap() {
         <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" data-testid="issue-map-dialog">
           <div className="card w-full max-w-md space-y-3 p-4">
             <h3 className="font-bold">{t('issueMap.edit')}: {dlg.task_code}</h3>
-            <label className="block text-sm">{t('issueMap.col_category')}
-              <select className="input mt-1 w-full" data-testid="issue-map-cat" value={cat} onChange={(e) => setCat(e.target.value)}>
-                {values('IssueCategory').map((v) => <option key={v.code} value={v.code}>{label('IssueCategory', v.code)}</option>)}
-              </select>
-            </label>
-            <label className="block text-sm">{t('issueMap.col_reason')}
-              <select className="input mt-1 w-full" data-testid="issue-map-rsn" value={rsn} onChange={(e) => setRsn(e.target.value)}>
-                <option value="">{t('issueMap.not_classified')}</option>
-                {values('BlockerReason').map((v) => <option key={v.code} value={v.code}>{label('BlockerReason', v.code)}</option>)}
-              </select>
-            </label>
+            <div className="block text-sm">{t('issueMap.col_category')}
+              <div className="mt-1"><ChooserSelect testid="issue-map-cat" label={t('issueMap.col_category')} value={cat} options={values('IssueCategory').map((v) => ({ value: v.code, label: label('IssueCategory', v.code) }))} onChange={setCat} /></div>
+            </div>
+            <div className="block text-sm">{t('issueMap.col_reason')}
+              <div className="mt-1"><ChooserSelect testid="issue-map-rsn" label={t('issueMap.col_reason')} value={rsn} options={[{ value: '', label: t('issueMap.not_classified') }, ...values('BlockerReason').map((v) => ({ value: v.code, label: label('BlockerReason', v.code) }))]} onChange={setRsn} /></div>
+            </div>
             <Switch label={t('issueMap.active')} checked={active} onChange={(e) => setActive(e.target.checked)} />
             <label className="block text-sm">{t('issueMap.why')}<input className="input mt-1 w-full" data-testid="issue-map-why" value={why} onChange={(e) => setWhy(e.target.value)} /></label>
             <div className="flex justify-end gap-2">

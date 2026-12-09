@@ -1,3 +1,4 @@
+import { ChooserSelect } from "@/components/ui";
 import { SettingsChangeLog } from "./SettingsChangeLog";
 import { MissingArabicHint } from '@/components/MissingArabicHint';
 import { Plus, Trash2 } from "lucide-react";
@@ -108,26 +109,13 @@ export function GoalsSettings() {
                   <MissingArabicHint en={g.name_en} ar={g.name_ar} testid={`goal-name-ar-warn-${g.id}`} />
                 </td>
                 <td className="px-2">
-                  <select className="input" aria-label={t("goals.metric")} data-testid={`goal-metric-${g.id}`} value={g.metric} onChange={(e) => change(i, { metric: e.target.value })}>
-                    {s.catalogue.metrics.map((m) => (
-                      <option key={m.code} value={m.code}>{m.code} · {(ar && m.label_ar) || m.label_en}</option>
-                    ))}
-                  </select>
+                  <ChooserSelect testid={`goal-metric-${g.id}`} label={t("goals.metric")} width="w-56" value={g.metric} options={s.catalogue.metrics.map((m) => ({ value: m.code, label: `${m.code} · ${(ar && m.label_ar) || m.label_en}` }))} onChange={(v) => change(i, { metric: v })} />
                 </td>
                 <td className="px-2">
-                  <select className="input" aria-label={t("goals.region")} data-testid={`goal-region-${g.id}`} value={g.region_id ?? ""} onChange={(e) => change(i, { region_id: e.target.value === "" ? null : Number(e.target.value) })}>
-                    <option value="">{t("goals.all_regions")}</option>
-                    {s.catalogue.regions.map((r) => (
-                      <option key={r.id} value={r.id}>{(ar && r.name_ar) || r.name_en}</option>
-                    ))}
-                  </select>
+                  <ChooserSelect testid={`goal-region-${g.id}`} label={t("goals.region")} width="w-44" value={g.region_id == null ? "" : String(g.region_id)} options={[{ value: "", label: t("goals.all_regions") }, ...s.catalogue.regions.map((r) => ({ value: String(r.id), label: (ar && r.name_ar) || r.name_en }))]} onChange={(v) => change(i, { region_id: v === "" ? null : Number(v) })} />
                 </td>
                 <td className="px-2">
-                  <select className="input" aria-label={t("goals.period")} data-testid={`goal-period-${g.id}`} value={g.period} onChange={(e) => change(i, { period: e.target.value as Goal["period"] })}>
-                    {PERIODS.map((p) => (
-                      <option key={p} value={p}>{t(`goals.period_${p}`)}</option>
-                    ))}
-                  </select>
+                  <ChooserSelect testid={`goal-period-${g.id}`} label={t("goals.period")} width="w-36" value={g.period} options={PERIODS.map((p) => ({ value: p, label: t(`goals.period_${p}`) }))} onChange={(v) => change(i, { period: v as Goal["period"] })} />
                 </td>
                 <td className="px-2 text-end">
                   <input type="number" min={1} max={100000} className="input w-24" aria-label={t("goals.target")} data-testid={`goal-target-${g.id}`} value={Number.isFinite(g.target) ? g.target : ""} onChange={(e) => change(i, { target: e.target.value === "" ? NaN : Number(e.target.value) })} />
