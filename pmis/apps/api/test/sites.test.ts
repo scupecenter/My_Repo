@@ -110,7 +110,7 @@ describe('GET /sites: filters, sorting and paging', () => {
     const p2 = await admin.api.call('get', `/sites?q=${PREFIX}&limit=2&cursor=${p1.body.page.next_cursor}`);
     expect(codes(p2.body)).not.toContain(codes(p1.body)[0]);
 
-    for (const bad of ['scenario=nope', 'overall_status=x', 'bucket=y', 'sort=z', 'region_id=9', 'limit=0', 'stream=lower', 'stream=NOPE']) {
+    for (const bad of ['scenario=nope', 'overall_status=x', 'bucket=y', 'sort=z', 'region_id=100', 'limit=0', 'stream=lower', 'stream=NOPE']) {
       const res = await admin.api.call('get', `/sites?${bad}`);
       expect(res.status, bad).toBe(422);
     }

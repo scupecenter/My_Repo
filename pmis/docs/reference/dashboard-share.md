@@ -1,5 +1,7 @@
 # Dashboard share links (0561, contract 0.15.402)
 
+Status (checked against main 2026-12-04): built, migrations 0561 (`dashboard_share_links`) and 1120 (RLS), route `/dashboard/shared/:token` in `apps/web/src/App.tsx`.
+
 A durable, revocable link to a read-only dashboard view, from the owner's decision of 2026-11-26 00:51.
 
 ## What a link is
@@ -26,3 +28,7 @@ Every create, open, refusal (expired or revoked) and revoke is in `audit_log` (`
 - `GET /dashboard/shared/:token` — the envelope (`label` + `params`), counts and audits the open. 404 unknown, 410 expired or revoked.
 
 Everything goes through definer doors (`dashboard_share_create`, `dashboard_share_revoke`, `dashboard_share_resolve`) that check the right, take the reason and audit; see migration `0561_dashboard_share_links`.
+
+## Row-level security (1120)
+
+The table holds every token, so it is closed to the app role: row-level security is on, and pmis_app reads a row only by its exact token (the setting `app.dashboard_share_token`, empty by default, so no row). Create, revoke and resolve are definer doors and are unchanged. The caller's list is the definer door `dashboard_share_list()` (own links, all for a System Admin, no token column), with the same answer as before.

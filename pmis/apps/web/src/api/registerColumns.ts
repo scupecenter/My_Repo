@@ -72,3 +72,19 @@ export function useSetColumnDefault(key: string) {
     mutationFn: ({ code, version, value, reason }) => api.put(`/registers/${key}/fields/${code}/default`, { version, body: { value, reason } }), onSettled: settle,
   });
 }
+
+/** 0.15.731 (B3): the prefill_from_last flag of a column; the register form prefills the column from the latest record of the chosen site on a new record. */
+export function useSetColumnPrefill(key: string) {
+  const settle = useSettle(key);
+  return useMutation<{ code: string; version: number; prefill_from_last: boolean }, ApiError, { code: string; version?: number; enabled: boolean; reason: string }>({
+    mutationFn: ({ code, version, enabled, reason }) => api.put(`/registers/${key}/fields/${code}/prefill-from-last`, { version, body: { enabled, reason } }), onSettled: settle,
+  });
+}
+
+/** 8005 (C3-19): the warn_duplicates flag of a text column; the form and the record warn when another current record of the register holds the same value (warn only). */
+export function useSetColumnWarnDuplicates(key: string) {
+  const settle = useSettle(key);
+  return useMutation<{ code: string; version: number; warn_duplicates: boolean }, ApiError, { code: string; version?: number; enabled: boolean; reason: string }>({
+    mutationFn: ({ code, version, enabled, reason }) => api.put(`/registers/${key}/fields/${code}/warn-duplicates`, { version, body: { enabled, reason } }), onSettled: settle,
+  });
+}

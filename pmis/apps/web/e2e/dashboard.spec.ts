@@ -9,7 +9,10 @@ const CASES = [
 
 for (const c of CASES) {
   test(`main dashboard: KPIs, charts, pipeline, filters, reference date, drill-down (${c.locale}/${c.theme})`, async ({ page }) => {
-    await page.addInitScript(([l, t]) => { localStorage.setItem('pmis.locale', l); localStorage.setItem('pmis.theme', t); }, [c.locale, c.theme]);
+    // Cold start: as the first e2e test of its shard this pays the dev-server compile and the dashboard's first paint, which can pass
+    // the 30 s default (the en/light cold-start reds of 2026-12-07/08). Every assertion below is unchanged.
+    test.setTimeout(90_000);
+    await page.addInitScript(([l, t]) => { localStorage.setItem('sham.locale', l); localStorage.setItem('sham.theme', t); }, [c.locale, c.theme]);
     await login(page, 'pm');
     await page.getByTestId('nav-dashboard').click();
     await expect(page.getByTestId('page-dashboard')).toBeVisible();
@@ -81,13 +84,22 @@ for (const c of CASES) {
 
 test('main dashboard on a phone: no horizontal page scroll, filters and cards stack', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
-  await page.addInitScript(() => { localStorage.setItem('pmis.locale', 'en'); localStorage.setItem('pmis.theme', 'light'); });
+  await page.addInitScript(() => { localStorage.setItem('sham.locale', 'en'); localStorage.setItem('sham.theme', 'light'); });
   await login(page, 'pm');
   await page.goto('/dashboard');
   await expect(page.getByTestId('dash-progress-value')).toBeVisible();
   await expect(page.getByTestId('dash-filters')).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  expect(overflow).toBeLessThanOrEqual(1);
+  // When the page is wider than the phone, name the widest elements that are not inside a scroll area, so the failure says what overflows.
+  const wide = overflow > 1
+    ? await page.evaluate(() => {
+        const vw = document.documentElement.clientWidth;
+        const clipped = (el: Element) => { for (let p = el.parentElement; p; p = p.parentElement) { const o = getComputedStyle(p).overflowX; if (o === 'auto' || o === 'scroll' || o === 'hidden' || o === 'clip') return true; } return false; };
+        return [...document.querySelectorAll('body *')].filter((e) => e.getBoundingClientRect().right > vw + 1 && !clipped(e)).slice(0, 8)
+          .map((e) => `${e.tagName} testid=${e.getAttribute('data-testid') ?? ''} right=${Math.round(e.getBoundingClientRect().right)} text=${(e.textContent ?? '').trim().slice(0, 30)}`).join(' | ');
+      })
+    : '';
+  expect(overflow, `elements wider than the phone: ${wide}`).toBeLessThanOrEqual(1);
   const k = await page.getByTestId('dash-kpi-rfi').boundingBox();
   expect(k!.width).toBeGreaterThan(300);
 });

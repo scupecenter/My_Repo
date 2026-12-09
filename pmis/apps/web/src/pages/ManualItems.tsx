@@ -1,3 +1,4 @@
+import { DashboardAlertsStrip } from './DashboardAlertsStrip';
 import { ArrowLeft, History, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -128,6 +129,7 @@ export function ManualItems() {
         <h1 className="mt-1 text-2xl font-bold">{t('manual.title')}</h1>
         <p className="text-mute">{t('manual.subtitle')}</p>
       </header>
+      <DashboardAlertsStrip />
       {q.isLoading && <LoadingSkeleton rows={6} testid="manual-loading" />}
       {q.isError && <ErrorState onRetry={() => void q.refetch()} message={errText(q.error, t)} testid="manual-error-state" />}
       {q.data && (
