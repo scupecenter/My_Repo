@@ -9,6 +9,8 @@ CREATE OR REPLACE FUNCTION automation_run_record_actions(p_rule_id uuid, p_rule_
 RETURNS text[] LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE a jsonb; t text; done text[] := '{}'; rec public.register_records; n integer; new_id uuid; to_st text;
 BEGIN
+  -- grant-gate: internal step of alert_rule_notify, the signed alert_rules job door (its body checks the job context); EXECUTE is
+  -- held by pmis_definer alone and withdrawn from pmis_app below and in db/sql/app_grants.sql, so no application session reaches it.
   IF p_target ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' THEN
     SELECT * INTO rec FROM public.register_records WHERE id = p_target::uuid AND is_current;
   END IF;
