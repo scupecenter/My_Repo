@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
@@ -7,6 +8,8 @@ import type { Problem } from '@/api/types';
 import { Shell } from '@/components/Shell';
 import { applyTheme } from '@/i18n';
 import { registerErrorMessage } from '@/lib/registerErrors';
+import { API_BASE } from '@/api/client';
+import { server } from '@/mocks/server';
 import { renderApp, signIn } from '@/test/utils';
 import { AsBuiltItems } from './AsBuiltItems';
 import { RegisterPage } from './Register';
@@ -145,6 +148,13 @@ describe('Warehouse movements and stock', () => {
     expect(row).toHaveTextContent('1,200');
     expect(row.getAttribute('title')).toContain('received more than the BOQ');
     expect(screen.getByTestId('wh-flow-ODF-02').getAttribute('title')).toBeNull();
+  });
+
+  it('notes when the demand is cut at the 500-site cap (0.15.2773)', async () => {
+    server.use(http.get(`${API_BASE}/warehouse/demand`, () => HttpResponse.json({ days: 90, planned_sites: 500, items: [], truncated: true })));
+    await signIn('pm');
+    renderApp(<Routes><Route path="/warehouse" element={<Warehouse />} /></Routes>, { route: '/warehouse?tab=demand' });
+    expect(await screen.findByTestId('wh-demand-truncated')).toBeInTheDocument();
   });
 
   it('shows the stock balance', async () => {
