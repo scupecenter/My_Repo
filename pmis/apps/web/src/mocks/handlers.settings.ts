@@ -1565,7 +1565,7 @@ export const settingsHandlers = [
     const b = await body<Record<string, unknown> & { reason?: string; features?: Record<string, unknown>; providers?: Record<string, Record<string, unknown>> }>(request);
     const known = ['access', 'provider', 'providers', 'external_allowed', 'fallback', 'features', 'per_user_daily', 'global_daily', 'keep_text', 'redact', 'retention_days', 'reason'];
     const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !known.includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
-    const FEATS = ['draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading'];
+    const FEATS = ['draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading', 'ask'];
     const provBad = (kind: string, p: Record<string, unknown> | undefined) => !p || typeof p !== 'object' || Object.keys(p).some((k) => !['endpoint_url', 'models', 'default_model', 'timeout_ms'].includes(k))
       || typeof p.endpoint_url !== 'string' || String(p.endpoint_url).length > 200
       || (String(p.endpoint_url) !== '' && !/^https?:\/\/\S+$/.test(String(p.endpoint_url)))
@@ -1749,6 +1749,25 @@ export const settingsHandlers = [
     const all = Array.from({ length: SITE_COUNT }, (_, i) => `${siteMeta(i).code} ${siteMeta(i).name}`)
       .filter((x) => !b.q || x.toLowerCase().includes(b.q.toLowerCase()));
     return HttpResponse.json({ kind: b.kind, total: all.length, max_records: cap });
+  }),
+
+  // ------------------------------------------------------------------ POST /ai/ask (0.15.9588: the free-form ask over the reader; the answer cites the records read; audited ai_calls)
+  http.post(`${B}/ai/ask`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const c = aiConfig();
+    if (c.access === 'off') return problem(403, 'action_forbidden', 'AI access is off.');
+    if (!(c as { features?: Record<string, boolean> }).features?.ask) return problem(403, 'action_forbidden', 'This AI feature is switched off.');
+    const b = (await request.json()) as { question: string; records?: { kind: string; id: string }[] };
+    const cap = 20;
+    if (b.records && b.records.length > cap) return problem(422, 'validation_failed', `One call reads at most ${cap} records.`);
+    const sources = (b.records ?? [])
+      .filter((it) => siteIndex(it.id) >= 0 && siteIndex(it.id) < SITE_COUNT)
+      .map((it) => { const m = siteMeta(siteIndex(it.id)); return { entity: it.kind, id: it.id, display: `${m.code} ${m.name}` }; });
+    const now = new Date().toISOString();
+    const text = sources.length ? 'From the records: all in order.' : 'General wording, no records used.';
+    const rec = { id: `a1000000-0000-4000-8000-${String(aiCalls().length + 1).padStart(12, '0')}`, feature: 'ask', provider: c.provider, model: c.providers[c.provider].default_model || 'mock-model', status: 'ok', error_code: null, request_bytes: b.question.length, response_bytes: text.length, created_at: now, finished_at: now, user: null, prompt_text: null, response_text: c.keep_text ? text : null };
+    aiCalls().push(rec);
+    return HttpResponse.json({ id: rec.id, text, sources });
   }),
   // ------------------------------------------------------------------ 0.15.595: resource capacity planning (settings and the weekly plan). The mock plan puts 2 tasks per effort entry in week 2 of region 1.
   http.get(`${B}/settings/capacity-plan`, () => { const g = guard(); if (g) return g; const j = { ...capacityPlan(), can_edit: isAdmin() }; return HttpResponse.json(j, tag(j.version)); }),

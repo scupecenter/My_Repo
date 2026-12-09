@@ -75,3 +75,6 @@ export const useAiRecordOpen = () => useMutation<AiRecordOpenResult, ApiError, {
 export const useAiRecordAggregate = () => useMutation<AiRecordAggregate, ApiError, { kind: AiRecordKind; q?: string }>({
   mutationFn: (body) => api.post('/ai/records/aggregate', { body }),
 });
+export const useAiAsk = () => useMutation<AiAnswer, ApiError, { question: string; records?: { kind: AiRecordKind; id: string }[] }>({
+  mutationFn: (body) => api.post('/ai/ask', { body }),
+});

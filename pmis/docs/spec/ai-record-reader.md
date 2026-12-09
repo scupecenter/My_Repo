@@ -1,4 +1,4 @@
-# AI record reader (BUILD-AI-01 lanes B+C, contracts 0.15.9586 and 0.15.9587)
+# AI record reader (BUILD-AI-01 lanes B-D, contracts 0.15.9586-0.15.9588)
 
 Status: built in this PR. One read path from the AI features to the workspace records, off unless the mode is not off and the caller holds the `ai` view right.
 
@@ -30,3 +30,8 @@ Three endpoints over the same reader - the same gate, the same masking, the same
 
 ### The record cap
 The most records one call may touch is `ai.reader.max_records` (migration 9587, seeded 20, a guarded settings key). No default cap exists anywhere in code: the endpoints read the cap on every call through `ai_reader_max_records()`, so a change takes effect on the next call without a deploy. A System Admin changes it through `admin_set_ai_reader(max_records, reason, If-Match version)` - audited `ai_reader_update`, same door shape as the masking list (1843). `ai_reader_state()` is the read side for the admin screen.
+
+## The free-form ask (lane D, contract 0.15.9588, migration 9588)
+`POST /ai/ask` asks one free-form question (`{ question, records? }`) over the reader. With anchor records - the "Ask about this record" button on every record page (register record, task, document, company, warehouse item) sends them - the answer is about exactly those; without anchors the question's significant words (4+ letters, at most 5) are the text filter across the five kinds, a per-kind share of the cap. Every record is read through this reader: caller row security, masked fields omitted, hidden records silently dropped. At most the record cap (`ai.reader.max_records`) enters one ask; more anchors than the cap is 422 naming the cap.
+
+The answer cites the records it read (`sources`, the citations spec); an answer built on no records says so plainly. Every call is an `ai_calls` row like any feature call, behind the `ask` feature switch in `ai.config` (default off; a System Admin switches it on like any feature). Migration 9588 only widens the feature lists of 1661 (the ai_cfg default, admin_set_ai_config, ai_call_begin and the ai_calls feature check) to include `ask`.

@@ -139,6 +139,44 @@ export class AiReaderService {
     return { records, max_records: cap };
   }
 
+  /** The records one free-form ask may read: the anchor records, or a word search across the kinds - at most the cap in all. */
+  async askRecords(anchors: { kind: AiRecordKind; id: string }[] | undefined, q: string | undefined): Promise<{ records: AiRecordView[]; max_records: number }> {
+    await this.gate();
+    const cap = await this.maxRecords();
+    if (anchors && anchors.length) {
+      if (anchors.length > cap) {
+        throw problems.validation([{ path: "/records", code: "too_long", message: `At most ${cap} records per call.` }], `One call reads at most ${cap} records.`);
+      }
+      const records: AiRecordView[] = [];
+      for (const a of anchors) {
+        const view = await this.tryReadRecord(a.kind, a.id);
+        if (view) records.push(view);
+      }
+      return { records, max_records: cap };
+    }
+    const records: AiRecordView[] = [];
+    // The question's significant words (4+ letters, at most 5) are the text filter; a record matching any word is a candidate.
+    const words = (q ?? "").split(/[^A-Za-z0-9]+/).filter((w) => w.length >= 4).slice(0, 5);
+    if (words.length) {
+      const share = Math.max(1, Math.floor(cap / AI_RECORD_KINDS.length));
+      const seen = new Set<string>();
+      for (const kind of AI_RECORD_KINDS) {
+        if (records.length >= cap) break;
+        for (const w of words) {
+          if (records.length >= cap) break;
+          const page = await this.listRecords(kind, w, 0, share);
+          for (const item of page.items) {
+            if (records.length >= cap || seen.has(item.id)) continue;
+            seen.add(item.id);
+            const view = await this.tryReadRecord(kind, item.id);
+            if (view) records.push(view);
+          }
+        }
+      }
+    }
+    return { records, max_records: cap };
+  }
+
   /** Counts the records of one kind the caller may see (an optional text filter narrows the count). */
   async aggregateRecords(kind: AiRecordKind, q: string | undefined): Promise<AiRecordAggregate> {
     await this.gate();
