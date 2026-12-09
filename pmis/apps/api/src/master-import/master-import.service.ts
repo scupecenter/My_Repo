@@ -590,9 +590,9 @@ export class MasterImportService {
   }
   // 9555: the held uploads of the ask_authorized_uploader policy. The definer doors check the sides again: the list shows
   // held rows to a decider (mi_can_use) and everyone's own requests; decide is decider-only; withdraw is requester-only.
-  async heldList(auth: AuthContext): Promise<Record<string, unknown>[]> {
+  async heldList(auth: AuthContext): Promise<Record<string, unknown>> {
     const rows = await this.db.tx.$queryRaw<{ import_held_uploads_json: unknown }[]>`SELECT import_held_uploads_json()`;
-    return (rows[0]?.import_held_uploads_json ?? []) as Record<string, unknown>[];
+    return (rows[0]?.import_held_uploads_json ?? { can_decide: false, items: [] }) as Record<string, unknown>;
   }
 
   async heldDecide(auth: AuthContext, id: string, raw: unknown): Promise<Record<string, unknown>> {

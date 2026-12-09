@@ -225,7 +225,7 @@ describe('Upload policy ask_authorized_uploader (6050)', () => {
     const heldId = r.body.held_id as string;
     const mine = await dgApi.call('get', '/master-import/held-uploads');
     expect(mine.status, JSON.stringify(mine.body)).toBe(200);
-    expect((mine.body as { id: string; state: string; run_id: string }[]).filter((h) => h.id === heldId)).toMatchObject([{ state: 'held', run_id: up.body.id }]);
+    expect((mine.body as { items: { id: string; state: string; run_id: string }[] }).items.filter((h) => h.id === heldId)).toMatchObject([{ state: 'held', run_id: up.body.id }]);
 
     // only a decider decides: the requester cannot accept or reject their own request
     const self = await dgApi.call('post', `/master-import/held-uploads/${heldId}/decide`, { action: 'accept', reason: 'Self accept' });

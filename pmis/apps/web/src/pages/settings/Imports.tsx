@@ -3,6 +3,7 @@ import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useTranslation } from 'react-i18next';
 import { useImportsMatch, useImportsMerge, useSetImportsMerge, useSiteMergeLog, useImportsSettings, useImportsUploadPolicy, useSetImportsMatch, useSetImportsSettings, useTestImportsMatch, useSetImportsUploadPolicy, useSetTemplateNoticeSettings, useTemplateNoticeSettings, type ImportsUploadPolicy } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { useHeldDecide, useHeldUploads, useHeldWithdraw, type HeldUpload } from '@/api/masterImport';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { QueryFallback } from '@/components/States';
@@ -20,6 +21,7 @@ export function Imports() {
     <div className="space-y-4">
       <ImportsThreshold />
       <UploadPolicy />
+      <HeldUploads />
       <MatchSettings />
       <MergeSettings />
     </div>
@@ -134,6 +136,72 @@ function MatchSettings() {
           </table>
         )}
       </div>
+    </section>
+  );
+}
+
+
+/**
+ * Settings, Imports / Held uploads (9555): under the ask_authorized_uploader policy a file whose locked sites the uploader may not
+ * open does not fail; it is held here. An authorized uploader (can_decide) accepts - the upload goes ahead under the rules of
+ * accept_incomplete - or rejects it with a note; the requester withdraws their own. The doors check every side again.
+ */
+function HeldUploads() {
+  const { t, i18n } = useTranslation();
+  const toast = useToast();
+  const q = useHeldUploads(), decide = useHeldDecide(), withdraw = useHeldWithdraw();
+  const [dlg, setDlg] = useState<{ h: HeldUpload; action: 'accept' | 'reject' | 'withdraw' } | null>(null);
+  const [note, setNote] = useState('');
+  if (!q.data) return <QueryFallback queries={[q]} testid="held-loading" />;
+  const cur = q.data;
+  const when = (iso: string) => new Date(iso).toLocaleString(i18n.language === 'ar' ? 'ar-LY-u-nu-latn' : 'en-GB');
+  const busy = decide.isPending || withdraw.isPending;
+  return (
+    <section className="card space-y-3 p-4" data-testid="page-held-uploads">
+      <h2 className="font-bold">{t('importsSettings.held_title')}</h2>
+      <p className="text-sm text-mute">{t('importsSettings.held_note')}</p>
+      {!cur.items.length && <p className="text-sm text-mute" data-testid="held-none">{t('importsSettings.held_none')}</p>}
+      {!!cur.items.length && (
+        <table className="w-full text-sm" data-testid="held-table">
+          <thead className="bg-card2 text-mute"><tr>{['file', 'requested', 'state', 'actions'].map((c) => <th key={c} className="p-2 text-start">{t(`importsSettings.held_col_${c}`)}</th>)}</tr></thead>
+          <tbody>
+            {cur.items.map((h) => (
+              <tr key={h.id} className="border-t border-line" data-testid={`held-row-${h.id}`} data-state={h.state}>
+                <td className="p-2">{h.file_name ?? h.run_id}</td>
+                <td className="p-2">{when(h.created_at)}</td>
+                <td className="p-2">{t(`importsSettings.held_state_${h.state}`)}{h.note ? ` (${h.note})` : ''}</td>
+                <td className="space-x-2 p-2">
+                  {h.state === 'held' && cur.can_decide && (
+                    <>
+                      <button className="btn btn-accent" data-testid={`held-accept-${h.id}`} disabled={busy} onClick={() => { setDlg({ h, action: 'accept' }); setNote(''); }}>{t('importsSettings.held_accept')}</button>
+                      <button className="btn" data-testid={`held-reject-${h.id}`} disabled={busy} onClick={() => { setDlg({ h, action: 'reject' }); setNote(''); }}>{t('importsSettings.held_reject')}</button>
+                    </>
+                  )}
+                  {h.state === 'held' && (
+                    <button className="btn" data-testid={`held-withdraw-${h.id}`} disabled={busy} onClick={() => { setDlg({ h, action: 'withdraw' }); setNote(''); }}>{t('importsSettings.held_withdraw')}</button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {dlg && (
+        <FormDialog open onClose={() => setDlg(null)} testid="held-dialog" title={t(`importsSettings.held_${dlg.action}`)} busy={busy}
+          error={(decide.isError ? errText(decide.error, t) : null) ?? (withdraw.isError ? errText(withdraw.error, t) : null)}
+          onSubmit={(reason) => {
+            const done = { onSuccess: () => { toast(t('settings.audited')); setDlg(null); } };
+            if (dlg.action === 'withdraw') withdraw.mutate({ id: dlg.h.id, reason }, done);
+            else decide.mutate({ id: dlg.h.id, action: dlg.action, reason, ...(note.trim() ? { note: note.trim() } : {}) }, done);
+          }}>
+          <p className="text-sm text-mute" data-testid="held-confirm">{t(`importsSettings.held_confirm_${dlg.action}`, { file: dlg.h.file_name ?? dlg.h.run_id })}</p>
+          {dlg.action === 'reject' && (
+            <label className="block text-sm">{t('importsSettings.held_note_label')}
+              <input className="input mt-1 block w-full" data-testid="held-note" value={note} onChange={(e) => setNote(e.target.value)} />
+            </label>
+          )}
+        </FormDialog>
+      )}
     </section>
   );
 }

@@ -138,3 +138,28 @@ export function useDecideIntake() {
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['import-intake'] }); void qc.invalidateQueries({ queryKey: ['import-aliases'] }); },
   });
 }
+
+/** 9555: a held upload of the ask_authorized_uploader policy (hand-typed until the schema regen absorbs the 9555 endpoints). */
+export type HeldUpload = {
+  id: string; run_id: string; file_name: string | null; state: 'held' | 'accepted' | 'rejected' | 'withdrawn';
+  requested_by: string; decided_by: string | null; decided_at: string | null; note: string | null; created_at: string;
+};
+export type HeldUploads = { can_decide: boolean; items: HeldUpload[] };
+/** The held uploads: a decider sees the held ones (can_decide), everyone sees their own requests. */
+export const useHeldUploads = () => useQuery({ queryKey: ['import-held-uploads'], retry: false, queryFn: () => api.get<HeldUploads>('/master-import/held-uploads') });
+/** A decider accepts (the upload goes ahead under the rules of accept_incomplete) or rejects, with a reason and an optional note. */
+export function useHeldDecide() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id: string; action: 'accept' | 'reject'; reason: string; note?: string }) => api.post(`/master-import/held-uploads/${v.id}/decide`, { body: { action: v.action, reason: v.reason, ...(v.note ? { note: v.note } : {}) } }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['import-held-uploads'] }); void qc.invalidateQueries({ queryKey: ['master-runs'] }); },
+  });
+}
+/** The requester withdraws their own held upload, with a reason. */
+export function useHeldWithdraw() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id: string; reason: string }) => api.post(`/master-import/held-uploads/${v.id}/withdraw`, { body: { reason: v.reason } }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['import-held-uploads'] }); void qc.invalidateQueries({ queryKey: ['master-runs'] }); },
+  });
+}

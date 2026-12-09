@@ -3607,3 +3607,4 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | s13m | Done | #684 merged, #686 merged |
 | s13o | Done | #689 merged |
 | s13p | Done | #792 merged |
+- 2026-12-09 (builder 2): held uploads under ask_authorized_uploader (migration 9555, stacked on #2911): import_held_uploads table + definer doors, hold-instead-of-refuse in the apply, list/decide/withdraw endpoints, Settings > Data > Imports held card, EN+AR; PR base feat/ask-authorized-uploader.
