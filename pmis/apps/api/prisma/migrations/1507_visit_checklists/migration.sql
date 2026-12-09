@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS field_form_photos (
 );
 COMMENT ON TABLE field_form_photos IS 'Visit checklist photos (contract 0.15.1507): one JPEG per check item of a filled field form. Door table: written by field_form_submit(), read by field_form_photo().';
 ALTER TABLE field_form_photos ENABLE ROW LEVEL SECURITY;
+ALTER TABLE field_form_photos FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'field_form_photos' AND policyname = 'field_form_photos_door') THEN
     CREATE POLICY field_form_photos_door ON field_form_photos FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
