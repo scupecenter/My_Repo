@@ -40,7 +40,7 @@ export function RecordChecklistPanel({ kind, entityId }: { kind: ChecklistKind; 
           <p className="mt-1 text-sm text-mute" data-testid="rchk-count">{t('rchk.count', { done: d.done, total: d.total, pct: Math.round(d.pct ?? 0) })}</p>
         </div>
       )}
-      {d.items.length === 0 && d.sub_items.length === 0 && <p className="text-sm text-mute" data-testid="rchk-none">{t('tchk.none')}</p>}
+      {d.items.length === 0 && (d.sub_items ?? []).length === 0 && <p className="text-sm text-mute" data-testid="rchk-none">{t('tchk.none')}</p>}
       <ul className="space-y-1">
         {d.items.map((i) => (
           <li key={i.id} className="flex items-start gap-2 border-t border-line py-1" data-testid={`rchk-item-${i.id}`}>
@@ -55,11 +55,11 @@ export function RecordChecklistPanel({ kind, entityId }: { kind: ChecklistKind; 
           </li>
         ))}
       </ul>
-      {d.sub_items.length > 0 && (
+      {(d.sub_items ?? []).length > 0 && (
         <div className="mt-2" data-testid="rchk-sub">
           <h4 className="text-sm font-semibold">{t('rchk.sub_title')}</h4>
           <ul className="space-y-1">
-            {d.sub_items.map((x) => (
+            {(d.sub_items ?? []).map((x) => (
               <li key={`${x.link_type}:${x.kind}:${x.id}`} className="flex items-center gap-2 border-t border-line py-1" data-testid={`rchk-sub-${x.id}`}>
                 <input type="checkbox" checked={x.done} readOnly disabled aria-label={x.label} />
                 <span className="min-w-0 flex-1">
