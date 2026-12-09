@@ -50,6 +50,9 @@ export type TaskDetailDto = TaskSummaryDto & {
   historical_load: { batch_id: string; cutoff_date: string | null; flagged_at: Date | null; missing_documents: string[]; reason: string | null } | null;
   /** Migration 0088: the admin date overrides of the task, newest first, with whether each can still be reverted. */
   overrides: OverrideDto[];
+  /** 9531 (D7): a milestone task on workflow version 2+ shows the mandatory predecessor whose date (plus its lag) drives the
+   *  milestone's date. Read only; the estimate enters no KPI and no approval rule. Null for every other task. */
+  driving_task: { id: string; task_code: string; name_en: string; state: string; date: string | null } | null;
   /** Migration 0088: the caller may override a date of this task (a System Admin; the task is not N/A or skipped). */
   can_override: boolean;
 };
@@ -102,6 +105,7 @@ export class TaskDetailService {
       na_reason: row.na_reason,
       workflow_version: row.workflow_version,
       is_milestone_task: row.is_milestone_task,
+      driving_task: await this.drivingTask(row),
       historical_load: await this.historicalLoad(row),
       overrides: await this.overrides(row.id),
       can_override: !['na', 'skipped'].includes(row.state) && (await this.isAdmin(auth)),
@@ -111,6 +115,22 @@ export class TaskDetailService {
   private async overrides(taskId: string): Promise<OverrideDto[]> {
     const rows = await this.db.tx.$queryRaw<{ r: OverrideJson[] }[]>(Prisma.sql`SELECT task_overrides_json(${taskId}::uuid) AS r`);
     return overrideDtos(this.view, rows[0]?.r ?? []);
+  }
+
+  /** D7 (9531): the mandatory predecessor whose date plus its lag is the latest, for a milestone task on workflow version 2+. */
+  private async drivingTask(row: TaskRow): Promise<TaskDetailDto['driving_task']> {
+    if (!row.is_milestone_task || row.workflow_version < 2) return null;
+    const r = await this.db.tx.$queryRaw<{ id: string; code: string; name_en: string; state: string; date: string | null }[]>(Prisma.sql`
+      SELECT pi.id::text AS id, pd.code, pd.name_en, pi.state::text AS state,
+             cal_add_workdays(coalesce(pi.actual_date, pi.planned_date), tp.lag_working_days)::text AS date
+      FROM task_predecessors tp
+      JOIN task_definitions pd ON pd.id = tp.predecessor_id
+      JOIN task_instances pi ON pi.site_id = ${row.site_id}::uuid AND pi.task_def_id = tp.predecessor_id
+      WHERE tp.task_def_id = ${row.task_def_id}::uuid AND tp.mode = 'mandatory'
+      ORDER BY cal_add_workdays(coalesce(pi.actual_date, pi.planned_date), tp.lag_working_days) DESC NULLS LAST, pd.code
+      LIMIT 1`);
+    const d = r[0];
+    return d ? { id: d.id, task_code: d.code, name_en: d.name_en, state: d.state, date: d.date } : null;
   }
 
   private async isAdmin(auth: AuthContext): Promise<boolean> {
