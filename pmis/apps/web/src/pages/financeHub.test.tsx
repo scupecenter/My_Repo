@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, within, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
@@ -113,6 +113,30 @@ describe('Finance hub landing', () => {
     expect(screen.getByTestId('fh-ctl-dup-count')).toHaveTextContent('1');
     expect(screen.getByTestId('fh-ctl-custody-row')).toHaveTextContent('Sara');
     expect(screen.getByTestId('fh-ctl-custody-row')).toHaveTextContent('2 open, 1 overdue');
+  });
+
+  it('FINAL-H1: the controls card lists each order with budget, committed, invoiced, advances and the remaining amount, the overrun in red', async () => {
+    await signIn('pm');
+    useSummary(full);
+    renderApp(<Routed />, { route: '/finance-hub' });
+    expect(await screen.findByTestId('fh-ord-table')).toBeInTheDocument();
+    expect(screen.getByTestId('fh-ord-count')).toHaveTextContent('1/2');
+    const rows = screen.getAllByTestId('fh-ord-row');
+    expect(rows[0]).toHaveTextContent('PO-7');
+    expect(rows[0]).toHaveTextContent('100,000');
+    expect(rows[0]).toHaveTextContent('-10,000');
+    expect(rows[0].innerHTML).toContain('text-lateInk');
+    expect(rows[1]).toHaveTextContent('40,000');
+    expect(within(rows[0]).getByTestId('fh-ord-new-invoices').getAttribute('href')).toMatch(/^\/registers\/invoices\?record=new&from=order&order=[^&]+$/);
+    expect(within(rows[1]).getByTestId('fh-ord-new-financial_advances').getAttribute('href')).toContain('&amount=');
+  });
+
+  it('shows the cost card: baseline, committed, invoiced and forecast per package, over-budget forecast marked', async () => {
+    await signIn('pm');
+    renderApp(<FinanceHubPage />, { route: '/finance-hub' });
+    expect(await screen.findByTestId('fh-cost-table')).toBeTruthy();
+    expect(screen.getByTestId('fh-cost-Civil').textContent).toContain('100,000');
+    expect(screen.getByTestId('fh-cost-region-1')).toBeTruthy();
   });
 
   it('shows planned against actual per site and contractor, the exceeded budget in red, and nothing when the caller has no lines', async () => {
