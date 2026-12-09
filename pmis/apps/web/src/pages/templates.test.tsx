@@ -88,6 +88,23 @@ describe('Templates page', () => {
     unmount();
   });
 
+  it('a register upload offers this upload\'s choice for rows that match an existing record, in English and Arabic', async () => {
+    await signIn('pm');
+    const first = renderApp(<Routed />, { route: '/templates' });
+    const u = userEvent.setup();
+    await u.click(await screen.findByTestId('tpl-upload-TPL-PROCUREMENT'));
+    const sel = await screen.findByTestId('template-upload-existing-select');
+    expect(sel).toHaveValue('');
+    expect(screen.getByTestId('template-upload-existing')).toHaveTextContent('Rows that match an existing record');
+    await u.selectOptions(sel, 'skip');
+    expect(sel).toHaveValue('skip');
+    expect(screen.getAllByRole('option').map((o) => (o as HTMLOptionElement).value)).toEqual(expect.arrayContaining(['', 'update', 'skip', 'create']));
+    first.unmount();
+    renderApp(<Routed />, { route: '/templates', locale: 'ar' });
+    await userEvent.click(await screen.findByTestId('tpl-upload-TPL-GECOL'));
+    expect(await screen.findByTestId('template-upload-existing')).toHaveTextContent('الصفوف المطابقة لسجل موجود');
+  });
+
   it('shows no template to somebody who holds no register module (permission)', async () => {
     await signIn('engineer');
     renderApp(<Routed />, { route: '/templates' });

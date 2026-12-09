@@ -18763,6 +18763,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/existing-rows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What an upload does with a row that matches an existing record (imports.existing_rows)
+         * @description 0.15.4231 (DAY1-8). `update` (default, today's behaviour: the record is updated and the preview shows the per-field old -> new diff), `skip` (the row is set aside as an error row with the code `duplicate_skipped`, listed in the batch review and the error report, never approved, saved or exported) or `create` (a new record, the last value of the matched unique key suffixed with ` (2)`). `registers` overrides the default per register key. Covers every register import through the shared upload path; master, sites, stream, list-values and holiday templates are not covered. `can_edit` is true for a System Admin or a delegate of `settings` edit for all regions.
+         */
+        get: operations["getExistingRowsSettings"];
+        /**
+         * Change what a row that matches an existing record does (reason, If-Match, audited)
+         * @description 0.15.4231. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden`). A register key that does not exist is 422 (`unknown_register`), a reason and If-Match are required. Saving the values in force is 409 `invalid_transition`. Audited as `imp_existing_policy_update` with the values before and after.
+         */
+        put: operations["setExistingRowsSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/import-batches/{batch_id}/rows/{row_id}/action": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Import batch. */
+                batch_id: components["parameters"]["BatchId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * DAY1-8 (0.15.4231): override one staged row of the preview: update, skip or create (reason, audited)
+         * @description For a row that matches an existing record, the uploader (the import right on the row's region, 403 `region_forbidden`) overrides what the upload policy staged: `update` (the record is updated, the per-field old -> new diff is shown), `skip` (the row is set aside as an error row with the code `duplicate_skipped`, never approved, saved or exported) or `create` (a new record, the last value of the matched unique key suffixed with ` (2)`). Only a pending row of a batch that is not finished (409 `invalid_transition`), and only a row that matches an existing record. A reason of at least 3 characters is required (422 `validation_failed`); audited as `imp_row_action`. The previous values are kept in the row's `payload._policy` (`ImportRow.policy_override`), so an override is never lost and is always reversible. The answer is the batch counts.
+         */
+        post: operations["setImportRowAction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -24016,6 +24063,8 @@ export interface components {
                 overridden?: number;
                 /** @description 0365 (P4): of the `error` rows, those refused because the same record is already in the file (`duplicate_in_file`). Counted inside `error`, shown as a category of its own. */
                 duplicate?: number;
+                /** @description 0.15.4231: of the `error` rows, those set aside because the row matches an existing record and the policy (or a per-row override) is `skip` (`duplicate_skipped`). Counted inside `error`; 0 while the policy is `update`. */
+                skipped?: number;
             };
             /** @description Always null (a big upload reports its progress in `progress`, 0.15.3). */
             job_id?: string | null;
@@ -24107,6 +24156,11 @@ export interface components {
              * @enum {string}
              */
             decision: "pending" | "approved" | "rejected" | "pending_previous_approval" | "saved";
+            /**
+             * @description 0.15.4231 (DAY1-8): the per-row override in force on this row (`POST /import-batches/{batch_id}/rows/{row_id}/action`); null when none.
+             * @enum {string|null}
+             */
+            policy_override?: "skip" | "create" | "null" | null;
             /**
              * @description Why a row is held `pending_previous_approval`.
              * @enum {string}
@@ -34556,6 +34610,35 @@ export interface components {
                 sort_order?: number;
                 is_active?: boolean;
             }[];
+        };
+        /** @description 0.15.4231. The setting `imports.existing_rows`. */
+        ExistingRowsSettings: {
+            /** @enum {string} */
+            default: "skip" | "update" | "create";
+            /** @description Register key to mode; a register not listed uses `default`. */
+            registers: {
+                [key: string]: "skip" | "update" | "create";
+            };
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        };
+        ExistingRowsSettingsInput: {
+            /** @enum {string} */
+            default: "skip" | "update" | "create";
+            registers: {
+                [key: string]: "skip" | "update" | "create";
+            };
+            reason: string;
+        };
+        /** @description 0.15.4231 (DAY1-8). The override of one staged row that matches an existing record. */
+        ImportRowActionInput: {
+            /** @enum {string} */
+            action: "skip" | "update" | "create";
+            reason: string;
         };
     };
     responses: {
@@ -59159,6 +59242,11 @@ export interface operations {
                      * @enum {string}
                      */
                     mode?: "submit" | "draft";
+                    /**
+                     * @description DAY1-8 (4232): what this upload does with a row that matches an existing record; register templates only (422 otherwise). Without it the register mode of `GET /settings/existing-rows` applies, then its default. A single row can still be overridden in the preview.
+                     * @enum {string}
+                     */
+                    existing_rows?: "skip" | "update" | "create";
                     /** @description Q462 (0.14.3): marks the batch "historical load: accept without documents". A System Admin only, with a step-up, while `GET /settings/historical-waiver` is open; a Site Register stream template in submit mode only (422 `validation_failed` otherwise; 403 `action_forbidden` for anyone else; 409 `invalid_transition` when the waiver is closed). The rows whose task has an actual date on or before the cutoff date are not refused for missing documents (warning `historical_no_documents`); the batch is sent by the same System Admin (the uploader). */
                     historical_load_reason?: string;
                 };
@@ -68063,6 +68151,113 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getExistingRowsSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExistingRowsSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setExistingRowsSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExistingRowsSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExistingRowsSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    setImportRowAction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Import batch. */
+                batch_id: components["parameters"]["BatchId"];
+                row_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportRowActionInput"];
+            };
+        };
+        responses: {
+            /** @description The batch counts after the override (the same object as `ImportBatch.counts`, plus `status`). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status: string;
+                        c_create: number;
+                        c_update: number;
+                        c_unchanged: number;
+                        c_error: number;
+                        c_pending: number;
+                        c_approved: number;
+                        c_rejected: number;
+                        c_held: number;
+                        c_saved: number;
+                        c_duplicate: number;
+                        c_overridden: number;
+                        c_skipped: number;
+                        c_admin_approved?: number;
+                        c_incomplete?: number;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
         };
     };
 }

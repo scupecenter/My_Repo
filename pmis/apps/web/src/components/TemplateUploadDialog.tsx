@@ -48,6 +48,8 @@ export function TemplateUploadDialog({ open, onClose, templateId, templateName, 
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [mode, setMode] = useState<'submit' | 'draft'>('submit');
+  // DAY1-8 (4232): what this upload does with a row that matches an existing record; '' = the Settings mode of the register, then the default
+  const [existing, setExisting] = useState<'' | 'skip' | 'update' | 'create'>('');
   // Q462 (0.14.3): "historical load: accept without documents", for a System Admin while the waiver is open, on a stream file in submit mode
   const offer = useHistoricalOffer(open && kind === 'stream' && mode === 'submit');
   const [hist, setHist] = useState<HistoricalChoice>(NO_HISTORICAL);
@@ -55,14 +57,14 @@ export function TemplateUploadDialog({ open, onClose, templateId, templateName, 
   const [error, setError] = useState<{ text: string; detail?: string; reason?: string; uploadId?: string } | null>(null);
   const [over, setOver] = useState(false);
   const [reportBusy, setReportBusy] = useState(false);
-  const reset = () => { setFile(null); setError(null); setResult(null); setHist(NO_HISTORICAL); setOver(false); upload.reset(); };
+  const reset = () => { setFile(null); setError(null); setResult(null); setHist(NO_HISTORICAL); setOver(false); setExisting(''); upload.reset(); };
   const pick = (f: File | undefined | null) => { setFile(f ?? null); setError(null); };
   const drop = (e: DragEvent) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files?.[0]; if (f) pick(f); };
   const close = () => { reset(); onClose(); };
   const send = () => {
     if (!file) return;
     setError(null);
-    upload.mutate({ file, template_id: templateId, task_id: taskId, mode: kind === 'register' || kind === 'sites' ? 'submit' : mode, ...(offer && hist.on ? { historical_load_reason: hist.reason.trim() } : {}) }, {
+    upload.mutate({ file, template_id: templateId, task_id: taskId, mode: kind === 'register' || kind === 'sites' ? 'submit' : mode, ...(kind === 'register' && existing ? { existing_rows: existing } : {}), ...(offer && hist.on ? { historical_load_reason: hist.reason.trim() } : {}) }, {
       // 0.15.3: a big file answers `parsing`: the batch page follows its progress
       // P4: a file with refused rows shows its check here first (valid, duplicates, rejected, the error report); a clean file opens the review at once, as before
       onSuccess: (b) => { if (b.status !== 'parsing' && (b.parts?.length || b.warnings?.length)) setResult(b); else { reset(); onDone(b); } },
@@ -104,6 +106,16 @@ export function TemplateUploadDialog({ open, onClose, templateId, templateName, 
                     </label>
                   ))}
                 </fieldset>
+              )}
+              {kind === 'register' && (
+                <label className="block space-y-1 text-sm" data-testid="template-upload-existing">
+                  <span className="font-semibold">{t('tpl.existing_title')}</span>
+                  <select className="input w-full" data-testid="template-upload-existing-select" value={existing} onChange={(e) => setExisting(e.target.value as typeof existing)}>
+                    <option value="">{t('tpl.existing_default')}</option>
+                    {(['update', 'skip', 'create'] as const).map((m) => <option key={m} value={m}>{t(`tpl.existing_${m}`)}</option>)}
+                  </select>
+                  <span className="block text-mute">{t('tpl.existing_hint')}</span>
+                </label>
               )}
               {offer && <HistoricalLoadOption waiver={offer} value={hist} onChange={setHist} testid="hl" />}
               <div>

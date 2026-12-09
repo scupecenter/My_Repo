@@ -7,7 +7,7 @@ import type { NotificationsModule, LoginPageInput, CapacityPlan, CapacityPlanSet
   EmailInSettings, EmailInDrafts,
 } from './types';
 
-import type { DuplicateRowsSettings, SecurityPagesAccess, SecurityRoleAccess, SigninBlock, SigninBlockPublic } from './types';
+import type { DuplicateRowsSettings, ExistingRowsSettings, SecurityPagesAccess, SecurityRoleAccess, SigninBlock, SigninBlockPublic } from './types';
 
 const refresh = (qc: QueryClient, ...ks: string[]) => ks.forEach((k) => void qc.invalidateQueries({ queryKey: [k] }));
 type Snap = { rollback: () => void };
@@ -789,6 +789,15 @@ export const useSetDuplicateRowsSettings = () => {
   const qc = useQueryClient();
   return useMutation<DuplicateRowsSettings, ApiError, { version: number; default: 'first' | 'last'; registers: Record<string, 'first' | 'last'>; reason: string }>({
     mutationFn: ({ version, ...body }) => api.put('/settings/duplicate-rows', { version, body }), onSettled: () => refresh(qc, 'duplicate-rows-settings'),
+  });
+};
+
+/** 0.15.4231 (migration 4231): what an upload does with a row that matches an existing record (imports.existing_rows). Read by everyone; changed by a System Admin or an all-regions delegate of settings, with a reason. */
+export const useExistingRowsSettings = () => useQuery({ queryKey: ['existing-rows-settings'], queryFn: () => api.get<ExistingRowsSettings>('/settings/existing-rows') });
+export const useSetExistingRowsSettings = () => {
+  const qc = useQueryClient();
+  return useMutation<ExistingRowsSettings, ApiError, { version: number; default: 'skip' | 'update' | 'create'; registers: Record<string, 'skip' | 'update' | 'create'>; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/existing-rows', { version, body }), onSettled: () => refresh(qc, 'existing-rows-settings'),
   });
 };
 

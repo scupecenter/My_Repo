@@ -105,6 +105,13 @@ export class ImportBatchesController {
     return this.imports.listRows(auth, id, q);
   }
 
+  /** DAY1-8 (migration 4231): override one staged row that matches an existing record (update <-> skip <-> create), with a reason, audited. */
+  @Post(':id/rows/:rowId/action')
+  @HttpCode(200)
+  rowAction(@Auth() auth: AuthContext, @Param('id') id: string, @Param('rowId') rowId: string, @Body() body: unknown) {
+    return this.imports.setRowAction(auth, id, rowId, body);
+  }
+
   /** Contract 0.15.4 (migration 0085): the status of every site of the batch (of the file, for a Master file), with its warnings and data gaps. */
   @Get(':id/sites')
   async sites(@Auth() auth: AuthContext, @Param('id') id: string, @Query() q: Record<string, unknown>) {

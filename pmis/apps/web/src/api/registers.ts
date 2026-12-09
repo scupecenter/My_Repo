@@ -253,12 +253,13 @@ export const useImportLimits = (enabled = true) =>
 
 export function useUploadBatch() {
   const qc = useQueryClient();
-  return useMutation<UploadedBatch, ApiError, { file: File; template_id: string; task_id?: string; mode?: 'submit' | 'draft'; historical_load_reason?: string }>({
-    mutationFn: ({ file, template_id, task_id, mode, historical_load_reason }) => {
+  return useMutation<UploadedBatch, ApiError, { file: File; template_id: string; task_id?: string; mode?: 'submit' | 'draft'; historical_load_reason?: string; existing_rows?: 'skip' | 'update' | 'create' }>({
+    mutationFn: ({ file, template_id, task_id, mode, historical_load_reason, existing_rows }) => {
       const fd = new FormData();
       fd.append('file', file); fd.append('template_id', template_id);
       if (task_id) fd.append('task_id', task_id);
       if (mode && mode !== 'submit') fd.append('mode', mode);
+      if (existing_rows) fd.append('existing_rows', existing_rows);   // DAY1-8 (4232): this upload's choice for rows that match an existing record
       if (historical_load_reason) fd.append('historical_load_reason', historical_load_reason);   // Q462 (0.14.3): a System Admin under the open waiver
       return api.post('/import-batches', { body: fd, idempotencyKey: crypto.randomUUID() });
     },
@@ -281,6 +282,15 @@ export function useDecideBatch() {
     mutationFn: ({ batch, req }) => api.post(`/import-batches/${batch.id}/decisions`, { version: batch.version, idempotencyKey: crypto.randomUUID(), body: req }),
     onSuccess: (b) => qc.setQueryData(['import-batch', b.id], b),
     onSettled: (_d, _e, v) => settleBatch(qc, v.batch.id),
+  });
+}
+
+/** DAY1-8 (migration 4231): override one staged row that matches an existing record (update <-> skip <-> create), with a reason; the answer is the batch counts. */
+export function useSetRowAction() {
+  const qc = useQueryClient();
+  return useMutation<Record<string, unknown>, ApiError, { batchId: string; rowId: string; action: 'skip' | 'update' | 'create'; reason: string }>({
+    mutationFn: ({ batchId, rowId, ...body }) => api.post(`/import-batches/${batchId}/rows/${rowId}/action`, { body }),
+    onSettled: (_d, _e, v) => { if (v) settleBatch(qc, v.batchId); },
   });
 }
 
