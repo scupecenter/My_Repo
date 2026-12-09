@@ -13,6 +13,7 @@ export const useStock = (q: string) => useQuery({ queryKey: ['wh-stock', q], que
 export const useStockLots = (itemId?: string) => useQuery({ queryKey: ['wh-lots', itemId ?? ''], queryFn: () => api.get<{ enabled: boolean; items: LotLevel[] }>('/warehouse/stock/lots', { query: { item_id: itemId } }) });
 /** 0.15.3822: a receipt (PL or OPEN) through the existing POST /warehouse/movements; it waits for the normal approval and posts on the final one. A line may carry lots while the lots option is on. */
 export type ReceiptLot = { lot_no: string; expiry_date?: string | null; qty: number };
+/** Each line may carry a unit cost while the valuation is on (9488) and lots while the lots option is on (3822). */
 export type ReceiptLine = { item_id: string; qty: number; unit_cost?: number | null; serials?: string[]; lots?: ReceiptLot[] };
 export type ReceiptBody = { record_type: 'pl' | 'open'; doc_no?: string; doc_date?: string; remark?: string; procurement_order_id?: string; lines: ReceiptLine[] };
 export function useReceive() {

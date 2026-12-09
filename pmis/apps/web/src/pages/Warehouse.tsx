@@ -438,6 +438,8 @@ function ValuationSwitch({ enabled, version }: { enabled: boolean; version: numb
 }
 
 /** One receipt line (3822): item, quantity and, while the lots option is on, the lots of the line (lot number, optional expiry date, quantity). The lots add up to at most the line quantity; the rest stays unlotted. */
+/** One line of a receipt. Extra per-line fields (for example a lot) are added as keys of the line and one input each here. */
+/** One receipt line (3822 lots, 9488 cost and serials): the lots add up to at most the line quantity; the rest stays unlotted. */
 type RLot = { lot_no: string; expiry_date: string; qty: string };
 type RLine = { item_id: string; qty: string; unit_cost: string; serials: string; lots: RLot[] };
 const NEW_LINE: RLine = { item_id: '', qty: '', unit_cost: '', serials: '', lots: [] };
