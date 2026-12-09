@@ -32,7 +32,7 @@ describe('P7 in the Warehouse screen', () => {
     expect(screen.getByTestId(`wh-dispatch-date-${c0}`)).toHaveTextContent('2026-10-18');
     expect(screen.getByTestId(`wh-dispatch-status-${c1}`)).toHaveTextContent(locale === 'ar' ? 'ناقص' : 'Short');
     expect(screen.getByTestId(`wh-dispatch-date-${c1}`)).toHaveTextContent('—');
-    // the date is kept even when GSDN Workspace status is not complete (D6: two separate values)
+    // the date is kept even when Sham PMIS status is not complete (D6: two separate values)
     expect(screen.getByTestId(`wh-dispatch-status-${c2}`)).toHaveTextContent(locale === 'ar' ? 'بانتظار الضبط' : 'Pending configuration');
     expect(screen.getByTestId(`wh-dispatch-date-${c2}`)).toHaveTextContent('2026-10-18');
     expect(within(screen.getByTestId(`wh-dispatch-${c0}`)).getByRole('link')).toHaveAttribute('href', `/sites/${siteIdOf(0)}?tab=warehouse`);
@@ -71,6 +71,16 @@ describe('P7 in the Warehouse screen', () => {
     expect(within(await screen.findByTestId('wh-gaps-pending')).getByText(/ANT-900 · Cambium Sector/)).toBeInTheDocument();
     expect(within(screen.getByTestId('wh-gaps-codes')).getByText(/CBL-FEED/)).toBeInTheDocument();
     expect(await within(screen.getByTestId('wh-gaps-vendor')).findAllByText('Not set')).toHaveLength(7);
+  });
+
+  it('sources the WL vendor options from the WLVendor list, not a fixed pair (B1, migration 0912)', async () => {
+    await signIn('pm');
+    show('/warehouse');
+    const u = userEvent.setup();
+    await u.click(await screen.findByTestId('wh-tab-gaps'));
+    await u.click(await screen.findByTestId('wh-vendor-edit-7'));
+    const opts = within(await screen.findByTestId('wh-vendor-select')).getAllByRole('option').map((o) => o.textContent);
+    expect(opts).toEqual(['Not set', 'Cambium', 'Intracom']);
   });
 
   it('lets the admin set the WL vendor of a region from the gaps tab, with a reason (D58)', async () => {
