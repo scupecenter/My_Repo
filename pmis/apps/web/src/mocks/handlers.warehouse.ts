@@ -389,6 +389,8 @@ export const warehouseHandlers = [
   }),
   // Contract 0.15.3822: a receipt (PL or OPEN); a line may carry lots while the lots option is on (422 lots_off otherwise), adding up to at most the line quantity.
   http.post(`${B}/warehouse/movements`, async ({ request }) => {
+    // A stock count adjustment (WH-1) is answered by the next handler below.
+    if (((await request.clone().json().catch(() => ({}))) as { record_type?: string }).record_type === 'adj') return;
     const g = guard(); if (g) return g;
     if (!admin()) return problem(403, 'forbidden', 'Not allowed');
     const b = (await request.json()) as { record_type?: string; doc_no?: string; lines?: { item_id: string; qty: number; lots?: { lot_no: string; expiry_date?: string | null; qty: number }[] }[] };
