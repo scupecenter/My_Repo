@@ -1,4 +1,4 @@
-# GSDN Workspace with Docker Compose: database, API and web in three containers. A second way to run the same system; the Ubuntu installer
+# Sham PMIS with Docker Compose: database, API and web in three containers. A second way to run the same system; the Ubuntu installer
 # (tools/install/install-ubuntu.sh) stays the main path. Read infra/docker/README.md first.
 #   bash infra/docker/setup.sh                       # once: writes infra/docker/.env with new random keys
 #   ADMIN_NAME=... ADMIN_EMAIL=... ADMIN_PASSWORD=... docker compose -f infra/docker/docker-compose.yml up -d --build
