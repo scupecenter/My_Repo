@@ -3,6 +3,7 @@ import { Prisma } from '../generated/prisma/client';
 import { createReadStream, promises as fs } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import ExcelJS from 'exceljs';
 import { zipSync } from 'fflate';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
@@ -21,6 +22,7 @@ import { StorageService, newObjectKey } from '../documents/storage.service';
 import { applyContext, jobContext } from '../logs/context';
 import { MailService } from '../mail/mail.service';
 import { loadRegisterMaps, type RegisterMap } from '../master-import/register-sheets';
+import { PdfService, escapeHtml } from '../pdf/pdf.service';
 import { RegistersService } from '../registers/registers.service';
 import { SitesService } from '../sites/sites.service';
 import { WeeklyPackService, type PackFormat } from './weekly-pack.service';
@@ -42,7 +44,7 @@ const bodySchema = z.object({
   regions: z.array(z.number().int().min(1).max(99)).min(1).optional(),
   as_of: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   /** D5 (0.15.461): the site pack of one site: one workbook per part in a zip, only what the caller may export and read. */
-  site_pack: z.object({ site_id: uuidSchema, parts: z.array(z.enum(PART_KEYS)).min(1).max(PART_KEYS.length).optional() }).strict().optional(),
+  site_pack: z.object({ site_id: uuidSchema, parts: z.array(z.enum(PART_KEYS)).min(1).max(PART_KEYS.length).optional(), format: z.enum(['zip', 'pdf']).optional() }).strict().optional(),
   // dashboard item 7 (0.15.861): the executive weekly pack, one file (xlsx or pdf); exclusive with parts and view
   pack: z.literal('weekly').optional(),
   format: z.enum(['xlsx', 'pdf']).optional(),
@@ -81,6 +83,8 @@ interface Scope {
   site_code?: string;
   /** export_kind pack: the file form. */
   pack_format?: PackFormat;
+  /** site_pack: a zip of workbooks (default) or one PDF. */
+  site_pack_format?: 'zip' | 'pdf';
 }
 
 interface PartInfo { key: PartKey; label_en: string; label_ar: string; module: string; register: string | null; site_scoped: boolean; map: RegisterMap | undefined }
@@ -88,6 +92,8 @@ interface SheetCount { sheet: string; part: string; rows: number }
 
 /** Parts a site pack leaves out: project-wide, or part of the Master sheet (a site pack has the site's Master row, its tasks and its registers). */
 const SITE_PACK_SKIP: PartKey[] = ['project_status', 'dismantle'];
+/** The PDF form shows at most this many rows of a part (the page limit of the PDF engine); the zip form has them all. */
+const SITE_PACK_PDF_ROWS = 1500;
 const MASTER_ROW_BATCH = 200;
 const LIST_PAGE = '200';
 const SITE_FIXED: Record<string, { ord: number | null; en: string; ar: string }> = {
@@ -137,6 +143,7 @@ export class MasterExportService {
     private readonly projectStatus: ProjectStatusService,
     private readonly mail: MailService,
     private readonly pack: WeeklyPackService,
+    private readonly pdf: PdfService,
   ) {}
 
   /** Waits for the jobs started by this process (tests, shutdown). */
@@ -283,6 +290,7 @@ export class MasterExportService {
       }
     }
     const body: Body = parse(bodySchema, raw ?? {});
+    if (body.site_pack?.format === 'pdf' && !this.pdf.available()) throw problems.validation([{ path: '/site_pack/format', code: 'pdf_unavailable', message: 'The PDF engine is not installed on the server. Use the zip.' }]);
     if (body.site_pack && (body.parts?.length || body.view || body.regions)) {
       throw problems.validation([{ path: '/site_pack', code: 'site_pack_exclusive', message: 'Send the site pack alone: not with parts, view or regions.' }]);
     }
@@ -370,12 +378,12 @@ export class MasterExportService {
       }
       view = body.view;
     }
-    const scope: Scope = { kind: 'master_export', export_kind: exportKind, parts: exportKind === 'view' ? [] : parts, view, regions: body.regions ?? null, as_of: body.as_of ?? today, ...(pack ? { site_id: pack.id, site_code: pack.site_code } : {}) };
+    const scope: Scope = { kind: 'master_export', export_kind: exportKind, parts: exportKind === 'view' ? [] : parts, view, regions: body.regions ?? null, as_of: body.as_of ?? today, ...(pack ? { site_id: pack.id, site_code: pack.site_code, site_pack_format: body.site_pack?.format ?? 'zip' } : {}) };
     return this.idem.run(auth.user.id, 'startMasterExport', idemKey, body, async () => {
       const r = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT doc_job_create(${JSON.stringify(scope)}::jsonb)::text AS id`);
       const id = (r[0] as { id: string }).id;
       await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('master_export.start', 'master_export', ${id}::text, NULL,
-        ${JSON.stringify({ kind: exportKind, parts, view, regions: scope.regions, as_of: scope.as_of, site_id: scope.site_id ?? null })}::jsonb, NULL)`);
+        ${JSON.stringify({ kind: exportKind, parts, view, regions: scope.regions, as_of: scope.as_of, site_id: scope.site_id ?? null, format: scope.site_pack_format ?? null })}::jsonb, NULL)`);
       onStarted(() => this.schedule(id, auth, scope, notify));
       return { id, kind: 'master_export', status: 'queued', progress: 0, result_file_id: null, created_at: new Date(), finished_at: null };
     });
@@ -419,7 +427,7 @@ export class MasterExportService {
 
   /** The file name: the full Master, one part, or several parts. */
   private fileName(s: Scope, at: Date): string {
-    if (s.export_kind === 'site_pack') return `PMIS_SitePack_${(s.site_code ?? 'site').replace(/[^A-Za-z0-9_-]/g, '_')}_${ymd(at)}.zip`;
+    if (s.export_kind === 'site_pack') return `PMIS_SitePack_${(s.site_code ?? 'site').replace(/[^A-Za-z0-9_-]/g, '_')}_${ymd(at)}.${s.site_pack_format === 'pdf' ? 'pdf' : 'zip'}`;
     if (s.export_kind === 'pack') return `PMIS_Weekly_Pack_${ymd(at)}.${s.pack_format === 'pdf' ? 'pdf' : 'xlsx'}`;
     if (s.export_kind === 'full') return `PMIS_Site_Master_${ymd(at)}.xlsx`;
     const parts = s.export_kind === 'view' && s.view ? [s.view.source] : s.parts;
@@ -443,7 +451,7 @@ export class MasterExportService {
         row_count: j.file_count, size_bytes: j.size_bytes === null ? null : Number(j.size_bytes) })}::jsonb, NULL)`);
     return {
       file: new StreamableFile(await this.storage.store.get(j.storage_key), {
-        type: j.scope.export_kind === 'site_pack' ? 'application/zip' : j.scope.export_kind === 'pack' && j.scope.pack_format === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', disposition: attachmentHeader(name), length: Number(j.size_bytes),
+        type: j.scope.export_kind === 'site_pack' ? (j.scope.site_pack_format === 'pdf' ? 'application/pdf' : 'application/zip') : j.scope.export_kind === 'pack' && j.scope.pack_format === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', disposition: attachmentHeader(name), length: Number(j.size_bytes),
       }),
       headers: { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' },
     };
@@ -474,7 +482,7 @@ export class MasterExportService {
   private async work(id: string, auth: AuthContext, scope: Scope, notify?: { name: string }): Promise<void> {
     await new Promise((r) => setTimeout(r, 25)); // the request transaction that created the job commits first
     const pack = scope.export_kind === 'site_pack';
-    const tmp = join(tmpdir(), `sham-master-${id}.${pack ? 'zip' : 'xlsx'}`);
+    const tmp = join(tmpdir(), `sham-master-${id}.${pack ? (scope.site_pack_format === 'pdf' ? 'pdf' : 'zip') : 'xlsx'}`);
     let key: string | null = null;
     try {
       await this.inContext(auth, () => this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${id}::uuid, 'running', 0, NULL, NULL, NULL, NULL)`));
@@ -544,7 +552,9 @@ export class MasterExportService {
     for (const p of cat) regionsOf.set(p.key, await this.exportRegions(p));
     const regionNames = new Map((await this.db.tx.$queryRaw<{ id: number; name_en: string }[]>(Prisma.sql`SELECT id, name_en FROM regions`)).map((r) => [r.id, r.name_en]));
     const parts = scope.parts.filter((k) => info.has(k) && !SITE_PACK_SKIP.includes(k));
+    const asPdf = scope.site_pack_format === 'pdf';
     const files: Record<string, Uint8Array> = {};
+    const sections: { title: string; head: string[]; rows: string[][]; more: number }[] = [];
     const counts: SheetCount[] = [];
     let done = 0;
     for (const k of parts) {
@@ -560,7 +570,8 @@ export class MasterExportService {
         else if (k === 'tasks') c = await this.tasksViewSheet(wb, auth, view, regs);
         else c = await this.registerSheet(wb, auth, p, regs, regionNames, { filters: { site_id: siteId }, columns, skipVoided: true });
         await wb.commit();
-        files[`${k}.xlsx`] = new Uint8Array(await fs.readFile(tmp));
+        if (asPdf) sections.push(await this.sectionOf(tmp, `${p.label_en} (${c.sheet})`));
+        else files[`${k}.xlsx`] = new Uint8Array(await fs.readFile(tmp));
         counts.push(c);
       } finally {
         await fs.rm(tmp, { force: true }).catch(() => undefined);
@@ -578,9 +589,34 @@ export class MasterExportService {
       'Personal columns: Landlord and contact columns are left empty (decision Q469).',
       ...counts.map((c) => `Rows in ${c.part}.xlsx (${c.sheet}): ${c.rows}`),
     ].join('\r\n') + '\r\n';
+    if (asPdf) {
+      const note = readme.split('\r\n').filter(Boolean).filter((l) => !l.startsWith('Rows in '));
+      await fs.writeFile(file, await this.pdf.renderHtml(this.packHtml(note, sections), { orientation: 'landscape', title: `PMIS site pack ${scope.site_code ?? ''}`.trim() }));
+      return counts;
+    }
     files['README.txt'] = new TextEncoder().encode(readme);
     await fs.writeFile(file, zipSync(files, { level: 6 }));
     return counts;
+  }
+
+  /** The first sheet of a part workbook as a table for the PDF: the same cells the zip carries, so the two forms show the same fields. */
+  private async sectionOf(file: string, title: string): Promise<{ title: string; head: string[]; rows: string[][]; more: number }> {
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.readFile(file);
+    const ws = wb.worksheets[0];
+    const text = (v: ExcelJS.CellValue): string => (v === null || v === undefined ? '' : v instanceof Date ? v.toISOString().slice(0, 10) : typeof v === 'object' ? String((v as { text?: string; result?: unknown }).text ?? (v as { result?: unknown }).result ?? '') : String(v));
+    const all: string[][] = [];
+    ws?.eachRow({ includeEmpty: false }, (row) => { all.push((row.values as ExcelJS.CellValue[]).slice(1).map(text)); });
+    const head = all[0] ?? [];
+    const body = all.slice(1);
+    return { title, head, rows: body.slice(0, SITE_PACK_PDF_ROWS), more: Math.max(0, body.length - SITE_PACK_PDF_ROWS) };
+  }
+
+  private packHtml(note: string[], sections: { title: string; head: string[]; rows: string[][]; more: number }[]): string {
+    const table = (head: string[], rows: string[][]) =>
+      `<table><thead><tr>${head.map((h) => `<th>${escapeHtml(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${head.map((_, i) => `<td>${escapeHtml(r[i] ?? '')}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    const body = sections.map((x) => `<h2>${escapeHtml(x.title)}</h2>${x.rows.length ? table(x.head, x.rows) : '<p class="n">No rows.</p>'}${x.more ? `<p class="n">${x.more} more rows are not shown here. Use the zip form for the whole register.</p>` : ''}`).join('');
+    return `<style>body{font-family:sans-serif;font-size:8pt}h1{font-size:14pt}h2{font-size:11pt;margin:12px 0 4px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:2px 4px;text-align:start;word-break:break-word}th{background:#eee}.n{color:#555}</style><h1>${escapeHtml(note[0] ?? 'Site pack')}</h1>${note.slice(1).map((l) => `<p class="n">${escapeHtml(l)}</p>`).join('')}${body}`;
   }
 
   /** Writes every sheet of the export; returns the data rows per sheet. */

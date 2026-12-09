@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Api, sleep, startApp, superDb } from './helpers';
 import { actor, makeSite, type Site } from './wf-helpers';
 import { MasterExportService } from '../src/exports/master-export.service';
+import { PdfService } from '../src/pdf/pdf.service';
 
 /** Contract 0.15.461 (D5): the site pack, a zip of one site with one workbook per part the caller may export. */
 const TAG = randomBytes(3).toString('hex').toUpperCase();
@@ -86,5 +87,32 @@ describe('POST /exports/master with site_pack', () => {
     await finished(a.api, start.body.id);
     const aud = await db.query(`SELECT count(*)::int AS n FROM audit_log WHERE action = 'master_export.start' AND entity_id = $1 AND after->>'site_id' = $2`, [start.body.id, other.id]);
     expect(aud.rows[0].n).toBe(1);
+  });
+
+  it('writes one PDF of the site when asked (format pdf), or says the PDF engine is missing; the audit names the form', async () => {
+    const a = await actor(app, db, { regions: [7], grants: EXPORTER });
+    const start = await a.api.call('post', '/exports/master', { site_pack: { site_id: sebha.id, parts: ['sites'], format: 'pdf' } });
+    if (!app.get(PdfService).available()) {
+      expect(start.status).toBe(422);
+      expect(JSON.stringify(start.body)).toContain('pdf_unavailable');
+      return;
+    }
+    expect(start.status).toBe(202);
+    expect((await finished(a.api, start.body.id)).status).toBe('done');
+    const res = await a.api.call('get', `/exports/master/${start.body.id}/download`).buffer(true).parse((r, cb) => {
+      const chunks: Buffer[] = [];
+      r.on('data', (c: Buffer) => chunks.push(c));
+      r.on('end', () => cb(null, Buffer.concat(chunks)));
+    });
+    expect(res.headers['content-type']).toContain('application/pdf');
+    expect(res.headers['content-disposition']).toContain('.pdf');
+    expect((res.body as Buffer).subarray(0, 4).toString()).toBe('%PDF');
+    const aud = await db.query(`SELECT count(*)::int AS n FROM audit_log WHERE action = 'master_export.start' AND entity_id = $1 AND after->>'format' = 'pdf'`, [start.body.id]);
+    expect(aud.rows[0].n).toBe(1);
+  });
+
+  it('refuses an unknown form', async () => {
+    const a = await actor(app, db, { regions: [7], grants: EXPORTER });
+    expect((await a.api.call('post', '/exports/master', { site_pack: { site_id: sebha.id, format: 'docx' } })).status).toBe(422);
   });
 });

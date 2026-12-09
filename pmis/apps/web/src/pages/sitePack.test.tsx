@@ -20,4 +20,18 @@ describe('site pack button', () => {
       expect(list.items[0]).toMatchObject({ kind: 'site_pack', site_id: '11111111-1111-4111-8111-111111111111' });
     });
   });
+
+  it('has a PDF form that sends format pdf', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    renderApp(<SitePackButton siteId="11111111-1111-4111-8111-111111111111" testid="site-pack-pdf" format="pdf" />);
+    const b = screen.getByTestId('site-pack-pdf');
+    expect(b).toHaveAttribute('aria-label', 'Site pack (PDF)');
+    expect(b).toHaveAttribute('title');
+    await u.click(b);
+    await waitFor(async () => {
+      const list = await api.get<{ items: { kind: string; pack_format?: string }[] }>('/exports/master');
+      expect(list.items[0]).toMatchObject({ kind: 'site_pack', pack_format: 'pdf' });
+    });
+  });
 });

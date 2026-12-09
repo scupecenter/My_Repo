@@ -20576,6 +20576,11 @@ export interface components {
                 site_id: string;
                 /** @description Default: every part the caller may export that is site scoped. */
                 parts?: components["schemas"]["ExportPartKey"][];
+                /**
+                 * @description Optional. `zip` (default) is one workbook per part and a README. `pdf` is one landscape PDF with a section per part (the same parts and columns; at most 1500 rows of a part, the zip has them all). `pdf` is 422 `pdf_unavailable` when the PDF engine is not installed.
+                 * @enum {string}
+                 */
+                format?: "zip" | "pdf";
             };
             /**
              * Format: date
