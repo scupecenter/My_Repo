@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { api, API_BASE, ApiError } from '@/api/client';
 import { HolderChip } from '@/components/HolderChip';
 import { PersonTag } from '@/components/PersonTag';
@@ -15,6 +15,9 @@ import { OnlineNow } from './OnlineNow';
 import { SecurityLog } from './SecurityLog';
 import { SettingsRoutes } from './settings/Settings';
 import { Users } from './Users';
+
+// the high-risk dialogs wait for the countdown; these tests exercise the action, the countdown has its own tests (highRiskDialog.test.tsx)
+beforeEach(() => { localStorage.setItem('pmis.confirmCountdown', '0'); });
 
 const stepUpDone = () => api.post('/__mock/step-up');
 const problem = (status: number, code: string, extra = {}) => HttpResponse.json({ type: 'x', title: code, status, code, ...extra }, { status });

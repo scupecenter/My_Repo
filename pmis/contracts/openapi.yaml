@@ -60,6 +60,8 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.1390 (2026-12-09): the personal appearance framework gains two dimensions (migration 1390, mirror `db/sql/1390_confirmation_prefs.sql`). Additive. `show_confirmations` ('on', 'off') and `confirm_countdown` ('0', '3', '5' = default, '8', '10', '15', '30' seconds): the personal "Show confirmations" switch and the length of the countdown on high-risk confirmations, saved per user through the existing audited profile door, with organization defaults and the admin personal-choice lock. No new endpoint, table or permission.
+    - 0.15.1391 (2026-12-09): `GET /settings/defaults` (migration 1391, mirror `db/sql/1391_settings_defaults.sql`). Additive, read only. For every setting that has been saved at least once and whose first audit row carries a value before: `default` (the value the system shipped with) and `changed` (the value now differs from it). A setting never saved is at its default and is not listed. Needs `admin.settings` view, the same right as the screens; it reads only the audit rows the saves already write, so the audit log's reader rules are not widened. No new table or write.
     - 0.15.2200 (2026-12-02): M5, the Mail section (migration 2200, mirror `db/sql/2200_mail_section.sql`). Additive. New paths: `GET`/`PUT /mailbox/module` (System Admin switch, off by default, reason + step-up + If-Match), `GET`/`PUT`/`DELETE /mailbox/account` (the caller's own mailbox; the secret is write-only and lands in the definer-only store), `POST /mailbox/sync`, `GET /mailbox/messages`, `GET /mailbox/messages/{id}`, `POST /mailbox/messages/{id}/read`, `POST /mailbox/send` (refused by `mail_send_guard` before the provider when the mail policy of 0364 blocks the address; audited as `mail_send`), `GET /mailbox/sync-log`, `GET`/`PUT /mailbox/shared` and the shared-inbox items (`claim`, `done`). New schemas MailModule, MailModuleInput, MailAccount, MailConnectInput, MailMessageRow, MailMessage, MailAttachmentRef, MailSendInput, MailSyncResult, MailSyncLogRow, MailSharedInbox, MailSharedInboxInput, MailSharedItem, MailSharedPostInput. Every door needs the `mail.module` setting on and the `mail.self` key; a mailbox section that is off answers 409 `mail_off`. New `ErrorCode` value `mail_off`. No grant is seeded; the admin assigns `mail.self` per role in Settings.
     - 0.15.1068 (2026-11-29): LI-7, row quick actions and key C (migration 1068, mirror `db/sql/1068_row_quick.sql`). Additive. The interface features setting gains the section `row_quick` {`hover_actions`, `add_key`}, both false by default. No other operation changes.
     - 0.15.1621 (2026-12-01): data intake DI-15, column names written in a file (migration 1621, mirror `db/sql/1621_header_aliases.sql`). Additive. `GET /import-header-aliases?register=` and `PUT /import-header-aliases`: a column name and the register column it means. The register import reads the file's own names first and then these; an alias never changes what a file already read. Same right as the other import aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); never a grant, switched off and never deleted. New table `register_header_aliases` (configuration, kept by the data reset).
@@ -18542,6 +18544,23 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/defaults:
+    get:
+      tags: [settings]
+      operationId: getSettingsDefaults
+      summary: Which saved settings differ from what the system shipped with (0.15.1391)
+      description: |
+        0.15.1391 (migration 1391, mirror `db/sql/1391_settings_defaults.sql`). Read only. For every setting that has been saved at least once and whose first audit row carries a
+        value before: `default` (that value, the one the system shipped with) and `changed` (the value now differs from it). A setting never saved is not listed (it is at its default).
+        The audit rows the saves already write are read; nothing is written. Needs `admin.settings` view (403 `module_forbidden` otherwise), the same right as the screens.
+      responses:
+        '200':
+          description: The shipped values and whether each was changed.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SettingsDefaults'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/change-log:
     get:
       tags: [settings]
@@ -37560,6 +37579,8 @@ components:
         inbox_anchor: { type: string, enum: [end-top, end-bottom, start-top, start-bottom], description: '0.15.369 (0526): the corner of the floating panel (inline sides, so it mirrors in RTL).' }
         more_menu: { type: string, enum: [list, grid], description: '0.15.530 (0581): the More menu of the table screens as a list (default) or an icon grid with a search box.' }
         settings_mode: { type: string, enum: [basic, advanced], description: '0.15.842 (0842): Settings shows every tab (advanced, default) or hides the rarely used ones (basic).' }
+        show_confirmations: { type: string, enum: ['on', 'off'], description: '1390: the short success messages after an action (on, default). An error and a lock notice always show.' }
+        confirm_countdown: { type: string, enum: ['0', '3', '5', '8', '10', '15', '30'], description: '1390: seconds the OK button waits on a high-risk confirmation (5 by default, 0 = no wait).' }
     UiNav:
       type: object
       description: '0.15.231 (0242): the personal sidebar (proposal item 4). `hidden` the screens the menu does not show, `order` their order inside their heading (a screen the list does not name keeps the organization order, after the named ones), `badge_style` how the count badges draw (full = the number, dot = a dot, none = no badge), `pins` the pinned shortcuts on top (at most 20). A menu key is a short lowercase id (the entries of the side menu; an unknown key is ignored).'
@@ -40255,6 +40276,20 @@ components:
         version: { type: integer, minimum: 0 }
         updated_at: { type: [string, 'null'], format: date-time }
         updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    SettingsDefaults:
+      description: '0.15.1391. The shipped value of each saved setting and whether it was changed.'
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [key, default, changed]
+            properties:
+              key: { type: string, description: 'The setting key (the audit entity id), for example ui.features.' }
+              default: { description: 'The value before the first saved change (the version counter and the catalogue left out).' }
+              changed: { type: boolean }
     SettingsChangeLog:
       description: '0.15.433. The change log of the Dashboard settings or the Goals settings.'
       type: object
