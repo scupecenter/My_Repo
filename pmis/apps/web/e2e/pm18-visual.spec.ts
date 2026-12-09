@@ -3,7 +3,7 @@ import { login } from './helpers';
 
 // PM item 18 (0.15.247): the 👍 acknowledged toggle and the resolved flag on a task comment, English and Arabic.
 async function start(page: Page, locale: 'en' | 'ar', theme: 'light' | 'dark') {
-  await page.addInitScript(([l, t]) => { localStorage.setItem('pmis.locale', l); localStorage.setItem('pmis.theme', t); }, [locale, theme]);
+  await page.addInitScript(([l, t]) => { localStorage.setItem('sham.locale', l); localStorage.setItem('sham.theme', t); }, [locale, theme]);
   await login(page, 'pm');
   await expect(page.getByTestId('page-my-work')).toBeVisible();
 }
