@@ -15,6 +15,7 @@ info:
     - 0.15.8603 (2026-12-06, FT2-16): the knowledge base (migration 8603, mirror `db/sql/8603_knowledge_values.sql`). Additive, read only, no table: the Lessons Learned register read as a library. `GET /knowledge/lessons?q=&category=&site_id=&offset=&limit=` answers the lessons (title, category, what happened, the lesson, recommendation, where applied, site, link to the record) with a count per category. Needs `view` on the module `lessons_learned` and shows only its regions (plus global records). New System values group `knowledge` (`page_size` 5 to 50, `only_approved`). No grant, role or permission change.
     - 0.15.5073 (2026-12-06): FT-32 PART 2, App Marketplace approval workflow and release records (migrations 9401 and 9402, mirrors `db/sql/9401_marketplace_releases.sql` and `db/sql/9402_marketplace_requests.sql`; spec `docs/specs/ft32-app-marketplace.md`). Additive. New tables `marketplace_releases` (version, fingerprint, compatibility window, changelog, scan record, settings snapshot) and `marketplace_requests` (requester, approver, installer, expiry), both with row-level security and no policy (only SECURITY DEFINER doors), classified KEEP in the data reset. No new permission key. New paths under `/settings/marketplace`: `GET`/`PUT approvals` (`getMarketplaceApprovals`/`putMarketplaceApprovals`; request lifetime, alerts, retention; System Admin writes, reason, If-Match, audited), `GET`/`POST requests` (`listMarketplaceRequests`/`createMarketplaceRequest`), `POST requests/{id}/withdraw`, `PUT requests/{id}/decision`, `POST requests/{id}/apply`, `GET`/`POST releases` and `PUT releases/{id}/enabled`. Role separation is enforced in the database: the requester cannot decide or apply an own request, the approver cannot apply an own decision, and deciding and applying are System Admin only; a request names only a part of the catalogue (module, custom register, interface feature or switch); an open request expires after `request_ttl_days` (default 30) and the requester may withdraw it. A release records the fingerprint, the scan result (`scan_pending`, `scan_pass`, `scan_fail`) and its date; enabling a release runs the compatibility check (the system contract range, dependencies with an enabled scanned release, conflicts) and a failed scan can never be enabled. A rollback request names a target release and restores its settings snapshot by update only (nothing is deleted).
     - 0.15.8073 (2026-12-05): Media gallery thumbnail rate override (AH-1, migration 8073, mirror `db/sql/8073_media_thumb_rate_override.sql`). Additive. `GET`/`PUT /media/settings` thumbnails take `rate_per_min` (0 to 2000, default 0): 0 keeps the system limit `media.thumbnails_per_minute`, 1 to 2000 replaces it for this gallery. No new settings key.
+    - 0.15.4120 (2026-12-04): TRG-PROP-5 (triggers review gap C.5, decision E.3): an absence warns at assignment (migration 4120, mirror `db/sql/4120_absence_assignment_warnings.sql`). Additive, off by default. `ui.features` gains the section `assignment_warnings` with the switch `absence` (Settings > Interface). New path `GET /absences/assignment-warning?user_id=&from_date=&to_date=`: the advisory absence warnings of a proposed assignment (a task, a daily plan row or a booking), `{enabled, warnings}` with each warning `{kind: 'absent', from_date, to_date, overlap_from, overlap_to, message}`; an absence is named only when the caller may already read it. Advisory only: nothing is blocked, nothing is saved differently. No table, grant, role or permission change.
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
     - 0.15.4819 (2026-12-03): U-09 first slice and fold step 1 (migrations 4814 and 4819, mirrors `db/sql/4814_locks_one_view.sql`, `db/sql/4819_register_locks_mirror.sql`). Additive, database only: view `locks_open`, functions `lock_set`, `lock_parity`, kind `register_record` in `entity_locks`. No route or key.
     - 0.15.6204 (2026-12-05, AT-01): the weekly status draft carries the ids its links need (no migration). Additive. `SiteWeeklyDraftIssue.register_entity_id` and `SiteWeeklyDraftStopped.task_id`; the Site page draft shows the milestone, progress, open issues and the stopped-at task as links above the editable text. Still read only; nothing is stored or sent. No grant, role or permission change.
@@ -9596,6 +9597,28 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /absences/assignment-warning:
+    parameters:
+      - {name: user_id, in: query, required: true, schema: {type: string, format: uuid}}
+      - {name: from_date, in: query, schema: {type: string, format: date, description: 'The first day of the assignment; a null end means one day, both null mean today.'}}
+      - {name: to_date, in: query, schema: {type: string, format: date}}
+    get:
+      tags: [absences]
+      operationId: absenceAssignmentWarning
+      summary: Advisory absence warnings of a proposed assignment (TRG-PROP-5, 0.15.4120)
+      description: >-
+        Warns when the chosen person is absent on the day or in the range of a proposed assignment (a task, a daily plan row or a
+        booking). Advisory only: nothing is blocked and nothing is saved. Off by default; when the Settings > Interface switch
+        `assignment_warnings.absence` is off the answer is `{enabled: false, warnings: []}`. An absence is named only when the
+        caller may already read it (own, or the people the caller leads); otherwise the list is empty.
+      responses:
+        '200':
+          description: The warnings.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AbsenceAssignmentWarnings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /absences/{absence_id}:
     parameters:
     - {$ref: '#/components/parameters/AbsenceId'}
@@ -35416,6 +35439,12 @@ components:
         pass_rate_in_report: { type: boolean }
         pass_rate_amber: { type: integer, minimum: 0, maximum: 100 }
         pass_rate_red: { type: integer, minimum: 0, maximum: 100 }
+    UiAssignmentWarnings:
+      type: object
+      description: '0.15.4120 (TRG-PROP-5): the advisory warnings shown when a person is assigned (Settings > Interface). All off by default.'
+      additionalProperties: false
+      properties:
+        absence: {type: boolean, description: 'Warn when a task, a daily plan row or a booking is assigned to a person who is absent on those days. Advisory only.'}
     UiCalendarFeed:
       type: object
       description: '0.15.1444: ENG-8: which more kinds of dated lines the personal calendar feed carries (Settings > Interface). All off by default. Own rows only.'
@@ -35496,6 +35525,7 @@ components:
         dash_keyboard: { $ref: '#/components/schemas/UiDashKeyboard' }
         dash_print: { $ref: '#/components/schemas/UiDashPrint' }
         calendar_feed: { $ref: '#/components/schemas/UiCalendarFeed' }
+        assignment_warnings: { $ref: '#/components/schemas/UiAssignmentWarnings' }
         derived_dates: { $ref: '#/components/schemas/UiDerivedDates' }
         acceptance: { $ref: '#/components/schemas/UiAcceptance' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
@@ -35528,6 +35558,7 @@ components:
         dash_keyboard: { $ref: '#/components/schemas/UiDashKeyboard' }
         dash_print: { $ref: '#/components/schemas/UiDashPrint' }
         calendar_feed: { $ref: '#/components/schemas/UiCalendarFeed' }
+        assignment_warnings: { $ref: '#/components/schemas/UiAssignmentWarnings' }
         derived_dates: { $ref: '#/components/schemas/UiDerivedDates' }
         acceptance: { $ref: '#/components/schemas/UiAcceptance' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
@@ -42334,6 +42365,23 @@ components:
         screen_key: {$ref: '#/components/schemas/SavedViewScreenKey'}
         filters: {type: object, additionalProperties: true, description: 'The view''s filters, scrubbed for the caller like a read of the view (hidden fields left out).' }
         position: {type: integer, minimum: 1}
+    AbsenceAssignmentWarnings:
+      type: object
+      required: [enabled, warnings]
+      properties:
+        enabled: {type: boolean, description: 'The assignment_warnings.absence switch of Settings > Interface (0.15.4120).'}
+        warnings:
+          type: array
+          items:
+            type: object
+            required: [kind, from_date, to_date, overlap_from, overlap_to, message]
+            properties:
+              kind: {type: string, enum: [absent]}
+              from_date: {type: string, format: date}
+              to_date: {type: string, format: date}
+              overlap_from: {type: string, format: date}
+              overlap_to: {type: string, format: date}
+              message: {type: string}
     LinkTriggerInput:
       type: object
       required: [register_key, field_code, source_field, target_field, reason]
