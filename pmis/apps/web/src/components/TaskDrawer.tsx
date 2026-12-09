@@ -22,7 +22,7 @@ import { BlockedByPanel, TimeInStatePanel } from './InsightPanels';
 import { AdminTaskOverride } from './AdminTaskOverride';
 import { OverrideBadge } from './OverrideBadge';
 import { TaskRegisterFields } from './TaskRegisterFields';
-import { BallSince, ExternalParty, SlaOverrun, StaleBadge } from './TaskTiming';
+import { BallSince, ExternalParty, RelDue, SlaOverrun, StaleBadge } from './TaskTiming';
 import { FieldHistory } from './logs/FieldHistory';
 import { ChangeDiff } from './logs/ChangeDiff';
 import { RejectDialog } from './RejectDialog';
@@ -163,6 +163,7 @@ function Body({ task, regFields, intent }: { task: TaskDetail; regFields: TaskRe
               {task.sla?.pending_confirmation && <span className="chip ms-1 bg-waitBg text-waitInk" data-testid="drawer-sla-pending">{t('sla.pending_confirmation')}</span>}
               <span className="ms-1"><SlaOverrun task={task} testid="drawer-overrun" /></span></div>}</div>
           {task.sla?.due_date && <div><span className="text-mute">{t('sla.due_date')}</span><div className="mono font-semibold" data-testid="drawer-due-date">{task.sla.due_date}
+            <RelDue task={task} testid="drawer-reldue" />
             {task.sla.due_date_tentative && <span className="chip ms-1 bg-waitBg text-waitInk" data-testid="drawer-due-tentative" title={t('sla.tentative_title', { dates: (task.sla.tentative_holidays ?? []).join(', ') })}>{t('sla.tentative_date')}</span>}</div></div>}
           {task.task_code === 'B6' && (
             /* 0.12.0 (Q13): the Layout Submitted Date, its own field (never taken from another date) */

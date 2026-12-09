@@ -1,7 +1,11 @@
 import * as Popover from '@radix-ui/react-popover';
 import { CircleHelp, Ellipsis } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { fmtDateTime } from '@/lib/time';
+import { useExtra } from '@/lib/uiExtras';
 import { useNavigate } from 'react-router-dom';
 import { useMe } from '@/api/hooks';
 import type { ScreenKey } from '@/lib/screenSettings';
@@ -33,10 +37,28 @@ export function PageHelp({ title, hasSettings, lines }: { title: string; hasSett
 }
 
 /** Page header (plan T1): title + context chip, optional subtitle, then the page's own tabs go below it. */
+/** Batch 7 display extra `last_updated`: when the page's data was last loaded, with a button to load it again. The newest fetch across the
+ * active queries is the page's time. Hidden unless the extra is on (Settings > Screens > Interface > "On this device"). */
+function LastUpdated({ className = '' }: { className?: string }) {
+  const { t, i18n } = useTranslation();
+  const on = useExtra('last_updated');
+  const qc = useQueryClient();
+  const [, setTick] = useState(0);
+  useEffect(() => qc.getQueryCache().subscribe(() => setTick((n) => n + 1)), [qc]);
+  if (!on) return null;
+  const at = qc.getQueryCache().findAll().reduce((m, q) => Math.max(m, q.state.dataUpdatedAt), 0);
+  return (
+    <span className={`inline-flex items-center gap-1 text-xs text-mute ${className}`} data-testid="last-updated">
+      {at ? t('ui.last_updated', { time: fmtDateTime(new Date(at).toISOString(), i18n.language) }) : t('ui.last_updated_never')}
+      <button type="button" className="btn px-1.5 py-0.5 text-xs" data-testid="last-updated-refetch" title={t('ui.refetch')} aria-label={t('ui.refetch')} onClick={() => void qc.invalidateQueries({ refetchType: 'active' })}><RefreshCw size={12} aria-hidden /></button>
+    </span>
+  );
+}
+
 export function PageHeader({ title, subtitle, context, testid, settings, help }: { title: string; subtitle?: string; context?: ReactNode; testid?: string; settings?: ScreenKey; help?: string[] }) {
   return (
     <header className="mb-3" data-testid={testid}>
-      <div className="flex flex-wrap items-center gap-2"><h1 className="text-2xl font-bold">{title}</h1><PageHelp title={title} hasSettings={!!settings} lines={help} />{context}{settings && <span className="ms-auto flex items-center gap-2"><ScreenSettingsLink screen={settings} /></span>}</div>
+      <div className="flex flex-wrap items-center gap-2"><h1 className="text-2xl font-bold">{title}</h1><PageHelp title={title} hasSettings={!!settings} lines={help} />{context}{settings ? <span className="ms-auto flex items-center gap-2"><LastUpdated /><ScreenSettingsLink screen={settings} /></span> : <LastUpdated className="ms-auto" />}</div>
       {subtitle && <p className="text-mute">{subtitle}</p>}
     </header>
   );
