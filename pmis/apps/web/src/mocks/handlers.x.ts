@@ -105,6 +105,30 @@ function workload(region: number | null) {
 /** Every comment of the mock, task threads and register threads together (PM item 18 actions address a comment by id alone). */
 const everyComment = (): Comment[] => [...db().tasks, ...db().extra].flatMap((t) => t.comments ?? []).concat(Object.values(db().x.regComments).flat());
 
+type MockAdjustment = { kind?: string; days?: number; crews_pct?: number };
+const whatIfScenarios: { id: string; name: string; note: string | null; freeze_id: string | null; region_id: number | null; version: number; summary: { as_of: string; sites: number; affected: number; cur_end: string | null; sim_end: string | null; delta_days: number | null }; created_at: string; updated_at: string; adjustment_list: MockAdjustment[] }[] = [];
+/** Two sample sites: a supply delay or a shift moves the end date by its days, extra crews shorten what is left (about 60 days) by 1 / (1 + pct / 100). */
+function whatIfRun(adj: MockAdjustment[], freezeId: string | null) {
+  const addDays = (d: string, n: number) => { const t = new Date(`${d}T00:00:00Z`); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+  const today = tripoliToday();
+  let left = 60;
+  for (const a of adj) {
+    if (a.kind === 'extra_crew') left = Math.ceil(left / (1 + (a.crews_pct ?? 0) / 100));
+    else left = Math.max(0, left + (a.days ?? 0));
+  }
+  const delta = left - 60;
+  const cur = addDays(today, 60), sim = addDays(today, left), base = addDays(today, 50);
+  const sites = delta === 0 ? [] : [
+    { site_id: '00000000-0000-4000-8000-0000000000a1', site_code: 'TRP-001', region_id: 1, base_end: base, cur_end: cur, sim_end: sim, delta, vs_base: delta + 10 },
+    { site_id: '00000000-0000-4000-8000-0000000000a2', site_code: 'TRP-002', region_id: 1, base_end: base, cur_end: cur, sim_end: sim, delta, vs_base: delta + 10 },
+  ];
+  return {
+    as_of: today, source: { kind: freezeId ? 'freeze' : 'baseline', freeze_id: freezeId, label: null, frozen_at: null }, adjustments: adj.length,
+    totals: { sites: 2, affected: sites.length, later: delta > 0 ? 2 : 0, earlier: delta < 0 ? 2 : 0, unchanged: delta === 0 ? 2 : 0, base_end: base, cur_end: cur, sim_end: sim, delta_days: delta, vs_base_days: delta + 10, avg_delta: delta, max_delta: delta, min_delta: delta },
+    regions: [{ region_id: 1, sites: 2, affected: sites.length, cur_end: cur, sim_end: sim, delta_days: delta, avg_delta: delta }],
+    sites,
+  };
+}
 const planFreezes: { id: string; label: string; note: string | null; site_count: number; row_count: number; frozen_at: string; frozen_by_name: string }[] = [];
 export const xHandlers = [
   // ---- X1
@@ -217,6 +241,52 @@ export const xHandlers = [
       contractor_source: { field: 'Site Master column AJ (Contractor Name): the party of the first active CW order of the site', source: 'procurement_records + external_parties, the 0107/0119 rule of column AJ' },
       worst: [{ site_id: crypto.randomUUID(), site_code: 'TRP-001', region_id: 1, code: 'MS2', base: '2026-10-01', actual: null, days: 20, open: true }],
     });
+  }),
+
+  // ---- N-134 (0.15.2680): what-if schedule simulation (in memory; a simple stand-in for the database function)
+  http.post(`${B}/what-if/run`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as { adjustments?: { kind?: string; days?: number; crews_pct?: number }[]; freeze_id?: string | null };
+    if (!Array.isArray(b.adjustments)) return invalid('/adjustments');
+    return HttpResponse.json(whatIfRun(b.adjustments, b.freeze_id ?? null));
+  }),
+  http.get(`${B}/what-if/scenarios`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ items: [...whatIfScenarios].reverse().map((x) => ({ id: x.id, name: x.name, note: x.note, freeze_id: x.freeze_id, freeze_label: null, region_id: x.region_id, version: x.version, adjustments: x.adjustment_list.length, summary: x.summary, created_by_name: 'Admin', created_at: x.created_at, updated_at: x.updated_at })), can_write: true });
+  }),
+  http.post(`${B}/what-if/scenarios`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as { name?: string; note?: string | null; freeze_id?: string | null; region_id?: number | null; adjustments?: { kind: string; days?: number; crews_pct?: number }[] };
+    if (!b.name?.trim() || b.name.length > 120) return invalid('/name');
+    if (!Array.isArray(b.adjustments) || b.adjustments.length === 0) return invalid('/adjustments', 'required');
+    const r = whatIfRun(b.adjustments, b.freeze_id ?? null);
+    const now = new Date().toISOString();
+    const x = { id: crypto.randomUUID(), name: b.name.trim(), note: b.note ?? null, freeze_id: b.freeze_id ?? null, region_id: b.region_id ?? null, version: 1, summary: { as_of: r.as_of, sites: r.totals.sites, affected: r.totals.affected, cur_end: r.totals.cur_end, sim_end: r.totals.sim_end, delta_days: r.totals.delta_days }, created_at: now, updated_at: now, adjustment_list: b.adjustments };
+    whatIfScenarios.push(x);
+    return HttpResponse.json({ id: x.id, version: x.version, summary: x.summary }, { status: 201 });
+  }),
+  http.get(`${B}/what-if/scenarios/:id`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const x = whatIfScenarios.find((y) => y.id === params.id);
+    return x ? HttpResponse.json(x) : problem(404, 'not_found', 'Not found');
+  }),
+  http.put(`${B}/what-if/scenarios/:id`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const x = whatIfScenarios.find((y) => y.id === params.id);
+    if (!x) return problem(404, 'not_found', 'Not found');
+    const b = (await request.json()) as { name?: string; note?: string | null; freeze_id?: string | null; region_id?: number | null; adjustments?: { kind: string; days?: number; crews_pct?: number }[]; version?: number };
+    if (b.version !== x.version) return problem(412, 'precondition_failed', 'The scenario changed since it was read.');
+    if (!b.name?.trim() || !Array.isArray(b.adjustments) || b.adjustments.length === 0) return invalid('/name');
+    const r = whatIfRun(b.adjustments, b.freeze_id ?? null);
+    Object.assign(x, { name: b.name.trim(), note: b.note ?? null, freeze_id: b.freeze_id ?? null, region_id: b.region_id ?? null, version: x.version + 1, updated_at: new Date().toISOString(), adjustment_list: b.adjustments, summary: { as_of: r.as_of, sites: r.totals.sites, affected: r.totals.affected, cur_end: r.totals.cur_end, sim_end: r.totals.sim_end, delta_days: r.totals.delta_days } });
+    return HttpResponse.json({ id: x.id, version: x.version, summary: x.summary });
+  }),
+  http.delete(`${B}/what-if/scenarios/:id`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const i = whatIfScenarios.findIndex((y) => y.id === params.id);
+    if (i < 0) return problem(404, 'not_found', 'Not found');
+    whatIfScenarios.splice(i, 1);
+    return new HttpResponse(null, { status: 204 });
   }),
 
   // ---- PM item 18 (0.15.247): a 👍 reaction and a resolved flag on any comment (task or register record)

@@ -6,6 +6,7 @@ info:
   description: |
     - 0.15.4296 (2026-12-06): FT-27/39/34/42/43, external integrations and releases (migration 4296, mirror `db/sql/4296_external_integrations_releases.sql`; RLS 9178). Additive, every integration off by default. Settings > Integrations (System Admin, 403 `action_forbidden` otherwise; reason 3 to 1000 characters, audited): `GET /settings/integrations/external` and `PUT /settings/integrations/external/{kind}` (`ext_integration_save`; kind `scim`, `esign`, `erp`, `jira` or `release`; enable, config, secret; `clear_secret` drops it), plus the sync links `GET`/`POST /settings/integrations/external/{kind}/sync/links` and `POST /settings/integrations/external/{kind}/sync/links/{link_id}/push` (push one linked entity out now). E-signature (FT-39): `POST /integrations/esign/envelopes` (subject, document ref, optional register record, 1 to 20 signers; reason), `GET /integrations/esign/envelopes`, `GET /integrations/esign/envelopes/{envelope_id}`, `POST /integrations/esign/envelopes/{envelope_id}/send`, and the public provider callback `POST /integrations/esign/callback` (HMAC `X-Signature`; 401 on a bad one). Inbound ERP/tracker sync (FT-34/42): the public `POST /integrations/sync/{kind}/webhook`, HMAC-signed with the configured secret (`X-Signature`, `X-Delivery-Id`; 401 on a bad signature). Releases (FT-43): `GET /releases`, `GET /releases/hub`, `POST /releases`, `PUT /releases/{release_id}` and `POST /releases/{release_id}/items` (reason, audited). The public SCIM/esign/sync doors run only as their signed job: a call past the signature check runs with the door's own job context, never the caller's. No role or grant change beyond the new tables.
     - 0.15.8109 (2026-12-06): M365 SSO user provisioning over SCIM 2.0 (migration 8109, mirror `db/sql/8109_m365_sso_scim.sql`). Additive, off by default. Public SCIM doors (no session; the bearer token is the configured secret of the `scim` integration, 401 on a bad one): `POST /scim/v2/Users` (create or upsert by `externalId`), `GET /scim/v2/Users` (optional `filter`), `GET`/`PUT`/`PATCH`/`DELETE /scim/v2/Users/{id}` (the DELETE deactivates, never deletes) and `GET /scim/v2/Groups`. Runs only as the signed job context of the door, never the caller's.
+    - 0.15.2680 (2026-12-02): N-134, What-if schedule simulation (migrations 2680 and 2681, mirrors `db/sql/2680_what_if_switch.sql` and `db/sql/2681_what_if_scenarios.sql`). Additive. The interface features setting gains the section `what_if` (`enabled`, default false); while it is off every `/what-if/*` route answers 404. `POST /what-if/run` computes, without storing anything, the end date of each site and of the portfolio when the given adjustments (`supply_delay`, `shift`, `extra_crew`) are applied to the open milestones of a frozen plan (or the approved baseline in force); `GET`/`POST /what-if/scenarios`, `GET`/`PUT`/`DELETE /what-if/scenarios/{scenario_id}` keep named scenarios (two new tables, written only by database functions). The plan itself is never written. Reads need `view` on the dashboard module (caller's regions); saving and hiding need the existing `overrides.reassign` grant. Audit `what_if_scenario_create`, `what_if_scenario_update`, `what_if_scenario_hide`.
     - 0.15.6021 (2026-12-04): item 29, recurrence of and the carry-over of open meeting actions (migration 6021, mirror `db/sql/6021_recurrence_carry_over.sql`; spec `docs/spec/recurrence-and-carry-over.md`). Additive. (1) `RegisterRecord.recurrence_of` (`id`, `state`; absent when empty): the previous occurrence of a recurring record, set by the schedule job (`pm_schedule_mark_generated`) when it opens the next one; read under the caller's own visibility. New column `register_records.recurrence_of_entity_id`. (2) The setting `meetings.carry_over` (`enabled`, default false) with `GET`/`PUT /settings/meeting-carry-over` (`admin.settings`, reason, If-Match, audit `meeting_carry_over_update`). (3) `GET /registers/meetings/records/{record_id}/carry-state` and `POST /registers/meetings/records/{record_id}/carry-actions`: the open rows of the child list `action_items_list` (status in the ActionStatus group `open`) of the previous meeting of the same title and region are copied into this meeting while it is in entry, through the register's own save (edit right, region, lock and field rules of a normal edit), once per source row, up to the list limit. New child column `carried_from` on `action_items_list` (text, `<entity id>#<row number>`). The POST needs the database EXECUTE of `meeting_carry_actions`, which is a separate step; until it is given the answer is 403 `action_forbidden`.
     - 0.15.8857 (2026-12-07): the UI design list and the delay-party list (migration 8857, mirror `db/sql/8857_sham_brand_delay_party.sql`). Non-additive. `UiBrand` is `current`, `sham`, `executive`, `field`, `obsidian`, `sahara` (users.ui_brand, `ui.identity` default_brand, `PATCH /me/profile`) and `DelayParty` is `gecol`, `hlc`, `client`, `contractor`, `external`, `sham` (`POST /tasks/{task_id}/delay-periods`). The design changes the sidebar, the accent, the page background, lines and type size only, never the status colours. A delay period is attributed to its party; the value is checked by `delay_period_propose`.
     - 0.15.9152 (2026-12-07): P-18, settings inheritance system > global > project > user (migration 9152, mirror `db/sql/9152_settings_inheritance.sql`). Additive. New table `settings_scoped` (one row per key and scope owner; scopes `system`, `project`, `user`, `device`; the `global` layer stays the `settings` table itself, so every existing reader and writer is unchanged). New `GET /settings/resolved` (`getResolvedSetting`, `admin.settings` view): the effective value of one key for the caller, with the scope it won at (user, then device, then project, then global, then system; a device override beats the project default but never the user's own choice). New `GET /settings/scoped` (`listScopedSettings`, `admin.settings` view): the rows of one list (admin, user, device or multi-project). New `PUT /settings/scoped` (`saveScopedSetting`) and `DELETE /settings/scoped` (`deleteScopedSetting`, both `admin.settings` edit, reason, audited `scoped_setting_update` / `scoped_setting_delete`); the global layer is not writable here — it stays owned by the existing per-setting doors. No permission, role or grant change; the new table, grants and functions are listed in the pull request for the owner.
@@ -690,6 +691,138 @@ tags:
     description: "Saved views of the list screens, shared with roles, groups, users or everyone (Q117), and the caller's server-side drafts (Q115)."
 
 paths:
+  /what-if/run:
+    post:
+      tags: [dashboard]
+      operationId: whatIfRun
+      summary: Simulate the schedule with adjustments (computes, never stores)
+      description: |
+        0.15.2680. N-134. 404 while the interface feature `what_if` is off. Computes, without storing anything, the end date of each site and of the
+        portfolio when the given `adjustments` (at most 20: `supply_delay`, `shift`, `extra_crew`) are applied to the open milestones of the frozen plan
+        `freeze_id` (or the approved baseline in force), optionally limited to `region_id`. Needs `view` on the dashboard module (caller's regions). Rate
+        limited per user (429 `rate_limited`). The plan itself is never written.
+      x-db-path: what_if_run
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WhatIfRunRequest'}
+      responses:
+        '200':
+          description: The simulation.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhatIfResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {description: Rate limited.}
+  /what-if/scenarios:
+    get:
+      tags: [dashboard]
+      operationId: whatIfScenarioList
+      summary: The saved what-if scenarios
+      description: |
+        0.15.2680. N-134. 404 while the interface feature `what_if` is off. The named scenarios the caller may see (dashboard `view`, caller's regions);
+        hidden ones are not listed.
+      x-db-path: what_if_scenarios_json
+      responses:
+        '200':
+          description: The scenarios.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhatIfScenarioList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      tags: [dashboard]
+      operationId: whatIfScenarioCreate
+      summary: Save a named what-if scenario (audited)
+      description: |
+        0.15.2680. N-134. 404 while the interface feature `what_if` is off. Needs the existing `overrides.reassign` grant (403 `action_forbidden`
+        otherwise). Audit `what_if_scenario_create`. Rate limited per user (429 `rate_limited`).
+      x-db-path: what_if_scenario_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WhatIfScenarioWrite'}
+      responses:
+        '201':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhatIfScenarioSaved'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {description: Rate limited.}
+  /what-if/scenarios/{scenario_id}:
+    get:
+      tags: [dashboard]
+      operationId: whatIfScenarioGet
+      summary: One saved what-if scenario
+      description: |
+        0.15.2680. N-134. 404 while the interface feature `what_if` is off, for an unknown or hidden id, or for an id that is not a uuid. Dashboard `view`
+        (caller's regions).
+      x-db-path: what_if_scenario_get
+      parameters:
+      - {name: scenario_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The scenario.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhatIfScenario'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [dashboard]
+      operationId: whatIfScenarioUpdate
+      summary: Update a saved what-if scenario (version required, audited)
+      description: |
+        0.15.2680. N-134. 404 while the interface feature `what_if` is off or for an unknown id. Needs the existing `overrides.reassign` grant (403
+        `action_forbidden` otherwise). `version` is required: send the version you read (422 `validation_failed` `required` without it, 409 `conflict` on a
+        stale one). Audit `what_if_scenario_update`. Rate limited per user (429 `rate_limited`).
+      x-db-path: what_if_scenario_save
+      parameters:
+      - {name: scenario_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WhatIfScenarioWrite'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhatIfScenarioSaved'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {description: Rate limited.}
+    delete:
+      tags: [dashboard]
+      operationId: whatIfScenarioHide
+      summary: Hide a saved what-if scenario (audited)
+      description: |
+        0.15.2680. N-134. 404 while the interface feature `what_if` is off or for an unknown id. Needs the existing `overrides.reassign` grant (403
+        `action_forbidden` otherwise). The scenario is hidden, never deleted. Audit `what_if_scenario_hide`.
+      x-db-path: what_if_scenario_hide
+      parameters:
+      - {name: scenario_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Hidden.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /settings/integrations/external:
     get:
       tags: [settings]
@@ -31027,6 +31160,166 @@ components:
       properties:
         enabled: { type: boolean }
         change_days: { type: integer, description: How far back "followed sites changed" reaches (1 to 30 days). }
+    UiWhatIf:
+      type: object
+      description: '0.15.2680 (N-134): the What-if schedule simulation switch (Settings > Screens > Interface); while off every /what-if/* route answers 404.'
+      properties:
+        enabled: { type: boolean }
+    WhatIfAdjustment:
+      type: object
+      description: '0.15.2680 (N-134): one adjustment of a what-if run. supply_delay: days 1 to 365, optionally region_id or site_id and from_milestone (only that milestone and the ones after it). shift: site_id and milestone_code required, days -365 to 365 and never 0. extra_crew: crews_pct 1 to 100, optionally region_id or site_id. note at most 200 characters.'
+      required: [kind]
+      properties:
+        kind: { type: string, enum: [supply_delay, shift, extra_crew] }
+        days: { type: integer, minimum: -365, maximum: 365 }
+        crews_pct: { type: integer, minimum: 1, maximum: 100 }
+        region_id: { type: integer, minimum: 1 }
+        site_id: { type: string, format: uuid }
+        from_milestone: { type: string }
+        milestone_code: { type: string, minLength: 1, maxLength: 60 }
+        note: { type: string, maxLength: 200 }
+      additionalProperties: false
+    WhatIfRunRequest:
+      type: object
+      description: '0.15.2680 (N-134): the simulation input: a frozen plan (or the approved baseline in force), an optional region limit and the adjustments (at most 20).'
+      required: [adjustments]
+      properties:
+        freeze_id: { type: [string, 'null'], format: uuid }
+        region_id: { type: [integer, 'null'], minimum: 1 }
+        adjustments: { type: array, maxItems: 20, items: { $ref: '#/components/schemas/WhatIfAdjustment' } }
+      additionalProperties: false
+    WhatIfResult:
+      type: object
+      description: '0.15.2680 (N-134): the simulation. cur is the current projection (the actual date where a milestone is done), sim the adjusted one; the plan itself is never written.'
+      required: [as_of, source, adjustments, totals, regions, sites]
+      properties:
+        as_of: { type: string, format: date }
+        source:
+          type: object
+          required: [kind, freeze_id, label, frozen_at]
+          properties:
+            kind: { type: string, enum: [freeze, baseline] }
+            freeze_id: { type: [string, 'null'], format: uuid }
+            label: { type: [string, 'null'] }
+            frozen_at: { type: [string, 'null'], format: date-time }
+        adjustments: { type: integer, minimum: 0 }
+        totals:
+          type: object
+          properties:
+            sites: { type: integer }
+            affected: { type: integer }
+            later: { type: integer }
+            earlier: { type: integer }
+            unchanged: { type: integer }
+            base_end: { type: [string, 'null'], format: date }
+            cur_end: { type: [string, 'null'], format: date }
+            sim_end: { type: [string, 'null'], format: date }
+            delta_days: { type: [integer, 'null'] }
+            vs_base_days: { type: [integer, 'null'] }
+            avg_delta: { type: [number, 'null'] }
+            max_delta: { type: [integer, 'null'] }
+            min_delta: { type: [integer, 'null'] }
+        regions:
+          type: array
+          items:
+            type: object
+            properties:
+              region_id: { type: integer }
+              sites: { type: integer }
+              affected: { type: integer }
+              cur_end: { type: [string, 'null'], format: date }
+              sim_end: { type: [string, 'null'], format: date }
+              delta_days: { type: [integer, 'null'] }
+              avg_delta: { type: [number, 'null'] }
+        sites:
+          type: array
+          items:
+            type: object
+            properties:
+              site_id: { type: string, format: uuid }
+              site_code: { type: string }
+              region_id: { type: integer }
+              base_end: { type: [string, 'null'], format: date }
+              cur_end: { type: [string, 'null'], format: date }
+              sim_end: { type: [string, 'null'], format: date }
+              delta: { type: integer }
+              vs_base: { type: integer }
+    WhatIfScenarioSummary:
+      type: object
+      description: '0.15.2680 (N-134): one row of the saved-scenario list; here adjustments is the count, not the list.'
+      required: [id, name, note, freeze_id, freeze_label, region_id, version, adjustments, summary, created_by_name, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        note: { type: [string, 'null'] }
+        freeze_id: { type: [string, 'null'], format: uuid }
+        freeze_label: { type: [string, 'null'] }
+        region_id: { type: [integer, 'null'] }
+        version: { type: integer }
+        adjustments: { type: integer, description: The count of the adjustments of the scenario. }
+        summary:
+          oneOf:
+            - $ref: '#/components/schemas/WhatIfSummary'
+            - type: 'null'
+        created_by_name: { type: [string, 'null'] }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    WhatIfScenarioList:
+      type: object
+      required: [items, can_write]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/WhatIfScenarioSummary' } }
+        can_write: { type: boolean, description: False while the caller lacks the grant that saves scenarios. }
+    WhatIfSummary:
+      type: object
+      description: '0.15.2680 (N-134): the headline numbers of the run saved with the scenario.'
+      properties:
+        as_of: { type: string, format: date }
+        sites: { type: [integer, 'null'] }
+        affected: { type: [integer, 'null'] }
+        cur_end: { type: [string, 'null'], format: date }
+        sim_end: { type: [string, 'null'], format: date }
+        delta_days: { type: [integer, 'null'] }
+    WhatIfScenario:
+      type: object
+      description: '0.15.2680 (N-134): one saved scenario with its adjustment list.'
+      required: [id, name, note, freeze_id, region_id, version, summary, created_at, updated_at, adjustment_list]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        note: { type: [string, 'null'] }
+        freeze_id: { type: [string, 'null'], format: uuid }
+        region_id: { type: [integer, 'null'] }
+        version: { type: integer }
+        summary:
+          oneOf:
+            - $ref: '#/components/schemas/WhatIfSummary'
+            - type: 'null'
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        adjustment_list: { type: array, items: { $ref: '#/components/schemas/WhatIfAdjustment' } }
+    WhatIfScenarioWrite:
+      type: object
+      description: '0.15.2680 (N-134): the save body; version is required on update (the version read, 409 on a stale one).'
+      required: [name, adjustments]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        note: { type: [string, 'null'], maxLength: 1000 }
+        freeze_id: { type: [string, 'null'], format: uuid }
+        region_id: { type: [integer, 'null'], minimum: 1 }
+        adjustments: { type: array, minItems: 1, maxItems: 20, items: { $ref: '#/components/schemas/WhatIfAdjustment' } }
+        version: { type: integer, minimum: 1 }
+      additionalProperties: false
+    WhatIfScenarioSaved:
+      type: object
+      required: [id, version]
+      properties:
+        id: { type: string, format: uuid }
+        version: { type: integer }
+        summary:
+          oneOf:
+            - $ref: '#/components/schemas/WhatIfSummary'
+            - type: 'null'
     GateLogEntry:
       type: object
       description: '0.15.851 (N-101): one pass of a posted warehouse document through the gate of its site.'
@@ -36089,7 +36382,7 @@ components:
     UiFeatures:
       type: object
       description: '0.15.185. The sections of the interface features setting; every section is complete.'
-      required: [avatars, new_badge, inbox, panel, data_hub, row_quick, dash_number_format, field_pwa, field_registers, map, unsaved_guard, finance_hub, polling, records, charts, my_day, field_first, triage, cpm, contractor_watch]
+      required: [avatars, new_badge, inbox, panel, data_hub, row_quick, dash_number_format, field_pwa, field_registers, map, unsaved_guard, finance_hub, polling, records, charts, my_day, field_first, triage, cpm, contractor_watch, what_if]
       properties:
         avatars: { $ref: '#/components/schemas/UiAvatars' }
         new_badge: { $ref: '#/components/schemas/UiNewBadge' }
@@ -36119,6 +36412,7 @@ components:
         contractor_watch: { $ref: '#/components/schemas/UiContractorWatch' }
         cpm: { $ref: '#/components/schemas/UiCpm' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
+        what_if: { $ref: '#/components/schemas/UiWhatIf' }
     UiFeaturesPatch:
       type: object
       additionalProperties: false
@@ -36151,6 +36445,7 @@ components:
         contractor_watch: { $ref: '#/components/schemas/UiContractorWatch' }
         cpm: { $ref: '#/components/schemas/UiCpm' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
+        what_if: { $ref: '#/components/schemas/UiWhatIf' }
     UiFeaturesSetting:
       type: object
       required: [sections, version]

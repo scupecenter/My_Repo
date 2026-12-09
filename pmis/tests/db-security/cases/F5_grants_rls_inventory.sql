@@ -286,6 +286,7 @@ WHERE n.nspname = 'public' AND c.relname IN ('wiki_pages', 'wiki_page_versions',
 -- @end
 
 -- @case RL-INV-10
+-- @title The what-if tables (N-134) have no grant at all for pmis_app (table or column level, every privilege): scenarios and adjustments move only through the definer doors
 -- @title pmis_app (the NOLOGIN alias whose rights sham_app inherits, 8853) holds no direct table-level INSERT, UPDATE or DELETE beyond the reviewed allowlist: a write granted to pmis_app flows to sham_app and must be narrowed in app_grants.sql for BOTH roles
 -- @category grants-rls
 -- @expect output none
@@ -302,6 +303,9 @@ WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND NOT c.relispartition
 -- @expect output none
 SELECT coalesce(string_agg(c.relname || ':' || p, ', ' ORDER BY c.relname, p), 'none')
 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+CROSS JOIN (VALUES ('SELECT'), ('INSERT'), ('UPDATE'), ('DELETE'), ('TRUNCATE'), ('REFERENCES'), ('TRIGGER')) AS pr(p)
+WHERE n.nspname = 'public' AND c.relname IN ('what_if_scenarios', 'what_if_adjustments')
+  AND (has_table_privilege('pmis_app', c.oid, p) OR (p IN ('SELECT', 'INSERT', 'UPDATE', 'REFERENCES') AND has_any_column_privilege('pmis_app', c.oid, p)));
 CROSS JOIN (VALUES ('TRUNCATE'), ('REFERENCES'), ('TRIGGER')) AS pr(p)
 WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND has_table_privilege('pmis_app', c.oid, p);
 -- @end
