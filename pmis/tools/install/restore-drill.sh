@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# GSDN Workspace: prove that the newest pre-update dump restores. Restores it into a scratch database (name starts with drill_), checks that the
+# Sham PMIS: prove that the newest pre-update dump restores. Restores it into a scratch database (name starts with drill_), checks that the
 # core tables are there and not empty where the live database has rows, drops the scratch database, prints a result block.
 #   sudo bash pmis/tools/install/restore-drill.sh [dump-file]
 # Never touches the live database. For a row-by-row comparison of the live database use infra/backup/drill-logical.sh.
 set -euo pipefail
-CONF=${CONF:-/etc/gsdn-pmis/pmis.env}
-BACKUP_DIR=${BACKUP_DIR:-/var/backups/gsdn-pmis/pre-update}
+CONF=${CONF:-/etc/sham/sham.env}
+BACKUP_DIR=${BACKUP_DIR:-/var/backups/sham/pre-update}
 [[ $EUID -eq 0 ]] || { echo "Run as root: sudo bash $0" >&2; exit 1; }
-# pmis.env holds DATABASE_URL=postgresql://user:pw@host:port/name; read only the port and the name, never source the file or print the URL
+# sham.env holds DATABASE_URL=postgresql://user:pw@host:port/name; read only the port and the name, never source the file or print the URL
 read -r DB_PORT DB_NAME < <(python3 -c 'import sys, urllib.parse as u; p = u.urlsplit(sys.stdin.read().strip()); print(p.port or 5432, p.path.lstrip("/"))' <<<"$(sed -n 's/^DATABASE_URL=//p' "$CONF" | tail -1)") || true
 [[ $DB_NAME =~ ^[A-Za-z0-9_]+$ && $DB_PORT =~ ^[0-9]+$ ]] || { echo "DATABASE_URL in $CONF has no usable database name and port." >&2; exit 1; }
 # shellcheck disable=SC2012
@@ -27,7 +27,9 @@ bad=0
 for t in users groups audit_log; do
   [[ $(pg -d "$SCRATCH" -c "SELECT to_regclass('public.$t') IS NOT NULL") == t ]] || { echo "MISSING table $t"; bad=$((bad+1)); continue; }
 done
-mig=$(pg -d "$SCRATCH" -c "SELECT count(*) FROM pmis_admin.migrations")
+# The tracking schema is sham_admin when it exists, else pmis_admin.
+track=$(pg -d "$SCRATCH" -c "SELECT CASE WHEN to_regclass('sham_admin.migrations') IS NOT NULL THEN 'sham_admin' ELSE 'pmis_admin' END")
+mig=$(pg -d "$SCRATCH" -c "SELECT count(*) FROM $track.migrations")
 n=$(pg -d "$SCRATCH" -c "SELECT count(*) FROM pg_stat_user_tables")
 echo "- Dump: ${DUMP##*/}, $(stat -c %s "$DUMP") bytes"
 echo "- Restore into scratch database: $((t1-t0)) s; tables: $n; recorded migrations: $mig"
