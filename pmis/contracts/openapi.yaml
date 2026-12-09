@@ -11909,6 +11909,27 @@ paths:
         kept in the outbox before the daily purge, 7 to 365. Closed schema. Field errors (422 `validation_failed`): `/retention_days` (`out_of_range`),
         `/reason` (`required`). 409 `invalid_transition` when the value is unchanged. Audited as `mail_retention_update` with before and after.
       x-db-path: admin_set_mail_retention
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MailOutboxRetentionInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MailOutboxRetention'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/notifications-module:
     get:
       tags: [settings]
@@ -11938,10 +11959,6 @@ paths:
         required: true
         content:
           application/json:
-            schema: {$ref: '#/components/schemas/MailOutboxRetentionInput'}
-      responses:
-        '200':
-          description: Saved.
             schema:
               allOf:
               - type: object
@@ -11956,10 +11973,6 @@ paths:
             ETag: {$ref: '#/components/headers/ETag'}
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/MailOutboxRetention'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '409': {$ref: '#/components/responses/Conflict'}
               schema: {$ref: '#/components/schemas/NotificationsModule'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}

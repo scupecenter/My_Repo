@@ -7513,7 +7513,6 @@ export interface paths {
         trace?: never;
     };
     "/settings/log-retention-overview": {
-    "/settings/notifications-module": {
         parameters: {
             query?: never;
             header?: never;
@@ -7553,6 +7552,21 @@ export interface paths {
          *     `/reason` (`required`). 409 `invalid_transition` when the value is unchanged. Audited as `mail_retention_update` with before and after.
          */
         put: operations["setMailOutboxRetention"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/notifications-module": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
          * The unified notifications switch (ENG-24, off by default)
          * @description Needs `view` on `admin.settings`. While OFF nothing changes anywhere; while ON every in-app notification is written by the shared engine.
          */
@@ -47927,7 +47941,6 @@ export interface operations {
         };
     };
     getLogRetentionOverview: {
-    getNotificationsModule: {
         parameters: {
             query?: never;
             header?: never;
@@ -47943,6 +47956,21 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LogRetentionOverview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getNotificationsModule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
             /** @description The module state. */
             200: {
                 headers: {
@@ -47958,7 +47986,6 @@ export interface operations {
         };
     };
     setMailOutboxRetention: {
-    setNotificationsModule: {
         parameters: {
             query?: never;
             header: {
@@ -47975,6 +48002,35 @@ export interface operations {
         };
         responses: {
             /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailOutboxRetention"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    setNotificationsModule: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
                 "application/json": {
                     enabled: boolean;
                 } & components["schemas"]["WithReason"];
@@ -47988,13 +48044,11 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MailOutboxRetention"];
                     "application/json": components["schemas"]["NotificationsModule"];
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
