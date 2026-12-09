@@ -1,4 +1,5 @@
 import { Field } from "@/components/ui";
+import { FlowSettingsPanel } from './FlowSettings';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Columns2, Square } from "lucide-react";
 import { TargetPolicyPanel } from "./TargetPolicyPanel";
 import { useDashboardTargetPolicy } from "@/api/settings";
@@ -25,6 +26,7 @@ import { ForecastMethod } from "./ForecastMethod";
 import { ForecastWindow } from "./ForecastWindow";
 import { SnapshotSchedule } from "./SnapshotSchedule";
 import { TabActivities } from "./TabActivities";
+import { SiteComplexitySwitch } from "./SiteComplexitySwitch";
 import { HealthBands } from "./HealthBands";
 import { CustomWidgets } from "./CustomWidgets";
 import { ShareLinksCard } from '@/components/DashboardShare';
@@ -160,6 +162,7 @@ export function DashboardSettings() {
 
       <SnapshotSchedule />
       <TabActivities />
+      <SiteComplexitySwitch />
       <ProgressRag />
       <CurveSource />
       <ForecastMethod />
@@ -385,6 +388,7 @@ export function DashboardSettings() {
         />
       )}
     </section>
+    <FlowSettingsPanel />
     <PartialCreditCard />
       <ShareLinksCard />
     </>
