@@ -375,11 +375,16 @@ import { CustomWidgetsController } from './dashboard/custom-widgets.controller';
 import { MailboxController } from './mailbox/mailbox.controller';
 import { MailboxService } from './mailbox/mailbox.service';
 import { CustomWidgetsService } from './dashboard/custom-widgets.service';
+import { UiProfileDefaultController, UiProfilesController } from './ui-profiles/ui-profiles.controller';
+import { UiProfilesService } from './ui-profiles/ui-profiles.service';
+import { ComfortDefaultsController } from './ops/comfort-defaults.controller';
+import { ComfortDefaultsService } from './ops/comfort-defaults.service';
 
 export function appModuleFor(config: AppConfig) {
   @Module({
     controllers: [
       ...BI_CONTROLLERS,
+      ComfortDefaultsController, UiProfileDefaultController, UiProfilesController,
       CustomWidgetsController, // 0.15.594 (own line)
       MailboxController, // 2200 (0.15.75, M5): the Mail section (own line)
       CustomRegistersController,
@@ -467,6 +472,7 @@ GuestAccessController,
     ],
     providers: [
       ...BI_PROVIDERS,
+      ComfortDefaultsService, UiProfilesService, // ui profiles (feat/ui-profiles)
       CustomWidgetsService, // 0.15.594 (own line)
       MailboxService, // 2200 (0.15.75, M5): the Mail section (own line)
       WarehouseLotsService, // 3822 (own line)

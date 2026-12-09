@@ -113,6 +113,7 @@ export type SecurityRoleAccess = S['SecurityRoleAccess'];
 export type SecurityRoleAccessRole = S['SecurityRoleAccessRole'];
 export type OpsLimits = S['OpsLimits'];
 export type TrainingMode = S['TrainingMode'];
+export type ComfortDefaults = S['ComfortDefaults'];
 export type AccessExplanation = S['AccessExplanation'];
 export type AccessReview = S['AccessReview'];
 export type ViewLogSettings = S['ViewLogSettings'];
