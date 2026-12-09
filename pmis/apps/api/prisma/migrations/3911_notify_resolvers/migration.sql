@@ -8,9 +8,14 @@
 SELECT set_config('app.region_ids', '*', true);
 
 CREATE OR REPLACE FUNCTION notify_admins(p_event text, p_entity text, p_entity_id uuid, p_title text, p_body text DEFAULT NULL, p_link text DEFAULT NULL) RETURNS integer
-LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT public.notify(p_event, p_entity, p_entity_id, ARRAY(SELECT public.notify_admin_ids()), p_title, p_body, p_link)
-$$;
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  -- grant-gate: a signed-in actor only (a writer).
+  IF public.app_actor() IS NULL THEN
+    RAISE EXCEPTION 'notify_admins: sign in or actor required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN public.notify(p_event, p_entity, p_entity_id, ARRAY(SELECT public.notify_admin_ids()), p_title, p_body, p_link);
+END $$;
 
 DO $$
 BEGIN
