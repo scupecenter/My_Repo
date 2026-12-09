@@ -585,7 +585,8 @@
     "tenders": "Bids & Tenders",
     "acceptance_tests": "Acceptance Tests & Commissioning",
     "incidents": "Incidents & Security",
-    "mail": "Mail"
+    "mail": "Mail",
+    "transmittals": "Document Transmittals"
   },
   "toast": {
     "done": "Done",
