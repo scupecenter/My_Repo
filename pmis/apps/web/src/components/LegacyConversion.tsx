@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { QueryFallback } from './States';
 import { useTranslation } from 'react-i18next';
 import { useApplyLegacy, useLegacyProposal } from '@/api/lists';
 import type { RegisterRecord } from '@/api/types';
@@ -48,7 +49,7 @@ export function LegacyConversion({ record, canEdit }: { record: RegisterRecord; 
               },
             },
           }, { onSuccess: () => { toast(t('legacy.done')); setOpen(false); } })}>
-          {!p ? <p>{t('common.loading')}</p> : (
+          {!p ? <QueryFallback queries={[prop]} /> : (
             <div className="space-y-3 text-sm" data-testid="reg-legacy-proposal">
               <p className="text-mute">{t('legacy.review')}</p>
               <fieldset><legend className="font-semibold">{t('legacy.attendees')}</legend>

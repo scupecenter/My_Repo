@@ -1,4 +1,5 @@
 import * as Dialog from '@radix-ui/react-dialog';
+import { QueryFallback } from './States';
 import { EntityRelated } from './EntityRelated';
 import { Check, Clock, ExternalLink, HandMetal, Play, Save, ShieldAlert, Undo2, UserMinus, UserX, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -216,7 +217,7 @@ export function TaskDrawer({ taskId, onClose, registerFields = [], nav, intent }
   const q = useTask(taskId);
   return (
     <DrawerFrame name="task" testid="task-drawer" link={q.data ? `/sites/${q.data.site_id}?task=${q.data.id}` : undefined} open={!!taskId} onClose={onClose} nav={nav && { ...nav, current: taskId }}>
-      {q.data ? <Body key={`${q.data.id}:${intent ?? ''}`} task={q.data} regFields={registerFields} intent={intent} /> : <div className="p-4"><Dialog.Title className="font-bold">{t('common.loading')}</Dialog.Title></div>}
+      {q.data ? <Body key={`${q.data.id}:${intent ?? ''}`} task={q.data} regFields={registerFields} intent={intent} /> : <div className="p-4"><Dialog.Title className="sr-only">{t('common.loading')}</Dialog.Title><QueryFallback queries={[q]} /></div>}
     </DrawerFrame>
   );
 }

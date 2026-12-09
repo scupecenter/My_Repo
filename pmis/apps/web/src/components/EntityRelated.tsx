@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { QueryFallback } from './States';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { FormDialog } from '@/components/FormDialog';
@@ -47,7 +48,7 @@ export function EntityRelated({ kind, id }: { kind: EntityKind; id: string }) {
 function EntityRelatedBody({ kind, id }: { kind: EntityKind; id: string }) {
   const { t } = useTranslation();
   const q = useEntityRelated(kind, id);
-  if (q.isLoading) return <p className="text-mute">{t('common.loading')}</p>;
+  if (q.isLoading || q.isError) return <QueryFallback queries={[q]} />;
   if (q.isError) return <p className="text-mute" data-testid="entity-related-error">{t('related.error')}</p>;
   if (!q.data?.length) return <p className="text-mute" data-testid="entity-related-empty">{t('related.empty')}</p>;
   return <div className="text-sm" data-testid={`entity-related-${kind}`}><Groups groups={q.data} /></div>;

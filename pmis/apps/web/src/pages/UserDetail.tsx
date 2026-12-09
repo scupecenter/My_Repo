@@ -1,4 +1,5 @@
 import { Building2, Copy, KeyRound, Lock, Pencil, RotateCcw, ShieldCheck, ShieldOff, UserMinus, UserPlus } from 'lucide-react';
+import { QueryFallback } from '@/components/States';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
@@ -148,7 +149,7 @@ export function UserDetailPage() {
   const ar = i18n.language === 'ar';
   if (q.isError) return <p role="alert" data-testid="user-missing">{t('errors.generic')}</p>;
   const u = q.data;
-  if (!u) return <p>{t('common.loading')}</p>;
+  if (!u) return <QueryFallback queries={[q]} />;
   const isSysAdmin = (u.groups ?? []).some((g) => g.is_system_admins);
   const adminGroupId = groups.data?.find((g) => g.is_system_admins)?.id;
   const canEditOrg = isAdmin(me.data) || !!me.data?.effective.grants.some((g) => (g.action as string) === 'edit' && ['users', 'admin.users'].includes(g.module_key as string));

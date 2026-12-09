@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { QueryFallback } from './States';
 import { useTranslation } from 'react-i18next';
 import { useColumnImpact, useCreateColumn, useReorderColumns, useUpdateColumn } from '@/api/registerColumns';
 import { useListCatalogues } from '@/api/lists';
@@ -233,7 +234,7 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
       {typeChanged && (
         <div className="space-y-2 rounded border border-line bg-card2 p-3" data-testid="col-conversion" aria-live="polite">
           <p className="font-semibold">{t('regcols.conv_title', { from: typeLabel(column!.type), to: typeLabel(type) })}</p>
-          {impact.isLoading && <p className="text-mute">{t('common.loading')}</p>}
+          {(impact.isLoading || impact.isError) && <QueryFallback queries={[impact]} />}
           {conv && (conv.failed ?? 0) === 0 && <>
             <p data-testid="col-conv-ok">{t('regcols.conv_ok', { count: conv.convertible ?? 0 })}</p>
             {(conv.rewritten ?? 0) > 0 && <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="col-conv-confirm" checked={confirm} onChange={(e) => setConfirm(e.target.checked)} />{t('regcols.conv_confirm', { count: conv.rewritten ?? 0 })}</label>}

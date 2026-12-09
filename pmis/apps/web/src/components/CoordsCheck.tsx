@@ -1,4 +1,5 @@
 import { MapPinOff, MapPin } from 'lucide-react';
+import { QueryFallback } from '@/components/States';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useSiteMap } from '@/api/dashboard';
@@ -14,7 +15,7 @@ export function CoordsCheck() {
   const q = useSiteMap(true);
   const ar = i18n.language === 'ar';
   if (q.isError) return <p role="alert" className="text-sm text-lateInk" data-testid="coords-check-error">{t('maps.coords_error')}</p>;
-  if (!q.data) return <p className="text-sm text-mute">{t('common.loading')}</p>;
+  if (!q.data) return <QueryFallback queries={[q]} />;
   const { with_coordinates: ok, without_coordinates: missing } = q.data.counts;
   const total = ok + missing;
   const missingSites = q.data.items.filter((s) => !s.has_coordinates && s.overall_status !== 'cancelled');

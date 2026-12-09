@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { QueryFallback } from '@/components/States';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { InlineCell } from '@/components/InlineCell';
@@ -31,7 +32,7 @@ export function ItemColumns() {
   return (
     <div className="space-y-2" data-testid="item-columns">
       <p className="text-sm text-mute">{t('itemcols.note')}</p>
-      {q.isLoading && <p className="text-mute">{t('common.loading')}</p>}
+      {(q.isLoading || q.isError) && <QueryFallback queries={[q]} />}
       {q.isError && <p role="alert" className="text-lateInk">{forbidden ? t('studio.columns.no_access') : t('errors.generic')}</p>}
       {q.data && (
         <div className="overflow-x-auto">
