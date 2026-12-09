@@ -72,6 +72,7 @@ export function RegistersOpenSettings() {
                 <select
                   className="input w-64"
                   data-testid={`registers-open-due-${r.register_key}`}
+                  aria-label={`${t("registersOpen.due_field")} - ${(ar && r.name_ar) || r.name_en}`}
                   value={shown(r.register_key, r.due_source === "default" ? r.due_field : null)}
                   onChange={(e) => setDue({ ...curDue, [r.register_key]: e.target.value === "" ? null : e.target.value })}
                 >
