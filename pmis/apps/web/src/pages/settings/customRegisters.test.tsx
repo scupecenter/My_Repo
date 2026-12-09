@@ -27,7 +27,7 @@ describe('Settings, Custom registers', () => {
     expect(row).toHaveTextContent('custom_tower_audit');
     expect(screen.getByTestId('custreg-status-custom_tower_audit')).toHaveTextContent('Not enabled yet');
     expect(screen.getByTestId('custreg-enable-custom_tower_audit')).toBeDisabled();
-    expect(screen.getByTestId('custreg-limit')).toHaveTextContent('1 of 20');
+    expect(screen.getByTestId('custreg-limit')).toHaveTextContent('1 active custom registers (no limit)');
     await u.click(screen.getByTestId('custreg-new'));
     await u.type(await screen.findByTestId('custreg-name-en'), 'Ready One');
     await u.type(screen.getByTestId('custreg-dialog-create-reason'), 'Second register');
