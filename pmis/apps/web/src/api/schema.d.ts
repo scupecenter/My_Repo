@@ -9263,7 +9263,7 @@ export interface paths {
         put?: never;
         /**
          * Read one photo of a document with the vision model (0.15.5060+, citations spec)
-         * @description Same door as /ai/draft-text. One JPEG/PNG/WebP image up to 10 MB (base64 JSON; this path alone has a larger body parser). The image is sent to the provider as a data-URL part and is never stored; the upload is the source of the answer.
+         * @description Same door as /ai/draft-text. One JPEG/PNG/WebP image or (0.15.9733) one PDF, up to 10 MB (base64 JSON; this path alone has a larger body parser). The image is sent to the provider as a data-URL part and is never stored; the upload is the source of the answer. A PDF of up to 50 pages is read page by page. Pages with text go as text, scanned pages as images through the same vision path, and the answer cites file and page (`sources[].display` is `file, p.N`). A PDF needs the `doc_pdf` switch and `doc_reading` both on (and the mode not off); a switched-off feature is a 403 like every AI feature. A file that is not a PDF, is damaged or locked, or has more than 50 pages is a 422/400 validation error.
          */
         post: operations["postAiDocReading"];
         delete?: never;
@@ -21911,6 +21911,8 @@ export interface components {
                 doc_reading?: boolean;
                 /** @description The free-form ask over the record reader (0.15.9588). */
                 ask?: boolean;
+                /** @description PDF reading in /ai/doc-reading, up to 50 pages with file and page citations (0.15.9733; needs doc_reading on too; default off). */
+                doc_pdf?: boolean;
             };
             per_user_daily: number;
             global_daily: number;
@@ -52329,7 +52331,7 @@ export interface operations {
                 "application/json": {
                     filename: string;
                     /** @enum {string} */
-                    mime: "image/jpeg" | "image/png" | "image/webp";
+                    mime: "image/jpeg" | "image/png" | "image/webp" | "application/pdf";
                     content_base64: string;
                     instruction?: string;
                 };
