@@ -5,7 +5,7 @@ import { login } from './helpers';
 // its lifecycle. Synthetic data of the mocks only.
 for (const locale of ['en', 'ar'] as const) {
   test(`W5 library: generate, upload the signed copy, see it in the archive (${locale})`, async ({ page }) => {
-    await page.addInitScript((l) => { localStorage.setItem('pmis.locale', l); }, locale);
+    await page.addInitScript((l) => { localStorage.setItem('sham.locale', l); }, locale);
     await login(page, 'pm');
     await page.getByTestId('nav-library.forms').click();
     await expect(page.getByTestId('page-library-forms')).toBeVisible();
