@@ -123,14 +123,14 @@ function Submissions({ form, onClose }: { form: IntakeForm; onClose: () => void 
   return (
     <FormDialog open onClose={onClose} title={t('intake.submissions_of', { name: form.name })} testid="intake-dialog-subs" withReason={false} wide submitLabel={t('intake.done')} onSubmit={onClose}>
       {q.isLoading ? <p className="text-sm text-mute">{t('common.loading')}</p> : (q.data ?? []).length === 0 ? <p className="text-sm text-mute" data-testid="intake-subs-empty">{t('intake.subs_empty')}</p> : (
-        <table className="w-full text-sm" data-testid="intake-subs-table">
-          <thead><tr className="text-mute">{['sub_when', 'sub_who', 'sub_contact', 'sub_triage'].map((k) => <th key={k} className="p-1 text-start">{t(`intake.${k}`)}</th>)}</tr></thead>
-          <tbody>{(q.data ?? []).map((s) => (
-            <tr key={s.id} className="border-t border-line">
-              <td className="p-1">{fmt(s.created_at, i18n.language)}</td><td className="p-1"><bdi>{s.reporter_name ?? '-'}</bdi></td><td className="p-1"><bdi>{s.reporter_contact ?? '-'}</bdi></td>
-              <td className="p-1">{s.triage_state ? <span className="chip">{t(`intake.triage_${s.triage_state}`)}</span> : s.record_id ? t('intake.no_record_state') : t('intake.record_gone')}</td>
-            </tr>))}</tbody>
-        </table>
+        <StandardTable screen="intake-submissions" testid="intake-subs-table" noun="items" chrome="minimal" export={false}
+          cols={[
+            { id: 'when', label: t('intake.sub_when'), w: 160, cell: (s2) => fmt(s2.created_at, i18n.language), text: (s2) => fmt(s2.created_at, i18n.language) },
+            { id: 'who', label: t('intake.sub_who'), w: 180, cell: (s2) => <bdi>{s2.reporter_name ?? '-'}</bdi>, text: (s2) => s2.reporter_name ?? '' },
+            { id: 'contact', label: t('intake.sub_contact'), w: 180, cell: (s2) => <bdi>{s2.reporter_contact ?? '-'}</bdi>, text: (s2) => s2.reporter_contact ?? '' },
+            { id: 'triage', label: t('intake.sub_triage'), w: 160, cell: (s2) => (s2.triage_state ? <span className="chip">{t(`intake.triage_${s2.triage_state}`)}</span> : s2.record_id ? t('intake.no_record_state') : t('intake.record_gone')), text: (s2) => (s2.triage_state ? t(`intake.triage_${s2.triage_state}`) : s2.record_id ? t('intake.no_record_state') : t('intake.record_gone')) },
+          ]}
+          rows={q.data ?? []} rowId={(s2) => s2.id} />
       )}
     </FormDialog>
   );
