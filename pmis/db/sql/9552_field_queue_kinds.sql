@@ -1,11 +1,11 @@
--- 9412_field_queue_kinds: which kinds of action Field mode may queue on the device besides the snag photo and submit (list item 5, offline queue kinds).
+-- 9552_field_queue_kinds: which kinds of action Field mode may queue on the device besides the snag photo and submit (list item 5, offline queue kinds).
 --   One additive change: one optional key in the section "field_pwa" of ui.features (Settings > Screens > Field mode): `queue_kinds`, an array of up to 20
 --   lowercase snake_case names (default empty = every extra kind off). The first kind is `equipment_custody` (check-out / check-in of a Tools and Equipment
 --   record, with scan); the next kinds only add names, so the check accepts any such name and the app ignores a name it does not know.
 --   A stored section without the key stays valid and takes the default. No table, no permission change, no grant.
 --   The stored text of ui_features_seed() and ui_features_validate() is patched IN PLACE and idempotently (never rebuilt from an old base), so every section
 --   added by other migrations stays.
--- Mirror: db/sql/9412_field_queue_kinds.sql (kept byte-identical).
+-- Mirror: db/sql/9552_field_queue_kinds.sql (kept byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
 
