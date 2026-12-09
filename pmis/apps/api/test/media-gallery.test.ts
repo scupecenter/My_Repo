@@ -98,6 +98,20 @@ const put = (who: Actor, body: unknown, tag?: string) => who.api.call('put', '/m
 const full = (over: Record<string, unknown> = {}) => ({ ...DEFAULT, ...over, reason: REASON });
 
 describe('Media gallery', () => {
+  it('a restricted document type leaves the gallery, its thumbnail and its zip scope for a caller who may not open it (1902)', async () => {
+    const dt = (await db.query(`SELECT s.doc_type_id AS id FROM document_files f JOIN document_slots s ON s.id = f.slot_id WHERE f.id = $1`, [ids.current])).rows[0].id as string;
+    try {
+      await db.query(`UPDATE document_types SET classification = 'restricted' WHERE id = $1`, [dt]);
+      expect(idsOf(await items(docsQuality))).not.toContain(ids.current);
+      expect((await docsQuality.api.call('get', `/media/items/document_file/${ids.current}/thumbnail`)).status).toBe(404);
+      expect(idsOf(await items(admin))).toContain(ids.current);
+      expect((await admin.api.call('get', `/media/items/document_file/${ids.current}/thumbnail`)).status).toBe(200);
+    } finally {
+      await db.query(`UPDATE document_types SET classification = 'internal' WHERE id = $1`, [dt]);
+    }
+    expect(idsOf(await items(docsQuality))).toContain(ids.current);
+  });
+
   it('lists the current images of both sources, hides superseded, withdrawn and non-image files, copies nothing', async () => {
     const r = await items(docsQuality);
     expect(idsOf(r)).toEqual([ids.current, ids.photo].sort());
