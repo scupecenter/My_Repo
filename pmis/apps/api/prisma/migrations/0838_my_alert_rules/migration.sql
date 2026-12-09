@@ -141,6 +141,15 @@ END $$;
 
 ALTER TABLE public.user_alert_rules OWNER TO pmis_definer;
 ALTER TABLE public.user_alert_rule_fires OWNER TO pmis_definer;
+-- Row security on and forced; the rows are reached only through the definer functions above (the 1406 pattern of the Idempotency-Key store).
+ALTER TABLE public.user_alert_rules ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.user_alert_rules FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS user_alert_rules_definer ON public.user_alert_rules;
+CREATE POLICY user_alert_rules_definer ON public.user_alert_rules TO pmis_definer USING (true) WITH CHECK (true);
+ALTER TABLE public.user_alert_rule_fires ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.user_alert_rule_fires FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS user_alert_rule_fires_definer ON public.user_alert_rule_fires;
+CREATE POLICY user_alert_rule_fires_definer ON public.user_alert_rule_fires TO pmis_definer USING (true) WITH CHECK (true);
 REVOKE ALL ON public.user_alert_rules, public.user_alert_rule_fires FROM PUBLIC;
 GRANT SELECT, INSERT, UPDATE ON public.user_alert_rules TO pmis_definer;
 GRANT SELECT, INSERT ON public.user_alert_rule_fires TO pmis_definer;
