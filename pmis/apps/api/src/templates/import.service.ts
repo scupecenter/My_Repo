@@ -614,7 +614,7 @@ export class ImportService {
       const cell = row.getCell(at);
       const v = cell.value;
       if (v === null || v === undefined) return;
-      if (c.derived) return; // grey columns are never read
+      if (c.derived || c.in_import === false) return; // grey columns are never read (9553: a column with in_import = false either)
       let val: unknown = null;
       if (typeof v === 'object' && !(v instanceof Date)) {
         const o = v as { formula?: unknown; sharedFormula?: unknown; error?: unknown; text?: unknown; richText?: { text: string }[]; hyperlink?: unknown };

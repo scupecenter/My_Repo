@@ -4,6 +4,7 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9553 (2026-12-09, P3 columns): the tick matrix per column gains Form and Import (migration 9553, mirror `db/sql/9553_regcol_form_import.sql`). Additive. `register_fields.in_form` (the column shows in the record form; the register definition and `RegisterColumn` carry it) and `register_fields.in_import` (the import of the register file reads the column; a column with it false stays in the template as a grey locked column and is never read, like a computed column). `RegisterColumnCreate` and `RegisterColumnPatch` take both flags. Reason rules (plan 2026-11-25): a reason is optional for an add and for a pure rename (labels only) and stays mandatory for a delete, a type change, hiding in the template and every other change; `reason` leaves the required list of both bodies, and the database answers 422 `validation_failed` when a change that keeps the rule has none. A `new_list` in a reasonless add still needs a reason (the list doors require one).
     - 0.15.6021 (2026-12-04): item 29, recurrence of and the carry-over of open meeting actions (migration 6021, mirror `db/sql/6021_recurrence_carry_over.sql`; spec `docs/spec/recurrence-and-carry-over.md`). Additive. (1) `RegisterRecord.recurrence_of` (`id`, `state`; absent when empty): the previous occurrence of a recurring record, set by the schedule job (`pm_schedule_mark_generated`) when it opens the next one; read under the caller's own visibility. New column `register_records.recurrence_of_entity_id`. (2) The setting `meetings.carry_over` (`enabled`, default false) with `GET`/`PUT /settings/meeting-carry-over` (`admin.settings`, reason, If-Match, audit `meeting_carry_over_update`). (3) `GET /registers/meetings/records/{record_id}/carry-state` and `POST /registers/meetings/records/{record_id}/carry-actions`: the open rows of the child list `action_items_list` (status in the ActionStatus group `open`) of the previous meeting of the same title and region are copied into this meeting while it is in entry, through the register's own save (edit right, region, lock and field rules of a normal edit), once per source row, up to the list limit. New child column `carried_from` on `action_items_list` (text, `<entity id>#<row number>`). The POST needs the database EXECUTE of `meeting_carry_actions`, which is a separate step; until it is given the answer is 403 `action_forbidden`.
     - 0.15.8857 (2026-12-07): the UI design list and the delay-party list (migration 8857, mirror `db/sql/8857_sham_brand_delay_party.sql`). Non-additive. `UiBrand` is `current`, `sham`, `executive`, `field`, `obsidian`, `sahara` (users.ui_brand, `ui.identity` default_brand, `PATCH /me/profile`) and `DelayParty` is `gecol`, `hlc`, `client`, `contractor`, `external`, `sham` (`POST /tasks/{task_id}/delay-periods`). The design changes the sidebar, the accent, the page background, lines and type size only, never the status colours. A delay period is attributed to its party; the value is checked by `delay_period_propose`.
     - 0.15.9152 (2026-12-07): P-18, settings inheritance system > global > project > user (migration 9152, mirror `db/sql/9152_settings_inheritance.sql`). Additive. New table `settings_scoped` (one row per key and scope owner; scopes `system`, `project`, `user`, `device`; the `global` layer stays the `settings` table itself, so every existing reader and writer is unchanged). New `GET /settings/resolved` (`getResolvedSetting`, `admin.settings` view): the effective value of one key for the caller, with the scope it won at (user, then device, then project, then global, then system; a device override beats the project default but never the user's own choice). New `GET /settings/scoped` (`listScopedSettings`, `admin.settings` view): the rows of one list (admin, user, device or multi-project). New `PUT /settings/scoped` (`saveScopedSetting`) and `DELETE /settings/scoped` (`deleteScopedSetting`, both `admin.settings` edit, reason, audited `scoped_setting_update` / `scoped_setting_delete`); the global layer is not writable here — it stays owned by the existing per-setting doors. No permission, role or grant change; the new table, grants and functions are listed in the pull request for the owner.
@@ -18983,7 +18984,7 @@ paths:
       operationId: updateRegisterColumn
       summary: Edit a column (rename, required, section, order, visibility, deactivate, reactivate, change of type)
       description: |
-        A protected column (`is_system`) accepts only `label_en`, `label_ar`, `section`, `sort_order`, `in_list`, `in_filter`, `in_template`, `in_export`; any other key is 409 `system_field`.
+        A protected column (`is_system`) accepts only `label_en`, `label_ar`, `section`, `sort_order`, `in_list`, `in_filter`, `in_template`, `in_export`, `in_form`, `in_import`; any other key is 409 `system_field`.
         A change of `field_type` or `list_catalogue` converts the stored values: 409 `conversion_blocked` when some value fails (the answer lists them), 409 `conversion_unconfirmed`
         when every value converts (send `confirm_conversion` true). Turning `required` on never blocks: the answer counts the records without a value (`records_missing_value`).
         A type change, a change of list and a deactivation or reactivation need a step-up.
@@ -36329,6 +36330,8 @@ components:
         in_filter: { type: boolean }
         in_template: { type: boolean }
         in_export: { type: boolean }
+        in_form: { type: boolean, description: '0.15.9553 (migration 9553). The column shows in the record form (false = the form skips it).' }
+        in_import: { type: boolean, description: '0.15.9553 (migration 9553). The import of the register file reads the column (false = the template column is grey and locked and never read).' }
         import_aliases: { type: array, items: { type: string, maxLength: 200 }, maxItems: 20, description: '0.15.520 (migration 0640). Other names of the column that the data upload accepts as its header (sorted, distinct). In a patch the list replaces the old one.' }
         default_value: { description: '0.15.154. Prefilled on a new record (null or absent = none).' }
         prefill_from_last: { type: boolean, description: '0.15.731 (B3). On a new record the form prefills the column from the latest record of the chosen site (absent = no); never applied by the server.' }
@@ -36383,7 +36386,7 @@ components:
               label_ar: { type: [string, 'null'] }
     RegisterColumnCreate:
       type: object
-      required: [code, label_en, field_type, reason]
+      required: [code, label_en, field_type]
       properties:
         code: { type: string, pattern: '^[a-z][a-z0-9_]{0,40}$' }
         label_en: { type: string }
@@ -36402,11 +36405,12 @@ components:
         in_filter: { type: boolean }
         in_template: { type: boolean }
         in_export: { type: boolean }
+        in_form: { type: boolean }
+        in_import: { type: boolean }
         import_aliases: { type: array, items: { type: string, maxLength: 200 }, maxItems: 20, description: '0.15.520 (migration 0640). Other names of the column that the data upload accepts as its header (sorted, distinct). In a patch the list replaces the old one.' }
         reason: { $ref: '#/components/schemas/Reason' }
     RegisterColumnPatch:
       type: object
-      required: [reason]
       properties:
         label_en: { type: string }
         label_ar: { type: [string, 'null'] }
@@ -36425,6 +36429,8 @@ components:
         in_filter: { type: boolean }
         in_template: { type: boolean }
         in_export: { type: boolean }
+        in_form: { type: boolean }
+        in_import: { type: boolean }
         import_aliases: { type: array, items: { type: string, maxLength: 200 }, maxItems: 20, description: '0.15.520 (migration 0640). Other names of the column that the data upload accepts as its header (sorted, distinct). In a patch the list replaces the old one.' }
         reason: { $ref: '#/components/schemas/Reason' }
     RegisterColumnResult:

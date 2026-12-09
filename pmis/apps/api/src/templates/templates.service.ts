@@ -21,6 +21,8 @@ export interface TplColumn {
   kind: 'site' | 'record_type' | 'field' | 'custom' | 'record_id' | 'info' | 'task';
   required?: boolean;
   derived?: boolean;
+  /** 9553: false = the import never reads the column (a grey locked column in the file, like a computed column). */
+  in_import?: boolean;
   options?: string[];
   /** 0057: the list accepts another value (the drop-down only warns), or the cell holds several values separated by ";" (no drop-down check). */
   allow_other?: boolean;
@@ -693,11 +695,12 @@ export class TemplatesService {
     cols.forEach((c, i) => {
       const col = ws.getColumn(i + 1);
       col.width = Math.min(Math.max(c.header.length + 4, c.type === 'date' ? 14 : 12), 38);
-      col.style = { protection: { locked: c.derived === true || c.kind === 'record_id' }, ...(c.type === 'date' ? { numFmt: 'yyyy-mm-dd' } : {}) };
+      const neverRead = c.derived === true || c.kind === 'record_id' || c.in_import === false;
+      col.style = { protection: { locked: neverRead }, ...(c.type === 'date' ? { numFmt: 'yyyy-mm-dd' } : {}) };
       const head = ws.getCell(1, i + 1);
       head.value = c.header;
-      head.font = { bold: true, color: { argb: c.derived || c.kind === 'record_id' ? 'FF333333' : 'FFFFFFFF' } };
-      head.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: c.derived || c.kind === 'record_id' ? 'FFD0D5D8' : c.required ? 'FF1F6F83' : 'FF3E8FA3' } };
+      head.font = { bold: true, color: { argb: neverRead ? 'FF333333' : 'FFFFFFFF' } };
+      head.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: neverRead ? 'FFD0D5D8' : c.required ? 'FF1F6F83' : 'FF3E8FA3' } };
       head.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
       head.border = border;
       head.protection = { locked: true };
@@ -710,7 +713,7 @@ export class TemplatesService {
         const letter = lists.getColumn(state.listCol).letter;
         formula = `${LISTS_SHEET}!$${letter}$2:$${letter}$${c.options.length + 1}`;
       }
-      if (!c.derived && c.kind !== 'record_id') {
+      if (!neverRead) {
         const range = `${ws.getColumn(i + 1).letter}2:${ws.getColumn(i + 1).letter}${lastRow}`;
         if (formula && c.multiple) {
           // several values separated by ";": the hidden list shows the choices, the database checks every value on upload
@@ -730,7 +733,7 @@ export class TemplatesService {
         const cell = ws.getCell(ri + 2, i + 1);
         const v = this.cellValue(c, r[c.code]);
         if (v !== null) cell.value = v;
-        if (c.derived || c.kind === 'record_id') {
+        if (c.derived || c.kind === 'record_id' || c.in_import === false) {
           cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEDEFF0' } };
           cell.protection = { locked: true };
         } else {
