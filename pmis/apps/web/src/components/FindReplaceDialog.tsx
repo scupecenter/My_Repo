@@ -6,6 +6,7 @@ import { planReplace, type FrChange } from '@/lib/findReplace';
 import { fieldLabel } from './RegisterFields';
 import { FormDialog } from './FormDialog';
 import { useToast } from './Toast';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 type Done = { id: string; label: string; field: string; before: string; record: RegisterRecord };
 
@@ -77,13 +78,13 @@ export function FindReplaceDialog({ open, onClose, registerKey, def, rows, admin
           </select></label>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="block text-sm font-semibold">{t('findReplace.find')}
-            <input className="input mt-1 font-normal" data-testid="fr-find" value={find} onChange={(e) => setFind(e.target.value)} /></label>
+            <PlainInput type="text" code="fr-find" value={find} onChange={(nv) => setFind(nv)} extra={{ className: "input mt-1 font-normal", testid: "fr-find" }} /></label>
           <label className="block text-sm font-semibold">{t('findReplace.replace_with')}
-            <input className="input mt-1 font-normal" data-testid="fr-replace" value={replace} onChange={(e) => setReplace(e.target.value)} /></label>
+            <PlainInput type="text" code="fr-replace" value={replace} onChange={(nv) => setReplace(nv)} extra={{ className: "input mt-1 font-normal", testid: "fr-replace" }} /></label>
         </div>
         <div className="flex flex-wrap gap-4 text-sm">
-          <label className="flex items-center gap-2"><input type="checkbox" data-testid="fr-case" checked={matchCase} onChange={(e) => setMatchCase(e.target.checked)} />{t('findReplace.match_case')}</label>
-          <label className="flex items-center gap-2"><input type="checkbox" data-testid="fr-whole" checked={wholeValue} onChange={(e) => setWholeValue(e.target.checked)} />{t('findReplace.whole_value')}</label>
+          <label className="flex items-center gap-2"><PlainInput type="yes_no" code="fr-case" value={(matchCase) ? 'true' : ''} onChange={(nv) => setMatchCase((nv === 'true'))} extra={{ testid: "fr-case" }} />{t('findReplace.match_case')}</label>
+          <label className="flex items-center gap-2"><PlainInput type="yes_no" code="fr-whole" value={(wholeValue) ? 'true' : ''} onChange={(nv) => setWholeValue((nv === 'true'))} extra={{ testid: "fr-whole" }} />{t('findReplace.whole_value')}</label>
         </div>
         <p className="text-sm text-mute" data-testid="fr-summary">{t('findReplace.summary', { changes: plan.length, skipped: rows.length - editable.length })}</p>
         {plan.length > 0 && done.length === 0 && (

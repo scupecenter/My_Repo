@@ -1,12 +1,13 @@
 import { useTranslation } from 'react-i18next';
 import { setExtra, UI_EXTRAS, useExtra, type UiExtra } from '@/lib/uiExtras';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 function Row({ k }: { k: UiExtra }) {
   const { t } = useTranslation();
   const on = useExtra(k);
   return (
     <label className="flex items-start gap-2 text-sm" title={t(`ui.extra_${k}_hint`)}>
-      <input type="checkbox" className="mt-1" data-testid={`ui-extra-${k}`} checked={on} onChange={(e) => setExtra(k, e.target.checked)} />
+      <PlainInput type="yes_no" code="field" value={(on) ? 'true' : ''} onChange={(nv) => setExtra(k, (nv === 'true'))} extra={{ className: "mt-1", testid: `ui-extra-${k}` }} />
       <span><span className="font-semibold">{t(`ui.extra_${k}`)}</span><span className="block text-xs text-mute">{t(`ui.extra_${k}_hint`)}</span></span>
     </label>
   );

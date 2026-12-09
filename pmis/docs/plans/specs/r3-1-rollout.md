@@ -1,13 +1,10 @@
 # R3-1 rollout: where the shared field library is not yet used (decRC-1)
 
-Derived list, counted on the head of `feat/r3-1-messages-forms` (2026-12-03): every `.tsx` file outside tests, mocks and the library itself that still draws a raw `<input>`, `<select>` or `<textarea>`. The families already converted (E1 register field types and EntityForm, family 5 messages / daily plan / notification preferences / profile, family 6 column dialog and saved views) are not in the list unless they keep controls on purpose.
+Derived list: every `.tsx` file outside tests, mocks and the library that still draws a raw `<input>`, `<select>` or `<textarea>`, counted on the head of this branch (family 6, Components A). Remaining: 245 files, 1080 raw controls.
 
-Totals: 262 files, 1190 raw controls.
+Kept on purpose (not a gap): auth fields (password, email, phone, two-factor, step-up, temporary-password), hidden camera/annotation/multi file pickers and callback-ref pickers, combobox and mention internals (Combobox, CommandPalette, Comments, UnifiedFilter), the DateInput library component itself, tri-state checkboxes (TableKit indeterminate), the uncontrolled multi-value editor (FilterBuilder defaultValue), the TableStandard search hook (data-table-search), and selects (owned by DS-4, Package B / Unified Layout). Each conversion PR lists what it left.
 
-## Kept on purpose (not a gap)
-Auth fields (password, email, phone, two-factor), hidden file pickers, and controls whose per-option test ids or custom value mapping the library cannot carry. Each conversion PR lists its own exclusions.
-
-## Remaining families (files, raw controls)
+## Remaining files (raw controls)
 
 ### Settings screens (120 files, 677 controls)
 
@@ -182,44 +179,30 @@ Auth fields (password, email, phone, two-factor), hidden file pickers, and contr
 - `pages/logs/ActivityReport.tsx`: 1
 - `pages/logs/JobRuns.tsx`: 1
 
-### Components (95 files, 322 controls)
+### Components (78 files, 212 controls)
 
-- `components/ColumnDialog.tsx`: 25
-- `components/FilterBuilder.tsx`: 13
-- `components/InviteDialog.tsx`: 11
 - `components/RegisterFieldTypes.tsx`: 11
-- `components/CompanyContactsDocuments.tsx`: 10
-- `components/DocSlots.tsx`: 9
 - `components/SavedViews.tsx`: 9
 - `components/SiteSnags.tsx`: 9
 - `components/UnifiedFilter.tsx`: 9
-- `components/CustomFactorsSettings.tsx`: 8
 - `components/logs/LogFilters.tsx`: 8
+- `components/ColumnDialog.tsx`: 7
+- `components/FilterBuilder.tsx`: 7
+- `components/InviteDialog.tsx`: 7
 - `components/SiteAdminEdit.tsx`: 7
 - `components/SiteDocuments.tsx`: 7
-- `components/DelayPeriods.tsx`: 6
-- `components/FormatRulesEditor.tsx`: 6
-- `components/LayoutPanel.tsx`: 6
-- `components/AssignDialog.tsx`: 5
-- `components/DashboardShare.tsx`: 5
-- `components/FieldTripSection.tsx`: 5
-- `components/FindReplaceDialog.tsx`: 5
 - `components/NotificationEscalationCard.tsx`: 5
 - `components/WideTable.tsx`: 5
-- `components/AssignmentPanels.tsx`: 4
-- `components/DocumentsGrid.tsx`: 4
+- `components/AssignDialog.tsx`: 4
+- `components/DocSlots.tsx`: 4
+- `components/FormatRulesEditor.tsx`: 4
 - `components/RegisterDrawer.tsx`: 4
 - `components/SitesBulkEdit.tsx`: 4
 - `components/TaskGrid.tsx`: 4
 - `components/TwoFactor.tsx`: 4
 - `components/UserDialogs.tsx`: 4
 - `components/AccessGuide.tsx`: 3
-- `components/AdminTaskOverride.tsx`: 3
-- `components/CompanyOnboarding.tsx`: 3
 - `components/DateInput.tsx`: 3
-- `components/ExportDialog.tsx`: 3
-- `components/LabelPicker.tsx`: 3
-- `components/LegacyConversion.tsx`: 3
 - `components/NavLayoutEditor.tsx`: 3
 - `components/SiteFields.tsx`: 3
 - `components/SiteIdentity.tsx`: 3
@@ -227,12 +210,9 @@ Auth fields (password, email, phone, two-factor), hidden file pickers, and contr
 - `components/TaskRegisterFields.tsx`: 3
 - `components/TempPassword.tsx`: 3
 - `components/AccessRequestsPanel.tsx`: 2
-- `components/BatchReview.tsx`: 2
+- `components/AssignmentPanels.tsx`: 2
 - `components/Comments.tsx`: 2
-- `components/HistoricalLoadOption.tsx`: 2
-- `components/IdentityDialog.tsx`: 2
-- `components/InlineCell.tsx`: 2
-- `components/InvitationsTab.tsx`: 2
+- `components/DelayPeriods.tsx`: 2
 - `components/PhotoField.tsx`: 2
 - `components/PlanBaselines.tsx`: 2
 - `components/RecordTemplateBar.tsx`: 2
@@ -244,24 +224,24 @@ Auth fields (password, email, phone, two-factor), hidden file pickers, and contr
 - `components/TableKit.tsx`: 2
 - `components/TaskChecklist.tsx`: 2
 - `components/TemplateUploadDialog.tsx`: 2
-- `components/AccessRequestTexts.tsx`: 1
-- `components/AdminApproveDialog.tsx`: 1
-- `components/AnnouncementPopup.tsx`: 1
+- `components/AdminTaskOverride.tsx`: 1
 - `components/AuthShell.tsx`: 1
+- `components/BatchReview.tsx`: 1
 - `components/BulkSetFieldDialog.tsx`: 1
-- `components/CalendarFeedSection.tsx`: 1
-- `components/CardTools.tsx`: 1
-- `components/ChangePreview.tsx`: 1
-- `components/ChoiceList.tsx`: 1
 - `components/Combobox.tsx`: 1
 - `components/CommandPalette.tsx`: 1
-- `components/CompanyScoreCard.tsx`: 1
+- `components/CompanyContactsDocuments.tsx`: 1
+- `components/CompanyOnboarding.tsx`: 1
+- `components/CustomFactorsSettings.tsx`: 1
 - `components/DashViewMenu.tsx`: 1
-- `components/DisplayExtrasCard.tsx`: 1
+- `components/DashboardShare.tsx`: 1
+- `components/DocumentsGrid.tsx`: 1
 - `components/EntityLocks.tsx`: 1
-- `components/FormDialog.tsx`: 1
-- `components/FreezePanel.tsx`: 1
-- `components/InlinePanel.tsx`: 1
+- `components/FieldTripSection.tsx`: 1
+- `components/FindReplaceDialog.tsx`: 1
+- `components/InlineCell.tsx`: 1
+- `components/InvitationsTab.tsx`: 1
+- `components/LabelPicker.tsx`: 1
 - `components/NotificationPrefsSection.tsx`: 1
 - `components/OrgDialog.tsx`: 1
 - `components/PageHeader.tsx`: 1
@@ -279,6 +259,3 @@ Auth fields (password, email, phone, two-factor), hidden file pickers, and contr
 - `components/TripDots.tsx`: 1
 - `components/WorkflowLocks.tsx`: 1
 - `lib/unsavedGuard.tsx`: 1
-
-## How to read it
-Each later R3-1 family PR takes a group of these files, converts them to the library with payload, validation, limits and test ids unchanged, and removes them from this list in the same PR. The list is the rollout checklist: the rollout is complete when it is empty apart from the kept-on-purpose controls.

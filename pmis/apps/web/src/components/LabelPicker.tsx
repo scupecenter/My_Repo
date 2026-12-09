@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { LABEL_COLOURS, useLabelLinks, useLabelOps, useLabels, type Label, type LabelColour, type LabelKind } from '@/api/labels';
 import { useToast } from './Toast';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 export const LABEL_TONE: Record<LabelColour, string> = {
   red: 'bg-lateBg text-lateInk', orange: 'bg-waitBg text-waitInk', amber: 'bg-waitBg text-waitInk', green: 'bg-doneBg text-doneInk', teal: 'bg-openBg text-openInk',
@@ -48,8 +49,7 @@ export function LabelPicker({ kind, refId, context }: { kind: LabelKind; refId: 
             {labels.data.map((l) => (
               <li key={l.id} className="flex items-center gap-2">
                 <label className="flex flex-1 items-center gap-2">
-                  <input type="checkbox" checked={mine.has(l.id)} data-testid={`label-tick-${l.name}`}
-                    onChange={(e) => ops.assign.mutate({ id: l.id, kind, ref_id: refId, ...(context ? { context } : {}), on: e.target.checked }, { onError: fail })} />
+                  <PlainInput type="yes_no" code="field" value={(mine.has(l.id)) ? 'true' : ''} onChange={(nv) => ops.assign.mutate({ id: l.id, kind, ref_id: refId, ...(context ? { context } : {}), on: (nv === 'true') }, { onError: fail })} extra={{ testid: `label-tick-${l.name}` }} />
                   <LabelChip l={l} />
                 </label>
                 <button type="button" className="text-xs text-mute underline" data-testid={`label-hide-${l.name}`} onClick={() => ops.archive.mutate(l.id, { onError: fail })}>{t('labels.hide')}</button>
@@ -58,8 +58,7 @@ export function LabelPicker({ kind, refId, context }: { kind: LabelKind; refId: 
             {!labels.data.length && <li className="text-xs text-mute">{t('labels.none')}</li>}
           </ul>
           <div className="flex items-center gap-1 border-t border-line pt-2">
-            <input className="input min-w-0 flex-1 py-1 text-xs" maxLength={40} value={name} placeholder={t('labels.new_name')} aria-label={t('labels.new_name')} data-testid="label-new-name"
-              onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} />
+            <PlainInput type="text" code="label-new-name" value={name} onChange={(nv) => setName(nv)} extra={{ className: "input min-w-0 flex-1 py-1 text-xs", maxLength: 40, placeholder: t('labels.new_name'), 'aria-label': t('labels.new_name'), testid: "label-new-name", onKeyDown: (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } } }} />
             <select className="input w-auto py-1 text-xs" value={colour} aria-label={t('labels.colour')} data-testid="label-new-colour" onChange={(e) => setColour(e.target.value as LabelColour)}>
               {LABEL_COLOURS.map((c) => <option key={c} value={c}>{t(`labels.c_${c}`)}</option>)}
             </select>

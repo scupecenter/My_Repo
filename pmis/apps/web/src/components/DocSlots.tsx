@@ -13,6 +13,9 @@ import { AnnotatePhoto } from './AnnotatePhoto';
 import { RecordVideo } from './RecordVideo';
 import { LabelPicker } from './LabelPicker';
 import { useToast } from './Toast';
+import { useAdvancedOps } from '@/api/advancedOps';
+import { DocumentReview } from './DocumentReview';
+import { PlainInput, PlainFile } from '@/components/fieldTypeLibrary';
 
 const SLOT_TONE: Record<string, string> = { approved: 'bg-doneBg text-doneInk', uploaded: 'bg-openBg text-openInk', in_review: 'bg-waitBg text-waitInk', rejected: 'bg-lateBg text-lateInk', missing: 'bg-lockBg text-lockInk', not_required: 'bg-lockBg text-lockInk' };
 const IMAGE_FORMATS = new Set(['jpg', 'jpeg', 'png', 'heic', 'webp']);
@@ -95,6 +98,10 @@ function SlotCard({ slot, canUpload, onFile, onReplace, onWithdraw, onDeclare, o
   const { t, i18n } = useTranslation();
   const [over, setOver] = useState(false);
   const [history, setHistory] = useState(false);
+  // GAP2-08: review stamps and version compare show only when the area is on in Settings > Advanced operations
+  const adv = useAdvancedOps();
+  const reviewOn = adv.data?.config.document_review.enabled === true;
+  const [reviewFile, setReviewFile] = useState<string | null>(null);
   const [label, setLabel] = useState('');
   const camRef = useRef<HTMLInputElement>(null);
   const annRef = useRef<HTMLInputElement>(null);
@@ -121,8 +128,7 @@ function SlotCard({ slot, canUpload, onFile, onReplace, onWithdraw, onDeclare, o
       {canUpload && !old && onReplace && (
         <label className="btn cursor-pointer min-h-6 min-w-6 px-2 py-1 text-xs" data-testid={`file-replace-${f.id}`} title={t('docs.replace_hint')}>
           <RefreshCw size={12} className="me-1 inline" />{t('docs.replace')}
-          <input type="file" className="sr-only" accept={acceptOf(slot) || undefined} data-testid={`file-replace-input-${f.id}`} disabled={busy}
-            onChange={(e) => { const file = e.target.files?.[0]; if (file) onReplace(file, f.file_group_id); e.target.value = ''; }} />
+          <PlainFile onFile={(picked, reset) => { if (picked) onReplace(picked, f.file_group_id); reset(); }} disabled={busy} extra={{ className: "sr-only", accept: acceptOf(slot) || undefined, testid: `file-replace-input-${f.id}` }} />
         </label>
       )}
       <span className="chip bg-card2" data-testid={`file-v-${f.id}`}>v{f.version}</span>
@@ -132,6 +138,8 @@ function SlotCard({ slot, canUpload, onFile, onReplace, onWithdraw, onDeclare, o
       {f.unknown_capture_date && <span className="chip bg-waitBg text-waitInk" data-testid={`file-unknown-date-${f.id}`}>{t('docs.unknown_capture')}</span>}
       {f.capture_date && <span className="text-xs" data-testid={`file-capture-${f.id}`}>{t('docs.captured', { date: f.capture_date.slice(0, 10) })}</span>}
       {canUpload && !old && <button type="button" className="btn ms-auto min-h-6 min-w-6 px-2 py-1 text-xs" aria-label={t('docs.withdraw')} data-testid={`file-withdraw-${f.id}`} disabled={busy} onClick={() => onWithdraw(f.id)}><Trash2 size={12} /></button>}
+      {reviewOn && <button type="button" className="btn min-h-6 min-w-6 px-2 py-1 text-xs" aria-expanded={reviewFile === f.id} data-testid={`file-review-${f.id}`} onClick={() => setReviewFile(reviewFile === f.id ? null : f.id)}>{t('docReview.review')}</button>}
+      {reviewOn && reviewFile === f.id && <DocumentReview file={f} others={slot.files.filter((x) => x.id !== f.id)} />}
     </li>
   );
   return (
@@ -167,8 +175,8 @@ function SlotCard({ slot, canUpload, onFile, onReplace, onWithdraw, onDeclare, o
       )}
       {canUpload && needsMarks && (
         <div className="mt-2 flex flex-wrap gap-3 text-xs" data-testid={`slot-marks-${slot.id}`}>
-          {slot.needs_signature && <label className="flex items-center gap-1"><input type="checkbox" data-testid={`slot-mark-signed-${slot.id}`} checked={signed} onChange={(e) => setSigned(e.target.checked)} />{t('docs.mark_signed')}</label>}
-          {slot.needs_stamp && <label className="flex items-center gap-1"><input type="checkbox" data-testid={`slot-mark-stamped-${slot.id}`} checked={stamped} onChange={(e) => setStamped(e.target.checked)} />{t('docs.mark_stamped')}</label>}
+          {slot.needs_signature && <label className="flex items-center gap-1"><PlainInput type="yes_no" code="field" value={(signed) ? 'true' : ''} onChange={(nv) => setSigned((nv === 'true'))} extra={{ testid: `slot-mark-signed-${slot.id}` }} />{t('docs.mark_signed')}</label>}
+          {slot.needs_stamp && <label className="flex items-center gap-1"><PlainInput type="yes_no" code="field" value={(stamped) ? 'true' : ''} onChange={(nv) => setStamped((nv === 'true'))} extra={{ testid: `slot-mark-stamped-${slot.id}` }} />{t('docs.mark_stamped')}</label>}
         </div>
       )}
       {canUpload && (
@@ -176,7 +184,7 @@ function SlotCard({ slot, canUpload, onFile, onReplace, onWithdraw, onDeclare, o
           <label data-testid={`slot-drop-${slot.id}`} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={drop}
             className={`flex min-w-48 flex-1 cursor-pointer items-center justify-center gap-2 rounded-md border border-dashed p-2 text-sm ${over ? 'border-accent bg-accentSoft' : 'border-line text-mute hover:bg-hover'}`}>
             <FileUp size={14} />{t('drawer.drop')}
-            <input type="file" className="sr-only" accept={acceptOf(slot) || undefined} data-testid={`slot-input-${slot.id}`} onChange={(e) => { const f = e.target.files?.[0]; if (f) give(f); e.target.value = ''; }} />
+            <PlainFile onFile={(f, reset) => { if (f) give(f); reset(); }} extra={{ className: "sr-only", accept: acceptOf(slot) || undefined, testid: `slot-input-${slot.id}` }} />
           </label>
           {camera(slot) && (
             <>
@@ -203,7 +211,7 @@ function SlotCard({ slot, canUpload, onFile, onReplace, onWithdraw, onDeclare, o
         <details className="mt-1 text-xs">
           <summary className="cursor-pointer text-mute">{t('docs.more')}</summary>
           <div className="mt-1 flex gap-2">
-            <input className="input py-1 text-sm" aria-label={t('docs.candidate_label')} placeholder={t('docs.candidate_label')} data-testid={`slot-candidate-input-${slot.id}`} value={label} maxLength={100} onChange={(e) => setLabel(e.target.value)} />
+            <PlainInput type="text" code="field" value={label} onChange={(nv) => setLabel(nv)} extra={{ className: "input py-1 text-sm", 'aria-label': t('docs.candidate_label'), placeholder: t('docs.candidate_label'), testid: `slot-candidate-input-${slot.id}`, maxLength: 100 }} />
             <button type="button" className="btn text-sm" data-testid={`slot-add-candidate-${slot.id}`} disabled={!label.trim() || busy} onClick={() => { onAddCandidate(label.trim()); setLabel(''); }}><Plus size={12} />{t('docs.add_candidate')}</button>
           </div>
         </details>

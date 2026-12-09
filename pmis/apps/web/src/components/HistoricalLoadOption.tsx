@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import type { HistoricalWaiver } from '@/api/historicalWaiver';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 export interface HistoricalChoice { on: boolean; reason: string }
 export const NO_HISTORICAL: HistoricalChoice = { on: false, reason: '' };
@@ -17,7 +18,7 @@ export function HistoricalLoadOption({ waiver, value, onChange, testid = 'hl' }:
     <fieldset className="space-y-2 rounded-md border border-line bg-waitBg p-3 text-sm" data-testid={`${testid}-option`}>
       <legend className="px-1 font-semibold text-waitInk">{t('hw.option_title')}</legend>
       <label className="flex items-start gap-2">
-        <input type="checkbox" data-testid={`${testid}-toggle`} checked={value.on} onChange={(e) => onChange({ ...value, on: e.target.checked })} />
+        <PlainInput type="yes_no" code="field" value={(value.on) ? 'true' : ''} onChange={(nv) => onChange({ ...value, on: (nv === 'true') })} extra={{ testid: `${testid}-toggle` }} />
         <span>
           <span className="font-semibold">{t('hw.option_label')}</span>
           <span className="block text-mute" data-testid={`${testid}-hint`}>{t('hw.option_hint', { cutoff: waiver.cutoff_date ?? '' })}</span>
@@ -28,7 +29,7 @@ export function HistoricalLoadOption({ waiver, value, onChange, testid = 'hl' }:
       {value.on && (
         <div>
           <label htmlFor={`${testid}-reason`} className="font-semibold">{t('hw.option_reason')}</label>
-          <textarea id={`${testid}-reason`} data-testid={`${testid}-reason`} className="input mt-1 min-h-16 w-full" value={value.reason} onChange={(e) => onChange({ ...value, reason: e.target.value })} />
+          <PlainInput type="longtext" code="field" value={value.reason} onChange={(nv) => onChange({ ...value, reason: nv })} extra={{ id: `${testid}-reason`, testid: `${testid}-reason`, className: "input mt-1 min-h-16 w-full" }} />
           {value.reason.trim().length < 3 && <p className="mt-1 text-xs text-lateInk" data-testid={`${testid}-reason-needed`}>{t('common.reason_required')}</p>}
         </div>
       )}

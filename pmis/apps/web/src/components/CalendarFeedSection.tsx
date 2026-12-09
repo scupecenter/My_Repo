@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { feedUrl, useMyCalendarFeed, useRevokeCalendarFeed, useSetCalendarFeed } from '@/api/calendarFeed';
 import { Tip } from '@/components/Tip';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
  * Profile > My calendar feed (D4, contract 0.15.460). A private link a calendar app subscribes to: it lists only my own dated items (my planned
@@ -47,7 +48,7 @@ export function CalendarFeedSection() {
         <div className="space-y-1" data-testid="calfeed-link-box">
           <p className="text-sm font-semibold">{t('calFeed.once')}</p>
           <div className="flex items-center gap-2">
-            <input readOnly dir="ltr" className="input w-full font-mono text-xs" value={link} aria-label={t('calFeed.link')} data-testid="calfeed-link" onFocus={(e) => e.currentTarget.select()} />
+            <PlainInput type="text" code="calfeed-link" value={link} onChange={() => undefined} extra={{ readOnly: true, dir: 'ltr', className: 'input w-full font-mono text-xs', 'aria-label': t('calFeed.link'), testid: 'calfeed-link', onFocus: (e) => e.currentTarget.select() }} />
             <Tip text={t('calFeed.copy')}><button type="button" className="btn" aria-label={t('calFeed.copy')} data-testid="calfeed-copy" onClick={copy}><Copy size={16} aria-hidden /></button></Tip>
           </div>
         </div>)}

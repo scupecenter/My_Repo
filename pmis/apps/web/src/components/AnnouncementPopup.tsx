@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useRespond, usePendingAnnouncements } from '@/api/msg';
 import { errorCodes, fmtDateTime } from '@/lib/time';
 import { errText } from './FormDialog';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 type Draft = { mode: 'ask' | 'disagree'; note: string };
 
@@ -54,7 +55,7 @@ export function AnnouncementPopup() {
           {draft.mode === 'disagree' && (
             <div>
               <label htmlFor="ann-popup-note" className="text-sm font-semibold">{t('annPopup.note')}</label>
-              <textarea id="ann-popup-note" data-testid="ann-popup-note" className="input mt-1 min-h-20" maxLength={2000} autoFocus value={draft.note} onChange={(e) => set({ note: e.target.value })} aria-describedby="ann-popup-note-hint" />
+              <PlainInput type="longtext" code="ann-popup-note" value={draft.note} onChange={(nv) => set({ note: nv })} extra={{ id: "ann-popup-note", testid: "ann-popup-note", className: "input mt-1 min-h-20", maxLength: 2000, autoFocus: true, 'aria-describedby': "ann-popup-note-hint" }} />
               <p id="ann-popup-note-hint" className="mt-1 text-xs text-mute">{t('annPopup.note_hint')}</p>
             </div>
           )}
