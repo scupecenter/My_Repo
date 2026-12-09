@@ -1,3 +1,4 @@
+import { Select } from '@/components/Select';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
@@ -38,7 +39,8 @@ export function CustomFactorsSettings() {
       <p className="text-sm text-mute">{t('companyScore.custom_note')}</p>
       {!cur.length && <p className="text-sm" data-testid="cfactor-none">{t('companyScore.custom_none')}</p>}
       {!!cur.length && (
-        <table className="w-full text-sm">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
           <thead className="text-mute"><tr><th className="p-2 text-start">{t('companyScore.factor')}</th><th className="p-2 text-start">{t('companyScore.custom_measure')}</th><th className="p-2 text-start">{t('companyScore.weight')}</th><th className="p-2" /></tr></thead>
           <tbody>
             {cur.map((f, i) => (
@@ -54,7 +56,8 @@ export function CustomFactorsSettings() {
               </tr>
             ))}
           </tbody>
-        </table>
+          </table>
+        </div>
       )}
       <p className={over ? 'text-sm text-lateInk' : 'text-sm text-mute'} role={over ? 'alert' : undefined} data-testid="cfactor-sum">{t('companyScore.custom_sum', { n: total })}</p>
       {!ro && (
@@ -75,9 +78,9 @@ export function CustomFactorsSettings() {
             <label className="text-sm font-semibold">{t('companyScore.custom_label_ar')}
               <input className="input mt-1 font-normal" dir="rtl" data-testid="cfactor-ar" value={edit.f.label_ar} onChange={(e) => setEdit({ ...edit, f: { ...edit.f, label_ar: e.target.value } })} /></label>
             <label className="text-sm font-semibold sm:col-span-2">{t('companyScore.custom_measure')}
-              <select className="input mt-1 font-normal" data-testid="cfactor-measure" value={edit.f.measure} onChange={(e) => setEdit({ ...edit, f: { ...edit.f, measure: e.target.value } })}>
+              <Select className="input mt-1 font-normal" data-testid="cfactor-measure" value={edit.f.measure} onChange={(e) => setEdit({ ...edit, f: { ...edit.f, measure: e.target.value } })}>
                 {q.data.measures.map((m) => <option key={m} value={m}>{t(`companyScore.m_${m}`)}</option>)}
-              </select></label>
+              </Select></label>
             <label className="text-sm font-semibold">{t('companyScore.custom_good')}
               <input type="number" className="input mt-1 font-normal" data-testid="cfactor-good" value={edit.f.good} onChange={(e) => setEdit({ ...edit, f: { ...edit.f, good: Number(e.target.value) } })} /></label>
             <label className="text-sm font-semibold">{t('companyScore.custom_bad')}

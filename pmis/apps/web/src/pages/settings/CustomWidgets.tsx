@@ -1,11 +1,13 @@
+import { Select } from '@/components/Select';
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { nextCustomCode, useCustomWidgets, useSetCustomWidgets, type CustomWidget } from "@/api/customWidgets";
 import { useRegisterDefs } from "@/api/registers";
-import { useFilterFields, type FilterTree } from "@/api/views";
+import { useFilterFields, useSavedViews, type FilterTree } from "@/api/views";
 import { FilterTreeEditor } from "@/components/FilterBuilder";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
+import { kindOf, WIDGET_KINDS } from "./widgetLibrary";
 
 const MEASURES = ["count", "share", "avg_days"] as const;
 const CHARTS = ["none", "bar", "donut"] as const;
@@ -26,6 +28,7 @@ export function CustomWidgets({ addOpen, onAddClose }: { addOpen: boolean; onAdd
   const [to, setTo] = useState("");
   const [removing, setRemoving] = useState<string | null>(null);
   const fields = useFilterFields(reg ? `register-${reg}` : "", !!reg);
+  const views = useSavedViews(reg ? `register-${reg}` : "");
   if (!q.data) return null;
   const s = q.data;
   const dates = (fields.data?.items ?? []).filter((f) => f.type === "date");
@@ -75,12 +78,30 @@ export function CustomWidgets({ addOpen, onAddClose }: { addOpen: boolean; onAdd
               <input className="input mt-1" maxLength={80} dir="rtl" data-testid="custom-widget-name-ar" value={name.ar} onChange={(e) => setName({ ...name, ar: e.target.value })} />
             </label>
           </div>
-          <label className="block text-sm" title={t("customWidgets.register_hint")}>{t("customWidgets.register")}
-            <select className="input mt-1" data-testid="custom-widget-register" value={reg} onChange={(e) => { setReg(e.target.value); setTree({ op: "and", items: [] }); setFrom(""); setTo(""); }}>
-              <option value="">{t("customWidgets.pick")}</option>
-              {(regs.data ?? []).map((d) => <option key={d.register_key} value={d.register_key}>{(i18n.language === "ar" && d.name_ar) || d.name_en}</option>)}
+          <label className="block text-sm" title={t("customWidgets.kind_hint")}>{t("customWidgets.kind_label")}
+            <select className="input mt-1" data-testid="custom-widget-kind" value={kindOf(measure, chart)?.id ?? ""}
+              onChange={(e) => { const k = WIDGET_KINDS.find((x) => x.id === e.target.value); if (k) { setMeasure(k.measure); setChart(k.chart); } }}>
+              <option value="">{t("customWidgets.kind.custom")}</option>
+              {WIDGET_KINDS.map((k) => <option key={k.id} value={k.id}>{t(`customWidgets.kind.${k.id}`)}</option>)}
             </select>
           </label>
+          <label className="block text-sm" title={t("customWidgets.register_hint")}>{t("customWidgets.register")}
+            <Select className="input mt-1" data-testid="custom-widget-register" value={reg} onChange={(e) => { setReg(e.target.value); setTree({ op: "and", items: [] }); setFrom(""); setTo(""); }}>
+              <option value="">{t("customWidgets.pick")}</option>
+              {(regs.data ?? []).map((d) => <option key={d.register_key} value={d.register_key}>{(i18n.language === "ar" && d.name_ar) || d.name_en}</option>)}
+            </Select>
+          </label>
+          {reg && (views.data?.items ?? []).some((v) => v.filters.advanced) && (
+            <label className="block text-sm" title={t("customWidgets.view_hint")}>{t("customWidgets.view_label")}
+              <select className="input mt-1" data-testid="custom-widget-view" value="" onChange={(e) => {
+                const v = (views.data?.items ?? []).find((x) => x.id === e.target.value);
+                if (v?.filters.advanced) setTree(v.filters.advanced as FilterTree);
+              }}>
+                <option value="">{t("customWidgets.view_pick")}</option>
+                {(views.data?.items ?? []).filter((v) => v.filters.advanced).map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+              </select>
+            </label>
+          )}
           {reg && fields.data && (
             <div className="space-y-1" data-testid="custom-widget-filter">
               <p className="text-sm font-semibold">{t("customWidgets.filter")}</p>
@@ -89,24 +110,24 @@ export function CustomWidgets({ addOpen, onAddClose }: { addOpen: boolean; onAdd
           )}
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block text-sm">{t("customWidgets.measure_label")}
-              <select className="input mt-1" data-testid="custom-widget-measure" value={measure} onChange={(e) => setMeasure(e.target.value as typeof measure)}>
+              <Select className="input mt-1" data-testid="custom-widget-measure" value={measure} onChange={(e) => setMeasure(e.target.value as typeof measure)}>
                 {MEASURES.map((m) => <option key={m} value={m} title={t(`customWidgets.measure_hint.${m}`)}>{t(`customWidgets.measure.${m}`)}</option>)}
-              </select>
+              </Select>
             </label>
             <label className="block text-sm">{t("customWidgets.chart")}
-              <select className="input mt-1" data-testid="custom-widget-chart" value={chart} onChange={(e) => setChart(e.target.value as typeof chart)}>
+              <Select className="input mt-1" data-testid="custom-widget-chart" value={chart} onChange={(e) => setChart(e.target.value as typeof chart)}>
                 {CHARTS.map((c) => <option key={c} value={c}>{t(`customWidgets.chart_${c}`)}</option>)}
-              </select>
+              </Select>
             </label>
           </div>
           {measure === "avg_days" && (
             <div className="grid gap-3 sm:grid-cols-2">
               {([["from", from, setFrom], ["to", to, setTo]] as const).map(([k, val, fn]) => (
                 <label key={k} className="block text-sm">{t(`customWidgets.date_${k}`)}
-                  <select className="input mt-1" data-testid={`custom-widget-date-${k}`} value={val} onChange={(e) => fn(e.target.value)}>
+                  <Select className="input mt-1" data-testid={`custom-widget-date-${k}`} value={val} onChange={(e) => fn(e.target.value)}>
                     <option value="">{t("customWidgets.pick")}</option>
                     {dates.map((f) => <option key={f.key} value={f.key}>{(i18n.language === "ar" && f.label_ar) || f.label_en}</option>)}
-                  </select>
+                  </Select>
                 </label>
               ))}
             </div>

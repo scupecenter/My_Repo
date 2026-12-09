@@ -1,3 +1,4 @@
+import { Select } from '@/components/Select';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePartyTypeMap, useSavePartyTypeMap, type PartyTypeMapRow } from '@/api/companies';
@@ -38,9 +39,9 @@ export function PartyTypeMap() {
               <tr key={x.source} data-testid={`ptm-row-${x.source}`}>
                 <td>{label(x.source)}</td>
                 <td>
-                  <select className="input" disabled={!can} data-testid={`ptm-type-${x.source}`} value={x.party_type} onChange={(e) => set(x.source, e.target.value)}>
+                  <Select className="input" disabled={!can} data-testid={`ptm-type-${x.source}`} value={x.party_type} onChange={(e) => set(x.source, e.target.value)}>
                     {q.data.party_types.map((pt) => <option key={pt} value={pt}>{t(`partyTypeMap.types.${pt}`, { defaultValue: pt })}</option>)}
-                  </select>
+                  </Select>
                 </td>
               </tr>
             ))}
