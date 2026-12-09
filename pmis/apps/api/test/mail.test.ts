@@ -36,10 +36,10 @@ afterAll(async () => {
 
 const mail = (): MailService => app.get(MailService);
 const outbox = async (id: string): Promise<Record<string, any>> => (await db.query('SELECT * FROM mail_outbox WHERE id = $1', [id])).rows[0];
-/** Makes a waiting mail due now (the outbox guard lets only pmis_definer change a row). */
+/** Makes a waiting mail due now (the outbox guard lets only sham_definer change a row). */
 async function makeDue(id: string): Promise<void> {
   await db.query('BEGIN');
-  await db.query('SET LOCAL ROLE pmis_definer');
+  await db.query('SET LOCAL ROLE sham_definer');
   await db.query('UPDATE mail_outbox SET next_attempt_at = now() WHERE id = $1', [id]);
   await db.query('COMMIT');
 }
@@ -256,7 +256,7 @@ describe('the queue: sendToUser, the worker, retry and the dead letter', () => {
     expect(await mail().sendToUser('00000000-0000-4000-8000-000000000001', { kind: 'identity.notice', subject: 's', text: 't' })).toBeNull();
   });
 
-  it('pmis_app cannot read, change or empty the outbox directly', async () => {
+  it('sham_app cannot read, change or empty the outbox directly', async () => {
     const app2 = new PgClient({ connectionString: process.env.TEST_DATABASE_URL_P9M });
     await app2.connect();
     try {
