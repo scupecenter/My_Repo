@@ -1967,7 +1967,7 @@ Lines that open pull requests add to the status and docs files and that are not 
 
 - # Workspace — Infrastructure Sizing Tool v1.0 (2026-10-26) _(#1773)_
 - A standalone, offline calculator that estimates servers (vCPU, RAM, disk), storage growth, backups and restore time for the PMIS components (nginx, web, API, workers, PostgreSQL 16, Redis, MinIO) on an on-prem Docker Compose server. _(#1773)_
-- أداة مستقلة تعمل دون اتصال بالشبكة لتقدير الخوادم (vCPU وRAM والقرص) ونمو التخزين والنسخ الاحتياطي وزمن الاستعادة لمكوّنات PMIS (nginx والويب وAPI والعمّال وPostgreSQL 16 وRedis وMinIO) على خادم داخلي بنظام Docker Compose. _(#1773)_
+- أداة مستقلة تعمل دون اتصال بالشبكة لتقدير الخوادم (vCPU وRAM والقرص) ونمو التخزين والنسخ الاحتياطي وزمن الاستعادة لمكوّنات Sham PMIS (nginx والويب وAPI والعمّال وPostgreSQL 16 وRedis وMinIO) على خادم داخلي بنظام Docker Compose. _(#1773)_
 
 ## sham/tools/master-import/README.md (8 lines)
 
