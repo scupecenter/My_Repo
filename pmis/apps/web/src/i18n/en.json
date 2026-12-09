@@ -10461,6 +10461,14 @@
     "flag_late_tasks": "Late tasks"
   },
   "gantt": {
+    "zoom": "Zoom",
+    "zoom_fit": "Fit",
+    "zoom_quarter": "Quarter",
+    "zoom_month": "Month",
+    "zoom_week": "Week",
+    "zoom_day": "Day",
+    "export": "Export image",
+    "export_tip": "Save the timeline as a PNG picture. Milestones are drawn as diamonds.",
     "cpm": "Critical path method:",
     "cpm_tip": "Float is the number of days a stage can slip without moving the finish date. Computed on the screen from the dates above; nothing is saved.",
     "cpm_summary": "{{critical}} stages have no float (critical), {{near}} have {{days}} days or less (near critical).",
