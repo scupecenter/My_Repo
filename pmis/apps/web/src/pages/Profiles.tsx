@@ -12,6 +12,7 @@ import { useToast } from '@/components/Toast';
 import { Tip } from '@/components/Tip';
 import { profilePreviewOn } from '@/lib/profilePreview';
 import { columnFull, describeGrants, filterRows, grantDiff, grantKey, rowFull, setColumn, setRow, startFrom } from '@/lib/profileGrid';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 
 const gk = grantKey;
 
@@ -111,6 +112,14 @@ export function Profiles() {
   const list = useProfiles(all);
   const [copy, setCopy] = useState<PermissionProfile | null>(null);
   const [dlg, setDlg] = useState<null | 'new' | PermissionProfile>(null);
+  const pcols: StdCol<PermissionProfile>[] = [
+    { id: 'name', label: t('roles.name'), w: 260, pinned: true, multi: true, cell: (p) => <><span className="font-semibold">{(i18n.language === 'ar' && p.name_ar) || p.name_en}</span>{p.description && <div className="text-xs font-normal text-mute">{p.description}</div>}</>, text: (p) => ((i18n.language === 'ar' && p.name_ar) || p.name_en) },
+    { id: 'code', label: t('profiles.code'), w: 140, cell: (p) => <span className="mono text-xs" dir="ltr">{p.code}</span>, text: (p) => p.code },
+    { id: 'grants', label: t('profiles.grants'), w: 110, cell: (p) => t('profiles.n_grants', { count: p.grants.length }), text: (p) => t('profiles.n_grants', { count: p.grants.length }) },
+    { id: 'assignments', label: t('profiles.assignments'), w: 120, cell: (p) => String(p.assignment_count ?? 0), text: (p) => String(p.assignment_count ?? 0) },
+    { id: 'status', label: t('users.status'), w: 110, cell: (p) => <span className={`chip ${p.is_active ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`}>{p.is_active ? t('profiles.active') : t('profiles.inactive')}</span>, text: (p) => (p.is_active ? t('profiles.active') : t('profiles.inactive')) },
+    { id: 'actions', label: '', w: 200, action: true, text: () => '', cell: (p) => <span className="text-end"><button className="btn" data-testid={`profile-edit-${p.code}`} onClick={() => setDlg(p)}>{t('common.edit')}</button> <Tip text={t('roles.duplicate_tip')}><button type="button" className="btn px-2" data-testid={`profile-copy-${p.code}`} aria-label={`${t('roles.duplicate')} ${(i18n.language === 'ar' && p.name_ar) || p.name_en}`} onClick={() => setCopy(p)}><Copy size={14} aria-hidden /></button></Tip></span> },
+  ];
   return (
     <div data-testid="page-profiles">
       <AccessRequestsPanel />
@@ -121,22 +130,9 @@ export function Profiles() {
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="profiles-inactive" checked={all} onChange={(e) => setAll(e.target.checked)} />{t('profiles.include_inactive')}</label>
         <button className="btn btn-accent" data-testid="profile-new" onClick={() => setDlg('new')}><Plus size={16} />{t('profiles.new')}</button>
       </div>
-      <div className="card overflow-x-auto"><table className="w-full text-sm">
-        <thead className="border-b border-line bg-card2 text-mute"><tr><th className="p-2 text-start">{t('roles.name')}</th><th className="p-2 text-start">{t('profiles.code')}</th><th className="p-2 text-start">{t('profiles.grants')}</th><th className="p-2 text-start">{t('profiles.assignments')}</th><th className="p-2 text-start">{t('users.status')}</th><th className="p-2" /></tr></thead>
-        <tbody data-testid="profiles-list">
-          {(list.data ?? []).map((p) => (
-            <tr key={p.id} className="border-b border-line" data-testid={`profile-row-${p.code}`}>
-              <td className="p-2 font-semibold">{(i18n.language === 'ar' && p.name_ar) || p.name_en}{p.description && <div className="text-xs font-normal text-mute">{p.description}</div>}</td>
-              <td className="mono p-2 text-xs" dir="ltr">{p.code}</td>
-              <td className="p-2">{t('profiles.n_grants', { count: p.grants.length })}</td>
-              <td className="p-2">{p.assignment_count ?? 0}</td>
-              <td className="p-2"><span className={`chip ${p.is_active ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`}>{p.is_active ? t('profiles.active') : t('profiles.inactive')}</span></td>
-              <td className="p-2 text-end"><button className="btn" data-testid={`profile-edit-${p.code}`} onClick={() => setDlg(p)}>{t('common.edit')}</button> <Tip text={t('roles.duplicate_tip')}><button type="button" className="btn px-2" data-testid={`profile-copy-${p.code}`} aria-label={`${t('roles.duplicate')} ${(i18n.language === 'ar' && p.name_ar) || p.name_en}`} onClick={() => setCopy(p)}><Copy size={14} aria-hidden /></button></Tip></td>
-            </tr>
-          ))}
-          {list.isSuccess && !(list.data ?? []).length && <tr><td colSpan={6} className="p-6 text-center text-mute" data-testid="profiles-empty">{t('profiles.empty')}</td></tr>}
-        </tbody>
-      </table></div>
+      <StandardTable<PermissionProfile> screen="profiles" testid="profiles" cols={pcols} rows={list.data ?? []} loading={list.isPending}
+        rowId={(p) => p.id} rowTestId={(p) => `profile-row-${p.code}`}
+        empty={t('profiles.empty')} exportName="profiles" noun="items" />
       {copy && <ProfileForm key={`copy-${copy.id}`} from={copy} onClose={() => setCopy(null)} />}
       {dlg && <ProfileForm key={dlg === 'new' ? 'new' : dlg.id} profile={dlg === 'new' ? undefined : dlg} onClose={() => setDlg(null)} />}
     </div>
