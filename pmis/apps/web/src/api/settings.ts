@@ -792,7 +792,7 @@ export const useSetDuplicateRowsSettings = () => {
   });
 };
 
-/** 0.15.9555 (migration 9555): recalculate derived values after an import is applied (imports.recalculate_derivatives). Internal on by default, external off by default, an override per register. */
+/** 0.15.9563 (migration 9563): recalculate derived values after an import is applied (imports.recalculate_derivatives). Internal on by default, external off by default, an override per register. */
 export const useImportsRecalculateDerivatives = () => useQuery({ queryKey: ['imports-recalculate-derivatives'], queryFn: () => api.get<ImportsRecalculateDerivatives>('/settings/imports/recalculate-derivatives') });
 export const useSetImportsRecalculateDerivatives = () => {
   const qc = useQueryClient();

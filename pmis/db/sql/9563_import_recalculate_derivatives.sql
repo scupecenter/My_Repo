@@ -1,5 +1,5 @@
--- 9555_import_recalculate_derivatives: after an import batch is applied, its derived (computed) values are recalculated and the result is audited.
--- Mirror: db/sql/9555_import_recalculate_derivatives.sql (kept identical to prisma/migrations/9555_import_recalculate_derivatives/migration.sql).
+-- 9563_import_recalculate_derivatives: after an import batch is applied, its derived (computed) values are recalculated and the result is audited.
+-- Mirror: db/sql/9563_import_recalculate_derivatives.sql (kept identical to prisma/migrations/9563_import_recalculate_derivatives/migration.sql).
 --
 -- WHAT WAS ALREADY THERE (verified, not rebuilt): the template version check (an outdated or never-issued version is refused at staging, and the
 -- header checksum must match), the import audit (import_batch_create and the per-row audit), and the undo of an applied batch (imp_undo_batch).
@@ -19,7 +19,7 @@
 
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('imports.recalculate_derivatives', '{"default": true, "external": false, "registers": {}}'::jsonb,
-        '9555: recalculate derived (computed) values after an import batch is applied. Default for internal imports (on), external imports (off by default), and per register.',
+        '9563: recalculate derived (computed) values after an import batch is applied. Default for internal imports (on), external imports (off by default), and per register.',
         now())
 ON CONFLICT (key) DO NOTHING;
 
@@ -77,7 +77,7 @@ BEGIN
   END LOOP;
   INSERT INTO public.settings (key, value, description, updated_at)
   VALUES ('imports.recalculate_derivatives', '{"default": true, "external": false, "registers": {}}'::jsonb,
-          '9555: recalculate derived values after an import.', now())
+          '9563: recalculate derived values after an import.', now())
   ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'imports.recalculate_derivatives' FOR UPDATE;
   cur := public.imp_recalculate_derivatives_json();

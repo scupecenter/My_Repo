@@ -569,7 +569,7 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/imports'],
   ['get', '/settings/duplicate-rows'],
   ['put', '/settings/duplicate-rows'],
-  // Contract 0.15.9555 (migration 9555): recalculate derived values after an import (imports.recalculate_derivatives).
+  // Contract 0.15.9563 (migration 9563): recalculate derived values after an import (imports.recalculate_derivatives).
   ['get', '/settings/imports/recalculate-derivatives'],
   ['put', '/settings/imports/recalculate-derivatives'],
   // Contract 0.15.322 (migration 0492; apps/api: settings): the upload policy of the imports (D49 part 3).

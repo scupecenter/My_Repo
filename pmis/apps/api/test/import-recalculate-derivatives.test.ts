@@ -5,7 +5,7 @@ import { beginAs, makeAdmin, superDb } from './helpers';
 import { makeSite } from './wf-helpers';
 
 /**
- * Migration 9555: an import recalculates derived (computed) values. The template version check, the import audit and the undo already
+ * Migration 9563: an import recalculates derived (computed) values. The template version check, the import audit and the undo already
  * existed; what is verified and governed here is the recalculation itself: a record written by an import carries fresh derived values
  * (a stale value in the file never wins), an applied batch can be recalculated as a whole with an audit row, internal imports are on
  * by default, external imports are off by default, and a register can be switched off. Every case runs in a rolled-back transaction.
@@ -47,7 +47,7 @@ const setting = async () => (await db.query(`SELECT imp_recalculate_derivatives_
   default: boolean; external: boolean; registers: Record<string, boolean>; version: number; can_edit: boolean;
 };
 
-describe('import recalculates derivatives (9555)', () => {
+describe('import recalculates derivatives (9563)', () => {
   it('defaults: internal on, external off; the setting changes only with a reason and the current version, and is audited', async () => {
     await db.query('BEGIN');
     await beginAs(db, adminId);
