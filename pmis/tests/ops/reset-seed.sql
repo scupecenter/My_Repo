@@ -202,12 +202,12 @@ INSERT INTO import_batch_rows (id, batch_id, row_no, target_entity, payload, act
 INSERT INTO site_drafts (id, site_code, region_id, data, created_by, batch_id, batch_row_id) VALUES (pg_temp.i('draft'), 'RST-00003', 1, '{}', pg_temp.i('user2'), pg_temp.i('proj_batch'), pg_temp.i('proj_row'));
 INSERT INTO import_batch_jobs (batch_id, kind, action, actor_id, stepup_verified, prev_status, rows_total) VALUES (pg_temp.i('proj_batch'), 'submit', NULL, pg_temp.i('user2'), false, 'validated', 1);
 INSERT INTO master_reconciliation_runs (id, file_name, file_sha256, file_size, structure, created_by, storage_key)
-VALUES (pg_temp.i('mi_run'), 'GSDN_Site_Master.xlsx', repeat('9', 64), 100, '{}', pg_temp.i('admin'), 'imports/2026/11/project-master-file');
+VALUES (pg_temp.i('mi_run'), 'PMIS_Site_Master.xlsx', repeat('9', 64), 100, '{}', pg_temp.i('admin'), 'imports/2026/11/project-master-file');
 INSERT INTO master_reconciliation_rows (run_id, row_no, cells) VALUES (pg_temp.i('mi_run'), 1, '{}');
 INSERT INTO master_reconciliation_diffs (run_id, ord, sheet, row_no, kind, reason) VALUES (pg_temp.i('mi_run'), 1, 'Master', 1, 'missing_in_pmis', 'synthetic');
 INSERT INTO mi_apply_jobs (run_id, actor_id, mode, reason, sites_total) VALUES (pg_temp.i('mi_run'), pg_temp.i('admin'), 'submit', 'synthetic', 1);
 INSERT INTO import_uploads (actor_id, kind, file_name, file_sha256, mode, units_total, file_rows, unit_rows_total, run_id)
-VALUES (pg_temp.i('admin'), 'legacy', 'GSDN_Site_Master.xlsx', repeat('8', 64), 'submit', 1, 1, 1, pg_temp.i('mi_run'));
+VALUES (pg_temp.i('admin'), 'legacy', 'PMIS_Site_Master.xlsx', repeat('8', 64), 'submit', 1, 1, 1, pg_temp.i('mi_run'));
 INSERT INTO hrf_stage_marks (xid, actor_id, run_id) VALUES (1, pg_temp.i('admin'), pg_temp.i('mi_run'));
 INSERT INTO hgd_marks (xid, kind, key) VALUES (1, 'synthetic', 'k');
 
