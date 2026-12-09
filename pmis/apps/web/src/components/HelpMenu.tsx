@@ -25,7 +25,7 @@ export function HelpMenu() {
         <Popover.Content align="end" sideOffset={6} data-testid="help-menu" className="card z-50 w-60 p-2">
           <Popover.Close asChild><button className={item} data-testid="help-guide" onClick={() => nav('/guide')}><BookOpen size={14} />{t('top.guide')}</button></Popover.Close>
           <Popover.Close asChild><button className={item} data-testid="help-shortcuts" onClick={() => window.dispatchEvent(new Event('sham:shortcuts'))}><Keyboard size={14} />{t('help.shortcuts')}</button></Popover.Close>
-          <Popover.Close asChild><button className={item} data-testid="help-tour" onClick={() => window.dispatchEvent(new Event('gsdn:tour'))}><Route size={14} />{t('help.tour')}</button></Popover.Close>
+          <Popover.Close asChild><button className={item} data-testid="help-tour" onClick={() => window.dispatchEvent(new Event('sham:tour'))}><Route size={14} />{t('help.tour')}</button></Popover.Close>
           <Popover.Close asChild><button className={item} data-testid="help-whats-new" onClick={() => nav('/whats-new')}><Sparkles size={14} />{t('top.whats_new')}<WhatsNewDot /></button></Popover.Close>
           {links.length > 0 && (
             <div className="mt-1 border-t border-line pt-1" data-testid="help-support">
