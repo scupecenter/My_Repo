@@ -17,7 +17,7 @@ for (const locale of ['en', 'ar'] as const) {
       await expect(page.getByTestId('ann-warning')).toBeVisible();
       await expect(page.getByTestId('ann-new-submit')).toBeDisabled();
       await page.getByTestId('ann-title').fill(title);
-      await page.getByTestId('ann-body').fill('Line one\nLine two');
+      await page.getByTestId('ann-new').getByTestId('ann-body').fill('Line one\nLine two');
       await page.getByTestId('ann-all').check();
       await page.getByTestId('ann-new-submit').click();
       await expect(page.getByTestId('ann-new')).toHaveCount(0);
