@@ -5,7 +5,7 @@ import { OoxmlWorkbook, SheetCell } from './ooxml-reader';
 /**
  * Migration 0093 (owner decision 2026-11-12, "Everything from the one file"; CHANGELOG 135): the register sheets of the owner's Site Master (RF & Design,
  * Acquisition, Permission Log, PR-PO, GECOL, HLC, As-Built, Risk Register), read from the file stored with the import run and mapped onto the columns of the
- * register templates GSDN Workspace issues (TPL-RF ... TPL-RISKS).
+ * register templates Sham PMIS issues (TPL-RF ... TPL-RISKS).
  *
  * The mapping is data, one source of truth: `register-maps/` beside this file (index.csv and one CSV per register), the same files the offline helper
  * `tools/master-import/fill-templates.py` reads. The normalisation is the helper's, mechanical only: spaces, Site IDs trimmed and upper-cased, dates typed
@@ -184,6 +184,22 @@ const cellValue = (c: SheetCell | undefined): string | number | boolean | null =
 };
 
 /** The sheet names the maps read (the reader inflates only those parts). */
+/**
+ * DI-15: the written column names of Settings are added to the file's own list (`master_header` takes `a|b`). The file's own names stay first, so an alias
+ * never changes what a file already read; a column with no master header (a constant) takes none.
+ */
+export function withHeaderAliases(maps: RegisterMap[], aliases: { register: string; template_header: string; label: string }[]): RegisterMap[] {
+  if (aliases.length === 0) return maps;
+  return maps.map((m) => ({
+    ...m,
+    columns: m.columns.map((c) => {
+      if (!c.master_header) return c;
+      const extra = aliases.filter((a) => a.register === m.register && normHeader(a.template_header) === normHeader(c.template_header)).map((a) => a.label.replace(/\|/g, ' '));
+      return extra.length ? { ...c, master_header: [c.master_header, ...extra].join('|') } : c;
+    }),
+  }));
+}
+
 export const registerSheetNames = (maps: RegisterMap[]): string[] => [...new Set(maps.map((m) => m.master_sheet))];
 
 /**
