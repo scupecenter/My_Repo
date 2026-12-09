@@ -8,6 +8,7 @@ import { useSites } from '@/api/sites';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { Tip } from '@/components/Tip';
 import { useToast } from '@/components/Toast';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 
 const ASKABLE = new Set(['text', 'number', 'date', 'list', 'yes_no']);
 type Dlg = { k: 'edit'; f: IntakeForm | null } | { k: 'link'; f: IntakeForm } | { k: 'switch'; f: IntakeForm } | { k: 'delete'; f: IntakeForm } | { k: 'subs'; f: IntakeForm };
@@ -30,6 +31,30 @@ export function IntakeForms() {
   const [err, setErr] = useState<string | null>(null);
   const [shown, setShown] = useState<{ name: string; token: string } | null>(null);
   const items = q.data?.items ?? [];
+  const cols: StdCol<IntakeForm>[] = [
+    { id: 'name', label: t('intake.col_name'), w: 220, multi: true, cell: (f) => <span className="font-semibold"><bdi>{f.name}</bdi><div className="font-mono text-xs font-normal text-mute" dir="ltr">…{f.token_hint}</div></span>, text: (f) => f.name },
+    { id: 'register', label: t('intake.col_register'), w: 160, cell: (f) => regName(f), text: (f) => regName(f) },
+    { id: 'site', label: t('intake.col_site'), w: 120, cell: (f) => <bdi className="font-mono text-xs">{f.site_code}</bdi>, text: (f) => f.site_code },
+    { id: 'owner', label: t('intake.col_owner'), w: 160, cell: (f) => <bdi>{f.owner_name}</bdi>, text: (f) => f.owner_name },
+    { id: 'status', label: t('intake.col_status'), w: 150, multi: true, cell: (f) => {
+      const expired = !!f.expires_at && new Date(f.expires_at) < new Date();
+      const st = !f.is_active ? 's_off' : expired ? 's_expired' : locked ? 's_locked' : 's_on';
+      return <><span className="chip" data-testid={`intake-status-${f.id}`}>{t(`intake.${st}`)}</span>{f.expires_at && <div className="text-xs text-mute">{t('intake.expires', { d: fmt(f.expires_at, lang) })}</div>}</>;
+    }, text: (f) => {
+      const expired = !!f.expires_at && new Date(f.expires_at) < new Date();
+      const st = !f.is_active ? 's_off' : expired ? 's_expired' : locked ? 's_locked' : 's_on';
+      return t(`intake.${st}`);
+    } },
+    { id: 'received', label: t('intake.col_received'), w: 170, multi: true, cell: (f) => <>{t('intake.received', { n: f.submissions_total, d: f.submissions_24h })}<div className="text-xs text-mute">{fmt(f.last_submission_at, lang)}</div></>, text: (f) => t('intake.received', { n: f.submissions_total, d: f.submissions_24h }) },
+    { id: 'actions', label: t('intake.col_actions'), w: 420, action: true, multi: true, cell: (f) => (
+      <span className="flex flex-wrap gap-1">
+        <Tip text={t('intake.submissions_hint')}><button type="button" className="btn px-2 py-1 text-xs" aria-label={t('intake.submissions')} data-testid={`intake-subs-${f.id}`} onClick={() => setDlg({ k: 'subs', f })}><ListChecks size={12} aria-hidden /> {t('intake.submissions')}</button></Tip>
+        <Tip text={t('intake.edit_hint')}><button type="button" className="btn px-2 py-1 text-xs" aria-label={t('intake.edit')} data-testid={`intake-edit-${f.id}`} onClick={() => { setErr(null); setDlg({ k: 'edit', f }); }}><Pencil size={12} aria-hidden /> {t('intake.edit')}</button></Tip>
+        <Tip text={t('intake.link_hint')}><button type="button" className="btn px-2 py-1 text-xs" aria-label={t('intake.link')} data-testid={`intake-link-${f.id}`} disabled={locked} onClick={() => { setErr(null); setDlg({ k: 'link', f }); }}><KeyRound size={12} aria-hidden /> {t('intake.link')}</button></Tip>
+        <Tip text={f.is_active ? t('intake.off_hint') : t('intake.on_hint')}><button type="button" className="btn px-2 py-1 text-xs" aria-label={f.is_active ? t('intake.off') : t('intake.on')} data-testid={`intake-switch-${f.id}`} disabled={!f.is_active && locked} onClick={() => { setErr(null); setDlg({ k: 'switch', f }); }}><Power size={12} aria-hidden /> {f.is_active ? t('intake.off') : t('intake.on')}</button></Tip>
+        {!f.is_active && <Tip text={t('intake.delete_hint')}><button type="button" className="btn px-2 py-1 text-xs" aria-label={t('intake.delete')} data-testid={`intake-delete-${f.id}`} onClick={() => { setErr(null); setDlg({ k: 'delete', f }); }}><Trash2 size={12} aria-hidden /> {t('intake.delete')}</button></Tip>}
+      </span>), text: () => '' },
+  ];
   const locked = q.data?.sharing_locked === true;
   const close = () => { setDlg(null); setErr(null); };
   const run = async (fn: () => Promise<unknown>, ok: string) => { setErr(null); try { await fn(); toast(ok); close(); } catch (e) { setErr(errText(e, t)); } };
@@ -54,34 +79,8 @@ export function IntakeForms() {
       {q.isLoading ? <p className="text-sm text-mute">{t('common.loading')}</p> : items.length === 0 ? (
         <p className="text-sm text-mute" data-testid="intake-empty">{t('intake.empty')}</p>
       ) : (
-        <div className="overflow-x-auto"><table className="w-full text-sm" data-testid="intake-table">
-          <thead><tr className="text-start text-mute">
-            {['col_name', 'col_register', 'col_site', 'col_owner', 'col_status', 'col_received', 'col_actions'].map((k) => <th key={k} className="p-1 text-start">{t(`intake.${k}`)}</th>)}
-          </tr></thead>
-          <tbody>
-            {items.map((f) => {
-              const expired = !!f.expires_at && new Date(f.expires_at) < new Date();
-              const st = !f.is_active ? 's_off' : expired ? 's_expired' : locked ? 's_locked' : 's_on';
-              return (
-                <tr key={f.id} className="border-t border-line" data-testid={`intake-row-${f.id}`}>
-                  <td className="p-1 font-semibold"><bdi>{f.name}</bdi><div className="font-mono text-xs font-normal text-mute" dir="ltr">…{f.token_hint}</div></td>
-                  <td className="p-1">{regName(f)}</td>
-                  <td className="p-1"><bdi className="font-mono text-xs">{f.site_code}</bdi></td>
-                  <td className="p-1"><bdi>{f.owner_name}</bdi></td>
-                  <td className="p-1"><span className="chip" data-testid={`intake-status-${f.id}`}>{t(`intake.${st}`)}</span>{f.expires_at && <div className="text-xs text-mute">{t('intake.expires', { d: fmt(f.expires_at, lang) })}</div>}</td>
-                  <td className="p-1">{t('intake.received', { n: f.submissions_total, d: f.submissions_24h })}<div className="text-xs text-mute">{fmt(f.last_submission_at, lang)}</div></td>
-                  <td className="flex flex-wrap gap-1 p-1">
-                    <Tip text={t('intake.submissions_hint')}><button type="button" className="btn px-2 py-1 text-xs" aria-label={t('intake.submissions')} data-testid={`intake-subs-${f.id}`} onClick={() => setDlg({ k: 'subs', f })}><ListChecks size={12} aria-hidden /> {t('intake.submissions')}</button></Tip>
-                    <Tip text={t('intake.edit_hint')}><button type="button" className="btn px-2 py-1 text-xs" aria-label={t('intake.edit')} data-testid={`intake-edit-${f.id}`} onClick={() => { setErr(null); setDlg({ k: 'edit', f }); }}><Pencil size={12} aria-hidden /> {t('intake.edit')}</button></Tip>
-                    <Tip text={t('intake.link_hint')}><button type="button" className="btn px-2 py-1 text-xs" aria-label={t('intake.link')} data-testid={`intake-link-${f.id}`} disabled={locked} onClick={() => { setErr(null); setDlg({ k: 'link', f }); }}><KeyRound size={12} aria-hidden /> {t('intake.link')}</button></Tip>
-                    <Tip text={f.is_active ? t('intake.off_hint') : t('intake.on_hint')}><button type="button" className="btn px-2 py-1 text-xs" aria-label={f.is_active ? t('intake.off') : t('intake.on')} data-testid={`intake-switch-${f.id}`} disabled={!f.is_active && locked} onClick={() => { setErr(null); setDlg({ k: 'switch', f }); }}><Power size={12} aria-hidden /> {f.is_active ? t('intake.off') : t('intake.on')}</button></Tip>
-                    {!f.is_active && <Tip text={t('intake.delete_hint')}><button type="button" className="btn px-2 py-1 text-xs" aria-label={t('intake.delete')} data-testid={`intake-delete-${f.id}`} onClick={() => { setErr(null); setDlg({ k: 'delete', f }); }}><Trash2 size={12} aria-hidden /> {t('intake.delete')}</button></Tip>}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table></div>
+        <StandardTable screen="intake-forms" testid="intake-table" noun="items" cols={cols} rows={items}
+          rowId={(f) => f.id} rowTestId={(f) => `intake-row-${f.id}`} export={false} />
       )}
 
       {dlg?.k === 'edit' && <EditDialog key={dlg.f?.id ?? 'new'} form={dlg.f} err={err} busy={create.isPending || update.isPending} onClose={close}
