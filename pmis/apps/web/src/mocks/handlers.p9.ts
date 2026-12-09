@@ -78,5 +78,5 @@ export const p9Handlers = [
     setTimeout(() => { runs = runs.map((r) => (r.id === run.id ? { ...r, status: 'ok', progress: 100, checked_through: 905, row_count: 905, head_hash: 'b'.repeat(64), finished_at: new Date().toISOString() } : r)); }, 50);
     return HttpResponse.json(run, { status: 202 });
   }),
-  http.get(`${B}/health`, () => HttpResponse.json({ status: 'ok', checks: { database: 'ok', mail: status.enabled ? 'ok' : 'disabled', integrity: 'ok', jobs: 'ok' } })),
+  http.get(`${B}/health`, () => HttpResponse.json({ status: 'ok', checks: { database: 'ok', migrations: 'ok', storage: 'ok', pdf: 'missing', mail: status.enabled ? 'ok' : 'disabled', integrity: 'ok', jobs: 'ok' } })),
 ];
