@@ -1,6 +1,6 @@
 # Personal labels reach snags, companies and warehouse items (WH-26, migration 1513, contract 0.15.1513)
 
-Status: BUILT locally, draft PR. Product: Telecom Site Delivery Workspace.
+Status: BUILT locally, draft PR. Product: Sham PMIS.
 Consolidated list item 26 (ENG-9). Out of scope here by the owner's answer: "Start from" on site create (not approved), `label:name` search (later). Shared templates management is the sibling PR stacked on ENG-9b (#1545).
 
 ## What it adds
