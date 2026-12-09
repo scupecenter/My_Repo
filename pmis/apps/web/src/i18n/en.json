@@ -7130,6 +7130,7 @@
     "reason": "Reason"
   },
   "outbound": {
+    "event_bi_dataset_changed": "BI dataset changed",
     "channels_title": "Messaging apps and SMS",
     "channels_note": "These messengers are reached today through a webhook destination below that points to your own messaging gateway; the gateway holds the provider key, not this app. Direct delivery from here needs a provider choice and is not switched on. Personal quiet hours and snooze are in each person's notification settings. Pick the notification kinds on each destination; nothing leaves the app until the switch is on.",
     "channel_whatsapp": "Number-based messaging app: through a webhook to your gateway",
@@ -7189,7 +7190,6 @@
     "event_record_status_changed": "Record status changed",
     "event_record_approved": "Record approved",
     "event_record_deleted": "Record deleted (voided)",
-    "event_bi_dataset_changed": "BI dataset changed",
     "event_sla_not_started": "Step not started (SLA)",
     "event_sla_missing_attachment": "Required attachment missing (SLA)",
     "event_sla_escalation": "SLA escalation",

@@ -1181,8 +1181,15 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.1702 (migration 1701; apps/api: bi-feed): the BI feed datasets and its setting (Report Center, BI feed).
   ['get', '/bi/datasets'],
   ['get', '/bi/datasets/:x'],
+  ['get', '/bi/dictionary'],
+  ['get', '/settings/masked-fields'],
+  ['put', '/settings/masked-fields'],
   ['get', '/settings/bi-feed'],
   ['put', '/settings/bi-feed'],
+  // BI OData feed (apps/api: bi/odata): the service document, an entity set and its count.
+  ['get', '/bi/odata'],
+  ['get', '/bi/odata/:x'],
+  ['get', '/bi/odata/:x/$count'],
 ] as const;
 
 /** `GET /users/deleted` and `GET /users/picker` are other operations that the `:id` pattern would swallow; they stay mocked. */

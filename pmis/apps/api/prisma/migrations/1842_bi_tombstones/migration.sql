@@ -89,3 +89,16 @@ INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('bi_feed_applied', 'workflow', NULL,
         jsonb_build_object('table', 'bi_tombstones', 'write', 'bi_tombstone_record', 'read', 'bi_tombstones_read', 'rls', 'region'),
         'BI tombstone table (migration 1842): deletions with the region RLS of the feed.');
+
+-- Data reset coverage (0152): configuration (KEEP). data_reset_plan() is patched in place (0361 pattern), never redefined.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''bi_tombstones''' IN def) = 0 THEN
+    IF position('''register_links''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the anchor register_links was not found'; END IF;
+    def := replace(def, '''register_links''', '''register_links'', ''bi_tombstones''');
+  END IF;
+  EXECUTE def;
+END $$;
+GRANT SELECT, UPDATE ON public.bi_tombstones TO pmis_reset_owner;

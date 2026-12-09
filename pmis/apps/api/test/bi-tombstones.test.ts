@@ -28,6 +28,18 @@ afterAll(async () => {
   await app.close();
 });
 
+/** Door rule: the reader proves a signed job inside the database, so this test signs one (beginAs) in a transaction that is committed (the rows are read back and cleaned up by the test). */
+const asJob = async <T>(run: () => Promise<T>): Promise<T> => {
+  await db.query('BEGIN');
+  try {
+    await beginAs(db, null, { jobName: 'bi_feed' });
+    return await run();
+  } finally {
+    await db.query('COMMIT');
+  }
+};
+
+
 /** Reads the tombstones of DS as the given user, on a raw pmis_app connection inside a transaction. */
 async function readAs(userId: string, since: string | null = null): Promise<{ row_key: string; deleted_at: string }[]> {
   const c = new (await import('pg')).Client({ connectionString: process.env.TEST_DATABASE_URL });
