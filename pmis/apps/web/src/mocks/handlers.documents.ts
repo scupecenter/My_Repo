@@ -125,6 +125,24 @@ export const documentHandlers = [
     save();
     return HttpResponse.json(out);
   }),
+  // E5 (0974): correct the capture date of a current file (reason required; not while the slot is in review or approved)
+  http.patch(`${B}/files/:id/capture`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as { capture_date?: string | null; unknown_capture_date?: boolean; reason?: string };
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (!b.unknown_capture_date && !b.capture_date) return fields({ path: '/capture_date', code: 'required' });
+    for (const site of allSites()) for (const t of tasksOfSite(site)) {
+      const slot = slotsOf(t).find((s) => s.files.some((f) => f.id === params.id));
+      if (!slot) continue;
+      if (['in_review', 'approved', 'not_required'].includes(slot.status)) return problem(409, 'invalid_transition', 'File details can be edited only while the slot is not under review or approved.');
+      const unknown = !!b.unknown_capture_date;
+      const files = slot.files.map((f) => (f.id === params.id ? { ...f, capture_date: unknown ? null : b.capture_date ?? null, unknown_capture_date: unknown } : f));
+      t.slots = slotsOf(t).map((x) => (x.id === slot.id ? { ...slot, files } : x));
+      save();
+      return HttpResponse.json({ file_id: params.id, capture_date: unknown ? null : b.capture_date ?? null, unknown_capture_date: unknown });
+    }
+    return problem(404, 'not_found', 'File not found');
+  }),
   http.get(`${B}/documents`, ({ request }) => {
     const g = guard(); if (g) return g;
     const u = new URL(request.url).searchParams;

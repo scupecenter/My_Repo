@@ -194,6 +194,9 @@ export interface RecordCtx {
   site: Record<string, unknown> | null;
 }
 
+const captureBody = z.object({
+  capture_date: z.string().datetime({ offset: true }).nullable().optional(), unknown_capture_date: z.boolean().optional(), reason: z.string().trim().min(3).max(500),
+}).strict();
 const photoBody = z.object({
   region_id: z.coerce.number().int().positive().optional(), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   update_id: z.string().uuid().optional(), site_id: z.string().uuid(),
@@ -453,6 +456,16 @@ export class DocumentsService {
     const slot = (await this.buildSlots(auth, task)).find((s) => s.id === sid);
     if (!slot) throw problems.notFound();
     return slot;
+  }
+
+  /** E5 (0974): correct one file's capture date (or mark it unknown) from the documents list. Same gate, lock and audit as the other document writes; a reason is required. */
+  async setCapture(auth: AuthContext, fileId: string, raw: unknown): Promise<{ file_id: string; capture_date: string | null; unknown_capture_date: boolean }> {
+    await this.access.requireRegions(SITE_DOCS, 'view');
+    if (!uuidSchema.safeParse(fileId).success) throw problems.notFound();
+    const b = parse(captureBody, raw);
+    const rows = await this.call(() => this.db.tx.$queryRaw<{ r: { file_id: string; capture_date: string | null; unknown_capture_date: boolean } }[]>(
+      Prisma.sql`SELECT doc_set_file_capture(${fileId}::uuid, ${b.capture_date ?? null}::timestamptz, ${b.unknown_capture_date ?? false}::boolean, ${b.reason}::text) AS r`));
+    return rows[0]!.r;
   }
 
   async withdraw(auth: AuthContext, taskId: string, slotId: string, fileId: string): Promise<DocumentSlotDto> {
