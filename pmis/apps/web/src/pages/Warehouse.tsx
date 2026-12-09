@@ -13,6 +13,7 @@ import { useRegisterRecord, useUpdateRecord } from '@/api/registers';
 import { useRegions } from '@/api/sites';
 import type { StockLevel, StockMovement, WarehouseItem } from '@/api/types';
 import { useItemColumns, type ItemColumn } from '@/api/warehouseColumns';
+import { useListCatalogues } from '@/api/lists';
 import { HistoryPanel } from '@/components/RecordTools';
 import { useItemHistory } from '@/api/history';
 import {useStockLots, useAddGateLog, useConfigGaps, useGateLog, useRegionVendors, useSaveRegionVendor, type RegionVendor, useDeleteItem, useDispatchList, useMovements, useQuarantineExit, useReverseMovement, useSaveItem, useStock, useWhDemand, useWhItems, type QuarantineExitBody, useReceive } from '@/api/warehouse';
@@ -490,7 +491,7 @@ function StockLots() {
   );
 }
 
-/** D6: per TE site, the Q65 date (latest approved TE DN) and GSDN Workspace need status, side by side. */
+/** D6: per TE site, the Q65 date (latest approved TE DN) and Sham PMIS need status, side by side. */
 function Dispatch() {
   const { t } = useTranslation();
   const [status, setStatus] = useState('');
@@ -526,6 +527,8 @@ function RegionVendors({ rn }: { rn: (id: number) => string }) {
   const { t } = useTranslation();
   const q = useRegionVendors();
   const save = useSaveRegionVendor();
+  // B1: the vendor options are the active values of the WLVendor list (Settings > Registers > Lists), not a fixed pair
+  const vendors = (useListCatalogues(false).data ?? []).find((c) => c.code === 'WLVendor')?.values.filter((x) => x.is_active) ?? [];
   const [edit, setEdit] = useState<RegionVendor | null>(null);
   const [v, setV] = useState('');
   const rows = q.data?.items ?? [];
@@ -546,8 +549,8 @@ function RegionVendors({ rn }: { rn: (id: number) => string }) {
         <div className="mt-3">
           <InlinePanel testid="wh-vendor-panel" title={t('wh.vendor_edit', { region: rn(edit.region_id) })} onClose={() => setEdit(null)} busy={save.isPending}
             error={save.isError ? registerErrorMessage(t, save.error) : null}
-            onSubmit={(reason) => save.mutate({ region_id: edit.region_id, version: edit.version, wl_vendor: v === '' ? null : (v as 'Cambium' | 'Intracom'), reason }, { onSuccess: () => setEdit(null) })}>
-            <PlainInput type="list" code="vendor" value={v} onChange={setV} extra={{ testid: 'wh-vendor-select', className: 'input w-auto', 'aria-label': t('wh.vendor_pick') }} options={[{ value: '', label: t('wh.vendor_unset') }, { value: 'Cambium', label: 'Cambium' }, { value: 'Intracom', label: 'Intracom' }]} />
+            onSubmit={(reason) => save.mutate({ region_id: edit.region_id, version: edit.version, wl_vendor: v === '' ? null : v, reason }, { onSuccess: () => setEdit(null) })}>
+            <PlainInput type="list" code="vendor" value={v} onChange={setV} extra={{ testid: 'wh-vendor-select', className: 'input w-auto', 'aria-label': t('wh.vendor_pick') }} options={[{ value: '', label: t('wh.vendor_unset') }, ...(edit.wl_vendor && !vendors.some((x) => x.code === edit.wl_vendor) ? [{ value: edit.wl_vendor, label: edit.wl_vendor }] : []), ...vendors.map((x) => ({ value: x.code, label: x.label_en }))]} />
           </InlinePanel>
         </div>
       )}
