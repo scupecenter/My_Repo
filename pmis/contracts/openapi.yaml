@@ -4,6 +4,7 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.1066 (2026-11-29): UX-6 step 1, the checklist of #812 inside any record (migration 1066, mirror `db/sql/1066_record_checklists.sql`). Additive: `GET`/`POST /checklists/{kind}/{entity_id}` and `PATCH`/`DELETE /checklists/{kind}/{entity_id}/{item_id}` for kind task, snag or register_record, with a derived roll-up (`pct`: done / total, or by item weights for the kinds listed in the new ui.features section `checklists.weighted_kinds`). No permission of its own: the right that reads and edits the parent record. The task routes of 0887 are unchanged.
     - 0.15.6021 (2026-12-04): item 29, recurrence of and the carry-over of open meeting actions (migration 6021, mirror `db/sql/6021_recurrence_carry_over.sql`; spec `docs/spec/recurrence-and-carry-over.md`). Additive. (1) `RegisterRecord.recurrence_of` (`id`, `state`; absent when empty): the previous occurrence of a recurring record, set by the schedule job (`pm_schedule_mark_generated`) when it opens the next one; read under the caller's own visibility. New column `register_records.recurrence_of_entity_id`. (2) The setting `meetings.carry_over` (`enabled`, default false) with `GET`/`PUT /settings/meeting-carry-over` (`admin.settings`, reason, If-Match, audit `meeting_carry_over_update`). (3) `GET /registers/meetings/records/{record_id}/carry-state` and `POST /registers/meetings/records/{record_id}/carry-actions`: the open rows of the child list `action_items_list` (status in the ActionStatus group `open`) of the previous meeting of the same title and region are copied into this meeting while it is in entry, through the register's own save (edit right, region, lock and field rules of a normal edit), once per source row, up to the list limit. New child column `carried_from` on `action_items_list` (text, `<entity id>#<row number>`). The POST needs the database EXECUTE of `meeting_carry_actions`, which is a separate step; until it is given the answer is 403 `action_forbidden`.
     - 0.15.8857 (2026-12-07): the UI design list and the delay-party list (migration 8857, mirror `db/sql/8857_sham_brand_delay_party.sql`). Non-additive. `UiBrand` is `current`, `sham`, `executive`, `field`, `obsidian`, `sahara` (users.ui_brand, `ui.identity` default_brand, `PATCH /me/profile`) and `DelayParty` is `gecol`, `hlc`, `client`, `contractor`, `external`, `sham` (`POST /tasks/{task_id}/delay-periods`). The design changes the sidebar, the accent, the page background, lines and type size only, never the status colours. A delay period is attributed to its party; the value is checked by `delay_period_propose`.
     - 0.15.9152 (2026-12-07): P-18, settings inheritance system > global > project > user (migration 9152, mirror `db/sql/9152_settings_inheritance.sql`). Additive. New table `settings_scoped` (one row per key and scope owner; scopes `system`, `project`, `user`, `device`; the `global` layer stays the `settings` table itself, so every existing reader and writer is unchanged). New `GET /settings/resolved` (`getResolvedSetting`, `admin.settings` view): the effective value of one key for the caller, with the scope it won at (user, then device, then project, then global, then system; a device override beats the project default but never the user's own choice). New `GET /settings/scoped` (`listScopedSettings`, `admin.settings` view): the rows of one list (admin, user, device or multi-project). New `PUT /settings/scoped` (`saveScopedSetting`) and `DELETE /settings/scoped` (`deleteScopedSetting`, both `admin.settings` edit, reason, audited `scoped_setting_update` / `scoped_setting_delete`); the global layer is not writable here — it stays owned by the existing per-setting doors. No permission, role or grant change; the new table, grants and functions are listed in the pull request for the owner.
@@ -687,6 +688,92 @@ tags:
     description: "Saved views of the list screens, shared with roles, groups, users or everyone (Q117), and the caller's server-side drafts (Q115)."
 
 paths:
+  /checklists/{kind}/{entity_id}/{item_id}:
+    parameters:
+    - {name: kind, in: path, required: true, schema: {type: string, enum: [task, snag, register_record]}}
+    - {name: entity_id, in: path, required: true, schema: {type: string, format: uuid}, description: 'The task, the snag, or the logical record (entity_id) of a register record.'}
+    - {name: item_id, in: path, required: true, schema: {type: string, format: uuid}}
+    patch:
+      tags: [tasks]
+      operationId: setRecordChecklistItem
+      summary: Tick or untick an item (0.15.1066, UX-6)
+      description: Needs the edit right of the parent. Records who ticked and when; unticking clears both. Idempotent.
+      x-db-path: checklist_set
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [done]
+              properties:
+                done: {type: boolean}
+      responses:
+        '200':
+          description: The item.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordChecklistItem'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [tasks]
+      operationId: removeRecordChecklistItem
+      summary: Remove an item from the checklist (0.15.1066, UX-6)
+      description: Needs the edit right of the parent. The later items move up one place.
+      x-db-path: checklist_remove
+      responses:
+        '204': {description: Removed.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /checklists/{kind}/{entity_id}:
+    parameters:
+    - {name: kind, in: path, required: true, schema: {type: string, enum: [task, snag, register_record]}}
+    - {name: entity_id, in: path, required: true, schema: {type: string, format: uuid}, description: 'The task, the snag, or the logical record (entity_id) of a register record.'}
+    get:
+      tags: [tasks]
+      operationId: listRecordChecklist
+      summary: The checklist of a record with its roll-up percent (0.15.1066, UX-6)
+      description: No right of its own. Reading needs the right that reads the parent (task and snag `sites.view`, register record the view right of the register's module, in the record's region; otherwise 404). `can_edit` says whether the caller holds the matching edit right. `pct` is done / total, or by the item weights when the kind is listed in the Settings section `checklists.weighted_kinds`; null with no items.
+      responses:
+        '200':
+          description: The items in order, with the count done and the roll-up.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordChecklist'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      tags: [tasks]
+      operationId: addRecordChecklistItem
+      summary: Add an item to the checklist of a record (0.15.1066, UX-6)
+      description: Needs the edit right of the parent (403 `action_forbidden`). At most 50 items per record. `weight` (1 to 100, default 1) counts only where the kind is weighted in Settings. Not audited, like 0887.
+      x-db-path: checklist_add
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [label]
+              properties:
+                label: {type: string, minLength: 1, maxLength: 200}
+                weight: {type: integer, minimum: 1, maximum: 100}
+      responses:
+        '201':
+          description: The new item.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordChecklistItem'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /me/notification-prefs:
     get:
       tags: [notifications]
@@ -28897,6 +28984,28 @@ components:
               source_field: {type: string}
               sort_order: {type: integer}
               is_active: {type: boolean}
+    RecordChecklist:
+      type: object
+      description: 0.15.1066 (UX-6). The checklist of a task, a snag or a register record with its roll-up.
+      required: [kind, entity_id, can_edit, done, total, pct, weighted, items]
+      properties:
+        kind: {type: string, enum: [task, snag, register_record]}
+        entity_id: {type: string, format: uuid}
+        can_edit: {type: boolean}
+        done: {type: integer, minimum: 0}
+        total: {type: integer, minimum: 0}
+        pct: {type: [number, 'null'], description: 'done / total in percent, or by weights when the kind is weighted in Settings; null with no items.'}
+        weighted: {type: boolean}
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/RecordChecklistItem'}
+    RecordChecklistItem:
+      allOf:
+      - $ref: '#/components/schemas/TaskChecklistItem'
+      - type: object
+        required: [weight]
+        properties:
+          weight: {type: integer, minimum: 1, maximum: 100}
     StartChecklist:
       type: object
       required: [items, done, total]
@@ -29041,6 +29150,14 @@ components:
         name: {type: string, minLength: 1, maxLength: 60}
         record_type: {type: [string, 'null']}
         data: {type: object, maxProperties: 200, additionalProperties: {$ref: '#/components/schemas/RecordTemplateValue'}}
+    UiChecklists:
+      type: object
+      description: '0.15.1066 (UX-6): the checklist roll-up of a record (Settings > Screens).'
+      properties:
+        weighted_kinds:
+          type: array
+          description: The record kinds whose roll-up counts the item weights; the others count each item once.
+          items: { type: string, enum: [task, snag, register_record] }
     WikiBlock:
       type: object
       description: One block of the shared rich-doc editor (headings, paragraph, quote, list, checklist).
