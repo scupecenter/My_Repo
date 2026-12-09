@@ -3607,3 +3607,4 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | s13m | Done | #684 merged, #686 merged |
 | s13o | Done | #689 merged |
 | s13p | Done | #792 merged |
+| fr5-6 | In review | #3776 open (features-review batch 5 PR 6/7 collaboration half: C5 leader questions on the weekly status update (migration 9567), C7 personal task reminder (migration 9581; checklist half already on main via 0887), C3 triage-accept assignee suggestion; B13 deferred per plan) |

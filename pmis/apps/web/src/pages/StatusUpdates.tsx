@@ -54,6 +54,14 @@ function useStatusTeams(): { code: string; label: string }[] {
   return vals.map((v) => ({ code: v.code, label: (i18n.language === 'ar' && v.label_ar) || v.label_en || v.code }));
 }
 
+/** C5 (migration 9567): the optional leader questions of a status update, the StatusUpdateQuestion list (Settings > Registers > Lists); no questions until the list loads. */
+function useStatusQuestions(): { code: string; label: string }[] {
+  const { i18n } = useTranslation();
+  const q = useListCatalogue('StatusUpdateQuestion');
+  const vals = q.data?.values?.filter((v) => v.is_active) ?? [];
+  return vals.map((v) => ({ code: v.code, label: (i18n.language === 'ar' && v.label_ar) || v.label_en || v.code }));
+}
+
 /** Create or edit: a region or a team, how it is going, and a few lines. Edit changes only the health and the summary (the week and the scope stay). */
 function UpdateDialog({ edit, onClose }: { edit: StatusUpdate | null; onClose: () => void }) {
   const { t, i18n } = useTranslation();
@@ -66,13 +74,16 @@ function UpdateDialog({ edit, onClose }: { edit: StatusUpdate | null; onClose: (
   const teams = useStatusTeams();
   const [health, setHealth] = useState<StatusHealth>(edit?.health ?? 'on_track');
   const [summary, setSummary] = useState(edit?.summary ?? '');
+  const questions = useStatusQuestions();
+  const [ans, setAns] = useState<Record<string, string>>(() => Object.fromEntries((edit?.answers ?? []).map((a) => [a.code, a.answer])));
+  const answers = questions.map((qu) => ({ code: qu.code, answer: (ans[qu.code] ?? '').trim() })).filter((a) => a.answer);
   const busy = ops.post.isPending || ops.edit.isPending;
   const err = ops.post.error ?? ops.edit.error;
   const invalid = !summary.trim() || (!edit && scope === 'region' && !region);
   const done = () => { toast(t(edit ? 'weekly.saved' : 'weekly.posted')); onClose(); };
   const submit = () => {
-    if (edit) ops.edit.mutate({ u: edit, health, summary: summary.trim() }, { onSuccess: done });
-    else ops.post.mutate({ scope, health, summary: summary.trim(), ...(region ? { region_id: Number(region) } : {}), ...(scope === 'team' ? { team } : {}) }, { onSuccess: done });
+    if (edit) ops.edit.mutate({ u: edit, health, summary: summary.trim(), answers }, { onSuccess: done });
+    else ops.post.mutate({ scope, health, summary: summary.trim(), answers, ...(region ? { region_id: Number(region) } : {}), ...(scope === 'team' ? { team } : {}) }, { onSuccess: done });
   };
   return (
     <FormDialog open onClose={onClose} withReason={false} testid="status-dialog" title={t(edit ? 'weekly.edit_title' : 'weekly.new_title')} submitLabel={t('common.save')} disabled={invalid} busy={busy} onSubmit={submit}
@@ -106,6 +117,15 @@ function UpdateDialog({ edit, onClose }: { edit: StatusUpdate | null; onClose: (
         <textarea className="input mt-1 min-h-28 font-normal" data-testid="status-summary" maxLength={4000} value={summary} onChange={(e) => setSummary(e.target.value)} />
         <span className="text-xs font-normal text-mute">{summary.length} / 4000</span>
       </label>
+      {questions.length > 0 && (
+        <fieldset><legend className="text-sm font-semibold">{t('weekly.questions')}</legend>
+          <div className="mt-1 space-y-2">{questions.map((qu) => (
+            <label key={qu.code} className="block text-sm font-semibold">{qu.label}
+              <textarea className="input mt-1 min-h-12 font-normal" data-testid={`status-answer-${qu.code}`} maxLength={2000} value={ans[qu.code] ?? ''} onChange={(e) => setAns({ ...ans, [qu.code]: e.target.value })} />
+            </label>))}
+          </div>
+        </fieldset>
+      )}
     </FormDialog>
   );
 }
@@ -123,6 +143,8 @@ export function StatusUpdates() {
   const rname = (id: number | null) => { const r = regions.data?.find((x) => x.id === id); return (i18n.language === 'ar' && r?.name_ar) || r?.name_en || t('sites.all_regions'); };
   const teams = useStatusTeams();
   const teamLabel = (code: string) => teams.find((x) => x.code === code)?.label ?? (i18n.exists(`weekly.team_${code}`) ? t(`weekly.team_${code}`) : code);
+  const statusQuestions = useStatusQuestions();
+  const questionLabel = (code: string) => statusQuestions.find((x) => x.code === code)?.label ?? code;
   const weeks = [...new Set(items.map((i) => i.week_start))];
   return (
     <div data-testid="page-status-updates">
@@ -155,6 +177,13 @@ export function StatusUpdates() {
                     {u.editable && <button className="btn px-2 py-1 text-xs" data-testid={`status-edit-${u.id}`} onClick={() => setDialog({ edit: u })}><Pencil size={14} aria-hidden />{t('common.edit')}</button>}
                   </div>
                   <p className="mt-2 whitespace-pre-wrap text-sm" data-testid={`status-summary-${u.id}`}>{u.summary}</p>
+                  {(u.answers ?? []).length > 0 && (
+                    <dl className="mt-2 space-y-1 border-t border-line pt-2" data-testid={`status-answers-${u.id}`}>
+                      {(u.answers ?? []).map((a) => (
+                        <div key={a.code} className="text-sm" data-testid={`status-answer-${u.id}-${a.code}`}><dt className="inline font-semibold text-mute">{questionLabel(a.code)}: </dt><dd className="inline whitespace-pre-wrap">{a.answer}</dd></div>
+                      ))}
+                    </dl>
+                  )}
                   <div className="mt-2"><StatusUpdatePhotos updateId={u.id} region={u.region_id} /></div>
                 </li>
               ))}

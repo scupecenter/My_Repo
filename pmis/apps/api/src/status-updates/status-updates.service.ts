@@ -13,6 +13,8 @@ import { DbService } from '../db/db.service';
 import { TaskViewService, UserRefDto } from '../workflow/task-view.service';
 
 const health = z.enum(['on_track', 'at_risk', 'off_track']);
+// 9567 (C5): the optional leader questions of the StatusUpdateQuestion list, answered with the update
+const answers = z.array(z.object({ code: z.string().min(1).max(50), answer: z.string().trim().min(1).max(2000) }).strict()).max(20);
 const postSchema = z
   .object({
     scope: z.enum(['region', 'team']),
@@ -21,12 +23,13 @@ const postSchema = z
     team: z.string().min(1).max(50).optional(),
     health,
     summary: z.string().trim().min(1).max(4000),
+    answers: answers.optional(),
   })
   .strict();
 const patchSchema = z
-  .object({ health: health.optional(), summary: z.string().trim().min(1).max(4000).optional() })
+  .object({ health: health.optional(), summary: z.string().trim().min(1).max(4000).optional(), answers: answers.optional() })
   .strict()
-  .refine((v) => v.health !== undefined || v.summary !== undefined, 'send health or summary');
+  .refine((v) => v.health !== undefined || v.summary !== undefined || v.answers !== undefined, 'send health, summary or answers');
 
 interface Row {
   id: string;
@@ -37,6 +40,7 @@ interface Row {
   week_end: string;
   health: string;
   summary: string;
+  answers: { code: string; answer: string }[];
   author_id: string;
   version: number;
   created_at: Date;
@@ -75,7 +79,7 @@ export class StatusUpdatesService {
   private select(auth: AuthContext, where: Prisma.Sql, tail: Prisma.Sql = Prisma.empty): Promise<Row[]> {
     return this.db.tx.$queryRaw<Row[]>(Prisma.sql`
       SELECT u.id::text AS id, u.scope, u.region_id, u.team, u.week_start::text AS week_start, (u.week_start + 6)::text AS week_end, u.health, u.summary,
-        u.author_id::text AS author_id, u.version, u.created_at, u.updated_at,
+        u.answers, u.author_id::text AS author_id, u.version, u.created_at, u.updated_at,
         (u.author_id = ${auth.user.id}::uuid AND cal_today() <= u.week_start + 6) AS editable,
         to_char(u.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS ts
       FROM status_updates u WHERE ${where} ${tail}`);
@@ -171,7 +175,7 @@ export class StatusUpdatesService {
     const b = parse(postSchema, raw);
     await this.access.requireRegions('sites', 'view');
     const id = await this.call<string>(
-      Prisma.sql`SELECT x_status_post(${b.scope}::text, ${b.region_id ?? null}::int, ${b.team ?? null}::text, ${b.health}::text, ${b.summary}::text)::text AS r`);
+      Prisma.sql`SELECT x_status_post(${b.scope}::text, ${b.region_id ?? null}::int, ${b.team ?? null}::text, ${b.health}::text, ${b.summary}::text, ${JSON.stringify(b.answers ?? [])}::jsonb)::text AS r`);
     return this.one(auth, id);
   }
 
@@ -181,7 +185,7 @@ export class StatusUpdatesService {
     await this.access.requireRegions('sites', 'view');
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
     await this.call<unknown>(
-      Prisma.sql`SELECT true AS r FROM (SELECT x_status_edit(${id}::uuid, ${version}::int, ${b.health ?? null}::text, ${b.summary ?? null}::text)) v`);
+      Prisma.sql`SELECT true AS r FROM (SELECT x_status_edit(${id}::uuid, ${version}::int, ${b.health ?? null}::text, ${b.summary ?? null}::text, ${b.answers === undefined ? null : JSON.stringify(b.answers)}::jsonb)) v`);
     return this.one(auth, id);
   }
 }

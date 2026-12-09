@@ -217,6 +217,9 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
       // 1008 (FINAL-T5 b): notify-only escalation of unread notices (setting notifications.escalation, empty by default); same lock and transaction
       const esc = (await tx.$queryRaw<{ n: number }[]>`SELECT notif_escalation_tick() AS n`)[0]?.n ?? 0;
       if (esc > 0) counts = { ...counts, escalation: Number(esc) };
+      // 9581 (C7): due personal task reminders become one in-app notice each; same lock and transaction
+      const reminders = (await tx.$queryRaw<{ n: number }[]>`SELECT task_reminder_tick() AS n`)[0]?.n ?? 0;
+      if (reminders > 0) counts = { ...counts, taskReminders: Number(reminders) };
       due = (await tx.$queryRaw<{ d: boolean }[]>`SELECT notif_digest_due() AS d`)[0]?.d === true;
       return Object.values(counts).reduce((x, y) => x + Number(y), 0);
     });

@@ -41,6 +41,9 @@ export function seedLists(): ListCatalogue[] {
     // B7 (migration 1501): the teams of the weekly status updates (codes not fixed: a new team needs no deploy).
     cat('StatusUpdateTeam', 'Status update team', 'فريق تحديث الحالة', { critical: true, status: 'confirmed' },
       [val('cw', ++seq, { label_en: 'CW', label_ar: 'أعمال مدنية' }), val('te', ++seq, { label_en: 'TE', label_ar: 'TE' })]),
+    // C5 (migration 9567): the optional leader questions of the weekly status update.
+    cat('StatusUpdateQuestion', 'Status update question', 'سؤال تحديث الحالة', { critical: true, status: 'confirmed' },
+      [val('next_priority', ++seq, { label_en: 'Top priority next week', label_ar: 'أولوية الأسبوع القادم' }), val('blockers', ++seq, { label_en: 'Expected blockers', label_ar: 'العوائق المتوقعة' }), val('support_needed', ++seq, { label_en: 'Support needed', label_ar: 'الدعم المطلوب' })]),
     cat('MeetingType', 'Meeting type', 'نوع الاجتماع', { allow_other: true }, [], [{ register_key: 'meetings', field_code: 'meeting_type' }]),
     cat('ActionStatus', 'Action status', 'حالة الإجراء', {},
       [val('Open', ++seq, { groups: ['open'] }), val('In Progress', ++seq, { groups: ['open'] }), val('Done', ++seq, { groups: ['closed'] }), val('Cancelled', ++seq, { groups: ['closed'] })],

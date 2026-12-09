@@ -54,12 +54,13 @@ type Plan = { id: string; item_code: string; version: number; points: ManualPlan
 type MineTab = { order: string[]; hidden: string[]; half?: string[]; sections?: Record<string, string>; version: number };
 type Tpl = { id: string; name: string; layouts: Record<string, { order: string[]; hidden: string[] }>; created_at: string };
 type CheckItem = { id: string; position: number; label: string; done: boolean; done_by: { id: string; display_name: string } | null; done_at: string | null };
-type State = { checklists: Record<string, CheckItem[]>; values: Value[]; plans: Plan[]; periods: Record<string, DelayPeriod[]>; variant: PipelineVariant; mine: Record<string, Record<string, MineTab>>; tpls: Record<string, Tpl[]> };
+type Reminder = { task_id: string; remind_at: string; note: string | null; sent_at: string | null; updated_at: string };
+type State = { checklists: Record<string, CheckItem[]>; reminders: Record<string, Reminder>; values: Value[]; plans: Plan[]; periods: Record<string, DelayPeriod[]>; variant: PipelineVariant; mine: Record<string, Record<string, MineTab>>; tpls: Record<string, Tpl[]> };
 const states = new WeakMap<Db, State>();
 const S = (): State => {
   const d = db();
   let s = states.get(d);
-  if (!s) { s = { checklists: {}, values: [], plans: [], periods: {}, variant: 'A', mine: {}, tpls: {} }; states.set(d, s); }
+  if (!s) { s = { checklists: {}, reminders: {}, values: [], plans: [], periods: {}, variant: 'A', mine: {}, tpls: {} }; states.set(d, s); }
   return s;
 };
 
@@ -620,6 +621,30 @@ export const dashboardHandlers = [
     if (at < 0) return problem(404, 'not_found', 'Not found');
     list.splice(at, 1);
     list.forEach((x, n) => { x.position = n; });
+    return new HttpResponse(null, { status: 204 });
+  }),
+
+  // ---------------------------------------------------------------- C7 (0.15.9581): the caller's personal reminder on a task (theirs alone, never approval-blocking)
+  http.get(`${B}/tasks/:id/reminder`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ reminder: S().reminders[params.id as string] ?? null });
+  }),
+  http.put(`${B}/tasks/:id/reminder`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as { remind_at?: string; note?: string | null };
+    const when = new Date(b.remind_at ?? '');
+    if (!b.remind_at || Number.isNaN(when.getTime()) || when.getTime() <= Date.now()) return fields('/remind_at', 'not_future');
+    const note = (b.note ?? '').trim() || null;
+    if (note && note.length > 500) return fields('/note', 'invalid_length');
+    const prev = S().reminders[params.id as string];
+    const r: Reminder = { task_id: params.id as string, remind_at: when.toISOString(), note, sent_at: prev && prev.remind_at === when.toISOString() ? prev.sent_at : null, updated_at: new Date().toISOString() };
+    S().reminders[params.id as string] = r;
+    return HttpResponse.json({ reminder: r });
+  }),
+  http.delete(`${B}/tasks/:id/reminder`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    if (!S().reminders[params.id as string]) return problem(404, 'not_found', 'You have no reminder on this task.');
+    delete S().reminders[params.id as string];
     return new HttpResponse(null, { status: 204 });
   }),
 
