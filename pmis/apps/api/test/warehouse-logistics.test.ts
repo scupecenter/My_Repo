@@ -139,12 +139,12 @@ describe("WH-10 field note links, last line and RMA order/region prefill (migrat
     const probe = (await db.query(`INSERT INTO warehouse_items (item_code, item_group, name, unit) VALUES ($1, 'WL', 'Order prefill probe', 'pcs') RETURNING id`, [`FO-${randomBytes(3).toString("hex").toUpperCase()}`])).rows[0];
     const sup = (await db.query(`INSERT INTO external_parties (name, type) VALUES ('Order Supplier ' || gen_random_uuid()::text, 'supplier') RETURNING id::text AS id, name`)).rows[0];
     const order = (await db.query(
-      `INSERT INTO register_records (entity_id, register_key, record_type, site_id, region_id, levels_required, data, custom, created_by, level_opened_at, external_party_id, state)
-       VALUES (gen_random_uuid(), 'procurement', 'po', $1, 1, 1, '{}'::jsonb, '{}'::jsonb, $2, now(), $3, 'approved') RETURNING entity_id::text AS entity_id`,
+      `INSERT INTO register_records (entity_id, register_key, record_type, site_id, region_id, levels_required, data, custom, created_by, level_opened_at, external_party_id, state, is_current)
+       VALUES (gen_random_uuid(), 'procurement', 'po', $1, 1, 1, '{}'::jsonb, '{}'::jsonb, $2, now(), $3, 'approved', true) RETURNING entity_id::text AS entity_id`,
       [site.id, admin.user.id, sup.id])).rows[0];
     const ent = (await db.query(
-      `INSERT INTO register_records (entity_id, register_key, record_type, site_id, region_id, levels_required, data, custom, created_by, level_opened_at, state)
-       VALUES (gen_random_uuid(), 'warehouse', 'te_dn', $1, 1, 1, $3::jsonb, '{}'::jsonb, $2, now(), 'approved') RETURNING id, entity_id`,
+      `INSERT INTO register_records (entity_id, register_key, record_type, site_id, region_id, levels_required, data, custom, created_by, level_opened_at, state, is_current)
+       VALUES (gen_random_uuid(), 'warehouse', 'te_dn', $1, 1, 1, $3::jsonb, '{}'::jsonb, $2, now(), 'approved', true) RETURNING id, entity_id`,
       [site.id, admin.user.id, JSON.stringify({ procurement_order_id: order.entity_id })])).rows[0];
     const mv = (await db.query(
       `INSERT INTO wh_movements (entity_id, record_id, record_type, kind, status, site_id, region_id, created_by, posted_at)
