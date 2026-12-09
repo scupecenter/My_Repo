@@ -11,13 +11,14 @@ const line = z.object({
   ref: z.string().uuid(),
   planned: z.number().min(0).max(1_000_000_000_000),
   note: z.string().trim().max(200).optional(),
+  category: z.string().trim().min(1).max(80).optional(),
 }).strict();
 const budgetsSchema = z.object({
   reason: z.string().trim().min(3).max(1000),
   budgets: z.object({ currency: z.string().regex(/^[A-Z]{3}$/), lines: z.array(line).max(500) }).strict(),
 }).strict();
 
-interface BudgetLine { scope: 'site' | 'party'; ref: string; planned: number; note?: string }
+interface BudgetLine { scope: 'site' | 'party'; ref: string; planned: number; note?: string; category?: string }
 interface BudgetsJson { budgets: { currency: string; lines: BudgetLine[] }; updated_at: string | null; updated_by: string | null; version: number; can_edit: boolean }
 
 const AMOUNT = Prisma.sql`CASE WHEN r.data ->> 'amount' ~ '^-?[0-9]+(\\.[0-9]+)?$' THEN (r.data ->> 'amount')::numeric ELSE 0 END`;
@@ -65,7 +66,7 @@ export class FinanceBudgetService {
     const regs = await this.access.regions('invoices', 'view');
     const cfg = await this.json();
     const currency = cfg.budgets.currency;
-    if (regs !== null && regs.length === 0) return { available: false, currency, advances_included: false, committed_included: false, equipment: [], lines: [], totals: null };
+    if (regs !== null && regs.length === 0) return { available: false, currency, advances_included: false, committed_included: false, equipment: [], by_category: [], lines: [], totals: null };
     const vis = regs === null ? Prisma.sql`true` : Prisma.sql`(r.is_global OR r.region_id = ANY(${regs}::int[]))`;
     const rows = await this.db.tx.$queryRaw<{ site_id: string | null; party_id: string | null; actual: unknown; paid: unknown; cnt: bigint }[]>(Prisma.sql`
       SELECT r.site_id::text AS site_id, nullif(r.data ->> 'supplier_party_id', '') AS party_id,
@@ -222,7 +223,7 @@ export class FinanceBudgetService {
       const eac = cpi == null || cpi <= 0 ? null : round2(l.planned / cpi);
       return {
         progress_pct, ev, cpi, eac, vac: eac == null ? null : round2(l.planned - eac),
-        scope: l.scope, ref: l.ref, label, note: l.note ?? null,
+        scope: l.scope, ref: l.ref, label, note: l.note ?? null, category: l.category ?? null,
         planned: l.planned, actual, paid, open: Math.round((actual - paid) * 100) / 100,
         variance: Math.round((l.planned - actual) * 100) / 100,
         used_pct: l.planned > 0 ? Math.round((actual / l.planned) * 1000) / 10 : null,
@@ -234,9 +235,17 @@ export class FinanceBudgetService {
         over: actual > l.planned,
       };
     });
+    const catMap = new Map<string, { category: string; planned: number; actual: number; paid: number }>();
+    for (const l of lines) {
+      const k = l.category ?? '';
+      const c = catMap.get(k) ?? { category: k, planned: 0, actual: 0, paid: 0 };
+      c.planned = round2(c.planned + l.planned); c.actual = round2(c.actual + l.actual); c.paid = round2(c.paid + l.paid);
+      catMap.set(k, c);
+    }
+    const byCategory = [...catMap.values()].sort((a, b) => (a.category === '' ? 1 : b.category === '' ? -1 : a.category.localeCompare(b.category)));
     const sum = (s: 'site' | 'party', k: 'planned' | 'actual' | 'paid') => Math.round(lines.filter((l) => l.scope === s).reduce((t, l) => t + l[k], 0) * 100) / 100;
     return {
-      available: true, currency, advances_included: advancesIncluded, committed_included: committedIncluded, equipment, lines,
+      available: true, currency, advances_included: advancesIncluded, committed_included: committedIncluded, equipment, by_category: byCategory, lines,
       totals: {
         site: { planned: sum('site', 'planned'), actual: sum('site', 'actual'), paid: sum('site', 'paid') },
         party: { planned: sum('party', 'planned'), actual: sum('party', 'actual'), paid: sum('party', 'paid') },
