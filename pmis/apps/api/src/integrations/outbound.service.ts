@@ -12,6 +12,7 @@ import { problems } from "../common/problem";
 import { parse, uuidSchema } from "../common/zod";
 import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
+import { jobEnabled } from '../jobs/job-gate';
 import { applyContext, jobContext } from "../logs/context";
 import { JobRunsService } from "../logs/job-runs.service";
 import { outboundArchiveSchema, outboundDestinationSchema, outboundEnabledPutSchema } from "./outbound.schema";
@@ -286,7 +287,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    this.timer = setInterval(() => void this.processQueue(), EVERY_MS);
+    this.timer = setInterval(() => void (async () => { if (await jobEnabled(this.db, 'outbound_webhooks')) await this.processQueue(); })(), EVERY_MS);
     this.timer.unref();
   }
 
