@@ -36,7 +36,6 @@ No separate spec document covers this slice; this note is its spec.
 ## Files
 Code:
 - `CHANGELOG.md`
-- `CLAUDE.md`
 - `HANDOVER.md`
 - `README.md`
 - `THIRD_PARTY_NOTICES.md`
