@@ -41,6 +41,7 @@ export const UI_FEATURES_SEED: UiFeatures = {
   contractor_watch: { enabled: true, include_expiring: true, include_missing: true, min_score: 60, min_late_tasks: 3, show_ok: false },
   cpm: { enabled: true, show_float: true, near_days: 5, deadline: 'baseline', deadline_offset_days: 0, min_duration_days: 0 },
   triage: { keys: true, later: 'tomorrow', group: 'none', bulk_confirm: 20 },
+  checklists: { weighted_kinds: [], sub_item_link_types: [], done_states: ['approved', 'closed', 'completed', 'done'] },
 };
 
 export const useUiFeaturesSetting = (enabled = true) =>
