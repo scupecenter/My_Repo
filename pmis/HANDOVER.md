@@ -29,6 +29,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 7. `docs/archive/db-gaps.md` (archived, historical): schema and SQL work that contract 0.2.5 and 0.2.6 need and the database does not have yet, as a checklist for database-engineer.
 
 ## 2. What exists
+- 2026-12-03 (10c field note, no migration): a Field note button on the Warehouse movements tab records a quick receipt (RN) or issue (DN): approved-order picker fills site and remark, item picker shows the unit and pre-fills the last quantity, site suggested from the last movement. Posts through the existing `POST /warehouse/movements` and waits for the normal approval; task/snag link deferred (no relation write endpoint). Source: `pages/WarehouseFieldNote.tsx`, spec `docs/plans/specs/wh-field-note.md`.
 - **Guest access** (migration 0872, contract 0.15.730, off by default): a System Admin makes a view-only account with an end date for a person outside the staff (Settings > Security > Guest access). Spec and limits: `docs/spec/guest-access.md`. A guest signs in to the calm read-only portal (`/portal`) instead of the staff shell: `docs/spec/client-readonly-portal.md`.
 
 | Area | Path | State |
@@ -42,8 +43,6 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | Generators (FT2-11) | `apps/api/prisma/migrations/8611_generators`, `docs/ops/tools-equipment.md`, `docs/plans/specs/ft2-11-generators.md` | `tools_equipment` (category Generator, Generator section), list `GeneratorFuel` |
 |---|---|---|
 | Site/document locks and OCR (ENG-10, ENG-14) | `apps/api/prisma/migrations/1470`, `1471_document_ocr_options` | Site and document-slot locks via the existing locks mechanism with an entity-locks settings screen, and, for scanned documents, the OCR options on top of N-090's pass (migration 1471, `ocr_options`: languages, pages, largest file, files per run); locks off by default, no table/role/grant change. |
-| Data model | `apps/api/prisma/schema.prisma` | Prisma schema (141 models and 34 enums on 2026-11-28) |
-| Migrations | `apps/api/prisma/migrations/0001`–`0023` | 0001 init to 0023 CW/TE/O&M views. Each mirrors a file in `db/sql/` where one exists; keep both copies identical. |
 | OCR of scanned documents (N-090) | `apps/api/prisma/migrations/0892_ocr_scanned_documents`, `apps/web/src/pages/settings/DocumentSearchIndex.tsx` | OCR text extraction for scanned documents with bundled AR/EN language data and a Document search index settings screen; off by default behind a System Admin switch. |
 | Data model | `apps/api/prisma/schema.prisma` | Prisma schema (144 models and 34 enums on 2026-12-04) |
 | Migrations | `apps/api/prisma/migrations/0001`–`5066` | 0001 init to 5066 chat webhook (471 folders). Each mirrors a file in `db/sql/` where one exists; keep both copies identical. |

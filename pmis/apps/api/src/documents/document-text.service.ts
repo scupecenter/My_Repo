@@ -7,7 +7,6 @@ import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { SyslogService } from '../auth/syslog.service';
 import { DbService, Tx } from '../db/db.service';
-import { applyContext, jobContext } from '../logs/context';
 import { JobRunsService } from '../logs/job-runs.service';
 import { RegistersService } from '../registers/registers.service';
 import { extractText } from './text-extract';
@@ -87,14 +86,6 @@ export class DocumentTextService implements OnApplicationBootstrap, OnModuleDest
     });
   }
 
-  /** Runs a read inside a transaction that carries the signed job context of the OCR pass. */
-  private inJob<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
-    return this.db.client.$transaction(async (tx) => {
-      await applyContext(tx, jobContext('document_ocr'));
-      return fn(tx);
-    });
-  }
-
   /**
    * OCR pass (the second half of N-090, migration 0892): when the System Admin switch documents.ocr_enabled is on, the
    * clean-scan image files whose text row is unsupported or empty, and the clean-scan PDF files without a text layer
@@ -104,8 +95,7 @@ export class DocumentTextService implements OnApplicationBootstrap, OnModuleDest
    */
   async ocrBatch(limit?: number): Promise<{ done: number; failed: number }> {
     // the switch and the options (migration 1471: languages, pages per file, largest file, files per run; the defaults are the values used before)
-    // migration 1471: the config door answers a signed-in session or the signed context of this job (job_name document_ocr)
-    const cfgRows = await this.inJob((tx) => tx.$queryRaw<{ c: OcrConfigJson }[]>`SELECT document_ocr_config() AS c`);
+    const cfgRows = await this.asJob('document_text', (tx) => tx.$queryRaw<{ c: OcrConfigJson }[]>`SELECT document_ocr_config() AS c`);
     const cfg = cfgRows[0]?.c;
     if (!cfg?.enabled) return { done: 0, failed: 0 };
     const rows = await this.asJob('document_text', (tx) => tx.$queryRaw<Pending[]>(Prisma.sql`SELECT * FROM document_ocr_pending(${limit ?? cfg.batch}::int)`));
@@ -150,7 +140,7 @@ export class DocumentTextService implements OnApplicationBootstrap, OnModuleDest
           if (e instanceof Error && e.name === 'OcrTimeout') {
             // a call that ran past OCR_TIMEOUT_MS may still hold the worker: replace it for the rest of the batch
             await worker.terminate();
-            try { worker = await ocrWorkerFactory(langs); } catch { res = { status: 'empty', text: '' }; await this.db.client.$executeRaw(Prisma.sql`SELECT document_ocr_put(${r.file_id}::uuid, ${res.status}::text, ${res.text}::text)`); break; }
+            try { worker = await ocrWorkerFactory(langs); } catch { res = { status: 'empty', text: '' }; await this.asJob('document_text', (tx) => tx.$executeRaw(Prisma.sql`SELECT document_ocr_put(${r.file_id}::uuid, ${res.status}::text, ${res.text}::text)`)); break; }
           }
         }
         await this.asJob('document_text', (tx) => tx.$executeRaw(Prisma.sql`SELECT document_ocr_put(${r.file_id}::uuid, ${res.status}::text, ${res.text}::text)`));
