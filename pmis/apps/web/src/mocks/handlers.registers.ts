@@ -239,6 +239,8 @@ export const registerHandlers = [
   // B2: how many other current records of the register hold the typed PR / PO number (warn only)
   http.get(`${B}/registers/:key/duplicate-check`, ({ params, request }) => {
     const g = guard(); if (g) return g;
+    const flagged = defOf(params.key as string)?.fields.some((f) => f.code === new URL(request.url).searchParams.get('field') && (f as { warn_duplicates?: boolean }).warn_duplicates);
+    if (!flagged) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/field', code: 'invalid' }] });
     const u = new URL(request.url).searchParams, field = u.get('field') ?? '', value = (u.get('value') ?? '').trim().toLowerCase(), self = u.get('entity_id');
     const hits = R().records.filter((r) => r.register_key === params.key && isLatest(r) && r.state !== 'voided' && r.entity_id !== self && String((r.data as Record<string, unknown>)[field] ?? '').trim().toLowerCase() === value);
     return HttpResponse.json({ field, count: hits.length, sites: [...new Set(hits.map((r) => (r.site_index === null ? undefined : siteMeta(r.site_index).code)).filter((c): c is string => !!c))].slice(0, 5) });
@@ -584,15 +586,15 @@ export const registerHandlers = [
       if (bigRows) {
         // 0.15.3: a big file is staged in the background: 202 `parsing` with the progress; each read of the upload stages 100 more rows, then it answers its parts
         const up: MockUpload = { id: gid, file_name: f.name, parts, rows_total: Number(bigRows[1]), rows_done: 0, created_at: new Date().toISOString(), warnings: [
-          { code: 'column_not_owned', sheet: 'Master', column: 'Milestone / PRE-CW Completion Date', count: 3, message: 'The column "Milestone / PRE-CW Completion Date" is calculated by GSDN Workspace: 3 value(s) ignored.' }] };
+          { code: 'column_not_owned', sheet: 'Master', column: 'Milestone / PRE-CW Completion Date', count: 3, message: 'The column "Milestone / PRE-CW Completion Date" is calculated by Sham PMIS: 3 value(s) ignored.' }] };
         UPLOADS.set(gid, up);
         return HttpResponse.json(uploadDto(up), { status: 202, headers: { ETag: '"0"' } });
       }
       for (const p of [...parts].reverse()) R().batches.unshift(p);
       save();
       const warnings = [
-        { code: 'column_not_owned', sheet: 'Master', column: 'Milestone / PRE-CW Completion Date', count: 3, message: 'The column "Milestone / PRE-CW Completion Date" is calculated by GSDN Workspace: 3 value(s) ignored.' },
-        { code: 'extra_column', sheet: 'Master', column: 'My own notes', message: 'The column "My own notes" is not owned by GSDN Workspace: it is ignored.' },
+        { code: 'column_not_owned', sheet: 'Master', column: 'Milestone / PRE-CW Completion Date', count: 3, message: 'The column "Milestone / PRE-CW Completion Date" is calculated by Sham PMIS: 3 value(s) ignored.' },
+        { code: 'extra_column', sheet: 'Master', column: 'My own notes', message: 'The column "My own notes" is not owned by Sham PMIS: it is ignored.' },
         ...(text.includes('skipgecol') ? [] : []),
       ];
       return HttpResponse.json({ ...toBatch(parts[0]!), parts: parts.map(toBatch), warnings }, { status: 202, headers: { ETag: `"${parts[0]!.version}"` } });

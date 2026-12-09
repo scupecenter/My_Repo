@@ -1,5 +1,6 @@
+import { fileLimit } from '../file-limits/file-limits';
 import { Injectable, StreamableFile } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
@@ -13,7 +14,8 @@ import { StorageService } from '../documents/storage.service';
 import { storeOwnedFile } from '../documents/store-owned-file';
 
 type Json = Record<string, unknown>;
-export const COMPANY_FILE_MAX_BYTES = 25 * 1024 * 1024;
+/** The hard ceiling of the upload parser; the limit an admin sets (Settings > Data > Files and exports limits, default 25 MB) is checked in the service. */
+export const COMPANY_FILE_MAX_BYTES = 200 * 1024 * 1024;
 const flag = z.preprocess((v) => (v === 'true' || v === '1' ? true : v === 'false' || v === '0' ? false : v), z.boolean());
 const text = (n: number) => z.string().trim().max(n);
 const contactBody = z.object({
@@ -106,7 +108,9 @@ export class CompanyRecordsService {
     const payload: Json = { ...b };
     const save = (): Promise<Json> => this.door(Prisma.sql`SELECT company_document_save(${this.id(party)}::uuid, ${docId === null ? null : this.id(docId)}::uuid, ${JSON.stringify(payload)}::jsonb, ${this.ver(ifMatch, docId !== null)}::int) AS r`) as Promise<Json>;
     if (!file) return save();
-    return storeOwnedFile(this.storage, file, { maxBytes: COMPANY_FILE_MAX_BYTES, maxMessage: `The file is larger than ${COMPANY_FILE_MAX_BYTES / 1024 / 1024} MB.` }, async (meta) => {
+    const maxMb = fileLimit('company_file_max_mb');
+    const maxBytes = Math.min(COMPANY_FILE_MAX_BYTES, maxMb * 1024 * 1024);
+    return storeOwnedFile(this.storage, file, { maxBytes, maxMessage: `The file is larger than ${maxMb} MB.` }, async (meta) => {
       payload.file = { storage_key: meta.storage_key, original_name: cleanOriginalName(file.originalname) || 'file', mime_type: meta.mime_type, size_bytes: meta.size_bytes, sha256: meta.sha256 };
       return save();
     });
