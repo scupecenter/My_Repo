@@ -12,7 +12,7 @@ No list, view or record could be printed or saved as PDF from its own screen.
 - `lib/printPage.ts`: opens the print dialog with a head and a foot. A view prints the live page. A record is copied into a print-only sheet (typed values copied with it) and everything else is hidden. Both are removed again on `afterprint`.
 - `components/PrintAction.tsx`: `usePrintAction()` gives a More-menu item for a view; `PrintRecord` wraps a record with a labelled printer button (tip and aria-label).
 - More menus of Register lists, Site Master, the task grid and Daily Plan; the record page and side panel of a register record; the side panel of a task.
-- Not covered, on purpose: the dashboard (own print rules), report pages (`PrintSheet`), Settings and audit logs (admin screens).
+- Rollout to every screen (E15d, no new setting, no migration): the top bar of the shell has a Print / Save as PDF button (`topbar-print`) on every screen, so no list, view or record page is left without it. It prints the live page through the same engine, with the page's own first heading as the title (the product name when a page has none). Screens that already had their own button keep it. The dashboard, report pages and Settings print through the same engine; the dashboard keeps its own print rules in the card tools.
 - Settings > Screens > Interface > Print and PDF: the section `print` of the guarded `ui.features` setting (orientation for views, orientation for records, printed-by line, foot notes EN/AR). Migration 0925 patches `ui_features_seed()` and `ui_features_validate()` in place and is idempotent.
 
 ## Choices
