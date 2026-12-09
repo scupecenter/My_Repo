@@ -381,6 +381,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | sla_rule_sets | KEEP | SLA rule set versions. |
 | sla_rule_set_items | KEEP | SLA rule set items. |
 | approval_quorum_policies | KEEP | Approval quorum policies (N-of-M, parallel branches, value bands; migration 9120): configuration, like the SLA rules. |
+| approval_stage_defs | KEEP | ENG-23 shared approval engine: the stage definitions per area and register (migration 3000): configuration, like the SLA rules. |
 | vendor_sla_rules | KEEP | Contractor/vendor SLA rules (migration 9120): configuration; the parties they name are master data and stay. |
 | alert_rules | KEEP | If/then alert rules (configuration, 0342). |
 | register_link_fills | KEEP | Link fill rules (0772): which field of an approved record fills the empty field of the record it links to. Configuration, seeded empty. |
@@ -537,6 +538,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | daily_plans | My Work > Daily Plan: one plan header per region and day (version, lock, reminder; migration 0149). Project data. |
 | daily_plan_rows | The manual values, reasons, remarks, added and removed sites and the frozen rows of a locked day (migration 0149); they follow their plan and their site. |
 | workflow_steps | Task step ledger. |
+| approval_decisions | ENG-23 approval engine decision log (migration 3000); deleted with the sites part, like the task step ledger. The stage definitions stay. |
 | task_level_actors | Task level holders. |
 | task_level_voters | Task level votes. |
 | task_checklist_items | Checklist items of a task; they go with their task (0887). |
