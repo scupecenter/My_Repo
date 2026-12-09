@@ -170,7 +170,7 @@ type RegisterView = RecordFilters & {
   pvm?: string;
   /** XL-7 g3: the row grouping of the list layout (`grp`, up to two column keys), kept with the view */
   grp?: string;
-  /** 0.15.9525: `month` groups the date columns of `grp` by calendar month */
+  /** 0.15.6221: `month` groups the date columns of `grp` by calendar month */
   gb?: string;
 };
 const VIEW_EMPTY: RegisterView = {
@@ -325,7 +325,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   ].filter((o) => o.key !== "record_type" || !!def.record_types?.length);
   const grp = parseGroup(sp.get("grp") ?? "").filter((k) => groupOptions.some((o) => o.key === k));
   const grouped = gg.enabled && view === "vertical" && layout === "list" && grp.length > 0;
-  // 0.15.9525: with `gb=month` the date columns of the grouping form one group per calendar month
+  // 0.15.6221: with `gb=month` the date columns of the grouping form one group per calendar month
   const dateCodes = def.fields.filter((x) => x.type === "date").map((x) => x.code);
   const monthKeys = useMemo(() => new Set(sp.get("gb") === "month" ? dateCodes.filter((c) => grp.includes(c)) : []), [sp, def.fields, grp.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
   const byMonth = monthKeys.size > 0;

@@ -58012,7 +58012,7 @@ export interface operations {
                 then?: string;
                 /** @description A comma list of up to 20 active number fields to subtotal per group (422 at `/cols` otherwise). */
                 cols?: string;
-                /** @description 0.15.9525. `month` groups every date field of `by` and `then` by calendar month (`YYYY-MM`) instead of by day; other columns are unchanged. 422 at `/bucket` for any other value. */
+                /** @description 0.15.6221. `month` groups every date field of `by` and `then` by calendar month (`YYYY-MM`) instead of by day; other columns are unchanged. 422 at `/bucket` for any other value. */
                 bucket?: "month";
                 /** @description 0.15.31 (F3): a `FilterTree` as one JSON string (at most 8000 characters), compiled on the server against the whitelist of this list. 422 `validation_failed` with `unknown_field` (also for a field hidden from the caller by a field rule), `invalid_operator`, `invalid_value`, `too_deep` or `too_many`. The caller's regions and row security still apply. */
                 filter?: components["parameters"]["FilterTree"];

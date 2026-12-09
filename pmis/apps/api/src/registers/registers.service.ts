@@ -667,7 +667,7 @@ export class RegistersService {
     if (bad.length)
       throw problems.validation([{ path: '/cols', code: 'invalid', message: `The subtotals cover the number fields of the register only: ${bad.join(', ')}.` }]);
     const levels = then ? [by, then] : [by];
-    // 0.15.9525: bucket=month groups a date field by its calendar month (YYYY-MM) instead of by day; other columns are not changed
+    // 0.15.6221: bucket=month groups a date field by its calendar month (YYYY-MM) instead of by day; other columns are not changed
     const bucket = oneParam(q, 'bucket') ?? '';
     if (bucket && bucket !== 'month') throw problems.validation([{ path: '/bucket', code: 'invalid', message: 'bucket is month, or leave it out to group dates by day.' }]);
     const dateCodes = new Set(fields.filter((f) => f.field_type === 'date').map((f) => f.code));

@@ -5,7 +5,7 @@ import { startApp, superDb } from './helpers';
 import { plainAdmin } from './wf-helpers';
 import type { Actor } from './wf-helpers';
 
-/** 0.15.9525: GET /registers/{key}/records/groups?bucket=month groups a date field by calendar month; any other bucket value is 422, other columns are unchanged. */
+/** 0.15.6221: GET /registers/{key}/records/groups?bucket=month groups a date field by calendar month; any other bucket value is 422, other columns are unchanged. */
 let app: NestExpressApplication;
 let db: PgClient;
 let admin: Actor;
@@ -40,7 +40,7 @@ afterAll(async () => {
 type G = { value: string | null; count: number; children?: G[] };
 const get = (qs: string) => admin.api.call('get', `/registers/${KEY}/records/groups?q=${TAG}&${qs}`);
 
-describe('register record groups by month (0.15.9525)', () => {
+describe('register record groups by month (0.15.6221)', () => {
   it('groups a date field by day, and by calendar month with bucket=month, blanks last', async () => {
     const day = (await get(`by=${DUE}`)).body as { groups: G[] };
     expect(day.groups.map((g) => [g.value, g.count])).toEqual([['2026-11-30', 1], ['2026-12-01', 1], ['2026-12-30', 1], [null, 1]]);
