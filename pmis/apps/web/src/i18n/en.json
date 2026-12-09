@@ -582,9 +582,9 @@
     "tools_equipment": "Tools & Equipment",
     "contract_boq": "Contract Quantities (BOQ)",
     "warranty_dlp": "Warranty / DLP Tracker",
-    "tenders": "Bids & Tenders",
-    "acceptance_tests": "Acceptance Tests & Commissioning",
+    "acceptance_tests": "Acceptance Tests",
     "incidents": "Incidents & Security",
+    "tenders": "Bids & Tenders",
     "mail": "Mail"
   },
   "toast": {

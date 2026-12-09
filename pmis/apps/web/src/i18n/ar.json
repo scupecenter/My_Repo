@@ -582,9 +582,9 @@
     "tools_equipment": "الأدوات والمعدات",
     "contract_boq": "كميات العقد (BOQ)",
     "warranty_dlp": "متابعة الضمان وفترة العيوب",
-    "tenders": "العطاءات والمناقصات",
-    "acceptance_tests": "اختبارات القبول والتشغيل",
+    "acceptance_tests": "اختبارات القبول",
     "incidents": "الحوادث والأمن",
+    "tenders": "العطاءات والمناقصات",
     "mail": "البريد"
   },
   "toast": {
