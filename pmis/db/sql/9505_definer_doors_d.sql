@@ -28,12 +28,8 @@ BEGIN
 END 
 $$;
 
-CREATE OR REPLACE FUNCTION sv_screen_module(p_screen text)
- RETURNS text
- LANGUAGE plpgsql
- STABLE SECURITY DEFINER
- SET search_path TO 'pg_catalog', 'public', 'pg_temp'
-AS $$
+CREATE OR REPLACE FUNCTION sv_screen_module(p_screen text) RETURNS text
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
   -- door rule (9505, tighten only): a signed-in person, the signed job (via = job with a job_name) or a migration; a bare session is refused.
   IF public.app_actor() IS NULL AND (public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS NULL) AND NOT public.app_is_seeding() THEN
@@ -48,14 +44,14 @@ BEGIN
     WHEN 'sites-stream' THEN 'sites'
     WHEN 'site-tasks' THEN 'sites'
     WHEN 'tasks-board' THEN 'sites' -- 0118 (F5)
-    WHEN 'site-master-master' THEN 'sites' -- 0138
-    WHEN 'site-master-design_acq' THEN 'sites' -- 0138
-    WHEN 'site-master-sow' THEN 'sites' -- 0138
-    WHEN 'site-master-cw' THEN 'sites' -- 0138
-    WHEN 'site-master-te' THEN 'sites' -- 0138
-    WHEN 'site-master-hoto' THEN 'sites' -- 0138
-    WHEN 'site-master-dismantle' THEN 'sites' -- 0138
-    WHEN 'site-master-om' THEN 'sites' -- 0138
+    WHEN 'site360-master' THEN 'sites' -- 0138
+    WHEN 'site360-design_acq' THEN 'sites' -- 0138
+    WHEN 'site360-sow' THEN 'sites' -- 0138
+    WHEN 'site360-cw' THEN 'sites' -- 0138
+    WHEN 'site360-te' THEN 'sites' -- 0138
+    WHEN 'site360-hoto' THEN 'sites' -- 0138
+    WHEN 'site360-dismantle' THEN 'sites' -- 0138
+    WHEN 'site360-om' THEN 'sites' -- 0138
     WHEN 'dashboard' THEN 'dashboard' -- 0138
     WHEN 'daily-plan' THEN 'daily_plan' -- 0149
     WHEN 'library-archive' THEN 'sites.documents' -- 0151 (W5)
@@ -63,15 +59,8 @@ BEGIN
     WHEN 'field-changes' THEN 'audit'
     WHEN 'security-log' THEN 'admin.security_log'
     WHEN 'system-log' THEN 'admin.system_log'
-    WHEN 'warehouse-items' THEN 'warehouse'
-    WHEN 'warehouse-movements' THEN 'warehouse'
-    WHEN 'warehouse-stock' THEN 'warehouse'
-    WHEN 'warehouse-dispatch' THEN 'warehouse'
-    WHEN 'library-forms' THEN 'sites.documents'
-    WHEN 'library-media' THEN 'sites.documents' -- 0396 (GAL-1)
     ELSE NULL END;
-END 
-$$;
+END $$;
 
 CREATE OR REPLACE FUNCTION wh_item_deletable(p_id uuid)
  RETURNS boolean
