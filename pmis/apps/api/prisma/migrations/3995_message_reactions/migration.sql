@@ -8,7 +8,7 @@
 --      Row-level security, FORCE: a person sees the reactions of the messages they can read (the policy reads messages, which has its own policy).
 --   2. Functions message_react(uuid, text) and message_unreact(uuid, text): the only write doors, SECURITY DEFINER owned by pmis_definer, EXECUTE to pmis_app.
 --      They refuse (not_found) unless the caller is a participant of the message's thread, so the existence of a message is not revealed to a stranger.
---   No new permission key, no role change, no setting key. pmis_app keeps SELECT only on the table.
+--   No new permission key, no role change, no setting key. No direct app read: the SELECT policy is definer-only, and the app reads reactions through the message payload.
 -- Announcements get no reaction: a recipient already answers with agree or disagree (announcement_responses) and has no page to react on.
 
 CREATE TABLE public.message_reactions (
@@ -22,7 +22,7 @@ CREATE INDEX message_reactions_user_idx ON public.message_reactions (user_id);
 
 ALTER TABLE public.message_reactions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.message_reactions FORCE ROW LEVEL SECURITY;
-CREATE POLICY rls_select ON public.message_reactions FOR SELECT USING (EXISTS (SELECT 1 FROM public.messages m WHERE m.id = message_id));
+CREATE POLICY rls_select ON public.message_reactions FOR SELECT TO pmis_definer USING (EXISTS (SELECT 1 FROM public.messages m WHERE m.id = message_id));
 
 CREATE OR REPLACE FUNCTION public.message_react_check(p_message uuid, p_emoji text) RETURNS uuid
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
@@ -65,7 +65,6 @@ BEGIN
     GRANT EXECUTE ON FUNCTION public.message_react(uuid, text), public.message_unreact(uuid, text) TO pmis_app;
     REVOKE ALL ON FUNCTION public.message_react_check(uuid, text) FROM pmis_app;
     REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.message_reactions FROM pmis_app;
-    GRANT SELECT ON public.message_reactions TO pmis_app;
   END IF;
 END $$;
 
@@ -82,4 +81,4 @@ BEGIN
     EXECUTE def;
   END IF;
 END $$;
-GRANT SELECT ON public.message_reactions TO pmis_reset_owner;
+GRANT SELECT, UPDATE, DELETE ON public.message_reactions TO pmis_reset_owner;
