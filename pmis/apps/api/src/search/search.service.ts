@@ -12,7 +12,7 @@ import { DbService } from '../db/db.service';
 import { limit as opsLimit } from '../ops/ops-limits';
 import { matchRanges } from './search-text';
 
-export const SEARCH_TYPES = ['sites', 'registers', 'documents', 'meetings', 'people', 'contractors', 'tasks', 'warehouse_items', 'snags', 'risks', 'issues', 'invoices', 'linked'] as const;
+export const SEARCH_TYPES = ['sites', 'registers', 'documents', 'meetings', 'people', 'contractors', 'tasks', 'subtasks', 'warehouse_items', 'snags', 'risks', 'issues', 'invoices', 'linked'] as const;
 /** Registers that get their own group (so their hits are not crowded out by the others); the generic `registers` group leaves them out. */
 const OWN_GROUP_REGISTERS = ['risks', 'issues', 'invoices'] as const;
 export type SearchType = (typeof SEARCH_TYPES)[number];
@@ -162,7 +162,7 @@ export class SearchService {
   /**
    * 0.15.865 (N-090): the typo-tolerant fallback of a group, run only when the exact substring search found nothing. Same visibility
    * rules as rowsFor; the trigram GIN indexes of 0099 (names) and 0255 (document contents) serve the match, so only the indexed
-   * groups take part (tasks, warehouse items and snags keep the exact search only).
+   * groups take part (tasks, sub-tasks, warehouse items and snags keep the exact search only).
    */
   private async fuzzyRowsFor(auth: AuthContext, type: SearchType, norm: string, limit: number): Promise<Row[]> {
     const tx = this.db.tx;
@@ -234,7 +234,7 @@ export class SearchService {
         FROM external_parties e WHERE e.is_active AND search_party_text(e.name, e.contract_ref) % ${norm}
         ORDER BY similarity(search_party_text(e.name, e.contract_ref), ${norm}) DESC, e.name LIMIT ${limit}`);
     }
-    return []; // tasks, warehouse_items, snags: no trigram index, exact search only
+    return []; // tasks, subtasks, warehouse_items, snags: no trigram index, exact search only
   }
   /** The OR-clauses that say which register records the caller may read (module right and region, per register), or null when none; `alias` is the table alias. */
   private async registerReach(only: string | null, alias = 'r'): Promise<Prisma.Sql[] | null> {
@@ -352,6 +352,15 @@ export class SearchService {
         FROM task_instances t JOIN d ON d.id = t.task_def_id JOIN s ON s.id = t.site_id
         WHERE d.nt || ' ' || s.nc LIKE ${pattern}
         ORDER BY s.site_code, d.sort_order LIMIT ${limit}`);
+    }
+    if (type === 'subtasks') {
+      // Sub-tasks (0.15.474): read follows the parent, as the sub-task list itself — the parent's module right and region. The row carries
+      // the parent's region and module, so the door is one clause per module (task parents: the Site Register right; record parents: the
+      // record's register module). A removed sub-task never matches. Migration 6002 (A4) made the table definer-only, so the read goes
+      // through the SECURITY DEFINER door sub_tasks_search_json (6003), which answers NULL when the caller may see no sub-task at all
+      // (the group is left out, never a 403).
+      const rows = await tx.$queryRaw<{ j: Row[] | null }[]>(Prisma.sql`SELECT public.sub_tasks_search_json(${pattern}, ${limit}) AS j`);
+      return rows[0]?.j ?? null;
     }
     if (type === 'warehouse_items') {
       // Read only; the Warehouse module view is the same right as GET /warehouse/items. Items are global (no region).

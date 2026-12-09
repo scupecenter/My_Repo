@@ -3,7 +3,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { matchRanges } from '../src/search/search-text';
 import { startApp, superDb } from './helpers';
-import { G } from './reg-helpers';
+import { G, PROC, createRec, team } from './reg-helpers';
 import { Actor, actor, makeSite, makeTask, plainAdmin } from './wf-helpers';
 
 /**
@@ -147,6 +147,45 @@ describe('GET /search tasks and warehouse_items', () => {
     const g = res.body.groups[0];
     expect(g.type).toBe('warehouse_items');
     expect((g.items as { title: string }[]).some((i) => i.title.startsWith(code))).toBe(true);
+  });
+});
+
+describe('GET /search subtasks (0.15.9564)', () => {
+  it('finds a sub-task of a task or a record under the parent visibility; a removed one never matches', async () => {
+    const word = `zqsub${Date.now().toString(36)}`;
+    const mine = await makeSite(db, R, { prefix: 'SUB' });
+    const far = await makeSite(db, OTHER, { prefix: 'SUB' });
+    const def = await db.query(
+      "SELECT td.code FROM task_definitions td JOIN workflow_definitions w ON w.id = td.workflow_id AND w.version = 1 WHERE td.is_active ORDER BY td.code LIMIT 1");
+    const code = def.rows[0].code as string;
+    const taskId = await makeTask(db, mine, code);
+    const farTask = await makeTask(db, far, code);
+    const entry = await actor(app, db, { level: 'entry', grants: G('sites', 'view', 'edit'), regions: [R, OTHER], modules: null });
+    const stTask = (await entry.api.call('post', `/sub-tasks/task/${taskId}`, { title: `${word} cable pull` })).body.id as string;
+    const stFar = (await entry.api.call('post', `/sub-tasks/task/${farTask}`, { title: `${word} out of reach` })).body.id as string;
+    const stGone = (await entry.api.call('post', `/sub-tasks/task/${taskId}`, { title: `${word} removed chore` })).body.id as string;
+    expect((await entry.api.call('patch', `/sub-tasks/task/${taskId}/${stGone}`, { removed: true }, { 'If-Match': '"1"' })).status).toBe(200);
+
+    // task parents: the Site Register right and region of the caller
+    const res = await inRegion.api.call('get', `/search?q=${word}&types=subtasks&limit=10`);
+    expect(res.status).toBe(200);
+    const items = (res.body.groups.find((x: { type: string }) => x.type === 'subtasks')?.items ?? []) as { id: string; href: string }[];
+    expect(items.map((i) => i.id)).toContain(stTask);
+    expect(items.map((i) => i.id)).not.toContain(stFar);
+    expect(items.map((i) => i.id)).not.toContain(stGone);
+    expect(items.find((i) => i.id === stTask)?.href).toBe(`/sites/${mine.id}?task=${taskId}`);
+    expect((await nothing.api.call('get', `/search?q=${word}&types=subtasks`)).body.groups).toEqual([]);
+
+    // record parents: the register module of the record, not the Site Register right
+    const t = await team(app, db, 'procurement', 'procurement', R);
+    const rec = await createRec(t, PROC);
+    const stRec = (await t.entry.api.call('post', `/sub-tasks/record/${rec.entity_id}`, { title: `${word} record chore` })).body.id as string;
+    const res2 = await inRegion.api.call('get', `/search?q=${word}&types=subtasks&limit=10`);
+    const ids2 = ((res2.body.groups.find((x: { type: string }) => x.type === 'subtasks')?.items ?? []) as { id: string }[]).map((i) => i.id);
+    expect(ids2).not.toContain(stRec);
+    const res3 = await t.review.api.call('get', `/search?q=${word}&types=subtasks&limit=10`);
+    const hit3 = ((res3.body.groups.find((x: { type: string }) => x.type === 'subtasks')?.items ?? []) as { id: string; href: string }[]).find((i) => i.id === stRec);
+    expect(hit3?.href).toBe(`/registers/procurement?record=${rec.id}`);
   });
 });
 
