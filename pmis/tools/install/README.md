@@ -50,13 +50,13 @@ Only the certificate question is skipped. Every other question is still asked.
 
 ### Fully unattended first install
 
-`--unattended` (or `GSDN_UNATTENDED=1`) asks nothing. Each answer is read from the environment variable of the same name; a missing optional one
-takes its default, and a missing secret is generated and saved in `/etc/gsdn-pmis/pmis.env`. Required: `SERVER_NAME` (or a default from the
+`--unattended` (or `SHAM_UNATTENDED=1`) asks nothing. Each answer is read from the environment variable of the same name; a missing optional one
+takes its default, and a missing secret is generated and saved in `/etc/sham/sham.env`. Required: `SERVER_NAME` (or a default from the
 machine address), `TLS_MODE`, `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`. Optional: `HTTPS_PORT`, `HTTP_PORT`, `DB_NAME`, `DB_PORT`,
-`DB_APP_PASSWORD`, `API_PORT`, `STORAGE_DIR`, `ADMIN_EMP`, `ADMIN_PHONE`, `PMIS_VIRUS_SCAN=off`. The firewall, the file backup and the database
+`DB_APP_PASSWORD`, `API_PORT`, `STORAGE_DIR`, `ADMIN_EMP`, `ADMIN_PHONE`, `SHAM_VIRUS_SCAN=off`. The firewall, the file backup and the database
 backup are not set up in this mode (run their scripts afterwards).
 
-    sudo --preserve-env env GSDN_UNATTENDED=1 TLS_MODE=3 SERVER_NAME=203.0.113.10 ADMIN_NAME='Admin' \
+    sudo --preserve-env env SHAM_UNATTENDED=1 TLS_MODE=3 SERVER_NAME=203.0.113.10 ADMIN_NAME='Admin' \
       ADMIN_EMAIL=admin@example.org ADMIN_PASSWORD='a long password' bash pmis/tools/install/install-ubuntu.sh --unattended
 
 `check-install.sh [https-port]` checks the result: services running, API and web app answer through nginx, every migration applied.
@@ -135,7 +135,7 @@ describes how to rotate them.
 
 - `FILE_ENC_KEY` (the master key of the encrypted stored files) is generated on the first run and kept on every update, like `TOTP_ENC_KEY`.
   Keep a copy offline: without it the stored files cannot be read.
-- **ClamAV virus scan** (on by default since owner answer Q195: installed without a question; `PMIS_VIRUS_SCAN=off` on the command line, or `MALWARE_SCAN=off` in `sham.env`, skips it; `install-clamav.sh` can also be run alone): installs `clamav-daemon` and
+- **ClamAV virus scan** (on by default since owner answer Q195: installed without a question; `SHAM_VIRUS_SCAN=off` on the command line, or `MALWARE_SCAN=off` in `sham.env`, skips it; `install-clamav.sh` can also be run alone): installs `clamav-daemon` and
   `clamav-freshclam`, sets `MALWARE_SCAN=clamd` and `SCAN_FAILURE=fail_closed` in `sham.env`, and makes the API start after clamd.
 - **Backup of the stored files** (optional; `install-file-backup.sh`): installs restic, asks for the repository (another building: an absolute
   path on another disk, or `sftp:`), creates the repository password file once, and installs the nightly timer `sham-files-backup` at 02:30
@@ -145,9 +145,12 @@ The steps and the commands of the owner after an update are in `infra/RUNBOOK.md
 
 ## Session context key (migration 0069, ADR 0003 section 6, P1-DB-03)
 
+
 - `PMIS_CONTEXT_KEY` (32 random bytes as 64 hex characters) is generated on the first run, written to `/etc/sham/sham.env` (readable by root and the
-  service user only) and **loaded into the database** (`pmis_context_keys`, readable only by `pmis_definer`) with `app_ctx_key_install`. The API signs the
-  context of every transaction with it; the database verifies the signature, so SQL that runs as `pmis_app` without the key cannot name another user,
+  service user only) and **loaded into the database** (`sham_context_keys`, readable only by `sham_definer`) with `app_ctx_key_install`. The API signs the
+  context of every transaction with it; the database verifies the signature, so SQL that runs as `sham_app` without the key cannot name another user,
+
+  service user only) and **loaded into the database** (`pmis_context_keys`, readable only by `sham_definer`) with `app_ctx_key_install`. The API signs the
   widen its regions or claim a step-up.
 - **An update keeps the key** and loads it again (the call is idempotent, so a database restored from a backup gets it back). The installer never prints
   it and never writes it to a log; it reaches `psql` on standard input only.

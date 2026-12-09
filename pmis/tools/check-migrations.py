@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""GSDN Workspace: migration hygiene check (run by CI, runnable locally: python3 pmis/tools/check-migrations.py).
+"""Sham PMIS: migration hygiene check (run by CI, runnable locally: python3 pmis/tools/check-migrations.py).
 
 Rules:
   1. Every migration folder is NNNN_name with a migration.sql, and no number is used twice (two open PRs that picked the same number collide here).
