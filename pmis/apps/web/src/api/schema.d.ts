@@ -28204,7 +28204,6 @@ export interface components {
             }[];
         };
         /** @description 0.15.935. The setting `imports.merge` */
-        /** @description 0.15.935. The setting `imports.merge`. */
         ImportsMerge: {
             templates_owner: boolean;
             default: boolean;
@@ -35339,7 +35338,6 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    getMyNotificationPrefs: {
     getExternalIntegrations: {
         parameters: {
             query?: never;
@@ -35349,15 +35347,10 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The choices. */
             /** @description The integrations. */
             200: {
                 headers: {
-                    ETag?: string;
                     [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NotificationPrefs"];
                 };
                 content: {
                     "application/json": {
@@ -35369,14 +35362,9 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
-    setMyNotificationPrefs: {
     saveExternalIntegration: {
         parameters: {
             query?: never;
-            header: {
-                "If-Match": string;
-            };
-            path?: never;
             header?: never;
             path: {
                 kind: "scim" | "esign" | "erp" | "jira" | "release";
@@ -35385,23 +35373,6 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    /** @enum {string} */
-                    digest_frequency?: "default" | "daily" | "weekly" | "off";
-                    types?: {
-                        [key: string]: {
-                            in_app?: boolean;
-                            email?: boolean;
-                        };
-                    };
-                    dnd?: {
-                        enabled?: boolean;
-                        start?: number;
-                        end?: number;
-                        days?: number[];
-                        timezone?: string | null;
-                    };
-                };
                 "application/json": {
                     enabled: boolean;
                     config?: {
@@ -35420,7 +35391,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["NotificationPrefs"];
                     "application/json": {
                         [key: string]: unknown;
                     };
@@ -35428,13 +35398,10 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            412: components["responses"]["PreconditionFailed"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
         };
     };
-    snoozeMyNotifications: {
     listExternalSyncLinks: {
         parameters: {
             query?: never;
@@ -35444,24 +35411,12 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** Format: date-time */
-                    until: string | null;
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
-            /** @description Saved. */
-            200: {
             /** @description The links. */
             200: {
                 headers: {
                     [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NotificationPrefs"];
                 };
                 content: {
                     "application/json": {
@@ -35471,22 +35426,18 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
             404: components["responses"]["NotFound"];
         };
     };
-    testMyNotification: {
     saveExternalSyncLink: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
             path: {
                 kind: "scim" | "esign" | "erp" | "jira" | "release";
             };
             cookie?: never;
         };
-        requestBody?: never;
         requestBody: {
             content: {
                 "application/json": {
@@ -35507,18 +35458,10 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Sent. */
             /** @description Saved. */
             200: {
                 headers: {
                     [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** Format: uuid */
-                        notification_id: string;
-                        quiet_now: boolean;
-                    };
                 };
                 content: {
                     "application/json": {
@@ -35527,13 +35470,11 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-            429: components["responses"]["TooManyRequests"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };
-    listMyNotificationDecisions: {
     pushExternalSyncLink: {
         parameters: {
             query?: never;
@@ -35555,26 +35496,12 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The decisions. */
             /** @description Pushed. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        items: {
-                            id: number;
-                            kind: string;
-                            channel: string;
-                            /** @enum {string} */
-                            reason: "type_off" | "duplicate" | "quiet_mail";
-                            title?: string | null;
-                            link?: string | null;
-                            /** Format: date-time */
-                            created_at: string;
-                        }[];
-                    };
                     "application/json": {
                         [key: string]: unknown;
                     };
@@ -35586,12 +35513,8 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    getNotificationPersonalSettings: {
     scimListUsers: {
         parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
             query?: {
                 filter?: string;
             };
@@ -35601,30 +35524,22 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The settings. */
             /** @description The users. */
             200: {
                 headers: {
-                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["NotificationPersonalSettings"];
                     "application/json": {
                         [key: string]: unknown;
                     };
                 };
             };
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
         };
     };
-    setNotificationPersonalSettings: {
     scimCreateUser: {
         parameters: {
-            query?: never;
-            header: {
-                "If-Match": string;
             query?: never;
             header?: never;
             path?: never;
@@ -35660,39 +35575,22 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": {
-                    allow_personal?: boolean;
-                    allow_dnd?: boolean;
-                    dedupe_minutes?: number;
-                    decision_retention_days?: number;
-                    reason: string;
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
-            /** @description Saved. */
             /** @description The groups. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["NotificationPersonalSettings"];
                     "application/json": {
                         [key: string]: unknown;
                     };
                 };
             };
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
         };
     };
-    getNotificationEscalation: {
     listEsignEnvelopes: {
         parameters: {
             query?: never;
@@ -35702,15 +35600,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The steps. */
             /** @description The envelopes. */
             200: {
                 headers: {
-                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["NotificationEscalation"];
                     "application/json": {
                         [key: string]: unknown;
                     };
@@ -35719,23 +35614,12 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
-    setNotificationEscalation: {
     createEsignEnvelope: {
         parameters: {
             query?: never;
-            header: {
-                "If-Match": string;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    steps: components["schemas"]["NotificationEscalationStep"][];
-                    reason: string;
-                };
-            };
         };
         requestBody: {
             content: {
@@ -35756,14 +35640,12 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Saved. */
             /** @description Created. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["NotificationEscalation"];
                     "application/json": {
                         [key: string]: unknown;
                     };
@@ -35771,21 +35653,13 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
             422: components["responses"]["Unprocessable"];
         };
     };
-    getMyPush: {
     getEsignEnvelope: {
         parameters: {
-            query?: {
-                endpoint?: string;
-            };
             query?: never;
             header?: never;
-            path?: never;
             path: {
                 envelope_id: string;
             };
@@ -35793,14 +35667,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The status. */
             /** @description The envelope. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MyPush"];
                     "application/json": {
                         [key: string]: unknown;
                     };
@@ -35810,7 +35682,6 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
-    getMyCalendarFeed: {
     sendEsignEnvelope: {
         parameters: {
             query?: never;
@@ -35822,23 +35693,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The state. */
             /** @description Sent. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        enabled: boolean;
-                        /** Format: date-time */
-                        created_at?: string;
-                        /** Format: date-time */
-                        rotated_at?: string | null;
-                        /** Format: date-time */
-                        last_read_at?: string | null;
-                        read_count?: number;
-                    };
                     "application/json": {
                         [key: string]: unknown;
                     };
@@ -35848,19 +35708,15 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
-    setMyCalendarFeed: {
     esignCallback: {
         parameters: {
             query?: never;
-            header?: never;
-            path?: never;
             header?: {
                 "X-Signature"?: string;
             };
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
         requestBody: {
             content: {
                 "application/json": {
@@ -35869,19 +35725,10 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Done; the link is shown once. */
-            200: {
             /** @description Processed. */
             200: {
                 headers: {
                     [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        enabled: boolean;
-                        rotated: boolean;
-                        path: string;
-                    };
                 };
                 content: {
                     "application/json": {
@@ -35892,12 +35739,9 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
-    revokeMyCalendarFeed: {
     syncWebhook: {
         parameters: {
             query?: never;
-            header?: never;
-            path?: never;
             header?: {
                 "X-Signature"?: string;
                 "X-Delivery-Id"?: string;
@@ -35907,7 +35751,6 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
         requestBody: {
             content: {
                 "application/json": {
@@ -35916,8 +35759,6 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Done. */
-            200: {
             /** @description Processed. */
             200: {
                 headers: {
@@ -35925,10 +35766,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        enabled: boolean;
-                        removed: number;
-                    };
-                    "application/json": {
                         [key: string]: unknown;
                     };
                 };
@@ -35937,41 +35774,29 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
-    readMyCalendarFeed: {
     listReleases: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                file: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description The calendar. */
             /** @description The releases. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/calendar": string;
                     "application/json": {
                         [key: string]: unknown;
                     };
                 };
             };
-            404: components["responses"]["NotFound"];
-            429: components["responses"]["TooManyRequests"];
             401: components["responses"]["Unauthorized"];
         };
     };
-    subscribeMyPush: {
     createRelease: {
         parameters: {
             query?: never;
@@ -35981,15 +35806,6 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    /** Format: uri */
-                    endpoint: string;
-                    keys: {
-                        p256dh: string;
-                        auth: string;
-                    };
-                    user_agent?: string;
-                };
                 "application/json": {
                     name: string;
                     version_label: string;
@@ -36002,7 +35818,6 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Subscribed. */
             /** @description Saved. */
             200: {
                 headers: {
@@ -36010,20 +35825,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        /** Format: uuid */
-                        id: string;
-                        count: number;
                         [key: string]: unknown;
                     };
                 };
             };
             401: components["responses"]["Unauthorized"];
-            409: components["responses"]["Conflict"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
     };
-    unsubscribeMyPush: {
     getReleaseHub: {
         parameters: {
             query?: never;
@@ -36059,10 +35869,6 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /** Format: uri */
-                    endpoint: string;
-                };
-                "application/json": {
                     name: string;
                     version_label: string;
                     /** @enum {string} */
@@ -36074,17 +35880,12 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Done. */
             /** @description Saved. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        removed: number;
-                        count: number;
-                    };
                     "application/json": {
                         [key: string]: unknown;
                     };
@@ -36096,7 +35897,6 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    getAdminWebPush: {
     saveReleaseItem: {
         parameters: {
             query?: never;
@@ -36120,14 +35920,12 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The status. */
             /** @description Saved. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AdminWebPush"];
                     "application/json": {
                         [key: string]: unknown;
                     };
@@ -36137,6 +35935,500 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getMyNotificationPrefs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The choices. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPrefs"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setMyNotificationPrefs: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    digest_frequency?: "default" | "daily" | "weekly" | "off";
+                    types?: {
+                        [key: string]: {
+                            in_app?: boolean;
+                            email?: boolean;
+                        };
+                    };
+                    dnd?: {
+                        enabled?: boolean;
+                        start?: number;
+                        end?: number;
+                        days?: number[];
+                        timezone?: string | null;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPrefs"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    snoozeMyNotifications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date-time */
+                    until: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPrefs"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    testMyNotification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sent. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        notification_id: string;
+                        quiet_now: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listMyNotificationDecisions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The decisions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            id: number;
+                            kind: string;
+                            channel: string;
+                            /** @enum {string} */
+                            reason: "type_off" | "duplicate" | "quiet_mail";
+                            title?: string | null;
+                            link?: string | null;
+                            /** Format: date-time */
+                            created_at: string;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getNotificationPersonalSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPersonalSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setNotificationPersonalSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    allow_personal?: boolean;
+                    allow_dnd?: boolean;
+                    dedupe_minutes?: number;
+                    decision_retention_days?: number;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPersonalSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getNotificationEscalation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The steps. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationEscalation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setNotificationEscalation: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    steps: components["schemas"]["NotificationEscalationStep"][];
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationEscalation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getMyPush: {
+        parameters: {
+            query?: {
+                endpoint?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyPush"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getMyCalendarFeed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                        /** Format: date-time */
+                        created_at?: string;
+                        /** Format: date-time */
+                        rotated_at?: string | null;
+                        /** Format: date-time */
+                        last_read_at?: string | null;
+                        read_count?: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setMyCalendarFeed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done; the link is shown once. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                        rotated: boolean;
+                        path: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    revokeMyCalendarFeed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                        removed: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    readMyCalendarFeed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The calendar. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/calendar": string;
+                };
+            };
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    subscribeMyPush: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uri */
+                    endpoint: string;
+                    keys: {
+                        p256dh: string;
+                        auth: string;
+                    };
+                    user_agent?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Subscribed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        count: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    unsubscribeMyPush: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uri */
+                    endpoint: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        removed: number;
+                        count: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getAdminWebPush: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminWebPush"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     getDocumentSearchIndex: {
@@ -44873,84 +45165,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ContractorMergeLog"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    getImportsMerge: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The setting. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ImportsMerge"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    setImportsMerge: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ImportsMergeInput"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ImportsMerge"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    getSiteMergeLog: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The latest 50 merges. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SiteMergeLog"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -68982,623 +69196,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MailAccount"] | null;
-                    "application/json": {
-                        config?: {
-                            [key: string]: unknown;
-                        };
-                        version?: number;
-                        can_edit?: boolean;
-                        updated_at?: string | null;
-                    } & {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-        };
-    };
-    connectMailAccount: {
-        parameters: {
-            query?: never;
-            header?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MailConnectInput"];
-                "application/json": {
-                    config?: {
-                        [key: string]: unknown;
-                    };
-                    reason?: string;
-                } & {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description The saved mailbox. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MailAccount"];
-                    "application/json": {
-                        config?: {
-                            [key: string]: unknown;
-                        };
-                        version?: number;
-                        can_edit?: boolean;
-                        updated_at?: string | null;
-                    } & {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    disconnectMailAccount: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description Disconnected. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-        };
-    };
-    syncMailAccount: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description The sync outcome. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MailSyncResult"];
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getMailMessages: {
-        parameters: {
-            query?: {
-                folder?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description The messages. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MailMessageRow"][];
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-        };
-    };
-    getMailMessage: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The message, or null. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MailMessage"] | null;
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-        };
-    };
-    markMailMessageRead: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    read: boolean;
-                };
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description Marked. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    sendMailMessage: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MailSendInput"];
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description Sent. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        sent: boolean;
-                    };
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getMailSyncLog: {
-        parameters: {
-            query?: never;
-            query?: {
-                party_id?: string;
-                period?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The log rows. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MailSyncLogRow"][];
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-        };
-    };
-    getMailSharedInboxes: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description The inboxes. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MailSharedInbox"][];
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-        };
-    };
-    saveMailSharedInbox: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MailSharedInboxInput"];
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description The inboxes after the change. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MailSharedInbox"][];
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getMailSharedItems: {
-        parameters: {
-            query?: {
-                state?: "open" | "claimed" | "done";
-            };
-            header?: never;
-            path: {
-                id: string;
-            };
-            path: {
-                file_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The items. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MailSharedItem"][];
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-        };
-    };
-    postMailSharedItem: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MailSharedPostInput"];
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description Posted. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": string;
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    claimMailSharedItem: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Claimed (no body). */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    doneMailSharedItem: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    note: string;
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description OK. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    getIncidentSafetyIndicators: {
-        parameters: {
-            query?: {
-                from?: string;
-                to?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Done (no body). */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    getMailModule: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The switch. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MailModule"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    setMailModule: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MailModuleInput"];
-            };
-        };
-        responses: {
-            /** @description The new switch state. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MailModule"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    getMailAccount: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The mailbox, or null. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MailAccount"] | null;
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -69809,9 +69406,6 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
             409: components["responses"]["Conflict"];
         };
     };
