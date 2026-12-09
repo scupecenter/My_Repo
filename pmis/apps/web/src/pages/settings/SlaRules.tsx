@@ -29,6 +29,7 @@ import { QueryFallback } from "@/components/States";
 import { DateInput } from '@/components/DateInput';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { Switch } from '@/components/ui';
+import { Switch } from '@/components/ui/Switch';
 
 const SCENARIOS: DeliveryScenario[] = [
   "new_build",
