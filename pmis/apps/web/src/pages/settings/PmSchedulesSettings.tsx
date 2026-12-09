@@ -1,10 +1,14 @@
+import { useQuery } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
+import { api } from "@/api/client";
 import { useRegisterDefs } from "@/api/registers";
 import { useSite } from "@/api/sites";
+import type { UserDetail, UserPickerItem } from "@/api/types";
+import { PeoplePicker } from "@/components/PeoplePicker";
 import { dueSchedules, scheduleId, useGeneratePmDraft, usePmSchedules, useSetPmSchedules, type PmScheduleInput } from "@/api/pmSchedules";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { fieldLabel, SitePicker } from "@/components/RegisterFields";
@@ -24,9 +28,17 @@ function SiteCell({ id, onChange }: { id: string | null | undefined; onChange: (
 
 /**
  * Settings, Screens, Preventive maintenance (contract 0.15.161). A schedule says: every N weeks or months a draft record is due in a register (for a site,
- * with the field values below). Nothing is created by a timer: a person who may create records in that register presses "Create draft" (here, or on the
- * register's own screen), the draft is saved as that person and goes through the normal review and approval. Needs admin.settings edit and a reason.
+ * with the field values below). A person who may create records in that register presses "Create draft" (here, or on the register's own screen), the draft
+ * is saved as that person and goes through the normal review and approval. Since 4234 (G-C10) a schedule may also opt into automatic creation: the daily
+ * job then creates the due draft as the named person, through the same create path. Needs admin.settings edit and a reason.
  */
+
+/** The person the timer creates the draft as, for one automatic schedule (4234): the stored id, resolved to a name, picked with the people picker. */
+function CreatorPicker({ id, onChange }: { id: string | null | undefined; onChange: (u: UserPickerItem | null) => void }) {
+  const u = useQuery({ queryKey: ["user", id], enabled: !!id, queryFn: () => api.get<UserDetail>(`/users/${id}`) });
+  const value: UserPickerItem[] = u.data ? [{ id: u.data.id, display_name: u.data.display_name, employee_id: u.data.employee_id ?? "" }] : [];
+  return <PeoplePicker id="pm-creator" single value={value} onChange={(v) => onChange(v[0] ?? null)} />;
+}
 export function PmSchedulesSettings() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
@@ -38,16 +50,17 @@ export function PmSchedulesSettings() {
   const [open, setOpen] = useState(false);
   if (!q.data) return <section className="card p-4" data-testid="page-pm-settings"><QueryFallback queries={[q]} testid="pm-settings-loading" /></section>;
   const s = q.data;
-  const rows: PmScheduleInput[] = draft ?? s.schedules.map(({ id, name_en, name_ar, register_key, site_id, record_type, data, every, unit, next_due, active }) => ({ id, name_en, name_ar, register_key, site_id, record_type, data, every, unit, next_due, active }));
+  const rows: PmScheduleInput[] = draft ?? s.schedules.map(({ id, name_en, name_ar, register_key, site_id, record_type, data, every, unit, next_due, active, auto_create, auto_create_by }) => ({ id, name_en, name_ar, register_key, site_id, record_type, data, every, unit, next_due, active, auto_create, auto_create_by }));
   const ar = i18n.language.startsWith("ar");
   const regName = (k: string) => { const r = s.catalogue.registers.find((x) => x.key === k); return r ? ((ar && r.name_ar) || r.name_en) : k; };
   const change = (i: number, patch: Partial<PmScheduleInput>) => setDraft(rows.map((g, j) => (j === i ? { ...g, ...patch } : g)));
   const add = () => {
     const first = s.catalogue.registers[0];
-    setDraft([...rows, { id: scheduleId("schedule", rows.map((g) => g.id)), name_en: "", name_ar: null, register_key: first?.key ?? "", site_id: null, record_type: null, data: {}, every: 1, unit: "month", next_due: s.today, active: true }]);
+    setDraft([...rows, { id: scheduleId("schedule", rows.map((g) => g.id)), name_en: "", name_ar: null, register_key: first?.key ?? "", site_id: null, record_type: null, data: {}, every: 1, unit: "month", next_due: s.today, active: true, auto_create: false, auto_create_by: null }]);
   };
   const invalid = rows.some((g) => g.name_en.trim() === "" || !g.register_key || !Number.isInteger(g.every) || g.every < 1 || g.every > 52 || !/^\d{4}-\d{2}-\d{2}$/.test(g.next_due)
-    || (!!s.catalogue.registers.find((r) => r.key === g.register_key)?.site_scoped && !g.site_id));
+    || (!!s.catalogue.registers.find((r) => r.key === g.register_key)?.site_scoped && !g.site_id)
+    || (g.auto_create === true && !g.auto_create_by));
   const dueIds = new Set(dueSchedules(s).map((x) => x.id));
   return (
     <section className="card space-y-4 p-4" data-testid="page-pm-settings">
@@ -109,6 +122,12 @@ export function PmSchedulesSettings() {
               </div>
               <div className="flex flex-wrap items-center gap-3 border-t border-line pt-2 text-sm">
                 <label className="flex items-center gap-2"><input type="checkbox" data-testid={`pm-active-${g.id}`} checked={g.active ?? true} onChange={(e) => change(i, { active: e.target.checked })} />{t("pm.active")}</label>
+                <label className="flex items-center gap-2"><input type="checkbox" data-testid={`pm-auto-${g.id}`} checked={g.auto_create === true} onChange={(e) => change(i, { auto_create: e.target.checked, ...(e.target.checked ? {} : { auto_create_by: null }) })} />{t("pm.auto_create")}</label>
+                {g.auto_create === true && (
+                  <div className="block w-full space-y-1"><span className="text-xs font-semibold text-mute">{t("pm.auto_create_by")}</span>
+                    <CreatorPicker id={g.auto_create_by} onChange={(u) => change(i, { auto_create_by: u?.id ?? null })} />
+                  </div>
+                )}
                 <span className="text-mute">{regName(g.register_key)}</span>
                 {saved && <button className="btn" data-testid={`pm-create-${g.id}`} disabled={gen.isPending} onClick={() => gen.mutate(g.id, { onSuccess: () => toast(t("pm.created")), onError: (e) => toast(errText(e, t), "err") })}>{t("pm.create_draft")}</button>}
                 <Link className="text-link" to={`/registers/${g.register_key}`} data-testid={`pm-open-${g.id}`}>{t("pm.open_register")}</Link>
