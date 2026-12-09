@@ -1,5 +1,7 @@
 # FINAL-T4: more alerts for new registers (decision 4, item 4)
 
+Status (checked against main 2026-12-04): appears built, 11 of 11 identifiers and paths it names exist in the code.
+
 Decision 4, item 4. Two parts. Part 1 is built here. Part 2 is a spec of options only and is not built.
 
 ## What was already covered
