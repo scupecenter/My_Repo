@@ -7512,6 +7512,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/log-retention-overview": {
     "/settings/notifications-module": {
         parameters: {
             query?: never;
@@ -7520,6 +7521,38 @@ export interface paths {
             cookie?: never;
         };
         /**
+         * The retention of the non-security logs in one place (0.15.3272)
+         * @description 0.15.3272 (Settings deep review item 27, migration 3272). System Admin only (403 `action_forbidden` otherwise). Read only. One window per
+         *     non-security log: `recycle_bin_days` (the recycle bin of voided records; edited in Settings > Registers > Recycle bin), `view_log_years`
+         *     (the who-viewed log lives in the Audit Log: 10 years, never purged, read-only), `inbox_days` (the notification inbox the browser pushes point
+         *     to; edited in Settings > Alerts > Policy), `mail_outbox_days` with `mail_outbox_version` (edited here, `PUT /settings/mail-outbox-retention`)
+         *     and `system_log_days` (edited in Security > Retention, shown read-only). `push_logged` is false: a browser push is a transient signal, not a
+         *     log; a subscription is dropped after `push_subscription_failures` failed sends.
+         */
+        get: operations["getLogRetentionOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/mail-outbox-retention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the mail outbox retention (System Admin, reason, If-Match, audited)
+         * @description 0.15.3272 (migration 3272). The first editor of the existing key `mail.retention_days`: days a sent, given-up, logged or suppressed mail is
+         *     kept in the outbox before the daily purge, 7 to 365. Closed schema. Field errors (422 `validation_failed`): `/retention_days` (`out_of_range`),
+         *     `/reason` (`required`). 409 `invalid_transition` when the value is unchanged. Audited as `mail_retention_update` with before and after.
+         */
+        put: operations["setMailOutboxRetention"];
          * The unified notifications switch (ENG-24, off by default)
          * @description Needs `view` on `admin.settings`. While OFF nothing changes anywhere; while ON every in-app notification is written by the shared engine.
          */
@@ -29065,6 +29098,42 @@ export interface components {
                 updated_by_name: string | null;
             }[];
         };
+        /** @description 0.15.3272. The retention windows of the non-security logs (Settings deep review item 27), read only. */
+        LogRetentionOverview: {
+            /** @description Recycle bin of voided register records (30 to 730; edited in Settings > Registers > Recycle bin). */
+            recycle_bin_days: number;
+            /** @description Mail outbox (7 to 365; edited here, PUT /settings/mail-outbox-retention). */
+            mail_outbox_days: number;
+            /** @description The If-Match version of the mail outbox retention. */
+            mail_outbox_version: number;
+            /** @description Notification inbox (edited in Settings > Alerts > Policy, thresholds.retention_days). */
+            inbox_days: number;
+            /** @description System Log (edited in Security > Retention; read-only here). */
+            system_log_days: number;
+            /**
+             * @description The who-viewed log lives in the Audit Log: 10 years, never purged, not settable.
+             * @constant
+             */
+            view_log_years: 10;
+            /**
+             * @description A browser push is a transient signal; nothing is logged.
+             * @constant
+             */
+            push_logged: false;
+            /**
+             * @description A push subscription is dropped after this many failed sends.
+             * @constant
+             */
+            push_subscription_failures: 10;
+        };
+        MailOutboxRetention: {
+            retention_days: number;
+            version: number;
+        };
+        MailOutboxRetentionInput: {
+            reason: components["schemas"]["Reason"];
+            retention_days: number;
+        };
         MailPolicyInput: {
             enabled: boolean;
             /** @enum {string} */
@@ -48428,6 +48497,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    getLogRetentionOverview: {
     getNotificationsModule: {
         parameters: {
             query?: never;
@@ -48437,6 +48507,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description The overview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogRetentionOverview"];
             /** @description The module state. */
             200: {
                 headers: {
@@ -48451,6 +48528,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    setMailOutboxRetention: {
     setNotificationsModule: {
         parameters: {
             query?: never;
@@ -48463,6 +48541,11 @@ export interface operations {
         };
         requestBody: {
             content: {
+                "application/json": components["schemas"]["MailOutboxRetentionInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
                 "application/json": {
                     enabled: boolean;
                 } & components["schemas"]["WithReason"];
@@ -48476,11 +48559,13 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/json": components["schemas"]["MailOutboxRetention"];
                     "application/json": components["schemas"]["NotificationsModule"];
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
