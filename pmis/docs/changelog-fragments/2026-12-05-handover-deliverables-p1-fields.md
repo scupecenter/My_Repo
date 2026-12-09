@@ -1,0 +1,1 @@
+- Handover and deliverables P1 fields (migration 4140): snag count, HOTO file, O&M acceptor user, acceptance detail, receiving party; deliverables submitter/reviewer/acceptor + revision.
