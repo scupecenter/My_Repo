@@ -98,6 +98,7 @@
   },
   "siteMaster": {
     "menus": "Site Master menus",
+    "preview": "Row preview",
     "gate": "gate",
     "freeze": "Freeze or unfreeze this column",
     "rows": "Rows: {{count}}",

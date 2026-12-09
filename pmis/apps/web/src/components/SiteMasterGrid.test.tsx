@@ -278,6 +278,26 @@ describe("Site Master grid", () => {
     expect(screen.getByTestId("site-master-grid-selection").textContent).toContain("1,500");
   });
 
+  it("previews the clicked row read-only on Space (A9)", () => {
+    const rows = [
+      { id: "a", site_code: "S-A", name: "Alpha", values: { "3": "1,200", "4": "Synthetic A" } },
+      { id: "b", site_code: "S-B", name: "Beta", values: { "3": "300", "4": "Synthetic B" } },
+    ];
+    renderApp(<SiteMasterGrid menu={cw} rows={rows} />);
+    const cell = (site: string, ord: number) =>
+      document.querySelector(`tbody tr[data-testid="site-master-grid-row-${site}"] td[data-ord="${ord}"]`)!;
+    fireEvent.keyDown(screen.getByTestId("site-master-grid-scroll"), { key: " " });
+    expect(screen.queryByTestId("site-master-grid-preview-body")).toBeNull();
+    fireEvent.mouseDown(cell("S-B", 3), { button: 0 });
+    fireEvent.keyDown(screen.getByTestId("site-master-grid-scroll"), { key: " " });
+    expect(screen.getByTestId("site-master-grid-preview-body").textContent).toContain("S-B");
+    expect(screen.getByTestId("site-master-grid-preview-body").textContent).toContain("Beta");
+    expect(screen.getByTestId("site-master-grid-preview-3").textContent).toBe("300");
+    expect(
+      screen.getByTestId("site-master-grid-preview-body").querySelectorAll("input,textarea,select,button"),
+    ).toHaveLength(0);
+  });
+
   describe("range copy, paste and fill down (N-054)", () => {
     const rrows = [
       { id: "a", site_code: "S-A", values: { "3": "10", "4": "Name A" }, cells: { "3": { task_id: "t1", version: 1, editable: true, field: "actual_date" as const }, "4": { task_id: "t1", version: 1, editable: false } } },

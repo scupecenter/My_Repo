@@ -3607,3 +3607,4 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | s13m | Done | #684 merged, #686 merged |
 | s13o | Done | #689 merged |
 | s13p | Done | #792 merged |
+| fr5-3 | In review | #3763 open (no migration: A1 two-level sort lists on GET /sites and GET /registers records; A9 Space key read-only row preview in SiteMasterGrid; features-review batch 5 PR 3/7) |
