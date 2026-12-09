@@ -255,6 +255,20 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN GRANT SELECT, UPDATE ON public.rollup_defs, public.rollup_values, public.rollup_events TO pmis_reset_owner; END IF;
 END $$;
 
+-- Row-level security (0921/0922 shape): the app role never touches these tables directly (definer doors only), so the policies
+-- exist to make any accidental future direct grant read as empty and write as refused. The writes run as pmis_definer, whose
+-- BYPASSRLS attribute (not ownership) exempts them from the policies (rollup_refresh_worker, admin_save_rollup_def); the data reset
+-- (app_is_seeding()) may write them. No grant is added.
+ALTER TABLE rollup_defs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE rollup_defs FORCE ROW LEVEL SECURITY;
+CREATE POLICY rls_seed_write ON rollup_defs FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
+ALTER TABLE rollup_values ENABLE ROW LEVEL SECURITY;
+ALTER TABLE rollup_values FORCE ROW LEVEL SECURITY;
+CREATE POLICY rls_seed_write ON rollup_values FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
+ALTER TABLE rollup_events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE rollup_events FORCE ROW LEVEL SECURITY;
+CREATE POLICY rls_seed_write ON rollup_events FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
+
 -- The data reset keeps the definitions and clears nothing it must not (same entry as link_types).
 DO $$
 DECLARE def text;
