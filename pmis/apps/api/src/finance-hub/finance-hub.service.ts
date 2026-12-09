@@ -76,15 +76,23 @@ export class FinanceHubService {
    * amount covers only the advances whose amounts fin_amounts_visible() already shows the caller and is null when there is no such advance in the
    * row. Null rows = the financial_advances module is not the caller's.
    */
+
+  /** The currency the register's rules promise (G-C4, 4203): read the seeded key; fall back to the LYD the API always returned. */
+  private async registerCurrency(registerKey: 'invoices' | 'financial_advances'): Promise<string> {
+    const row = (await this.db.tx.$queryRaw<{ c: string | null }[]>(
+      Prisma.sql`SELECT rules ->> 'currency' AS c FROM register_definitions WHERE register_key = ${registerKey}`))[0];
+    return row?.c ? row.c : 'LYD';
+  }
+
   async outstanding(): Promise<FinanceHubOutstanding> {
     const regs = await this.access.regions('financial_advances', 'view');
-    if (regs !== null && regs.length === 0) return { rows: null, currency: 'LYD' };
+    if (regs !== null && regs.length === 0) return { rows: null, currency: await this.registerCurrency('financial_advances') };
     const rows = await this.db.tx.$queryRaw<
       { custodian_user_id: string | null; custodian_name: string | null; site_id: string | null; site_code: string | null; site_name: string | null; site_name_ar: string | null; open_count: bigint; open_amount: string | null }[]
     >(Prisma.sql`SELECT custodian_user_id, custodian_name, site_id, site_code, site_name, site_name_ar, open_count, open_amount FROM finance_hub_outstanding()`);
     return {
       rows: rows.map((r) => ({ ...r, open_count: Number(r.open_count), open_amount: r.open_amount == null ? null : Number(r.open_amount) })),
-      currency: 'LYD',
+      currency: await this.registerCurrency('financial_advances'),
     };
   }
 
@@ -95,7 +103,7 @@ export class FinanceHubService {
     const rows = await this.db.tx.$queryRaw<{ open_count: bigint; overdue_count: bigint; open_amount: string | null }[]>(
       Prisma.sql`SELECT open_count, overdue_count, open_amount FROM finance_hub_advances(${warnDays}::int)`);
     const row = rows[0];
-    return { open_count: Number(row?.open_count ?? 0), overdue_count: Number(row?.overdue_count ?? 0), open_amount: row?.open_amount == null ? null : Number(row.open_amount), currency: 'LYD' };
+    return { open_count: Number(row?.open_count ?? 0), overdue_count: Number(row?.overdue_count ?? 0), open_amount: row?.open_amount == null ? null : Number(row.open_amount), currency: await this.registerCurrency('financial_advances') };
   }
 
   private async invoices(aging: number[]): Promise<FinanceHubInvoices | null> {
