@@ -1,6 +1,6 @@
 # Field offline queue kind 4: snag status (item 5)
 
-Series spec: `field-offline-queue-equipment.md` (kind 1), which names the generic queue registry of main (WH-5) and the rules every kind keeps. This kind adds no migration: the `ui.features.field_pwa.queue_kinds` validator of migration 9412 accepts any lowercase snake_case name, so `snag_status` only joins the list of names the settings screen offers.
+Series spec: `field-offline-queue-equipment.md` (kind 1), which names the generic queue registry of main (WH-5) and the rules every kind keeps. This kind adds no migration: the `ui.features.field_pwa.queue_kinds` validator of migration 9552 accepts any lowercase snake_case name, so `snag_status` only joins the list of names the settings screen offers.
 
 Scope note: the only status transition a site person may take on a snag is submitting the fix (`POST /snags/{id}/submit`, entry holders); review, approve and reject stay with L2 and are never queued offline (the standing rule of the Field screen). This kind is therefore the fixer's submission with an optional note to the reviewer; the note is recorded in the audit row of the transition.
 

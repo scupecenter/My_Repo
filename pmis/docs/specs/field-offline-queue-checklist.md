@@ -1,6 +1,6 @@
 # Field offline queue kind 5: checklist ticks (item 5)
 
-Series spec: `field-offline-queue-equipment.md` (kind 1), which names the generic queue registry of main (WH-5) and the rules every kind keeps. This kind adds no migration: the `ui.features.field_pwa.queue_kinds` validator of migration 9412 accepts any lowercase snake_case name, so `checklist_tick` only joins the list of names the settings screen offers.
+Series spec: `field-offline-queue-equipment.md` (kind 1), which names the generic queue registry of main (WH-5) and the rules every kind keeps. This kind adds no migration: the `ui.features.field_pwa.queue_kinds` validator of migration 9552 accepts any lowercase snake_case name, so `checklist_tick` only joins the list of names the settings screen offers.
 
 - Setting: `queue_kinds` gains the offered name `checklist_tick` (default empty = off). Settings > Screens > Field mode, checkbox with a hover hint, EN/AR. No migration, no table, no permission.
 - When enabled, every task of the Field mode Tasks tab gains a Checklist button: the checklist of the task (0.15.887), read online and kept on the device like the other lists, each item ticked or unticked. A ticked item shows struck through; a queued tick shows the waiting chip.

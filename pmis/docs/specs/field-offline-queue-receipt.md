@@ -1,6 +1,6 @@
 # Field offline queue kind 2: receiving against a purchase order (item 5)
 
-Series spec: `field-offline-queue-equipment.md` (kind 1), which names the generic queue registry of main (WH-5) and the rules every kind keeps. This kind adds no migration: the `ui.features.field_pwa.queue_kinds` validator of migration 9412 accepts any lowercase snake_case name, so `po_receipt` only joins the list of names the settings screen offers.
+Series spec: `field-offline-queue-equipment.md` (kind 1), which names the generic queue registry of main (WH-5) and the rules every kind keeps. This kind adds no migration: the `ui.features.field_pwa.queue_kinds` validator of migration 9552 accepts any lowercase snake_case name, so `po_receipt` only joins the list of names the settings screen offers.
 
 - Setting: `queue_kinds` gains the offered name `po_receipt` (default empty = off). Settings > Screens > Field mode, checkbox with a hover hint, EN/AR. No migration, no table, no permission.
 - Receiving tab appears in Field mode only when `po_receipt` is enabled. The person types or scans the order number and an optional packing list number, then scans or types each item code against the copy of the warehouse item master kept on this device (`scanTarget`, exact code first, the manufacturer code as an alias) and gives the quantity.

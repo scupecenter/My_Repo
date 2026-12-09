@@ -1,6 +1,6 @@
 # Field offline queue kind 3: comments (item 5)
 
-Series spec: `field-offline-queue-equipment.md` (kind 1), which names the generic queue registry of main (WH-5) and the rules every kind keeps. This kind adds no migration: the `ui.features.field_pwa.queue_kinds` validator of migration 9412 accepts any lowercase snake_case name, so `comment` only joins the list of names the settings screen offers.
+Series spec: `field-offline-queue-equipment.md` (kind 1), which names the generic queue registry of main (WH-5) and the rules every kind keeps. This kind adds no migration: the `ui.features.field_pwa.queue_kinds` validator of migration 9552 accepts any lowercase snake_case name, so `comment` only joins the list of names the settings screen offers.
 
 - Setting: `queue_kinds` gains the offered name `comment` (default empty = off). Settings > Screens > Field mode, checkbox with a hover hint, EN/AR. No migration, no table, no permission.
 - When enabled, every task of the Field mode Tasks tab (the person's own tasks, the copy kept on the device) gains a Comment button: one line of text (up to the 4000 of the comment route), queued on the device.

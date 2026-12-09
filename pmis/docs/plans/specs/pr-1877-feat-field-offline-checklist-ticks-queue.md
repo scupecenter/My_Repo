@@ -10,7 +10,7 @@ No separate spec document covers this slice; this note is its spec.
 - Base branch: `main`
 - Size: 41 files changed, 1095 insertions(+), 105 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
-- Migration: 9412_field_queue_kinds.sql
+- Migration: 9552_field_queue_kinds.sql
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 
@@ -68,7 +68,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Files
 Code:
 - `HANDOVER.md`
-- `apps/api/prisma/migrations/9412_field_queue_kinds/migration.sql`
+- `apps/api/prisma/migrations/9552_field_queue_kinds/migration.sql`
 - `apps/web/src/api/fieldPwa.ts`
 - `apps/web/src/api/schema.d.ts`
 - `apps/web/src/api/uiFeatures.ts`
@@ -89,7 +89,7 @@ Code:
 - `apps/web/src/pages/Field.tsx`
 - `apps/web/src/pages/settings/FieldPwaSettings.tsx`
 - `contracts/openapi.yaml`
-- `db/sql/9412_field_queue_kinds.sql`
+- `db/sql/9552_field_queue_kinds.sql`
 Tests:
 - `apps/web/src/lib/fieldChecklist.test.ts`
 - `apps/web/src/lib/fieldComment.test.ts`
