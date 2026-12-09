@@ -7,7 +7,7 @@
 --      device, project, global, system; security-guarding keys skip user and device, see settings_layer_locked). With no actor,
 --      device or project in the session, and no scoped row, every column equals the `settings` row. The view runs with its
 --      owner's rights (pmis_definer), so a reader needs only SELECT on the view, which goes to the roles that already read
---      `settings`. `settings_scoped` stays closed to pmis_app.
+--      `settings`. `settings_scoped` stays closed to sham_app.
 --   2. settings_rewire_readers(): rewrites, in place, every function in schema public that READS the settings table (a FROM or
 --      JOIN, not followed by FOR UPDATE or FOR SHARE) so that it reads settings_eff instead. Functions that WRITE the table
 --      (INSERT, UPDATE, DELETE, LOCK, TRUNCATE) are left alone, because a door that edits the global layer must read the global
@@ -48,8 +48,8 @@ BEGIN
     -- (definer) function it calls. Same roles as the SELECT grant above, so nobody gains a read they did not have.
     IF r.rolname <> 'PUBLIC' THEN EXECUTE format('GRANT EXECUTE ON FUNCTION public.settings_effective(text, jsonb) TO %s', r.rolname); END IF;
   END LOOP;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT SELECT ON public.settings_eff TO pmis_app;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    GRANT SELECT ON public.settings_eff TO sham_app;
   END IF;
 END $$;
 

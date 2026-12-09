@@ -14,11 +14,11 @@
 --      (a record's project, the verified device). Order as in the 9152 resolver: user, device, project, global (the settings
 --      table), system. A locked key skips user and device. Executable by the definer role only.
 --   4. settings_effective(key, default): the value only, for the actor, no project and no device: with no actor it is exactly
---      the global row, so background jobs and every existing reader keep today's value. SECURITY DEFINER, executable by pmis_app.
+--      the global row, so background jobs and every existing reader keep today's value. SECURITY DEFINER, executable by sham_app.
 --   5. settings_effective_at(key, default, project, device): the same with an explicit project and device, for trusted code.
 --      Executable by the definer role only.
--- No new table, role, permission key or grant on a table. The functions are owned by pmis_definer and executable by pmis_app
--- (it only reads, and settings_scoped stays closed to pmis_app; the explicit project and device variants are definer only).
+-- No new table, role, permission key or grant on a table. The functions are owned by pmis_definer and executable by sham_app
+-- (it only reads, and settings_scoped stays closed to sham_app; the explicit project and device variants are definer only).
 
 CREATE OR REPLACE FUNCTION settings_layer_locked(p_key text) RETURNS boolean
 LANGUAGE sql IMMUTABLE PARALLEL SAFE SET search_path = pg_catalog, public AS $$
@@ -98,9 +98,9 @@ BEGIN
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
     FOREACH f IN ARRAY ARRAY['settings_layer_locked(text)', 'settings_effective(text,jsonb)'] LOOP
-      EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
+      EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO sham_app', f);
     END LOOP;
   END IF;
 END $$;
