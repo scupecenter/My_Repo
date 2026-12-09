@@ -168,7 +168,7 @@
       }
     }
   },
-  "tileMap": {
+  "tileMap":   {
     "zoom_in": "Zoom in",
     "zoom_out": "Zoom out",
     "show_outline": "Outline map",
@@ -177,7 +177,7 @@
     "cluster_tip": "{{n}} sites here. Click to zoom in.",
     "legend": "Colour legend"
   },
-  "att": {
+  "att":   {
     "title": "Attendance",
     "note": "Clock in when you reach the site and clock out when you leave. Only the two button presses are recorded.",
     "off": "Attendance is off. A System Admin turns it on in Settings > Screens > Attendance.",
@@ -205,7 +205,7 @@
     "approval_rejected": "Rejected",
     "adjusted": "adjusted"
   },
-  "atts": {
+  "atts":   {
     "title": "Attendance",
     "note": "Clock-in and clock-out with GPS at the site. Off by default. A person may clock in only at a site where they have an open task and today is inside its plan dates.",
     "enabled": "Attendance is on",
@@ -242,9 +242,27 @@
     "reject": "Reject",
     "payroll": "Monthly payroll file",
     "payroll_note": "Closed punches that are not waiting for or refused by an off-site decision, in hours per person.",
-    "download": "Download CSV"
+    "download": "Download CSV",
+    "shifts": "Shifts",
+    "shifts_note": "Name each shift in English and Arabic and say who works which one. A punch takes the shift of the person, else the shift that starts nearest to the clock-in time. A shift that ends before it starts runs overnight.",
+    "shift_code": "Code",
+    "shift_name_en": "Name (EN)",
+    "shift_name_ar": "Name (AR)",
+    "shift_grace": "Grace (min)",
+    "shift_overnight": "Overnight",
+    "shift_add": "Add a shift",
+    "assign": "Who works which shift, one per line: person id=shift code",
+    "holiday_clock_in": "A punch on a holiday",
+    "holiday_allow": "Accept it",
+    "holiday_flag": "Accept it and list it in the exceptions",
+    "holidays": "Holidays",
+    "holidays_note": "From Settings > Calendar, the default work calendar. The reports use these days.",
+    "holidays_empty": "No holidays in this year.",
+    "tentative": "(date to be confirmed)",
+    "not_punched": "No punch yet: {{names}}",
+    "reason_on_holiday": "Punch on a holiday"
   },
-  "maps": {
+  "maps":   {
     "title": "Map",
     "note": "The site map on real map tiles. Off by default. The tiles come from your own server, so no other website is contacted. When this is off or the address is empty, the outline map is shown.",
     "enabled": "Show the site map on map tiles",
@@ -283,7 +301,7 @@
     "weather_note_en": "The note in English",
     "weather_note_ar": "The note in Arabic"
   },
-  "field": {
+  "field":   {
     "photo_limits": "Photos only (JPG, PNG, HEIC), up to {{mb}} MB each.",
     "nearest": "Nearest first",
     "nearest_busy": "Finding your position...",
@@ -355,7 +373,7 @@
     "k_entry": "Register entry",
     "r_record_changed": "Someone changed this record after you opened it. Nothing was overwritten. Discard this change and open the record again."
   },
-  "fps": {
+  "fps":   {
     "show_distance": "Show the distance to each site and offer Nearest first",
     "distance_unit": "Unit of distance",
     "unit_km": "Kilometres",
@@ -372,7 +390,7 @@
     "registers_none": "No registers.",
     "reg_online_only": "online only"
   },
-  "route": {
+  "route":   {
     "title": "Route for a visit day",
     "hint": "Pick sites for a visit day: use the + button in the list or on a site card.",
     "summary": "{{n}} stops, about {{km}} km in a straight line",
