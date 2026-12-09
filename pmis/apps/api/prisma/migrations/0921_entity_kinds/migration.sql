@@ -31,6 +31,13 @@ CREATE TABLE entity_kinds (
   updated_by    uuid
 );
 COMMENT ON TABLE entity_kinds IS '0921 (FR-1): the kinds of record that links, watches, labels and the related panel point at. Seeded by migration; labels, active flag and order are edited in Settings > System > Entity kinds through admin_save_entity_kind.';
+-- Review audit batch 6: row-level security on, like every other table (tools/check-rls.mjs). entity_kinds is a global catalogue with no site data:
+-- the app role reads it (the related-record readers run as the caller), nothing else changes. The owner pmis_definer is not subject to the policies and does the writes
+-- (admin_save_entity_kind, 5111); the data reset (app_is_seeding()) may write it. No grant is added.
+ALTER TABLE entity_kinds ENABLE ROW LEVEL SECURITY;
+ALTER TABLE entity_kinds FORCE ROW LEVEL SECURITY;
+CREATE POLICY rls_select ON entity_kinds FOR SELECT USING (true);
+CREATE POLICY rls_seed_write ON entity_kinds FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 
 INSERT INTO entity_kinds (kind, name_en, name_ar, source_table, id_column, where_extra, label_expr, state_expr, site_expr, region_expr, module_key, href_template, has_related, sort_order) VALUES
   ('site',           'Site',             'موقع',            'sites',            'id',        NULL,                't.site_code || '' '' || t.name', NULL,                't.id::text', 't.region_id', 'sites',       '/sites/{id}', true, 10),
