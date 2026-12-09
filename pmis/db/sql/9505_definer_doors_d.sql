@@ -1,32 +1,9 @@
--- 9505_definer_doors_d (tighten only): the door rule on sla_resolve_start, sv_screen_module, wh_item_deletable, custom_field_json, invoice_supplier_options, register_link_pairs, register_link_def, wf_version_delete_open, modules_without_grants_json, entity_alias_resolve, register_links_of and register_table_links_def.
+-- 9505_definer_doors_d (tighten only): the door rule on sv_screen_module, wh_item_deletable, custom_field_json, invoice_supplier_options, register_link_pairs, register_link_def, wf_version_delete_open, modules_without_grants_json, entity_alias_resolve, register_links_of and register_table_links_def.
 -- Same signatures, owners and results; the three bodies that were LANGUAGE sql move to plpgsql so they can raise. Door: a signed-in person, the signed job or a migration (module view where the caller is a screen).
 -- EXECUTE is explicit in app_grants.sql (REVOKE FROM PUBLIC, GRANT to sham_app).
 -- Mirror: db/sql/9505_definer_doors_d.sql (byte-identical to prisma/migrations/9505_definer_doors_d/migration.sql).
 
-CREATE OR REPLACE FUNCTION sla_resolve_start(p_task uuid, p_ref text)
- RETURNS date
- LANGUAGE plpgsql
- STABLE SECURITY DEFINER
- SET search_path TO 'pg_catalog', 'public', 'pg_temp'
-AS $$
-DECLARE t public.task_instances%ROWTYPE; d date; key text; months integer;
-BEGIN
-  -- door rule (9505, tighten only): a signed-in person, the signed job (via = job with a job_name) or a migration; a bare session is refused.
-  IF public.app_actor() IS NULL AND (public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS NULL) AND NOT public.app_is_seeding() THEN
-    RAISE EXCEPTION 'sla_resolve_start: sign in or job context required' USING ERRCODE = 'insufficient_privilege';
-  END IF;
-  IF p_ref IS NULL OR p_ref NOT LIKE 'DLP:%:%' OR split_part(p_ref, ':', 3) NOT IN ('dlp.months.cw', 'dlp.months.te') THEN
-    RETURN public.sla_resolve_start_pre_0145(p_task, p_ref);
-  END IF;
-  SELECT * INTO t FROM public.task_instances WHERE id = p_task;
-  IF NOT FOUND THEN RETURN NULL; END IF;
-  key := split_part(p_ref, ':', 3);
-  d := public.sla_task_date(t.site_id, split_part(p_ref, ':', 2));
-  IF d IS NULL THEN RETURN NULL; END IF;
-  months := coalesce(public.dlp_months_at(key, d), CASE WHEN key = 'dlp.months.cw' THEN 3 ELSE 12 END);
-  RETURN (d + make_interval(months => months))::date;
-END 
-$$;
+-- sla_resolve_start gets NO door: the task_instances insert path calls it from trigger code that runs for jobs and migrations without a person, so a door there breaks internal callers (decision relayed by main, 2026-12-10). It keeps its explicit grants in app_grants.sql.
 
 -- sv_screen_module: patched IN PLACE from its stored text (the screen list was extended by 0151, 0366 and 0396), so no WHEN line is lost: only the door check is added.
 DO $$
