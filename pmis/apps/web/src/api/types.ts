@@ -332,7 +332,7 @@ export interface AiConfig {
   providers: { local: AiProviderCfg; external: AiProviderCfg };
   external_allowed: boolean;
   fallback: boolean;
-  features: { draft_text: boolean; summarize: boolean; nl_search: boolean; data_quality: boolean; doc_reading: boolean };
+  features: { draft_text: boolean; summarize: boolean; nl_search: boolean; data_quality: boolean; doc_reading: boolean; ask: boolean };
   per_user_daily: number;
   global_daily: number;
   keep_text: boolean;

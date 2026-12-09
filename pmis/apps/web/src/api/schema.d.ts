@@ -8749,6 +8749,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ai/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask a free-form question over records of the AI record reader (0.15.9588, citations spec)
+         * @description The free-form ask on the reader layer. With records (up to the record cap) the answer is about exactly those anchor records - the Ask about this record button sends them; without records the question's significant words (4+ letters, at most 5) are the text filter across the five kinds (a per-kind share of the cap). Every record is read as the caller through the reader: row security is the gate, masked field codes are omitted, a hidden or missing record is silently dropped, never revealed. The answer cites the records it read; an answer built on no records says so plainly. Audited as an ai_calls row (feature ask, its own switch in ai.config, default off). Needs the ai view right and a mode that is not off.
+         */
+        post: operations["postAiAsk"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/records/list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * List records of one kind for the AI features (0.15.9587, citations spec)
+         * @description The multi-record read path over the same reader as GET /ai/records/{kind}/{id}: rows are listed as the caller (row security is the gate, no definer bypass), so the total and the items only ever cover records the caller may see. The page is at most the record cap kept in Settings (ai.reader.max_records); the answer carries the cap in force. Paginate with the returned next_cursor (an offset) until it is null. Needs the ai view right and a mode that is not off.
+         */
+        post: operations["aiRecordsList"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/records/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open several records at once for the AI features (0.15.9587, citations spec)
+         * @description Reads up to the record cap (ai.reader.max_records) of records in one call through the same reader as GET /ai/records/{kind}/{id}: every read runs as the caller with masked fields omitted. A hidden or missing id is silently omitted from the answer, so the caller can never tell it apart from one that does not exist. More ids than the cap is 422 naming the cap. Needs the ai view right and a mode that is not off.
+         */
+        post: operations["aiRecordsOpen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/records/aggregate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Count records of one kind for the AI features (0.15.9587, citations spec)
+         * @description The aggregate over the same reader: counts the records of one kind the caller may see, optionally narrowed by a text filter. The count runs as the caller (row security is the gate, no definer bypass). Needs the ai view right and a mode that is not off.
+         */
+        post: operations["aiRecordsAggregate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ai/summarize": {
         parameters: {
             query?: never;
@@ -21466,6 +21546,8 @@ export interface components {
                 nl_search?: boolean;
                 data_quality?: boolean;
                 doc_reading?: boolean;
+                /** @description The free-form ask over the record reader (0.15.9588). */
+                ask?: boolean;
             };
             per_user_daily: number;
             global_daily: number;
@@ -21494,6 +21576,32 @@ export interface components {
         AiRecordField: {
             code: string;
             value: string | number | boolean | null;
+        };
+        AiRecordListItem: {
+            /** Format: uuid */
+            id: string;
+            display: string;
+        };
+        /** @description One page of the AI record list (0.15.9587): ids and display labels, the caller-visible total, the next offset cursor (null at the end) and the record cap in force. */
+        AiRecordList: {
+            /** @enum {string} */
+            kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
+            items: components["schemas"]["AiRecordListItem"][];
+            total: number;
+            next_cursor: number | null;
+            max_records: number;
+        };
+        /** @description The records one open call could read (0.15.9587): hidden or missing ids are omitted, never revealed; the cap in force comes along. */
+        AiRecordOpenResult: {
+            records: components["schemas"]["AiRecordView"][];
+            max_records: number;
+        };
+        /** @description The caller-visible count of one record kind (0.15.9587) and the record cap in force. */
+        AiRecordAggregate: {
+            /** @enum {string} */
+            kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
+            total: number;
+            max_records: number;
         };
         /** @description A feature answer: the audit row id, the draft text and the records it read. */
         AiAnswer: {
@@ -50852,6 +50960,142 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postAiAsk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    question: string;
+                    /** @description Anchor records; more than the record cap in force is 422 naming the cap. */
+                    records?: {
+                        /** @enum {string} */
+                        kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
+                        id: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description The answer and the records it read. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiAnswer"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    aiRecordsList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
+                    /** @description Optional text filter on the display columns. */
+                    q?: string;
+                    /** @default 0 */
+                    cursor?: number;
+                    /** @description Requested page size; the answer is capped at the record cap in force. */
+                    limit?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description One page of record ids and display labels, the caller-visible total and the cap in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiRecordList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    aiRecordsOpen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    items: {
+                        /** @enum {string} */
+                        kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
+                        id: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description The records the caller may see, in request order, and the cap in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiRecordOpenResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    aiRecordsAggregate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
+                    /** @description Optional text filter on the display columns. */
+                    q?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The caller-visible count and the cap in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiRecordAggregate"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
     };

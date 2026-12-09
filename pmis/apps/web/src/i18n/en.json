@@ -12707,6 +12707,7 @@
     "f_data_quality": "Data-quality hints",
     "f_data_quality_tip": "Suggestions about duplicate or mismatched rows.",
     "f_doc_reading": "Document reading",
+"f_ask": "Free-form ask",
     "f_doc_reading_tip": "Reading fields out of uploaded documents (needs a vision model).",
     "per_user_daily": "Calls per person per day",
     "global_daily": "Calls per day (everyone)",
@@ -12765,6 +12766,12 @@
       "instruction": "Instruction (optional)",
       "run": "Read",
       "bad_type": "Only JPEG, PNG or WebP images."
+    },
+    "ask": {
+      "button": "Ask about this record",
+      "placeholder": "Ask a question about this record",
+      "run": "Ask",
+      "close": "Close"
     }
   }
 }
