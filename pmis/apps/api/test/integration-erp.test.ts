@@ -81,14 +81,29 @@ describe('ERP linkage, the Integration backend (9569-9580)', () => {
     expect((await db.query(`SELECT count(*)::int AS n FROM integration_outbox`)).rows[0].n).toBe(ob0);
 
     // switch on: a record write lands in the queue, the feeds read it, the purge respects retention
-    const gvalOn = { ...gval, outbox: { enabled: true, retention_days: 30 } };
+    // the feed gate (9572, the 1701 shape): the switch off refuses; an owner list without the caller refuses; a named owner reads
+    await fails(() => db.query(`SELECT integration_delta_feed($1, 0::bigint, 10::int)`, [reg.register_key]));
+    const gvalOn = { ...gval, outbox: { enabled: true, retention_days: 30 }, feeds: { enabled: true, owner_ids: [] } };
     const gSaved = (await db.query(`SELECT admin_save_integrations_global($1::jsonb, 'Enable the outbox for the test', $2::int) AS j`,
       [JSON.stringify(gvalOn), (g1.version as number) ?? gv + 1])).rows[0].j as J;
     expect(gSaved.outbox).toMatchObject({ enabled: true });
+    await fails(() => db.query(`SELECT integration_delta_feed($1, 0::bigint, 10::int)`, [reg.register_key]));
+    await db.query(`SELECT admin_save_integrations_global($1::jsonb, 'Name the test owner of the feeds', $2::int)`,
+      [JSON.stringify({ ...gSaved, feeds: { enabled: true, owner_ids: [adminId] } }), gSaved.version as number]);
     const draftId = (await db.query(`SELECT fa_new_draft($1, NULL, NULL, NULL, $2::jsonb) AS id`, [reg.register_key, JSON.stringify({ [reg.field]: 'OB-2' })])).rows[0].id as string;
     expect((await db.query(`SELECT count(*)::int AS n FROM integration_outbox WHERE record_id = $1`, [draftId])).rows[0].n).toBe(1);
     const feed = (await db.query(`SELECT integration_delta_feed($1, 0::bigint, 10::int) AS j`, [reg.register_key])).rows[0].j as J;
     expect((feed.rows as J[]).some((x) => x.record_id === draftId)).toBe(true);
+    expect((await db.query(`SELECT count(*)::int AS n FROM audit_log WHERE action = 'integration_feed_read'`)).rows[0].n).toBeGreaterThan(0);
+    // the outbox drain doors run only as their signed jobs: claim/done as integration_fanout, purge as integration_tick
+    await fails(() => db.query(`SELECT * FROM integration_outbox_claim(5)`));
+    await fails(() => db.query(`SELECT integration_outbox_purge()`));
+    await beginAs(db, adminId, { jobName: 'integration_fanout' });
+    const claimedOb = (await db.query(`SELECT id FROM integration_outbox_claim(50)`)).rows as { id: string }[];
+    await db.query(`SELECT integration_outbox_done($1::bigint[])`, [claimedOb.map((r) => r.id)]);
+    await beginAs(db, adminId, { jobName: 'integration_tick' });
+    await db.query(`SELECT integration_outbox_purge()`);
+    await beginAs(db, adminId);
 
     // record refs and provenance
     await db.query(`SELECT integration_record_ref_put($1::uuid, $2, $3::uuid, 'EXT-1')`, [draftId, reg.register_key, linkId]);
