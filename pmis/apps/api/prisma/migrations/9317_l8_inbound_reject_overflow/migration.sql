@@ -19,6 +19,11 @@ CREATE TABLE IF NOT EXISTS inbound_reject_overflow (
 );
 REVOKE ALL ON inbound_reject_overflow FROM PUBLIC;
 GRANT SELECT, INSERT, UPDATE ON public.inbound_reject_overflow TO pmis_definer;
+-- RLS: definer-only (the counter is written and read only by the definer functions; pmis_reset_owner is BYPASSRLS)
+ALTER TABLE public.inbound_reject_overflow ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.inbound_reject_overflow FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS inbound_reject_overflow_definer ON public.inbound_reject_overflow;
+CREATE POLICY inbound_reject_overflow_definer ON public.inbound_reject_overflow FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
 
 -- Logs a rejection of a known source (no nonce, no payload). A flood guard: at most 2000 rejected rows per source and day;
 -- past the cap the rejection is not written but counted (L-8).
