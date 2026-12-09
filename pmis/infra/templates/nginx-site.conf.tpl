@@ -17,7 +17,7 @@ server {
   ssl_ciphers 'ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305';
   ssl_prefer_server_ciphers off;
   ssl_session_timeout 1d;
-  ssl_session_cache shared:GSDNSSL:10m;
+  ssl_session_cache shared:SHAMSSL:10m;
   ssl_session_tickets off;
   server_tokens off;
   @@STAPLING@@
@@ -28,7 +28,7 @@ server {
   add_header X-Content-Type-Options nosniff always;
   add_header X-Frame-Options DENY always;
   add_header Referrer-Policy same-origin always;
-  add_header Strict-Transport-Security "max-age=31536000" always;
+  add_header Strict-Transport-Security "@@HSTS_VALUE@@" always;
   @@CSP_DIRECTIVE@@
 
   # S-3: sign-in, token and intake routes get the strict per-address limit (10/minute, burst 20); the API's own progressive
@@ -63,6 +63,19 @@ server {
     proxy_read_timeout 300s;
     client_max_body_size 25m;
   }
+  # L-2: the personal calendar feed carries its secret in the URL path, so nginx writes no access log line for it (the app log already masks it).
+  location ^~ /api/v1/me/calendar-feed/ {
+    access_log off;
+    limit_req zone=gsdn_api burst=60 nodelay;
+    limit_conn gsdn_conn 50;
+    proxy_pass http://127.0.0.1:@@API_PORT@@;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_read_timeout 300s;
+    client_max_body_size 1m;
+  }
   location /api/ {
     limit_req zone=gsdn_api burst=60 nodelay;
     limit_conn gsdn_conn 50;
@@ -82,7 +95,7 @@ server {
     add_header X-Content-Type-Options nosniff always;
     add_header X-Frame-Options DENY always;
     add_header Referrer-Policy same-origin always;
-    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header Strict-Transport-Security "@@HSTS_VALUE@@" always;
     @@CSP_DIRECTIVE@@
     try_files $uri =404;
   }
@@ -91,7 +104,7 @@ server {
     add_header X-Content-Type-Options nosniff always;
     add_header X-Frame-Options DENY always;
     add_header Referrer-Policy same-origin always;
-    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header Strict-Transport-Security "@@HSTS_VALUE@@" always;
     @@CSP_DIRECTIVE@@
     try_files $uri =404;
   }
@@ -100,7 +113,7 @@ server {
     add_header X-Content-Type-Options nosniff always;
     add_header X-Frame-Options DENY always;
     add_header Referrer-Policy same-origin always;
-    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header Strict-Transport-Security "@@HSTS_VALUE@@" always;
     @@CSP_DIRECTIVE@@
     try_files $uri =404;
   }
@@ -109,7 +122,7 @@ server {
     add_header X-Content-Type-Options nosniff always;
     add_header X-Frame-Options DENY always;
     add_header Referrer-Policy same-origin always;
-    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header Strict-Transport-Security "@@HSTS_VALUE@@" always;
     @@CSP_DIRECTIVE@@
     try_files $uri =404;
   }
@@ -118,7 +131,7 @@ server {
     add_header X-Content-Type-Options nosniff always;
     add_header X-Frame-Options DENY always;
     add_header Referrer-Policy same-origin always;
-    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header Strict-Transport-Security "@@HSTS_VALUE@@" always;
     @@CSP_DIRECTIVE@@
   }
 @@TILES_LOCATION@@

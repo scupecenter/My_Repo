@@ -11,10 +11,10 @@ RUN VITE_USE_MOCKS=false VITE_API_BASE_URL=/api/v1 npm run build \
 
 FROM nginx:1.27-bookworm
 RUN apt-get update && apt-get install -y --no-install-recommends python3 openssl && rm -rf /var/lib/apt/lists/*
-COPY --from=build /src/apps/web/dist /var/www/pmis
-COPY infra/templates/nginx-site.conf.tpl infra/templates/nginx-tiles.location.tpl /opt/pmis/templates/
-COPY tools/install/lib-render.sh tools/install/lib-csp.sh /opt/pmis/tools/install/
-COPY infra/docker/web-entrypoint.sh /opt/pmis/web-entrypoint.sh
+COPY --from=build /src/apps/web/dist /var/www/sham
+COPY infra/templates/nginx-site.conf.tpl infra/templates/nginx-tiles.location.tpl /opt/sham/templates/
+COPY tools/install/lib-render.sh tools/install/lib-csp.sh /opt/sham/tools/install/
+COPY infra/docker/web-entrypoint.sh /opt/sham/web-entrypoint.sh
 EXPOSE 8080 8443
-ENTRYPOINT ["bash", "/opt/pmis/web-entrypoint.sh"]
+ENTRYPOINT ["bash", "/opt/sham/web-entrypoint.sh"]
 CMD ["nginx", "-g", "daemon off;"]

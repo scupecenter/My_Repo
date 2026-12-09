@@ -2,7 +2,7 @@
 # (tools/install/install-ubuntu.sh) stays the main path. Read infra/docker/README.md first.
 #   bash infra/docker/setup.sh                       # once: writes infra/docker/.env with new random keys
 #   ADMIN_NAME=... ADMIN_EMAIL=... ADMIN_PASSWORD=... docker compose -f infra/docker/docker-compose.yml up -d --build
-name: gsdn-pmis
+name: sham
 services:
   db:
     image: postgres:16-bookworm
@@ -20,11 +20,11 @@ services:
 
   migrate:
     build: {context: ../.., dockerfile: infra/docker/Dockerfile.api}
-    image: gsdn-pmis-api:local
+    image: sham-api:local
     restart: "no"
     depends_on:
       db: {condition: service_healthy}
-    command: ["bash", "/opt/pmis/infra/docker/migrate.sh"]
+    command: ["bash", "/opt/sham/infra/docker/migrate.sh"]
     environment:
       PGHOST: db
       PGUSER: postgres
@@ -38,7 +38,7 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
 
   api:
-    image: gsdn-pmis-api:local
+    image: sham-api:local
     restart: unless-stopped
     depends_on:
       migrate: {condition: service_completed_successfully}
@@ -48,14 +48,14 @@ services:
       PORT: "3000"
       APP_URL: https://${SERVER_NAME:-localhost}${APP_URL_PORT:-}
       COOKIE_SECURE: "true"
-      DATABASE_URL: postgresql://pmis_app:${DB_APP_PASSWORD}@db:5432/${DB_NAME:-pmis}
+      DATABASE_URL: postgresql://sham_app:${DB_APP_PASSWORD}@db:5432/${DB_NAME:-pmis}
       LOG_HMAC_KEY: ${LOG_HMAC_KEY:?run infra/docker/setup.sh}
       TOTP_ENC_KEY: ${TOTP_ENC_KEY:?run infra/docker/setup.sh}
       FILE_ENC_KEY: ${FILE_ENC_KEY:?run infra/docker/setup.sh}
       FILE_ENC_KEY_ID: ${FILE_ENC_KEY_ID:-k1}
       PMIS_CONTEXT_KEY: ${PMIS_CONTEXT_KEY}
-      STORAGE_DIR: /var/lib/pmis/storage
-      LOG_ANCHOR_DIR: /var/lib/pmis/log-anchors
+      STORAGE_DIR: /var/lib/sham/storage
+      LOG_ANCHOR_DIR: /var/lib/sham/log-anchors
       MALWARE_SCAN: ${MALWARE_SCAN:-off}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
@@ -64,8 +64,8 @@ services:
       SMTP_PASS: ${SMTP_PASS:-}
       SMTP_FROM: ${SMTP_FROM:-}
     volumes:
-      - storage:/var/lib/pmis/storage
-      - anchors:/var/lib/pmis/log-anchors
+      - storage:/var/lib/sham/storage
+      - anchors:/var/lib/sham/log-anchors
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/v1/auth/session').then(r=>process.exit([200,401].includes(r.status)?0:1)).catch(()=>process.exit(1))"]
       interval: 5s
@@ -74,7 +74,7 @@ services:
 
   web:
     build: {context: ../.., dockerfile: infra/docker/Dockerfile.web}
-    image: gsdn-pmis-web:local
+    image: sham-web:local
     restart: unless-stopped
     depends_on:
       api: {condition: service_healthy}
