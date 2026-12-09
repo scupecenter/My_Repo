@@ -39,6 +39,28 @@ CREATE TABLE IF NOT EXISTS register_record_merges (
 );
 REVOKE ALL ON register_record_merges FROM PUBLIC;
 
+-- the table is definer-only behind row-level security (1406 form); the data reset reads it through pmis_reset_owner (9401 pattern)
+ALTER TABLE register_record_merges ENABLE ROW LEVEL SECURITY;
+ALTER TABLE register_record_merges FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS register_record_merges_definer ON register_record_merges;
+CREATE POLICY register_record_merges_definer ON register_record_merges TO pmis_definer USING (true) WITH CHECK (true);
+GRANT SELECT, INSERT, UPDATE, DELETE ON register_record_merges TO pmis_definer;
+
+-- Data reset coverage: the merge history is KEEP (append-only like the audit log, classified in docs/ops/data-reset.md).
+-- data_reset_plan() is patched in place (0361 pattern), never redefined.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''register_record_merges''' IN def) = 0 THEN
+    IF position('''access_requests''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: access_requests anchor was not found'; END IF;
+    def := replace(def, '''access_requests''', '''access_requests'', ''register_record_merges''');
+  END IF;
+  EXECUTE def;
+END $$;
+
+GRANT SELECT, UPDATE ON public.register_record_merges TO pmis_reset_owner;
+
 -- read only: the counts of what a merge of p_duplicate into p_keep would move, and the conflicts that make it refuse
 CREATE OR REPLACE FUNCTION reg_record_merge_preview(p_keep uuid, p_duplicate uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
