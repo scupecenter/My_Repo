@@ -290,8 +290,12 @@ export class LogsService {
   async fieldChanges(q: Query) {
     const limit = parseLimit(q.limit);
     const f = { ...filters(q, FIELD_FILTERS), ...this.cursorTs(q, 'bigint') };
-    const rows = await this.db.tx.$queryRaw<FieldRow[]>(Prisma.sql`SELECT c.*, log_ts_text(c.at) AS at_text FROM log_field_changes_read(${JSON.stringify(f)}::jsonb, ${limit + 1}::int) c ORDER BY c.at DESC, c.id DESC`);
-    return this.page(await this.fieldDtos(rows), limit, (l) => [l.at, l.id]);
+    const adv = await this.filters.fromQuery('field-changes', q); // the + Filter tree of the screen: it only narrows what the log function returns
+    const rows = await this.db.tx.$queryRaw<(FieldRow & { win_n?: bigint })[]>(adv ? Prisma.sql`
+      WITH w AS (SELECT * FROM log_field_changes_read(${JSON.stringify(f)}::jsonb, ${LOG_FILTER_WINDOW}::int))
+      SELECT c.*, log_ts_text(c.at) AS at_text, (SELECT count(*) FROM w) AS win_n FROM w c WHERE (${adv}) ORDER BY c.at DESC, c.id DESC LIMIT ${limit + 1}::int` : Prisma.sql`SELECT c.*, log_ts_text(c.at) AS at_text FROM log_field_changes_read(${JSON.stringify(f)}::jsonb, ${limit + 1}::int) c ORDER BY c.at DESC, c.id DESC`);
+    const out = this.page(await this.fieldDtos(rows), limit, (l) => [l.at, l.id]);
+    return adv ? { ...out, page: { ...out.page, filter_window: { rows: LOG_FILTER_WINDOW, full: Number(rows[0]?.win_n ?? 0) >= LOG_FILTER_WINDOW } } } : out;
   }
 
   /**

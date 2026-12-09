@@ -209,7 +209,7 @@ function typed(text: Prisma.Sql, t: FilterFieldType): Prisma.Sql {
   return text;
 }
 
-export type FilterScreen = 'sites' | 'dashboard' | 'site-tasks' | 'tasks-board' | 'library-archive' | 'users' | 'assignments' | 'audit-log' | 'security-log' | 'warehouse-movements' | `register-${string}` | `site-master-${string}`;
+export type FilterScreen = 'sites' | 'dashboard' | 'site-tasks' | 'tasks-board' | 'library-archive' | 'users' | 'assignments' | 'audit-log' | 'field-changes' | 'security-log' | 'warehouse-movements' | `register-${string}` | `site-master-${string}`;
 
 @Injectable()
 export class FilterCatalogService {
@@ -220,7 +220,7 @@ export class FilterCatalogService {
 
   /** The screens with a filter builder. Other saved-view screens (the logs) keep their simple filters. */
   static supports(screen: string): boolean {
-    return isSitesLike(screen) || screen === 'site-tasks' || screen === 'tasks-board' || screen === 'library-archive' || ADMIN_SCREENS[screen] !== undefined || screen === 'audit-log' || screen === 'security-log' || screen === 'warehouse-movements' || /^register-[a-z0-9_]{2,60}$/.test(screen);
+    return isSitesLike(screen) || screen === 'site-tasks' || screen === 'tasks-board' || screen === 'library-archive' || ADMIN_SCREENS[screen] !== undefined || screen === 'audit-log' || screen === 'field-changes' || screen === 'security-log' || screen === 'warehouse-movements' || /^register-[a-z0-9_]{2,60}$/.test(screen);
   }
 
   /**
@@ -248,7 +248,7 @@ export class FilterCatalogService {
    */
   async requireLogReader(screen: string): Promise<void> {
     const r =
-      screen === 'audit-log'
+      screen === 'audit-log' || screen === 'field-changes'
         ? await this.db.tx.$queryRaw<{ ok: boolean }[]>`SELECT jsonb_array_length(log_audit_scope_json()) > 0 AS ok`
         : await this.db.tx.$queryRaw<{ ok: boolean }[]>`SELECT sec_can_read() AS ok`;
     if (!r[0]?.ok) throw new ProblemException(403, 'module_forbidden', { detail: 'You cannot read this log.' });
@@ -514,6 +514,30 @@ export class FilterCatalogService {
         field('module_key', 'Module', 'الوحدة', 'text', Prisma.sql`a.module_key`, undefined, w),
         field('region_id', 'Region', 'المنطقة', 'enum', Prisma.sql`a.region_id::text`, regions, w),
         field('site_code', 'Site ID', 'رمز الموقع', 'text', Prisma.sql`s.site_code`, undefined, w),
+      ],
+    };
+  }
+
+  /**
+   * Admin > Logs > Field changes (alias `c` = a row of log_field_changes_read, as in LogsService.fieldChanges). Only columns of what the log function already
+   * returns, so the tree narrows what the reader's scope lets through and never widens it. Old and new values are not filterable (they can hold any field).
+   */
+  private async fieldChangesLog(): Promise<Built> {
+    const g = { key: 'event', label_en: 'Change', label_ar: 'التغيير' };
+    const w = { key: 'where', label_en: 'Where', label_ar: 'المكان' };
+    const regions = await this.regionOptions();
+    return {
+      wants: new Map(),
+      fields: [
+        field('at', 'Date', 'التاريخ', 'date', Prisma.sql`cal_local_date(c.at)`, undefined, g),
+        field('action', 'Action', 'الإجراء', 'text', Prisma.sql`c.action`, undefined, g),
+        field('entity_type', 'Entity type', 'نوع الكيان', 'text', Prisma.sql`c.entity_type`, undefined, g),
+        field('entity_id', 'Entity ID', 'معرّف الكيان', 'text', Prisma.sql`c.entity_id`, undefined, g),
+        field('field', 'Field', 'الحقل', 'text', Prisma.sql`c.field`, undefined, g),
+        field('via', 'Via', 'القناة', 'text', Prisma.sql`c.via`, undefined, g),
+        field('module_key', 'Module', 'الوحدة', 'text', Prisma.sql`c.module_key`, undefined, w),
+        field('region_id', 'Region', 'المنطقة', 'enum', Prisma.sql`c.region_id::text`, regions, w),
+        field('site_code', 'Site ID', 'رمز الموقع', 'text', Prisma.sql`(SELECT st.site_code FROM sites st WHERE st.id = c.site_id)`, undefined, w),
       ],
     };
   }
@@ -847,7 +871,9 @@ export class FilterCatalogService {
                 ? await this.assignments()
                 : screen === 'audit-log'
                   ? await this.auditLog()
-                  : screen === 'security-log'
+                  : screen === 'field-changes'
+                    ? await this.fieldChangesLog()
+                    : screen === 'security-log'
                     ? await this.securityLog()
                     : screen === 'warehouse-movements'
                       ? await this.warehouseMovements()
