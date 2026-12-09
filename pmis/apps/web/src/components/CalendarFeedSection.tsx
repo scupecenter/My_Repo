@@ -8,11 +8,13 @@ import { Tip } from '@/components/Tip';
  * Profile > My calendar feed (D4, contract 0.15.460). A private link a calendar app subscribes to: it lists only my own dated items (my planned
  * dates and my permit expiries). Off until I turn it on; the link is shown once, can be replaced (the old one stops at once) or turned off.
  */
+import { useConfirm } from '@/lib/useConfirm';
 export function CalendarFeedSection() {
   const { t } = useTranslation();
   const q = useMyCalendarFeed();
   const set = useSetCalendarFeed();
   const revoke = useRevokeCalendarFeed();
+  const { ask: askConfirm, element: confirmEl } = useConfirm();
   const [link, setLink] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -24,6 +26,7 @@ export function CalendarFeedSection() {
   };
   const off = async () => {
     setErr(null); setNote(null);
+    if (!(await askConfirm({ title: t('confirm.feed_disable'), confirmLabel: t('confirm.action_delete'), scope: 'personal' }))) return;
     try { await revoke.mutateAsync(); setLink(null); } catch { setErr(t('calFeed.failed')); }
   };
   const copy = () => { void navigator.clipboard?.writeText(link ?? '').then(() => setNote(t('calFeed.copied'))).catch(() => setErr(t('calFeed.failed'))); };
@@ -32,6 +35,7 @@ export function CalendarFeedSection() {
     <section className="card space-y-2 p-4" id="calendar-feed" data-testid="profile-calfeed">
       <h2 className="flex items-center gap-2 font-bold"><CalendarDays size={18} aria-hidden />{t('calFeed.title')}</h2>
       <p className="text-sm text-mute">{t('calFeed.note')}</p>
+      {confirmEl}
       {q.data && (
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-sm" data-testid="calfeed-state">{on ? t('calFeed.on') : t('calFeed.off')}</span>

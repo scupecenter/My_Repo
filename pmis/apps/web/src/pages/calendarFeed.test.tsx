@@ -29,6 +29,9 @@ describe('calendar feed section', () => {
     await u.click(screen.getByTestId('calfeed-rotate'));
     await waitFor(() => expect((screen.getByTestId('calfeed-link') as HTMLInputElement).value).not.toBe(firstUrl));
     await u.click(screen.getByTestId('calfeed-disable'));
+    // DAY1-13: the shared confirmation asks first; the feed is still on before OK
+    expect(await screen.findByTestId('confirm')).toBeInTheDocument();
+    await u.click(screen.getByTestId('confirm-ok'));
     await waitFor(() => expect(screen.getByTestId('calfeed-state')).toHaveTextContent('The feed is off'));
     expect(screen.queryByTestId('calfeed-link')).toBeNull();
   });

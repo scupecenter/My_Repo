@@ -13,6 +13,7 @@ const EMPTY: ExportScheduleInput = { name: '', cadence: 'weekly', weekday: 1, da
  * in the owner's own session. A schedule marked "unattended" also starts by itself every hour while a System Admin has switched unattended runs on (default off):
  * it runs as the owner with the owner's rights checked live. A schedule marked "mail" mails its owner when the export is done or failed (no file in the mail).
  */
+import { useConfirm } from '@/lib/useConfirm';
 export function ExportSchedulesScreen() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
@@ -20,6 +21,7 @@ export function ExportSchedulesScreen() {
   const parts = useExportParts(true);
   const save = useSaveExportSchedule();
   const del = useDeleteExportSchedule();
+  const { ask: askConfirm, element: confirmEl } = useConfirm();
   const sw = useExportUnattended();
   const setSw = useSetExportUnattended();
   const [f, setF] = useState<ExportScheduleInput | null>(null);
@@ -68,7 +70,7 @@ export function ExportSchedulesScreen() {
                 <td>{s.last_error ? <span className="text-bad" data-testid={`es-error-${s.id}`}>{s.last_error}</span> : s.last_started_at ? new Date(s.last_started_at).toLocaleDateString() : '-'}</td>
                 <td className="text-end">
                   <button type="button" className="btn" onClick={() => setF({ ...EMPTY, ...s, spec: s.spec ?? {} })} data-testid={`es-edit-${s.id}`}>{t('common.edit')}</button>{' '}
-                  <button type="button" className="btn" onClick={() => del.mutate(s.id, { onSuccess: () => toast(t('exportSchedules.deleted')) })} data-testid={`es-delete-${s.id}`}>{t('common.remove')}</button>
+                  <button type="button" className="btn" onClick={() => void askConfirm({ title: t('confirm.delete_named', { name: s.name }), confirmLabel: t('confirm.action_delete'), scope: 'plans' }).then((ok) => { if (ok) del.mutate(s.id, { onSuccess: () => toast(t('exportSchedules.deleted')) }); })} data-testid={`es-delete-${s.id}`}>{t('common.remove')}</button>
                 </td>
               </tr>
             ))}
@@ -76,6 +78,7 @@ export function ExportSchedulesScreen() {
         </table>
       )}
       {!f && <button type="button" className="btn" onClick={() => setF({ ...EMPTY })} data-testid="es-new">{t('exportSchedules.add')}</button>}
+      {confirmEl}
       {f && (
         <div className="space-y-2 rounded border border-line p-3 text-sm" data-testid="es-form">
           <label className="flex items-center gap-2">{t('exportSchedules.name')}<input className="input" maxLength={80} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} data-testid="es-name" /></label>

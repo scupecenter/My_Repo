@@ -24,6 +24,10 @@ describe('Settings, Scheduled export', () => {
     fireEvent.click(screen.getByTestId('es-save'));
     expect(await screen.findByText('Monthly full')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId(`es-delete-${id}`));
+    // DAY1-13: the shared confirmation asks first; nothing is deleted before OK
+    expect(await screen.findByTestId('confirm')).toBeInTheDocument();
+    expect(screen.getByTestId(`es-row-${id}`)).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('confirm-ok'));
     await waitFor(() => expect(screen.queryByTestId(`es-row-${id}`)).toBeNull());
   });
 

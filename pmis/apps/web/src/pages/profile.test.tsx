@@ -113,6 +113,10 @@ describe('email change', () => {
     expect(screen.getByTestId('pf-email')).toHaveTextContent('demo.user.06@example.com');
     expect(screen.queryByTestId('pf-email-form')).toBeNull();
     await u.click(screen.getByTestId('pf-email-cancel'));
+    // DAY1-13: the shared confirmation asks first; the request is still pending before OK
+    expect(await screen.findByTestId('confirm')).toBeInTheDocument();
+    expect(screen.getByTestId('pf-email-cancel')).toBeInTheDocument();
+    await u.click(screen.getByTestId('confirm-ok'));
     expect(await screen.findByTestId('pf-email-form')).toBeInTheDocument();
     expect(db().emailChanges[0].status).toBe('cancelled');
   });
@@ -203,6 +207,10 @@ describe('phone change: a request an admin approves (0.12.6, D156)', () => {
     expect(screen.getByTestId('pf-phone').textContent).toBe(before);
     expect(screen.queryByTestId('pf-phone-form')).toBeNull();
     await u.click(screen.getByTestId('pf-phone-cancel'));
+    // DAY1-13: the shared confirmation asks first; the request is still pending before OK
+    expect(await screen.findByTestId('confirm')).toBeInTheDocument();
+    expect(screen.getByTestId('pf-phone-cancel')).toBeInTheDocument();
+    await u.click(screen.getByTestId('confirm-ok'));
     expect(await screen.findByTestId('pf-phone-form')).toBeInTheDocument();
     expect(db().phoneChanges[0].status).toBe('cancelled');
   });

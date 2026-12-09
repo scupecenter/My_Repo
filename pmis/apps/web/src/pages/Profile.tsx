@@ -54,6 +54,7 @@ function Err({ id, msg }: { id: string; msg?: string | null }) {
  * "My profile" (contract 0.9.2, 0.12.6): the user's own details, the email and phone change requests, password and two-factor. Admin-owned data
  * is read-only; the phone is a sign-in identifier and changes only through a request an admin approves (D156).
  */
+import { useConfirm } from '@/lib/useConfirm';
 export function Profile() {
   const { t } = useTranslation();
   const q = useMyProfile();
@@ -414,6 +415,7 @@ function EmailSection({ p }: { p: MyProfile }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const ask = useRequestEmailChange(), cancel = useCancelEmailChange();
+  const { ask: askConfirm, element: confirmEl } = useConfirm();
   const [email, setEmail] = useState('');
   const [pw, setPw] = useState('');
   const local = p.auth_method === 'local' && p.local_sign_in;
@@ -439,7 +441,8 @@ function EmailSection({ p }: { p: MyProfile }) {
         <div className="space-y-2 rounded-md bg-waitBg p-3 text-sm text-waitInk" data-testid="pf-email-pending">
           <p>{t('profile.email_pending', { email: pending.new_email, date: fmtDateTime(pending.requested_at, i18n.language) })}</p>
           <EmailVerify pending={pending} />
-          <button className="btn mt-2" data-testid="pf-email-cancel" disabled={cancel.isPending} onClick={() => cancel.mutate(undefined, { onSuccess: () => toast(t('profile.email_cancelled')) })}>{t('profile.email_cancel')}</button>
+          <button className="btn mt-2" data-testid="pf-email-cancel" disabled={cancel.isPending} onClick={() => void askConfirm({ title: t('confirm.cancel_email'), confirmLabel: t('profile.email_cancel'), scope: 'personal' }).then((ok) => { if (ok) cancel.mutate(undefined, { onSuccess: () => toast(t('profile.email_cancelled')) }); })}>{t('profile.email_cancel')}</button>
+          {confirmEl}
           <Err id="pf-email-cancel-error" msg={cancel.isError ? errText(cancel.error, t) : null} />
         </div>
       )}
@@ -502,6 +505,7 @@ function PhoneSection({ p }: { p: MyProfile }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const ask = useRequestPhoneChange(), cancel = useCancelPhoneChange();
+  const { ask: askConfirm, element: confirmEl } = useConfirm();
   const [phone, setPhone] = useState('');
   const [pw, setPw] = useState('');
   const local = p.auth_method === 'local' && p.local_sign_in;
@@ -530,7 +534,8 @@ function PhoneSection({ p }: { p: MyProfile }) {
       {pending && (
         <div className="rounded-md bg-waitBg p-3 text-sm text-waitInk" data-testid="pf-phone-pending">
           <p>{t('profile.phone_pending', { phone: shown(pending.new_phone), date: fmtDateTime(pending.requested_at, i18n.language) })}</p>
-          <button className="btn mt-2" data-testid="pf-phone-cancel" disabled={cancel.isPending} onClick={() => cancel.mutate(undefined, { onSuccess: () => toast(t('profile.phone_cancelled')) })}>{t('profile.phone_cancel')}</button>
+          <button className="btn mt-2" data-testid="pf-phone-cancel" disabled={cancel.isPending} onClick={() => void askConfirm({ title: t('confirm.cancel_phone'), confirmLabel: t('profile.phone_cancel'), scope: 'personal' }).then((ok) => { if (ok) cancel.mutate(undefined, { onSuccess: () => toast(t('profile.phone_cancelled')) }); })}>{t('profile.phone_cancel')}</button>
+          {confirmEl}
           <Err id="pf-phone-cancel-error" msg={cancel.isError ? errText(cancel.error, t) : null} />
         </div>
       )}

@@ -89,10 +89,12 @@ function AlertList({ cause }: { cause: 'absent' | 'idle' | 'holder_deactivated' 
   );
 }
 
+import { useConfirm } from '@/lib/useConfirm';
 export function Absence() {
   const { t } = useTranslation();
   const toast = useToast();
   const me = useMe(true), list = useAbsences(), create = useCreateAbsence(), del = useDeleteAbsence();
+  const { ask: askConfirm, element: confirmEl } = useConfirm();
   // the reassign right is stored as overrides.reassign + administer (the server checks it per region on every write)
   const lead = canReassign(me.data);
   const KINDS = useFixedListCodes('AbsenceKind', KINDS_FALLBACK);
@@ -122,6 +124,7 @@ export function Absence() {
           <button className="btn btn-accent" data-testid="absence-submit" disabled={bad || create.isPending} onClick={submit}>{t('absence.save')}</button>
         </section>
         <section className="card p-4">
+          {confirmEl}
           <h2 className="mb-2 font-bold">{t('absence.list')}</h2>
           <ul className="divide-y divide-line" data-testid="absence-list">
             {(list.data ?? []).map((a: AbsenceT) => (
@@ -131,7 +134,7 @@ export function Absence() {
                 <span className="mono text-xs">{a.from_date} → {a.to_date}</span>
                 {!!a.open_task_count && <span className="text-mute">{t('absence.open_tasks', { count: a.open_task_count })}</span>}
                 <span className="flex-1" />
-                <button className="btn" aria-label={t('common.remove')} data-testid={`absence-delete-${a.user.employee_id}`} onClick={() => del.mutate(a, { onError: (e) => toast(errText(e, t), 'err') })}><Trash2 size={14} /></button>
+                <button className="btn" aria-label={t('common.remove')} data-testid={`absence-delete-${a.user.employee_id}`} onClick={() => void askConfirm({ title: t('confirm.delete_absence'), confirmLabel: t('confirm.action_delete'), scope: 'lists' }).then((ok) => { if (ok) del.mutate(a, { onError: (e) => toast(errText(e, t), 'err') }); })}><Trash2 size={14} /></button>
               </li>
             ))}
             {list.isSuccess && !(list.data ?? []).length && <li className="py-3 text-mute">{t('absence.none')}</li>}

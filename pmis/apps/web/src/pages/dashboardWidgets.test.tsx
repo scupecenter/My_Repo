@@ -69,6 +69,10 @@ describe('per-user dashboard widgets (0.15.585): the dashboard', () => {
     await waitFor(() => expect(screen.queryByTestId('dash-site-map')).toBeNull());
     expect(screen.getByTestId('dash-widgets-source')).toHaveTextContent('Your own layout');
     await userEvent.click(screen.getByTestId('dw-reset'));
+    // DAY1-13: the shared confirmation asks first; the layout is untouched before OK
+    expect(await screen.findByTestId('confirm')).toBeInTheDocument();
+    expect(screen.queryByTestId('dash-site-map')).toBeNull();
+    await userEvent.click(screen.getByTestId('confirm-ok'));
     await waitFor(() => expect(screen.getByTestId('dash-site-map')).toBeInTheDocument());
     expect((await api.get<Tabs>('/me/dashboard-layout')).tabs).toEqual({});
   }, 40_000);
@@ -90,6 +94,7 @@ describe('per-user dashboard widgets (0.15.585): the dashboard', () => {
     await waitFor(async () => expect((await api.get<Tabs>('/me/dashboard-layout')).tabs.pmo?.sections).toEqual({ site_map: 'Where we work' }));
     expect(await screen.findByTestId('dash-section-site_map')).toHaveTextContent('Where we work');
     await userEvent.click(screen.getByTestId('dw-reset'));
+    await userEvent.click(await screen.findByTestId('confirm-ok'));
     await waitFor(() => expect(screen.queryByTestId('dash-half-grid')).toBeNull());
   }, 40_000);
 
@@ -109,6 +114,7 @@ describe('per-user dashboard widgets (0.15.585): the dashboard', () => {
     const err = await api.put('/me/dashboard-layout/pmo', { body: { order: [], hidden: [], version: 0 } }).catch((e: { status?: number }) => e);
     expect((err as { status?: number }).status).toBe(412);
     await userEvent.click(within(li).getByRole('button', { name: /Delete template/ }));
+    await userEvent.click(await screen.findByTestId('confirm-ok'));
     await waitFor(() => expect(screen.queryByText('Field view')).toBeNull());
   }, 40_000);
 

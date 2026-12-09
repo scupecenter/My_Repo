@@ -24,6 +24,10 @@ describe('TaskChecklistPanel', () => {
     await u.click(box);
     await waitFor(() => expect(screen.getByTestId('tchk-count')).toHaveTextContent('0 of 1 done'));
     await u.click(screen.getByLabelText('Remove item'));
+    // DAY1-13: the shared confirmation asks first; the row stays before OK
+    expect(await screen.findByTestId('confirm')).toBeInTheDocument();
+    expect(screen.getByText('Check the earthing')).toBeInTheDocument();
+    await u.click(screen.getByTestId('confirm-ok'));
     await waitFor(() => expect(screen.getByTestId('tchk-none')).toBeInTheDocument());
   });
 
