@@ -30,6 +30,7 @@ export const docsGridHandlers = [
       .filter((r) => !status || Object.values(r.cells).some((c) => c.status === status));
     return HttpResponse.json({ columns, rows: rows.slice(0, 50), page: { limit: 50, next_cursor: null } });
   }),
+  http.get(`${B}/documents/grid/export`, () => new HttpResponse(new Uint8Array([0x50, 0x4b, 3, 4]), { headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': 'attachment; filename="Documents_Grid.xlsx"' } })),
   http.get(`${B}/documents/grid/view`, () => HttpResponse.json({ columns: ['A2', 'B1'] })),
   http.put(`${B}/documents/grid/view`, () => new HttpResponse(null, { status: 204 })),
   http.post(`${B}/sites/:siteId/document-overrides`, () => HttpResponse.json({ id: '90000000-0000-4000-8000-000000000001', slots_changed: 1 }, { status: 201 })),

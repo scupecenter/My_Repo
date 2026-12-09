@@ -956,6 +956,7 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/dashboard/pipeline-variant'],
   ['post', '/project-status/manual-items/:item_code/plan'],
   ['get', '/documents/grid'],
+  ['get', '/documents/grid/export'],
   ['get', '/documents/grid/view'],
   ['put', '/documents/grid/view'],
   ['post', '/sites/:site_id/document-overrides'],

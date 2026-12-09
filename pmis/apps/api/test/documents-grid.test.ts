@@ -65,6 +65,12 @@ describe('the grid endpoint', () => {
     }
   });
 
+  it('exports the filtered grid as an Excel workbook', async () => {
+    const r = await admin.call('get', '/documents/grid/export?doc_code=A2');
+    expect(r.status).toBe(200);
+    expect(String(r.headers?.['content-type'] ?? '')).toContain('spreadsheetml');
+  });
+
   it('rejects an unknown status filter', async () => {
     const r = await admin.call('get', '/documents/grid?status=nope');
     expect(r.status).toBe(422);

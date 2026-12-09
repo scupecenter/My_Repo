@@ -1,8 +1,8 @@
-import { AlertTriangle, CheckCircle2, Circle, Clock, Lock, Minus, MinusCircle, PlayCircle, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Circle, Clock, Download, Lock, Minus, MinusCircle, PlayCircle, XCircle } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ApiError } from '@/api/client';
+import { ApiError, downloadFile } from '@/api/client';
 import { GRID_STATUSES, useDocsGrid, useDocsGridView, useMarkNotRequired, useSaveDocsGridView, type GridColumn, type GridRow, type GridStatus } from '@/api/docsGrid';
 import { useToast } from './Toast';
 import { gxRow, pin, rowPad, totalWidth, tracks } from './TableKit';
@@ -85,6 +85,9 @@ export function DocumentsGrid() {
           </select></label>
         <label className="text-sm">{t('docsGrid.from')}<DateInput className="input mt-1" data-testid="docs-grid-from" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
         <label className="text-sm">{t('docsGrid.to')}<DateInput className="input mt-1" data-testid="docs-grid-to" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+        <button type="button" className="btn" data-testid="docs-grid-export" title={t('docsGrid.export_hint')}
+          onClick={() => void downloadFile('/documents/grid/export', { site_code: paste.trim() || undefined, status: status || undefined, uploaded_from: from || undefined, uploaded_to: to || undefined, doc_code: chosen.length ? chosen : undefined }).catch((e) => toast(e instanceof ApiError && e.status === 403 ? t('docsGrid.forbidden') : t('docsGrid.error'), 'err'))}>
+          <Download size={16} />{t('docsGrid.export')}</button>
       </div>
       <details className="card p-2 text-sm" data-testid="docs-grid-columns">
         <summary className="cursor-pointer">{t('docsGrid.columns')}</summary>
