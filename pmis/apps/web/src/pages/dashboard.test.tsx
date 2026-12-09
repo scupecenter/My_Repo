@@ -168,7 +168,7 @@ describe('Dashboard', () => {
     await signIn('pm');
     const u = userEvent.setup();
     const asked: string[] = [];
-    server.use(http.get(`${API_BASE}/dashboard/export`, ({ request }) => { asked.push(new URL(request.url).search); return new HttpResponse('section,item,metric,value\r\n', { headers: { 'Content-Type': 'text/csv', 'Content-Disposition': 'attachment; filename="GSDN_Dashboard_2026-10-25.csv"' } }); }));
+    server.use(http.get(`${API_BASE}/dashboard/export`, ({ request }) => { asked.push(new URL(request.url).search); return new HttpResponse('section,item,metric,value\r\n', { headers: { 'Content-Type': 'text/csv', 'Content-Disposition': 'attachment; filename="PMIS_Dashboard_2026-10-25.csv"' } }); }));
     page('/dashboard?region_id=1');
     await u.click(await screen.findByTestId('dash-export'));
     await waitFor(() => expect(asked).toEqual(['?region_id=1&format=xlsx']));
@@ -204,7 +204,7 @@ describe('Dashboard', () => {
     expect(within(screen.getByTestId('dash-filter-view')).getByRole('option', { name: 'التشغيل والصيانة' })).toBeInTheDocument();
     expect(screen.getByTestId('dash-snapshot-kind-2026-10-31')).toHaveTextContent('نهاية الشهر');
     expect(screen.getByTestId('dash-kpi-rfi')).toHaveTextContent('جاهزية الموقع للتركيب');
-    expect(screen.getByTestId('dash-region-1')).toHaveTextContent('طرابلس');
+    expect(screen.getByTestId('dash-region-1')).toHaveTextContent('منطقة 1');
     expect(screen.getByTestId('dash-stream-DISMANTLE')).toHaveTextContent('الفك');
     expect(screen.getByTestId('dash-basis')).toHaveTextContent('مباشر');
   });

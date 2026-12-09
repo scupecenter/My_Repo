@@ -1,5 +1,5 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Prisma } from '../generated/prisma/client';
 import type { Request, Response } from 'express';
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { isIP } from 'node:net';
@@ -17,7 +17,7 @@ import { DbService } from '../db/db.service';
 import { MailService } from '../mail/mail.service';
 
 /** The cookie that names this browser (random, 32 bytes; only its SHA-256 is stored, next to the account). */
-export const DEVICE_COOKIE = 'pmis_dev';
+export const DEVICE_COOKIE = 'sham_dev';
 const DEVICE_COOKIE_PATH = '/api/v1/auth/local';
 const DEVICE_COOKIE_MS = 400 * 24 * 3_600_000;
 const BYPASS_PER_MINUTE = 10;
@@ -49,10 +49,12 @@ export type DeviceGate =
  * The new-device email code (migration 0292, setting security.new_device_code). OFF by default. When it is on, a password-only sign-in from a browser the account has
  * not signed in from needs a 6-digit code mailed to the account's own address. The database enforces it in auth_session_create (a one-minute pass is needed).
  * Never applies to: two-factor accounts, break-glass, System Admins (unless included), accounts without email. If the mail cannot be queued, the sign-in goes
- * through and the System Log says so, so nobody is locked out. A System Admin can also let one account in once (bypass) or turn the feature off.
+ * through so nobody is locked out, the System Log says so, an audit row is written and the System Admins are notified (migration 1512). A System Admin can also let one account in once (bypass) or turn the feature off.
  */
 @Injectable()
 export class NewDeviceService {
+  private readonly log = new Logger('NewDevice');
+
   constructor(
     private readonly db: DbService,
     private readonly stepUp: StepUpService,
@@ -73,7 +75,7 @@ export class NewDeviceService {
   async setSetting(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<NewDeviceSettingDto> {
     const b = parse(putBody, raw);
     const etag = parseIfMatch(ifMatch);
-    const wait = this.limiter.hit(`new-device-setting:${auth.user.id}`, SETTING_PER_MINUTE);
+    const wait = await this.limiter.hit(`new-device-setting:${auth.user.id}`, SETTING_PER_MINUTE);
     if (wait) throw problems.rateLimited(wait);
     await this.stepUp.require(auth);
     if (b.enabled && !this.mail.enabled) {
@@ -87,7 +89,7 @@ export class NewDeviceService {
   /** POST /settings/new-device-code/bypass: one account may sign in once from any browser for a few minutes (recovery path). */
   async bypass(auth: AuthContext, raw: unknown): Promise<{ until: string }> {
     const b = parse(bypassBody, raw);
-    const wait = this.limiter.hit(`new-device-bypass:${auth.user.id}`, BYPASS_PER_MINUTE);
+    const wait = await this.limiter.hit(`new-device-bypass:${auth.user.id}`, BYPASS_PER_MINUTE);
     if (wait) throw problems.rateLimited(wait);
     await this.stepUp.require(auth);
     const rows = await this.db.tx.$queryRaw<{ until: Date }[]>(Prisma.sql`SELECT admin_new_device_bypass(${b.user_id}::uuid, ${b.minutes ?? 30}::int, ${b.reason}::text) AS until`);
@@ -126,25 +128,40 @@ export class NewDeviceService {
     const until = made[0]!.until;
     if (!until) return { kind: 'limited' };
     const minutes = Math.max(1, Math.round((until.getTime() - Date.now()) / 60_000));
-    await this.db.tx.$executeRaw`SAVEPOINT pmis_device_mail`;
+    await this.db.tx.$executeRaw`SAVEPOINT sham_device_mail`;
     let queued = false;
     try {
       const id = await this.mail.sendToUser(userId, {
         kind: 'identity.new_device_code',
-        subject: 'GSDN Workspace: your sign-in code',
+        subject: 'Sham PMIS: your sign-in code',
         text: mailText(code, minutes),
         sensitive: true,
       });
       queued = id !== null;
-      await this.db.tx.$executeRaw`RELEASE SAVEPOINT pmis_device_mail`;
+      await this.db.tx.$executeRaw`RELEASE SAVEPOINT sham_device_mail`;
     } catch {
-      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT pmis_device_mail`;
+      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT sham_device_mail`;
     }
     if (!queued) {
       await this.db.tx.$executeRaw(Prisma.sql`SELECT auth_device_mail_failed(${userId}::uuid)`);
       return { kind: 'pass', via: 'no_mail' };
     }
     return { kind: 'challenge', token, expiresAt: until };
+  }
+
+  /**
+   * Fail-open alert (migration 1512): the sign-in was allowed without the code because the mail could not be queued. Writes the audit row and notifies the
+   * System Admins. Inside the sign-in transaction, behind its own savepoint: a failure here is logged and never blocks the sign-in.
+   */
+  async alertMailFailed(userId: string): Promise<void> {
+    await this.db.tx.$executeRaw`SAVEPOINT sham_device_alert`;
+    try {
+      await this.db.tx.$queryRaw(Prisma.sql`SELECT auth_device_mail_alert(${userId}::uuid)`);
+      await this.db.tx.$executeRaw`RELEASE SAVEPOINT sham_device_alert`;
+    } catch (e) {
+      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT sham_device_alert`;
+      this.log.warn(`new-device mail alert failed: ${e instanceof Error ? e.message.split('\n')[0] : 'unknown'}`);
+    }
   }
 
   async loadChallenge(token: string | undefined): Promise<{ userId: string } | null> {
@@ -164,5 +181,5 @@ export class NewDeviceService {
 }
 
 export const newDeviceMailText = (code: string, minutes: number): string =>
-  `Someone signed in to your GSDN Workspace account from a browser it has not seen before.\n\nYour sign-in code is: ${code}\n\nIt works once and expires in ${minutes} minutes. `
+  `Someone signed in to your Sham PMIS account from a browser it has not seen before.\n\nYour sign-in code is: ${code}\n\nIt works once and expires in ${minutes} minutes. `
   + 'If this was not you, do not share the code and tell a System Admin: your password may be known to someone else.';

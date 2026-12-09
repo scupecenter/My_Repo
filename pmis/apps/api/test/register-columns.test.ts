@@ -148,6 +148,18 @@ describe('a currency code', () => {
   });
 });
 
+describe('a scan column', () => {
+  it('is a text column that tells the form to show the scan button', async () => {
+    const r = await add({ code: 'sc_serial', label_en: 'Serial', field_type: 'scan' });
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    expect(await field('sc_serial')).toMatchObject({ type: 'scan' });
+    const made = await rec({ pr_no: `GC-SC-${Date.now()}`, request_date: '2026-01-05', sc_serial: 'SN-12345' });
+    expect(made.data.sc_serial).toBe('SN-12345');
+    const ch = await admin.api.call('patch', `${F}/sc_serial`, { reason: REASON, field_type: 'text' });
+    expect(ch.status).toBe(422);
+  });
+});
+
 describe('a computed column with an expression', () => {
   it('fills from a formula tree and refuses a bad one', async () => {
     expect((await add({ code: 'x_p', label_en: 'Price X', field_type: 'number' })).status).toBe(201);
@@ -431,6 +443,45 @@ describe('prefill from the latest record of the site (0776, B3)', () => {
     // a record saved without the column stays without it: the server never applies the prefill
     const r = await rec({ pr_no: `GP-${Date.now()}`, request_date: '2026-01-05' });
     expect((r.data as Record<string, unknown>).c_pfl_text).toBeUndefined();
+  });
+});
+
+describe('warn about a duplicate number per column (8005, C3-19)', () => {
+  const warn = (code: string, enabled: boolean, who: Actor = admin, headers: Record<string, string> = {}) => who.api.call('put', `${F}/${code}/warn-duplicates`, { enabled, reason: REASON }, headers);
+  const check = (code: string, value: string) => admin.api.call('get', `/registers/gecol/duplicate-check?field=${code}&value=${encodeURIComponent(value)}`);
+  it('is a flag of a text column: admin only, audited, stale version refused, served to the form, and the check follows it', async () => {
+    expect((await add({ code: 'c_dup_text', label_en: 'Dup text', field_type: 'text' })).status).toBe(201);
+    expect((await field('c_dup_text'))?.warn_duplicates ?? false).toBe(false);
+    // off: the check refuses the column
+    expect((await check('c_dup_text', 'X1')).status).toBe(422);
+    expect((await warn('c_dup_text', true, plain)).status).toBe(403);
+    const ok = await warn('c_dup_text', true);
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    expect(ok.body.warn_duplicates).toBe(true);
+    expect((await field('c_dup_text'))?.warn_duplicates).toBe(true);
+    const defs = await admin.api.call('get', '/registers');
+    const gecol = (defs.body.items as { register_key: string; fields: { code: string; warn_duplicates?: boolean }[] }[]).find((d) => d.register_key === 'gecol');
+    expect(gecol?.fields.find((f) => f.code === 'c_dup_text')?.warn_duplicates).toBe(true);
+    // on: the check answers, and a record saved with the same value warns (never errors)
+    expect((await check('c_dup_text', 'X1')).status).toBe(200);
+    const first = await rec({ pr_no: `GW-${Date.now()}`, request_date: '2026-01-05', c_dup_text: 'SAME-77' });
+    expect(first.entity_id ?? first.id).toBeTruthy();
+    // the check reads current records: the fixture record is made current (approving it needs every required column filled by earlier cases)
+    await db.query('UPDATE register_records SET is_current = true WHERE id = $1', [first.id]);
+    expect((await check('c_dup_text', ' same-77 ')).body.count).toBeGreaterThanOrEqual(1);
+    // If-Match guards a stale read; audited
+    expect((await warn('c_dup_text', false, admin, { 'If-Match': '"999"' })).status).toBe(412);
+    const audit = await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM audit_log WHERE action = 'register_field_warn_duplicates' AND entity_id = 'gecol:c_dup_text'`);
+    expect(audit[0]!.n).toBeGreaterThanOrEqual(1);
+    expect((await warn('c_dup_text', false)).status).toBe(200);
+    expect((await check('c_dup_text', 'X1')).status).toBe(422);
+  });
+  it('only a text column can be switched on; the seeded numbers are on', async () => {
+    expect((await add({ code: 'c_dup_num', label_en: 'Dup number', field_type: 'number' })).status).toBe(201);
+    expect((await warn('c_dup_num', true)).status).toBe(422);
+    const seeded = await q<{ code: string }>(db, `SELECT register_key || '.' || code AS code FROM register_fields WHERE warn_duplicates AND register_key IN ('procurement', 'gecol', 'car_dispatcher', 'tools_equipment', 'invoices') ORDER BY 1`);
+    const have = seeded.map((r) => r.code);
+    for (const k of ['procurement.pr_no', 'procurement.po_wo_no', 'gecol.pr_no']) expect(have).toContain(k);
   });
 });
 

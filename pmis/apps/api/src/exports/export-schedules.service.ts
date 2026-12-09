@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
 import { parseIfMatch } from '../common/etag';
@@ -20,7 +20,7 @@ const itemSchema = z.object({
   // 0659: `view` is one register or Master view, the same body as POST /exports/master (checked again when the schedule starts)
   spec: z.object({
     parts: z.array(z.string().max(60)).max(40).optional(),
-    regions: z.array(z.number().int().min(1).max(99)).min(1).max(7).optional(),
+    regions: z.array(z.number().int().min(1).max(99)).min(1).optional(),
     view: z.object({ source: z.string().max(60), filters: z.record(z.string(), z.unknown()), columns: z.array(z.string().max(80)).min(1).max(400), sort: z.string().max(100).optional() }).strict().optional(),
     // dashboard item 7: the executive weekly pack (xlsx or pdf); the schedule sends the same body as POST /exports/master
     pack: z.literal('weekly').optional(),
@@ -141,7 +141,7 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
   private async unattendedStep(): Promise<number> {
     const due = await this.db.client.$transaction(async (tx) => {
       await applyContext(tx, jobContext('export_schedules'));
-      const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('pmis.export_schedules')) AS ok`;
+      const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('sham.export_schedules')) AS ok`;
       if (!lock[0]?.ok) return [] as UnattendedRow[];
       return (await tx.$queryRaw<{ r: UnattendedRow[] }[]>`SELECT export_schedules_due_unattended() AS r`)[0]?.r ?? [];
     }, { maxWait: 10_000, timeout: 30_000 });

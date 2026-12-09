@@ -30,6 +30,9 @@ describe('Profile > Notifications (personal layer)', () => {
       await waitFor(() => expect((screen.getByTestId('npp-save') as HTMLButtonElement).disabled).toBe(true), { timeout: 10000 });
       expect((screen.getByTestId(`npp-ch-task_assigned-${ch}`) as HTMLInputElement).checked).toBe(!typeBefore);
       expect((screen.getByTestId('npp-dnd-enabled') as HTMLInputElement).checked).toBe(!dndBefore);
+      // the digest choice is saved by the select and read back
+      await user.selectOptions(screen.getByTestId('npp-digest-select'), 'weekly');
+      await waitFor(() => expect((screen.getByTestId('npp-digest-select') as HTMLSelectElement).value).toBe('weekly'), { timeout: 10000 });
       // snooze puts the person in quiet time, clear ends it
       await user.click(screen.getByTestId('npp-snooze-1'));
       await waitFor(() => expect(screen.getByTestId('npp-quiet-state').textContent).toMatch(locale === 'en' ? /Quiet now/ : /وقت هدوء الآن/));
