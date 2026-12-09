@@ -9,7 +9,7 @@ import { Shell } from '@/components/Shell';
 import { TaskDrawer } from '@/components/TaskDrawer';
 import { FIRST_TASK, POWER_ON_RECORD } from '@/mocks/logsWebData';
 import { server } from '@/mocks/server';
-import { renderApp, signIn } from '@/test/utils';
+import { pickView, renderApp, signIn } from '@/test/utils';
 import { ActivityReport, reportCsv } from './ActivityReport';
 import { AuditLog } from './AuditLog';
 import { FieldChanges } from './FieldChanges';
@@ -92,7 +92,7 @@ describe('Audit Log screen', () => {
     await u.type(screen.getByTestId('views-name'), 'API writes');
     await u.click(screen.getByTestId('views-name-ok'));
     await u.click(screen.getByTestId('chips-clear'));
-    await u.selectOptions(screen.getByTestId('views-select'), screen.getByRole('option', { name: 'API writes' }));
+    await pickView(u, 'API writes');
     expect(screen.getByTestId('f-via')).toHaveValue('api');
     // P10: the view is kept on the server (mocked), never in the browser
     expect(localStorage.getItem('sham.logviews.audit-log')).toBeNull();

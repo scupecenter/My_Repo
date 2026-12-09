@@ -7,7 +7,7 @@ import { API_BASE } from '@/api/client';
 import { recId } from '@/mocks/registersData';
 import { server } from '@/mocks/server';
 import { siteMeta } from '@/mocks/sites';
-import { renderApp, signIn } from '@/test/utils';
+import { pickView as pickSavedView, renderApp, signIn, viewOptionNames } from '@/test/utils';
 import { RegisterPage } from './Register';
 
 // ECharts draws in the browser; here the chart is a placeholder with its text alternative.
@@ -204,12 +204,11 @@ describe('W2 Procurement (records with a site): the view switcher of Site Master
     await u.click(await screen.findByTestId('views-save'));
     await u.type(screen.getByTestId('views-name'), 'W2 board by region');
     await u.click(screen.getByTestId('views-name-ok'));
-    await waitFor(() => expect(within(screen.getByTestId('views-select')).getAllByRole('option').map((o) => o.textContent)).toContain('W2 board by region'));
+    await waitFor(async () => expect(await viewOptionNames(u)).toContain('W2 board by region'));
     await pickView(u, 'register', 'list'); // back to the list
     await screen.findByTestId('register-list-card');
     expect(where()).not.toContain('layout=');
-    const opt = within(screen.getByTestId('views-select')).getAllByRole('option').find((o) => o.textContent === 'W2 board by region') as HTMLOptionElement;
-    await u.selectOptions(screen.getByTestId('views-select'), opt.value);
+    await pickSavedView(u, 'W2 board by region');
     await screen.findByTestId('register-board');
     expect(where()).toContain('layout=board');
     expect(where()).toContain('board_by=state');

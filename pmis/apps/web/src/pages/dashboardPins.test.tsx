@@ -37,6 +37,7 @@ describe('Pinned views card (0.15.245, item 16)', () => {
     await signIn('pm');
     const id = await makeView('My pins test');
     renderApp(<Routes><Route path="/registers/:key" element={<RegisterPage />} /></Routes>, { route: '/registers/issues' });
+    await userEvent.click(await screen.findByTestId('views-menu'));
     const tab = await screen.findByTestId(`views-tab-register-issues-${id}`);
     await userEvent.click(tab);
     const toggle = await screen.findByTestId('views-pin-home');

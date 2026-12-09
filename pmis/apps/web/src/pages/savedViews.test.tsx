@@ -1,34 +1,74 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { UserEvent } from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
-import { API_BASE } from '@/api/client';
+import { api, API_BASE } from '@/api/client';
 import { DraftBar, useDraft } from '@/components/DraftBar';
 import { legacyKey } from '@/components/SavedViews';
 import { setExtra } from '@/lib/uiExtras';
 import { server } from '@/mocks/server';
-import { renderApp, signIn } from '@/test/utils';
+import { pickView, renderApp, signIn, viewOptionNames } from '@/test/utils';
 import { AuditLog } from './logs/AuditLog';
 import { Sites } from './Sites';
 
 /** P10 (contract 0.12.12, owner answers Q115 and Q117): saved views on the server for every list screen, sharing, and server-side drafts. */
-const options = () => within(screen.getByTestId('views-select')).getAllByRole('option').map((o) => o.textContent);
+const options = (u?: UserEvent) => viewOptionNames(u ?? userEvent.setup());
 
-describe('saved views as tabs', () => {
-  it('shows the default view and each saved view as a tab, and arrow keys move between them', async () => {
+describe('saved views in the View dropdown', () => {
+  it('shows the default view and each saved view as an item, and the arrow keys move between them', async () => {
     await signIn('pm');
     const u = userEvent.setup();
     renderApp(<Sites />, { route: '/sites?layout=list' });
     await screen.findByTestId('sites-list');
-    const tabs = await screen.findByTestId('views-tabs');
-    const all = within(tabs).getAllByRole('tab');
-    expect(all[0]).toHaveAttribute('aria-selected', 'true');
+    await u.click(await screen.findByTestId('views-menu'));
+    const panel = await screen.findByTestId('views-menu-panel');
+    const all = within(panel).getAllByRole('radio');
+    expect(all[0]).toHaveAttribute('aria-checked', 'true');
     if (all.length > 1) {
-      all[0]!.focus();
-      await u.keyboard('{ArrowRight}');
-      await waitFor(() => expect(within(tabs).getAllByRole('tab')[1]).toHaveAttribute('aria-selected', 'true'));
+      await u.keyboard('{ArrowDown}');
+      await u.keyboard('{Enter}');
+      await waitFor(() => expect(within(panel).queryAllByRole('radio').length).toBe(0)); // the panel closed on the pick
+      await u.click(screen.getByTestId('views-menu'));
+      await waitFor(() => expect(within(screen.getByTestId('views-menu-panel')).getAllByRole('radio')[1]).toHaveAttribute('aria-checked', 'true'));
     }
+  });
+});
+
+describe('the View dropdown remembers its choice (0.15.9532)', () => {
+  it('saves the last used view in the profile, opens on it next time, and the default view still wins', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    const first = renderApp(<Sites />, { route: '/sites?layout=list&region_id=1' });
+    await screen.findByTestId('sites-list');
+    await u.click(screen.getByTestId('views-save'));
+    await u.type(screen.getByTestId('views-name'), 'Remembered');
+    await u.click(screen.getByTestId('views-name-ok'));
+    await waitFor(async () => expect(await viewOptionNames(u)).toContain('Remembered'));
+    await pickView(u, 'Remembered');
+    // the choice is on the server (ui_prefs.views.sites), never in the browser
+    await waitFor(async () => {
+      const p = await api.get<{ ui_prefs: { views?: Record<string, string> } }>('/me/profile');
+      expect(p.ui_prefs.views?.sites).toBeTruthy();
+    });
+    first.unmount();
+
+    // no link and no default view: the last used view opens by itself
+    renderApp(<Sites />, { route: '/sites' });
+    await screen.findByTestId('sites-list');
+    expect(await screen.findByTestId('filter-chip-x-region_id')).toBeInTheDocument();
+    expect(screen.getByTestId('views-menu')).toHaveTextContent('Remembered');
+    cleanup();
+
+    // a default saved view beats the last used one
+    await signIn('pm');
+    const d = await api.post<{ id: string }>('/saved-views', { body: { screen_key: 'sites', name: 'The default', filters: {} } });
+    await api.post(`/saved-views/${d.id}/set-default`, { body: {} });
+    renderApp(<Sites />, { route: '/sites' });
+    await screen.findByTestId('sites-list');
+    await waitFor(() => expect(screen.getByTestId('views-menu')).toHaveTextContent('The default'));
+    expect(screen.queryByTestId('filter-chip-x-region_id')).toBeNull();
   });
 });
 
@@ -45,14 +85,14 @@ describe('saved views on the list screens', () => {
     await u.click(screen.getByTestId('views-save'));
     await u.type(screen.getByTestId('views-name'), 'Tripoli lean');
     await u.click(screen.getByTestId('views-name-ok'));
-    await waitFor(() => expect(options()).toContain('Tripoli lean'));
+    await waitFor(async () => expect(await options(u)).toContain('Tripoli lean'));
 
     await u.click(await screen.findByTestId('filter-clear-all'));
     await u.click(screen.getByTestId('cols-menu'));
     await u.click(screen.getByTestId('cols-reset'));
     expect(await screen.findByRole('columnheader', { name: /Scenario/ })).toBeInTheDocument();
     await u.keyboard('{Escape}');
-    await u.selectOptions(screen.getByTestId('views-select'), screen.getByRole('option', { name: 'Tripoli lean' }));
+    await pickView(u, 'Tripoli lean');
     expect(await screen.findByTestId('filter-chip-x-region_id')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('columnheader', { name: /Scenario/ })).toBeNull());
   });
@@ -87,21 +127,21 @@ describe('saved views on the list screens', () => {
     await u.click(screen.getByTestId('views-save'));
     await u.type(screen.getByTestId('views-name'), 'For all');
     await u.click(screen.getByTestId('views-name-ok'));
-    await waitFor(() => expect(options()).toContain('For all'));
-    await u.selectOptions(screen.getByTestId('views-select'), screen.getByRole('option', { name: /For all/ }));
+    await waitFor(async () => expect(await options(u)).toContain('For all'));
+    await pickView(u, /For all/);
     await u.click(screen.getByTestId('views-share'));
     const dlg = await screen.findByTestId('views-share-dialog');
     await u.click(within(dlg).getByTestId('views-share-everyone'));
     await u.click(within(dlg).getByTestId('views-share-dialog-submit'));
     await waitFor(() => expect(screen.queryByTestId('views-share-dialog')).toBeNull());
-    await waitFor(() => expect(options()).toContain('For all · shared'));
+    await waitFor(async () => expect((await options(u)).some((o) => /For all/.test(o ?? '') && /shared/.test(o ?? ''))).toBe(true));
     first.unmount();
 
     await signIn('reviewer');
     renderApp(<AuditLog />);
-    await waitFor(() => expect(options()).toContain('For all · Demo User 01'));
-    expect(options().some((o) => o?.includes('Only mine'))).toBe(false);
-    await u.selectOptions(screen.getByTestId('views-select'), screen.getByRole('option', { name: /For all/ }));
+    await waitFor(async () => expect((await options(u)).some((o) => /For all/.test(o ?? '') && /Demo User 01/.test(o ?? ''))).toBe(true));
+    expect((await options(u)).some((o) => o?.includes('Only mine'))).toBe(false);
+    await pickView(u, /For all/);
     expect(screen.queryByTestId('views-update')).toBeNull();
     expect(screen.queryByTestId('views-delete')).toBeNull();
   });
@@ -114,8 +154,8 @@ describe('saved views on the list screens', () => {
     await u.click(screen.getByTestId('views-save'));
     await u.type(screen.getByTestId('views-name'), 'Mine');
     await u.click(screen.getByTestId('views-name-ok'));
-    await waitFor(() => expect(options()).toContain('Mine'));
-    await u.selectOptions(screen.getByTestId('views-select'), screen.getByRole('option', { name: 'Mine' }));
+    await waitFor(async () => expect(await options(u)).toContain('Mine'));
+    await pickView(u, 'Mine');
     expect(screen.queryByTestId('views-share')).toBeNull();
     expect(screen.getByTestId('views-delete')).toBeInTheDocument();
   });
@@ -126,7 +166,7 @@ describe('saved views on the list screens', () => {
     let imported = 0;
     server.events.on('request:start', ({ request }) => { if (request.url.endsWith('/saved-views/import')) imported += 1; });
     renderApp(<AuditLog />);
-    await waitFor(() => expect(options()).toContain('Old local'));
+    await waitFor(async () => expect(await options()).toContain('Old local'));
     expect(localStorage.getItem(legacyKey('audit-log'))).toBeNull();
     expect(imported).toBe(1);
     server.events.removeAllListeners();
@@ -140,8 +180,8 @@ describe('saved views on the list screens', () => {
     })));
     const u = userEvent.setup();
     renderApp(<AuditLog />);
-    await waitFor(() => expect(options()).toContain('Lead view · Demo User 02'));
-    await u.selectOptions(screen.getByTestId('views-select'), screen.getByRole('option', { name: /Lead view/ }));
+    await waitFor(async () => expect((await options(u)).some((o) => /Lead view/.test(o ?? '') && /Demo User 02/.test(o ?? ''))).toBe(true));
+    await pickView(u, /Lead view/);
     expect(screen.getByTestId('views-stripped')).toHaveTextContent('2 hidden columns left out');
     expect(screen.getByTestId('views-owner-left')).toBeInTheDocument();
   });
@@ -150,7 +190,7 @@ describe('saved views on the list screens', () => {
     await signIn('pm');
     renderApp(<AuditLog />, { locale: 'ar' });
     await waitFor(() => expect(screen.getByTestId('views-save')).toHaveTextContent('حفظ العرض'));
-    expect(options()[0]).toBe('العرض الافتراضي');
+    expect((await options())[0]).toBe('العرض الافتراضي');
   });
 });
 

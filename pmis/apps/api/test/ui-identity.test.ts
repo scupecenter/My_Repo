@@ -510,6 +510,57 @@ describe('the personal sidebar: PATCH /me/profile ui_prefs.sidebar', () => {
   });
 });
 
+/** 9532 (the columns-and-direct-edit plan, P2 table basics): the last saved view used on each screen, `ui_prefs.views`. */
+describe('the last used views: PATCH /me/profile ui_prefs.views', () => {
+  const patchPrefs = async (api: Api, ui_prefs: unknown) => api.call('patch', '/me/profile', { ui_prefs }, { 'If-Match': await profileTag(api) });
+  const V1 = '11111111-2222-4333-8444-555555555555';
+  const V2 = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+
+  it('saves the map (audited per key); a views-only body keeps the dimensions and the sidebar; a body without views keeps the map', async () => {
+    const u = await makeUser(db, { assigned: true });
+    const api = await loggedIn(app, u);
+    expect((await patchPrefs(api, { density: 'compact', sidebar: { badge_style: 'dot' } })).status).toBe(200);
+    let r = await patchPrefs(api, { views: { sites: V1, 'logs.mail': V2 } });
+    expect(r.status).toBe(200);
+    expect(r.body.ui_prefs).toMatchObject({ density: 'compact', sidebar: { badge_style: 'dot' }, views: { sites: V1, 'logs.mail': V2 } });
+    // a dimensions-only body keeps the stored map
+    r = await patchPrefs(api, { density: 'standard' });
+    expect(r.status).toBe(200);
+    expect(r.body.ui_prefs).toMatchObject({ density: 'standard', views: { sites: V1 } });
+    // audited per key of ui_prefs
+    const a = (await db.query(`SELECT before, after FROM audit_log WHERE action = 'profile_updated' AND entity_id = $1 ORDER BY id`, [u.id])).rows;
+    expect(a[1].after.ui_prefs.views).toMatchObject({ sites: V1 });
+    expect(a[1].after.via).toBe('self_service');
+    // GET /me carries the map too
+    expect((await api.call('get', '/me')).body.user.ui_prefs.views).toMatchObject({ 'logs.mail': V2 });
+  });
+
+  it('checks the map: a bad screen key, a value that is not a view id, a non-object are 422', async () => {
+    const u = await makeUser(db, { assigned: true });
+    const api = await loggedIn(app, u);
+    expect((await patchPrefs(api, { views: { 'No Space': V1 } })).status).toBe(422);
+    expect((await patchPrefs(api, { views: { sites: 'not-a-view' } })).status).toBe(422);
+    expect((await patchPrefs(api, { views: 'everything' })).status).toBe(422);
+  });
+
+  it('while the admin locks the appearance, a views-only change stays allowed; a dimension with it is refused and nothing changes', async () => {
+    const u = await makeUser(db, { assigned: true });
+    const api = await loggedIn(app, u);
+    const lock = await put(admin, { default_brand: 'current', allow_user_choice: false, defaults: {}, reason: REASON }, etag(await read(admin)));
+    expect(lock.status).toBe(200);
+    const r = await patchPrefs(api, { views: { sites: V1 } });
+    expect(r.status).toBe(200);
+    expect(r.body.ui_prefs.views).toMatchObject({ sites: V1 });
+    const blocked = await patchPrefs(api, { views: { sites: V2 }, density: 'compact' });
+    expect(blocked.status).toBe(403);
+    expect(blocked.body.errors[0]).toMatchObject({ path: '/ui_prefs', code: 'appearance_choice_locked' });
+    const stored = await q<{ ui_prefs: Record<string, unknown> }>(db, 'SELECT ui_prefs FROM users WHERE id = $1', [u.id]);
+    expect(stored[0]!.ui_prefs.views).toMatchObject({ sites: V1 });
+    expect(stored[0]!.ui_prefs.density).toBeUndefined();
+    await put(admin, { default_brand: 'current', allow_user_choice: true, defaults: {}, reason: REASON }, etag(await read(admin)));
+  });
+});
+
 describe('the product name (0920): PUT /settings/identity/product-name, GET /ui/public/product-name and /ui/public/manifest', () => {
   const NAME = 'Sham PMIS';
   const anon = () => new Api(app);
