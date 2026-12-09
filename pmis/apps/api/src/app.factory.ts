@@ -23,7 +23,16 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
   app.set('trust proxy', 'loopback');
   // The document-reading AI feature carries one image as base64 JSON (10 MB decoded, ~14 MB on the wire); that one path gets a bigger parser, everything else stays at 100kb. Registered first: body-parser skips a request a parser already read.
   app.use(`/${API_PREFIX}/ai/doc-reading`, json({ limit: '15mb' }));
-  app.useBodyParser('json', { limit: '100kb' });
+  // 4296: the raw body is kept only for the HMAC-signed integration webhooks, so the signature is
+  // verified over the exact bytes the provider sent.
+  app.useBodyParser('json', {
+    limit: '100kb',
+    verify: (req: { originalUrl?: string; rawBody?: Buffer }, _res: unknown, buf: Buffer) => {
+      if (/\/integrations\/(sync\/(erp|jira)\/webhook|esign\/callback)(\?|$)/.test(req.originalUrl ?? '')) {
+        req.rawBody = Buffer.from(buf);
+      }
+    },
+  });
   // SEC-3: browsers send CSP reports as application/csp-report or application/reports+json. Parsed on that one path only; every other route keeps JSON only.
   app.use(`/${API_PREFIX}/csp-report`, json({ type: ['application/csp-report', 'application/reports+json'], limit: '16kb' }));
 
