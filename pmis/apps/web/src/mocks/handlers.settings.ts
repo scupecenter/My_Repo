@@ -618,6 +618,18 @@ const RAG_CAT = [
   { code: 'velocity', label_en: 'Weekly velocity (points per week)', label_ar: 'السرعة الأسبوعية (نقاط في الأسبوع)', unit: 'points_per_week', min: -100, max: 100, default_green: 1.5, default_amber: 0.75 },
 ];
 let ragState: { version: number; saved: Record<string, { enabled: boolean; green: number; amber: number }>; updated_at: string | null } = { version: 0, saved: {}, updated_at: null };
+// Multi Project (0.15.7226): the switch set, the directory and the own default project. Off by default.
+let multiProject = { enabled: false, picker_after_login: false, switcher_visible: false, default_project_code: 'program', allow_cross_project_links: false, portfolio_readonly: false, isolation: false, version: 0, updated_at: null as string | null };
+const mpProjects = [
+  { id: '00000000-0000-0000-0000-0000000000aa', code: 'program', name_en: 'Program', name_ar: 'البرنامج', is_active: true, is_member: true, is_default: true, site_count: 12 },
+  { id: '00000000-0000-0000-0000-0000000000ab', code: 'north', name_en: 'North', name_ar: 'الشمال', is_active: true, is_member: true, is_default: false, site_count: 4 },
+];
+const mpView = () => ({ ...multiProject, updated_by: null });
+const mpDirectory = () => ({
+  settings: { ...multiProject },
+  current_project_code: multiProject.default_project_code,
+  projects: mpProjects.map((p) => ({ ...p, is_default: p.code === multiProject.default_project_code })),
+});
 // N-133 (0.15.2003): the portfolio rollup switch and its figures.
 let portfolioState: { enabled: boolean; version: number; updated_at: string | null } = { enabled: false, version: 0, updated_at: null };
 const portfolioView = () => ({ enabled: portfolioState.enabled, version: portfolioState.version, updated_at: portfolioState.updated_at, updated_by: null });
@@ -1157,6 +1169,33 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     ragState = { version: ragState.version + 1, saved, updated_at: new Date().toISOString() };
     return HttpResponse.json(ragView(), tag(ragState.version));
+  }),
+  // ------------------------------------------------------------------ Multi Project (contract 0.15.7226)
+  http.get(`${B}/projects`, () => { const g = guard(); if (g) return g; return HttpResponse.json(mpDirectory()); }),
+  http.put(`${B}/projects/default`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as { code?: string };
+    if (!mpProjects.some((p) => p.code === b.code)) return fields({ path: '/code', code: 'invalid' });
+    multiProject = { ...multiProject, default_project_code: b.code as string };
+    return HttpResponse.json(mpDirectory());
+  }),
+  http.get(`${B}/settings/multi-project`, () => { const g = guard(); if (g) return g; return HttpResponse.json(mpView(), tag(multiProject.version)); }),
+  http.put(`${B}/settings/multi-project`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, multiProject.version); if (p) return p;
+    const b = (await request.json()) as Record<string, unknown>;
+    const errs: { path: string; code: string }[] = [];
+    for (const k of ['enabled', 'picker_after_login', 'switcher_visible', 'allow_cross_project_links', 'portfolio_readonly']) if (typeof b[k] !== 'boolean') errs.push({ path: `/${k}`, code: 'required' });
+    if (typeof b.default_project_code !== 'string' || !mpProjects.some((x) => x.code === b.default_project_code)) errs.push({ path: '/default_project_code', code: 'invalid' });
+    if (String(b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    multiProject = {
+      enabled: b.enabled as boolean, picker_after_login: b.picker_after_login as boolean, switcher_visible: b.switcher_visible as boolean,
+      default_project_code: b.default_project_code as string, allow_cross_project_links: b.allow_cross_project_links as boolean,
+      portfolio_readonly: b.portfolio_readonly as boolean, isolation: typeof b.isolation === 'boolean' ? b.isolation : multiProject.isolation, version: multiProject.version + 1, updated_at: new Date().toISOString(),
+    };
+    return HttpResponse.json(mpView(), tag(multiProject.version));
   }),
   // ------------------------------------------------------------------ portfolio rollup (N-133, contract 0.15.2003)
   http.get(`${B}/settings/dashboard/portfolio`, () => { const g = guard(); if (g) return g; return HttpResponse.json(portfolioView(), tag(portfolioState.version)); }),

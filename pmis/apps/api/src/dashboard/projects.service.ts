@@ -11,8 +11,8 @@ type Json = Record<string, unknown>;
 
 /**
  * Multi Project (contract 0.15.7226, migration 7226): membership, the post-login picker directory, the switcher
- * default door and the full settings. Off by default; project isolation in the signed RLS context is a later slice,
- * so this slice changes no existing answer while disabled.
+ * default door and the full settings. Off by default; project isolation (migrations 9432 and 9433) is a second switch, also off by default,
+ * so nothing changes for anyone until an administrator turns it on.
  */
 @Injectable()
 export class ProjectsService {
@@ -55,6 +55,7 @@ export class ProjectsService {
       default_project_code: b.default_project_code,
       allow_cross_project_links: b.allow_cross_project_links,
       portfolio_readonly: b.portfolio_readonly,
+      ...(b.isolation === undefined ? {} : { isolation: b.isolation }),
     };
     const r = await this.db.tx.$queryRaw<{ j: Json }[]>(Prisma.sql`
       SELECT admin_save_multi_project(${JSON.stringify(value)}::jsonb, ${b.reason}::text, ${version}::int) AS j`);

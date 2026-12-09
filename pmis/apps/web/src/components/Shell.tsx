@@ -36,6 +36,8 @@ import { CardSwipe } from './CardSwipe';
 import { RowActions } from './RowActions';
 import { RowQuick } from './RowHoverBar';
 import { NotificationBell } from './NotificationPanel';
+import { ProjectSwitcher } from './ProjectSwitcher';
+import { useProjectPickerRedirect } from '@/api/projects';
 import { ShortcutsHelp } from './ShortcutsHelp';
 import { Avatar } from './Avatar';
 import { QuickTour } from './QuickTour';
@@ -80,6 +82,7 @@ function ShellFrame() {
   const session = useSession();
   const nav = useNavigate();
   const loc = useLocation();
+  useProjectPickerRedirect(!!me.data, loc.pathname, nav);
   const qc = useQueryClient();
   const [focus] = useFocusMode();
   const logout = useLogout();
@@ -301,6 +304,7 @@ function ShellFrame() {
           <button className="btn" data-testid="topbar-export" onClick={() => setExp(true)}><Download size={16} />{t('export.centre')}</button>
           <button className="btn" data-testid="topbar-lang" aria-label={`${t('top.language')}: ${lang === 'en' ? 'العربية' : 'English'}`} onClick={switchLang}>{lang === 'en' ? 'العربية' : 'English'}</button>
           <button className="btn" data-testid="topbar-theme" aria-label={t('top.theme')} onClick={switchTheme}>{theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}</button>
+          <ProjectSwitcher />
           <QuickCreate me={me.data} allowed={allowed} />
           <NotificationBell count={pending} />
           <Popover.Root>

@@ -10,6 +10,7 @@ export const multiProjectPutSchema = z
     default_project_code: z.string().trim().min(1).max(64),
     allow_cross_project_links: z.boolean(),
     portfolio_readonly: z.boolean(),
+    isolation: z.boolean().optional(),
   })
   .strict();
 
