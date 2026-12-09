@@ -24,3 +24,8 @@ Status: primitives built and used on two screens; the rest of Settings follows i
 
 ## Tests
 `components/ui/field.test.tsx` (label, hint and error linking; an existing id and description are kept; the empty state), plus the existing tests of the two screens.
+
+## Rollout batch 1
+- Field: 13 single-control label rows in custom registers (4), dashboard settings (2), forecast method (1), health bands (2), outbound (2), SLA tasks panel (1), snapshot schedule (1). Control classes lose their own `mt-1` (Field adds it). Test ids unchanged.
+- SettingsEmpty: 7 plain "none" lines (custom registers, matrix coverage, recycle bin, structure by template, system health jobs, workflow structure migration, form templates), same test ids.
+- Left out on purpose: login, device code, support access, data reset and other security screens; the screens that the SL-11 select PRs (#1738, #1742, #1744) also edit, to avoid conflicts. Those follow after the SL-11 chain lands.

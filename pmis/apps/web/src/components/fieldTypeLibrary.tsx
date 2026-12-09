@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Switch } from '@/components/ui/Switch';
 import { useTranslation } from 'react-i18next';
 import type { ReactElement } from 'react';
 import { usePicker } from '@/api/sites';
@@ -47,10 +48,7 @@ const FIELD_INPUTS: Record<string, (p: InputProps) => ReactElement> = {
   yes_no: (p: InputProps) => {
     const { value, onChange, common, t } = p;
     return (
-      <label className="flex items-center gap-2">
-        <input type="checkbox" role="switch" checked={value === true} onChange={(e) => onChange(e.target.checked)} {...common} />
-        <span className="text-sm">{value === true ? t('common.yes') : t('common.no')}</span>
-      </label>
+      <div className="flex items-center gap-2"><Switch checked={value === true} onChange={(e) => onChange(e.target.checked)} {...common} label={<><span className="text-sm">{value === true ? t('common.yes') : t('common.no')}</span></>} /></div>
     );
   },
   list: (p: InputProps) => {
