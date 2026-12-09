@@ -15630,13 +15630,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Sub-tasks of a task or a register record, with the roll-up (0.15.736)
-         * @description 0.15.736 (migration 6002). The sub-tasks that are not removed, oldest first, and the roll-up (how many, how many done, mean progress). Whoever may view the parent (module `sites` for a task, the register's module for a record, in its region) reads. `can_edit` tells whether the caller holds the entry level there. The roll-up is information only and never changes the parent. 404 for a parent the caller cannot see; 422 for a global record (no region, no sub-tasks).
+         * Sub-tasks of a task or a register record, with the roll-up (0.15.6002)
+         * @description 0.15.6002 (migration 6002). The sub-tasks that are not removed, oldest first, and the roll-up (how many, how many done, mean progress). Whoever may view the parent (module `sites` for a task, the register's module for a record, in its region) reads. `can_edit` tells whether the caller holds the entry level there. The roll-up is information only and never changes the parent. 404 for a parent the caller cannot see; 422 for a global record (no region, no sub-tasks).
          */
         get: operations["listSubTasks"];
         put?: never;
         /**
-         * Add a sub-task (0.15.736)
+         * Add a sub-task (0.15.6002)
          * @description Needs the entry level of the parent's module in its region. The owner (optional) must be an active user who can see that region and module. A progress of 100 means done; above 0 on an open sub-task means doing. Audit `sub_task_create`.
          */
         post: operations["createSubTask"];
@@ -15664,7 +15664,7 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Change or remove a sub-task (0.15.736)
+         * Change or remove a sub-task (0.15.6002)
          * @description If-Match is the sub-task `version` (412 when it moved). The entry level of the parent's module and region may change anything; the sub-task's own owner may change only `state` and `progress`. Sending removed true hides it (never deleted). Audit `sub_task_update` or `sub_task_remove`.
          */
         patch: operations["updateSubTask"];
