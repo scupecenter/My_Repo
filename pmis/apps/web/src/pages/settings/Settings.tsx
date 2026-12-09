@@ -8,12 +8,11 @@ import { WebPushSettings } from './WebPushSettings';
 import { WikiPagesSettings } from './WikiPagesSettings';
 import { ArchiveSettings } from './ArchiveSettings';
 import { DocumentSearchIndex } from './DocumentSearchIndex';
+import { EntityLockSettings } from './EntityLockSettings';
+import { WarehouseBinsSettings } from './WarehouseBinsSettings';
 import { Notifications } from './Notifications';
 import { CommentThreadsSettings } from './CommentThreadsSettings';
 import { Retention } from './Retention';
-import { EntityLockSettings } from './EntityLockSettings';
-import { WarehouseBinsSettings } from './WarehouseBinsSettings';
-import { QrLabelSettings } from './QrLabelSettings';
 import { Dlp, Freeze, Idle } from './Rules';
 import { SlaRules } from './SlaRules';
 import { ScopeFlags } from './ScopeFlags';
@@ -128,6 +127,7 @@ import { AcceptanceSettings } from './AcceptanceSettings';
 import { DashboardScreenSettings } from './DashboardScreenSettings';
 import { RowQuickSettings } from './RowQuickSettings';
 import { OpenRecordSettings } from './OpenRecordSettings';
+import { QrLabelSettings } from './QrLabelSettings';
 import { ChangePreviewSwitch } from '@/components/ChangePreview';
 import { BiFeed } from './BiFeed';
 import { SettingsSearch, WhereUsed } from './SettingsSearch';
@@ -422,7 +422,7 @@ export function SettingsRoutes() {
           <Route path="numbering" element={<NumberSequences />} />
           <Route path="search" element={<DocumentSearchIndex />} />
           <Route path="locks" element={<EntityLockSettings />} />
-          </Route>
+        </Route>
         <Route path="data" element={<TabFrame tab="data" />}>
           <Route index element={<Navigate to="imports" replace />} />
           <Route path="imports" element={<><Imports /><TemplateNoticeCard /><DuplicateRowsCard /><SiteMerge /><HeaderAliases /></>} />

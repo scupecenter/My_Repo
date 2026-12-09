@@ -77,7 +77,7 @@ describe('item 10: bins per item per store', () => {
   it('a view-only user cannot write a bin; the app role has no direct write on the table', async () => {
     expect((await viewer.api.call('put', `/warehouse/bins/${item}/${siteId}`, { bin_location: 'Z-99', reason: 'No right' })).status).toBe(403);
     const g = await db.query(`SELECT has_table_privilege('pmis_app', 'warehouse_item_bins', 'INSERT') AS i, has_table_privilege('pmis_app', 'warehouse_item_bins', 'UPDATE') AS u, has_table_privilege('pmis_app', 'warehouse_item_bins', 'DELETE') AS d, has_table_privilege('pmis_app', 'warehouse_item_bins', 'SELECT') AS s`);
-    expect(g.rows[0]).toEqual({ i: false, u: false, d: false, s: true });
+    expect(g.rows[0]).toEqual({ i: false, u: false, d: false, s: false });
     const rls = await db.query(`SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE relname = 'warehouse_item_bins'`);
     expect(rls.rows[0]).toEqual({ relrowsecurity: true, relforcerowsecurity: true });
   });

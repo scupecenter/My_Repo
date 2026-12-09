@@ -155,7 +155,6 @@ BEGIN
     warehouse_item_bins_list(uuid, uuid), admin_save_reorder_max(uuid, numeric, text, integer) TO pmis_definer;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON warehouse_item_bins FROM pmis_app;
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON warehouse_item_bins FROM sham_app; END IF;
     GRANT SELECT ON warehouse_item_bins TO pmis_app;
     GRANT EXECUTE ON FUNCTION wh_bins_settings_json(), admin_save_wh_bins_setting(boolean, text, integer), warehouse_item_bin_save(uuid, uuid, text, text),
       warehouse_item_bins_list(uuid, uuid), admin_save_reorder_max(uuid, numeric, text, integer) TO pmis_app;
