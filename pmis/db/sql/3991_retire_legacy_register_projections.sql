@@ -663,7 +663,7 @@ CREATE OR REPLACE VIEW v_purchase_requests WITH (security_invoker = true) AS
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 3c. The permit helper chain without the permit_records composite type (the type vanishes with the table): scalar-parameter
 -- redefinitions of permit_na_ok / permit_valid_on / permit_start (bodies unchanged otherwise), their two live callers repointed
--- to the approved permits_hse register records (gate_eval latest 0127, register_save_warnings latest 1626), then the old
+-- to the approved permits_hse register records (gate_eval latest 0127 plus the 1421 acceptance_tests/gate_codes patch, register_save_warnings latest 1626), then the old
 -- composite-signature helpers and the orphaned permit_default_expiry trigger function dropped. has_expiry keeps the typed
 -- table's behaviour: the record's value, else the permit type's default (the 0016 trigger/backfill rule).
 -- ---------------------------------------------------------------------------------------------------------------------
@@ -810,6 +810,17 @@ BEGIN
     EXIT WHEN nd = d OR v2;
     d := CASE WHEN v2 THEN g0 ELSE nd END;
   END LOOP;
+  -- 1421 (G-2): a gate named in ui.features acceptance.gate_codes stays blocked until the site has an approved acceptance test with result Pass (off by default)
+  DECLARE acc jsonb := public.calc_setting('ui.features', '{}'::jsonb) #> '{sections,acceptance}';
+  BEGIN
+    IF acc IS NOT NULL AND acc ->> 'gate_requires_pass' = 'true' AND jsonb_typeof(acc -> 'gate_codes') = 'array' AND jsonb_exists(acc -> 'gate_codes', p_gate)
+       AND NOT EXISTS (SELECT 1 FROM public.register_records rr WHERE rr.register_key = 'acceptance_tests' AND rr.site_id = p_site AND rr.is_current AND rr.state = 'approved'
+                       AND rr.data ->> 'result' = 'Pass') THEN
+      blocked := true;
+      rs := rs || jsonb_build_array(jsonb_build_object('kind', 'condition_not_met', 'ref_code', 'acceptance_tests',
+        'message', 'An approved acceptance test with result Pass is needed for this gate.', 'count', NULL));
+    END IF;
+  END;
   reasons := rs;
   -- 0127: a gate a historical load approved directly has moved past (an admin override of kind historical_gate_open, revertible) is open whatever its
   -- conditions say; the date is the one its other conditions give (the milestone before it at least); a Change Control suspension below still applies
