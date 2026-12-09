@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GSDN Workspace: the quarantine move of reset-project-data.sh, in its own file so the test can run it without root. Sourced, never run on its own.
+# Sham PMIS: the quarantine move of reset-project-data.sh, in its own file so the test can run it without root. Sourced, never run on its own.
 #
 #   quarantine_files STORE QUARANTINE KEYS_FILE MANIFEST
 #

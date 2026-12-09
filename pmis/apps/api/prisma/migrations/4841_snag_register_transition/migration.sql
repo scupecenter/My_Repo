@@ -9,6 +9,8 @@ CREATE OR REPLACE FUNCTION snag_register_transition(p_record uuid, p_version int
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE r public.register_records%ROWTYPE; s public.snags%ROWTYPE; res jsonb;
 BEGIN
+  -- door rule (tighten only): a signed-in person is required; qc_transition_snag then applies the snag rights.
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'snag_register_transition: sign in required' USING ERRCODE = 'insufficient_privilege'; END IF;
   r := public.reg_lock(p_record, p_version);
   IF r.register_key <> 'snags' OR NOT (r.data ? 'snag_id') THEN
     PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'Only a record copied from a snag is moved through the snag rules.'));
