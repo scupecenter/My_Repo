@@ -25,9 +25,11 @@ describe('register columns (0.15.13): the rules of the doors', () => {
     expect(await errCode(screenOf())).toBe('403:action_forbidden');
   });
 
-  it('adds a column with a reason, rejects a taken code, and keeps a list column tied to a catalogue', async () => {
+  it('adds a column with or without a reason, rejects a taken code, and keeps a list column tied to a catalogue', async () => {
     await signIn('pm');
-    expect(await errCode(api.post('/registers/gecol/fields', { body: { code: 'meter_ref', label_en: 'Meter no.', field_type: 'text' } }))).toBe('422:validation_failed');
+    // 0.15.9553: the reason of an add is optional
+    await api.post('/registers/gecol/fields', { body: { code: 'site_note', label_en: 'Site note', field_type: 'text' } });
+    expect((await screenOf()).fields.some((f) => f.code === 'site_note')).toBe(true);
     await api.post('/registers/gecol/fields', { body: { code: 'meter_ref', label_en: 'Meter no.', field_type: 'text', reason: 'Track the meter' } });
     expect((await screenOf()).fields.some((f) => f.code === 'meter_ref')).toBe(true);
     expect(await errCode(api.post('/registers/gecol/fields', { body: { code: 'meter_ref', label_en: 'Again', field_type: 'text', reason: 'Track the meter' } }))).toBe('409:duplicate');
@@ -68,6 +70,29 @@ describe('register columns (0.15.13): the rules of the doors', () => {
   });
 });
 
+describe('register columns (0.15.9553): the reason rules and the Form and Import flags', () => {
+  it('lets a rename go without a reason and keeps the reason for every other change', async () => {
+    await signIn('pm');
+    await api.patch('/registers/gecol/fields/request_date', { body: { label_en: 'Asked on' } });
+    expect((await screenOf()).fields.find((f) => f.code === 'request_date')?.label_en).toBe('Asked on');
+    expect(await errCode(api.patch('/registers/gecol/fields/request_date', { body: { in_list: false } }))).toBe('422:validation_failed');
+    expect(await errCode(api.patch('/registers/gecol/fields/request_date', { body: { in_form: false } }))).toBe('422:validation_failed');
+    await api.patch('/registers/gecol/fields/request_date', { body: { in_form: false, in_import: false, reason: 'Entered by the import only' } });
+    const f = (await screenOf()).fields.find((x) => x.code === 'request_date');
+    expect(f?.in_form).toBe(false);
+    expect(f?.in_import).toBe(false);
+  });
+
+  it('keeps the reason for an add with a new list, and stores the Form and Import flags of an add', async () => {
+    await signIn('pm');
+    expect(await errCode(api.post('/registers/gecol/fields', { body: { code: 'phase', label_en: 'Phase', field_type: 'list', new_list: { name_en: 'Phase', values: [{ label_en: 'One' }] } } }))).toBe('422:validation_failed');
+    await api.post('/registers/gecol/fields', { body: { code: 'office_note', label_en: 'Office note', field_type: 'text', in_form: false, in_import: false } });
+    const f = (await screenOf()).fields.find((x) => x.code === 'office_note');
+    expect(f?.in_form).toBe(false);
+    expect(f?.in_import).toBe(false);
+  });
+});
+
 describe('Settings > Register columns', () => {
   it('lists the columns, marks the protected ones, and shows what a delete does before it is confirmed', async () => {
     await signIn('pm'); await stepUpDone();
@@ -81,6 +106,57 @@ describe('Settings > Register columns', () => {
     await u.type(screen.getByTestId('column-delete-reason'), 'Retire the old date');
     await u.click(screen.getByTestId('column-delete-submit'));
     await waitFor(() => expect(screen.getByTestId('regcols-reactivate-request_date')).toBeInTheDocument());
+  });
+});
+
+describe('register columns (0.15.9553): the tick matrix and the quick add', () => {
+  it('shows the six ticks of the matrix in the full add dialog', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    page();
+    await screen.findByTestId('regcols-table');
+    await u.click(screen.getByTestId('regcols-add'));
+    const dlg = await screen.findByTestId('column-dialog');
+    for (const k of ['in_list', 'in_filter', 'in_form', 'in_import', 'in_template', 'in_export'])
+      expect(within(dlg).getByTestId(`col-${k}`)).toBeInTheDocument();
+    await u.click(within(dlg).getByRole('button', { name: /cancel/i }));
+    await waitFor(() => expect(screen.queryByTestId('column-dialog')).not.toBeInTheDocument());
+  });
+
+  it('quick-adds a column without a reason', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    page();
+    await screen.findByTestId('regcols-table');
+    await u.click(screen.getByTestId('regcols-quick-add'));
+    const q = await screen.findByTestId('column-dialog');
+    expect(within(q).getByTestId('col-quick-types')).toBeInTheDocument();
+    await u.type(within(q).getByTestId('col-label-en'), 'Crew size');
+    await u.click(within(q).getByTestId('col-quick-type-number'));
+    await u.click(within(q).getByTestId('column-dialog-submit'));
+    await waitFor(() => expect(screen.queryByTestId('column-dialog')).not.toBeInTheDocument());
+    const f = (await screenOf()).fields.find((x) => x.code === 'crew_size');
+    expect(f?.type).toBe('number');
+  });
+
+  it('quick-adds a list column from pasted values and keeps the reason for the new list', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    page();
+    await screen.findByTestId('regcols-table');
+    await u.click(screen.getByTestId('regcols-quick-add'));
+    const q = await screen.findByTestId('column-dialog');
+    await u.type(within(q).getByTestId('col-label-en'), 'Phase');
+    await u.click(within(q).getByTestId('col-quick-type-list'));
+    await u.type(within(q).getByTestId('col-list-values'), 'One{enter}Two');
+    await u.click(within(q).getByTestId('column-dialog-submit'));
+    expect(await within(q).findByTestId('column-dialog-reason-error')).toBeInTheDocument();
+    await u.type(within(q).getByTestId('column-dialog-reason'), 'Track the phase');
+    await u.click(within(q).getByTestId('column-dialog-submit'));
+    await waitFor(() => expect(screen.queryByTestId('column-dialog')).not.toBeInTheDocument());
+    const f = (await screenOf()).fields.find((x) => x.code === 'phase');
+    expect(f?.type).toBe('list');
+    expect(f?.list_catalogue).toBe('NewList');
   });
 });
 

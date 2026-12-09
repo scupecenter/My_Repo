@@ -161,7 +161,8 @@ export const registerColumnHandlers = [
       new_list?: { name_en: string };
       list_catalogue?: string;
     };
-    if (!reasonOk(b)) return invalid("/reason", "required");
+    // 0.15.9553: the reason is optional for an add, but a new list keeps its own reason.
+    if (b.new_list && !reasonOk(b)) return invalid("/reason", "required");
     if (!/^[a-z][a-z0-9_]{0,40}$/.test(b.code ?? ""))
       return invalid("/code", "invalid");
     if (s.fields.some((f) => f.code === b.code))
@@ -186,6 +187,8 @@ export const registerColumnHandlers = [
       in_filter: b.in_filter ?? true,
       in_template: b.in_template ?? true,
       in_export: b.in_export ?? true,
+      in_form: b.in_form ?? true,
+      in_import: b.in_import ?? true,
       is_active: true,
       is_system: false,
       system_reason: null,
@@ -216,7 +219,9 @@ export const registerColumnHandlers = [
         reason?: string;
         confirm_conversion?: boolean;
       };
-      if (!reasonOk(b)) return invalid("/reason", "required");
+      // 0.15.9553: a pure rename (labels only) needs no reason; every other change keeps it.
+      const renameOnly = Object.keys(b).every((k) => k === "label_en" || k === "label_ar" || k === "reason");
+      if (!renameOnly && !reasonOk(b)) return invalid("/reason", "required");
       const typeChange = b.field_type !== undefined && b.field_type !== c.type;
       if (
         c.is_system &&
@@ -255,6 +260,8 @@ export const registerColumnHandlers = [
         "in_filter",
         "in_template",
         "in_export",
+        "in_form",
+        "in_import",
         "is_active",
       ] as const)
         if (k in b) (c as Record<string, unknown>)[k] = b[k];
