@@ -5,7 +5,7 @@ import { login } from './helpers';
 // transitions off (a dialog panel has no animation time) and survives a reload.
 for (const c of [{ locale: 'en', theme: 'light' }, { locale: 'ar', theme: 'dark' }] as const) {
   test(`motion: reduced choice is applied and kept (${c.locale}/${c.theme})`, async ({ page }) => {
-    await page.addInitScript(([l, t]) => { localStorage.setItem('pmis.locale', l); localStorage.setItem('pmis.theme', t); }, [c.locale, c.theme]);
+    await page.addInitScript(([l, t]) => { localStorage.setItem('sham.locale', l); localStorage.setItem('sham.theme', t); }, [c.locale, c.theme]);
     await login(page, 'pm');
     await page.goto('/admin/settings/screens/motion');
     await expect(page.getByTestId('page-motion-settings')).toBeVisible();
