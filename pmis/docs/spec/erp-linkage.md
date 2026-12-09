@@ -126,6 +126,180 @@ H9. Self-service subscription API: an authenticated, scope-limited endpoint for 
 - UI text in English and Arabic from the first screen.
 - Contract-visible changes carry Versions entries; internal doors do not.
 
+## Features matrix
+All 61 items with their complete feature set. Screen names are sections of the Integrations tab unless marked (existing). Permission: SA = System Admin today, IA = `integrations.admin` delegate after Phase 3. Audit: every change is reason + If-Match + audit row + settings change log; sync events add journal rows.
+
+| # | Status | User-visible capability | Screen | API / door | Automation | Permission | Audit trail |
+|---|---|---|---|---|---|---|---|
+| 1 | exists | ERP reads/writes through the REST API | none | whole API | - | module rights | request log |
+| 2 | partial | Datasets queryable with OData options | BiFeed (existing) + Health | /bi with $top/$filter... | none | token scope reports:bi_read | bi_feed_read rows |
+| 3 | missing | SOAP via middleware only | none | none (out of core) | - | - | - |
+| 4 | partial | File exchange by folder/SFTP on a schedule | Link editor | link channel doors | scheduled pickup/drop | SA->IA | run + journal rows |
+| 5 | partial | Records arrive by email | EmailIn (existing) | mail intake | mail polling (existing) | SA->IA | intake log |
+| 6 | exists | Signed webhooks both directions | Outbound (existing) | outbound destinations | none | SA->IA | delivery log |
+| 7 | partial | Replay-proof posts (nonce, skew, delivery id) | none | inbound receiver + outbound header | automatic | SA->IA | rejected-request rows |
+| 8 | partial | Safe retries of the same write | none | Idempotency-Key on integration writes | automatic replay detection | SA->IA | idempotency rows |
+| 9 | partial | Failed deliveries retry themselves | Link editor (policy) | retry policy on link | scheduled retries with backoff | SA->IA | attempt rows |
+| 10 | partial | Failed items parked, re-queued per policy | Dead letter | re-queue door | auto re-queue per policy | SA->IA | dead/requeue rows |
+| 11 | missing | One delivery at a time per destination | Link editor | sequential flag | enforced by worker | SA->IA | delivery log order |
+| 12 | partial | Pin a link to a contract version | Link editor | version endpoint + pin | none | SA->IA | change log |
+| 13 | partial | Read only what changed since a cursor | Health (lag) | updated_since + sync token | scheduled delta runs | SA->IA | feed read rows |
+| 14 | partial | Read what was deleted since a cursor | none | tombstone feed | with delta runs | SA->IA | feed read rows |
+| 15 | partial | Many records in one signed post | Link editor | array payloads on receiver | with ingest | SA->IA | batch request rows |
+| 16 | missing | ERP ids match records (create/update/upsert) | Link editor | external_ref + match mode | in ingest | SA->IA | mapped/request rows |
+| 17 | partial | See which system wrote each field | record view (provenance) | provenance map read | written by ingest/runs | SA->IA | provenance rows |
+| 18 | partial | Conflicts resolve by policy or queue | Conflicts | conflict doors | auto-resolve per policy | SA->IA | conflict rows + picks |
+| 19 | partial | ERP codes translate to system codes | Link editor (value maps) | value-map doors | in ingest/build | SA->IA | change log |
+| 20 | missing | Mapping expressions (constant/format/concat) | mapping editor | preview with expressions | in ingest/build | SA->IA | change log |
+| 21 | missing | Field ownership shown and enforced | Ownership + record badge | ownership doors | enforced in editor/ingest | SA->IA | change log + refuse rows |
+| 22 | partial | Inbound sources managed in the UI | Link editor | settings/integrations/inbound (exists) | retry job (exists) | SA->IA | overview + request rows |
+| 23 | partial | Full record data pushed to the ERP | Outbound (existing) | payload mode on destination | with events | SA->IA | delivery rows |
+| 24 | partial | Master-data change events | Outbound (existing) | new event kinds | with changes | SA->IA | delivery rows |
+| 25 | partial | One mapping editor both directions | mapping editor | field_map + preview (exists) | dry-run preview | SA->IA | change log |
+| 26 | partial | One sync journal for everything | Journal | journal read door | written by all jobs | SA->IA | the journal itself |
+| 27 | partial | Sync runs on schedules | Runs | schedule doors | scheduled runs, run now | SA->IA | run rows |
+| 28 | missing | Machine identities with write scopes | Identities | identity doors + token auth | expiry alerts | SA->IA | token use rows |
+| 29 | missing | Client-credentials style auth | Identities | as 28 | as 28 | SA->IA | as 28 |
+| 30 | partial | IP allowlists on machine access | Identities + source editor | allowlist check (exists) | automatic | SA->IA | refusal rows |
+| 31 | exists | Secrets encrypted, shown once, rotatable | source editor | key doors (exists) | none | SA->IA | key rows |
+| 32 | partial | Fields dropped or hashed on the way out | Link editor | mask list on destination | in payload build | SA->IA | masked delivery rows |
+| 33 | partial | Audit shipped to an external store | Link editor | audit destination kind | scheduled | SA->IA | audit rows themselves |
+| 34 | partial | Counts/checksums compared per period | Reconciliation | recon doors | scheduled + alerts | SA->IA | recon run rows |
+| 35 | missing | Undo a sync run | Runs (button) | rollback door | batch reversal | SA->IA | rollback rows |
+| 36 | partial | Try everything without applying | Link editor (mode) | test-mode flag | dry-run path (exists) | SA->IA | dry-run rows |
+| 37 | partial | Sync problems raise alerts themselves | Health + alert rules | health rule doors | threshold watchers | SA->IA | alert rows |
+| 38 | partial | Sync health at a glance | Health | health read door | refreshed by jobs | SA->IA (read: IA) | read-only |
+| 39 | exists | Rate limits on integration traffic | source/identity editors | limiter (exists) | automatic | SA->IA | 429 refusal rows |
+| 40 | partial | One correlation id across systems | Journal (column) | correlation header | stamped by jobs | SA->IA | journal correlation |
+| 41 | missing | Start a link from an ERP-shaped preset | Templates | template doors | apply on create | SA->IA | change log |
+| 42 | exists | Paged reads with caps | none | page/page_size, $top/$skip | - | token/module rights | read rows |
+| G1 | exists | Declared links between registers | Register links (existing) | settings/register-links | none | SA | change log |
+| G2 | exists | Link pickers with filters and labels | record forms (existing) | link options/rules | none | module rights | read rows |
+| G3 | partial | Link types (cardinality) | Register links (existing) | links.type column | used by sync | SA->IA | change log |
+| G4 | partial | Linked-record lifecycle rules | Register links (existing) | cascade policy + fills/triggers | propose on approval (exists) | SA->IA | proposal rows |
+| G5 | partial | Links exchanged by ERP id | mapping editor | resolve_external in ingest/build | automatic | SA->IA | mapped rows |
+| G6 | missing | ERP relation names mapped per link | Register links (existing) | erp_entity/relation columns | used by sync | SA->IA | change log |
+| G7 | partial | Dangling links reported or refused | Register links (existing) | integrity mode + orphans (exists) | orphan alert (exists) | SA->IA | orphan alert rows |
+| G8 | partial | See the relation graph | Graph | entities/related (exists) | none | module rights | read rows |
+| G9 | missing | Link changes sync as events | Outbound (existing) | link_changed kind | with changes | SA->IA | delivery rows |
+| G10 | exists | Dependent links, suggestions, derive | Register links (existing) | dependent links + suggest | suggest job (exists) | SA | rows |
+| H1 | missing | EDI/IDoc-shaped files parsed and generated | Link editor (template) | format template doors | with file channel | SA->IA | run rows |
+| H2 | missing | Nothing lost: transactional outbox | none (Journal shows it) | outbox doors | drained by workers | SA->IA | outbox rows |
+| H3 | missing | Certificate-secured channels | Link editor (cert) | mTLS config doors | expiry alerts | SA->IA | cert rows |
+| H4 | partial | ERP company codes map to entities | Link editor (entity map) | entity_map doors | applied in ingest/build | SA->IA | change log |
+| H5 | partial | Currency and units translate precisely | Link editor (typed maps) | typed value maps | in ingest/build | SA->IA | change log |
+| H6 | missing | ERP fiscal periods map to dates | Link editor (periods) | fiscal_periods doors | used by recon | SA->IA | change log |
+| H7 | missing | Attachments move with records | Link editor | attachment channel doors | with sync runs | SA->IA | file audit rows |
+| H8 | missing | ERP can create/update/upsert/deactivate | Link editor (ops) | ops on receiver rows | in ingest | SA->IA | request rows |
+| H9 | missing | Middleware manages its own subscription | none (API) | subscription doors | none | identity scope | subscription rows |
+
+## Settings matrix
+Every configurable value of the section, in four scopes. Nothing is hardcoded: every value below is a stored setting. Who can change: SA = System Admin (`admin.settings`, reason, If-Match, audit row, settings change log); after Phase 3, also a delegate of `integrations.admin`. Per-link settings override the global default for that link. Type legend: bool, int, enum, str, list, table (rows edited in a grid), cron.
+
+### Global (tab-level defaults)
+| Setting | Type | Default | Range | Used by |
+|---|---|---|---|---|
+| inbound.skew_seconds | int | 300 | 30-900 | 7 |
+| idempotency.window_hours | int | 24 | 1-720 | 8 |
+| retry.max_attempts | int | 3 | 0-20 | 9 |
+| retry.backoff | enum(fixed\|exponential) | fixed | - | 9 |
+| retry.base_seconds | int | 60 | 5-3600 | 9 |
+| retry.jitter | bool | true | - | 9 |
+| dlq.retention_days | int | 90 | 7-730 | 10 |
+| mapping.max_entries | int | 40 | 1-200 | 25 |
+| value_maps.max_entries | int | 10000 | 1-100000 | 19 |
+| journal.retention_days | int | 180 | 30-1095 | 26 |
+| journal.page_size | int | 100 | 10-500 | 26 |
+| conflicts.retention_days | int | 180 | 30-1095 | 18 |
+| rollback.window_days | int | 30 | 1-365 | 35 |
+| identities.max_per_link | int | 5 | 1-50 | 28 |
+| identities.expiry_days | int | 365 | 1-1095 | 28 |
+| identities.rate_per_min | int | 120 | 1-600 | 39 |
+| keys.max_active | int | 2 | 1-5 | 31 |
+| alerts.credential_expiry_days | int | 30 | 1-180 | automation, H3 |
+| health.dead_threshold | int | 1 | 0-1000 | 37 |
+| health.failure_rate_pct | int | 20 | 1-100 | 37 |
+| health.no_success_hours | int | 24 | 1-720 | 37 |
+| correlation.header_name | str | x-correlation-id | 3-64 chars | 40 |
+| outbox.enabled | bool | false | - | H2 |
+| outbox.retention_days | int | 30 | 7-365 | H2 |
+| subscription_api.enabled | bool | false | - | H9 |
+| feed.page_cap | int | 1000 | 100-5000 | 42 |
+| currency.precision | int | 2 | 0-6 | H5 |
+
+### Per link (override of the global default; created off, test mode)
+| Setting | Type | Default | Range | Used by |
+|---|---|---|---|---|
+| link.enabled | bool | false | - | all |
+| link.mode | enum(test\|live) | test | - | 36 |
+| link.channel | enum(rest\|webhook\|file_sftp\|folder\|email) | rest | - | 1,4,5 |
+| link.contract_version | str | latest | a contract version | 12 |
+| link.retry.* | as global | inherit | - | 9 |
+| link.dlq.requeue | enum(never\|after_fix\|interval) | never | - | 10 |
+| link.dlq.requeue_interval_hours | int | 24 | 1-168 | 10 |
+| link.dlq.requeue_cap | int | 3 | 0-20 | 10 |
+| link.idempotency.required | bool | false | - | 8 |
+| link.health.* | as global | inherit | - | 37 |
+| link.schedule.cron | cron | none | - | 27 |
+| link.schedule.window | enum(anytime\|offhours) | anytime | - | 27 |
+| link.schedule.batch_size | int | 500 | 1-5000 | 27, 15 |
+| link.recon.schedule | cron | weekly | - | 34 |
+| link.recon.checksum_fields | list | all mapped | - | 34 |
+| link.recon.mismatch_cap | int | 1000 | 1-100000 | 34 |
+| link.mtls.enabled | bool | false | - | H3 |
+| link.mtls.cert | secret | none | shown once | H3 |
+| link.entity_map | table | empty | ERP company code to entity | H4 |
+| link.fiscal_periods | table | empty | period to date range | H6 |
+| link.attach.enabled | bool | false | - | H7 |
+| link.attach.direction | enum(in\|out\|both) | both | - | H7 |
+| link.attach.max_mb | int | file-limits value | 1 to file-limits max | H7 |
+| link.edi.template | str | none | a template id | H1 |
+| link.provenance.enabled | bool | false | - | 17 |
+| link.transforms.enabled | bool | false | - | 20 |
+| link.transforms.allowed_ops | list | constant,format,concat | subset | 20 |
+| link.silence_window | str | none | cron-like window | 37, automation |
+
+### Per source / destination / identity
+| Setting | Type | Default | Range | Used by |
+|---|---|---|---|---|
+| source.match_mode | enum(create\|update\|upsert) | create | - | 16 |
+| source.external_ref_required | bool | false | - | 16 |
+| source.batch.enabled | bool | false | - | 15 |
+| source.ops_allowed | list | create | subset of create,update,upsert,deactivate | H8 |
+| source.dry_run | bool | true | - | 22, 36 |
+| source.daily_cap | int | 200 | 1-5000 | 22, 39 |
+| source.rate_per_min | int | 60 | 1-600 | 22, 39 |
+| source.ip_allowlist | list | empty (any) | 0-50 entries | 22, 30 |
+| destination.payload_mode | enum(thin\|full) | thin | - | 23 |
+| destination.full_fields | list | empty | register fields | 23 |
+| destination.ordering_sequential | bool | false | - | 11 |
+| destination.mask | list | empty | field names | 32 |
+| destination.mask_mode | enum(drop\|hash) | hash | - | 32 |
+| destination.rate_per_min | int | 60 | 1-600 | 39 |
+| destination.event_kinds | list | existing set | catalogue | 24, G9 |
+| identity.prefixes | list | empty | write prefixes | 28 |
+| identity.expires_at | date | now + identities.expiry_days | - | 28 |
+| identity.ip_allowlist | list | empty (any) | 0-50 entries | 30 |
+
+### Per register / field / link-of-registers
+| Setting | Type | Default | Range | Used by |
+|---|---|---|---|---|
+| register.conflict_policy | enum(erp_wins\|system_wins\|newest_wins\|queue) | queue | - | 18 |
+| register.delta.enabled | bool | false | - | 13 |
+| register.tombstones.enabled | bool | false | - | 14 |
+| register.tombstone_days | int | 90 | 7-730 | 14 |
+| field.owner | enum(this_system\|erp\|shared) | this_system | - | 21 |
+| field.owner_warn_on_edit | bool | true | - | 21 |
+| field.value_map (per link) | table | empty | from value to value | 19, H5 |
+| links.erp_entity | str | null | - | G1, G6 |
+| links.erp_relation | str | null | - | G1, G6 |
+| links.direction | enum(in\|out\|both) | both | - | G6 |
+| links.type | enum(one_many\|many_one\|parent_child) | null | - | G3 |
+| links.cascade_policy | enum(block\|orphan\|propose) | propose | - | G4 |
+| links.integrity_mode | enum(report\|refuse) | report | - | G7 |
+| links.resolve_external | bool | false | - | G5 |
+| odata.datasets | list | empty | dataset keys | 2 |
+
 ## Test plan
 - Unit: mapping validation, value maps, transformations, provenance writes, ownership enforcement, conflict policies, retry-policy arithmetic, OData exposure, external_ref matching, link resolution by external_ref, integrity modes.
 - API integration: receiver end to end (signing, replay, idempotency, batch, dry run, upsert), outbound full payload, dead-letter re-queue, delta cursors, tombstones, rollback of a run, reconciliation output, identities auth, masking.
