@@ -1,7 +1,7 @@
 # ADR 0003: Authorization: assignments, the permission grid, region RLS and DB defence in depth
 
 - Status: Item 7 Accepted (the security review fix; database-engineer is implementing it). Item 6 is Accepted by tech-lead as the follow-up and is a request to database-engineer. Items 3 and 9 need confirmation from the product owner (gate report, questions B3 and B4).
-- Related: CLAUDE.md "Role assignment is many-to-many", "Groups", "System Admin is a group", "Permissions"; stories AU-06, AU-10..AU-13, VI-01..VI-06, MX-02b; migrations 0003 (RLS, `pmis_migrator`, `admin_transfer_site_region`), 0004 (assignments), 0005 (`admin_repoint_sla`) and 0007 (permission grid, field rules, resolvers).
+- Related: owner-answers-2026-11-04.md "Role assignment is many-to-many", "Groups", "System Admin is a group", "Permissions"; stories AU-06, AU-10..AU-13, VI-01..VI-06, MX-02b; migrations 0003 (RLS, `pmis_migrator`, `admin_transfer_site_region`), 0004 (assignments), 0005 (`admin_repoint_sla`) and 0007 (permission grid, field rules, resolvers).
 
 ## Context
 - Access comes from many-to-many assignment rows (`user_role_assignments` with `_regions`, `_modules` and `_profiles`). Each row has its own permission level, regions, modules, validity dates and **permission profiles**.
@@ -16,14 +16,14 @@
 1. **Effective permission is a set of tuples.**
    - Each active assignment `a` grants grid(profiles of a) × modules(a) × regions(a).
    - The person's permission is the union of these sets, plus delegated rights (item 5).
-   - This matches CLAUDE.md ("union … limited by their regions and modules") and VI-03b: Tripoli with all modules plus Benghazi with Warehouse only gives Quality = Tripoli and Warehouse = Tripoli and Benghazi.
+   - This matches owner-answers-2026-11-04.md ("union … limited by their regions and modules") and VI-03b: Tripoli with all modules plus Benghazi with Warehouse only gives Quality = Tripoli and Warehouse = Tripoli and Benghazi.
    - It replaces the screens.md phrase "highest of the active rows". Nothing is compared across rows.
 2. **Levels, profiles and field rules.**
    - The assignment's **permission level** (view < entry < review < approve < admin, each including the lower ones, Q18) decides **matrix eligibility** only (ADR 0004). A Review holder needs level ≥ review for the task's module and region.
    - The **grid** decides screen and action rights, through `app_has_permission`. An assignment with no profile grants no grid rights. Bulk assign therefore always carries at least one `profile_id`, defaulting to the seeded profile of the role (seed-plan 9a).
    - **Field rules** come from `app_resolve_field_access`, and the most permissive rule wins. With no rule, the entity permission decides. The API removes hidden fields from responses, exports and audit reads, and rejects writes to read-only fields with 403 `field_read_only`.
    - Navigation is built from `GET /me` (`effective.nav`).
-   - **Roles are admin-defined** (CLAUDE.md, 2026-10-25). A role carries a name (EN/AR), duties, an optional parent role (which makes it a sub-role), a default profile, default regions and modules, and the flag `can_hold_matrix_levels`.
+   - **Roles are admin-defined** (owner-answers-2026-11-04.md, 2026-10-25). A role carries a name (EN/AR), duties, an optional parent role (which makes it a sub-role), a default profile, default regions and modules, and the flag `can_hold_matrix_levels`.
      - The defaults only pre-fill new assignments. Changing them later does not rewrite existing rows.
      - A role with `can_hold_matrix_levels = false` (for example Management: read-only, all modules, all regions) is never offered in a matrix cell. Holder resolution also ignores it, even if the level on its assignment is higher.
      - A role is deactivated, never deleted while assigned. Role writes go through the `idm_*` path (item 7).

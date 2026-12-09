@@ -1,5 +1,5 @@
 -- The tasks fed by the register records of the historical Master load approved directly (migration 0123, owner report 2026-11-18). The feed of one task, the
--- feed of one record and the one-time catch-up are internal (owner pmis_definer, PUBLIC revoked, nothing granted to pmis_app); they are reached only from
+-- feed of one record and the one-time catch-up are internal (owner sham_definer, PUBLIC revoked, nothing granted to sham_app); they are reached only from
 -- hda_approve_record (itself internal, 0093) and from the migration. The task flag stays unwritable by the application role. Alice: CW Team Lead in Tripoli,
 -- not a System Admin. ADMIN: the System Admin. Each case is rolled back.
 
@@ -57,25 +57,25 @@ UPDATE register_records SET task_id = (SELECT id FROM task_instances LIMIT 1);
 -- @end
 
 -- @case HRT-07
--- @title The shape of the new functions (SECURITY DEFINER, search_path ending in pg_temp, owner pmis_definer, PUBLIC revoked, nothing for pmis_app), the redefined ones kept internal, and the catch-up recorded
+-- @title The shape of the new functions (SECURITY DEFINER, search_path ending in pg_temp, owner sham_definer, PUBLIC revoked, nothing for sham_app), the redefined ones kept internal, and the catch-up recorded
 -- @category historical-register-tasks
 -- @expect output ok
 WITH f AS (
   SELECT p.proname, p.prosecdef, coalesce(p.proconfig::text, '') AS cfg, pg_get_userbyid(p.proowner) AS owner,
-         has_function_privilege('public', p.oid, 'EXECUTE') AS pub, has_function_privilege('pmis_app', p.oid, 'EXECUTE') AS app
+         has_function_privilege('public', p.oid, 'EXECUTE') AS pub, has_function_privilege('sham_app', p.oid, 'EXECUTE') AS app
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
   WHERE n.nspname = 'public' AND p.proname IN ('hrt_feed_task', 'hrt_feed_record', 'hrt_catch_up', 'hda_approve_record')
 ), g AS (
-  SELECT p.prosecdef, coalesce(p.proconfig::text, '') AS cfg, has_function_privilege('pmis_app', p.oid, 'EXECUTE') AS app
+  SELECT p.prosecdef, coalesce(p.proconfig::text, '') AS cfg, has_function_privilege('sham_app', p.oid, 'EXECUTE') AS app
   FROM pg_proc p WHERE p.oid = 'public.hda_guard_task()'::regprocedure
 )
 SELECT CASE
   WHEN (SELECT count(*) FROM f) <> 4 THEN 'functions: ' || (SELECT count(*) FROM f)::text
   WHEN EXISTS (SELECT 1 FROM f WHERE NOT prosecdef) THEN 'not SECURITY DEFINER'
   WHEN EXISTS (SELECT 1 FROM f WHERE cfg NOT ILIKE '%search_path=pg_catalog, public, pg_temp%') THEN 'search_path'
-  WHEN EXISTS (SELECT 1 FROM f WHERE owner <> 'pmis_definer') THEN 'owner'
+  WHEN EXISTS (SELECT 1 FROM f WHERE owner <> 'sham_definer') THEN 'owner'
   WHEN EXISTS (SELECT 1 FROM f WHERE pub) THEN 'PUBLIC'
-  WHEN EXISTS (SELECT 1 FROM f WHERE app) THEN 'granted to pmis_app'
+  WHEN EXISTS (SELECT 1 FROM f WHERE app) THEN 'granted to sham_app'
   WHEN EXISTS (SELECT 1 FROM g WHERE prosecdef OR cfg NOT ILIKE '%search_path=pg_catalog, public, pg_temp%') THEN 'guard'
   WHEN NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'hda_guard_task_upd' AND tgrelid = 'public.task_instances'::regclass) THEN 'trigger'
   ELSE 'ok' END;
