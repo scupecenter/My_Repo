@@ -17,6 +17,7 @@ import { FieldReceipt } from '@/components/FieldReceipt';
 import { CUSTODY_KIND, registerCustody, type CustodyPayload } from '@/lib/fieldCustody';
 import { RECEIPT_KIND, registerReceipt, type ReceiptLine, type ReceiptPayload } from '@/lib/fieldReceipt';
 import { COMMENT_KIND, registerComment, type CommentPayload } from '@/lib/fieldComment';
+import { SNAG_STATUS_KIND, registerSnagStatus, type SnagStatusPayload } from '@/lib/fieldSnagStatus';
 import { PageHeader } from '@/components/PageHeader';
 import { useToast } from '@/components/Toast';
 import { enqueue, indexedDbStore, labelOf, memoryStore, newActionId, snapshotFresh, type FieldAction, type FieldStore } from '@/lib/fieldOutbox';
@@ -72,6 +73,7 @@ export function Field() {
   const store = useMemo<FieldStore | null>(() => (me ? (typeof indexedDB === 'undefined' ? memoryStore() : indexedDbStore(me.user.id)) : null), [me]);
   const [queue, setQueue] = useState<FieldAction[]>([]);
   const [tab, setTab] = useState<FieldTab>('tasks');
+  const [snote, setSnote] = useState<Record<string, string>>({});
   const [cmt, setCmt] = useState<{ id: string; text: string } | null>(null);
   // auto-fill: the site last worked on (only its id, kept on this device)
   const siteKey = `sham-field-site-${me?.user.id ?? ''}`;
@@ -154,6 +156,8 @@ export function Field() {
   const receiptOn = cfg.enabled && (cfg.queue_kinds ?? []).includes(RECEIPT_KIND);
   const commentOn = cfg.enabled && (cfg.queue_kinds ?? []).includes(COMMENT_KIND);
   useEffect(() => { if (commentOn) registerComment(); }, [commentOn]);
+  const snagStatusOn = cfg.enabled && (cfg.queue_kinds ?? []).includes(SNAG_STATUS_KIND);
+  useEffect(() => { if (snagStatusOn) registerSnagStatus(); }, [snagStatusOn]);
   useEffect(() => { if (receiptOn) registerReceipt(); }, [receiptOn]);
   const items = useKept<WarehouseItem[]>(store, 'wh-items', cfg.cache_hours, receiptOn, async () => (await api.get<Page<WarehouseItem>>('/warehouse/items', { query: { limit: 200 } })).items.filter((r) => r.is_active !== false));
 
@@ -216,6 +220,15 @@ export function Field() {
     const r = await enqueue(store, { kind: COMMENT_KIND, groupId: task.id, label: `${task.site_code} ${task.name_en ?? ''}`.trim(), payload: { task_id: task.id, body: text.trim() } satisfies CommentPayload }, cfg);
     if (!r.ok) { toast(t(r.reason === 'queue_full' ? 'field.queue_full' : 'field.too_large', { max: cfg.max_photo_mb })); return; }
     setCmt(null);
+    await reload();
+    toast(t('field.queued'));
+    if (online) void sync();
+  }
+  /** Kind 4 (WH-5): the fixer's submission with an optional note to the reviewer; the group is the snag, so it waits behind its queued photos. */
+  async function snagStatus(snag: Snag, note: string) {
+    if (!store) return;
+    const r = await enqueue(store, { kind: SNAG_STATUS_KIND, groupId: snag.id, label: `${snag.site_code} ${snag.title ?? ''}`.trim(), payload: { snag_id: snag.id, ...(note.trim() ? { note: note.trim() } : {}) } satisfies SnagStatusPayload }, cfg);
+    if (!r.ok) { toast(t(r.reason === 'queue_full' ? 'field.queue_full' : 'field.too_large', { max: cfg.max_photo_mb })); return; }
     await reload();
     toast(t('field.queued'));
     if (online) void sync();
@@ -346,6 +359,12 @@ export function Field() {
                   <label className="btn cursor-pointer" data-testid="field-gallery"><ImageIcon size={14} aria-hidden />{t('field.from_gallery')}
                     <input type="file" accept="image/*" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void add(s, 'photo', f, false); }} /></label>
                   <button type="button" className="btn btn-accent" data-testid="field-submit" onClick={() => void add(s, 'submit')}><Send size={14} aria-hidden />{t('field.submit_fix')}</button>
+                  {snagStatusOn && (
+                    <form className="flex flex-1 gap-2" onSubmit={(e) => { e.preventDefault(); void snagStatus(s, snote[s.id] ?? ''); setSnote((m) => ({ ...m, [s.id]: '' })); }}>
+                      <input className="input flex-1" data-testid="field-snote" aria-label={t('field.snote_hint')} placeholder={t('field.snote_hint')} maxLength={2000} value={snote[s.id] ?? ''} onChange={(e) => setSnote((m) => ({ ...m, [s.id]: e.target.value }))} />
+                      <button type="submit" className="btn" data-testid="field-snote-submit">{t('field.snote_submit')}</button>
+                    </form>
+                  )}
                 </div>
               ) : <p className="text-sm text-mute">{t('field.no_rights')}</p>}
             </article>
