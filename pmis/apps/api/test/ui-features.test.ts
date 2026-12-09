@@ -75,10 +75,9 @@ describe('Settings > Screens > Interface (ui.features)', () => {
       avatars: { style: 'gradient', shape: 'circle', palette: 'varied', in_lists: true },
       new_badge: { enabled: true, days: 14 },
       inbox: INBOX_SEED,
-      data_hub: HUB_SEED, row_quick: ROW_QUICK_SEED, dash_number_format: DASH_NUMBER_FORMAT_SEED, dash_empty_state: DASH_EMPTY_STATE_SEED, dash_default_filter: DASH_DEFAULT_FILTER_SEED, dash_compare_all: DASH_COMPARE_ALL_SEED, field_registers: FREG_SEED, dash_keyboard: DASH_KEYBOARD_SEED, dash_print: DASH_PRINT_SEED, calendar_feed: CALENDAR_FEED_SEED, acceptance: ACCEPTANCE_SEED, derived_dates: DERIVED_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, my_day: MYDAY_SEED, time_tracking: TIME_SEED, field_first: FIRST_SEED, triage: TRIAGE_SEED, contractor_watch: CONTRACTOR_WATCH_SEED, cpm: CPM_SEED,
+      data_hub: HUB_SEED, print: PRINT_SEED, row_quick: ROW_QUICK_SEED, dash_number_format: DASH_NUMBER_FORMAT_SEED, dash_empty_state: DASH_EMPTY_STATE_SEED, dash_default_filter: DASH_DEFAULT_FILTER_SEED, dash_compare_all: DASH_COMPARE_ALL_SEED, field_registers: FREG_SEED, dash_keyboard: DASH_KEYBOARD_SEED, dash_print: DASH_PRINT_SEED, calendar_feed: CALENDAR_FEED_SEED, acceptance: ACCEPTANCE_SEED, derived_dates: DERIVED_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, my_day: MYDAY_SEED, time_tracking: TIME_SEED, field_first: FIRST_SEED, triage: TRIAGE_SEED, contractor_watch: CONTRACTOR_WATCH_SEED, cpm: CPM_SEED,
       panel: PANEL_SEED,
       unsaved_guard: GUARD_SEED,
-      print: PRINT_SEED,
       finance_hub: FIN_SEED,
       polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED,
     });
@@ -191,7 +190,6 @@ describe('Settings > Screens > Interface (ui.features)', () => {
     const back = await put(admin, { sections: { print: PRINT_SEED }, reason: 'Back to the default' }, etag(ok));
     expect(back.status).toBe(200);
   });
-
 
   it('the polling, records, charts and data_hub.change_days settings (0849): ranges checked, closed, saved on their own, other sections keep their value', async () => {
     const cur = await admin.api.call('get', '/settings/ui-features');
