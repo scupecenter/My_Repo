@@ -1900,7 +1900,8 @@
     "section_data_values": "قيم النظام",
     "section_data_file-limits": "حدود الملفات والتصدير",
     "section_registers_meeting-carry": "ترحيل الإجراءات المفتوحة",
-    "section_data_flags": "مفاتيح الميزات"
+    "section_data_flags": "مفاتيح الميزات",
+    "section_data_other": "إعدادات أخرى"
   },
   "scopeMatch": {
     "title": "مطابقة الفريق والنطاق (المشتريات)",
