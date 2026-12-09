@@ -1,0 +1,1 @@
+- Register column admin: when the delete-impact preview fails to load, the delete dialog says so and offers a retry instead of showing no impact information. The safe default (deactivate, not hard delete) is unchanged. No contract change, no new table, grant or permission.
