@@ -613,6 +613,9 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/ops-limits'],
   ['get', '/settings/file-limits'],
   ['put', '/settings/file-limits'],
+  // Contract 0.15.3824 (migration 3824; apps/api: approval-limits): the approval limits switch.
+  ['get', '/settings/approval-limits'],
+  ['put', '/settings/approval-limits'],
   // Contract 0.15.6021 (migration 6021; apps/api: meeting-carry): the carry-over switch and the Carry open actions button of a meeting.
   ['get', '/settings/meeting-carry-over'],
   ['put', '/settings/meeting-carry-over'],

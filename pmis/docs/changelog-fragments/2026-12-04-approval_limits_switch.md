@@ -1,0 +1,1 @@
+Approval limits: the Settings switch screen (migration 3824, contract 0.15.3824). Additive. Settings > Registers > Approval limits turns the setting `approval_limits` on or off (off by default; reason, If-Match, audit `approval_limits_update`). No table, no grant, no permission change.

@@ -580,6 +580,7 @@
     "invoices": "Invoices",
     "deliverables": "Deliverables",
     "tools_equipment": "Tools & Equipment",
+    "approval_limits": "Approval Limits by Amount",
     "contract_boq": "Contract Quantities (BOQ)",
     "warranty_dlp": "Warranty / DLP Tracker",
     "tenders": "Bids & Tenders",
@@ -1897,6 +1898,7 @@
     "section_data_changes": "Configuration changes",
     "section_data_training": "Training mode",
     "section_data_schedules": "Schedules",
+    "section_registers_approval-limits": "Approval limits",
     "section_data_values": "System values",
     "section_data_file-limits": "Files and exports limits",
     "section_registers_meeting-carry": "Carry open actions"
@@ -3054,6 +3056,7 @@
     "in_house_no_contractor": "In-house work names the internal team, not a contractor.",
     "outsourced_no_internal_team": "Outsourced work takes its contractor from the Procurement order.",
     "execution_mode_required": "Choose the execution mode (Outsourced or In-House) first.",
+    "approval_limit_exceeded": "This amount is above your approval limit. The record waits for an approver named in the Approval Limits register.",
     "batch_processing": "This batch is being processed. Wait until it ends, then try again.",
     "upload_processing": "This file is already being checked. Wait until it ends, then open its batches."
   },
@@ -11898,6 +11901,15 @@
     "applied_to": "Applied to",
     "source": "Source",
     "not_approved": "Not approved yet"
+  },
+  "approvalLimits": {
+    "title": "Approval limits by amount",
+    "note": "The master switch. Off by default. The limit rows are kept in the Approval Limits register. When on, approving a purchase order, work order, advance or invoice whose amount falls in a limit row is refused unless the approver is the one named in that row.",
+    "enabled": "Apply approval limits",
+    "enabled_note": "Nothing is refused while this is off. Turning it on affects only records of the registers that have a limit row for their amount.",
+    "never": "Never changed.",
+    "updated": "Last changed by {{name}}, {{when}}.",
+    "confirm": "Save the new setting."
   },
   "systemValues": {
     "group_knowledge": "Knowledge base",
