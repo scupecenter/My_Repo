@@ -81,3 +81,4 @@ api_tokens # personal API token hashes; REVOKE ALL from PUBLIC, definer and rese
 inbound_sources # inbound integrations config; REVOKE ALL from PUBLIC, definer functions only (4084_inbound_integrations)
 inbound_keys # inbound integration keys; definer functions only (4084_inbound_integrations)
 inbound_requests # inbound request log; definer functions only (4084_inbound_integrations)
+entity_kind_catalog # seeded entity kind catalogue, global reference; sham_app and pmis_app keep SELECT only (INSERT, UPDATE, DELETE, TRUNCATE revoked in app_grants.sql), read through entity_kind_catalog_json, written by its migration only (4097_entity_kinds)
