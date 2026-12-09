@@ -1,9 +1,9 @@
 import { Archive, Download } from 'lucide-react';
 import { EntityRelatedButton } from './EntityRelated';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
-import { downloadDocument, useDocuments, zipDownload, type DocFilters, type DocumentListItem } from '@/api/documents';
+import { downloadDocument, useDocumentsPaged, zipDownload, type DocFilters, type DocumentListItem } from '@/api/documents';
 import type { PipelineNode } from '@/api/types';
 import { DocumentsGrid } from './DocumentsGrid';
 import { StandardTable, type StdCol } from './StandardTable';
@@ -29,8 +29,9 @@ export function SiteDocuments({ siteId, stages, highlightId }: { siteId: string;
     ...(f.all ? {} : { site_id: siteId }), ...(f.stage_code ? { stage_code: f.stage_code } : {}), ...(f.doc_code ? { doc_code: f.doc_code.trim() } : {}),
     ...(f.kind ? { kind: f.kind } : {}), ...(f.slot_status ? { slot_status: f.slot_status } : {}), ...(f.q.trim() ? { q: f.q.trim() } : {}), include_superseded: f.history,
   };
-  const q = useDocuments(filters);
-  const rows = q.data ?? [];
+  const q = useDocumentsPaged(filters);
+  const rows = useMemo(() => q.data?.pages.flatMap((p) => p.items) ?? [], [q.data]);
+  const total = q.data?.pages[0]?.page.total ?? rows.length;
   // A-07: ?doc= names a document slot, not a file; the row is keyed by its file. Bring the linked row into view once the list loads.
   const linked = highlightId ? rows.find((r) => r.slot_id === highlightId) ?? null : null;
   useEffect(() => {
@@ -101,6 +102,12 @@ export function SiteDocuments({ siteId, stages, highlightId }: { siteId: string;
       <StandardTable screen={f.all ? 'site-documents-all' : 'site-documents'} testid="docs-table" cols={cols} rows={rows} rowId={(r) => r.file.id} rowTestId={(r) => `doc-row-${r.file.id}`} activeId={linked?.file.id ?? null}
         rowAttrs={(r) => ({ 'data-current': String(r.file.is_current) })} loading={q.isLoading} query={f.q} onQuery={(v) => set('q', v)} searchTestId="docs-filter-q"
         empty={t('docs.empty')} exportName="site-documents" noun="documents" />
+      {q.hasNextPage && (
+        <div className="mt-2 flex items-center justify-center gap-3">
+          <span className="text-sm text-mute" data-testid="docs-count">{t('docs.count_of', { count: rows.length, total })}</span>
+          <button type="button" className="btn" data-testid="docs-more" disabled={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>{t('docs.load_more')}</button>
+        </div>
+      )}
     </section>
   );
 }
