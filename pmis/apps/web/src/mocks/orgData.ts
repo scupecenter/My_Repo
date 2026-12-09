@@ -6,7 +6,7 @@ import { STAFF } from './staff';
 
 export type MockDept = { id: string; code: string; name_en: string; name_ar: string | null; is_active: boolean };
 export type MockMsg = { id: string; author: string; body: string; created_at: string };
-export type MockThreadRow = { id: string; subject: string; a: string; b: string; started_by: string; original: MockMsg; replies: MockMsg[]; read: Record<string, string | null> };
+export type MockThreadRow = { id: string; subject: string; a: string; b: string; started_by: string; original: MockMsg; replies: MockMsg[]; read: Record<string, string | null>; reactions: Record<string, string[]> };
 export type MockAnnRow = {
   id: string; title: string; body: string; created_at: string; created_by: string; audience: AnnouncementAudience; recipients: string[];
   answers: Record<string, { decision: 'agree' | 'disagree'; note: string | null; at: string }>;
@@ -45,16 +45,19 @@ export function initOrg() {
       original: m('1', '1103', 'Hello Demo User 02,\nI plan the Tripoli site visits for next week.\nCan you confirm the order?', '2026-10-26T08:00:00Z'),
       replies: [m('2', '1102', 'Start with WM105, then GM117.', '2026-10-26T09:30:00Z'), m('3', '1103', 'Understood, thank you.', '2026-10-27T07:45:00Z')],
       read: { [uid('1103')]: '2026-10-27T07:45:00Z', [uid('1102')]: '2026-10-26T09:30:00Z' },
+      reactions: {},
     },
     {
       id: '97000000-0000-4000-8000-000000000002', subject: 'Weekly report format', a: uid('1001'), b: uid('1102'), started_by: uid('1001'),
       original: m('4', '1001', 'Please send the weekly report in the new format from Sunday.', '2026-10-27T10:00:00Z'), replies: [],
       read: { [uid('1001')]: '2026-10-27T10:00:00Z', [uid('1102')]: null },
+      reactions: {},
     },
     {
       id: '97000000-0000-4000-8000-000000000003', subject: 'Access permit for ZW310', a: uid('1204'), b: uid('1203'), started_by: uid('1204'),
       original: m('5', '1204', 'The access permit for ZW310 is still missing.\nCould you chase the owner?', '2026-10-27T12:00:00Z'), replies: [m('6', '1203', 'I called him today. Expect it tomorrow.', '2026-10-27T15:10:00Z')],
       read: { [uid('1204')]: '2026-10-27T12:00:00Z', [uid('1203')]: '2026-10-27T15:10:00Z' },
+      reactions: {},
     },
   ];
 

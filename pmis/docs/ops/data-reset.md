@@ -466,6 +466,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | messages | KEEP | Messages between users (append-only). |
 | message_threads | KEEP | Message threads. |
 | message_participants | KEEP | Thread participants. |
+| message_reactions | KEEP | Reactions on messages (3995): kept with messages. |
 | announcements | KEEP | Announcements. |
 | announcement_targets | KEEP | Announcement targets. |
 | announcement_recipients | KEEP | Announcement recipients. |

@@ -22,6 +22,7 @@ import { groupInbox, type TriageGroupBy } from '@/lib/inboxTriage';
 import { rowsOf, stepRow } from '@/lib/rowNav';
 import { Tip } from '@/components/Tip';
 import { DateInput } from '@/components/DateInput';
+import { ConversationsStrip } from '@/components/ConversationsStrip';
 
 
 function SnoozeMenu({ n, onPick }: { n: Notification; onPick: (until: string | null) => void }) {
@@ -120,6 +121,7 @@ export function Inbox() {
   return (
     <div data-testid="page-inbox">
       <PageHeader title={t('inbox.title')} subtitle={t('inbox.subtitle')} context={<span className="chip bg-accentSoft text-accentText" data-testid="inbox-unread">{t('inbox.unread_n', { count: unread })}</span>} />
+      <ConversationsStrip />
       {cfg.tabs_enabled && (
         <div role="group" aria-label={t('inbox.tabs')} className="mb-2 flex flex-wrap gap-1" data-testid="inbox-tabs">
           {INBOX_TABS.map((x) => {

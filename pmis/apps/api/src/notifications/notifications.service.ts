@@ -87,6 +87,16 @@ export class NotificationsService {
     return Prisma.sql`(${Prisma.join(parts, ' OR ')})`;
   }
 
+  /** U-16: the caller's unread in-app notifications of one kind, with the same visibility and snooze rules as the Inbox count. */
+  async unreadOfKind(auth: AuthContext, kind: string): Promise<number> {
+    const me = auth.user.id;
+    const seen = await this.visible(me);
+    const rows = await this.db.tx.$queryRaw<{ n: bigint }[]>(Prisma.sql`
+      SELECT count(*) AS n FROM notifications n WHERE n.user_id = ${me}::uuid AND n.channel = 'in_app' AND n.kind = ${kind} AND n.read_at IS NULL
+        AND (n.snoozed_until IS NULL OR n.snoozed_until <= now()) AND ${seen}`);
+    return Number(rows[0]?.n ?? 0);
+  }
+
   async list(auth: AuthContext, q: Record<string, unknown>) {
     const limit = parseLimit(oneParam(q, 'limit'));
     const cursor = decodeTypedCursor(oneParam(q, 'cursor'), ['ts', 'uuid']);

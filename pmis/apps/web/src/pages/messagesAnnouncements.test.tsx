@@ -50,6 +50,23 @@ describe('messages', () => {
     await waitFor(async () => expect((await api.get<{ unread_total: number }>('/messages/threads')).unread_total).toBe(1)); // the PM's "Weekly report format" is still unread
   });
 
+  it('toggles a thumbs-up on a message: the count and the pressed state follow, and the mock keeps it', async () => {
+    await signIn('reviewer');
+    const u = userEvent.setup();
+    messagesAt(`/messages/${T1}`);
+    const btn = await screen.findByTestId('msg-original-react');
+    expect(btn).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByTestId('msg-original-react-count')).toBeNull();
+    await u.click(btn);
+    await waitFor(() => expect(screen.getByTestId('msg-original-react-count')).toHaveTextContent('1'));
+    expect(screen.getByTestId('msg-original-react')).toHaveAttribute('aria-pressed', 'true');
+    const th = await api.get<{ original: { reactions: { emoji: string; count: number; mine: boolean }[] } }>(`/messages/threads/${T1}`);
+    expect(th.original.reactions).toEqual([{ emoji: '👍', count: 1, mine: true }]);
+    await u.click(screen.getByTestId('msg-original-react'));
+    await waitFor(() => expect(screen.queryByTestId('msg-original-react-count')).toBeNull());
+    expect(screen.getByTestId('msg-original-react')).toHaveAttribute('aria-pressed', 'false');
+  });
+
   it('keeps line breaks and does not render HTML', async () => {
     await signIn('reviewer');
     const u = userEvent.setup();

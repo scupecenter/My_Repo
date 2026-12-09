@@ -228,6 +228,15 @@ export class AnnouncementsService {
     }
   }
 
+  /** U-16: how many announcements the caller has not answered yet (the rows `pending` lists). */
+  async pendingCount(auth: AuthContext): Promise<number> {
+    const rows = await this.db.tx.$queryRaw<{ n: bigint }[]>`
+      SELECT count(*) AS n FROM announcement_recipients r
+      WHERE r.user_id = ${auth.user.id}::uuid
+        AND NOT EXISTS (SELECT 1 FROM announcement_responses s WHERE s.announcement_id = r.announcement_id AND s.user_id = r.user_id)`;
+    return Number(rows[0]?.n ?? 0);
+  }
+
   async pending(auth: AuthContext): Promise<{ items: PendingAnnouncementDto[] }> {
     const rows = await this.db.tx.$queryRaw<{ id: string; title: string; body: string; created_at: Date; by_id: string; by_name: string; by_emp: string | null }[]>`
       SELECT a.id::text AS id, a.title, a.body, a.created_at, cb.id::text AS by_id, cb.display_name AS by_name, trim(cb.employee_id) AS by_emp

@@ -188,3 +188,43 @@ describe('threads between an employee and the manager', () => {
     expect(res.body.code).toBe('pending_assignment');
   });
 });
+
+describe('U-16 message reactions (3995)', () => {
+  it('adds and removes a thumbs-up, idempotent, and the thread carries count and mine per reader', async () => {
+    const t = await team();
+    const id: string = (await start(t.empApi, t.boss)).body.id;
+    const mid: string = (await t.bossApi.call('get', `/messages/threads/${id}`)).body.original.id;
+
+    // both participants react; repeating the PUT changes nothing
+    expect((await t.bossApi.call('put', `/messages/${mid}/reactions`, { emoji: '👍' })).status).toBe(204);
+    expect((await t.bossApi.call('put', `/messages/${mid}/reactions`, { emoji: '👍' })).status).toBe(204);
+    expect((await t.empApi.call('put', `/messages/${mid}/reactions`, { emoji: '👍' })).status).toBe(204);
+    const forBoss = await t.bossApi.call('get', `/messages/threads/${id}`);
+    expect(forBoss.body.original.reactions).toEqual([{ emoji: '👍', count: 2, mine: true }]);
+    const forEmp = await t.empApi.call('get', `/messages/threads/${id}`);
+    expect(forEmp.body.original.reactions).toEqual([{ emoji: '👍', count: 2, mine: true }]);
+
+    // the employee takes theirs back; the manager still sees their own
+    expect((await t.empApi.call('delete', `/messages/${mid}/reactions`, { emoji: '👍' })).status).toBe(204);
+    expect((await t.empApi.call('delete', `/messages/${mid}/reactions`, { emoji: '👍' })).status).toBe(204); // already gone
+    const after = await t.bossApi.call('get', `/messages/threads/${id}`);
+    expect(after.body.original.reactions).toEqual([{ emoji: '👍', count: 1, mine: true }]);
+    const afterEmp = await t.empApi.call('get', `/messages/threads/${id}`);
+    expect(afterEmp.body.original.reactions).toEqual([{ emoji: '👍', count: 1, mine: false }]);
+    const n = await db.query('SELECT count(*)::int AS n FROM message_reactions WHERE message_id = $1', [mid]);
+    expect(n.rows[0].n).toBe(1);
+  });
+
+  it('hides the message from a stranger (404), refuses a bad emoji (422) and a bad id (404)', async () => {
+    const t = await team();
+    const id: string = (await start(t.empApi, t.boss)).body.id;
+    const mid: string = (await t.empApi.call('get', `/messages/threads/${id}`)).body.original.id;
+    expect((await t.strangerApi.call('put', `/messages/${mid}/reactions`, { emoji: '👍' })).status).toBe(404);
+    expect((await t.strangerApi.call('delete', `/messages/${mid}/reactions`, { emoji: '👍' })).status).toBe(404);
+    expect((await t.empApi.call('put', `/messages/${mid}/reactions`, { emoji: '❤️' })).status).toBe(422);
+    expect((await t.empApi.call('put', '/messages/not-a-uuid/reactions', { emoji: '👍' })).status).toBe(404);
+    expect((await new Api(app).raw('put', `/messages/${mid}/reactions`)).status).toBe(401);
+    const n = await db.query('SELECT count(*)::int AS n FROM message_reactions WHERE message_id = $1', [mid]);
+    expect(n.rows[0].n).toBe(0);
+  });
+});
