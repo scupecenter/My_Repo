@@ -99,6 +99,8 @@ const TITLES: Record<string, string> = {
   too_many_rows: 'Too many rows for one file',
   integrity_too_large: 'The check is too large for one request',
   mail_not_configured: 'Mail is not configured',
+  unauthorized: 'Not authorized',
+  mail_inbound_failed: 'The inbound mail could not be processed',
   email_in_disabled: 'Inbound mail is disabled',
   email_in_unauthorized: 'Inbound mail not authorized',
   email_in_sender_blocked: 'Sender not allowed',

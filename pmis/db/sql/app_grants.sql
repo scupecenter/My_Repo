@@ -166,6 +166,8 @@ REVOKE ALL ON approval_quorum_policies, approval_quorum_votes, vendor_sla_rules,
 -- G15 (RL-INV-05/06, Ahmed's release 2026-12-07): the remaining direct-write tables move behind their definer doors. Class A (no RLS: the
 -- write grant was live) is the first 8 lines; class B (RLS already denies sham_app, so the grant was dead weight; defence in depth against a
 -- future policy mistake) is the rest. SELECT stays (the blanket grant). The RL-INV-05 allowlist (19 names) is unchanged. Every door named
+-- below is SECURITY DEFINER (checked in its migration), so a REVOKE from pmis_app removes no used path (0 direct writes in apps/api/src).
+REVOKE ALL ON mail_inbound_addresses, mail_inbound_messages, mail_inbound_attachments FROM sham_app, pmis_app;  -- 4267: inbound mail addresses, messages and attachments only through the definer functions mail_inbound_* (pmis_app has EXECUTE only)
 -- below is SECURITY DEFINER (checked in its migration), so a REVOKE from sham_app removes no used path (0 direct writes in apps/api/src).
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON auth_passkey, auth_passkey_challenge FROM sham_app, pmis_app;  -- 293: passkeys and their challenges only through passkey_add, passkey_revoke, admin_passkey_revoke, auth_passkey_used and auth_passkey_challenge_create / auth_passkey_challenge_take (owner sham_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON guest_accounts FROM sham_app, pmis_app;  -- 872: guest accounts only through admin_create_guest / admin_end_guest / admin_extend_guest (owner sham_definer)
