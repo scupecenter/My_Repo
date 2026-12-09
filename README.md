@@ -106,7 +106,6 @@ pmis/
   tools/          Installer, capacity sizer, import tooling
   tests/          Database security test cases
   scripts/        Small helper scripts
-```
 
 ## Getting Started
 
@@ -123,7 +122,6 @@ npm run typecheck && npm run lint && npm run build && npm test
 cd ../web && npm ci && npm run dev
 npm run typecheck && npm run lint && npm test && npm run build
 npm run e2e
-```
 
 A scripted installer (`pmis/tools/install/`) provisions a production server, including storage, backups, and updates.
 

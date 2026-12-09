@@ -434,6 +434,9 @@ GuestAccessController,
       ProgressCurveController, // 0.15.1190 (own line)
       ForecastWindowController, // 0.15.431 (own line)
       WarrantyDefaultMonthsController, // 0.15.1366 (own line)
+      WeatherController, // 0.15.2770 (own line)
+      SchedulesController, // 0.15.2772 (own line)
+SystemValuesController, // 0.15.2785 (own line)
       FieldFormsController, // 0.15.1496
       SystemValuesController, // 0.15.2785 (own line)
       ScopedSettingsController, // 0.15.9152 (own line)
@@ -441,6 +444,7 @@ GuestAccessController,
       WeatherController, // 0.15.2770 (own line)
       SchedulesController, // 0.15.2772 (own line)
       PasskeySettingController, PasskeyController, // S4
+// 0.15.2785 (own line)
       SecurityPagesController, // 0.15.893 (own line: N-050 security settings role access)
       TemplateNoticeSettingsController,
       CspReportController, // SEC-3
@@ -469,6 +473,12 @@ GuestAccessController,
       DataHubController, // 0.15.311 (0400): Data hub landing page
       FinanceHubController, // 0.15.361 (0406): Finance hub landing page
       FinanceBudgetController, // 0.15.673 (0673): budget and cost tracking
+      FileLimitsController, // 0.15.2771 (own line)
+      OnAirBoardController, // 0.15.896 (own line)
+      DashboardFlowController,
+      DashboardFlowSettingsController,
+      WeatherController, // 0.15.2770 (own line)
+      SchedulesController, // 0.15.2772 (own line)
     ],
     providers: [
       ...BI_PROVIDERS,
@@ -494,6 +504,10 @@ LinkTriggersService,
 GuestAccessService,
       CapacityService, HealthChecks,
       ReportsService, ReportSchedulesService, ReportDesignsService,
+
+      ReportsService, ReportSchedulesService,      PartialCreditService, // 0.15.269 progress standards
+      CapacityService, HealthChecks,
+      PartialCreditService, // 0.15.269 progress standards
       PartialCreditService, // 0.15.269 progress standards
       EmailInService, // email-in (own line)
       SigninBlockService, // sign-in block (own line)
@@ -520,14 +534,21 @@ GuestAccessService,
       ProgressCurveService, // 0.15.1190 (own line)
       ForecastWindowService, // 0.15.431 (own line)
       WarrantyDefaultMonthsService, // 0.15.1366 (own line)
+      WeatherService, // 0.15.2770 (own line)
+      SchedulesService, // 0.15.2772 (own line)
+      FileLimitsService, // 0.15.2771 (own line)
+      PasskeyService, // S4
+SystemValuesService, // 0.15.2785 (own line)
+            PasskeyService, // S4
       FieldFormsService, // 0.15.1496
       SystemValuesService, // 0.15.2785 (own line)
       ScopedSettingsService, // 0.15.9152 (own line)
-      WeatherService, // 0.15.2770 (own line)
       SchedulesService, // 0.15.2772 (own line)
       FileLimitsService, // 0.15.2771 (own line)
       MeetingCarryService, // 0.15.6021 (own line)
       PasskeyService, // S4
+// 0.15.2785 (own line)
+            PasskeyService, // S4
       DuplicateRowsSettingsService,
       TemplateNoticeSettingsService,
       ScenarioService, // P1 (0052)
@@ -561,6 +582,12 @@ GuestAccessService,
       { provide: APP_INTERCEPTOR, useClass: TxInterceptor },
       { provide: APP_INTERCEPTOR, useClass: ExportLockInterceptor }, // 0.15.190 (0290): after TxInterceptor, so the lock is read inside the request transaction
       { provide: APP_FILTER, useClass: ProblemFilter },
+      MaterialsFlowService,
+      HealthChecks,
+      DashboardFlowService,
+      WeatherService, // 0.15.2770 (own line)
+      SchedulesService, // 0.15.2772 (own line)
+      FileLimitsService, // 0.15.2771 (own line)
     ],
   })
   class AppModule {}
