@@ -4,19 +4,18 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { SEARCH_GROUP_ORDER, useGlobalSearch, useSiteIdLookup, type SearchHit } from '@/api/search';
 
-const MAX_IDS = 500;
 /** A Site ID token: letters or digits with - . _ / inside, and at least one digit. */
 const SITE_ID_TOKEN = /^(?=.*\d)[A-Za-z0-9][A-Za-z0-9._/-]{1,39}$/;
 
 /**
  * A paste of several Site IDs (new lines, commas or spaces): at least two tokens, every one shaped like an ID. Null for ordinary text,
- * so "Tripoli site" still searches. Duplicates (any case) are sent once; at most 500 are checked.
+ * so "Tripoli site" still searches. Duplicates (any case) are sent once; every ID is checked.
  */
 export function siteIdTokens(text: string): string[] | null {
   const tokens = text.split(/[\s,;]+/).filter(Boolean);
   if (tokens.length < 2 || !tokens.every((t) => SITE_ID_TOKEN.test(t))) return null;
   const unique = tokens.filter((t, i) => tokens.findIndex((x) => x.toUpperCase() === t.toUpperCase()) === i);
-  return unique.slice(0, MAX_IDS);
+  return unique;
 }
 
 function useDebounced<T>(value: T, ms: number): T {
@@ -150,7 +149,6 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
             aria-label={t('palette.placeholder')} aria-activedescendant={flat[cur] ? `${listId}-${cur}` : undefined}
             className="input" data-testid="palette-input" placeholder={t('palette.placeholder')} value={q}
             onChange={(e) => { setQ(e.target.value); setActive(0); }} onKeyDown={onKey} onPaste={onPaste} />
-          {ids && ids.length >= MAX_IDS && <p className="mt-1 text-xs text-mute">{t('palette.too_many', { max: MAX_IDS })}</p>}
           <p role="status" aria-live="polite" className="mt-1 min-h-4 text-xs text-mute">
             {loading ? t('palette.searching') : search.isError && !ids ? t('palette.error') : ''}
           </p>

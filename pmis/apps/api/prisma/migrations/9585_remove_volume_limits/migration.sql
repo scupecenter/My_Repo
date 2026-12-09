@@ -128,6 +128,52 @@ BEGIN
   END LOOP;
 END $$;
 
+-- files.limits: the media export item count and the finance scan row count are volume limits and go (the file size and presence minutes stay). Stored values of the two keys are dropped.
+DO $$
+DECLARE d text; f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['public.file_limits_json()', 'public.admin_save_file_limits(jsonb,text,integer)'] LOOP
+    d := pg_get_functiondef(f::regprocedure);
+    d := replace(d, '{"company_file_max_mb": 25, "media_export_max_items": 1000, "presence_minutes": 5, "finance_scan_max_rows": 200}', '{"company_file_max_mb": 25, "presence_minutes": 5}');
+    d := replace(d, '''company_file_max_mb'', ''media_export_max_items'', ''presence_minutes'', ''finance_scan_max_rows''', '''company_file_max_mb'', ''presence_minutes''');
+    d := replace(d, ' WHEN ''media_export_max_items'' THEN 10', '');
+    d := replace(d, ' WHEN ''media_export_max_items'' THEN 5000', '');
+    IF d LIKE '%media_export_max_items%' OR d LIKE '%finance_scan_max_rows%' THEN RAISE EXCEPTION '%: a removed key is still in the body', f; END IF;
+    EXECUTE d;
+  END LOOP;
+  UPDATE public.settings SET value = value - 'media_export_max_items' - 'finance_scan_max_rows' WHERE key = 'files.limits';
+END $$;
+
+-- Row-count validations of 100 and more (imports, bulk selections, record lists): a count above N is refused today. The comparison is lifted (the list sizes of the admin
+-- configuration screens, 10 to 60 entries, are shapes and stay). Bodies are patched in place, so nothing else in them changes.
+DO $$
+DECLARE d text; n text; f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY[
+    'public.admin_import_holidays(jsonb,text,jsonb)',
+    'public.admin_set_library_archive(jsonb,text,integer)',
+    'public.company_onboarding_bulk(uuid[],text,text,text)',
+    'public.company_score_freeze_write(date,jsonb,text)',
+    'public.site_workflow_locks_set(uuid[],boolean,text)',
+    'public.people_save_staff_visibility(jsonb,text,integer)',
+    'public.admin_set_finance_budgets(jsonb,text,integer)',
+    'public.admin_set_capacity_plan(jsonb,text,integer)',
+    'public.admin_wf_migration_sites(jsonb,integer)',
+    'public.admin_register_link_catalogue_save(jsonb,text,integer)',
+    'public.admin_save_party_type_map(jsonb,text,integer)',
+    'public.admin_save_warranty_default_months(jsonb,text,integer)',
+    'public.tpl_mapping_save(jsonb,text,boolean)',
+    'public.docs_grid_view_save(text[])',
+    'public.reg_clean_data_base(text,jsonb)',
+    'public.wiki_page_save(uuid,uuid,text,text,text,jsonb,text,uuid,integer,uuid[],uuid[])',
+    'public.record_page_save(uuid,jsonb,text)',
+    'public.idm_group_create(text,text,uuid[],text)', 'public.wh_create_movement(text,uuid,jsonb,jsonb)'] LOOP
+    d := pg_get_functiondef(f::regprocedure);
+    n := regexp_replace(d, '((?:jsonb_array_length|cardinality)\((?:[^()]|\([^()]*\))*\)) > [0-9]{3,}\y', '\1 > 2147483647', 'g');
+    IF n <> d THEN EXECUTE n; END IF;
+  END LOOP;
+END $$;
+
 CREATE INDEX IF NOT EXISTS sites_active_region_code_idx ON public.sites (region_id, site_code) WHERE is_active;
 CREATE INDEX IF NOT EXISTS sites_workflow_version_id_idx ON public.sites (workflow_version_id);
 

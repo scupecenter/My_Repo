@@ -1,5 +1,4 @@
 import { Injectable, Logger, StreamableFile } from '@nestjs/common';
-import { fileLimit } from '../file-limits/file-limits';
 import { Prisma } from '../generated/prisma/client';
 import { Zip, ZipPassThrough } from 'fflate';
 import { createWriteStream, promises as fs } from 'node:fs';
@@ -18,11 +17,8 @@ import { StorageService, newObjectKey } from '../documents/storage.service';
 import { applyContext } from '../logs/context';
 import { MediaService, type MediaRow } from './media.service';
 
-/** The hard ceiling of one export's selection. The limit an admin sets (Settings > Data > Files and exports limits, default 1000) is checked after the parse; the size cap in Settings > Documents > Media is the other limit. */
-export const MEDIA_EXPORT_MAX_ITEMS = 5000;
-
 const body = z.object({
-  items: z.array(z.object({ kind: z.enum(['document_file', 'snag_photo']), id: z.guid() }).strict()).min(1).max(MEDIA_EXPORT_MAX_ITEMS),
+  items: z.array(z.object({ kind: z.enum(['document_file', 'snag_photo']), id: z.guid() }).strict()).min(1),
 }).strict();
 
 interface JobRow {
@@ -85,8 +81,6 @@ export class MediaExportService {
 
   async start(auth: AuthContext, raw: unknown, idemKey: string | undefined, onStarted: (fn: () => void) => void): Promise<MediaExportDto> {
     const input = parse(body, raw);
-    const maxItems = fileLimit('media_export_max_items');
-    if (input.items.length > maxItems) throw problems.validation([{ path: '/items', code: 'too_big', message: `At most ${maxItems} items in one export.` }]);
     const cfg = await this.media.config();
     if (!cfg.enabled) throw problems.notFound();
     await this.stepUp.require(auth);

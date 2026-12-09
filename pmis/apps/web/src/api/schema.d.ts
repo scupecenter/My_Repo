@@ -9947,8 +9947,7 @@ export interface paths {
         };
         /**
          * The files and exports limits (0.15.2771)
-         * @description 0.15.2771. The setting `files.limits`: `company_file_max_mb` (1 to 200, default 25), `media_export_max_items` (10 to 5000, default 1000), `presence_minutes` (1 to 60, default 5) and
-         *     `finance_scan_max_rows` (50 to 5000, default 200). `ranges` repeats the default and range of each key. `environment` lists the import limits the server reads from its environment
+         * @description 0.15.2771. The setting `files.limits`: `company_file_max_mb` (1 to 200, default 25) and `presence_minutes` (1 to 60, default 5). The media export item count and the finance scan row count were volume limits and are removed (0.15.9585). `ranges` repeats the default and range of each key. `environment` lists the import limits the server reads from its environment
          *     (numbers only, read-only: a change needs the installer and a restart). `version` is 0 until the first save and moves on every save (the ETag). Reads need `admin.settings` view.
          */
         get: operations["getFileLimits"];
@@ -28949,9 +28948,7 @@ export interface components {
         };
         FileLimitsInput: {
             company_file_max_mb: number;
-            media_export_max_items: number;
             presence_minutes: number;
-            finance_scan_max_rows: number;
         };
         FileLimitRange: {
             default: number;
@@ -28971,9 +28968,7 @@ export interface components {
             updated_by: components["schemas"]["UserRef"] | null;
             ranges: {
                 company_file_max_mb: components["schemas"]["FileLimitRange"];
-                media_export_max_items: components["schemas"]["FileLimitRange"];
                 presence_minutes: components["schemas"]["FileLimitRange"];
-                finance_scan_max_rows: components["schemas"]["FileLimitRange"];
             };
             environment: components["schemas"]["FileLimitEnvironment"][];
         };

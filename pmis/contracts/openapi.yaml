@@ -15541,8 +15541,7 @@ paths:
       operationId: getFileLimits
       summary: The files and exports limits (0.15.2771)
       description: |
-        0.15.2771. The setting `files.limits`: `company_file_max_mb` (1 to 200, default 25), `media_export_max_items` (10 to 5000, default 1000), `presence_minutes` (1 to 60, default 5) and
-        `finance_scan_max_rows` (50 to 5000, default 200). `ranges` repeats the default and range of each key. `environment` lists the import limits the server reads from its environment
+        0.15.2771. The setting `files.limits`: `company_file_max_mb` (1 to 200, default 25) and `presence_minutes` (1 to 60, default 5). The media export item count and the finance scan row count were volume limits and are removed (0.15.9585). `ranges` repeats the default and range of each key. `environment` lists the import limits the server reads from its environment
         (numbers only, read-only: a change needs the installer and a restart). `version` is 0 until the first save and moves on every save (the ETag). Reads need `admin.settings` view.
       responses:
         '200':
@@ -38648,13 +38647,11 @@ components:
         previous_entity_id: {type: [string, 'null'], format: uuid}
     FileLimitsInput:
       type: object
-      required: [company_file_max_mb, media_export_max_items, presence_minutes, finance_scan_max_rows]
+      required: [company_file_max_mb, presence_minutes]
       additionalProperties: false
       properties:
         company_file_max_mb: {type: integer, minimum: 1, maximum: 200}
-        media_export_max_items: {type: integer, minimum: 10, maximum: 5000}
         presence_minutes: {type: integer, minimum: 1, maximum: 60}
-        finance_scan_max_rows: {type: integer, minimum: 50, maximum: 5000}
     FileLimitRange:
       type: object
       required: [default, min, max]
@@ -38680,12 +38677,10 @@ components:
           updated_by: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
           ranges:
             type: object
-            required: [company_file_max_mb, media_export_max_items, presence_minutes, finance_scan_max_rows]
+            required: [company_file_max_mb, presence_minutes]
             properties:
               company_file_max_mb: {$ref: '#/components/schemas/FileLimitRange'}
-              media_export_max_items: {$ref: '#/components/schemas/FileLimitRange'}
               presence_minutes: {$ref: '#/components/schemas/FileLimitRange'}
-              finance_scan_max_rows: {$ref: '#/components/schemas/FileLimitRange'}
           environment:
             type: array
             items: {$ref: '#/components/schemas/FileLimitEnvironment'}

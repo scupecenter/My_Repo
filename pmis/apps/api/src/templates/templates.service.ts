@@ -367,7 +367,6 @@ export class TemplatesService {
     if (!(await this.access.hasGrant(auth, 'templates', 'download_documents'))) throw problems.forbidden('action_forbidden', 'You need to download documents on templates.');
     const raw = q.party_ids ?? q['party_ids[]'];
     const parties = raw === undefined ? [] : (Array.isArray(raw) ? raw : [raw]).flatMap((x) => (typeof x === 'string' ? x.split(',') : [])).map((s) => s.trim()).filter(Boolean);
-    if (parties.length > 200) throw problems.validation([{ path: '/party_ids', code: 'too_many', message: 'At most 200 companies.' }]);
     for (const s of parties) if (!uuidSchema.safeParse(s).success) throw problems.validation([{ path: '/party_ids', code: 'invalid', message: 'party_ids are uuids.' }]);
     const prefill = boolParam(q, 'prefill') === true || parties.length > 0;
     let rows: Record<string, unknown>[] = [];

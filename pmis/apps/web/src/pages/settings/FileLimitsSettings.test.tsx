@@ -18,9 +18,7 @@ describe('Files and exports limits (Settings > Data)', () => {
     open();
     const f = await screen.findByTestId('file-limits-company_file_max_mb');
     expect(f).toHaveValue(25);
-    expect(screen.getByTestId('file-limits-media_export_max_items')).toHaveValue(1000);
     expect(screen.getByTestId('file-limits-presence_minutes')).toHaveValue(5);
-    expect(screen.getByTestId('file-limits-finance_scan_max_rows')).toHaveValue(200);
     expect(screen.getByTestId('file-limits-env-SHAM_IMPORT_MAX_BYTES')).toHaveTextContent('5,242,880');
     expect(screen.getByTestId('file-limits-save')).toBeDisabled();
     await u.clear(f);
@@ -40,12 +38,10 @@ describe('Files and exports limits (Settings > Data)', () => {
   it('the server refuses a value outside its range, a missing reason and a stale version', async () => {
     await signIn('pm');
     const cur = await api.get<{ version: number }>('/settings/file-limits');
-    const ok = { company_file_max_mb: 25, media_export_max_items: 1000, presence_minutes: 5, finance_scan_max_rows: 200 };
+    const ok = { company_file_max_mb: 25, presence_minutes: 5 };
     const put = (b: Record<string, unknown>, version = cur.version) => api.put('/settings/file-limits', { version, body: { reason: 'Rules test', ...ok, ...b } });
     expect(await errCode(put({ company_file_max_mb: 201 }))).toBe('422:validation_failed');
-    expect(await errCode(put({ media_export_max_items: 5 }))).toBe('422:validation_failed');
     expect(await errCode(put({ presence_minutes: 61 }))).toBe('422:validation_failed');
-    expect(await errCode(put({ finance_scan_max_rows: 10 }))).toBe('422:validation_failed');
     expect(await errCode(put({ reason: '' }))).toBe('422:validation_failed');
     expect(await errCode(put({}, cur.version + 5))).toBe('412:precondition_failed');
   }, T);

@@ -14,7 +14,7 @@ export type InvitationAccepted = S['InvitationAccepted'];
 export const useInvitations = (f: { q: string; status: string }, enabled = true) =>
   useQuery({
     queryKey: ['invitations', f], enabled,
-    queryFn: () => api.get<Page<UserInvitation>>('/users/invitations', { query: { q: f.q || undefined, status: f.status || undefined, limit: 200 } }),
+    queryFn: () => api.getAll<Page<UserInvitation>>('/users/invitations', { query: { q: f.q || undefined, status: f.status || undefined, limit: 200 } }),
   });
 
 export function useCreateInvitation() {

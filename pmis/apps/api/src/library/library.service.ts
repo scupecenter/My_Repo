@@ -488,15 +488,11 @@ export class LibraryMenuService {
     const q: Query = {};
     for (const [k, v] of Object.entries(b)) if (v !== undefined) q[k] = typeof v === 'boolean' ? String(v) : v;
     const { conds, superseded } = await this.rowsWhere(q, regions);
-    const setting = await this.archiveSetting();
     const ids = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
       SELECT DISTINCT x.id::text AS id FROM ${this.fromRows(superseded)} s
       JOIN document_files x ON x.slot_id = s.slot_id AND (CASE WHEN s.status = 'superseded' THEN x.id = s.file_id ELSE x.is_current END)
-      WHERE ${Prisma.join(conds, ' AND ')} LIMIT ${setting.zip_limit + 1}`);
+      WHERE ${Prisma.join(conds, ' AND ')}`);
     if (ids.length === 0) throw problems.validation([{ path: '/', code: 'no_files', message: 'No file matches this view in your regions.' }]);
-    if (ids.length > setting.zip_limit) {
-      throw problems.validation([{ path: '/', code: 'too_many_files', message: `More than ${setting.zip_limit} files match: narrow the filter (Settings > Documents > Archive sets the limit).` }]);
-    }
     return ids.map((r) => r.id);
   }
 }

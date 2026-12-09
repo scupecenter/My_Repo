@@ -11,9 +11,7 @@ import { fileLimitsPutSchema } from './file-limits.schema';
 
 interface LimitsJson {
   company_file_max_mb: number;
-  media_export_max_items: number;
   presence_minutes: number;
-  finance_scan_max_rows: number;
   version: number;
   updated_at: string | null;
   updated_by: string | null;

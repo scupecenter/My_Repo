@@ -97,7 +97,6 @@ export function readStructureSheet(ws: ExcelJS.Worksheet): SheetRow[] {
   if (at.code === undefined) throw new StructureSheetError('headers_missing', 'The Structure sheet has no "Code" column in its first row. Download the template again.');
   const out: SheetRow[] = [];
   const last = ws.actualRowCount > 0 ? ws.rowCount : 0;
-  if (last > 2001) throw new StructureSheetError('too_many_rows', 'The Structure sheet has more than 2000 rows.');
   for (let r = 2; r <= last; r++) {
     const row = ws.getRow(r);
     const code = cellText(row.getCell(at.code).value);

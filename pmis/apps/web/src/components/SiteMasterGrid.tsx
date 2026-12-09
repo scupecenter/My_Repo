@@ -74,7 +74,6 @@ const W_MAX = 480;
 /** # (ord 1), Site ID (ord 2) and Site Name (ord 4) are frozen in every menu and cannot be unfrozen or hidden. */
 const PINNED = [1, 2, 4];
 /** The value checklist of a filter lists at most this many distinct values. */
-const MAX_FILTER_VALUES = 200;
 
 type SortState = SortKey[];
 type CellPos = { r: number; c: number };
@@ -270,8 +269,7 @@ export function SiteMasterGrid({
     const seen = new Set<string>();
     for (const { row, index } of indexed) seen.add(value(ord, index, row));
     return Array.from(seen)
-      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
-      .slice(0, MAX_FILTER_VALUES);
+      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
   };
 
   const toggleValue = (ord: number, v: string) => {
