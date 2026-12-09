@@ -26,6 +26,10 @@ export class JobRunsService implements OnApplicationBootstrap, OnModuleDestroy {
     const a = setInterval(() => void this.evaluateAlerts(), ALERT_EVERY_MS);
     const p = setInterval(() => void this.purge(), PURGE_EVERY_MS);
     const w = setInterval(() => void this.expireHistoricalWaiver(), ALERT_EVERY_MS);
+    // 1146: job safety. Runs on its own timer, apart from the daily job and the hourly tick it watches.
+    const jm = setInterval(() => void this.jobMissedCheck(), ALERT_EVERY_MS);
+    jm.unref();
+    this.timers.push(jm);
     // 0149 (W7): the automatic lock of the Daily Plan and the reminder of an empty next working day (dp_tick, idempotent)
     const dp = setInterval(() => void this.dailyPlanTick(), ALERT_EVERY_MS);
     // 0240: the backup check (alert `backup_missing`, one alert a day; the dedup key makes every run after the first of the day a no-op)
@@ -111,6 +115,11 @@ export class JobRunsService implements OnApplicationBootstrap, OnModuleDestroy {
   /** 0149 (W7): dp_tick locks today's Daily Plans after the set time and reminds the L1 holders of an empty next working day (once per region and day). */
   dailyPlanTick(): Promise<number | null> {
     return this.run('daily_plan', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT dp_tick() AS n`)[0]?.n ?? 0));
+  }
+
+  /** 1146: writes the notice `job_missed` to the System Admins when the daily job or the hourly tick has not started within its interval plus the grace (setting jobs.health). Once per job and day. */
+  jobMissedCheck(): Promise<number | null> {
+    return this.run('job_missed_check', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT job_missed_check() AS n`)[0]?.n ?? 0));
   }
 
   /** 0240: raises the security alert `backup_missing` when no backup succeeded in the last 24 hours (once a calendar day). */

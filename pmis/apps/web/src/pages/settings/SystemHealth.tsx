@@ -1,7 +1,7 @@
 import { Activity, RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useHealth } from '@/api/health';
-import { useAlerts, useDeployments, useJobRuns, useMailStatus, type JobRun } from '@/api/logs';
+import { useAlerts, useDeployments, useJobHealth, useJobRuns, useMailStatus, type JobRun } from '@/api/logs';
 import { QueryFallback } from '@/components/States';
 import { Tip } from '@/components/Tip';
 import { fmtDateTime } from '@/lib/time';
@@ -16,13 +16,13 @@ const toneOf = (v: string): string => (v === 'ok' ? TONE.ok : v === 'down' || v 
 export function SystemHealth() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === 'ar' ? 'ar' : 'en';
-  const health = useHealth(), mail = useMailStatus(), jobs = useJobRuns(), deps = useDeployments(), alerts = useAlerts('open');
+  const health = useHealth(), mail = useMailStatus(), jobs = useJobRuns(), jh = useJobHealth(), deps = useDeployments(), alerts = useAlerts('open');
   if (!health.data) return <QueryFallback queries={[health]} testid="health-loading" />;
   const h = health.data;
   const last = new Map<string, JobRun>();
   for (const j of jobs.items) if (!last.has(j.name)) last.set(j.name, j);
   const dep = deps.items[0];
-  const refresh = () => { void health.refetch(); void mail.refetch(); void jobs.refetch(); void deps.refetch(); void alerts.refetch(); };
+  const refresh = () => { void health.refetch(); void mail.refetch(); void jobs.refetch(); void jh.refetch(); void deps.refetch(); void alerts.refetch(); };
   const checks = ['database', 'mail', 'integrity', 'jobs'] as const;
   return (
     <section className="card space-y-4 p-4" data-testid="page-system-health">
@@ -64,6 +64,22 @@ export function SystemHealth() {
           <p data-testid="health-alerts">{alerts.isSuccess ? t('health.alerts_open', { count: alerts.items.length }) : t('health.unavailable')}</p>
         </div>
       </div>
+
+      {jh.data?.enabled && jh.data.items.length > 0 && (
+        <div data-testid="health-safety">
+          <p className="text-sm font-semibold">{t('health.safety')}</p>
+          <p className="mb-1 text-xs text-mute">{t('health.safety_note')}</p>
+          <ul className="grid gap-2 sm:grid-cols-2">
+            {jh.data.items.map((j) => (
+              <li key={j.name} className="rounded-md border border-line p-2 text-sm" data-testid={`health-safety-${j.name}`}>
+                <p className="flex items-center justify-between gap-2"><span>{t(`health.j_${j.name}`, { defaultValue: j.name })}</span><span className={`chip ${j.state === 'missed' ? TONE.down : j.state === 'on_time' ? TONE.ok : 'bg-card2 text-mute'}`}>{t(`health.st_${j.state}`)}</span></p>
+                <p className="text-xs text-mute">{t('health.last_run')}: {j.last_started_at ? fmtDateTime(j.last_started_at, lang) : '-'}</p>
+                <p className="text-xs text-mute">{t('health.due_by')}: {j.due_by ? fmtDateTime(j.due_by, lang) : '-'}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <div>
         <p className="mb-1 text-sm font-semibold">{t('health.jobs')}</p>

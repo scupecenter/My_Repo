@@ -313,7 +313,7 @@ describe('hybrid mode list', () => {
       'GET /audit-log', 'POST /audit-log/exports', 'GET /audit-log/exports/:id/download', 'GET /audit-log/field-changes', 'GET /audit-log/field-history',
       'GET /audit-log/integrity', 'GET /security-log', 'POST /security-log/exports', 'GET /security-log/exports/:id/download', 'GET /security-log/integrity',
       'GET /system-log', 'GET /sessions/active', 'POST /sessions/:id/revoke', 'POST /users/:id/sessions/revoke', 'GET /admin/sessions',
-      'POST /admin/sessions/:id/end', 'GET /admin/job-runs', 'GET /admin/deployments', 'GET /admin/security-alerts', 'POST /admin/security-alerts/:id/ack',
+      'POST /admin/sessions/:id/end', 'GET /admin/job-runs', 'GET /admin/job-health', 'GET /admin/deployments', 'GET /admin/security-alerts', 'POST /admin/security-alerts/:id/ack',
       'GET /settings/log-retention', 'PUT /settings/log-retention', 'GET /settings/security-alerts', 'PUT /settings/security-alerts', 'GET /reports/activity',
       'GET /admin/mail/status', 'POST /admin/mail/test', 'GET /admin/mail/outbox', 'POST /admin/mail/outbox/:id/retry', 'GET /admin/log-integrity/runs',
       // contract 0.11.1: the documents follow-up (Q130 to Q132)
@@ -450,6 +450,7 @@ describe('hybrid mode list', () => {
       'POST /inbound/:code',
       'GET /settings/integrations/external', 'PUT /settings/integrations/external/:kind', 'POST /settings/integrations/external/:kind/sync/links', 'GET /settings/integrations/external/:kind/sync/links', 'POST /settings/integrations/external/:kind/sync/links/:id/push', 'POST /scim/v2/Users', 'PUT /scim/v2/Users/:id', 'PATCH /scim/v2/Users/:id', 'GET /scim/v2/Users/:id', 'GET /scim/v2/Users', 'DELETE /scim/v2/Users/:id', 'GET /scim/v2/Groups', 'POST /integrations/esign/envelopes', 'GET /integrations/esign/envelopes', 'GET /integrations/esign/envelopes/:id', 'POST /integrations/esign/envelopes/:id/send', 'POST /integrations/esign/callback', 'POST /integrations/sync/:kind/webhook', 'GET /releases', 'GET /releases/hub', 'POST /releases', 'PUT /releases/:id', 'POST /releases/:id/items',
       'GET /settings/dashboard/forecast-window', 'PUT /settings/dashboard/forecast-window',
+      'POST /inbound/:code', 'POST /settings/integrations/outbound/deliveries/retry-failed', 'POST /settings/integrations/outbound/deliveries/:id/retry', 'GET /settings/dashboard/forecast-window', 'PUT /settings/dashboard/forecast-window',
       'GET /settings/warranty-default-months', 'PUT /settings/warranty-default-months', 'GET /settings/weather', 'PUT /settings/weather', 'GET /weather/forecast', 'GET /warranty-dlp/default-months', 'GET /settings/dashboard/curve-source', 'PUT /settings/dashboard/curve-source',
       'GET /dashboard/progress-curve', 'GET /settings/dashboard/forecast-method', 'PUT /settings/dashboard/forecast-method', 'GET /settings/dashboard/health-bands', 'PUT /settings/dashboard/health-bands',
       'GET /dashboard/flow', 'GET /settings/dashboard/flow', 'PUT /settings/dashboard/flow', 'GET /settings/change-log', 'GET /settings/goals',

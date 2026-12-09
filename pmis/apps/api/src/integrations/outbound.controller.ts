@@ -39,6 +39,16 @@ export class OutboundController {
     return this.svc.archive(auth, id, body);
   }
 
+  @Post("deliveries/retry-failed")
+  retryFailed() {
+    return this.svc.retryFailed();
+  }
+
+  @Post("deliveries/:id/retry")
+  retry(@Auth() auth: AuthContext, @Param("id") id: string) {
+    return this.svc.retry(auth, id);
+  }
+
   @Get("deliveries")
   deliveries(@Auth() auth: AuthContext) {
     return this.svc.deliveries(auth);

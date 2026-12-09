@@ -78,3 +78,12 @@ export function useArchiveOutboundDestination() {
     onSettled: () => void qc.invalidateQueries({ queryKey: KEY }),
   });
 }
+
+/** 1146: a failed (dead) delivery goes back to the queue; with no id, every failed one does. */
+export function useRetryOutboundDeliveries() {
+  const qc = useQueryClient();
+  return useMutation<{ retried: number }, ApiError, { id?: string }>({
+    mutationFn: ({ id }) => api.post(id ? `${BASE}/deliveries/${id}/retry` : `${BASE}/deliveries/retry-failed`, {}),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ["outboundDeliveries"] }),
+  });
+}
