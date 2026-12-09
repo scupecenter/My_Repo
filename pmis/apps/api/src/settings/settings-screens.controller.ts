@@ -77,6 +77,20 @@ export class SettingsScreensController {
     return r;
   }
 
+  @Get('tech-queries-policy')
+  async techQueriesPolicy(@Res({ passthrough: true }) res: Response) {
+    const r = await this.screens.techQueriesPolicy();
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  @Put('tech-queries-policy')
+  async setTechQueriesPolicy(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.screens.setTechQueriesPolicy(ifMatch, body);
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
   @Get('notification-policy/catalogue')
   catalogue() {
     return this.screens.catalogue();
