@@ -27,8 +27,8 @@ describe('feed writer', () => {
     expect(ics).toContain('X-WR-CALNAME:Sham My dates');
     expect(ics).toContain('UID:task-1@gsdn-feed');
     expect(ics.endsWith('\r\n')).toBe(true);
-    // 4731: the feed calendar is named from the product name (default Sham PMIS; the setting ui.product_name)
-    expect(ics).toContain('X-WR-CALNAME:Sham PMIS My dates');
+    // 4731: the feed calendar is named from the product name (default PMIS; the setting ui.product_name)
+    expect(ics).toContain('X-WR-CALNAME:PMIS My dates');
   });
 });
 

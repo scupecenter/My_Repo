@@ -43,7 +43,7 @@ export class MyWorkService {
       cursor = r.page.next_cursor;
     }
     const nm = await this.db.tx.$queryRaw<{ r: string }[]>`SELECT ui_product_name_public() ->> 'name' AS r`;
-    return buildIcs(tasks, new Date(), nm[0]?.r ?? 'Sham PMIS');
+    return buildIcs(tasks, new Date(), nm[0]?.r ?? 'PMIS');
   }
 
   async list(auth: AuthContext, q: Record<string, unknown>): Promise<{ items: TaskSummaryDto[]; page: { limit: number; next_cursor: string | null }; counts: { total: number; filtered: number }; search?: PastedSearchDto }> {
