@@ -25549,6 +25549,9 @@ export interface components {
             card_keys?: boolean;
             still?: boolean;
         };
+        /** @description 0.15.4134: links and relations gap 17: the related-record line under a notification (Settings > Interface). Off by default. Display only. */
+        UiNotificationContext: {
+            line?: boolean;
         /** @description 0.15.1421: G-2 follow-ups of the Acceptance Tests register, each one off by default (Settings > Registers > Acceptance tests). `fail_opens_snag` opens a QC snag for a saved test with result Fail (needs `snag_type_id`, `snag_severity`; `snag_scope` is CW or TE); `gate_requires_pass` keeps the gates in `gate_codes` blocked until the site has an approved test with result Pass; `pass_rate_in_report` adds the first-time pass rate to the contractor performance report (amber and red below the given percentages). */
         UiAcceptance: {
             fail_opens_snag?: boolean;
@@ -25637,6 +25640,7 @@ export interface components {
             dash_compare_all?: components["schemas"]["UiDashCompareAll"];
             dash_keyboard?: components["schemas"]["UiDashKeyboard"];
             dash_print?: components["schemas"]["UiDashPrint"];
+            notification_context?: components["schemas"]["UiNotificationContext"];
             calendar_feed?: components["schemas"]["UiCalendarFeed"];
             derived_dates?: components["schemas"]["UiDerivedDates"];
             acceptance?: components["schemas"]["UiAcceptance"];
@@ -25667,6 +25671,7 @@ export interface components {
             dash_compare_all?: components["schemas"]["UiDashCompareAll"];
             dash_keyboard?: components["schemas"]["UiDashKeyboard"];
             dash_print?: components["schemas"]["UiDashPrint"];
+            notification_context?: components["schemas"]["UiNotificationContext"];
             calendar_feed?: components["schemas"]["UiCalendarFeed"];
             derived_dates?: components["schemas"]["UiDerivedDates"];
             acceptance?: components["schemas"]["UiAcceptance"];
@@ -32360,6 +32365,10 @@ export interface components {
              * @description 0.4.10. Hidden from the default list until then.
              */
             snoozed_until?: string | null;
+            /** @description 0.15.4134. Present only when the switch notification_context.line is on: the record the notification is about (site and task, or register and record), English. */
+            context?: string | null;
+            /** @description 0.15.4134. The same line with the Arabic names where they exist. */
+            context_ar?: string | null;
         };
         /**
          * @description 0.4.10 (DD6). How the action was started. Recorded in the audit row; it changes no rule or permission.

@@ -23,6 +23,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.4134 (2026-12-03): links and relations gap 17, an optional related-record line on a notification (migration 4134, mirror `db/sql/4134_notification_context.sql`). Additive, off by default. The interface features setting gains the section `notification_context` (one switch, `line`). `GET /notifications` items gain `context` and `context_ar`, present only when the switch is on and the notification points at a task or a register record the caller may read. Display only. No table.
     - 0.15.3030 (2026-12-02): ENG-24, the unified notifications module (migration 3030, mirror `db/sql/3030_unified_notifications.sql`). Additive and off by default. `GET /settings/notifications-module` and `PUT /settings/notifications-module` read and change the `notifications.module` switch (System Admin only, a reason, a step-up and If-Match; audited, `notifications_module_update`). While OFF every notification path behaves exactly as before; while ON every in-app write goes through the shared engine (`notify_emit` / `notify_one`: kind check, loud log and delivery for an unknown kind, the unchanged per-user gate, quiet hours and digests). No endpoint is removed or narrowed.
     - 0.15.2200 (2026-12-02): M5, the Mail section (migration 2200, mirror `db/sql/2200_mail_section.sql`). Additive. New tag `mailbox` with the per-employee company mailbox (`/mailbox/*`: module switch, own account, on-demand sync, messages, send, sync log, shared inboxes), gated by the `mail.module` setting (off by default) and the `mail.self` key; the send honours the mail policy of 0364. See the Versions list.
     - 0.15.2770 (2026-12-02): N-136, the weather overlay (migration 2770, mirror `db/sql/2770_weather_overlay.sql`). Additive. The setting `weather.config` (off by default) with `GET`/`PUT /settings/weather`, and `GET /weather/forecast` (cached days per site, only sites the caller can see). One new table `site_weather` (cache, no direct grant). Free sources only: Open-Meteo and MET Norway.
@@ -35402,6 +35403,12 @@ components:
       properties:
         card_keys: { type: boolean }
         still: { type: boolean }
+    UiNotificationContext:
+      type: object
+      description: '0.15.4134: links and relations gap 17: the related-record line under a notification (Settings > Interface). Off by default. Display only.'
+      additionalProperties: false
+      properties:
+        line: { type: boolean }
     UiAcceptance:
       type: object
       description: '0.15.1421: G-2 follow-ups of the Acceptance Tests register, each one off by default (Settings > Registers > Acceptance tests). `fail_opens_snag` opens a QC snag for a saved test with result Fail (needs `snag_type_id`, `snag_severity`; `snag_scope` is CW or TE); `gate_requires_pass` keeps the gates in `gate_codes` blocked until the site has an approved test with result Pass; `pass_rate_in_report` adds the first-time pass rate to the contractor performance report (amber and red below the given percentages).'
@@ -35495,6 +35502,7 @@ components:
         dash_compare_all: { $ref: '#/components/schemas/UiDashCompareAll' }
         dash_keyboard: { $ref: '#/components/schemas/UiDashKeyboard' }
         dash_print: { $ref: '#/components/schemas/UiDashPrint' }
+        notification_context: { $ref: '#/components/schemas/UiNotificationContext' }
         calendar_feed: { $ref: '#/components/schemas/UiCalendarFeed' }
         derived_dates: { $ref: '#/components/schemas/UiDerivedDates' }
         acceptance: { $ref: '#/components/schemas/UiAcceptance' }
@@ -35527,6 +35535,7 @@ components:
         dash_compare_all: { $ref: '#/components/schemas/UiDashCompareAll' }
         dash_keyboard: { $ref: '#/components/schemas/UiDashKeyboard' }
         dash_print: { $ref: '#/components/schemas/UiDashPrint' }
+        notification_context: { $ref: '#/components/schemas/UiNotificationContext' }
         calendar_feed: { $ref: '#/components/schemas/UiCalendarFeed' }
         derived_dates: { $ref: '#/components/schemas/UiDerivedDates' }
         acceptance: { $ref: '#/components/schemas/UiAcceptance' }
@@ -42092,6 +42101,8 @@ components:
         created_at: { type: string, format: date-time }
         read_at: { type: [string, 'null'], format: date-time }
         snoozed_until: { type: [string, 'null'], format: date-time, description: '0.4.10. Hidden from the default list until then.' }
+        context: { type: [string, 'null'], description: '0.15.4134. Present only when the switch notification_context.line is on: the record the notification is about (site and task, or register and record), English.' }
+        context_ar: { type: [string, 'null'], description: '0.15.4134. The same line with the Arabic names where they exist.' }
     WorkflowVia:
       type: string
       enum: [button, drag, bulk]
