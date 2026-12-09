@@ -3,6 +3,7 @@ import { Fragment, useEffect, useRef, useState, type ClipboardEvent } from "reac
 import { useTranslation } from "react-i18next";
 import type { SiteMasterMenuItem } from "@/api/siteMaster";
 import { DateInput } from "@/components/DateInput";
+import { DrawerFrame } from "./DrawerFrame";
 import { parseTsv, toTsv } from "@/lib/rangeClip";
 import { useExtra } from "@/lib/uiExtras";
 import { applySort, compareRows, removeSort, sortRank, type SortKey } from "@/lib/multiSort";
@@ -144,6 +145,9 @@ export function SiteMasterGrid({
   const [menuOrd, setMenuOrd] = useState<number | null>(null);
   const [filterSearch, setFilterSearch] = useState("");
   const [sel, setSel] = useState<{ a: CellPos; b: CellPos } | null>(null);
+  /** A9: the row of the last clicked cell; Space opens its read-only preview. */
+  const [active, setActive] = useState<string | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
   const dragRef = useRef<{
     ord: number;
     startX: number;
@@ -726,7 +730,11 @@ export function SiteMasterGrid({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selKey, rows, sort, filters, hidden]);
 
+  const previewIdx = preview ? rows.findIndex((r) => r.id === preview) : -1;
+  const previewRow = previewIdx >= 0 ? rows[previewIdx]! : null;
+
   return (
+    <>
     <div
       className="card gx overflow-hidden"
       data-testid={testid}
@@ -747,12 +755,21 @@ export function SiteMasterGrid({
       <div
         className="overflow-auto"
         style={{ maxHeight: 560 }}
-        tabIndex={rangeEdit ? 0 : undefined}
+        tabIndex={0}
         data-range-edit={rangeEdit ? "true" : undefined}
         data-testid={`${testid}-scroll`}
         onCopy={copyRange}
         onPaste={pasteRange}
         onKeyDown={(e) => {
+          if (
+            e.key === " " &&
+            !editing &&
+            active &&
+            !(e.target as HTMLElement).closest("input,textarea,select,button,[contenteditable=true]")
+          ) {
+            e.preventDefault();
+            setPreview(active);
+          }
           if (rangeEdit && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d" && !editing) {
             e.preventDefault();
             fillDown();
@@ -806,6 +823,7 @@ export function SiteMasterGrid({
                       }
                       onMouseDown={(e) => {
                         if (e.button !== 0 || isEditing) return;
+                        setActive(row.id);
                         if (e.shiftKey && sel)
                           setSel({ a: sel.a, b: { r, c } });
                         else {
@@ -929,5 +947,32 @@ export function SiteMasterGrid({
         </table>
       </div>
     </div>
+    <DrawerFrame
+      name="site-master-preview"
+      testid={`${testid}-preview`}
+      open={!!previewRow}
+      onClose={() => setPreview(null)}
+      wide={440}
+    >
+      {previewRow ? (
+        <div className="flex flex-col gap-0.5 p-3 text-xs" data-testid={`${testid}-preview-body`}>
+          <div className="pb-2 text-sm font-semibold">
+            {t("siteMaster.preview")}: {previewRow.site_code}
+            {previewRow.name ? ` - ${previewRow.name}` : ""}
+          </div>
+          {menu.columns
+            .filter((c) => isShown(c.ord))
+            .map((c) => (
+              <div key={c.ord} className="grid grid-cols-[150px_1fr] gap-2 border-b border-line py-1">
+                <span className="text-mute">{c.header}</span>
+                <span data-testid={`${testid}-preview-${c.ord}`}>
+                  {value(c.ord, previewIdx, previewRow)}
+                </span>
+              </div>
+            ))}
+        </div>
+      ) : null}
+    </DrawerFrame>
+    </>
   );
 }

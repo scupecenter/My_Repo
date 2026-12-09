@@ -459,7 +459,13 @@ export class RegistersService {
     const def = await this.definition(key);
     const regs = await this.access.requireRegions(def.module_key, 'view');
     const limit = parseLimit(oneParam(q, 'limit'));
-    const cursor = decodeCursor(oneParam(q, 'cursor'), 2);
+    // A1 (features-review): an optional sort list (comma-separated, '-' for DESC). With it the page cursor is an offset,
+    // like the sites list; without it the keyset cursor on (created_at, id) below is unchanged.
+    const RSORTS = ['created_at', 'updated_at', 'submitted_at', 'approved_at', 'state', 'site'] as const;
+    const sortRaw = oneParam(q, 'sort');
+    const rsorts = sortRaw === undefined ? [] : sortRaw.split(',');
+    if (rsorts.some((x) => !(RSORTS as readonly string[]).includes(x.replace(/^-/, '')))) throw problems.validation([{ path: '/sort', code: 'invalid', message: 'Unknown sort.' }]);
+    const cursor = decodeCursor(oneParam(q, 'cursor'), rsorts.length ? 1 : 2);
     const conds: Prisma.Sql[] = [Prisma.sql`r.register_key = ${key}`, this.visibility(regs)];
     const site = oneParam(q, 'site_id');
     if (site !== undefined) {
@@ -511,17 +517,32 @@ export class RegistersService {
     const counts = { total: Number(cn?.total ?? 0), filtered: Number(cn?.filtered ?? 0) };
     // found / not found: sites in the register's regions AND in the caller's Sites view regions (never a region where the caller cannot see sites)
     const pasted = search.kind === 'list' ? await pastedSearchResult(this.db.tx, search, siteScope(regs, await this.access.regions('sites', 'view'))) : undefined;
-    if (cursor) conds.push(Prisma.sql`(r.created_at, r.id) < (${cursor[0] as string}::timestamptz, ${cursor[1] as string}::uuid)`);
+    if (cursor && !rsorts.length) conds.push(Prisma.sql`(r.created_at, r.id) < (${cursor[0] as string}::timestamptz, ${cursor[1] as string}::uuid)`);
+    if (cursor && rsorts.length && (!Number.isInteger(Number(cursor[0])) || Number(cursor[0]) < 0)) throw problems.badRequest('The cursor is not valid.');
+    const rkeyOf = (one: string): Prisma.Sql => {
+      const dir = one.startsWith('-') ? Prisma.sql`DESC` : Prisma.sql`ASC`;
+      const k = one.replace(/^-/, '');
+      return k === 'site' ? Prisma.sql`s.site_code ${dir} NULLS LAST`
+        : k === 'state' ? Prisma.sql`r.state ${dir}`
+        : k === 'updated_at' ? Prisma.sql`r.updated_at ${dir}`
+        : k === 'submitted_at' ? Prisma.sql`r.submitted_at ${dir} NULLS LAST`
+        : k === 'approved_at' ? Prisma.sql`r.approved_at ${dir} NULLS LAST`
+        : Prisma.sql`r.created_at ${dir}`;
+    };
+    const rorder = rsorts.length
+      ? Prisma.join([...rsorts.map(rkeyOf), Prisma.sql`r.created_at DESC`, Prisma.sql`r.id DESC`], ', ')
+      : Prisma.sql`r.created_at DESC, r.id DESC`;
+    const roffset = cursor && rsorts.length ? Number(cursor[0]) : 0;
     // D62: choose the page first (ids only, same filter, same sort), then compute the per-row workflow functions for those rows alone (the same pattern as GET /users, #408)
     const ids = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
-      SELECT r.id::text AS id ${JOINS} WHERE ${Prisma.join(conds, ' AND ')} ORDER BY r.created_at DESC, r.id DESC LIMIT ${limit + 1}`);
+      SELECT r.id::text AS id ${JOINS} WHERE ${Prisma.join(conds, ' AND ')} ORDER BY ${rorder} OFFSET ${roffset} LIMIT ${limit + 1}`);
     const rows = ids.length
       ? await this.db.tx.$queryRaw<RecordRow[]>(
-        this.baseSelect(auth, Prisma.sql`r.id = ANY(${ids.map((x) => x.id)}::uuid[])`, Prisma.sql`ORDER BY r.created_at DESC, r.id DESC`))
+        this.baseSelect(auth, Prisma.sql`r.id = ANY(${ids.map((x) => x.id)}::uuid[])`, Prisma.sql`ORDER BY ${rorder}`))
       : [];
     const page = rows.slice(0, limit);
     const last = page[page.length - 1];
-    return { items: await this.dtos(auth, page), page: { limit, next_cursor: rows.length > limit && last ? encodeCursor([last.ts, last.id]) : null }, counts, ...(pasted ? { search: pasted } : {}) };
+    return { items: await this.dtos(auth, page), page: { limit, next_cursor: rows.length > limit && last ? (rsorts.length ? encodeCursor([String(roffset + limit)]) : encodeCursor([last.ts, last.id])) : null }, counts, ...(pasted ? { search: pasted } : {}) };
   }
 
   async get(auth: AuthContext, key: string, id: string, info?: TransitionInfo): Promise<Record<string, unknown>> {

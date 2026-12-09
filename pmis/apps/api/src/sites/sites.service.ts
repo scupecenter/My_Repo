@@ -271,9 +271,10 @@ export class SitesService {
     const bucket = oneParam(q, 'bucket') ?? 'all';
     const stream = oneParam(q, 'stream');
     const view = oneParam(q, 'view');
-    const sort = oneParam(q, 'sort') ?? 'site_code';
+    // A1 (features-review): sort is a comma list of the SORTS keys, applied in order (two-level sorting); a single value keeps working.
+    const sorts = (oneParam(q, 'sort') ?? 'site_code').split(',');
     if (!(BUCKETS as readonly string[]).includes(bucket)) throw problems.validation([{ path: '/bucket', code: 'invalid', message: 'Unknown bucket.' }]);
-    if (!(SORTS as readonly string[]).includes(sort)) throw problems.validation([{ path: '/sort', code: 'invalid', message: 'Unknown sort.' }]);
+    if (sorts.length > 4 || sorts.some((x) => !(SORTS as readonly string[]).includes(x))) throw problems.validation([{ path: '/sort', code: 'invalid', message: 'Unknown sort.' }]);
     if (stream !== undefined) await this.requireGroup('stream', stream);
     if (view !== undefined) await this.requireGroup('view', view);
     const where = await this.baseWhere(auth, q, regions);
@@ -286,13 +287,15 @@ export class SitesService {
     // with a dashboard filter the stream and the view keep the sites by the dashboard's rule (dash_drill_sites), not by the list's own
     if ((stream || view) && !drill) post.push(Prisma.sql`coalesce(ss.has_work, false)`);
 
-    const dir = sort.startsWith('-') ? Prisma.sql`DESC` : Prisma.sql`ASC`;
-    const key = sort.replace(/^-/, '');
-    const order =
-      key === 'region' ? Prisma.sql`vis.region_id ${dir}, vis.site_code ASC`
-      : key === 'stage' ? Prisma.sql`ss.cur_seq ${dir} NULLS LAST, vis.site_code ASC`
-      : key === 'due_date' ? Prisma.sql`ss.next_due ${dir} NULLS LAST, vis.site_code ASC`
-      : Prisma.sql`vis.site_code ${dir}`;
+    const keyOf = (one: string): Prisma.Sql => {
+      const dir = one.startsWith('-') ? Prisma.sql`DESC` : Prisma.sql`ASC`;
+      const key = one.replace(/^-/, '');
+      return key === 'region' ? Prisma.sql`vis.region_id ${dir}`
+        : key === 'stage' ? Prisma.sql`ss.cur_seq ${dir} NULLS LAST`
+        : key === 'due_date' ? Prisma.sql`ss.next_due ${dir} NULLS LAST`
+        : Prisma.sql`vis.site_code ${dir}`;
+    };
+    const order = Prisma.join([...sorts.map(keyOf), Prisma.sql`vis.site_code ASC`], ', ');
 
     const rows = await this.db.tx.$queryRaw<SiteRow[]>(Prisma.sql`
       WITH vis AS (
