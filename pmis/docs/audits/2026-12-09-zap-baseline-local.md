@@ -15,3 +15,11 @@ No new alert types. Counts are higher only because this spider crawled more rout
 ## Caveats (same as the baseline)
 
 The demo runs the Vite dev server; production security headers are nginx's responsibility, so these findings describe the dev path. The scan is unauthenticated and passive; a follow-up active/authenticated scan is possible.
+
+## Addendum: active + authenticated follow-up (same day, same instance)
+
+Active unauthenticated scan of both targets: 0 high/critical. Additions over the passive results above: "HTTP Only Site" x1 on :3000 (medium; the demo is plain http://localhost, production terminates TLS at nginx) and "User Agent Fuzzer" informational instances across the 6 API URLs. No injection or XSS findings on the reachable surface. Raw alerts in 2026-12-09-zap-active-local.json.
+
+Authenticated pass: signed in as the walkthrough System Admin (employee 9001) and replayed 8 authenticated API endpoints through the proxy (/me/notification-prefs, /auth/session, /dashboard, /notifications, /sites, /registers, /me/calendar-feed, /admin/web-push, all 200). Passive scan of the authenticated responses: clean, zero new alerts. API responses carry proper security headers (X-Frame-Options DENY, X-Content-Type-Options nosniff).
+
+Caveats: the crawlable surface is small (7-8 URLs per target; SPA front end, no API spec fed to ZAP), and no forced-user authenticated active scan was possible (the daemon's session API rejected session seeding), so authenticated coverage is passive-only.
