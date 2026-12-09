@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { useMigrateSites, usePreviewMigration, useRevertMigration, useSiteMigrations, type WorkflowVersionSummary } from '@/api/workflowEditor';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { ChooserSelect } from '@/components/ui';
@@ -69,7 +70,9 @@ export function MigrationLog() {
   const revert = useRevertMigration();
   const [target, setTarget] = useState<string | null>(null);
   const items = q.data?.items ?? [];
-  if (q.isError || items.length === 0) return null;
+  // a failed read shows the shared error state with a retry (the section used to vanish silently); no migrations yet still hides it
+  if (q.isError) return <QueryFallback queries={[q]} testid="wfe-migrations-loading" />;
+  if (items.length === 0) return null;
   return (
     <section className="space-y-2 border-t border-line pt-3" data-testid="wfe-migrations">
       <h3 className="font-bold">{t('wfe.migration_log')}</h3>
