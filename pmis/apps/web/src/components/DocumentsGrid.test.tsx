@@ -1,5 +1,6 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { setExtra } from '@/lib/uiExtras';
 import { DocumentsGrid } from './DocumentsGrid';
 import { renderApp, signIn } from '@/test/utils';
 
@@ -61,3 +62,19 @@ describe('documents grid', () => {
     expect(screen.getByTestId('wide-totals-value-A2').textContent).toBe('40');
   });
 });
+
+describe('documents grid totals row (N-019, item 1)', () => {
+  it('shows the totals row while the extra is on, and nothing while it is off', async () => {
+    await signIn('pm');
+    act(() => setExtra('totals_row', true));
+    renderApp(<DocumentsGrid />);
+    expect(await screen.findByTestId('docs-grid-table')).toBeTruthy();
+    expect(screen.getByTestId('docs-grid-totals')).toBeTruthy();
+    expect(screen.getByTestId('wide-totals-cell-A2')).toBeTruthy();
+    act(() => setExtra('totals_row', false));
+    expect(await screen.findByTestId('docs-grid-table')).toBeTruthy();
+    expect(screen.queryByTestId('docs-grid-totals')).toBeNull();
+    act(() => setExtra('totals_row', true));
+  });
+});
+
