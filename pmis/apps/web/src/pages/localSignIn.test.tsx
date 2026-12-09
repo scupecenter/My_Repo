@@ -274,7 +274,7 @@ describe('hybrid mode list', () => {
       'GET /matrix/simulate', 'GET /matrix/levels', 'GET /recycle-bin',
       'PUT /recycle-bin/retention', 'POST /recycle-bin/:id/restore', 'GET /registers',
       'GET /registers/:key/duplicate-check', 'GET /registers/:key/records', 'POST /registers/:key/records',
-      'GET /registers/:key/records/:id', 'PATCH /registers/:key/records/:id', 'POST /registers/:key/records/:id/submit',
+      'GET /registers/:key/records/:id', 'PATCH /registers/:key/records/:id', 'POST /registers/:key/records/:id/copy-to-sites', 'POST /registers/:key/records/:id/submit',
       'POST /registers/:key/records/:id/review', 'POST /registers/:key/records/:id/approve', 'POST /registers/:key/records/:id/reject',
       'POST /registers/:key/records/:id/claim', 'POST /registers/:key/records/:id/release', 'POST /registers/:key/records/:id/void',
       'GET /registers/:key/records/:id/history', 'GET /registers/:key/records/:id/versions', 'POST /registers/:key/records/:id/versions',
