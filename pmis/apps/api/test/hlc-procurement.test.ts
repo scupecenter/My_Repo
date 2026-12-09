@@ -298,7 +298,7 @@ describe('the HLC register: execution only, linked to the HLC request; C4 on the
     expect(await taskRow(db, hlc.site, 'C4')).toMatchObject({ state: 'approved', actual_date: '2026-01-19' });
   });
 
-  it('keeps the HLC request data entered before 0042 readable, carries it into new versions and counts it as a request until Procurement has one', async () => {
+  it('keeps the HLC request data entered before 0042 readable and carries it into new versions (G-C3: it no longer counts as a request; the rule sends those to Procurement)', async () => {
     const { hlc, fiber } = await hlcTeam();
     const rec = await pass('hlc', fiber.entry, fiber.approve, (await createRec(fiber, HLC)).id, 1);
     // what a record of before the migration holds (written as the migration role)
@@ -306,7 +306,8 @@ describe('the HLC register: execution only, linked to the HLC request; C4 on the
     await db.query(`UPDATE hlc_records SET request_no = 'HR-OLD', request_date = DATE '2025-12-20' WHERE id = $1`, [rec.entity_id]);
     expect((await fiber.entry.api.call('get', recPath('hlc', rec.id))).body.data).toMatchObject({ request_no: 'HR-OLD', request_date: '2025-12-20' });
     const prs = async () => (await q<{ k: string; n: string }>(db, `SELECT register_key AS k, request_no AS n FROM v_purchase_requests WHERE site_id = $1 ORDER BY register_key`, [fiber.site.id]));
-    expect(await prs()).toEqual([{ k: 'hlc', n: 'HR-OLD' }]);
+    // G-C3 (4202): hlc.counts_as_purchase_request is seeded false, so the legacy request stays readable but does not count
+    expect(await prs()).toEqual([]);
     // a new version carries the old request, which cannot be changed any more
     const v2 = await post(fiber.entry.api, 'hlc', rec.id, 'versions', rec.version);
     expect(v2.body.data).toMatchObject({ request_no: 'HR-OLD', request_date: '2025-12-20' });
