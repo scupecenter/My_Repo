@@ -9,6 +9,7 @@ export type AskIntent =
   | { engine: 'kpi' }
   | { engine: 'count'; screen: 'sites'; conditions: CountCondition[] }
   | { engine: 'check' }
+  | { engine: 'digest' }
   | { engine: 'view'; name: string }
   | { engine: 'report'; term: string | null }
   | { engine: 'search'; term: string }
@@ -22,6 +23,7 @@ const QUESTION_WORDS = /^(what|whats|show|find|get|list|tell|give|display|where|
 const AR_PREFIX = /^(وش|شنو|ايش|شني|اعرض|أعرض|طلعلي|طلع|دور|دوّر|ابحث|فين|وين|كم|هل|عن|لي|من فضلك)+\s*/i;
 const COUNT_WORD = /\b(how many|number of|count of)\b|كم عدد|كم موقع|عدد المواقع|عدد/i;
 const SITE_WORD = /\bsite(s)?\b|موقع|مواقع/i;
+const DIGEST = /\b(digest|alert summary|alerts summary|what happened|happened this week|any alerts|latest alerts|notifications summary)\b|ملخص|موجز|آخر التنبيهات|اخر التنبيهات|تنبيهات الأسبوع|ماذا حدث/i;
 const CHECK = /what looks wrong|anything wrong|what needs attention|looks? wrong|wrong this week|needs attention|ماذا يبدو|ما المشاكل|شنو المشاكل|وش المشاكل|ما الخطأ|وش الخلل|مشاكل هذا الأسبوع|ماذا يحتاج انتباه/i;
 const REGION = /\bregion\s*(\d{1,2})\b|منطقة\s*(\d{1,2})/i;
 const STATUSES: [RegExp, string][] = [
@@ -45,6 +47,7 @@ export function resolveAsk(question: string): AskIntent {
   if (q.length < 2) return { engine: 'none' };
   const token = q.match(SITE_TOKEN)?.[1] ?? null;
   if (CHECK.test(q)) return { engine: 'check' };
+  if (DIGEST.test(q)) return { engine: 'digest' };
   if (COUNT_WORD.test(q) && SITE_WORD.test(q)) {
     const conditions: CountCondition[] = [];
     const region = q.match(REGION);

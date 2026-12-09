@@ -74,6 +74,20 @@ export function Ask() {
               </button>
             </div>
           )}
+          {answer.digest && (
+            <div className="space-y-1" data-testid="ask-digest">
+              <p className="text-sm font-semibold" data-testid="ask-digest-title">
+                {answer.digest.total > 0 ? t('ask.digest_title', { days: answer.digest.days, total: answer.digest.total }) : t('ask.digest_empty', { days: answer.digest.days })}
+              </p>
+              <ul className="list-inside list-disc space-y-1 text-sm">
+                {answer.digest.items.map((d, i) => (
+                  <li key={i} data-testid={`ask-digest-item-${i}`}>
+                    {d.link ? <Link className="link" to={d.link}>{d.title}</Link> : d.title} ({d.fires})
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {answer.kpis && (
             <ul className="space-y-1" data-testid="ask-kpis">
               {answer.kpis.map((k) => (

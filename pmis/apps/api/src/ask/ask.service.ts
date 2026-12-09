@@ -181,8 +181,6 @@ export class AskService {
 
   /** The deterministic on-demand checks: the dashboard alerts strip already computes them for the caller's scope; Ask only re-shapes the result. */
   private async checkFlags(): Promise<Json> {
-    // On-demand checks (the plan's item 4): the dashboard alerts strip already computes the deterministic checks for
-    // the caller's scope on read; Ask only re-shapes its result. Structured kinds so the web renders EN/AR.
     const s = await this.alertsStrip.strip();
     const checks: Json[] = [];
     for (const e of s.expiries)
@@ -205,6 +203,13 @@ export class AskService {
       return this.countSites(auth, intent.screen, tree ? JSON.stringify(tree) : null);
     }
     if (intent.engine === 'check') return this.checkFlags();
+    if (intent.engine === 'digest') {
+      // 0.15.3230 (stage C): the scheduled alert-rules results of the last 7 days, the caller's own notifications only,
+      // plus the current flags from the anomaly engine's own output. Fixed phrasing renders the rows; never a model.
+      const digest = await this.run<Json>(Prisma.sql`SELECT ask_alert_digest(7) AS r`);
+      const flags = await this.checkFlags();
+      return { digest, ...flags };
+    }
     if (intent.engine === 'kpi') {
       const d = (await this.extras.get(auth, {} as Query)) as { kpis?: KpiLine[] };
       const kpis = (d.kpis ?? []).map((k) => ({ code: k.code, unit: k.unit, value: k.value, colour: k.colour }));
@@ -232,6 +237,6 @@ export class AskService {
       }
       return { report: { term: intent.term, href: '/templates', matched: null } };
     }
-    return { hints: ['kpi', 'count', 'check', 'view', 'search', 'report'] };
+    return { hints: ['kpi', 'count', 'check', 'view', 'search', 'report', 'digest'] };
   }
 }
