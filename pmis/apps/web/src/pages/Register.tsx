@@ -57,7 +57,7 @@ import { fmtNum, setDashFormat } from "@/lib/dashFormat";
 import { parseTsv, rectCells, toTsv, type CellRect } from "@/lib/rangeClip";
 import { pastedValue } from "@/lib/rangePaste";
 import { PIVOT_NONE } from "@/lib/pivot";
-import { cellRule, colRange, databarColor, rangeShare, rowRule, scaleBackground, TONE_STYLE, visualRule, type FormatRule, type RuleKind } from "@/lib/condFormat";
+import { cellRule, colRange, databarColor, DEFAULT_REVIEW_RULE, isClosedRisk, rangeShare, rowRule, scaleBackground, TONE_STYLE, visualRule, type FormatRule, type RuleKind } from "@/lib/condFormat";
 import { FormDialog } from "@/components/FormDialog";
 import { ruleText, type FormatCol } from "@/components/FormatRulesEditor";
 import { useRegions } from "@/api/sites";
@@ -916,13 +916,16 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   }));
   const fmtNow = new Date();
   // a rule on a column the screen does not offer (hidden from this reader, or gone from the register) never applies
-  const liveRules = tbl.rules?.filter((r) => formatCols.some((c) => c.id === r.col));
+  // Risks: until the person saves rules of their own, a past next review date shows red (built-in rule, RG-RSK)
+  const builtIn = key === "risks" && !tbl.rules && formatCols.some((c) => c.id === DEFAULT_REVIEW_RULE.col);
+  const liveRules = builtIn ? [DEFAULT_REVIEW_RULE] : tbl.rules?.filter((r) => formatCols.some((c) => c.id === r.col));
   const fmtOf = (r: (typeof items)[number], id: string) => {
     const c = fieldCols.find((x) => `f:${x.code}` === id);
     return c ? { v: r.data[c.code] as unknown, shown: showValue(c, r.data[c.code], i18n.language, t) } : { v: undefined, shown: undefined };
   };
   const cellFmt = (id: string, r: (typeof items)[number]) => {
     const x = fmtOf(r, id);
+    if (builtIn && isClosedRisk(r.data.status)) return undefined;
     return cellRule(liveRules, id, x.v, fmtNow, x.shown);
   };
   const rowFmt = (r: (typeof items)[number]) => rowRule(liveRules, (col) => fmtOf(r, col), fmtNow);
