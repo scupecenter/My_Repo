@@ -326,7 +326,7 @@ describe('visibility: regions and modules (B3, VI-04)', () => {
     expect((await nobody.api.call('get', '/project-status')).status).toBe(403);
     expect((await nobody.api.call('get', '/project-status/snapshots')).status).toBe(403);
     expect((await nobody.api.call('get', `${DASH}/export`)).status).toBe(403);
-    const anon = await exporter.api.raw('get', DASH).set('Cookie', 'pmis_session=bad');
+    const anon = await exporter.api.raw('get', DASH).set('Cookie', 'sham_session=bad');
     expect(anon.status).toBe(401);
   });
 });
@@ -489,7 +489,7 @@ describe('export of the current view', () => {
     });
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toMatch(/text\/csv/);
-    expect(res.headers['content-disposition']).toMatch(/GSDN_Dashboard_\d{4}-\d{2}-\d{2}\.csv/);
+    expect(res.headers['content-disposition']).toMatch(/PMIS_Dashboard_\d{4}-\d{2}-\d{2}\.csv/);
     const body = (res.body as Buffer).toString('utf8');
     expect(body.charCodeAt(0)).toBe(0xfeff);
     expect(body).toContain('section,item,metric,value');

@@ -1,6 +1,6 @@
 # test(dashboard-perf): diagnostic of the export time (no behaviour change)
 
-Status: DIAGNOSTIC, draft. Product: Telecom Site Delivery Workspace.
+Status: DIAGNOSTIC, draft. Product: Sham PMIS.
 
 Why: GET /dashboard/export on 1000 synthetic sites stays over its 2000 ms budget on several heads (2134 to 2323 ms), with a tight spread and after the allowed rounds. The export makes three dash_overview calculations (the view on screen, CW and TE) and then builds the workbook. This PR only measures where the time goes.
 
