@@ -25,7 +25,7 @@ export function MeetingCarry({ record, canEdit }: { record: RegisterRecord; canE
     {button && <section className="rounded-md border border-line p-3 text-sm" data-testid="reg-carry" aria-label={t('meetingCarry.title')}>
       <button type="button" className="btn" data-testid="reg-carry-btn" disabled={carry.isPending} title={t('meetingCarry.hint')}
         onClick={() => carry.mutate(record.id, { onSuccess: (r) => toast(t('meetingCarry.done', { count: r.carried })) })}>{t('meetingCarry.title')}</button>
-      {carry.isError && <p className="mt-1 text-lateInk" data-testid="reg-carry-error">{registerErrorMessage(t, carry.error)}</p>}
+      {carry.isError && <p role="alert" className="mt-1 text-lateInk" data-testid="reg-carry-error">{registerErrorMessage(t, carry.error)}</p>}
     </section>}
     </>
   );
