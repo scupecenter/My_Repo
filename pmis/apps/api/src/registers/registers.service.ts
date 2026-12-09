@@ -146,6 +146,7 @@ interface RecordRow {
   /** 6021: the record this one recurs from (the previous occurrence), when the visible current version of it exists */
   recurrence_of_id: string | null;
   recurrence_of_state: string | null;
+  recurrence_of_register_key: string | null;
   locked: boolean;
   warnings: unknown[] | null;
   purchase_requests: Record<string, unknown> | null;
@@ -422,6 +423,7 @@ export class RegistersService {
         EXISTS (SELECT 1 FROM register_records o WHERE o.entity_id = r.entity_id AND o.state IN ('entry', 'in_review', 'in_approval')) AS has_open,
         (SELECT ro.id::text FROM register_records ro WHERE ro.entity_id = r.recurrence_of_entity_id AND ro.is_current LIMIT 1) AS recurrence_of_id,
         (SELECT ro.state FROM register_records ro WHERE ro.entity_id = r.recurrence_of_entity_id AND ro.is_current LIMIT 1) AS recurrence_of_state,
+        (SELECT ro.register_key FROM register_records ro WHERE ro.entity_id = r.recurrence_of_entity_id AND ro.is_current LIMIT 1) AS recurrence_of_register_key,
         EXISTS (SELECT 1 FROM entity_locks rl WHERE rl.target_kind = 'register_record' AND rl.target_id = r.id AND rl.unlocked_at IS NULL) AS locked,
         ${Prisma.raw(TS_TEXT('r.created_at'))} AS ts
       FROM register_records r
@@ -487,6 +489,12 @@ export class RegistersService {
     if (entity !== undefined) {
       if (!uuidSchema.safeParse(entity).success) throw problems.validation([{ path: '/entity_id', code: 'invalid', message: 'entity_id is a uuid.' }]);
       conds.push(Prisma.sql`r.entity_id = ${entity}::uuid`);
+    }
+    // 0.15.9654 list filter (spec #1571): only the records that recur from the given previous occurrence; the value is the previous record's id or its entity id
+    const recOf = oneParam(q, 'recurrence_of');
+    if (recOf !== undefined) {
+      if (!uuidSchema.safeParse(recOf).success) throw problems.validation([{ path: '/recurrence_of', code: 'invalid', message: 'recurrence_of is a uuid.' }]);
+      conds.push(Prisma.sql`r.recurrence_of_entity_id = COALESCE((SELECT p.entity_id FROM register_records p WHERE p.id = ${recOf}::uuid LIMIT 1), ${recOf}::uuid)`);
     }
     // W8 item 5 (0.15.68): one token = contains on the Site ID and the record's values; a pasted list = each Site ID or Site Owner ID exactly
     const search = parseSiteSearch(oneParam(q, 'q'));
@@ -713,7 +721,7 @@ export class RegistersService {
       const dot = dc ? evidenceDot(dc) : undefined;
       if (dot) dto.docs = dot;
       if (r.task_id && r.task_code) dto.task = { id: r.task_id, task_code: r.task_code };
-      if (r.recurrence_of_id) dto.recurrence_of = { id: r.recurrence_of_id, state: r.recurrence_of_state };
+      if (r.recurrence_of_id) dto.recurrence_of = { id: r.recurrence_of_id, state: r.recurrence_of_state, register_key: r.recurrence_of_register_key };
       if (r.register_key === 'quality' && r.record_type === 'snag') {
         const qs = qcSnags.get(r.entity_id);
         dto.qc_snag = qs ? { id: qs.id, state: QC_STATE[qs.status] ?? qs.status, scope: qs.scope, link: 'linked' }
