@@ -39,11 +39,17 @@ CREATE OR REPLACE FUNCTION wh_contract_qty(p_item uuid) RETURNS TABLE (qty numer
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE own numeric; f int[]; total numeric; n integer; wh int[];
 BEGIN
-  -- grant-gate: a signed-in actor, and the typed quantity only to a caller who may view the Warehouse (the BOQ branch below keeps its own contract_boq region check).
-  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
-  wh := public.wf_actor_regions('warehouse', 'view');
-  IF wh IS NULL OR cardinality(wh) > 0 THEN
+  -- grant-gate: a signed-in actor, or a signed job context (via = job with a job_name); nothing else. The typed quantity goes to an actor only if they may view the Warehouse (the job path keeps its own gate above); the BOQ branch below keeps its own contract_boq region check.
+  IF public.app_actor() IS NULL AND (public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'wh_contract_qty: sign in or job context required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF public.app_actor() IS NULL THEN
     SELECT i.contract_qty INTO own FROM public.warehouse_items i WHERE i.id = p_item;
+  ELSE
+    wh := public.wf_actor_regions('warehouse', 'view');
+    IF wh IS NULL OR cardinality(wh) > 0 THEN
+      SELECT i.contract_qty INTO own FROM public.warehouse_items i WHERE i.id = p_item;
+    END IF;
   END IF;
   IF (public.contract_baseline_cfg() ->> 'boq_wins') = 'true' THEN
     f := public.wf_actor_regions('contract_boq', 'view');
