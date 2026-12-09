@@ -1899,6 +1899,7 @@
     "section_data_schedules": "Schedules",
     "section_data_values": "System values",
     "section_data_file-limits": "Files and exports limits",
+    "section_data_time-zone": "Time zone",
     "section_registers_meeting-carry": "Carry open actions"
   },
   "scopeMatch": {
@@ -11878,6 +11879,15 @@
     "carried_to": "Carried to: {{title}} ({{date}})",
     "recurrence": "Recurrence of",
     "recurrence_title": "The previous occurrence of this record"
+  },
+  "orgTimeZone": {
+    "title": "Time zone",
+    "note": "The organisation time zone. It sets what \"today\" means for SLA ages and reminders, the hour of the nightly jobs, day counts, and the date filters. It starts at Africa/Tripoli, the zone used before, so nothing changes until you save. Times already stored do not change; only how a day and an hour are read.",
+    "label": "Organisation time zone",
+    "hint": "Default {{def}}. Pick a zone from the list or type its name, for example Africa/Tripoli.",
+    "now": "Now in this zone: {{time}}",
+    "invalid": "That is not a time zone name the system knows.",
+    "save": "Save time zone"
   },
   "knowledge": {
     "title": "Knowledge base",

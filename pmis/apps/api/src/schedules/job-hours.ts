@@ -17,6 +17,29 @@ export const JOB_HOUR_KEYS = Object.keys(JOB_HOUR_DEFAULTS) as JobHourKey[];
 export const RUN_NOW_CODES = ['daily', 'notification_policy', 'storage_purge', 'malware_rescan', 'integrity'] as const;
 export type RunNowCode = (typeof RUN_NOW_CODES)[number];
 
+/** The organisation time zone (setting calc.timezone, migration 4873). The default is the zone the code used before. */
+export const ORG_TIME_ZONE_DEFAULT = 'Africa/Tripoli';
+let orgTz: string = ORG_TIME_ZONE_DEFAULT;
+
+/** The organisation time zone, synchronous like `jobHour`. SchedulesService refreshes it from `org_time_zone()`. */
+export function orgTimeZone(): string {
+  return orgTz;
+}
+
+/** True for a zone name Intl knows. */
+export function isTimeZone(tz: unknown): tz is string {
+  if (typeof tz !== 'string' || tz.length === 0 || tz.length > 64) return false;
+  try { new Intl.DateTimeFormat('en-CA', { timeZone: tz }); return true; } catch { return false; }
+}
+
+/** Replaces the cached zone. An unknown value keeps the default. A change calls the listeners so each timer is set again. */
+export function applyOrgTimeZone(tz: unknown): void {
+  const next = isTimeZone(tz) ? tz : ORG_TIME_ZONE_DEFAULT;
+  const changed = next !== orgTz;
+  orgTz = next;
+  if (changed) for (const cb of listeners) cb();
+}
+
 let current: Partial<Record<JobHourKey, number>> = {};
 const listeners = new Set<() => void>();
 
@@ -44,4 +67,5 @@ export function applyJobHours(values: Record<string, unknown>): void {
 
 export function resetJobHours(): void {
   current = {};
+  orgTz = ORG_TIME_ZONE_DEFAULT;
 }

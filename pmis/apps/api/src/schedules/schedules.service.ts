@@ -8,8 +8,9 @@ import { DbService } from '../db/db.service';
 import { StorageJobsService } from '../documents/storage-jobs.service';
 import { JobsService } from '../jobs/jobs.service';
 import { IntegrityService } from '../logs/integrity.service';
-import { applyJobHours, JOB_HOUR_DEFAULTS, RUN_NOW_CODES, type RunNowCode } from './job-hours';
+import { applyJobHours, applyOrgTimeZone, JOB_HOUR_DEFAULTS, RUN_NOW_CODES, type RunNowCode } from './job-hours';
 import { jobHoursPutSchema, runNowSchema } from './schedules.schema';
+import { applyContext, jobContext } from '../logs/context';
 
 interface HoursJson {
   daily: number;
@@ -51,11 +52,16 @@ export class SchedulesService implements OnModuleInit, OnModuleDestroy {
     if (this.timer) clearInterval(this.timer);
   }
 
-  /** Reads the effective hours outside any request. A failure keeps the previous values. */
+  /** Reads the effective hours outside any request. A failure keeps the previous values. Runs under the signed boot_config job context: the readers it calls are definer doors that need a signed-in actor or a signed job. */
   async refresh(): Promise<void> {
     try {
-      const rows = await this.db.client.$queryRaw<{ j: HoursJson }[]>`SELECT job_hours_json() AS j`;
-      if (rows[0]) applyJobHours(rows[0].j as unknown as Record<string, unknown>);
+      await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext('boot_config'));
+        const rows = await tx.$queryRaw<{ j: HoursJson }[]>`SELECT job_hours_json() AS j`;
+        if (rows[0]) applyJobHours(rows[0].j as unknown as Record<string, unknown>);
+        const z = await tx.$queryRaw<{ tz: string }[]>`SELECT org_time_zone() AS tz`;
+        if (z[0]) applyOrgTimeZone(z[0].tz);
+      });
     } catch (e) {
       this.log.warn(`could not read the job hours, keeping the last values: ${(e as Error).message}`);
     }

@@ -12,7 +12,7 @@ import { parse, uuidSchema } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService, Tx } from '../db/db.service';
 import { nextRunAt } from '../jobs/jobs.service';
-import { jobHour, onJobHoursChange } from '../schedules/job-hours';
+import { jobHour, onJobHoursChange, orgTimeZone } from '../schedules/job-hours';
 import { applyContext, jobContext } from './context';
 
 export type LogName = 'audit' | 'security';
@@ -85,7 +85,7 @@ export class IntegrityService implements OnApplicationBootstrap, OnModuleDestroy
   private schedule(): void {
     if (this.stopped) return;
     if (this.timer) clearTimeout(this.timer);
-    const at = nextRunAt(new Date(), 'Africa/Tripoli', jobHour('integrity'));
+    const at = nextRunAt(new Date(), orgTimeZone(), jobHour('integrity'));
     this.timer = setTimeout(() => {
       void this.nightly().finally(() => this.schedule());
     }, Math.max(1_000, at.getTime() - Date.now()));
