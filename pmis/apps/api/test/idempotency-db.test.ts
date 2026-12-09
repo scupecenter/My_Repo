@@ -6,6 +6,16 @@ import { DbService } from '../src/db/db.service';
 import { applyLimits, limit, resetLimits } from '../src/ops/ops-limits';
 import { startApp, superDb } from './helpers';
 
+// 9514: the write doors refuse a session without the signed idempotency job context; run the direct call as that job, then clear it.
+const jobQuery = async (db: PgClient, sql: string, params?: unknown[]) => {
+  await db.query(`SELECT set_config('app.job_name', 'idempotency', false)`);
+  try {
+    return await db.query(sql, params);
+  } finally {
+    await db.query(`SELECT set_config('app.job_name', '', false)`);
+  }
+};
+
 /** The Idempotency-Key store lives in PostgreSQL (migration 1405): a restart or a second process sees the same entries. */
 let app: NestExpressApplication;
 let idem: IdempotencyService;
@@ -105,7 +115,7 @@ describe('Idempotency-Key in the database', () => {
       for (let i = 0; i < 5; i++) {
         await solo.query(`INSERT INTO idempotency_keys (id, body_hash, at_ms, state, result) VALUES ($1, $2, $3, 'done', '{"v":1}'::jsonb)`, [`${user}|sweep|k${i}-${TAG}-0000`, 'a'.repeat(64), base - i * 1000]);
       }
-      await solo.query(`SELECT idem_sweep($1::bigint, $2::bigint, $3::bigint, 2)`, [base, 24 * 3600_000, 600_000]);
+      await jobQuery(solo, `SELECT idem_sweep($1::bigint, $2::bigint, $3::bigint, 2)`, [base, 24 * 3600_000, 600_000]);
       const left = await solo.query(`SELECT id FROM idempotency_keys WHERE id LIKE $1 ORDER BY at_ms DESC`, [`${user}|sweep|%`]);
       expect(left.rows.map((r) => r.id.split('|')[2].slice(0, 2))).toContain('k0');
       expect(left.rows.length).toBeLessThanOrEqual(2);
@@ -113,5 +123,21 @@ describe('Idempotency-Key in the database', () => {
     } finally {
       await solo.end();
     }
+  });
+
+  it('the write doors refuse a session without the signed idempotency job context (9514)', async () => {
+    const id = `${user}|gate|k-${TAG}-00000000`;
+    const hash = 'a'.repeat(64);
+    const now = Date.now();
+    for (const call of [
+      `SELECT idem_begin('${id}', '${hash}', ${now}::bigint, 1000::bigint, 1000::bigint)`,
+      `SELECT idem_finish('${id}', '{"v":1}'::jsonb)`,
+      `SELECT idem_release('${id}')`,
+      `SELECT idem_sweep(${now}::bigint, 1000::bigint, 1000::bigint, 10)`,
+    ]) {
+      await expect(sdb.query(call)).rejects.toMatchObject({ code: '42501' });
+    }
+    // idem_get is a read of the caller's own row and stays open to the role.
+    await expect(sdb.query(`SELECT idem_get('${id}', '${hash}')`)).resolves.toBeDefined();
   });
 });
