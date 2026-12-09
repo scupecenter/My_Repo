@@ -142,6 +142,23 @@ export const useRegisterLinkSuggest = (key: string, field: string, siteId: strin
     queryKey: ['register-link-suggest', key, field, siteId ?? null, hint], enabled, staleTime: 30_000,
     queryFn: () => api.get<{ items: LinkSuggestion[] }>(`/registers/${key}/link-suggest/${field}`, { query: { ...(siteId ? { site_id: siteId } : {}), ...(hint ? { hint } : {}) } }).then((r) => r.items),
   });
+
+/** L7: GET /registers/{key}/save-warnings: the conflicts a draft would meet later (team and scope, contract, expired permit). A warning, never a block. */
+export type SaveWarning = { kind: 'team_scope' | 'no_contract' | 'permit_expired'; message: string };
+export const useRegisterSaveWarnings = (key: string, siteId: string | null | undefined, data: Record<string, unknown>, enabled: boolean) => {
+  const json = JSON.stringify(data);
+  return useQuery({
+    queryKey: ['register-save-warnings', key, siteId ?? null, json], enabled: enabled && json.length <= 4000, staleTime: 15_000,
+    queryFn: () => api.get<{ warnings: SaveWarning[] }>(`/registers/${key}/save-warnings`, { query: { ...(siteId ? { site_id: siteId } : {}), data: json } }).then((r) => r.warnings),
+  });
+};
+
+/** L3: GET /registers/links/health: per declared link the rows, the dangling ids and the rows with no value, with example records (System Admin only). */
+export type LinkHealthExample = { record_id: string; entity_id: string; site_id?: string | null; value?: string };
+export type RegisterLinkHealth = { register_key: string; field_code: string; target_register: string; rows: number; with_value: number; orphan_rows: number; empty_rows: number; orphans: LinkHealthExample[]; empties: LinkHealthExample[] };
+export const useRegisterLinkHealth = (enabled = true) =>
+  useQuery({ queryKey: ['register-link-health'], enabled, staleTime: 60_000, retry: false, queryFn: () => api.get<{ items: RegisterLinkHealth[] }>('/registers/links/health').then((r) => r.items) });
+
 /** D60 follow-up: orphan counts per declared link (GET /registers/links/orphans, System Admin only). */
 export type RegisterLinkOrphan = { register_key: string; field_code: string; target_register: string; rows_with_value: number; orphan_rows: number };
 export const useRegisterLinkOrphans = (enabled = true) =>
@@ -164,13 +181,3 @@ export type SiteLinkedItem = { entity_id: string; record_id?: string; record_typ
 export type SiteLinkedRegister = { register_key: string; name_en: string; name_ar?: string | null; count: number; linked: boolean; items: SiteLinkedItem[] };
 export const useSiteLinked = (siteId: string, enabled = true) =>
   useQuery({ queryKey: ['site-linked', siteId], enabled, queryFn: () => api.get<{ items: SiteLinkedRegister[] }>(`/registers/site-linked/${siteId}`).then((r) => r.items) });
-
-/** L7: GET /registers/{key}/save-warnings: the conflicts a draft would meet later (team and scope, contract, expired permit). A warning, never a block. */
-export type SaveWarning = { kind: 'team_scope' | 'no_contract' | 'permit_expired'; message: string };
-export const useRegisterSaveWarnings = (key: string, siteId: string | null | undefined, data: Record<string, unknown>, enabled: boolean) => {
-  const json = JSON.stringify(data);
-  return useQuery({
-    queryKey: ['register-save-warnings', key, siteId ?? null, json], enabled: enabled && json.length <= 4000, staleTime: 15_000,
-    queryFn: () => api.get<{ warnings: SaveWarning[] }>(`/registers/${key}/save-warnings`, { query: { ...(siteId ? { site_id: siteId } : {}), data: json } }).then((r) => r.warnings),
-  });
-};
