@@ -230,9 +230,9 @@ function RunDetail({ id }: { id: string }) {
 <>
 {d.master_value ?? '—'}
 </>) },
-    { id: 'pmis', label: t('mi.col_pmis'), w: 160, card: 'line', text: (d) => String(d.pmis_value ?? '—'), cell: (d) => (
+    { id: 'pmis', label: t('mi.col_pmis'), w: 160, card: 'line', text: (d) => String(d.sham_value ?? '—'), cell: (d) => (
 <>
-{d.pmis_value ?? '—'}
+{d.sham_value ?? '—'}
 </>) },
     { id: 'kind', label: t('mi.col_kind'), w: 130, card: 'status', text: (d) => t(`mi.kind_${d.kind}`), cell: (d) => (
 <>
