@@ -4,7 +4,7 @@ import { isBlockedAddress } from "../integrations/outbound.service";
 
 /**
  * AI foundation (migration 1661, contract 0.15.1661): the one HTTPS client that talks to a configured provider
- * (OpenAI-compatible chat completions; a local Ollama/vLLM/llama.cpp server or an external provider speak the same API).
+ * (provider-compatible chat completions; a local model server or an external provider speak the same API).
  * No SDK, no new dependency. The provider abstraction: the setting picks the active provider and each provider carries
  * its own endpoint, model list with a default, and timeout; a failed call may fall back to the other provider once.
  * The endpoint rule (checked again at every call): an external provider needs https and a public address and is locked

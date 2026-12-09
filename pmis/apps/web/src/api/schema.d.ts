@@ -21080,7 +21080,7 @@ export interface components {
             nav: components["schemas"]["ModuleKey"][];
         };
         AiProviderCfg: {
-            /** @description OpenAI-compatible base URL; empty until configured. local: loopback or private addresses only. external: https, public address. */
+            /** @description Provider-compatible base URL; empty until configured. local: loopback or private addresses only. external: https, public address. */
             endpoint_url: string;
             /** @description The model list of this provider. */
             models: string[];
