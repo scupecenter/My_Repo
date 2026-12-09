@@ -2,7 +2,6 @@ import { Logger } from '@nestjs/common';
 import { json } from 'express';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import type { IncomingMessage, ServerResponse } from 'node:http';
 import { appModuleFor } from './app.module';
 import { redactPathForLog } from './common/redact';
 import { requestIdMiddleware, securityHeaders } from './common/request-id';
@@ -22,12 +21,14 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
   app.disable('x-powered-by');
   // nginx sits in front on this host: believe X-Forwarded-For from the loopback address only.
   app.set('trust proxy', 'loopback');
-  // FT-14 (4263): the GitHub webhook is HMAC-signed over the raw body, so the parser keeps the raw bytes for that
-  // one path only; every other route keeps JSON only (like the CSP-report line below).
+  // 4296 + FT-14 (4263): the raw body is kept only for the HMAC-signed integration webhooks (inbound sync, e-sign
+  // callback, GitHub), so the signature is verified over the exact bytes the provider sent.
   app.useBodyParser('json', {
     limit: '100kb',
-    verify: (req: IncomingMessage & { rawBody?: Buffer }, _res: ServerResponse, buf: Buffer) => {
-      if (req.url?.startsWith(`/${API_PREFIX}/integrations/github/webhook`)) req.rawBody = buf;
+    verify: (req: { originalUrl?: string; rawBody?: Buffer }, _res: unknown, buf: Buffer) => {
+      if (/\/integrations\/(github\/webhook|sync\/(erp|jira)\/webhook|esign\/callback)(\?|$)/.test(req.originalUrl ?? '')) {
+        req.rawBody = Buffer.from(buf);
+      }
     },
   });
   // SEC-3: browsers send CSP reports as application/csp-report or application/reports+json. Parsed on that one path only; every other route keeps JSON only.
