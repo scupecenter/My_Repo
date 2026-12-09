@@ -30,6 +30,8 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/auth/local/password-reset/request'],
   ['post', '/auth/local/password-reset/confirm'],
   ['post', '/auth/local/step-up'],
+  // AU-08 (migration 9537; apps/api: auth): the break-glass sign-in.
+  ['post', '/auth/break-glass'],
   // Contract 0.5.0 and 0.6.0: two-factor (TOTP) for local accounts and its one-time enrolment code (apps/api: auth, users; migrations 0033, 0034).
   ['post', '/auth/local/2fa'],
   ['post', '/auth/local/2fa/device-code'],
@@ -580,6 +582,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/imports/merge'],
   ['put', '/settings/imports/merge'],
   ['get', '/settings/site-merge/log'],
+  // AU-08 (migration 9537; apps/api: settings): the network ranges of the break-glass account (System Admin).
+  ['get', '/settings/break-glass'],
+  ['put', '/settings/break-glass'],
   ['get', '/settings/template-change-notice'],
   ['put', '/settings/template-change-notice'],
   // Contract 0.15.1 (migration 0081; apps/api: settings): the shared layout of the side menu.

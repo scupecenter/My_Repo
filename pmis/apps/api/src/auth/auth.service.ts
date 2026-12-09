@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { isIP } from 'node:net';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { DbService } from '../db/db.service';
@@ -24,6 +25,9 @@ import { PasskeyService, passkeySignInBody } from '../security/passkeys.service'
 const signInCtx = (ip: string | null, userAgent: string | undefined, requestId: string, sessionId?: string): RequestContext => ({
   ip, userAgent: userAgent ? userAgent.slice(0, UA_MAX) : null, requestId: requestId || null, sessionId: sessionId ?? null, authMethod: 'local', via: 'manual',
 });
+
+/** POST /auth/break-glass: the account's email (username), its password and the current authenticator code (totp), in one request (ADR 0002 item 7, migration 9537). */
+export const breakGlassSchema = z.object({ username: z.string().min(1).max(254), password: z.string().min(1).max(128), totp: z.string().trim().regex(/^[0-9]{6}$/) }).strict();
 
 export const loginSchema = z.object({ identifier: z.string().min(1).max(254), password: z.string().min(1).max(128) }).strict();
 const codeFields = {
@@ -397,6 +401,73 @@ export class AuthService {
       if (out.fail === 'expired') throw problems.unauthenticated('This sign-in has expired. Enter your password again.');
       throw this.twoFactor.problem(out.fail as 'bad' | 'replay' | 'locked', false);
     }
+    return this.sessionFor(out.created.token, ip);
+  }
+
+  /**
+   * POST /auth/break-glass (AU-08, ADR 0002 item 7). The one local break-glass account signs in with its email, password and a TOTP code, and only from an
+   * address inside break_glass.internal_cidrs. Every attempt writes a security log row (an address outside the ranges, an unknown account, a wrong password
+   * or code, a lock). A success writes break_glass_used (the security alert rule mails every System Admin) and a privileged audit row. Every failure after
+   * the network check is the same 401, so an attacker learns neither which account exists nor which factor failed.
+   */
+  async breakGlassSignIn(rawBody: unknown, ip: string | null, userAgent: string | undefined, requestId: string): Promise<{ token: string; body: SessionBody }> {
+    const parsed = breakGlassSchema.safeParse(rawBody);
+    if (!parsed.success) throw new ProblemException(400, 'validation_failed', { detail: 'username, password and totp (6 digits) are required.', errors: zodErrors(parsed.error) });
+    const { password } = parsed.data;
+    const code = parsed.data.totp;
+    const identifier = normaliseIdentifier(parsed.data.username);
+    const masked = this.hmac.mask(identifier);
+    const ctx: RequestContext = { ip, userAgent: userAgent ? userAgent.slice(0, UA_MAX) : null, requestId: requestId || null, sessionId: null, authMethod: 'break_glass', via: 'manual' };
+    const ipValue = ip && isIP(ip) ? ip : null;
+
+    const inside = await this.db.client.$queryRaw<{ ok: boolean }[]>(Prisma.sql`SELECT auth_break_glass_network_ok(${ipValue}::inet) AS ok`);
+    if (inside[0]?.ok !== true) {
+      await this.syslog.write('warn', 'break_glass_refused', { reason: 'outside_network', ip }, undefined, requestId);
+      await this.securityLog.write({ event: 'sign_in_failed', outcome: 'failure', identifier, ctx, detail: { method: 'break_glass', reason: 'outside_network' } });
+      throw problems.forbidden('action_forbidden', 'Break-glass sign-in is not available from this network.');
+    }
+    const wait = await this.limiter.hit(`break-glass:ip:${ip ?? 'unknown'}`, 10, 15 * 60_000);
+    if (wait) {
+      await this.securityLog.write({ event: 'sign_in_rate_limited', outcome: 'failure', identifier, ctx, detail: { method: 'break_glass' } });
+      throw problems.rateLimited(wait);
+    }
+    const fail = async (userId: string | null, reason: string): Promise<never> => {
+      await this.syslog.write('warn', 'break_glass_failed', { identifier_hmac: masked, reason, ip }, userId ?? undefined, requestId);
+      await this.securityLog.write({ event: 'sign_in_failed', outcome: 'failure', userId, identifier, ctx, detail: { method: 'break_glass', reason } });
+      throw problems.invalidCredentials();
+    };
+
+    const rows = await this.db.client.$queryRaw<LookupRow[]>(Prisma.sql`SELECT user_id::text AS user_id, password_hash, false AS must_change, locked_until, status::text AS status
+      FROM auth_break_glass_lookup(${identifier})`);
+    const row = rows[0];
+    const locked = !!row?.locked_until && row.locked_until.getTime() > Date.now();
+    const eligible = !!row && !locked && row.status === 'active';
+    let ok = false;
+    if (eligible && row) ok = await this.passwords.verify(row.password_hash, password);
+    else await this.passwords.dummyVerify(password);
+    if (!row) return fail(null, 'no_match');
+    if (!eligible) return fail(row.user_id, locked ? 'locked' : 'status');
+
+    const out = await this.asUser(row.user_id, async () => {
+      await this.db.tx.$executeRaw`SELECT auth_local_result(${row.user_id}::uuid, ${ok}::boolean)`;
+      if (!ok) return { fail: 'bad_password' } as const;
+      const r = await this.twoFactor.check(row.user_id, { code });
+      if (!r.ok) {
+        await this.twoFactor.logFailure(row.user_id, r.reason, r.via, ip, 'sign_in', requestId);
+        return { fail: r.reason === 'locked' ? 'locked' : 'bad_code' } as const;
+      }
+      const created = await this.sessions.createBreakGlass(row.user_id, ip, userAgent);
+      await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('break_glass_sign_in', 'user', ${row.user_id}::text, NULL::jsonb,
+        ${JSON.stringify({ ip, method: 'password_totp' })}::jsonb, 'Break-glass sign-in')`);
+      return { created } as const;
+    }, ctx);
+    if ('fail' in out) return fail(row.user_id, out.fail);
+    const c: RequestContext = { ...ctx, sessionId: out.created.id };
+    await this.securityLog.write({ event: 'two_factor_passed', outcome: 'success', userId: row.user_id, ctx: c, detail: { via: 'totp', purpose: 'break_glass' } });
+    await this.securityLog.write({ event: 'sign_in_succeeded', outcome: 'success', userId: row.user_id, identifier, ctx: c, detail: { method: 'break_glass' } });
+    await this.securityLog.write({ event: 'break_glass_used', outcome: 'success', userId: row.user_id, ctx: c, detail: { method: 'break_glass' } });
+    await this.syslog.write('warn', 'break_glass_ok', { ip }, row.user_id, requestId);
+    this.states.invalidate(row.user_id);
     return this.sessionFor(out.created.token, ip);
   }
 

@@ -460,7 +460,7 @@ export interface paths {
         put?: never;
         /**
          * Break-glass local admin sign-in (internal network only)
-         * @description Accepted only from `internal_cidrs`. Every attempt is written to the System Log; success is audited as privileged and emailed to all System Admins. Locked 15 min after 5 failures.
+         * @description Accepted only from `internal_cidrs`. Every attempt is written to the System Log; success is audited as privileged and emailed to all System Admins. Locked 15 min after 5 failures. An address outside the ranges is 403 `action_forbidden` (logged as a failed sign-in, reason `outside_network`). Every other failure (unknown account, wrong password, wrong code, a lock) is the same 401 `invalid_credentials`. Migration 9537 (AU-08).
          */
         post: operations["breakGlassLogin"];
         delete?: never;
@@ -8277,6 +8277,30 @@ export interface paths {
          * @description 0.15.203. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden`). `days` 1 to 365 (422 `validation_failed`, path `/days`), a reason and If-Match. Saving the values in force is 409 `invalid_transition`. Audited as `template_change_notice_update` with the values before and after.
          */
         put: operations["setTemplateChangeNotice"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/break-glass": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The network ranges the break-glass account may sign in from
+         * @description AU-08, migration 9537. System Admin only (403 otherwise).
+         */
+        get: operations["getBreakGlassNetworks"];
+        /**
+         * Change the network ranges of the break-glass account (step-up, reason, If-Match, audited)
+         * @description A System Admin only (a delegate is refused, 403). 1 to 20 ranges, each an IPv4 or IPv6 range; a range that covers every address is 422 `validation_failed`. Saving the ranges already in force is 409 `invalid_transition`. Audited as `break_glass_networks_update` with before and after.
+         */
+        put: operations["setBreakGlassNetworks"];
         post?: never;
         delete?: never;
         options?: never;
@@ -18767,6 +18791,20 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description AU-08, migration 9537. The setting `break_glass.internal_cidrs`: the network ranges the break-glass account may sign in from. */
+        BreakGlassNetworks: {
+            internal_cidrs: string[];
+            default_cidrs: string[];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+        };
+        BreakGlassNetworksInput: {
+            internal_cidrs: string[];
+            reason: string;
+        };
         MailModule: {
             enabled: boolean;
             version: number;
@@ -36038,7 +36076,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Signed in (session cookie set, max 60 minutes). */
+            /** @description Signed in (session cookie set, `auth_method` = `break_glass`, at most 60 minutes). */
             200: {
                 headers: {
                     "Set-Cookie"?: string;
@@ -49898,6 +49936,63 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImportsUploadPolicy"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getBreakGlassNetworks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BreakGlassNetworks"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setBreakGlassNetworks: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BreakGlassNetworksInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BreakGlassNetworks"];
                 };
             };
             401: components["responses"]["Unauthorized"];

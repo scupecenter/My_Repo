@@ -54,6 +54,17 @@ export class AuthController {
     return r.body;
   }
 
+  /** The break-glass account (AU-08): email, password and authenticator code in one request, from the internal network only. */
+  @Public()
+  @Post('break-glass')
+  @HttpCode(200)
+  async breakGlass(@Req() req: Request, @Res({ passthrough: true }) res: Response, @Body() body: unknown): Promise<SessionBody> {
+    this.needJson(req);
+    const { token, body: session } = await this.auth.breakGlassSignIn(body, req.ip ?? null, req.header('user-agent'), req.id ?? '');
+    this.sessions.setCookie(res, token);
+    return session;
+  }
+
   /** Second step of sign-in: the code (or a recovery code) with the pending sign-in cookie. */
   @Public()
   @Post('local/2fa')
@@ -162,7 +173,8 @@ export class AuthController {
   @Post('local/step-up')
   @HttpCode(200)
   stepUp(@Auth() auth: AuthContext, @Body() body: unknown): Promise<SessionBody> {
-    this.needLocal(auth);
+    // the break-glass account re-checks its password and code the same way (AU-08)
+    if (auth.session.authMethod !== 'break_glass') this.needLocal(auth);
     return this.auth.localStepUp(auth, body);
   }
 
