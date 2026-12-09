@@ -286,9 +286,12 @@ export class WarehouseConfigService {
   /**
    * 1517 (WH-11): the draft of a supplier return from the latest "returned to supplier" quarantine exit of the item (the movement and the quantity of its
    * line) and the supplier of the latest earlier return of that item. Only a suggestion the form fills; nothing is written.
+   * WH-10 (contract 0.15.1592): with no earlier return, the supplier comes from the order of the item's latest warehouse document that names one
+   * (`procurement_order_id`, 0320), else from the WL vendor of the region of the item's latest site movement (warehouse_region_vendors, D58) as plain text.
    */
   async rmaPrefill(auth: AuthContext, q: Query): Promise<unknown> {
     await this.access.requireRegions("warehouse", "view");
+    void auth;
     const item = oneParam(q, "item_id");
     if (!item || !uuidSchema.safeParse(item).success)
       throw problems.validation([{ path: "/item_id", code: "invalid", message: "item_id is a UUID." }]);
@@ -300,7 +303,29 @@ export class WarehouseConfigService {
       ORDER BY m.created_at DESC LIMIT 1`);
     const sup = await this.db.tx.$queryRaw<{ supplier: string; supplier_party_id: string | null }[]>(Prisma.sql`
       SELECT r.supplier, r.supplier_party_id::text AS supplier_party_id FROM wh_rma r WHERE r.item_id = ${item}::uuid ORDER BY r.created_at DESC LIMIT 1`);
-    return { movement: ex[0] ?? null, supplier: sup[0]?.supplier ?? null, supplier_party_id: sup[0]?.supplier_party_id ?? null };
+    // WH-10: the order named on the item's latest warehouse document that has one (read with the caller's own warehouse view); its supplier name comes through the narrow door wh_order_supplier (1593), since a warehouse viewer cannot read the Procurement register itself.
+    const ordRef = await this.db.tx.$queryRaw<{ order_id: string }[]>(Prisma.sql`
+      SELECT (r.data ->> 'procurement_order_id') AS order_id
+      FROM wh_movement_lines l
+      JOIN wh_movements m ON m.id = l.movement_id
+      JOIN register_records r ON r.entity_id = m.entity_id AND r.is_current AND r.state <> 'voided'
+      WHERE l.item_id = ${item}::uuid AND m.status <> 'cancelled'
+        AND (r.data ->> 'procurement_order_id') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+      ORDER BY m.created_at DESC LIMIT 1`);
+    const ord = ordRef[0]
+      ? await this.db.tx.$queryRaw<{ party_id: string | null; name: string | null }[]>(Prisma.sql`SELECT party_id, name FROM public.wh_order_supplier(${ordRef[0].order_id}::uuid)`)
+      : [];
+    // WH-10: the WL vendor of the region of the item's latest site movement (D58), the text fill of last resort.
+    const reg = await this.db.tx.$queryRaw<{ wl_vendor: string }[]>(Prisma.sql`
+      SELECT v.wl_vendor FROM warehouse_region_vendors v
+      WHERE v.region_id = (
+        SELECT m.region_id FROM wh_movements m JOIN wh_movement_lines l ON l.movement_id = m.id
+        WHERE l.item_id = ${item}::uuid AND m.status <> 'cancelled' AND m.region_id IS NOT NULL
+        ORDER BY m.created_at DESC LIMIT 1)`);
+    return {
+      movement: ex[0] ?? null, supplier: sup[0]?.supplier ?? null, supplier_party_id: sup[0]?.supplier_party_id ?? null,
+      order_supplier: ord[0]?.name ?? null, order_supplier_party_id: ord[0]?.party_id ?? null, region_vendor: reg[0]?.wl_vendor ?? null,
+    };
   }
 
   async createRma(auth: AuthContext, raw: unknown): Promise<unknown> {
