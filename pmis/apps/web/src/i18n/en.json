@@ -2541,7 +2541,20 @@
     "rel_report": "reports to you",
     "subject": "Subject",
     "body": "Message",
-    "no_contacts": "You have no manager set and nobody reports to you yet, so there is nobody to write to. Ask an administrator to set your manager."
+    "no_contacts": "You have no manager set and nobody reports to you yet, so there is nobody to write to. Ask an administrator to set your manager.",
+    "related": "About a record (optional)",
+    "related_none": "No record",
+    "related_site": "A site",
+    "related_task": "A task",
+    "related_record": "A register record",
+    "related_choose_site": "Choose a site",
+    "related_choose_task": "Choose a task",
+    "related_choose_register": "Choose a register",
+    "related_choose_record": "Choose a record",
+    "related_search": "Search records",
+    "related_kind_site": "Site",
+    "related_kind_task": "Task",
+    "related_kind_record": "Record"
   },
   "annPopup": {
     "kind": "Announcement. Please answer to continue.",

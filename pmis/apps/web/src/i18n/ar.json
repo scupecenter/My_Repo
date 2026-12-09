@@ -2545,7 +2545,20 @@
     "rel_report": "يتبع لك",
     "subject": "الموضوع",
     "body": "الرسالة",
-    "no_contacts": "لم يُحدَّد لك مدير مباشر ولا يتبعك أحد حاليًا، لذلك لا يوجد من تراسله. اطلب من المسؤول تحديد مديرك."
+    "no_contacts": "لم يُحدَّد لك مدير مباشر ولا يتبعك أحد حاليًا، لذلك لا يوجد من تراسله. اطلب من المسؤول تحديد مديرك.",
+    "related": "عن سجل (اختياري)",
+    "related_none": "بدون سجل",
+    "related_site": "موقع",
+    "related_task": "مهمة",
+    "related_record": "سجل في سجلّ",
+    "related_choose_site": "اختر موقعًا",
+    "related_choose_task": "اختر مهمة",
+    "related_choose_register": "اختر السجلّ",
+    "related_choose_record": "اختر السجل",
+    "related_search": "ابحث في السجلات",
+    "related_kind_site": "الموقع",
+    "related_kind_task": "المهمة",
+    "related_kind_record": "السجل"
   },
   "annPopup": {
     "kind": "تنبيه. يرجى الرد للمتابعة.",
