@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { QueryFallback } from '@/components/States';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { MAP_SEED, type UiMap } from '@/api/mapSettings';
@@ -8,6 +9,7 @@ import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { isSafeTileTemplate } from '@/lib/tileMap';
+import { CoordsCheck } from '@/components/CoordsCheck';
 import { FieldErr } from './Calendar';
 
 const ZOOMS: { key: 'min_zoom' | 'max_zoom' | 'default_zoom'; min: number; max: number }[] = [
@@ -29,7 +31,7 @@ export function MapSettings() {
   const can = canEditDisplayDefaults(me);
   const errs = fieldErrors(save.error);
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="map-settings-error">{errText(q.error, t)}</p>;
-  if (!q.data) return <p className="text-mute">{t('common.loading')}</p>;
+  if (!q.data) return <QueryFallback queries={[q]} />;
   const saved = q.data.sections as Partial<UiFeatures>;
   const v: UiMap = f ?? { ...MAP_SEED, ...saved.map };
   const urlBad = !isSafeTileTemplate(v.tile_url);
@@ -38,6 +40,7 @@ export function MapSettings() {
   const zoomBad = v.max_zoom < v.min_zoom;
   return (
     <div className="space-y-4" data-testid="page-map-settings">
+      <CoordsCheck />
       <section className="card space-y-3 p-4">
         <div><h2 className="font-bold">{t('maps.title')}</h2><p className="text-sm text-mute">{t('maps.note')}</p></div>
         <label className="flex items-center gap-2 text-sm">
@@ -76,6 +79,33 @@ export function MapSettings() {
           <span className="block text-xs text-mute">{t('maps.attribution_note')}</span>
           <FieldErr errs={errs} path="/sections/map/attribution" />
         </label>
+        <div className="space-y-3 border-t border-line pt-3" data-testid="maps-weather">
+          <div><h3 className="font-bold">{t('maps.weather_title')}</h3><p className="text-sm text-mute">{t('maps.weather_note')}</p></div>
+          <label className="block text-sm">
+            <span className="font-semibold">{t('maps.weather_mode')}</span>
+            <select className="input mt-1" disabled={!can} data-testid="maps-weather-mode" value={v.weather_mode} onChange={(e) => setF({ ...v, weather_mode: e.target.value as UiMap['weather_mode'] })}>
+              <option value="off">{t('maps.weather_mode_off')}</option>
+              <option value="manual">{t('maps.weather_mode_manual')}</option>
+              <option value="forecast">{t('maps.weather_mode_forecast')}</option>
+            </select>
+            <FieldErr errs={errs} path="/sections/map/weather_mode" />
+          </label>
+          {v.weather_mode === 'manual' && (
+            <div className="flex flex-wrap gap-4">
+              <label className="block text-sm">
+                <span className="font-semibold">{t('maps.weather_note_en')}</span>
+                <textarea className="input mt-1 w-full max-w-xl" rows={2} disabled={!can} maxLength={500} data-testid="maps-weather-note-en" value={v.weather_note_en} onChange={(e) => setF({ ...v, weather_note_en: e.target.value })} />
+                <FieldErr errs={errs} path="/sections/map/weather_note_en" />
+              </label>
+              <label className="block text-sm">
+                <span className="font-semibold">{t('maps.weather_note_ar')}</span>
+                <textarea className="input mt-1 w-full max-w-xl" rows={2} dir="rtl" disabled={!can} maxLength={500} data-testid="maps-weather-note-ar" value={v.weather_note_ar} onChange={(e) => setF({ ...v, weather_note_ar: e.target.value })} />
+                <FieldErr errs={errs} path="/sections/map/weather_note_ar" />
+              </label>
+            </div>
+          )}
+          {v.weather_mode === 'forecast' && <p className="text-sm text-mute" data-testid="maps-weather-external">{t('maps.weather_external')}</p>}
+        </div>
         <label className="block text-sm">
           <span className="font-semibold">{t('maps.route_link')}</span>
           <input type="text" dir="ltr" className="input mt-1 w-full max-w-xl" disabled={!can} maxLength={200} placeholder="https://www.google.com/maps/dir/{points}" data-testid="maps-route-link" value={v.route_link_url ?? ''} onChange={(e) => setF({ ...v, route_link_url: e.target.value })} />

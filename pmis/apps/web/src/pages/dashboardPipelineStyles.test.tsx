@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { PipelineNode } from "@/api/types";
-import { PIPE_STYLES, PipelineFlow, PipelineList, effectivePipeStyle } from "./dashboardPipelineStyles";
+import { flowPulses, PIPE_STYLES, PipelineFlow, PipelineList, effectivePipeStyle } from "./dashboardPipelineStyles";
 
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (k: string) => k, i18n: { language: "en" } }) }));
 
@@ -33,5 +33,22 @@ describe("pipeline styles (DB-M)", () => {
     expect(screen.getByTestId("pipe-node-MS1").textContent).toContain("100%");
     fireEvent.click(screen.getByTestId("pipe-node-MS2"));
     expect(onSelect).toHaveBeenCalledWith("MS2");
+  });
+});
+
+describe("Flow late threshold", () => {
+  it("pulses strictly above 20%, never for unknown or invalid figures", () => {
+    expect(flowPulses(0.2)).toBe(false);
+    expect(flowPulses(0.20001)).toBe(true);
+    expect(flowPulses(null)).toBe(false);
+    expect(flowPulses(NaN)).toBe(false);
+    expect(flowPulses(undefined)).toBe(false);
+  });
+  it("uses stage tokens, a connector, and explicit pulse metadata", () => {
+    render(<PipelineFlow nodes={nodes} lateShare={(n) => n.code === 'MS2' ? 0.21 : 0.2} />);
+    expect(screen.getByTestId('pipe-node-MS1').getAttribute('data-pulse')).toBe('false');
+    expect(screen.getByTestId('pipe-node-MS2').getAttribute('data-pulse')).toBe('true');
+    expect(screen.getByTestId('pipe-node-MS1').closest('li')?.getAttribute('style')).toContain('--ms-1');
+    expect(document.querySelectorAll('.pipeline-flow-link')).toHaveLength(1);
   });
 });
