@@ -468,6 +468,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | message_participants | KEEP | Thread participants. |
 | message_attachments | KEEP | Message attachments / files attached to chat messages (append-only, 8056; FT-10). |
 | message_links | KEEP | Message links (append-only, 8056). |
+| message_thread_prefs | KEEP | Per-person channel mute settings (8057); kept with the threads. |
 | message_versions | KEEP | Message versions (append-only, 8056). |
 | message_reads | KEEP | Message read markers (append-only, 8056). |
 | message_thread_prefs | KEEP | The per-user mute choice of a message thread (8057), kept with the messages. |
