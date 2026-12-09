@@ -233,3 +233,29 @@
 table th,table td{min-width:4.5rem;overflow-wrap:anywhere}
 table th[data-col='rowno'],table td[data-col='rowno']{min-width:0}
 .overflow-x-auto>table,.overflow-auto>table{min-width:100%}
+
+/* Visual review (OWASP v2): no horizontal page overflow on narrow/Arabic mobile layouts, and interactive
+   targets are at least 24px (WCAG 2.5.8 minimum) even where a utility class shrinks padding. Wide tables
+   keep scrolling inside their own overflow-x-auto containers. */
+html, body { overflow-x: clip; }
+#root { min-width: 0; }
+img, video, canvas, svg { max-width: 100%; }
+button, [role='tab'], [role='button'] { min-height: 24px; min-width: 24px; }
+select, textarea, input:not([type='checkbox']):not([type='radio']):not([type='hidden']):not([type='file']):not([type='range']):not([type='color']) { min-height: 24px; }
+a[href].btn, summary, [role='menuitem'], [role='switch'] { min-height: 24px; min-width: 24px; }
+input::placeholder, textarea::placeholder { color: var(--mute); opacity: 1; }
+p a.text-link, li a.text-link { text-decoration: underline; }
+
+/* Visual review (Report 1): complete V1, V5, V8 and V9.
+   V1: checkbox, radio, range, colour and file inputs are pointer targets too, so the 24px floor now covers
+       them (a link inside a line of text keeps the WCAG 2.5.8 inline exception).
+   V5: dialogs and fieldsets can not overflow a narrow or Arabic mobile viewport.
+   V8: in the dark theme a native date field kept its dark calendar glyph and faint segments on the dark
+       surfaces; the field forces the dark scheme and the picker glyph takes the ink colour.
+   V9: every link inside prose (a paragraph, a table cell, a description value, or a text-link list item) is
+       underlined, so a link is never told from the text around it by colour alone (WCAG 1.4.1). */
+input[type='checkbox'], input[type='radio'], input[type='range'], input[type='color'], input[type='file'] { min-height: 24px; min-width: 24px; }
+dialog, [role='dialog'], fieldset { max-width: 100vw; min-width: 0; }
+[data-theme='dark'] input[type='date'] { color-scheme: dark; color: var(--ink); }
+[data-theme='dark'] input[type='date']::-webkit-calendar-picker-indicator { filter: invert(0.85); }
+p a[href], td a[href], dd a[href] { text-decoration: underline; }
