@@ -34,11 +34,11 @@ describe('tools and equipment register', () => {
     expect(tpl.rowCount).toBe(1);
   });
 
-  it('feeds the expiry radar and seeds no matrix holder', async () => {
+  it('feeds the expiry radar and seeds the default matrix holders (migration 4159, R-G16)', async () => {
     const radar = await db.query(`SELECT value->'registers'->'tools_equipment'->>'field' AS f FROM settings WHERE key = 'expiry.radar'`);
     expect(radar.rows[0]?.f).toBe('next_due_date');
-    const holders = await db.query(`SELECT count(*)::int AS n FROM matrix_cells WHERE register_key = 'tools_equipment' AND region_id IS NULL`);
-    expect(holders.rows[0].n).toBe(0);
+    const holders = await db.query(`SELECT c.level, string_agg(r.code, ',' ORDER BY r.code COLLATE "C") AS roles FROM matrix_cells c JOIN matrix_cell_assignees a ON a.cell_id = c.id JOIN roles r ON r.id = a.ref_id WHERE c.register_key = 'tools_equipment' AND c.region_id IS NULL AND c.task_def_id IS NULL GROUP BY c.level ORDER BY c.level`);
+    expect(holders.rows).toEqual([{ level: 1, roles: 'INV_SUP' }, { level: 3, roles: 'PROJ_SUPPORT' }]);
   });
 
   it('carries the generator fields and list values (FT2-11)', async () => {
