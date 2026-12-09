@@ -21901,7 +21901,7 @@ paths:
       - {name: site_id, in: query, schema: {type: string, format: uuid}}
       - {name: status, in: query, schema: {$ref: '#/components/schemas/LibraryDocStatus'}}
       - {name: include_superseded, in: query, schema: {type: boolean}}
-      - {name: include_due, in: query, schema: {type: boolean}, description: '0.15.4980 (WH-18): also list the rows past their document type''s retention, hidden by default.'}
+      - {name: include_due, in: query, schema: {type: boolean}, description: '0.15.1515 (WH-18): also list the rows past their document type''s retention, hidden by default.'}
       - {$ref: '#/components/parameters/SiteSearch'}
       - {name: filter, in: query, schema: {type: string}, description: 'JSON of the filter tree (`FilterTree`).'}
       - {$ref: '#/components/parameters/Limit'}
@@ -21930,7 +21930,7 @@ paths:
       tags: [library]
       operationId: listLibraryDisposal
       summary: The due-for-disposal list (approved documents past their document type's retention; read-only)
-      description: '0.15.4980 (WH-18, migration 1515). `sites.documents` view; the caller''s regions and register modules apply, as in `GET /library/archive/rows`. One row per approved document (current or superseded) whose `approved_at` is more than the `years` of `library.retention` for its document type ago; `q` searches the Site ID, the Site Owner ID, the site name, the document number and the file name. Sorted by the most overdue. Read-only: these rows are hidden from the Archive and are never deleted.'
+      description: '0.15.1515 (WH-18, migration 1515). `sites.documents` view; the caller''s regions and register modules apply, as in `GET /library/archive/rows`. One row per approved document (current or superseded) whose `approved_at` is more than the `years` of `library.retention` for its document type ago; `q` searches the Site ID, the Site Owner ID, the site name, the document number and the file name. Sorted by the most overdue. Read-only: these rows are hidden from the Archive and are never deleted.'
       parameters:
       - {name: doc_code, in: query, schema: {type: string, maxLength: 40}}
       - {name: site_id, in: query, schema: {type: string, format: uuid}}
@@ -22164,7 +22164,7 @@ paths:
       tags: [settings]
       operationId: getLibraryRetention
       summary: Settings > Documents > Retention (retention years per document type)
-      description: '0.15.4980 (WH-18, migration 1515). Every signed-in user. Without a saved value: no rows, nothing is hidden.'
+      description: '0.15.1515 (WH-18, migration 1515). Every signed-in user. Without a saved value: no rows, nothing is hidden.'
       responses:
         '200':
           description: Setting.
@@ -22178,7 +22178,7 @@ paths:
       tags: [settings]
       operationId: setLibraryRetention
       summary: Set the retention years per document type
-      description: '0.15.4980: System Admin or a delegate of `admin.settings` edit for all regions, a reason and If-Match. Closed body, `rows` required: one row per document type (`duplicate`), each `{doc_type_id, years}` with a known document type (`unknown_document`, `invalid`) and a whole number of years 1..100 (`out_of_range`); `unknown_key` at its path. Audited (`library_retention_update`, before and after).'
+      description: '0.15.1515: System Admin or a delegate of `admin.settings` edit for all regions, a reason and If-Match. Closed body, `rows` required: one row per document type (`duplicate`), each `{doc_type_id, years}` with a known document type (`unknown_document`, `invalid`) and a whole number of years 1..100 (`out_of_range`); `unknown_key` at its path. Audited (`library_retention_update`, before and after).'
       x-db-path: admin_set_library_retention
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}
