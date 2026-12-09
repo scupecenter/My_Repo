@@ -264,6 +264,7 @@ CREATE OR REPLACE FUNCTION wf_missing_slots_at_level(p_task uuid, p_level intege
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE r text[]; reg int;
 BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT region_id INTO reg FROM public.task_instances WHERE id=p_task;
   IF reg IS NULL OR NOT public.app_region_check(reg) THEN RETURN ARRAY[]::text[]; END IF;
   PERFORM public.doc_sync_task_slots_core(p_task);
