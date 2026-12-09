@@ -535,6 +535,8 @@ export const dashboardHandlers = [
   }),
 
   // ---------------------------------------------------------------- Q118
+  // ------------------------------------------------------------------ dashboard share links (contract 0.15.402, migration 0561): none by default
+  http.get(`${B}/dashboard/share-links`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: [] }); }),
   http.get(`${B}/project-status/manual-items`, () => {
     const g = guard(); if (g) return g;
     if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');

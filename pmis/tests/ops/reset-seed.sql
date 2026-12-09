@@ -73,7 +73,7 @@ INSERT INTO delegations (id, from_user_id, target_kind, target_user_id, is_full,
 VALUES (pg_temp.i('delegation'), pg_temp.i('admin'), 'user', pg_temp.i('user2'), false, true, now() - interval '1 day', 'synthetic delegation');
 INSERT INTO delegation_grants (delegation_id, module_key, action) VALUES (pg_temp.i('delegation'), 'sites', 'view');
 INSERT INTO staff_registry (employee_id, name_en, name_ar, email, phone, position, region)
-VALUES ('9102', 'Reset Engineer (synthetic)', 'مهندس تجريبي', 'reset.engineer@example.test', '+218 91 000 0102', 'Site Engineer', 'Tripoli');
+VALUES ('9102', 'Reset Engineer (synthetic)', 'مهندس تجريبي', 'reset.engineer@example.test', '+218 91 000 0102', 'Site Engineer', 'Region 1');
 INSERT INTO user_sessions (token_hash, user_id, auth_method, csrf_token, expires_at) VALUES
   (repeat('1', 64), pg_temp.i('admin'), 'local', 'csrf-1', now() + interval '1 hour'),
   (repeat('2', 64), pg_temp.i('user2'), 'local', 'csrf-2', now() + interval '1 hour');

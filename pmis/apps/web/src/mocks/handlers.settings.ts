@@ -1148,6 +1148,8 @@ export const settingsHandlers = [
     fcState = { ...fcState, version: fcState.version + 1, weeks: b.weeks!, updated_at: new Date().toISOString() };
     return HttpResponse.json(fcView(), tag(fcState.version));
   }),
+  // ------------------------------------------------------------------ partial credit for in-progress tasks (contract 0.15.269, migration 0543)
+  http.get(`${B}/settings/partial-credit`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ enabled: false, version: 1, updated_at: null, updated_by: null }, tag(1)); }),
   // ------------------------------------------------------------------ default warranty months (contract 0.15.1366, GR-4)
   http.get(`${B}/settings/warranty-default-months`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...wdmState }, tag(wdmState.version)); }),
   http.put(`${B}/settings/warranty-default-months`, async ({ request }) => {
