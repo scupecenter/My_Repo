@@ -317,6 +317,9 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 | user_invitations | KEEP | Invitations (owner: keep). |
 | user_mfa_exemptions | KEEP | Per-user MFA exemptions (migration 0143): identity; the history stays in the Audit Log. |
 | me_admin_requests | KEEP | Requests of users to the System Admins (POST /me/notify-admins, migration 0143): people and admin data, and the cooldown of each user. |
+| plan_sheets | KEEP | PM-1 (migration 9596): plan files of a site (PDF or image). Site documents; the files stay in the object store. |
+| plan_pins | KEEP | PM-1 (migration 9596): spots on a plan sheet linked to existing QC snags, which are kept. |
+| plan_markups | KEEP | PM-1 (migration 9596): simple drawings on a plan sheet. Site documents. |
 | roles | KEEP | Roles. |
 | role_default_regions | KEEP | Role defaults. |
 | role_default_modules | KEEP | Role defaults. |
