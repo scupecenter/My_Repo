@@ -32,6 +32,7 @@ const catalogueCreate = z
       .enum(["text", "number", "date", "person", "site", "vendor"])
       .optional(),
     multi_select: z.boolean().optional(),
+    kind: z.enum(["list", "state"]).optional(),
     parent_catalogue: CODE_OR_NULL.optional(),
     reason,
   })
@@ -49,6 +50,7 @@ const cataloguePatch = z
       .enum(["text", "number", "date", "person", "site", "vendor"])
       .optional(),
     multi_select: z.boolean().optional(),
+    kind: z.enum(["list", "state"]).optional(),
     parent_catalogue: CODE_OR_NULL.optional(),
     reason,
   })
@@ -99,6 +101,7 @@ interface CatalogueRow {
   version: number;
   value_type: string;
   multi_select: boolean;
+  kind: string;
   parent_catalogue: string | null;
 }
 interface ValueRow {
@@ -136,7 +139,7 @@ export class ListCataloguesService {
     inactive: boolean,
   ): Promise<Record<string, unknown>[]> {
     const cats = await this.db.tx.$queryRaw<CatalogueRow[]>(Prisma.sql`
-      SELECT code, name_en, name_ar, description, critical, status, allow_other, is_active, version, value_type, multi_select, parent_catalogue FROM list_catalogues
+      SELECT code, name_en, name_ar, description, critical, status, allow_other, is_active, version, value_type, multi_select, kind, parent_catalogue FROM list_catalogues
       WHERE ${code === null ? Prisma.sql`true` : Prisma.sql`code = ${code}`} ${inactive ? Prisma.empty : Prisma.sql`AND is_active`}
       ORDER BY code COLLATE "C"`);
     if (cats.length === 0) return [];
