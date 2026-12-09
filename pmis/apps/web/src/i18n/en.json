@@ -9514,6 +9514,9 @@
     "started": "Started. See Logs > Job runs.",
     "reg_title": "Job switches (read-only)",
     "reg_note": "Turn a job on or off in Logs > Job runs.",
+    "col_job": "Job",
+    "col_cadence": "Cadence",
+    "col_state": "State",
     "cadence_hourly": "Every hour",
     "cadence_daily": "Every day",
     "cadence_weekly": "Every week"

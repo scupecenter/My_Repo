@@ -6,6 +6,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 
 const blank = (measure: string): CustomFactor => ({ code: '', label_en: '', label_ar: '', measure, good: 0, bad: 100, weight: 5, party_types: [], enabled: true });
 const CODE = /^[a-z][a-z0-9_]{1,30}$/;
@@ -20,6 +21,17 @@ export function CustomFactorsSettings() {
   const [open, setOpen] = useState(false);
   if (!q.data) return <section className="card p-4" data-testid="page-custom-factors"><QueryFallback queries={[q]} testid="cfactor-loading" /></section>;
   const cur = list ?? q.data.factors;
+  type CfRow = ((typeof cur)[number]) & { i?: number };
+  const cols: StdCol<CfRow>[] = [
+    { id: 'factor', label: t('companyScore.factor'), w: 240, multi: true, cell: (f) => <>{f.label_en} / {f.label_ar}{!f.enabled && <span className="chip ms-1 bg-card2">{t('companyScore.custom_off')}</span>}</>, text: (f) => `${f.label_en} / ${f.label_ar}` },
+    { id: 'measure', label: t('companyScore.custom_measure'), w: 220, cell: (f) => <>{t(`companyScore.m_${f.measure}`)} ({f.bad} → {f.good})</>, text: (f) => `${t(`companyScore.m_${f.measure}`)} (${f.bad} ${f.good})` },
+    { id: 'weight', label: t('companyScore.weight'), w: 80, end: true, cell: (f) => f.weight, text: (f) => String(f.weight) },
+    { id: 'actions', label: '', w: 220, action: true, cell: (f) => (!ro ? (
+      <span className="flex gap-1">
+        <button className="btn" data-testid={`cfactor-edit-${f.code}`} onClick={() => setEdit({ i: f.i ?? 0, f, types: f.party_types.join(', ') })}>{t('common.edit')}</button>
+        <button className="btn" data-testid={`cfactor-toggle-${f.code}`} onClick={() => setList(cur.map((x, j) => (j === f.i ? { ...x, enabled: !x.enabled } : x)))}>{f.enabled ? t('companyScore.custom_switch_off') : t('companyScore.custom_switch_on')}</button>
+      </span>) : null), text: () => '' },
+  ];
   const ro = !q.data.can_edit;
   const total = cur.filter((f) => f.enabled).reduce((a, f) => a + f.weight, 0);
   const over = total > 50;
@@ -38,25 +50,8 @@ export function CustomFactorsSettings() {
       <p className="text-sm text-mute">{t('companyScore.custom_note')}</p>
       {!cur.length && <p className="text-sm" data-testid="cfactor-none">{t('companyScore.custom_none')}</p>}
       {!!cur.length && (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-          <thead className="text-mute"><tr><th className="p-2 text-start">{t('companyScore.factor')}</th><th className="p-2 text-start">{t('companyScore.custom_measure')}</th><th className="p-2 text-start">{t('companyScore.weight')}</th><th className="p-2" /></tr></thead>
-          <tbody>
-            {cur.map((f, i) => (
-              <tr key={f.code} className="border-t border-line" data-testid={`cfactor-${f.code}`}>
-                <td className="p-2">{f.label_en} / {f.label_ar}{!f.enabled && <span className="chip ms-1 bg-card2">{t('companyScore.custom_off')}</span>}</td>
-                <td className="p-2">{t(`companyScore.m_${f.measure}`)} ({f.bad} → {f.good})</td>
-                <td className="p-2">{f.weight}</td>
-                <td className="p-2">{!ro && (
-                  <span className="flex gap-1">
-                    <button className="btn" data-testid={`cfactor-edit-${f.code}`} onClick={() => setEdit({ i, f, types: f.party_types.join(', ') })}>{t('common.edit')}</button>
-                    <button className="btn" data-testid={`cfactor-toggle-${f.code}`} onClick={() => setList(cur.map((x, j) => (j === i ? { ...x, enabled: !x.enabled } : x)))}>{f.enabled ? t('companyScore.custom_switch_off') : t('companyScore.custom_switch_on')}</button>
-                  </span>)}</td>
-              </tr>
-            ))}
-          </tbody>
-          </table>
-        </div>
+        <StandardTable screen="custom-factors" testid="cfactor-table" noun="items" cols={cols} rows={cur.map((f, i) => ({ ...f, i }))}
+          rowId={(f) => f.code} rowTestId={(f) => `cfactor-${f.code}`} export={false} />
       )}
       <p className={over ? 'text-sm text-lateInk' : 'text-sm text-mute'} role={over ? 'alert' : undefined} data-testid="cfactor-sum">{t('companyScore.custom_sum', { n: total })}</p>
       {!ro && (

@@ -2,11 +2,12 @@ import { Database } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { API_BASE } from '@/api/client';
-import { useBiDatasets, useBiFeedSetting, useSetBiFeedSetting } from '@/api/settings';
+import { useBiDatasets, useBiFeedSetting, useSetBiFeedSetting, type BiDatasetInfo } from '@/api/settings';
 import type { UserPickerItem } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { PeoplePicker } from '@/components/PeoplePicker';
 import { QueryFallback } from '@/components/States';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 
@@ -33,6 +34,12 @@ export function BiFeed() {
   const dirty = v.enabled !== cur.enabled || v.row_cap !== cur.row_cap || !sameOwners(v.owners.map((o) => o.id), cur.owner_ids);
   const valid = Number.isInteger(v.row_cap) && v.row_cap >= 100 && v.row_cap <= 5000 && v.owners.length <= 20;
   const body = (reason: string) => ({ version: cur.version, enabled: v.enabled, row_cap: v.row_cap, owner_ids: v.owners.map((o) => o.id), reason });
+  const dsCols: StdCol<BiDatasetInfo>[] = [
+    { id: 'key', label: t('bifeed.col_key'), w: 240, cell: (d) => <span className="mono" dir="ltr">{d.key}</span>, text: (d) => d.key },
+    { id: 'title', label: t('bifeed.col_title'), w: 260, cell: (d) => (ar ? d.title_ar : d.title_en), text: (d) => (ar ? d.title_ar : d.title_en) },
+    { id: 'group', label: t('bifeed.col_group'), w: 140, cell: (d) => d.group, text: (d) => d.group },
+    { id: 'endpoint', label: t('bifeed.col_endpoint'), w: 320, cell: (d) => <span className="mono text-xs" dir="ltr">{`${API_BASE}/bi/datasets/${d.key}`}</span>, text: (d) => `${API_BASE}/bi/datasets/${d.key}` },
+  ];
 
   return (
     <section className="card space-y-5 p-4" data-testid="page-bi-feed">
@@ -61,19 +68,8 @@ export function BiFeed() {
         {cur.enabled && ds.isError && <p className="text-sm text-mute" data-testid="bi-datasets-error">{t('bifeed.datasets_error')}</p>}
         {cur.enabled && ds.data && ds.data.datasets.length === 0 && <p className="text-sm text-mute" data-testid="bi-datasets-none">{t('bifeed.datasets_none')}</p>}
         {cur.enabled && ds.data && ds.data.datasets.length > 0 && (
-          <table className="w-full text-sm" data-testid="bi-datasets-table">
-            <thead><tr className="text-start text-xs text-mute"><th className="text-start">{t('bifeed.col_key')}</th><th className="text-start">{t('bifeed.col_title')}</th><th className="text-start">{t('bifeed.col_group')}</th><th className="text-start">{t('bifeed.col_endpoint')}</th></tr></thead>
-            <tbody>
-              {ds.data.datasets.map((d) => (
-                <tr key={d.key} data-testid={`bi-dataset-row-${d.key}`}>
-                  <td className="mono" dir="ltr">{d.key}</td>
-                  <td>{ar ? d.title_ar : d.title_en}</td>
-                  <td>{d.group}</td>
-                  <td className="mono text-xs" dir="ltr">{`${API_BASE}/bi/datasets/${d.key}`}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <StandardTable screen="bi-feed-datasets" testid="bi-datasets-table" noun="items" cols={dsCols} rows={ds.data.datasets}
+            rowId={(d) => d.key} rowTestId={(d) => `bi-dataset-row-${d.key}`} export={false} />
         )}
       </div>
 
