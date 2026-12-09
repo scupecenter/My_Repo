@@ -1,6 +1,6 @@
 # feat(numbering): one numbering service for documents, Site IDs and record codes (ENG-20, 2920, 0.15.2920)
 
-Status: BUILT locally, draft PR. Product: Telecom Site Delivery Workspace.
+Status: BUILT locally, draft PR. Product: Sham PMIS.
 
 What it adds
 - Setting `numbering.module` = `{"version": 0, "enabled": false}`, a guarded key like every guarded key; only `admin_set_numbering_module` writes it (System Admin, a reason, a step-up, If-Match, audit). **Off by default; while OFF every numbering path behaves exactly as before**: warehouse and form documents number over `doc_next_number`, a Site ID and a record code are typed by hand.
