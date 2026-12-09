@@ -302,6 +302,8 @@ Menu numbers (N-002): the Approvals and My Work totals are read on demand throug
 
 **Route planner (0863, N-081).** No table. `ui.features` section `map` gains the optional text `route_link_url`. The route itself is browser only and is never stored.
 **Record-event webhooks (0860).** `register_records` (trigger `z_outbound_record`) to `outbound_deliveries` through `outbound_destinations` (`events`, new `registers` text[] of `register_definitions.register_key`, empty means all). Payload holds ids, the register key, the time and a link path only. Signing, retry and log are the existing D8 ones.
+
+**Comfort switches (Settings > Screens > Interface, migration 0876).** No table. The organization default of the comfort switches is the settings row `ui.comfort_defaults`, written only by `admin_set_comfort_defaults` (reason, If-Match, audit); each person's own choice stays in their browser. No register reads it.
 **Warehouse materials flow (FINAL-H4).** Contract 0.15.1414, no migration. `GET /warehouse/materials-flow` joins posted `wh_movements` (receipt, issue, return) per item with the Contract Quantities lines (`warehouse_item_id`) and, when installed, the Site Material Reconciliation register (`installed_qty`). Flow tab of the Warehouse screen. Read only.
 
 
