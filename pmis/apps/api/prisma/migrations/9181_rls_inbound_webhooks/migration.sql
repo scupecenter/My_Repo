@@ -1,0 +1,20 @@
+-- 9181_rls_inbound_webhooks (V2-8): row-level security on tables that were closed by grants only.
+--
+-- WHY. These tables are written and read only through SECURITY DEFINER doors (owners pmis_definer, pmis_identity_owner
+-- and pmis_reset_owner, all BYPASSRLS). They were kept out of check-rls by the allowlist and relied on one REVOKE.
+-- app_grants.sql re-runs a blanket GRANT on every deploy, so one missed REVOKE would open them to pmis_app.
+--
+-- WHAT THIS CHANGES. Nothing a person can do changes.
+--   1. Row-level security is enabled (not forced) with no policy for pmis_app: whatever grant it holds, it sees and
+--      writes no row. The BYPASSRLS door owners are unaffected.
+--   2. REVOKE ALL on the tables from pmis_app is repeated here and stays in app_grants.sql.
+-- Additive and safe to repeat. Mirror: db/sql/9181_rls_inbound_webhooks.sql (kept identical to prisma/migrations/9181_rls_inbound_webhooks/migration.sql).
+
+DO $$
+DECLARE t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['inbound_sources', 'inbound_keys', 'inbound_requests'] LOOP
+    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
+    EXECUTE format('REVOKE ALL ON public.%I FROM pmis_app', t);
+  END LOOP;
+END $$;
