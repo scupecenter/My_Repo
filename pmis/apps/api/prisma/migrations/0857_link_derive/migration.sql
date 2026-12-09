@@ -13,6 +13,8 @@ CREATE OR REPLACE FUNCTION link_derive_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE s record;
 BEGIN
+  -- grant-gate: signed-in read; the rules are a catalogue every signed-in actor may read, so the door needs only a signed-in actor.
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule
   SELECT value, updated_at, updated_by INTO s FROM public.settings WHERE key = 'registers.link_derive';
   RETURN jsonb_build_object(
     'rules', coalesce(s.value, '[]'::jsonb),
