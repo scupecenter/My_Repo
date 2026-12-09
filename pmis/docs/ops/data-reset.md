@@ -358,6 +358,12 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | marketplace_requests | KEEP | FT-32 PART 2 (9402): request, decision and apply history is audit evidence. |
 | integration_links | KEEP | ERP linkage (9569): the links and their policies are configuration. |
 | integration_identities | KEEP | ERP linkage (9569): machine identities (hashes only, never secrets) are configuration; a reset revokes nothing. |
+| integration_value_maps | KEEP | ERP linkage (9570): value, currency and unit translations are configuration of the link. |
+| integration_conflicts | KEEP | ERP linkage (9570): the conflict ledger (pick, who, when) is audit evidence. |
+| integration_runs | KEEP | ERP linkage (9570): run history (started, finished, counters, error) is audit evidence. |
+| integration_record_refs | MIXED with its record | ERP linkage (9571): the external key of a record goes with the part of that record. |
+| integration_field_provenance | MIXED with its record | ERP linkage (9571): field provenance goes with the part of its record. |
+| integration_outbox | DELETE with imports | ERP linkage (9572): the outbox is operational queue state, emptied with the imports part. |
 | field_form_submissions | KEEP | Forms filled in Field mode (1496), one row per client_id; kept in the keep list of data_reset_plan() by migration 1496. |
 | mail_accounts | KEEP | Mail accounts (2200): a reset of operational data does not touch mail. |
 | mail_account_secrets | KEEP | Mail account credentials (2200): kept with mail_accounts. |
