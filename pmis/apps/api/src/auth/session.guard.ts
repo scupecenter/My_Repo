@@ -3,7 +3,7 @@ import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
 import { ProblemException, problems } from '../common/problem';
 import { INCOMPLETE_OK_KEY, PUBLIC_KEY } from './decorators';
-import { COOKIE_NAME, SessionService, parseCookie } from './session.service';
+import { COOKIE_NAME, LEGACY_COOKIE_NAME, SessionService, parseCookie } from './session.service';
 import { UserStateService } from './user-state.service';
 import { ApiTokenAuthService } from './api-token-auth.service';
 import { RateLimiter } from './rate-limiter';
@@ -12,14 +12,14 @@ import { SecurityLogService } from '../logs/security-log.service';
 import { contextFromRequest } from '../logs/context';
 import { apiPath, guestMayCall } from './guest-routes';
 
-/** The app route the screen reports in X-PMIS-Screen (Online now, current screen). Anything else is ignored. */
+/** The app route the screen reports in X-Sham-Screen (Online now, current screen). Anything else is ignored. */
 const SCREEN_RE = /^\/[A-Za-z0-9/_\-.?=&%]{0,199}$/;
 
 const TOKEN_PER_MINUTE = 120;
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 /**
- * Global guard. In order: session cookie, idle/absolute/revoked check, user status, sliding touch (not for X-PMIS-Live),
+ * Global guard. In order: session cookie, idle/absolute/revoked check, user status, sliding touch (not for X-Sham-Live),
  * CSRF on unsafe methods, then the account gates: must change password (ADR 0012 section 5) and pending assignment (ADR 0002 section 5).
  */
 @Injectable()
@@ -39,7 +39,7 @@ export class SessionGuard implements CanActivate {
     const incompleteOk = this.reflector.getAllAndOverride<boolean>(INCOMPLETE_OK_KEY, targets) === true;
 
     const req = ctx.switchToHttp().getRequest<Request>();
-    const token = parseCookie(req.headers.cookie, COOKIE_NAME);
+    const token = parseCookie(req.headers.cookie, COOKIE_NAME) ?? parseCookie(req.headers.cookie, LEGACY_COOKIE_NAME);
     if (!token) {
       const bearer = /^Bearer (\S+)$/.exec(req.header('authorization') ?? '')?.[1];
       if (bearer) return this.canActivateWithToken(req, bearer, incompleteOk);
@@ -50,14 +50,14 @@ export class SessionGuard implements CanActivate {
     const { session, user } = found;
     if (user.status === 'suspended' || user.status === 'disabled') throw problems.unauthenticated('The session has ended. Sign in again.');
 
-    const live = req.header('x-pmis-live') === '1';
+    const live = (req.header('x-sham-live') ?? req.header('x-pmis-live')) === '1';
 
     if (!SAFE_METHODS.has(req.method) && !this.sessions.csrfOk(session, req)) {
       throw new ProblemException(403, 'action_forbidden', { detail: 'The CSRF token is missing or wrong. Send the X-CSRF-Token from GET /auth/session.' });
     }
 
     if (!live) {
-      const screen = req.header('x-pmis-screen');
+      const screen = req.header('x-sham-screen') ?? req.header('x-pmis-screen');
       await this.sessions.touch(session.id, screen && SCREEN_RE.test(screen) ? screen : null);
     }
 
