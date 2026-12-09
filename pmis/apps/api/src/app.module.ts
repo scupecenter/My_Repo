@@ -218,6 +218,8 @@ import { MeetingCarryController } from './meeting-carry/meeting-carry.controller
 import { MeetingCarryService } from './meeting-carry/meeting-carry.service';
 import { OpsLimitsController } from './ops/ops-limits.controller';
 import { OpsLimitsService } from './ops/ops-limits.service';
+import { EmailInController } from './security/email-in.controller';
+import { EmailInService } from './security/email-in.service';
 import { SigninBlockController } from './settings/signin-block.controller';
 import { SigninBlockService } from './settings/signin-block.service';
 import { SecurityLocksController } from './security/security-locks.controller';
@@ -405,6 +407,7 @@ P4cController, FleetController, AuditLogController, SecurityLogController, LogsA
 ApiTokensController, AccessTransparencyController, CapacityController, StartChecklistController, OpsLimitsController, GuestAccessController,
 JobRegistryController, LinkFillsController, WeeklyDraftController, LinkTriggersController,
       PartialCreditController, // 0.15.269 progress standards
+      EmailInController, // email-in (own line)
       SigninBlockController, // sign-in block (own line)
       DashboardFinanceController, // 0.15.206 (own line: the restricted financial summary)
       IssuesTrendController, // 0.15.869 (own line)
@@ -487,7 +490,7 @@ JobRegistryController, LinkFillsController, WeeklyDraftController, LinkTriggersC
       DepartmentsService, MessagesService, AnnouncementsService, IdempotencyService, RegionsService, RolesService, PermissionsService,
       AssignmentsService, DelegationsService, SitesService, SiteLocksService, SiteDraftsService, TaskViewService, TaskDetailService, WorkflowEditorService, WorkflowService, ApprovalsService, MyWorkService, MyDayService, OverridesService, CalendarService, SlaService, IssueStoppedService, JobsService, RegistersService, RecycleBinService, RegisterColumnsService, StructureProposalsService, RegisterRulesService, TaskSourceRulesService, RegisterLinksService, SiteMergeService, MatrixService, EntityLocksService, WarehouseService, WarehouseConfigService, AsBuiltItemsService,
       NotificationsService, NotificationPersonalService, DocumentTextService, FollowService, StatusUpdatesService, InsightsService, TemplatesService, ImportService, ImportJobsService, UploadInterceptor, StorageService, DocumentsService, DocsGridService, LibraryService, ZipService, StorageJobsService, PushService, SnagsService,
-AiService, AiFeaturesService, TrainingModeService, DashboardService, DashboardSharesService, DashboardActivityService,
+AiService, HealthChecks, AiFeaturesService, TrainingModeService, DashboardService, DashboardSharesService, DashboardActivityService,
 DashboardSparklinesService, DashboardAlertsStripService, DashboardSettingsService, DashboardUserWidgetsService, GoalsService, PmSchedulesService,
 SiteMapService, ProjectStatusService, DelayPeriodsService, WeightsService, TeamScopeMatchService, GecolOrderWarningsService,
 DeriveRulesService, MailKindsService, MailPolicyService, ImportsSettingsService, KanbanService, NavLayoutService,
@@ -498,6 +501,7 @@ DashboardOpsService, DashboardTargetPolicyService, SecurityLocksService, Support
 ApiTokensService, AccessTransparencyService, SecurityPagesService, CapacityService, StartChecklistService, OpsLimitsService,
 GuestAccessService, JobRegistryService, LinkFillsService, WeeklyDraftService, LinkTriggersService,
       PartialCreditService, // 0.15.269 progress standards
+      EmailInService, // email-in (own line)
       SigninBlockService, // sign-in block (own line)
       TaskChecklistService, // 0.15.887 (own line)
       MediaExportService, // media export (own line)
