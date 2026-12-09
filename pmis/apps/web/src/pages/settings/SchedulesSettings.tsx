@@ -9,6 +9,7 @@ import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { fieldErrors } from "@/lib/fields";
 import { FieldErr } from "./Calendar";
+import { Select } from '@/components/Select';
 
 const HOURS = ["daily", "storage_purge", "malware_rescan", "integrity"] as const;
 const hh = (n: number) => `${String(n).padStart(2, "0")}:00`;
@@ -41,9 +42,9 @@ export function SchedulesSettings() {
           {HOURS.map((k) => (
             <label key={k} className="block text-sm">
               <span className="font-semibold">{t(`schedules.job_${k}`)}</span>
-              <select dir="ltr" className="input mt-1 w-28" data-testid={`schedules-${k}`} value={v[k]} onChange={(e) => setDraft({ ...v, [k]: Number(e.target.value) })}>
+              <Select dir="ltr" className="input mt-1 w-28" data-testid={`schedules-${k}`} value={v[k]} onChange={(e) => setDraft({ ...v, [k]: Number(e.target.value) })}>
                 {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{hh(h)}</option>)}
-              </select>
+              </Select>
               <span className="block text-xs text-mute">{t(`schedules.job_${k}_hint`, { def: hh(s.defaults[k]) })}</span>
               <FieldErr errs={errs} path={`/${k}`} />
             </label>

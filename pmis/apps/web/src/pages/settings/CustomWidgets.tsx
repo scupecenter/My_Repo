@@ -79,11 +79,11 @@ export function CustomWidgets({ addOpen, onAddClose }: { addOpen: boolean; onAdd
             </label>
           </div>
           <label className="block text-sm" title={t("customWidgets.kind_hint")}>{t("customWidgets.kind_label")}
-            <select className="input mt-1" data-testid="custom-widget-kind" value={kindOf(measure, chart)?.id ?? ""}
+            <Select className="input mt-1" data-testid="custom-widget-kind" value={kindOf(measure, chart)?.id ?? ""}
               onChange={(e) => { const k = WIDGET_KINDS.find((x) => x.id === e.target.value); if (k) { setMeasure(k.measure); setChart(k.chart); } }}>
               <option value="">{t("customWidgets.kind.custom")}</option>
               {WIDGET_KINDS.map((k) => <option key={k.id} value={k.id}>{t(`customWidgets.kind.${k.id}`)}</option>)}
-            </select>
+            </Select>
           </label>
           <label className="block text-sm" title={t("customWidgets.register_hint")}>{t("customWidgets.register")}
             <Select className="input mt-1" data-testid="custom-widget-register" value={reg} onChange={(e) => { setReg(e.target.value); setTree({ op: "and", items: [] }); setFrom(""); setTo(""); }}>
@@ -93,13 +93,13 @@ export function CustomWidgets({ addOpen, onAddClose }: { addOpen: boolean; onAdd
           </label>
           {reg && (views.data?.items ?? []).some((v) => v.filters.advanced) && (
             <label className="block text-sm" title={t("customWidgets.view_hint")}>{t("customWidgets.view_label")}
-              <select className="input mt-1" data-testid="custom-widget-view" value="" onChange={(e) => {
+              <Select className="input mt-1" data-testid="custom-widget-view" value="" onChange={(e) => {
                 const v = (views.data?.items ?? []).find((x) => x.id === e.target.value);
                 if (v?.filters.advanced) setTree(v.filters.advanced as FilterTree);
               }}>
                 <option value="">{t("customWidgets.view_pick")}</option>
                 {(views.data?.items ?? []).filter((v) => v.filters.advanced).map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
-              </select>
+              </Select>
             </label>
           )}
           {reg && fields.data && (

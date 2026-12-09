@@ -212,14 +212,14 @@ export function StudioLists({ c, kind, onKind, onOpen, onPending, version, query
         <div role="group" aria-label={t('studioLists.bulk_title', { count: chosen.length })} className="flex flex-wrap items-end gap-2 rounded-lg border border-line bg-card2 p-2 text-sm" data-testid="studio-bulk">
           <span className="font-semibold" data-testid="studio-bulk-count">{t('studioLists.bulk_selected', { count: chosen.length })}</span>
           <label>{t('studioLists.bulk_counts')}
-            <select className="input ms-1 min-h-9 w-auto" data-testid="studio-bulk-counts" value={bf.counts} onChange={(e) => setBf({ ...bf, counts: e.target.value as typeof bf.counts })}>
-              <option value="">{t('studioLists.bulk_keep')}</option><option value="yes">{t('common.yes')}</option><option value="no">{t('common.no')}</option></select></label>
+            <Select className="input ms-1 min-h-9 w-auto" data-testid="studio-bulk-counts" value={bf.counts} onChange={(e) => setBf({ ...bf, counts: e.target.value as typeof bf.counts })}>
+              <option value="">{t('studioLists.bulk_keep')}</option><option value="yes">{t('common.yes')}</option><option value="no">{t('common.no')}</option></Select></label>
           <label>{t('studioLists.bulk_active')}
-            <select className="input ms-1 min-h-9 w-auto" data-testid="studio-bulk-active" value={bf.active} onChange={(e) => setBf({ ...bf, active: e.target.value as typeof bf.active })}>
-              <option value="">{t('studioLists.bulk_keep')}</option><option value="yes">{t('common.yes')}</option><option value="no">{t('common.no')}</option></select></label>
+            <Select className="input ms-1 min-h-9 w-auto" data-testid="studio-bulk-active" value={bf.active} onChange={(e) => setBf({ ...bf, active: e.target.value as typeof bf.active })}>
+              <option value="">{t('studioLists.bulk_keep')}</option><option value="yes">{t('common.yes')}</option><option value="no">{t('common.no')}</option></Select></label>
           <label>{t('studioLists.bulk_stage')}
-            <select className="input ms-1 min-h-9 w-auto" data-testid="studio-bulk-stage" disabled={!c.can.struct} title={!c.can.struct ? why ?? undefined : undefined} value={bf.stage} onChange={(e) => setBf({ ...bf, stage: e.target.value })}>
-              <option value="">{t('studioLists.bulk_keep')}</option>{c.milestones.map((m) => <option key={m.code} value={m.code}>{m.code} {c.nm(m)}</option>)}</select></label>
+            <Select className="input ms-1 min-h-9 w-auto" data-testid="studio-bulk-stage" disabled={!c.can.struct} title={!c.can.struct ? why ?? undefined : undefined} value={bf.stage} onChange={(e) => setBf({ ...bf, stage: e.target.value })}>
+              <option value="">{t('studioLists.bulk_keep')}</option>{c.milestones.map((m) => <option key={m.code} value={m.code}>{m.code} {c.nm(m)}</option>)}</Select></label>
           {n > 0 && <span className="text-xs text-waitInk" data-testid="studio-bulk-wait">{t('studioLists.bulk_pending')}</span>}
           {failed && <span role="alert" className="text-lateInk" data-testid="studio-bulk-failed">{failed}</span>}
           <span className="ms-auto flex gap-2">

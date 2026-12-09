@@ -146,9 +146,9 @@ export function Inbox() {
             </Select>
           </label>
           <label className="flex items-center gap-1 text-sm"><span className="text-mute">{t('inbox.group_by')}</span>
-            <select className="input w-auto" data-testid="inbox-group" value={groupBy} onChange={(e) => setF({ group: e.target.value === tri.group ? '' : e.target.value })}>
+            <Select className="input w-auto" data-testid="inbox-group" value={groupBy} onChange={(e) => setF({ group: e.target.value === tri.group ? '' : e.target.value })}>
               {(['none', 'record', 'kind'] as const).map((k) => <option key={k} value={k}>{t(`inbox.group_${k}`)}</option>)}
-            </select>
+            </Select>
           </label>
           {!cfg.tabs_enabled && <button type="button" className={`btn ${priorityOnly ? 'bg-accentSoft font-semibold text-accentText' : ''}`} aria-pressed={priorityOnly} data-testid="inbox-priority-only" onClick={() => setF({ priority: priorityOnly ? '' : '1' })}>
             <Flag size={14} aria-hidden />{t('inbox.priority_only')}{priorityCount > 0 && <span className="chip bg-card2" data-testid="inbox-priority-count">{priorityCount}</span>}

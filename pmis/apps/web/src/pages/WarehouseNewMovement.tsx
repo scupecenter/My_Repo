@@ -7,6 +7,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { SitePicker } from '@/components/RegisterFields';
 import { useToast } from '@/components/Toast';
 import { registerErrorMessage } from '@/lib/registerErrors';
+import { Select } from '@/components/Select';
 
 export const MOVEMENT_TYPES: MovementType[] = ['te_dn', 'cw_dn', 'te_rn', 'cw_rn', 'pl', 'open', 'adj'];
 export const SITE_TYPES: MovementType[] = ['te_dn', 'cw_dn', 'te_rn', 'cw_rn'];
@@ -54,9 +55,9 @@ export function NewMovement({ onClose }: { onClose: () => void }) {
       <p className="text-sm text-mute">{t('wh.nm_note')}</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block text-sm font-semibold">{t('wh.type')}
-          <select className="input mt-1 w-full font-normal" data-testid="wh-nm-type" value={type} onChange={(e) => { setType(e.target.value as MovementType); setSite(null); }}>
+          <Select className="input mt-1 w-full font-normal" data-testid="wh-nm-type" value={type} onChange={(e) => { setType(e.target.value as MovementType); setSite(null); }}>
             {MOVEMENT_TYPES.map((x) => <option key={x} value={x}>{t(`wh.nm_type_${x}`)}</option>)}
-          </select>
+          </Select>
         </label>
         {needSite
           ? <div className="text-sm font-semibold">{t('wh.site')}<div className="mt-1 font-normal" data-testid="wh-nm-site"><SitePicker value={site} onChange={setSite} /></div></div>
@@ -86,15 +87,15 @@ export function NewMovement({ onClose }: { onClose: () => void }) {
         </div>
         {lines.map((l, i) => (
           <div key={l.key} className="grid items-end gap-2 sm:grid-cols-[2fr_1fr_1fr_1fr_auto]" data-testid={`wh-nm-line-${i}`}>
-            <select className="input" aria-label={t('wh.nm_item')} data-testid={`wh-nm-item-${i}`} value={l.item_id} onChange={(e) => set(l.key, { item_id: e.target.value })}>
+            <Select className="input" aria-label={t('wh.nm_item')} data-testid={`wh-nm-item-${i}`} value={l.item_id} onChange={(e) => set(l.key, { item_id: e.target.value })}>
               <option value="">{t('wh.nm_pick_item')}</option>
               {(items.data?.items ?? []).map((it) => <option key={it.id} value={it.id}>{it.code} {it.name_en}</option>)}
-            </select>
+            </Select>
             <input className="input" inputMode="decimal" aria-label={t('wh.qty')} placeholder={t('wh.qty')} data-testid={`wh-nm-qty-${i}`} value={l.qty} onChange={(e) => set(l.key, { qty: e.target.value })} />
             <input className="input" inputMode="decimal" aria-label={t('wh.nm_approved')} placeholder={t('wh.nm_approved')} data-testid={`wh-nm-approved-${i}`} value={l.approved} onChange={(e) => set(l.key, { approved: e.target.value })} />
-            <select className="input" aria-label={t('wh.nm_condition')} data-testid={`wh-nm-cond-${i}`} value={l.condition} onChange={(e) => set(l.key, { condition: e.target.value as Cond })}>
+            <Select className="input" aria-label={t('wh.nm_condition')} data-testid={`wh-nm-cond-${i}`} value={l.condition} onChange={(e) => set(l.key, { condition: e.target.value as Cond })}>
               <option value="">{t('wh.nm_condition')}</option>{['Good', 'Faulty', 'Damaged'].map((c) => <option key={c} value={c}>{t(`wh.nm_cond_${c}`)}</option>)}
-            </select>
+            </Select>
             <button type="button" className="btn px-2" aria-label={t('wh.nm_delete')} data-testid={`wh-nm-del-${i}`} disabled={lines.length === 1} onClick={() => setLines((p) => p.filter((x) => x.key !== l.key))}><Trash2 size={14} /></button>
             <textarea className="input min-h-10 sm:col-span-5" aria-label={t('wh.nm_serials')} placeholder={t('wh.nm_serials')} data-testid={`wh-nm-serials-${i}`} value={l.serials} onChange={(e) => set(l.key, { serials: e.target.value })} />
           </div>

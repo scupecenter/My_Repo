@@ -5,6 +5,7 @@ import type { RegisterDefinition, RegisterRecord } from '@/api/types';
 import { entryFields, entryProblems, entrySupported } from '@/lib/fieldRegisters';
 import { fieldLabel, FieldInput } from './RegisterFields';
 import { Tip } from './Tip';
+import { Select } from './Select';
 
 export type EntryDraft = { registerKey: string; registerLabel: string; data: Record<string, unknown>; recordId?: string; baseVersion?: number };
 
@@ -43,10 +44,10 @@ export function FieldRegistersPanel({ siteId, keys, defs, entries, onQueue, load
       {siteId && defs && usable.length === 0 && <p className="text-sm text-mute" data-testid="field-reg-none">{t('field.reg_none')}</p>}
       {siteId && usable.length > 0 && (
         <>
-          <select className="input" aria-label={t('field.reg_pick')} data-testid="field-reg-kind" value={key} onChange={(e) => { setKey(e.target.value); reset(); if (e.target.value) loadEntries(e.target.value); }}>
+          <Select className="input" aria-label={t('field.reg_pick')} data-testid="field-reg-kind" value={key} onChange={(e) => { setKey(e.target.value); reset(); if (e.target.value) loadEntries(e.target.value); }}>
             <option value="">{t('field.reg_pick')}</option>
             {usable.map((d) => <option key={d.register_key} value={d.register_key}>{name(d)}</option>)}
-          </select>
+          </Select>
           {def && (
             <div className="space-y-3" data-testid="field-reg-body">
               {edit && <p className="text-sm text-mute" data-testid="field-reg-editing">{t('field.reg_editing')}</p>}

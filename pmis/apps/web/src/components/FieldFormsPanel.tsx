@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useFieldForms, useSiteFieldForms } from '@/api/fieldForms';
 import type { FieldFormKind } from '@/api/types';
 import { SignaturePad } from '@/components/SignaturePad';
+import { Select } from './Select';
 
 export type FormDraft = { formCode: string; formLabel: string; answers: Record<string, unknown>; signature: string | null; signerName: string | null };
 
@@ -54,10 +55,10 @@ export function FieldFormsPanel({ siteId, online, onQueue }: { siteId: string | 
       {siteId && kinds.data && enabled.length === 0 && <p className="text-sm text-mute" data-testid="field-forms-none">{t('field.forms_none')}</p>}
       {siteId && enabled.length > 0 && (
         <>
-          <select className="input" aria-label={t('field.forms_pick')} data-testid="field-form-kind" value={code} onChange={(e) => { setCode(e.target.value); setAnswers({}); setSig(null); setSigner(''); setTried(false); setPadKey((k) => k + 1); }}>
+          <Select className="input" aria-label={t('field.forms_pick')} data-testid="field-form-kind" value={code} onChange={(e) => { setCode(e.target.value); setAnswers({}); setSig(null); setSigner(''); setTried(false); setPadKey((k) => k + 1); }}>
             <option value="">{t('field.forms_pick')}</option>
             {enabled.map((f) => <option key={f.code} value={f.code}>{name(f)}</option>)}
-          </select>
+          </Select>
           {form && (
             <div className="space-y-3" data-testid="field-form-body">
               {form.fields.map((f) => {
@@ -71,14 +72,14 @@ export function FieldFormsPanel({ siteId, online, onQueue }: { siteId: string | 
                     {f.type === 'longtext' && <textarea {...common} rows={3} className="input mt-1 w-full" maxLength={4000} value={String(answers[f.key] ?? '')} onChange={(e) => setAnswers({ ...answers, [f.key]: e.target.value })} />}
                     {f.type === 'number' && <input {...common} type="number" inputMode="decimal" className="input mt-1 w-full" value={answers[f.key] === undefined ? '' : String(answers[f.key])} onChange={(e) => setAnswers({ ...answers, [f.key]: e.target.value === '' ? undefined : Number(e.target.value) })} />}
                     {f.type === 'yesno' && (
-                      <select {...common} className="input mt-1 w-full" value={answers[f.key] === undefined ? '' : String(answers[f.key])} onChange={(e) => setAnswers({ ...answers, [f.key]: e.target.value === '' ? undefined : e.target.value === 'true' })}>
+                      <Select {...common} className="input mt-1 w-full" value={answers[f.key] === undefined ? '' : String(answers[f.key])} onChange={(e) => setAnswers({ ...answers, [f.key]: e.target.value === '' ? undefined : e.target.value === 'true' })}>
                         <option value="">-</option><option value="true">{t('common.yes')}</option><option value="false">{t('common.no')}</option>
-                      </select>
+                      </Select>
                     )}
                     {f.type === 'choice' && (
-                      <select {...common} className="input mt-1 w-full" value={String(answers[f.key] ?? '')} onChange={(e) => setAnswers({ ...answers, [f.key]: e.target.value === '' ? undefined : e.target.value })}>
+                      <Select {...common} className="input mt-1 w-full" value={String(answers[f.key] ?? '')} onChange={(e) => setAnswers({ ...answers, [f.key]: e.target.value === '' ? undefined : e.target.value })}>
                         <option value="">-</option>{f.options.map((o) => <option key={o} value={o}>{o}</option>)}
-                      </select>
+                      </Select>
                     )}
                     {err && <p role="alert" className="mt-1 text-xs text-danger">{t('field.forms_required')}</p>}
                   </div>

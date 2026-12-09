@@ -37,10 +37,10 @@ export function WideTotalCell<R>({ col, label, rows, totals }: { col: string; la
   const n = computeTotal(rows.map((r) => totals.value(col, r)), fn);
   return (
     <span className="flex items-center gap-1 whitespace-nowrap" data-testid={`wide-totals-cell-${col}`}>
-      <select className="input w-auto px-1 py-0 text-xs" aria-label={t('totals.fn_for', { col: label })} data-testid={`wide-totals-fn-${col}`} value={fn}
+      <Select className="input w-auto px-1 py-0 text-xs" aria-label={t('totals.fn_for', { col: label })} data-testid={`wide-totals-fn-${col}`} value={fn}
         onChange={(e) => { const v = e.target.value as TotalFn; setFn(v); savePref(k, v); }}>
         {TOTAL_FNS.map((f) => <option key={f} value={f}>{t(`totals.${f}`)}</option>)}
-      </select>
+      </Select>
       <span className="font-semibold tabular-nums" data-testid={`wide-totals-value-${col}`} data-fn={fn}>{fmtTotal(n, i18n.language)}</span>
     </span>
   );

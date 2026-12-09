@@ -86,8 +86,6 @@ export function Capacity() {
           <option value="">{t('sites.all_regions')}</option>
           {(regions.data ?? []).map((r) => <option key={r.id} value={r.id}>{(lang === 'ar' && r.name_ar) || r.name_en}</option>)}
         </Select>
-      } tools={<Link className="btn" to="/admin/settings/screens/capacity" data-testid="capacity-edit">{t('capacity.edit')}</Link>} />
-        </select>
       } tools={<>
         <LayoutPanel testid="capacity-layout" display={{ density: { value: density, options: DENSITIES, onChange: (v) => setDensity(v as Density) }, onReset: () => setDensity('normal') }} />
         <Link className="btn" to="/admin/settings/screens/capacity" data-testid="capacity-edit">{t('capacity.edit')}</Link>
