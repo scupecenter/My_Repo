@@ -45,6 +45,7 @@ CREATE TABLE IF NOT EXISTS field_form_submissions (
 COMMENT ON TABLE field_form_submissions IS 'Field forms: one filled form of a site, with the signature drawn on the device. Door table: written and read only by field_form_submit() and field_forms_of_site().';
 CREATE INDEX IF NOT EXISTS field_form_submissions_site_idx ON field_form_submissions (site_id, submitted_at DESC);
 ALTER TABLE field_form_submissions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE field_form_submissions FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'field_form_submissions' AND policyname = 'field_form_submissions_door') THEN
     CREATE POLICY field_form_submissions_door ON field_form_submissions FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
@@ -203,6 +204,15 @@ END $$;
 
 ALTER TABLE public.field_form_submissions OWNER TO pmis_definer;
 REVOKE ALL ON public.field_form_submissions FROM PUBLIC;
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    REVOKE ALL ON public.field_form_submissions FROM pmis_app;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    REVOKE ALL ON public.field_form_submissions FROM sham_app;
+  END IF;
+END $$;
 GRANT SELECT, INSERT ON public.field_form_submissions TO pmis_definer;
 GRANT SELECT ON public.sites TO pmis_definer;
 GRANT SELECT, UPDATE ON public.field_form_submissions TO pmis_reset_owner;
