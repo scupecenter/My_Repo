@@ -393,6 +393,10 @@ describe('result_failed auto_snag (1368, FINAL-T4 part 2)', () => {
     const kept = (await db.query(`SELECT data FROM register_records WHERE id = $1`, [bad])).rows[0].data as Record<string, unknown>;
     expect(kept).toMatchObject({ issue_status: 'AUTO-FAIL' });
     expect(kept['remark']).toBeUndefined();
+    await db.query('ROLLBACK');
+  });
+});
+
 describe('task_overdue alert rule (1158)', () => {
   it('checks its params and fires once per overdue open task and due date, none for a task not late enough or approved', async () => {
     await db.query('BEGIN');
