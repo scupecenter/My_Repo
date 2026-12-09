@@ -1,11 +1,11 @@
 # Grid Excel features: sort, column filters, totals, number format, formatting scales
 
-Owner request 2026-12-01 (Ahmed): bring Excel's table/rule features into the system tables, close to Excel's feel, without clutter or
-complexity. From the read-only survey of the same day, approved for build (Ahmed's pick: the ones that cause no problems for the
+Goal (2026-12-01): bring Excel's table/rule features into the system tables, close to Excel's feel, without clutter or
+complexity. From the read-only survey of the same day, selected for build (the ones that cause no problems for the
 system), in this order: (1) server-side multi-column sort on register grids, (2) a per-column value-checklist filter in the same
 header menu, (3) an opt-in totals row + (8) the existing number format applied to grid numeric cells, then (5) color scales and data
-bars in conditional formatting. Range copy/paste on registers (4) was approved 2026-12-01 once the read-side
-chain was delivered (S5 below, batches c1-c3). **Not approved**: calculated columns (deferred), row grouping (deferred). Nothing
+bars in conditional formatting. Range copy/paste on registers (4) follows once the read-side
+chain is delivered (S5 below, batches c1-c3). **Not in scope**: calculated columns (deferred), row grouping (deferred). Nothing
 in S1-S4 changes permissions, visibility or stored data: every piece is read-side and advisory, computed server-side inside the
 read scope the caller already has. S5's paste and fill-down write only through the register's existing one-cell edit, with its
 validation, audit and edit right, so they add no permission either.
@@ -67,7 +67,7 @@ validation, audit and edit right, so they add no permission either.
 
 ## S5 - Range copy, paste and fill-down on register grids (XL-4)
 
-Approved 2026-12-01 after the read-side chain. Brings the spreadsheet editing of N-054 (`lib/rangeClip`, the selection footer)
+Planned after the read-side chain. Brings the spreadsheet editing of N-054 (`lib/rangeClip`, the selection footer)
 to the register grid, on the register save path.
 
 - **Reuse, on the register save path.** The selection model, the clipboard text shape (tab and line separated) and the selection
@@ -115,7 +115,7 @@ Playwright EN/AR; README bullet with b1 and c1, the customer doc with b3 and c2.
 ## Status
 
 - 2026-12-01: batch 1 (the multi-column sort) delivered - server `sort` on `GET /registers/{register_key}/records` (whitelisted columns, blanks last, offset cursor), the header menu of every register list, the `grid_menus` switches in Settings > Screens > Tables (migration 1373, contract 0.15.1373). Batches 2 to 4 open.
-- 2026-12-01: XL-4 (range copy, paste and fill-down on registers) approved once the read-side chain was delivered; S5 planned with the batch breakdown c1-c3 above, the build follows as small stacked drafts on the grid chain. Read-side c1 first; every pasted or filled cell of c2/c3 writes through the register's existing one-cell save, so no permission, migration or contract change.
+- 2026-12-01: XL-4 (range copy, paste and fill-down on registers) planned after the read-side chain; S5 planned with the batch breakdown c1-c3 above, the build follows as small stacked drafts on the grid chain. Read-side c1 first; every pasted or filled cell of c2/c3 writes through the register's existing one-cell save, so no permission, migration or contract change.
 - 2026-12-01: batch 2 (the value checklist) delivered - `GET /registers/{register_key}/columns/{col}/values` (top 50 by count inside the current filters and the read scope, the blanks as null, `more` flag) and the checklist in the header menu of every register list (search box, counts, blanks row; Apply writes an `in`/`empty` or-subgroup into the filter tree in the URL); the `grid_menus.filter` switch is live. Batches 3 to 4 open.
 - 2026-12-01: batch 3 (the totals row + the number format) delivered - `GET /registers/{register_key}/records/totals` (per column `{count, sum, avg}` over the permitted + filtered rows, up to 20 columns, 422 `/cols`) and the opt-in footer of every register list (Layout panel > Display, per device, off by default; first cell = filtered row count, sum per visible numeric column, count/sum/avg in the tooltip); grid number cells render with `fmtNum` (dash_number_format); the `grid_menus.totals` switch is live. The customer doc `docs/customer/register-grid-totals.md` is in. Also fixed: the Layout panel popover now scrolls (`max-h-[85vh] overflow-y-auto`) - on the register page its twelve view options pushed the lower Display options below the viewport. Batch 4 open.
 - 2026-12-01: batch 4 (the color scales and data bars) delivered - `scale` and `databar` rule kinds in the conditional formatting of every register list (Layout panel > Formatting, personal, saved with the views, display only; a matching discrete rule wins over the gradient). Contract 0.15.1380 (additive widening of the saved-view rules enum + `tone2`; no migration, no permission change). The grid Excel spec is complete.
