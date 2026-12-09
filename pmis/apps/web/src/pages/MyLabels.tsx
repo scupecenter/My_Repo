@@ -5,6 +5,7 @@ import { LABEL_COLOURS, useLabelLinks, useLabelOps, useLabels, type LabelColour 
 import { useTask } from '@/api/hooks';
 import { useSite } from '@/api/sites';
 import { LabelChip } from '@/components/LabelPicker';
+import { Select } from '@/components/Select';
 import { useToast } from '@/components/Toast';
 
 const MAX = 50;
@@ -67,10 +68,10 @@ export function MyLabels() {
         <button type="button" className="btn btn-accent px-2 py-1 text-sm" data-testid="labels-manage-add" disabled={!name.trim() || ops.create.isPending} onClick={add}>{t('labels.add')}</button>
       </div>
       <label className="flex items-center gap-2 text-sm">{t('labels.filter')}
-        <select className="input w-auto py-1" value={only} data-testid="labels-filter" onChange={(e) => setOnly(e.target.value)}>
+        <Select className="input w-auto py-1" value={only} data-testid="labels-filter" onChange={(e) => setOnly(e.target.value)}>
           <option value="">{t('labels.all')}</option>
           {(labels.data ?? []).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-        </select>
+        </Select>
       </label>
       {labels.isSuccess && !labels.data.length && <p className="text-mute" data-testid="labels-empty">{t('labels.none')}</p>}
       {shown.map((l) => {

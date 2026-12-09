@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useAssignments, useCatalogue, useProfiles } from '@/api/admin';
 import { useRegions } from '@/api/sites';
 import { explainAccess } from '@/lib/accessExplain';
+import { Select } from '@/components/Select';
 
 /** N-047: "How access works" (one short diagram) and "Why can't this person see this?" (read only, from existing lists). */
 export function AccessGuide() {
@@ -37,15 +38,15 @@ export function AccessGuide() {
           <div data-testid="access-why">
             <p className="mb-2 font-semibold">{t('access_guide.why_title')}</p>
             <div className="flex flex-wrap gap-2">
-              <select className="input w-auto" data-testid="access-why-person" aria-label={t('assign.person')} value={who} onChange={(e) => setWho(e.target.value)}>
+              <Select className="input w-auto" data-testid="access-why-person" aria-label={t('assign.person')} value={who} onChange={(e) => setWho(e.target.value)}>
                 <option value="">{t('access_guide.pick_person')}</option>{people.map(([id, n]) => <option key={id} value={id}>{n}</option>)}
-              </select>
-              <select className="input w-auto" data-testid="access-why-module" aria-label={t('assign.modules')} value={mod} onChange={(e) => setMod(e.target.value)}>
+              </Select>
+              <Select className="input w-auto" data-testid="access-why-module" aria-label={t('assign.modules')} value={mod} onChange={(e) => setMod(e.target.value)}>
                 <option value="">{t('access_guide.pick_module')}</option>{(cat.data?.modules ?? []).map((m) => <option key={m.key} value={m.key}>{nm(m)}</option>)}
-              </select>
-              <select className="input w-auto" data-testid="access-why-region" aria-label={t('assign.regions')} value={reg} onChange={(e) => setReg(e.target.value)}>
+              </Select>
+              <Select className="input w-auto" data-testid="access-why-region" aria-label={t('assign.regions')} value={reg} onChange={(e) => setReg(e.target.value)}>
                 <option value="">{t('access_guide.any_region')}</option>{(regions.data ?? []).map((r) => <option key={r.id} value={r.id}>{nm(r)}</option>)}
-              </select>
+              </Select>
             </div>
             {verdict && <p className={`mt-2 rounded-md p-2 text-sm ${verdict === 'ok' ? 'bg-doneBg text-doneInk' : 'bg-card2'}`} data-testid="access-why-result">{t(`access_guide.v_${verdict}`)}</p>}
           </div>

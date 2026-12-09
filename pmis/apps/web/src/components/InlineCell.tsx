@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { DateInput } from '@/components/DateInput';
+import { Select } from '@/components/Select';
 
 /**
  * A table cell that is edited in place: click (or Enter on the focused cell) turns the value into an input; Enter or leaving the field saves, Esc cancels.
@@ -61,9 +62,9 @@ export function InlineCell({ value, display, kind = 'text', options, min, max, d
   return (
     <span className="block">
       {kind === 'select' ? (
-        <select ref={ref} className="input w-full" aria-label={label} data-testid={testid ? `${testid}-input` : undefined} value={v} disabled={busy} onChange={(e) => setV(e.target.value)} onKeyDown={onKey} onBlur={() => void commit()}>
+        <Select ref={ref} className="input w-full" aria-label={label} data-testid={testid ? `${testid}-input` : undefined} value={v} disabled={busy} onChange={(e) => setV(e.target.value)} onKeyDown={onKey} onBlur={() => void commit()}>
           {(options ?? []).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </select>
+        </Select>
       ) : (
         kind === 'date'
           ? <DateInput autoFocus picker={false} className="input w-full" min={min} max={max} aria-label={label} data-testid={testid ? `${testid}-input` : undefined} value={v} disabled={busy} onChange={(e) => setV(e.target.value)} onKeyDown={onKey} onBlur={() => void commit()} />

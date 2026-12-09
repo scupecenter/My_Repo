@@ -8,6 +8,7 @@ import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { UnsavedGuard } from "@/lib/unsavedGuard";
+import { Select } from '@/components/Select';
 
 const METHODS = ["mean", "linear"] as const;
 
@@ -46,7 +47,7 @@ export function ForecastMethod() {
       </p>
       <label className="block text-sm">
         {t("forecastMethod.method")}
-        <select
+        <Select
           className="input mt-1 w-48"
           data-testid="forecast-method-method"
           value={cur}
@@ -57,7 +58,7 @@ export function ForecastMethod() {
               {t(`forecastMethod.${d}`)}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       <UnsavedGuard
         scope="settings"

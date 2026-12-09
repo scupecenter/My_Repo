@@ -8,6 +8,7 @@ import { Holders } from './HolderChip';
 import { BallSince, SlaOverrun, StaleBadge } from './TaskTiming';
 import { TaskDrawer, type DrawerIntent } from './TaskDrawer';
 import { useToast } from './Toast';
+import { Select } from '@/components/Select';
 
 /**
  * F5 (contract 0.15.32): the tasks board by approval state. A card dropped on a column, or moved with its "Open action" menu (keyboard),
@@ -43,11 +44,11 @@ function Card({ task, column, onMove, onOpen }: { task: TaskSummary; column: Tas
       {column === 'rejected' && task.last_return_note && <p className="mt-1 text-xs text-lateInk">{t('approvals.returned_note', { note: task.last_return_note })}</p>}
       <label className="mt-1 flex items-center gap-1 text-xs text-mute">
         <span>{t('board.open_action')}</span>
-        <select className="input w-auto py-0 text-xs" data-testid={`board-task-move-${task.id}`} value="" aria-label={t('board.open_action_for', { code: `${task.site_code} ${task.task_code}` })}
+        <Select className="input w-auto py-0 text-xs" data-testid={`board-task-move-${task.id}`} value="" aria-label={t('board.open_action_for', { code: `${task.site_code} ${task.task_code}` })}
           onChange={(e) => { if (e.target.value) onMove(task, e.target.value as TaskBoardColumn); }}>
           <option value="">—</option>
           {BOARD_COLUMNS.filter((c) => c !== column).map((c) => <option key={c} value={c}>{t(`board.col_${c}`)}</option>)}
-        </select>
+        </Select>
       </label>
     </li>
   );

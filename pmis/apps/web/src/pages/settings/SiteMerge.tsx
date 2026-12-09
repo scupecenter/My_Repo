@@ -4,6 +4,7 @@ import { lookupSiteCodes, useSiteMerge, useSiteMergePreview, type SiteMergeChoic
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { Select } from '@/components/Select';
 
 /**
  * Settings > Data > Merge duplicate sites (extra item 6, migration 0823). Pick the Site ID that stays and the duplicate; the preview shows what moves, what stays on the hidden
@@ -57,13 +58,13 @@ export function SiteMerge() {
                   <span className="mono">{c.label}</span>
                   <span>{t('siteMerge.keep_side', { state: c.keep_state })}{c.keep_progress ? ` (${t('siteMerge.progress')})` : ''}</span>
                   <span>{t('siteMerge.dup_side', { state: c.duplicate_state })}{c.duplicate_progress ? ` (${t('siteMerge.progress')})` : ''}</span>
-                  <select className="input" aria-label={t('siteMerge.method')} data-testid="sm-method" value={choices[`${c.table}|${c.key}`] ?? 'progress'}
+                  <Select className="input" aria-label={t('siteMerge.method')} data-testid="sm-method" value={choices[`${c.table}|${c.key}`] ?? 'progress'}
                     onChange={(e) => setChoices({ ...choices, [`${c.table}|${c.key}`]: e.target.value as SiteMergeMethod })}>
                     <option value="progress">{t('siteMerge.m_progress')}</option>
                     <option value="keep">{t('siteMerge.m_keep')}</option>
                     <option value="duplicate">{t('siteMerge.m_duplicate')}</option>
                     {c.table === 'task_instances' && <option value="newest">{t('siteMerge.m_newest')}</option>}
-                  </select>
+                  </Select>
                   {c.needs_choice && <span role="alert" className="text-lateInk">{t('siteMerge.needs_choice')}</span>}
                 </li>
               ))}</ul>

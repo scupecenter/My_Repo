@@ -6,6 +6,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { fieldErrors } from '@/lib/fields';
+import { Select } from '@/components/Select';
 
 /**
  * Settings > Contractors > Party type map (LS-5, 0.15.1092): which Company Type of the register list becomes which type of the
@@ -38,9 +39,9 @@ export function PartyTypeMap() {
               <tr key={x.source} data-testid={`ptm-row-${x.source}`}>
                 <td>{label(x.source)}</td>
                 <td>
-                  <select className="input" disabled={!can} data-testid={`ptm-type-${x.source}`} value={x.party_type} onChange={(e) => set(x.source, e.target.value)}>
+                  <Select className="input" disabled={!can} data-testid={`ptm-type-${x.source}`} value={x.party_type} onChange={(e) => set(x.source, e.target.value)}>
                     {q.data.party_types.map((pt) => <option key={pt} value={pt}>{t(`partyTypeMap.types.${pt}`, { defaultValue: pt })}</option>)}
-                  </select>
+                  </Select>
                 </td>
               </tr>
             ))}

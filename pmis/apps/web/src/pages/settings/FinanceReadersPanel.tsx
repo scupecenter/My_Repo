@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useFinanceReaders, useSetFinanceReaders } from "@/api/settings";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
+import { Switch } from '@/components/ui';
 
 /**
  * Dashboard settings, item 9 (contract 0.15.206, migration 0307): who sees the restricted financial summary card. Off by
@@ -27,30 +28,12 @@ export function FinanceReadersPanel() {
     <fieldset className="rounded-md border border-line p-3" data-testid="dsettings-finance">
       <legend className="px-1 text-sm font-semibold">{t("dashSettings.fr_title")}</legend>
       <p className="mb-2 text-sm text-mute">{t("dashSettings.fr_note")}</p>
-      <label className="mb-2 flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          data-testid="dsettings-finance-enabled"
-          checked={v.enabled}
-          disabled={ro}
-          onChange={(e) => setDraft({ ...v, enabled: e.target.checked })}
-        />
-        {t("dashSettings.fr_enabled")}
-      </label>
+      <Switch label={t("dashSettings.fr_enabled")} className="mb-2" data-testid="dsettings-finance-enabled" checked={v.enabled} disabled={ro} onChange={(e) => setDraft({ ...v, enabled: e.target.checked })} />
       <p className="mb-1 text-sm font-semibold">{t("dashSettings.fr_roles")}</p>
       <ul className="mb-3 flex flex-wrap gap-3 text-sm">
         {cur.roles.map((r) => (
           <li key={r.code}>
-            <label className="flex items-center gap-1">
-              <input
-                type="checkbox"
-                data-testid={`dsettings-finance-role-${r.code}`}
-                checked={v.roles.includes(r.code)}
-                disabled={ro}
-                onChange={() => toggle(r.code)}
-              />
-              {i18n.language === "ar" && r.name_ar ? r.name_ar : r.name_en}
-            </label>
+            <Switch label={i18n.language === "ar" && r.name_ar ? r.name_ar : r.name_en} data-testid={`dsettings-finance-role-${r.code}`} checked={v.roles.includes(r.code)} disabled={ro} onChange={() => toggle(r.code)} />
           </li>
         ))}
       </ul>

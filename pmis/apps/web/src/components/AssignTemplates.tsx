@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useSavedViewOps, useSavedViews } from '@/api/views';
 import { Tip } from './Tip';
 import { useToast } from './Toast';
+import { Select } from '@/components/Select';
 
 /** What an assignment template holds (N-046): role(s), level, team, regions, modules, profile and how long the assignment lasts. */
 export interface AssignBundle {
@@ -37,10 +38,10 @@ export function AssignTemplates({ current, onApply }: { current: AssignBundle; o
   return (
     <div className="flex flex-wrap items-end gap-2 rounded-md border border-line p-2" data-testid="assign-templates" role="group" aria-label={t('assignTpl.title')}>
       <label className="text-sm font-semibold">{t('assignTpl.title')}
-        <select className="input mt-1 font-normal" data-testid="assign-tpl-select" value={pick} onChange={(e) => setPick(e.target.value)}>
+        <Select className="input mt-1 font-normal" data-testid="assign-tpl-select" value={pick} onChange={(e) => setPick(e.target.value)}>
           <option value="">{items.length ? t('assignTpl.choose') : t('assignTpl.none')}</option>
           {items.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
-        </select>
+        </Select>
       </label>
       <button type="button" className="btn" data-testid="assign-tpl-apply" disabled={!chosen} onClick={() => chosen && onApply(chosen.filters as unknown as AssignBundle)}>{t('assignTpl.apply')}</button>
       <Tip text={t('assignTpl.delete')}>

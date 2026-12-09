@@ -33,6 +33,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { Me } from '@/api/types';
 import { applyTheme, currentTheme, setThemeFollowsDevice, themeFollowsDevice } from '@/i18n';
 import { loadPref, savePref as storePref } from '@/lib/localPref';
+import { Select } from '@/components/Select';
 
 const E164 = /^\+[1-9][0-9]{7,14}$/;
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -156,22 +157,22 @@ function Details({ p }: { p: MyProfile }) {
         </div>
         <div className="grid grid-cols-2 gap-3">
           <label className="block text-sm font-semibold">{t('profile.locale')}
-            <select className="input mt-1 font-normal" data-testid="pf-locale" value={f.locale} onChange={(e) => setF({ ...f, locale: e.target.value as 'en' | 'ar' })}>
+            <Select className="input mt-1 font-normal" data-testid="pf-locale" value={f.locale} onChange={(e) => setF({ ...f, locale: e.target.value as 'en' | 'ar' })}>
               <option value="en">English</option><option value="ar">العربية</option>
-            </select></label>
+            </Select></label>
           <label className="block text-sm font-semibold">{t('profile.theme')}
-            <select className="input mt-1 font-normal" data-testid="pf-theme" value={follow ? 'system' : f.theme}
+            <Select className="input mt-1 font-normal" data-testid="pf-theme" value={follow ? 'system' : f.theme}
               onChange={(e) => { if (e.target.value === 'system') { setThemeFollowsDevice(true); setFollow(true); } else { setThemeFollowsDevice(false); setFollow(false); setF({ ...f, theme: e.target.value as 'light' | 'dark' }); } }}>
               <option value="light">{t('profile.theme_light')}</option><option value="dark">{t('profile.theme_dark')}</option><option value="system">{t('profile.theme_system')}</option>
-            </select></label>
+            </Select></label>
         </div>
         <div>
           <label className="block text-sm font-semibold" htmlFor="pf-brand">{t('profile.appearance')}</label>
-          <select id="pf-brand" className="input mt-1 font-normal" data-testid="pf-brand" value={choice ? f.brand : ''} disabled={!choice}
+          <Select id="pf-brand" className="input mt-1 font-normal" data-testid="pf-brand" value={choice ? f.brand : ''} disabled={!choice}
             aria-describedby="pf-brand-note" onChange={(e) => setF({ ...f, brand: e.target.value as Brand | '' })}>
             <option value="">{t('profile.appearance_default', { name: t(`brand.${p.identity.default_brand}`) })}</option>
             {BRANDS.map((b) => <option key={b} value={b}>{t(`brand.${b}`)}</option>)}
-          </select>
+          </Select>
           <p id="pf-brand-note" className="mt-1 text-xs text-mute" data-testid="pf-brand-note">
             {choice ? t('profile.appearance_note') : t('profile.appearance_locked', { name: t(`brand.${p.identity.default_brand}`) })}
           </p>
@@ -259,12 +260,12 @@ function AppearanceSection({ p }: { p: MyProfile }) {
         <div className="grid grid-cols-2 gap-3">
           {(Object.keys(APPEARANCE_OPTIONS) as AppearanceKey[]).map((k) => (
             <label key={k} className="block text-sm font-semibold">{dimLabel(k)}
-              <select className="input mt-1 font-normal" data-testid={`pf-ap-${k}`} disabled={!choice}
+              <Select className="input mt-1 font-normal" data-testid={`pf-ap-${k}`} disabled={!choice}
                 value={draft[k] ?? ''} onChange={(e) => setDraft({ ...draft, [k]: e.target.value === '' ? undefined : e.target.value })}>
                 {/* the org default of a dimension without a saved org value is the dimension's built-in standard (APPEARANCE_DEFAULTS), not a literal 'standard' that some dimensions do not have */}
                 <option value="">{t('appearance.org_default', { name: t(`appearance.opt.${k}.${p.identity.defaults?.[k] ?? APPEARANCE_DEFAULTS[k]}`) })}</option>
                 {APPEARANCE_OPTIONS[k].map((v) => <option key={v} value={v}>{t(`appearance.opt.${k}.${v}`)}</option>)}
-              </select>
+              </Select>
             </label>
           ))}
         </div>
@@ -356,16 +357,16 @@ function SidebarSection({ p }: { p: MyProfile }) {
       <UnsavedGuard scope="inline" dirty={dirty} label={t('nav_side.title')} onSave={() => new Promise<boolean>((res) => { if (!dirty) { res(false); return; } save.mutate({ version: p.version, patch: { ui_prefs: { sidebar: tidy(draft) } } }, { onSuccess: () => { toast(t('profile.saved')); res(true); }, onError: () => res(false) }); })} />
       <form onSubmit={submit} className="space-y-3" noValidate data-testid="profile-sidebar-form">
         <label className="block text-sm font-semibold">{t('nav_side.mode')}
-          <select className="input mt-1 font-normal" data-testid="pf-sb-mode" value={draft.mode ?? 'pinned'} onChange={(e) => setDraft({ ...draft, mode: e.target.value === 'autohide' ? 'autohide' : undefined })} aria-describedby="pf-sb-mode-hint">
+          <Select className="input mt-1 font-normal" data-testid="pf-sb-mode" value={draft.mode ?? 'pinned'} onChange={(e) => setDraft({ ...draft, mode: e.target.value === 'autohide' ? 'autohide' : undefined })} aria-describedby="pf-sb-mode-hint">
             <option value="pinned">{t('nav_side.mode_pinned')}</option>
             <option value="autohide">{t('nav_side.mode_autohide')}</option>
-          </select>
+          </Select>
           <span id="pf-sb-mode-hint" className="mt-1 block text-xs font-normal text-mute">{t('nav_side.mode_hint')}</span>
         </label>
         <label className="block text-sm font-semibold">{t('nav_side.badges')}
-          <select className="input mt-1 font-normal" data-testid="pf-sb-badge" value={draft.badge_style ?? 'full'} onChange={(e) => setDraft({ ...draft, badge_style: e.target.value === 'full' ? undefined : (e.target.value as UiNav['badge_style']) })}>
+          <Select className="input mt-1 font-normal" data-testid="pf-sb-badge" value={draft.badge_style ?? 'full'} onChange={(e) => setDraft({ ...draft, badge_style: e.target.value === 'full' ? undefined : (e.target.value as UiNav['badge_style']) })}>
             {BADGE_STYLES.map((b) => <option key={b} value={b}>{t(`nav_side.badge_${b}`)}</option>)}
-          </select>
+          </Select>
         </label>
         <div className="space-y-3">
           {grouped.headings.map((h) => {
