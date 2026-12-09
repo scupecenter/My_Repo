@@ -64,7 +64,7 @@ describe('Audit Log screen', () => {
     expect(screen.getByTestId('ad-device')).toHaveTextContent(/·/);
     expect(screen.getByTestId('ad-ip')).toHaveTextContent(/^IP10\.20\./);
     expect(screen.getByTestId('ad-session')).toHaveTextContent(/^Session9/);
-    expect(screen.getByTestId('ad-auth')).toHaveTextContent(/Microsoft 365|Local account/);
+    expect(screen.getByTestId('ad-auth')).toHaveTextContent(/company sign-in|Local account/);
     expect(screen.getByTestId('ad-mfa')).toBeInTheDocument();
   });
 
@@ -95,7 +95,7 @@ describe('Audit Log screen', () => {
     await u.selectOptions(screen.getByTestId('views-select'), screen.getByRole('option', { name: 'API writes' }));
     expect(screen.getByTestId('f-via')).toHaveValue('api');
     // P10: the view is kept on the server (mocked), never in the browser
-    expect(localStorage.getItem('pmis.logviews.audit-log')).toBeNull();
+    expect(localStorage.getItem('sham.logviews.audit-log')).toBeNull();
   });
 
   it('hides and shows a column through the column control', async () => {
