@@ -12,5 +12,7 @@ export function useVirtual(count: number, rowH: number, viewport: number, oversc
 export function useVirtualRows(count: number, rowH = 40, from = 150, viewport = 720) {
   const v = useVirtual(count, rowH, viewport);
   const on = count > from;
-  return { on, start: on ? v.start : 0, end: on ? v.end : count, padTop: on ? v.start * rowH : 0, padBottom: on ? Math.max(0, count - v.end) * rowH : 0, rowH, onScroll: on ? v.onScroll : undefined };
+  const ariaRows = (header = 1) => ({ 'aria-rowcount': count + header });
+  const ariaRow = (idx: number, header = 1) => ({ 'aria-rowindex': idx + 1 + header });
+  return { on, ariaRows, ariaRow, start: on ? v.start : 0, end: on ? v.end : count, padTop: on ? v.start * rowH : 0, padBottom: on ? Math.max(0, count - v.end) * rowH : 0, rowH, onScroll: on ? v.onScroll : undefined };
 }

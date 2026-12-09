@@ -75,15 +75,15 @@ export function SecurityLog() {
       <div><UnifiedFilter screen="security-log" value={decodeFilter(adv)} onChange={(tree) => setAdv(encodeFilter(tree))} onClearAll={() => setAdv('')} />
         {adv && (q.data as { windowFull?: boolean } | undefined)?.windowFull && <p className="mt-1 text-xs text-mute" data-testid="seclog-filter-window">{t('logs.filter_window')}</p>}</div>
       <div className={`card ${vr.on ? 'max-h-[70vh] overflow-auto' : 'overflow-x-auto'}`} onScroll={vr.onScroll} data-testid="seclog-scroller">
-        <table className="w-full text-sm">
+        <table className="w-full text-sm" {...vr.ariaRows()}>
           <thead className={`border-b border-line bg-card2 text-mute ${vr.on ? 'sticky top-0 z-10' : ''}`}><tr>
             <th className="p-2 text-start">#</th><th className="p-2 text-start">{t('seclog.at')}</th><th className="p-2 text-start">{t('seclog.event')}</th><th className="p-2 text-start">{t('seclog.outcome')}</th><th className="p-2 text-start">{t('seclog.who')}</th><th className="p-2 text-start">{t('seclog.actor')}</th>
             {admin && <th className="p-2 text-start" data-testid="seclog-ip-col">IP</th>}<th className="p-2 text-start">{t('logs.c_device')}</th><th className="p-2 text-start">{t('logs.c_session')}</th><th className="p-2 text-start">{t('seclog.request')}</th>
           </tr></thead>
           <tbody data-testid="seclog-list">
             {vr.padTop > 0 && <tr aria-hidden="true" style={{ height: vr.padTop }}><td colSpan={10} className="p-0" /></tr>}
-            {items.slice(vr.start, vr.end).map((e) => (
-              <tr key={e.id} style={vr.on ? { height: vr.rowH } : undefined} className="border-b border-line" data-testid={`seclog-row-${e.id}`}>
+            {items.slice(vr.start, vr.end).map((e, i) => (
+              <tr key={e.id} {...vr.ariaRow(vr.start + i)} style={vr.on ? { height: vr.rowH } : undefined} className="border-b border-line" data-testid={`seclog-row-${e.id}`}>
                 <td className="mono p-2 text-xs">{e.id}</td><td className="mono p-2 text-xs" dir="ltr">{new Date(e.at).toISOString().replace('T', ' ').slice(0, 19)}</td>
                 <td className="p-2">{t(`seclog.ev_${e.event}`)}</td><td className="p-2"><span className={`chip ${TONE[e.outcome]}`}>{t(`seclog.outcome_${e.outcome}`)}</span></td>
                 <td className="p-2">{e.user ? <PersonTag name={e.user.display_name} employeeId={e.user.employee_id} /> : <span className="mono" dir="ltr" data-testid={`seclog-masked-${e.id}`}>{e.identifier_masked}</span>}</td>

@@ -20,12 +20,12 @@ export function RoutePlanner({ stops, onChange, regionName }: { stops: Stop[]; o
         <h3 className="font-semibold"><Route size={14} className="me-1 inline" aria-hidden />{t('route.title')}</h3>
         <span className="text-mute" data-testid="route-summary">{t('route.summary', { n: stops.length, km: dist.toFixed(1) })}</span>
         <span className="ms-auto flex flex-wrap gap-1">
-          <button type="button" className="btn px-2 py-0.5 text-xs" data-testid="route-nearest" disabled={stops.length < 3} title={t('route.nearest_hint')} onClick={() => onChange(nearestOrder(stops))}>{t('route.nearest')}</button>
+          <button type="button" className="btn min-h-6 px-2 py-1 text-xs" data-testid="route-nearest" disabled={stops.length < 3} title={t('route.nearest_hint')} onClick={() => onChange(nearestOrder(stops))}>{t('route.nearest')}</button>
           {link
-            ? <a className="btn btn-primary px-2 py-0.5 text-xs" data-testid="route-open" href={link} target="_blank" rel="noopener noreferrer" title={t('route.open_hint')}><ExternalLink size={12} />{t('route.open')}</a>
-            : <button type="button" className="btn px-2 py-0.5 text-xs" data-testid="route-open" disabled title={t('route.need_two')}><ExternalLink size={12} />{t('route.open')}</button>}
-          <button type="button" className="btn px-2 py-0.5 text-xs" data-testid="route-copy" disabled={!link} onClick={() => { if (link) void navigator.clipboard?.writeText(link).then(() => toast(t('route.copied'))); }}><Copy size={12} />{t('route.copy')}</button>
-          <button type="button" className="btn px-2 py-0.5 text-xs" data-testid="route-clear" onClick={() => onChange([])}>{t('route.clear')}</button>
+            ? <a className="btn btn-primary min-h-6 px-2 py-1 text-xs" data-testid="route-open" href={link} target="_blank" rel="noopener noreferrer" title={t('route.open_hint')}><ExternalLink size={12} />{t('route.open')}</a>
+            : <button type="button" className="btn min-h-6 px-2 py-1 text-xs" data-testid="route-open" disabled title={t('route.need_two')}><ExternalLink size={12} />{t('route.open')}</button>}
+          <button type="button" className="btn min-h-6 px-2 py-1 text-xs" data-testid="route-copy" disabled={!link} onClick={() => { if (link) void navigator.clipboard?.writeText(link).then(() => toast(t('route.copied'))); }}><Copy size={12} />{t('route.copy')}</button>
+          <button type="button" className="btn min-h-6 px-2 py-1 text-xs" data-testid="route-clear" onClick={() => onChange([])}>{t('route.clear')}</button>
         </span>
       </div>
       <ol className="space-y-0.5" data-testid="route-stops">

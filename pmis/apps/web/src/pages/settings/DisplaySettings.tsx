@@ -59,7 +59,7 @@ export function DisplaySettings() {
       {/* a small sample drawn with the chosen options */}
       <div className="card gx overflow-hidden" {...displayAttrs(v)} data-testid="display-preview">
         {['TR101', 'MI102', 'WM103'].map((code, i) => (
-          <div key={code} role="row" data-zebra={i % 2 ? '1' : '0'} className="gx-row grid grid-cols-[52px_120px_1fr] items-center border-b border-line px-2 py-1 text-sm">
+          <div key={code} data-zebra={i % 2 ? '1' : '0'} className="gx-row grid grid-cols-[52px_120px_1fr] items-center border-b border-line px-2 py-1 text-sm">
             <span data-col="rowno" className="mono text-end text-mute">{i + 1}</span>
             <span data-col="code" className="mono font-bold">{code}</span>
             <span data-col="name"><span className="block truncate">{t('tstd.preview_name')}</span></span>

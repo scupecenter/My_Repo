@@ -12,7 +12,7 @@ export function PersonTag({ name, employeeId, status }: { name: string; employee
   return (
     <span className="inline-flex items-baseline gap-1">
       <Avatar name={name} size="xs" lists className="self-center" />
-      <span>{name}</span>
+      <bdi>{name}</bdi>
       <IdBadge employeeId={employeeId} />
       <AccountBadge status={status} employeeId={employeeId} />
     </span>
@@ -41,7 +41,7 @@ export function IdBadge({ employeeId }: { employeeId: string }) {
     <HoverCard.Root open={open} onOpenChange={setOpen} openDelay={150} closeDelay={100}>
       <HoverCard.Trigger asChild>
         <button type="button" data-testid={`person-id-${employeeId}`} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)}
-          className="mono rounded bg-card2 px-1 text-xs text-mute hover:bg-hover">{employeeId}</button>
+          className="mono rounded bg-card2 px-1 text-xs text-mute hover:bg-hover" dir="ltr">{employeeId}</button>
       </HoverCard.Trigger>
       <HoverCard.Portal>
         <HoverCard.Content data-testid="staff-card" sideOffset={6} className="card z-50 w-64 p-3 text-sm"><CardBody employeeId={employeeId} open={open} /></HoverCard.Content>
