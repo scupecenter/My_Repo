@@ -10390,7 +10390,7 @@ export interface paths {
         };
         /**
          * The conflicts a draft record would meet later (0.15.1626)
-         * @description 0.15.1626 (L7, migration 1626). Read only warnings for a draft of Procurement or Dismantle: `team_scope`, `no_contract`, `permit_expired`. Other registers return an empty list. A warning never blocks a save. Needs the view of the register.
+         * @description 0.15.1626 (L7, migration 1626). Read only warnings for a draft of Procurement or Dismantle: `team_scope`, `no_contract`, `permit_expired`. 0.15.9527 (K2b automation 2, migration 9527): `company_inactive` — the picked company is currently Suspended or Blacklisted. Other registers return an empty list. A warning never blocks a save. Needs the view of the register.
          */
         get: operations["getRegisterSaveWarnings"];
         put?: never;
@@ -53487,7 +53487,7 @@ export interface operations {
                     "application/json": {
                         warnings: {
                             /** @enum {string} */
-                            kind: "team_scope" | "no_contract" | "permit_expired";
+                            kind: "team_scope" | "no_contract" | "permit_expired" | "company_inactive";
                             message: string;
                         }[];
                     };

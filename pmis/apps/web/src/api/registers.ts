@@ -153,6 +153,10 @@ export const useRecordHistory = (key: string, id: string | null) =>
 export const useRecordVersions = (key: string, id: string | null) =>
   useQuery({ queryKey: ['register-versions', key, id], enabled: !!id, queryFn: () => api.get<{ items: RegisterRecord[] }>(`/registers/${key}/records/${id}/versions`).then((r) => r.items) });
 
+/** K2b (0.15.9527): every version of one logical record (entity id), newest first. The company page knows the entity id of the company, not a version id, so the status tab reads the record and its history through the list endpoint (`entity_id` + `all_versions`). */
+export const useRegisterEntityVersions = (key: string, entityId: string | null) =>
+  useQuery({ queryKey: ['register-entity-versions', key, entityId], enabled: !!entityId, queryFn: () => api.get<{ items: RegisterRecord[] }>(`/registers/${key}/records`, { query: { entity_id: entityId, all_versions: 'true', limit: 100 } }).then((r) => r.items) });
+
 /** `POST .../versions`: a new version (state `entry`) of an approved record; the approved one stays in force until the new one is approved. */
 export function useNewVersion(key: string) {
   const qc = useQueryClient();
