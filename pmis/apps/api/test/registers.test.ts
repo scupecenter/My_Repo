@@ -915,3 +915,25 @@ describe('the database refuses every write that does not come from a reg_* funct
     }
   });
 });
+
+describe('recurrence_of filter and read shape (0.15.9654, spec #1571)', () => {
+  it('filters the list on recurrence_of by record id or entity id, and the read shape carries register_key', async () => {
+    const t = await team(app, db, 'procurement', 'procurement', R);
+    const prev = await createRec(t, PROC);
+    const next = await createRec(t, PROC);
+    await db.query('UPDATE register_records SET recurrence_of_entity_id = $1 WHERE id = $2::uuid', [prev.entity_id, next.id]);
+    const byId = await t.entry.api.call('get', `${recPath('procurement')}?recurrence_of=${prev.id}`);
+    expect(byId.status).toBe(200);
+    const byEntity = await t.entry.api.call('get', `${recPath('procurement')}?recurrence_of=${prev.entity_id}`);
+    expect(byEntity.status).toBe(200);
+    for (const res of [byId, byEntity]) {
+      const ids = res.body.items.map((i: { id: string }) => i.id);
+      expect(ids).toContain(next.id);
+      expect(ids).not.toContain(prev.id);
+    }
+    expect((await t.entry.api.call('get', `${recPath('procurement')}?recurrence_of=not-a-uuid`)).status).toBe(422);
+    const got = await t.entry.api.call('get', recPath('procurement', next.id));
+    expect(got.body.recurrence_of).toMatchObject({ id: prev.id, register_key: 'procurement' });
+    expect(got.body.recurrence_of.state).toBeTruthy();
+  });
+});
