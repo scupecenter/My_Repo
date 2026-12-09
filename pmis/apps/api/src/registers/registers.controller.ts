@@ -149,7 +149,7 @@ export class RegistersController {
     return this.tag(res, await this.registers.cancelSnagRecord(auth, id, ifMatch, body));
   }
 
-  // 8101: Site Access lock-code ciphertext (step-up, reason, audited; plaintext never reaches the server)
+  // 9471: Site Access lock-code ciphertext (step-up, reason, audited; plaintext never reaches the server)
   @Put('site_access/records/:id/lock-code')
   setLockCode(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
     return this.registers.setLockCode(auth, id, body);

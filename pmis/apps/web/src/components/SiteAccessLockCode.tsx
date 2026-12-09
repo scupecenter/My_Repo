@@ -6,7 +6,7 @@ import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 
 /**
- * Site Access lock code (migration 8101): ciphertext only, as v<key_version>:<base64>. The plaintext
+ * Site Access lock code (migration 9471): ciphertext only, as v<key_version>:<base64>. The plaintext
  * is never typed here, sent, stored or logged. Writing and revealing need a step-up (the API asks)
  * and a reason, and are audited. The feature is off until Settings > Security > Locks enables it.
  */

@@ -1,4 +1,4 @@
-# Site Access lock-code ciphertext (8101)
+# Site Access lock-code ciphertext (9471)
 
 Lock codes are stored only as ciphertext in `site_access_secrets`, written and read through SECURITY DEFINER doors from the record drawer. Plaintext never reaches the server. Register grant, step-up, reason and audit apply; the `site_access.lock_codes` setting is off by default (Settings > Security > Locks). No external channel.
 

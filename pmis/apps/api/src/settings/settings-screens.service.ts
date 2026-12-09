@@ -117,7 +117,7 @@ export class SettingsScreensService {
     return this.one(Prisma.sql`SELECT admin_set_ui_features(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::int) AS j`);
   }
 
-  // ------------------------------------------------------------------ site access lock codes (migration 8101)
+  // ------------------------------------------------------------------ site access lock codes (migration 9471)
   /** GET /settings/site-access-lock-codes (view on admin.settings) */
   siteAccessLockCodes(): Promise<{ version: number }> {
     return this.one(Prisma.sql`SELECT site_access_lock_codes_json() AS j`);

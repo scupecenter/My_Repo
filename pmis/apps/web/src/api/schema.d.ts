@@ -7545,14 +7545,14 @@ export interface paths {
         };
         /**
          * Site Access lock-code ciphertext setting
-         * @description 8101: System Admin or a delegate of `admin.settings` (view or edit). The setting gates the lock-code ciphertext doors
+         * @description 9471: System Admin or a delegate of `admin.settings` (view or edit). The setting gates the lock-code ciphertext doors
          *     (`PUT /registers/site_access/records/{record_id}/lock-code` and its reveal); it is off by default and the plaintext lock
          *     code is never stored or logged.
          */
         get: operations["getSiteAccessLockCodesSetting"];
         /**
          * Set the Site Access lock-code ciphertext setting
-         * @description 8101: System Admin or a delegate of `admin.settings` edit for all regions, a reason and If-Match. Closed body
+         * @description 9471: System Admin or a delegate of `admin.settings` edit for all regions, a reason and If-Match. Closed body
          *     (`unknown_key`; `max_ciphertext_chars` 64 to 16384). Audited (`site_access_lock_codes_update`, before and after).
          */
         put: operations["setSiteAccessLockCodesSetting"];
@@ -13217,7 +13217,7 @@ export interface paths {
         get?: never;
         /**
          * Store the lock-code ciphertext of a Site Access record
-         * @description 8101: ciphertext only, as `v<key_version>:<base64>`; the plaintext lock code never reaches the server. Step-up, a reason,
+         * @description 9471: ciphertext only, as `v<key_version>:<base64>`; the plaintext lock code never reaches the server. Step-up, a reason,
          *     the `site_access.lock_codes` setting on, and the register `edit` grant in the record's region are required. Stored in the
          *     closed `site_access_secrets` table through a SECURITY DEFINER door; audited (`site_access_lock_code_set`, presence and key
          *     version only, never the ciphertext).
@@ -13244,7 +13244,7 @@ export interface paths {
         put?: never;
         /**
          * Read the lock-code ciphertext of a Site Access record
-         * @description 8101: returns the stored ciphertext (never plaintext; decryption is client-side). Step-up, a reason, the
+         * @description 9471: returns the stored ciphertext (never plaintext; decryption is client-side). Step-up, a reason, the
          *     `site_access.lock_codes` setting on, and the register `view` grant in the record's region are required. Audited
          *     (`site_access_lock_code_read`, presence and key version only). `present: false` when no ciphertext is stored.
          */
@@ -20382,6 +20382,20 @@ export interface components {
             /** @description A bulk action on more items than this asks for a confirmation first (default 20). */
             bulk_confirm?: number;
         };
+        /** @description GAP2-07: the contractor watchlist on Contractors Reports (Settings > Screens > Interface). */
+        UiContractorWatch: {
+            enabled?: boolean;
+            /** @description Flag companies with documents that expire soon. */
+            include_expiring?: boolean;
+            /** @description Flag companies with missing documents. */
+            include_missing?: boolean;
+            /** @description A company score below this is flagged (0 turns it off). */
+            min_score?: number;
+            /** @description Late tasks at or above this are flagged (0 turns it off). */
+            min_late_tasks?: number;
+            /** @description Also list companies with no flag. */
+            show_ok?: boolean;
+        };
         /** @description 0.15.8903 (GAP2-03): the critical path method of the site timeline (Settings > Screens > Interface). */
         UiCpm: {
             /** @description Compute float and mark near critical stages (default true). */
@@ -20399,20 +20413,6 @@ export interface components {
             deadline_offset_days?: number;
             /** @description No stage counts as shorter than this many days (default 0). */
             min_duration_days?: number;
-        };
-        /** @description GAP2-07: the contractor watchlist on Contractors Reports (Settings > Screens > Interface). */
-        UiContractorWatch: {
-            enabled?: boolean;
-            /** @description Flag companies with documents that expire soon. */
-            include_expiring?: boolean;
-            /** @description Flag companies with missing documents. */
-            include_missing?: boolean;
-            /** @description A company score below this is flagged (0 turns it off). */
-            min_score?: number;
-            /** @description Late tasks at or above this are flagged (0 turns it off). */
-            min_late_tasks?: number;
-            /** @description Also list companies with no flag. */
-            show_ok?: boolean;
         };
         /** @description 0.15.946 (UX-5): the phone layout (Settings > Screens > Interface). */
         UiFieldFirst: {
@@ -20624,7 +20624,7 @@ export interface components {
          * @description Part key. Every register key used by `/registers` (including `dismantle`), plus the four non-register parts.
          * @enum {string}
          */
-        ExportPartKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "contract_boq" | "acceptance_tests" | "warranty_dlp" | "tenders" | "sites" | "milestones" | "tasks" | "project_status" | "rf_design" | "acquisition";
+        ExportPartKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "contract_boq" | "acceptance_tests" | "warranty_dlp" | "site_access" | "tenders" | "sites" | "milestones" | "tasks" | "project_status" | "rf_design" | "acquisition";
         ExportPart: {
             key: components["schemas"]["ExportPartKey"];
             label_en: string;

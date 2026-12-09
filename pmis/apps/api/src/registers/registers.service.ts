@@ -90,7 +90,7 @@ const reasonSchema = z.object({ reason: z.string().trim().min(1).max(2000), conf
 /** 0103 (0.15.22): a lock reason is at least 3 characters (the table checks the same). */
 const lockReasonSchema = z.object({ reason: z.string().trim().min(3).max(2000) }).passthrough();
 const cancelSnagSchema = z.object({ reason: z.string().trim().min(3).max(1000) }).strict();
-/** 8101: lock-code ciphertext only (v<key_version>:<base64>); the plaintext never reaches the server. */
+/** 9471: lock-code ciphertext only (v<key_version>:<base64>); the plaintext never reaches the server. */
 const lockCodeSetSchema = z
   .object({
     ciphertext: z.string().trim().min(20).max(16384),
@@ -1143,7 +1143,7 @@ export class RegistersService {
   }
 
   /**
-   * 8101: the Site Access lock-code ciphertext of one record. Write needs the register edit grant and read the view
+   * 9471: the Site Access lock-code ciphertext of one record. Write needs the register edit grant and read the view
    * grant (the database door decides, with region scope and the site_access.lock_codes setting, off by default);
    * both need a step-up here and a reason, and both are audited by the door without the ciphertext. The plaintext
    * lock code is never sent, stored or logged: only ciphertext in site_access_secrets.

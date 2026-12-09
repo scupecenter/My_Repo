@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
 
-/** Migration 8101: Site Access lock-code ciphertext. The plaintext never reaches the server. */
+/** Migration 9471: Site Access lock-code ciphertext. The plaintext never reaches the server. */
 export interface LockCodeState {
   record_id: string;
   present: boolean;

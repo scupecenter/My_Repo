@@ -24,7 +24,7 @@ import { newDeviceState } from './newDevice';
 import { passkeyDto, passkeyState, type MockPasskey } from './passkeys';
 
 const B = API_BASE;
-// 8101: the Site Access lock-code ciphertext switch (off by default)
+// 9471: the Site Access lock-code ciphertext switch (off by default)
 interface SalcState { enabled: boolean; max_ciphertext_chars: number; version: number }
 const SALC = (): SalcState => { const c = C() as ReturnType<typeof C> & { siteAccessLockCodes?: SalcState }; return (c.siteAccessLockCodes ??= { enabled: false, max_ciphertext_chars: 4096, version: 0 }); };
 const TODAY = '2026-10-25';
@@ -2894,7 +2894,7 @@ export const settingsHandlers = [
     C().uiFeatures = { sections: { ...UF().sections, ...sec } as UiFeaturesSetting['sections'], version: UF().version + 1, updated_by: me(), updated_at: new Date().toISOString() }; save();
     return HttpResponse.json(UF(), tag(UF().version));
   }),
-  // 8101: the Site Access lock-code ciphertext switch
+  // 9471: the Site Access lock-code ciphertext switch
   http.get(`${B}/settings/site-access-lock-codes`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(SALC(), tag(SALC().version)); }),
   http.put(`${B}/settings/site-access-lock-codes`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;

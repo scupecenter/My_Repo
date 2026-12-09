@@ -1,6 +1,6 @@
 -- 9132_site_access_lock_code_reveal (P-M14): revealing a lock code ciphertext needed only the view grant of the register. It now needs the edit grant of
 -- site_access (an existing right, no new permission key) and the step-up, and keeps its reason and its audit row. CREATE OR REPLACE of
--- site_access_lock_code_get only (8101 is not edited). Mirror: db/sql/9132_site_access_lock_code_reveal.sql (identical).
+-- site_access_lock_code_get only (9471 is not edited). Mirror: db/sql/9132_site_access_lock_code_reveal.sql (identical).
 
 CREATE OR REPLACE FUNCTION site_access_lock_code_get(p_record uuid, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$

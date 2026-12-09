@@ -16,7 +16,7 @@ import { isSystemAdmin, waiver } from './waiverData';
 import { deriveDismantle, gecolCfg, hlcPrView, p4cWarnings } from './p4cData';
 
 const B = API_BASE;
-// 8101: lock-code ciphertext by record id (mock only; never plaintext)
+// 9471: lock-code ciphertext by record id (mock only; never plaintext)
 const lockCodes = new Map<string, { ciphertext: string; key_version: number }>();
 const R = () => db().reg;
 const defOf = (key: string): RegisterDefinition | undefined => REGISTER_DEFS.find((d) => d.register_key === key);
@@ -390,7 +390,7 @@ export const registerHandlers = [
   }),
 
   // 0103 (contract 0.15.22): lock and unlock a record and a column
-  // 8101: Site Access lock-code ciphertext (step-up and a reason; plaintext is refused by the format)
+  // 9471: Site Access lock-code ciphertext (step-up and a reason; plaintext is refused by the format)
   http.put(`${B}/registers/site_access/records/:id/lock-code`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     const su = stepUp(); if (su) return su;

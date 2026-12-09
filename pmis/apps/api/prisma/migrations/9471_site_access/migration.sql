@@ -1,5 +1,5 @@
--- 8101_site_access: Site Access Register register. Additive only: no existing table, function, grant or permission changes.
--- Mirror: db/sql/8101_site_access.sql (kept identical to prisma/migrations/8101_site_access/migration.sql).
+-- 9471_site_access: Site Access Register register. Additive only: no existing table, function, grant or permission changes.
+-- Mirror: db/sql/9471_site_access.sql (kept identical to prisma/migrations/9471_site_access/migration.sql).
 -- Governed register: approval levels, audit, region scope and Matrix permissions come from the register engine.
 -- No grant is seeded (no permission widening); external activation stays off by default (no external channel is created).
 SELECT set_config('app.region_ids', '*', true);
@@ -79,7 +79,7 @@ ON CONFLICT (template_id) DO NOTHING;
 SELECT tpl_sync_all();
 
 INSERT INTO nav_item_catalogue (key, default_group, ord, added_in)
-VALUES ('site_access', 'registers', 8101, '8101')
+VALUES ('site_access', 'registers', 8101, '9471')
 ON CONFLICT (key) DO NOTHING;
 
 -- Declared links (enforce = false until the orphan check, like the older links); skipped if the target is not installed.
@@ -151,7 +151,7 @@ END $$;
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('site_access.lock_codes',
   '{"enabled": false, "max_ciphertext_chars": 4096, "version": 0}'::jsonb,
-  'Site Access lock-code ciphertext (8101): write/read doors for site_access_secrets. Off by default; plaintext is never stored or logged.', now())
+  'Site Access lock-code ciphertext (9471): write/read doors for site_access_secrets. Off by default; plaintext is never stored or logged.', now())
 ON CONFLICT (key) DO NOTHING;
 
 CREATE UNIQUE INDEX IF NOT EXISTS site_access_secrets_record_ref_key
@@ -205,7 +205,7 @@ BEGIN
   before := cur - 'updated_at' - 'updated_by';
   after := before || p_body || jsonb_build_object('version', (cur ->> 'version')::integer + 1);
   INSERT INTO public.settings (key, value, description, updated_by, updated_at)
-  VALUES ('site_access.lock_codes', after, 'Site Access lock-code ciphertext (8101): write/read doors for site_access_secrets. Off by default; plaintext is never stored or logged.', public.app_actor(), clock_timestamp())
+  VALUES ('site_access.lock_codes', after, 'Site Access lock-code ciphertext (9471): write/read doors for site_access_secrets. Off by default; plaintext is never stored or logged.', public.app_actor(), clock_timestamp())
   ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at;
   PERFORM public.log_audit_write('site_access_lock_codes_update', 'setting', 'site_access.lock_codes', before, after, btrim(p_reason));
   RETURN public.site_access_lock_codes_json();

@@ -11929,7 +11929,7 @@ paths:
       operationId: getSiteAccessLockCodesSetting
       summary: Site Access lock-code ciphertext setting
       description: |
-        8101: System Admin or a delegate of `admin.settings` (view or edit). The setting gates the lock-code ciphertext doors
+        9471: System Admin or a delegate of `admin.settings` (view or edit). The setting gates the lock-code ciphertext doors
         (`PUT /registers/site_access/records/{record_id}/lock-code` and its reveal); it is off by default and the plaintext lock
         code is never stored or logged.
       x-db-path: site_access_lock_codes_json
@@ -11948,7 +11948,7 @@ paths:
       operationId: setSiteAccessLockCodesSetting
       summary: Set the Site Access lock-code ciphertext setting
       description: |
-        8101: System Admin or a delegate of `admin.settings` edit for all regions, a reason and If-Match. Closed body
+        9471: System Admin or a delegate of `admin.settings` edit for all regions, a reason and If-Match. Closed body
         (`unknown_key`; `max_ciphertext_chars` 64 to 16384). Audited (`site_access_lock_codes_update`, before and after).
       x-db-path: admin_set_site_access_lock_codes
       parameters:
@@ -20247,7 +20247,7 @@ paths:
       operationId: setSiteAccessLockCode
       summary: Store the lock-code ciphertext of a Site Access record
       description: |
-        8101: ciphertext only, as `v<key_version>:<base64>`; the plaintext lock code never reaches the server. Step-up, a reason,
+        9471: ciphertext only, as `v<key_version>:<base64>`; the plaintext lock code never reaches the server. Step-up, a reason,
         the `site_access.lock_codes` setting on, and the register `edit` grant in the record's region are required. Stored in the
         closed `site_access_secrets` table through a SECURITY DEFINER door; audited (`site_access_lock_code_set`, presence and key
         version only, never the ciphertext).
@@ -20283,7 +20283,7 @@ paths:
       operationId: revealSiteAccessLockCode
       summary: Read the lock-code ciphertext of a Site Access record
       description: |
-        8101: returns the stored ciphertext (never plaintext; decryption is client-side). Step-up, a reason, the
+        9471: returns the stored ciphertext (never plaintext; decryption is client-side). Step-up, a reason, the
         `site_access.lock_codes` setting on, and the register `view` grant in the record's region are required. Audited
         (`site_access_lock_code_read`, presence and key version only). `present: false` when no ciphertext is stored.
       x-step-up: true
@@ -30613,7 +30613,7 @@ components:
     ExportPartKey:
       type: string
       description: Part key. Every register key used by `/registers` (including `dismantle`), plus the four non-register parts.
-      enum: [procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, dismantle, car_dispatcher, financial_advances, incidents, lessons_learned, invoices, deliverables, tools_equipment, contract_boq, acceptance_tests, warranty_dlp, tenders, sites, milestones, tasks, project_status, rf_design, acquisition]
+      enum: [procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, dismantle, car_dispatcher, financial_advances, incidents, lessons_learned, invoices, deliverables, tools_equipment, contract_boq, acceptance_tests, warranty_dlp, site_access, tenders, sites, milestones, tasks, project_status, rf_design, acquisition]
     ExportPart:
       type: object
       required: [key, label_en, label_ar, master_sheet]

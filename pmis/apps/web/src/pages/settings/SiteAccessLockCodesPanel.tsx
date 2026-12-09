@@ -6,7 +6,7 @@ import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
 
-/** Settings > Security > Locks: the Site Access lock-code ciphertext switch (migration 8101, setting site_access.lock_codes). Off by default. */
+/** Settings > Security > Locks: the Site Access lock-code ciphertext switch (migration 9471, setting site_access.lock_codes). Off by default. */
 export function SiteAccessLockCodesPanel() {
   const { t } = useTranslation();
   const toast = useToast();
