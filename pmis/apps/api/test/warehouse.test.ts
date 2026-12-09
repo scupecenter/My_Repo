@@ -322,6 +322,18 @@ describe("item master: data, edited by the System Admin", () => {
 });
 
 describe("receipts, reservations, posting and returns", () => {
+  it("a PL receipt sent twice with the same Idempotency-Key writes one document; another body under the same key is refused (WH-5)", async () => {
+    const body = { ...doc("pl"), lines: [{ item_id: tower.id, qty: 2 }] };
+    const key = `wh5-${U}-${randomBytes(3).toString("hex")}`;
+    const a = await t.entry.api.call("post", "/warehouse/movements", body, { "Idempotency-Key": key });
+    expect(a.status, JSON.stringify(a.body)).toBe(201);
+    const b = await t.entry.api.call("post", "/warehouse/movements", body, { "Idempotency-Key": key });
+    expect(b.status).toBe(201);
+    expect(b.body.id).toBe(a.body.id);
+    const other = { ...body, lines: [{ item_id: tower.id, qty: 3 }] };
+    expect((await t.entry.api.call("post", "/warehouse/movements", other, { "Idempotency-Key": key })).status).toBe(422);
+  });
+
   it("a PL receipt changes the stock only when it is approved; its serials enter the store", async () => {
     const before = await stock(tower.id);
     const m = await move({
