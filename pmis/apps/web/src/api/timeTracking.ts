@@ -11,8 +11,10 @@ export interface UiTimeTracking {
   max_hours_per_day: number;
   week_start: 'sat' | 'sun' | 'mon';
   lock_days: number;
+  /** Whole days (0 to 365, 0 = no limit): a person changes their own entry only for today and this many days before. */
+  edit_days: number;
 }
-export const TIME_TRACKING_SEED: UiTimeTracking = { enabled: false, allow_timer: false, billable_flag: false, require_note: false, max_hours_per_day: 12, week_start: 'sat', lock_days: 7 };
+export const TIME_TRACKING_SEED: UiTimeTracking = { enabled: false, allow_timer: false, billable_flag: false, require_note: false, max_hours_per_day: 12, week_start: 'sat', lock_days: 7, edit_days: 14 };
 export const TIME_TRACKING_KEYS = Object.keys(TIME_TRACKING_SEED) as (keyof UiTimeTracking)[];
 
 /** The setting, complete (the seed fills what the server did not send). */
@@ -42,6 +44,12 @@ export function weekStartOf(day: string, ws: UiTimeTracking['week_start']): stri
   const back = (dt.getUTCDay() - DOW[ws] + 7) % 7;
   return new Date(Date.UTC(y, m - 1, d - back)).toISOString().slice(0, 10);
 }
+/** True when `day` (YYYY-MM-DD) is inside the edit window that ends today (UTC, like the rest of the week maths); `editDays` 0 means no limit. */
+export function inEditWindow(day: string, editDays: number, today: string): boolean {
+  if (editDays <= 0) return true;
+  const [y, m, d] = today.split('-').map(Number) as [number, number, number];
+  return day >= new Date(Date.UTC(y, m - 1, d - editDays)).toISOString().slice(0, 10);
+}
 export const shiftWeek = (start: string, weeks: number): string => new Date(Date.parse(`${start}T00:00:00Z`) + weeks * 7 * 86_400_000).toISOString().slice(0, 10);
 export const fmtHours = (minutes: number): string => `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
 
@@ -54,6 +62,9 @@ function useWeekMutation<V, R = unknown>(start: string, fn: (v: V) => Promise<R>
 }
 export const useSaveTimeEntry = (start: string) =>
   useWeekMutation(start, (v: { task_id: string; day: string; minutes: number; note?: string; billable?: boolean }) => api.put<TimeEntry>('/time/entries', { body: v }));
+/** Void the own entry of one task and day (is_active = false on the server; a running timer on it is stopped first, nothing is deleted). */
+export const useVoidTimeEntry = (start: string) =>
+  useWeekMutation(start, (v: { task_id: string; day: string }) => api.post<{ voided: boolean }>('/time/entries/void', { body: v }));
 export const useSubmitTimeWeek = (start: string) => useWeekMutation(start, () => api.post<TimeWeek>('/time/week/submit', { body: { week_start: start } }));
 
 /** The timer lives on the server (one running timer per person, migration 1452): the week payload carries it, start/stop are these mutations. */

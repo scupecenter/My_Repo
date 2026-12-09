@@ -24,7 +24,7 @@ afterAll(async () => {
 });
 
 const setting = async (a: Awaited<ReturnType<typeof actor>>, tt: Record<string, unknown>) =>
-  putUiFeatures(a, { sections: { time_tracking: tt }, reason: 'test' });
+  putUiFeatures(a, { sections: { time_tracking: { edit_days: 0, ...tt } }, reason: 'test' });
 
 describe('ENG-12 time tracking', () => {
   it('is off by default: the week and an entry answer 404', async () => {
@@ -77,6 +77,88 @@ describe('ENG-12 time tracking', () => {
     expect(after.entries.find((e: { task_id: string }) => e.task_id === tid).minutes).toBeGreaterThanOrEqual(1);
     // no running timer to stop
     expect((await a.api.call('post', '/time/timer/stop', {})).status).toBe(404);
+  });
+
+  it('edit window: the default is 14 days, 0 means no limit, an older day answers 409 edit_window_closed, a day inside still saves', async () => {
+    const s = await makeSite(db, REGION);
+    const tid = await makeTask(db, s, 'A1', 'open');
+    const admin = await plainAdmin(app, db);
+    const a = await actor(app, db, { level: 'entry', grants: G('sites', 'view'), regions: [REGION], modules: null });
+    const iso = (back: number) => new Date(Date.now() - back * 86_400_000).toISOString().slice(0, 10);
+    expect((await putUiFeatures(admin, { sections: { time_tracking: { enabled: true } }, reason: 'test' })).status).toBe(200);
+    expect((await a.api.call('put', '/time/entries', { task_id: tid, day: iso(3), minutes: 60 })).status).toBe(200);
+    const old = await a.api.call('put', '/time/entries', { task_id: tid, day: iso(40), minutes: 60 });
+    expect(old.status).toBe(409);
+    expect(JSON.stringify(old.body)).toMatch(/edit_window_closed/);
+    // a wider window opens the day; 0 removes the limit; out-of-range values are refused
+    expect((await putUiFeatures(admin, { sections: { time_tracking: { enabled: true, edit_days: 60 } }, reason: 'test' })).status).toBe(200);
+    expect((await a.api.call('put', '/time/entries', { task_id: tid, day: iso(40), minutes: 60 })).status).toBe(200);
+    expect((await putUiFeatures(admin, { sections: { time_tracking: { enabled: true, edit_days: 366 } }, reason: 'test' })).status).toBe(422);
+    expect((await putUiFeatures(admin, { sections: { time_tracking: { enabled: true, edit_days: 0 } }, reason: 'test' })).status).toBe(200);
+    expect((await a.api.call('put', '/time/entries', { task_id: tid, day: iso(400), minutes: 30 })).status).toBe(200);
+    // the window also guards the removal (minutes 0) of an old day
+    expect((await putUiFeatures(admin, { sections: { time_tracking: { enabled: true, edit_days: 14 } }, reason: 'test' })).status).toBe(200);
+    expect((await a.api.call('put', '/time/entries', { task_id: tid, day: iso(400), minutes: 0 })).status).toBe(409);
+  });
+
+  it('void: marks the own entry inactive, never deletes it, leaves it out of the week and the daily maximum, and an entry saved again is active', async () => {
+    const s = await makeSite(db, REGION);
+    const tid = await makeTask(db, s, 'A1', 'open');
+    const tid2 = await makeTask(db, s, 'A2', 'open');
+    const admin = await plainAdmin(app, db);
+    await setting(admin, { enabled: true, max_hours_per_day: 2 });
+    const a = await actor(app, db, { level: 'entry', grants: G('sites', 'view'), regions: [REGION], modules: null });
+    const b = await actor(app, db, { level: 'entry', grants: G('sites', 'view'), regions: [REGION], modules: null });
+    const day = '2026-11-30';
+    expect((await a.api.call('put', '/time/entries', { task_id: tid, day, minutes: 100 })).status).toBe(200);
+    // over the maximum with the first entry active
+    expect((await a.api.call('put', '/time/entries', { task_id: tid2, day, minutes: 60 })).status).toBe(422);
+    // somebody else cannot void it (it is not theirs)
+    expect((await b.api.call('post', '/time/entries/void', { task_id: tid, day })).status).toBe(404);
+    expect((await a.api.call('post', '/time/entries/void', { task_id: tid, day })).status).toBe(200);
+    // not deleted: the row is still there, inactive
+    const row = await db.query('SELECT is_active, voided_at, minutes FROM time_entries WHERE person_id = $1 AND task_id = $2 AND day = $3', [a.user.id, tid, day]);
+    expect(row.rows).toHaveLength(1);
+    expect(row.rows[0]).toMatchObject({ is_active: false, minutes: 100 });
+    expect(row.rows[0].voided_at).not.toBeNull();
+    // out of the week, and the daily maximum is free again
+    const wk = (await a.api.call('get', '/time/week?start=2026-11-28')).body;
+    expect(wk.entries).toHaveLength(0);
+    expect((await a.api.call('put', '/time/entries', { task_id: tid2, day, minutes: 60 })).status).toBe(200);
+    // voiding twice finds nothing active
+    expect((await a.api.call('post', '/time/entries/void', { task_id: tid, day })).status).toBe(404);
+    // saved again: active again with the new minutes
+    expect((await a.api.call('put', '/time/entries', { task_id: tid, day, minutes: 30 })).status).toBe(200);
+    const back = await db.query('SELECT is_active, voided_at, minutes FROM time_entries WHERE person_id = $1 AND task_id = $2 AND day = $3', [a.user.id, tid, day]);
+    expect(back.rows[0]).toMatchObject({ is_active: true, voided_at: null, minutes: 30 });
+    // an audit row names the void
+    const audit = await db.query("SELECT count(*)::int AS n FROM audit_log WHERE action = 'time_entry_voided' AND (after ->> 'person_id') = $1", [a.user.id]);
+    expect(audit.rows[0].n).toBe(1);
+    // a submitted week is locked for a void too
+    expect((await a.api.call('post', '/time/week/submit', { week_start: '2026-11-28' })).status).toBe(200);
+    expect((await a.api.call('post', '/time/entries/void', { task_id: tid, day })).status).toBe(409);
+  });
+
+  it('void: an empty week cannot be submitted after the only entry is voided; a running timer is stopped first, then voided', async () => {
+    const s = await makeSite(db, REGION);
+    const tid = await makeTask(db, s, 'A1', 'open');
+    const admin = await plainAdmin(app, db);
+    await setting(admin, { enabled: true, allow_timer: true });
+    const a = await actor(app, db, { level: 'entry', grants: G('sites', 'view'), regions: [REGION], modules: null });
+    const today = new Date().toISOString().slice(0, 10);
+    expect((await a.api.call('post', '/time/timer/start', { task_id: tid })).status).toBe(200);
+    expect((await a.api.call('post', '/time/entries/void', { task_id: tid, day: today })).status).toBe(200);
+    const row = await db.query('SELECT is_active, running FROM time_entries WHERE person_id = $1 AND task_id = $2 AND day = $3', [a.user.id, tid, today]);
+    expect(row.rows[0]).toMatchObject({ is_active: false, running: false });
+    const wk = (await a.api.call('get', '/time/week?start=' + today)).body;
+    expect(wk.timer).toBeNull();
+    expect(wk.entries).toHaveLength(0);
+    // the timer can start again on the same task and day, from zero
+    expect((await a.api.call('post', '/time/timer/start', { task_id: tid })).status).toBe(200);
+    expect((await a.api.call('post', '/time/timer/stop', {})).status).toBe(200);
+    const again = await db.query('SELECT is_active, minutes FROM time_entries WHERE person_id = $1 AND task_id = $2 AND day = $3', [a.user.id, tid, today]);
+    expect(again.rows[0].is_active).toBe(true);
+    expect(again.rows[0].minutes).toBeLessThan(5);
   });
 
   it('a stranger without the grant sees none of the rows, and cannot decide a week', async () => {

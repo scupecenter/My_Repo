@@ -2,7 +2,7 @@
 // minutes are whole and 0 to the daily maximum, a submitted or approved week is locked, one running timer per person. Mock only until the tables are approved.
 import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
-import { TIME_TRACKING_SEED, type TimeEntry, type TimeTask, type TimeWeek, type UiTimeTracking, weekDays } from '@/api/timeTracking';
+import { inEditWindow, TIME_TRACKING_SEED, type TimeEntry, type TimeTask, type TimeWeek, type UiTimeTracking, weekDays } from '@/api/timeTracking';
 import { guard, problem } from './handlers';
 import { db, save } from './db';
 import { getUiFeaturesSection } from './handlers.settings';
@@ -49,12 +49,30 @@ export const timeTrackingHandlers = [
     if (c.require_note && b.minutes > 0 && !(b.note ?? '').trim()) return problem(422, 'validation_failed', 'A note is required', { errors: [{ path: '/note', code: 'required' }] });
     const start = weekOf(b.day); const w = start ? weeks()[start] : undefined;
     if (w && (w.state === 'submitted' || w.state === 'approved')) return problem(409, 'week_locked', 'The week is locked');
+    if (!inEditWindow(b.day, c.edit_days, new Date().toISOString().slice(0, 10))) return problem(409, 'edit_window_closed', 'This day is outside the edit window.');
     const key = `${b.task_id}|${b.day}`;
     if (b.minutes === 0) { delete entries()[key]; save(); return HttpResponse.json({ task_id: b.task_id, day: b.day, minutes: 0, note: null, billable: false }); }
     const e: TimeEntry = { task_id: b.task_id, day: b.day, minutes: b.minutes, note: b.note?.trim() || null, billable: c.billable_flag ? !!b.billable : false };
     entries()[key] = e;
     save();
     return HttpResponse.json(e);
+  }),
+  // Void: the server marks the row inactive (is_active = false) and stops a running timer on it first; the mock keeps the entry out of the week the same way.
+  http.post(`${B}/time/entries/void`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const c = cfg(); if (!c.enabled) return off();
+    const b = (await request.json()) as { task_id: string; day: string };
+    const key = `${b.task_id}|${b.day}`;
+    const run = timer();
+    const running = !!run && run.task_id === b.task_id && run.started_at.slice(0, 10) === b.day;
+    if (!entries()[key] && !running) return problem(404, 'not_found', 'No such entry');
+    const start = weekOf(b.day); const w = start ? weeks()[start] : undefined;
+    if (w && (w.state === 'submitted' || w.state === 'approved')) return problem(409, 'week_locked', 'The week is locked');
+    if (!inEditWindow(b.day, c.edit_days, new Date().toISOString().slice(0, 10))) return problem(409, 'edit_window_closed', 'This day is outside the edit window.');
+    if (running) db().time12.timer = null;
+    delete entries()[key];
+    save();
+    return HttpResponse.json({ task_id: b.task_id, day: b.day, voided: true });
   }),
   http.post(`${B}/time/week/submit`, async ({ request }) => {
     const g = guard(); if (g) return g;
