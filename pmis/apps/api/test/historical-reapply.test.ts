@@ -25,6 +25,8 @@ beforeAll(async () => {
   app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_HRAP as string });
   db = await superDbHrap();
   applyLimits({ 'rate.import_per_minute': 0 }, ['rate.import_per_minute']); // 0913 (S-3): this file starts more than ten imports in a minute
+  // and stay off after the 30-second refresh too: the refresh replaces the process cache with the stored setting, so store the 0 (slow shared runners stretched this file past the refresh and it went 429)
+  await q(db, 'INSERT INTO settings (key, value, description, updated_at) VALUES (\'ops.limits\', \'{"rate.import_per_minute": 0}\'::jsonb, \'test: imports unlimited\', now()) ON CONFLICT (key) DO UPDATE SET value = settings.value || EXCLUDED.value');
 });
 afterAll(async () => {
   resetLimits();
@@ -71,7 +73,7 @@ async function masterFile(masterRows: Record<string, Cell>[], sheets: Sheet[]): 
 const uploadMaster = (api: Api, buf: Buffer): request.Test => {
   const r = api.raw('post', '/master-import/runs');
   if (api.csrf) r.set('X-CSRF-Token', api.csrf);
-  return r.attach('file', buf, { filename: 'GSDN_Site_Master.xlsx', contentType: 'application/octet-stream' });
+  return r.attach('file', buf, { filename: 'PMIS_Site_Master.xlsx', contentType: 'application/octet-stream' });
 };
 const openWaiver = async (a: Actor) => {
   const r = await a.api.call('put', '/settings/historical-waiver', { open: true, cutoff_date: '2026-06-30', reason: 'Open for the historical load' });
