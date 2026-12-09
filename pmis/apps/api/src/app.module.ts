@@ -369,6 +369,8 @@ import { StaffRegistryService } from './staff-registry/staff-registry.service';
 import { DuplicateRowsSettingsController } from './settings/duplicate-rows-settings.controller';
 import { DuplicateRowsSettingsService } from './settings/duplicate-rows-settings.service';
 import { EntityLocksController } from './entity-locks/entity-locks.controller';
+import { HoldersController } from './holders/holders.controller';
+import { HoldersService } from './holders/holders.service';
 import { EntityLocksService } from './entity-locks/entity-locks.service';
 
 import { CustomWidgetsController } from './dashboard/custom-widgets.controller';
@@ -380,6 +382,7 @@ export function appModuleFor(config: AppConfig) {
   @Module({
     controllers: [
       ...BI_CONTROLLERS,
+      HoldersController,
       CustomWidgetsController, // 0.15.594 (own line)
       MailboxController, // 2200 (0.15.75, M5): the Mail section (own line)
       CustomRegistersController,
@@ -467,6 +470,7 @@ GuestAccessController,
     ],
     providers: [
       ...BI_PROVIDERS,
+      HoldersService,
       CustomWidgetsService, // 0.15.594 (own line)
       MailboxService, // 2200 (0.15.75, M5): the Mail section (own line)
       WarehouseLotsService, // 3822 (own line)
