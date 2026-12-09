@@ -6523,6 +6523,8 @@
   "lists": {
     "colour": "Colour",
     "colour_hint": "Colour (#RRGGBB, optional)",
+    "copy": "Copy",
+    "copy_hint": "A new list with the same settings and the same active values as {{code}}, so a team can edit its own list without touching this one.",
     "default": "Default",
     "delete_hint": "A value that no record, column, dependent value or default uses is deleted for good. Otherwise deactivate it with a reason instead.",
     "delete_value": "Delete value {{code}}",

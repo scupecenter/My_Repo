@@ -75,7 +75,20 @@ export const listHandlers = [
     if (!/^[A-Z][A-Za-z0-9]{1,40}$/.test(b.code ?? '')) return invalid('/code', 'invalid');
     if (b.critical && b.allow_other) return invalid('/allow_other', 'critical_closed');
     if (L().some((c) => c.code.toLowerCase() === b.code!.toLowerCase())) return problem(409, 'duplicate', 'A list with this code exists already.');
-    const c = cat(b.code!, b.name_en ?? b.code!, b.name_ar ?? '', { critical: !!b.critical, allow_other: !!b.allow_other }, []);
+    const c = cat(b.code!, b.name_en ?? b.code!, b.name_ar ?? '', { critical: !!b.critical, allow_other: !!b.allow_other, parent_catalogue: (b as { parent_catalogue?: string | null }).parent_catalogue ?? null }, []);
+    L().push(c); save();
+    return HttpResponse.json(c, { status: 201, headers: { ETag: '"1"' } });
+  }),
+  http.post(`${B}/list-catalogues/:code/copy`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    if (!isAdmin()) return problem(403, 'action_forbidden', 'You are not allowed to do this.');
+    const src = L().find((x) => x.code === params.code);
+    if (!src) return problem(404, 'not_found', 'The list does not exist.');
+    const b = (await request.json()) as { code?: string; name_en?: string; name_ar?: string | null; reason?: string };
+    if (!reasonOk(b)) return invalid('/reason', 'required');
+    if (!/^[A-Z][A-Za-z0-9]{1,40}$/.test(b.code ?? '')) return invalid('/code', 'invalid');
+    if (L().some((c) => c.code.toLowerCase() === b.code!.toLowerCase())) return problem(409, 'duplicate', 'A list with this code exists already.');
+    const c = cat(b.code!, b.name_en ?? b.code!, b.name_ar ?? src.name_ar ?? '', { critical: src.critical, allow_other: src.allow_other, parent_catalogue: src.parent_catalogue ?? null }, src.values.filter((v) => v.is_active).map((v) => ({ ...v })));
     L().push(c); save();
     return HttpResponse.json(c, { status: 201, headers: { ETag: '"1"' } });
   }),

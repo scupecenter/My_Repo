@@ -76,6 +76,14 @@ const valueFields = {
   parent_code: z.string().min(1).max(80).nullable().optional(),
   reason,
 };
+const catalogueCopy = z
+  .object({
+    code: z.string().regex(CODE),
+    name_en: z.string().trim().min(2).max(200),
+    name_ar: text(200).nullable().optional(),
+    reason,
+  })
+  .strict();
 const valueCreate = z
   .object({ code: z.string().min(1).max(80), ...valueFields })
   .strict();
@@ -232,6 +240,32 @@ export class ListCataloguesService {
     await this.call(
       Prisma.sql`SELECT admin_save_list_catalogue(${code}::text, true, ${JSON.stringify(b)}::jsonb, ${why}::text, NULL::int)`,
     );
+    return this.get(code);
+  }
+
+  /** A private copy of a list (P3 lists library, 0.15.9533): a new catalogue with the same settings and the same active values, so a team can edit its own list without touching the shared one. Same rights, reason and audit as create. */
+  async copy(sourceCode: string, raw: unknown): Promise<Record<string, unknown>> {
+    await this.access.requireAdmin("fields", "edit");
+    const [src] = (await this.rows(sourceCode, true)) as {
+      name_ar: string | null;
+      description: string | null;
+      critical: boolean;
+      allow_other: boolean;
+      value_type: string;
+      multi_select: boolean;
+      parent_catalogue: string | null;
+      values: { code: string; label_en: string; label_ar: string | null; aliases: string[]; groups: string[]; colour: string | null; is_default: boolean; parent_code: string | null; is_active: boolean }[];
+    }[];
+    if (!src) throw problems.notFound("The list does not exist.");
+    const { code, reason: why, ...names } = parse(catalogueCopy, raw);
+    await this.call(
+      Prisma.sql`SELECT admin_save_list_catalogue(${code}::text, true, ${JSON.stringify({ name_en: names.name_en, name_ar: names.name_ar ?? src.name_ar, description: src.description, critical: src.critical, allow_other: src.allow_other, value_type: src.value_type, multi_select: src.multi_select, parent_catalogue: src.parent_catalogue })}::jsonb, ${why}::text, NULL::int)`,
+    );
+    for (const v of (src.values ?? []).filter((x) => x.is_active)) {
+      await this.call(
+        Prisma.sql`SELECT admin_save_list_value(${code}::text, NULL::uuid, ${JSON.stringify({ code: v.code, label_en: v.label_en, label_ar: v.label_ar, aliases: v.aliases, groups: v.groups, colour: v.colour, is_default: v.is_default, parent_code: v.parent_code })}::jsonb, ${why}::text, NULL::int)`,
+      );
+    }
     return this.get(code);
   }
 

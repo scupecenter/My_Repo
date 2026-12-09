@@ -58,6 +58,18 @@ export class ListCataloguesController {
     return this.tag(res, await this.lists.get(code));
   }
 
+  /** A private copy of the list: a new catalogue with the same settings and active values (P3 lists library, 0.15.9533). */
+  @Post(":code/copy")
+  @HttpCode(201)
+  async copy(
+    @Auth() _auth: AuthContext,
+    @Param("code") code: string,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    return this.tag(res, await this.lists.copy(code, body));
+  }
+
   @Patch(":code")
   async update(
     @Auth() _auth: AuthContext,

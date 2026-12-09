@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './client';
-import type { LegacyConversionInput, LegacyConversionProposal, ListCatalogue, ListCatalogueInput, ListCataloguePatch, ListValueInput, ListValuePatch, RegisterRecord } from './types';
+import type { LegacyConversionInput, LegacyConversionProposal, ListCatalogue, ListCatalogueCopyInput, ListCatalogueInput, ListCataloguePatch, ListValueInput, ListValuePatch, RegisterRecord } from './types';
 
 /** Contract 0.12.5 (Q104): the list catalogue. Anyone signed in reads it; the System Admin or a delegate of fields edit writes it. */
 export const useListCatalogues = (includeInactive = true) =>
@@ -26,6 +26,8 @@ function useListWrite<V>(fn: (v: V) => Promise<ListCatalogue>) {
   });
 }
 export const useCreateList = () => useListWrite<ListCatalogueInput>((body) => api.post('/list-catalogues', { body }));
+/** P3 lists library (0.15.9533): a private copy of a list with the same settings and active values. */
+export const useCopyList = () => useListWrite<{ code: string; body: ListCatalogueCopyInput }>(({ code, body }) => api.post(`/list-catalogues/${code}/copy`, { body }));
 export const useUpdateList = () => useListWrite<{ code: string; version: number; body: ListCataloguePatch }>(({ code, version, body }) => api.patch(`/list-catalogues/${code}`, { version, body }));
 export const useAddListValue = () => useListWrite<{ code: string; body: ListValueInput }>(({ code, body }) => api.post(`/list-catalogues/${code}/values`, { body }));
 export const useUpdateListValue = () =>

@@ -263,6 +263,7 @@ export type IssueTaskMapList = S['IssueTaskMapList'];
 export type IssueStoppedRowList = S['IssueStoppedRowList'];
 export type ListCatalogue = S['ListCatalogue'];
 export type ListCatalogueInput = S['ListCatalogueInput'];
+export type ListCatalogueCopyInput = S['ListCatalogueCopyInput'];
 export type ListCataloguePatch = S['ListCataloguePatch'];
 export type RegisterColumnType = S['RegisterColumnType'];
 export type RegisterColumn = S['RegisterColumn'];
