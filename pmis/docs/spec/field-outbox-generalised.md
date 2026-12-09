@@ -13,3 +13,10 @@ No migration, no API change, web only. The Field queue (0.15.340) was keyed by s
 
 ## Next steps (one PR each)
 1. Equipment check-out/in with scan. 2. Receiving against a PO. 3. Comments. 4. Snag status. 5. Checklist ticks. Each registers a sender and adds its Field screen entry.
+
+## Step 5: checklist ticks (queue kind `checklist_tick`, built in #1877 on the `queue_kinds` list of migration 9552)
+- Kind `checklist_tick`, group = the task id (ticks of one task go in the order made). Payload `{ task_id, item_id, done }`. Sent with `PATCH /tasks/{task_id}/checklist/{item_id}` and `{done}`. Setting a value is repeatable, so a replay changes nothing; the action id is still sent as the Idempotency-Key.
+- The Field task list shows a checklist button only while `checklist_tick` is in `field_pwa.queue_kinds` (Settings > Screens > Field mode, default off). The list is kept on the device like the other lists; items show the state they will have once the waiting ticks are sent (the last tick of an item wins), with a count and a note, and are read only when the person cannot edit the checklist.
+- The server checks the rights of the person again on every tick; a refused tick needs attention with the server words and holds the later actions of that task.
+- No migration of its own: the `queue_kinds` key comes from 9552 (#1857). No new table, role, grant or permission. Not in this step: adding or removing checklist items.
+- Folded in from #1657 (same feature, switch design `checklist_outbox`, migration 1605, not used): the optimistic item state, the count, the note and read-only text, English and Arabic wording, and its component/page/queue tests.
