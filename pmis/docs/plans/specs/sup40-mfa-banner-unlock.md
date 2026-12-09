@@ -1,4 +1,4 @@
-# SUP-40: MFA off by default follow-ups - admin banner and server unlock (Telecom Site Delivery Workspace)
+# SUP-40: MFA off by default follow-ups - admin banner and server unlock (Sham PMIS)
 
 Follow-up of decSM1 (MFA off by default on fresh installs, #1348). Migration 1852, contract 0.15.1852.
 
