@@ -76,7 +76,7 @@ exactly that: new gate states, calculated milestone steps and gate events of kep
   users, and none of those is deleted (a group they name is kept). Without registry rows a first sign-in that checks the employee ID finds nothing until
   the registry is loaded again.
 - The System Admins group and its members are never touched, so the last-admin guard (`idm_last_admin_check`) holds and no System Admin loses admin
-  rights. The identity writes go through `idm_data_reset_identity` (owner `pmis_identity_owner`, as every `idm_*` function; the 0009 backstops let only
+  rights. The identity writes go through `idm_data_reset_identity` (owner `sham_identity_owner`, as every `idm_*` function; the 0009 backstops let only
   that role write users, groups and group members, and no trigger is weakened). It runs only inside a running reset (`data_reset_deleting`) and only the
   reset role may execute it. The staff registry guard (`people_staff_no_delete`) lets the reset role through inside the running reset, like the other
   delete guards since 0146.
@@ -94,7 +94,7 @@ Since migration 0154 (contract 0.15.72) the requesting System Admin chooses, on 
   quarantine checks and the coverage check of the plan all stay.
 
 The choice is stored on the request (`data_reset_requests.require_backup`, boolean, NOT NULL, default true; a request open when 0154 ran keeps true) and
-never changes (the row guard, also for the superuser; `pmis_app` has no right on the table). It is part of what the approver approves: the request's
+never changes (the row guard, also for the superuser; `sham_app` has no right on the table). It is part of what the approver approves: the request's
 `scope_hash` is `data_reset_request_hash(closure, require_backup)`, equal to the 0152 hash of the closure (`scope.hash`) when a backup is required and a
 different, domain-separated SHA-256 when it is not. The approver sends the `scope_hash` they read; the hash of the other choice is 409 `scope_changed`, and
 `data_reset_check_scope` recomputes it from the stored parts and choice at approve, start and execute. A client that omits the field gets the old
@@ -186,7 +186,7 @@ level `info`, message `Database backup completed (<mode>, <type>) to repository 
 "type", "repos", "failed", "stanza"}`. The run needs such a row with `type` `full` or `diff` younger than `backup_max_age_hours`. Before migration 0146
 the scripts wrote only a `job_runs` row on success and System Log rows only for problems (`db-backup-check.sh`, level `error`, and `info` "healthy
 again"), so a server needs the updated `db-backup.sh` and one backup after it. The source `backup` is reserved for the server's scripts:
-`log_system_write` refuses it from a `pmis_app` session, so the API (or anything that holds its connection) can never fake a backup. The screen shows the
+`log_system_write` refuses it from a `sham_app` session, so the API (or anything that holds its connection) can never fake a backup. The screen shows the
 last success (time, type, repository) and the latest backup-check error newer than it.
 
 **Settings.** `data_reset.settings` (guarded: only `admin_set_data_reset_settings`, a System Admin, reason, step-up, If-Match, never while a request is
@@ -241,8 +241,8 @@ Restore (printed by the script with the real paths): stop the API, `dropdb`, `cr
 
 ## The transaction (`data_reset_core`, both ways)
 
-`data_reset_core` and `data_reset_plan` are owned by the role `pmis_reset_owner` (NOLOGIN, BYPASSRLS), the only role with SELECT on every table of the
-plan and DELETE on the DELETE and MIXED tables; EXECUTE is granted to `pmis_definer` (the Settings doors) only, and the superuser (the script) may call
+`data_reset_core` and `data_reset_plan` are owned by the role `sham_reset_owner` (NOLOGIN, BYPASSRLS), the only role with SELECT on every table of the
+plan and DELETE on the DELETE and MIXED tables; EXECUTE is granted to `sham_definer` (the Settings doors) only, and the superuser (the script) may call
 anything. No other definer function gains these rights.
 
 1. Only with execute: a reason of at least 10 characters; the advisory lock `353383097684` (one reset at a time, the script and Settings alike); for the
@@ -281,8 +281,8 @@ A dry run takes no lock stronger than a read lock and writes nothing but its own
   integrity runs are KEEP: nothing in the reset deletes or updates them, and their own triggers refuse it anyway.
 - The row guards that refuse every DELETE (`doc_files_guard` "a stored document file is never deleted", `snag_photos_guard`, `dash_owner_rows_frozen`
   of `task_delay_periods`, `ps_manual_values`, `ps_manual_plans`, `dash_snapshot_runs`) and the backstops (`reg_backstop`, `wf_backstop`) let a DELETE
-  through only when the current role is `pmis_reset_owner` AND `data_reset_marker` holds the id of the current transaction (`data_reset_deleting()`).
-  Only `data_reset_core` writes the marker (pmis_app has no right on it), inside its own transaction, and removes it before the commit; an
+  through only when the current role is `sham_reset_owner` AND `data_reset_marker` holds the id of the current transaction (`data_reset_deleting()`).
+  Only `data_reset_core` writes the marker (sham_app has no right on it), inside its own transaction, and removes it before the commit; an
   uncommitted marker is invisible to every other session. Before migration 0146 the script disabled `document_files_guard` and truncated the frozen
   tables; it no longer does either. The files themselves are not deleted: they are moved to the quarantine directory.
 - The rows of `data_reset_requests` and `data_reset_request_files` are never deleted; a closed request and a decided file outcome never change.
@@ -604,7 +604,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | dash_snapshot_runs | KPI snapshot runs (TRUNCATE, see Guards). |
 | ps_manual_values | Manual Project Status values (TRUNCATE, see Guards). |
 | ps_manual_plans | Manual Project Status plans (TRUNCATE, see Guards). |
-| approval_quorum_votes | Append-only quorum votes (migration 9120), deleted with the sites part; the guard lets only the running reset delete them (`pmis_reset_owner` with the reset marker, like `doc_files_guard`). The policies stay. |
+| approval_quorum_votes | Append-only quorum votes (migration 9120), deleted with the sites part; the guard lets only the running reset delete them (`sham_reset_owner` with the reset marker, like `doc_files_guard`). The policies stay. |
 | vendor_sla_deductions | Vendor SLA penalty/deduction rows (migration 9120), deleted with the kpi part; the rules and the parties stay. |
 | vendor_scorecards | Periodic vendor scorecards (migration 9120), deleted with the kpi part, like the frozen company scores. |
 | document_version_reviews | Document version comparisons/redlines (migration 9120), deleted with the documents part, before the files they point at. |
@@ -625,7 +625,7 @@ After a reset of the sites part, the owner's Master cannot be applied as it was 
 - **Settings quarantine place.** `<STORAGE_DIR>/.pre-reset-<timestamp>` (inside the store) instead of the script's `<STORAGE_DIR>-pre-reset-<timestamp>`
   (beside it), because the API cannot write the data root. If the owner wants the same place for both, the installer must give the service a
   writable quarantine root on the same filesystem.
-- **Settings while a reset runs.** A compromised `pmis_app` can take the advisory lock `353383097684` itself and keep every route at 503 (a denial of
+- **Settings while a reset runs.** A compromised `sham_app` can take the advisory lock `353383097684` itself and keep every route at 503 (a denial of
   service, never a deletion); it can already do worse. Nothing in the API takes that lock outside `data_reset_core`.
 - **Run without a backup (0154).** The option has no admin switch (`allow_no_backup` was not added). If the owner wants to forbid it later, a guarded
   setting read by `admin_data_reset_request` is the place. A run without a backup cannot be undone from a backup; the quarantined files stay.

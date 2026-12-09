@@ -35,7 +35,7 @@ describe('mail module (2200)', () => {
     await fails(() => db.query(`SELECT mail_account_save('imap', 'a@b.c', 'A', '{}'::jsonb) AS j`), /mail_off/i);
     await fails(() => setModule(true, null), /reason/i);
     await db.query('SAVEPOINT g');
-    await db.query('SET LOCAL ROLE pmis_app');
+    await db.query('SET LOCAL ROLE sham_app');
     await expect(db.query(`UPDATE settings SET value = '{"enabled": true}'::jsonb WHERE key = 'mail.module'`)).rejects.toThrow(/guard|protected|function|permission denied/i);
     await db.query('ROLLBACK TO g');
     const v = (await db.query(`SELECT coalesce((value ->> 'version')::int, 0) AS v FROM settings WHERE key = 'mail.module'`)).rows[0]!.v as number;

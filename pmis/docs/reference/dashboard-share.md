@@ -31,4 +31,4 @@ Everything goes through definer doors (`dashboard_share_create`, `dashboard_shar
 
 ## Row-level security (1120)
 
-The table holds every token, so it is closed to the app role: row-level security is on, and pmis_app reads a row only by its exact token (the setting `app.dashboard_share_token`, empty by default, so no row). Create, revoke and resolve are definer doors and are unchanged. The caller's list is the definer door `dashboard_share_list()` (own links, all for a System Admin, no token column), with the same answer as before.
+The table holds every token, so it is closed to the app role: row-level security is on, and sham_app reads a row only by its exact token (the setting `app.dashboard_share_token`, empty by default, so no row). Create, revoke and resolve are definer doors and are unchanged. The caller's list is the definer door `dashboard_share_list()` (own links, all for a System Admin, no token column), with the same answer as before.
