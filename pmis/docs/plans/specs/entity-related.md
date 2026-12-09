@@ -23,3 +23,19 @@ Site page, Company page and task drawer show the panel inline (hidden when empty
 
 ## Not in this change
 Grouped counts in lists and the other items of the program.
+
+## Rollout (decRC-1)
+
+Every screen that shows a record of a linkable kind, and where its Related records entry lives:
+
+- Site page - APPLIED (merged #844): the panel inline, hidden when empty.
+- Company page (`CompanyRecords.tsx`) - APPLIED (merged #844): inline.
+- Task drawer (`TaskDrawer.tsx`) - APPLIED (merged #844): inline.
+- Snag cards (`SiteSnags.tsx`) - APPLIED (merged #844): the Related button, dialog reads only when opened.
+- Document rows (Site > Documents, `SiteDocuments.tsx`) - APPLIED (merged #844): the Related button.
+- Warehouse item rows (`Warehouse.tsx`) - APPLIED (merged #844): the Related button.
+- Register record drawer (`RegisterDrawer.tsx`) - APPLIED: the register panel of linked rows (`RelatedRecords.tsx`); L6 (#814) adds the one-click new linked record there.
+- Person/user - NOT APPLIED: there is no person page that lists related records; named here so the go-back is explicit if one appears.
+- Grouped counts in lists - NOT APPLIED: named "not in this change" by this spec; part of the wider relations program, not of the link store itself.
+
+Access rule everywhere (unchanged): the record must be visible by module and region, each group is re-checked with its own module's view right and regions, register rows also pass RLS; nothing is stored.
