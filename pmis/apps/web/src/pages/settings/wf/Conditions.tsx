@@ -4,6 +4,8 @@ import type { GateCondition } from '@/api/workflowEditor';
 import { dateRefString, parseDateRef, SITE_DATES, TASK_DATES, type M, type P } from './model';
 
 const TYPES = ['task', 'milestone', 'permit', 'date_field', 'stop_work_blocks'] as const;
+/** GR-9 (migration 5062): the regulatory permit types are always offered as references of a permit condition. A gate has none until an admin adds one (OFF by default). */
+export const REGULATORY_PERMITS = ['Frequency License', 'Aviation Height Clearance', 'Environmental Permit'] as const;
 
 /** The reference of a date condition, built from choices so that a wrong string cannot be typed: a task date, a date of the site, or a date custom field of the site. */
 function DateRefInput({ value, onChange, tasks, prefix }: { value: string | undefined; onChange: (ref: string) => void; tasks: P[]; prefix: string }) {
@@ -75,7 +77,7 @@ export function ConditionsEditor({ value, onChange, prefix, tasks, milestones, p
           {(c.type === 'permit' || c.type === 'stop_work_blocks') && (
             <>
               <input className="input w-40" dir="ltr" list={`${prefix}-permits`} aria-label={t('wfe.condition_ref')} data-testid={`${prefix}-cref-${i}`} value={c.ref ?? ''} onChange={(e) => set(i, { ref: e.target.value })} />
-              <datalist id={`${prefix}-permits`}>{permits.map((x) => <option key={x} value={x} />)}</datalist>
+              <datalist id={`${prefix}-permits`}>{[...new Set([...permits, ...REGULATORY_PERMITS])].map((x) => <option key={x} value={x} />)}</datalist>
             </>
           )}
           {c.type === 'date_field' && (

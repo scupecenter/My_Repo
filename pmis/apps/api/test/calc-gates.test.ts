@@ -189,10 +189,11 @@ describe('permit expiry (Q63, Q63c)', () => {
   it('takes the default of the choice from the permit type: Yes for access and PTW, No for City Council and Civil Aviation', async () => {
     const t = await q<{ code: string; has_expiry: boolean }>(db, 'SELECT code, has_expiry FROM permit_types ORDER BY sort_order');
     const by = Object.fromEntries(t.map((x) => [x.code, x.has_expiry]));
-    expect(t).toHaveLength(12);
+    expect(t).toHaveLength(15);
     expect(by).toMatchObject({
       'City Council Permit': false, 'Civil Aviation Authority Permit': false, 'Security Clearance': true, 'Other Permit': true, 'Access - Survey': true,
       'Access - CW': true, 'Access - TE': true, 'Access - Dismantle': true, 'Access - QC / Maintenance': true, 'PTW - CW': true, 'PTW - TE': true, 'PTW - Dismantle': true,
+      'Frequency License': true, 'Aviation Height Clearance': true, 'Environmental Permit': true,
     });
     const site = await newSite(db);
     const a = await permit(site, 'City Council Permit', { from: await wd(db, -3) });
