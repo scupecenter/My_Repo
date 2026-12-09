@@ -1,4 +1,5 @@
 import { Route } from 'lucide-react';
+import { QueryError } from './States';
 import { useTranslation } from 'react-i18next';
 import { useDashboardOps } from '@/api/dashboard';
 
@@ -18,7 +19,8 @@ export function RoadmapSection() {
     <section className="card space-y-3 p-4" data-testid="seq-roadmap">
       <h2 className="flex items-center gap-2 font-bold"><Route size={18} aria-hidden />{t('roadmap.title')}</h2>
       <p className="text-sm text-mute">{t('roadmap.note')}</p>
-      {!q.data ? <p className="text-mute" role="status" data-testid="roadmap-loading">{t('common.loading')}</p>
+      {q.isError ? <QueryError error={q.error} onRetry={() => void q.refetch()} />
+        : !q.data ? <p className="text-mute" role="status" data-testid="roadmap-loading">{t('common.loading')}</p>
         : !p?.available || rows.length === 0 ? <p className="text-mute" data-testid="roadmap-empty">{t('roadmap.empty')}</p> : (
           <>
             {p.monthly_on_air_auto?.planned_end && (
