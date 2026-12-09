@@ -1,3 +1,4 @@
+import { Tabs } from '@/components/ui';
 import { Check, CircleAlert, Copy, Download, Search, TriangleAlert, Undo2, X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -114,13 +115,8 @@ export function BatchToolbar({ show, onShow, counts, query, onQuery, sort, onSor
         <Search size={14} aria-hidden className="pointer-events-none absolute start-2 text-mute" />
         <input type="search" className="input w-full ps-7" data-testid="batch-search" placeholder={t('batchReview.search_ph')} value={query} onChange={(e) => onQuery(e.target.value)} />
       </label>
-      <div role="tablist" aria-label={t('batchReview.filters')} className="flex flex-wrap gap-1">
-        {tabs.map((s) => (
-          <button key={s} role="tab" aria-selected={show === s} data-testid={`batch-show-${s}`} className={`btn px-3 py-1 text-xs ${show === s ? 'btn-primary' : ''}`} onClick={() => onShow(s)}>
-            {t(`batchReview.show_${s}`)} <span className="mono opacity-80" data-testid={`batch-show-count-${s}`}>{counts[s]}</span>
-          </button>
-        ))}
-      </div>
+      <Tabs variant="pill" label={t('batchReview.filters')} value={show} onChange={onShow}
+        tabs={tabs.map((s) => ({ key: s, label: <>{t(`batchReview.show_${s}`)} <span className="mono opacity-80" data-testid={`batch-show-count-${s}`}>{counts[s]}</span></>, testid: `batch-show-${s}` }))} />
       <label className="flex items-center gap-1 text-xs text-mute">
         {t('batchReview.sort')}
         <select className="input py-1 text-sm" data-testid="batch-sort" value={sort} onChange={(e) => onSort(e.target.value as BatchSort)}>

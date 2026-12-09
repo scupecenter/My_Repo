@@ -1,3 +1,4 @@
+import { Tabs } from '@/components/ui';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Switch } from '@/components/ui/Switch';
 import { useTranslation } from 'react-i18next';
@@ -30,9 +31,7 @@ export function StudioAdd({ c, tab: first, milestone, task, onTab, onClose, onAd
     <div className="space-y-4" data-testid="studio-add">
       <header className="space-y-2">
         <h2 className="text-lg font-bold">{t('studio.add_title')}</h2>
-        <div role="tablist" aria-label={t('studio.add_title')} className="flex flex-wrap gap-2">
-          {tabs.map((k) => <button key={k} type="button" role="tab" aria-selected={first === k} className={`btn min-h-11 ${first === k ? 'btn-accent' : ''}`} data-testid={`studio-add-tab-${k}`} onClick={() => onTab(k)}>{t(`studio.new_${k}`)}</button>)}
-        </div>
+        <Tabs variant="pill" label={t('studio.add_title')} value={first} onChange={onTab} tabs={tabs.map((k) => ({ key: k, label: t(`studio.new_${k}`), testid: `studio-add-tab-${k}` }))} />
       </header>
       {first === 'task' && <AddTask c={c} milestone={milestone} onClose={onClose} onAdded={onAdded} />}
       {first === 'milestone' && <AddMilestone c={c} onClose={onClose} onAdded={onAdded} />}
