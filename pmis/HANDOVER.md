@@ -95,6 +95,8 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | Range copy, paste and fill-down | `docs/plans/2026-11-29-range-edit.md` | Spreadsheet editing of a range on the Site Master grid, a Display option, default on (migration 0832, contract 0.15.832) |
 | Find and replace | `docs/specs/n058-find-replace.md` | Selection bar of a register list: preview, apply and undo on one text field (web only) |
 | Roadmap and dependency network | `docs/specs/c091-c092-roadmap-network.md` | Read only roadmap lanes in Settings > Sequence; Network layout on the site timeline (web only) |
+| Link health panel | `docs/specs/l3-link-health.md` | Per declared link: broken and empty links with one-click open (migration 0855, contract 0.15.855) |
+| Link auto-fill | `docs/specs/l1-link-derive.md` | Rules copy a field of the linked record into an empty field when the link is picked (migration 0857, contract 0.15.857) |
 | Quality inspection snag, same site (F5) | `docs/specs/f5-quality-snag-site.md` | Migration 0882: a trigger refuses a snag of another site; old rows untouched. |
 | Meeting actions linked to issue or risk (F3) | `docs/specs/f3-meeting-action-links.md` | Migration 0883: action items get issue and risk links like the task link; read-only follow-up function. |
 | Arabic key guard (N-117) | `apps/web/src/i18n/arOrphans.test.ts` | CI test: an Arabic key with no English key fails; the Arabic plural forms (_zero, _two, _few, _many) are ignored. Nothing is deleted. |
@@ -118,6 +120,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | My Work bulk actions | `docs/plans/2026-11-29-my-work-bulk.md` | Tick tasks on My Work; bulk claim, release, start, submit, planned date, assignee; confirmation above the Settings limit; no new endpoint |
 | Installer health gate (P2) | `tools/install/health-gate.sh`, `apps/api/src/health/health-checks.ts` | /health reports migrations, storage and pdf; the installer records the schema level as sham.migration_level and the health gate stops install and update when database, migrations or storage are not ok; no migration, contract 0.15.897 history line only. |
 | Phone layout | `docs/plans/2026-11-29-field-first.md` | Bottom tab bar, pull to refresh, one-hand shortcuts on phones; ui.features section field_first (migration 0946, contract 0.15.946) |
+| Automation and links health | `docs/plans/2026-11-29-automation-links-health.md` | Settings > Data > Automation; reads link health and auto-fill rules; Enforce = link catalogue switch, clean links only (migration 1043) |
 
 **Not verified in this refresh:** the number of operations in the contract, the current model count, and the state of every web screen. Check them in the code before quoting them. No server URL is recorded here: ask the owner or IT for the deployment address.
 - **Personal API tokens** (migration 0890, contract 0.15.731, off by default): a signed-in person makes a read-only token on chosen scopes with an end date, for a script (Settings > Security > API tokens). The secret is shown once and only its hash is stored; the token runs as its owner. Spec: `docs/spec/personal-api-tokens.md`.
