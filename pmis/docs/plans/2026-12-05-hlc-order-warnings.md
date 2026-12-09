@@ -1,4 +1,4 @@
-# HLC order warnings (G-C6, migration 4206, contract 0.15.4994)
+# HLC order warnings (G-C6, migration 4206, contract 0.15.4206)
 
 Gap G-C6 of the registers review (2026-12-05): grid power has `gecol.order_warnings`, optical fiber had only two hardcoded blocking date rules.
 

@@ -11102,14 +11102,14 @@ export interface paths {
         };
         /**
          * The order warnings of the HLC register (G-C6)
-         * @description 0.15.4994. Each chain lists HLC date fields in their expected order; a step without a date is skipped; a later step dated before an earlier one is a
+         * @description 0.15.4206. Each chain lists HLC date fields in their expected order; a step without a date is skipped; a later step dated before an earlier one is a
          *     reviewer warning `hlc_order` (never blocking). The two blocking HLC date rules are unchanged. The draft chain is seeded and off
          *     (`enabled: false`) until the HLC team confirms it. Reading needs the Settings screen.
          */
         get: operations["getHlcOrderWarnings"];
         /**
          * Save the HLC order warnings (reason, If-Match, audited)
-         * @description 0.15.4994. System Admin, or a delegation of `admin.settings` edit for all regions. Field errors: `unknown_key`, `unknown_field` (not a HLC date
+         * @description 0.15.4206. System Admin, or a delegation of `admin.settings` edit for all regions. Field errors: `unknown_key`, `unknown_field` (not a HLC date
          *     field), `duplicate`, `invalid`, `too_many`.
          */
         put: operations["setHlcOrderWarnings"];
@@ -30460,7 +30460,7 @@ export interface components {
             enabled: boolean;
             chains: string[][];
         };
-        /** @description 0.15.4994 (G-C6). Seed: enabled false; chain [hlc_approval_date, link_received_date, installation_date, tx_link_tested_date, in_service_date]. */
+        /** @description 0.15.4206 (G-C6). Seed: enabled false; chain [hlc_approval_date, link_received_date, installation_date, tx_link_tested_date, in_service_date]. */
         HlcOrderWarnings: components["schemas"]["HlcOrderWarningsInput"] & {
             version: number;
             /** Format: date-time */

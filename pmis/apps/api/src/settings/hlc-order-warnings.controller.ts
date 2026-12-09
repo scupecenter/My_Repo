@@ -5,7 +5,7 @@ import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { HlcOrderWarningsService } from './hlc-order-warnings.service';
 
-/** The order warnings of the HLC register (contract tag `settings`, 0.15.4994, G-C6). */
+/** The order warnings of the HLC register (contract tag `settings`, 0.15.4206, G-C6). */
 @Controller('settings')
 export class HlcOrderWarningsController {
   constructor(private readonly svc: HlcOrderWarningsService) {}

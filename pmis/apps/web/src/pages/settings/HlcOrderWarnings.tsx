@@ -9,7 +9,7 @@ import { fieldErrors } from '@/lib/fields';
 import { QueryFallback } from '@/components/States';
 
 /**
- * Settings, HLC order warnings (contract 0.15.4994, G-C6). Each chain lists HLC dates in their expected order; a later step dated before an earlier one
+ * Settings, HLC order warnings (contract 0.15.4206, G-C6). Each chain lists HLC dates in their expected order; a later step dated before an earlier one
  * warns the reviewer (never blocks). The step order is to be confirmed by the HLC team, so the setting is off by default.
  */
 export function HlcOrderWarnings() {
