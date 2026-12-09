@@ -29957,9 +29957,11 @@ export interface components {
         };
         /** @description 0.15.4682. The setting dashboard.site_complexity_weighting (default on). */
         SiteComplexityWeighting: components["schemas"]["SiteComplexityWeightingInput"] & {
-            version: number;
+            /** @description 0.15.9371. The lowest a derived coefficient can be (default 0.25). */
             min_coefficient: number;
+            /** @description 0.15.9371. The highest a derived coefficient can be (default 4). */
             max_coefficient: number;
+            version: number;
             /** Format: date-time */
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;

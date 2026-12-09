@@ -39878,6 +39878,8 @@ components:
       - type: object
         required: [version, min_coefficient, max_coefficient]
         properties:
+          min_coefficient: { type: number, minimum: 0.05, maximum: 1, description: '0.15.9371. The lowest a derived coefficient can be (default 0.25).' }
+          max_coefficient: { type: number, minimum: 1, maximum: 20, description: '0.15.9371. The highest a derived coefficient can be (default 4).' }
           version: { type: integer, minimum: 0 }
           updated_at: { type: [string, 'null'], format: date-time }
           updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
