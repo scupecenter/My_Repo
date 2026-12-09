@@ -78,7 +78,7 @@ export class PasswordResetService {
             await this.mail.sendToUser(row.user_id, {
               kind: 'identity.password_reset',
               subject: 'GSDN Workspace: reset your password',
-              text: `Someone asked to reset the password of your GSDN Workspace account.\n\nOpen this link to choose a new password. It works once and expires in ${limit('reset.link_minutes')} minutes:\n\n{{app_url}}/reset-password#token=${token}\n\n`
+              text: `Someone asked to reset the password of your Sham PMIS account.\n\nOpen this link to choose a new password. It works once and expires in ${limit('reset.link_minutes')} minutes:\n\n{{app_url}}/reset-password#token=${token}\n\n`
                 + 'If you did not ask for this, ignore this message: your password has not changed. The link does not sign you in.',
               sensitive: true,
             });
