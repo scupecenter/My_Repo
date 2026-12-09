@@ -54,7 +54,7 @@ describe("gate_passed_events row security (P-M8)", () => {
   });
 
   it("the definer still writes: the seed path and gate_passed_scan are not affected", async () => {
-    // pmis_definer is BYPASSRLS; a second row lands through the owning connection without any region context.
+    // sham_definer is BYPASSRLS; a second row lands through the owning connection without any region context.
     await db.query(`INSERT INTO gate_passed_events (site_id, gate_code, gate_date) VALUES ($1, 'te_gate_3', '2026-12-08')`, [siteId]);
     const rows = await db.query(`SELECT count(*)::int AS n FROM gate_passed_events WHERE site_id = $1`, [siteId]);
     expect(rows.rows[0].n).toBe(2);

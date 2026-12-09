@@ -14,7 +14,7 @@ Contract 0.15.401, migration 0560. Settings > Data > Edit through templates (adm
 The code of a column never changes. A column that holds values is hidden (Active = No), never deleted. A type change is accepted only when every value converts. System columns change label, order and visibility only. The sheet cannot create or delete a register, change the computed Master columns, the workflow, rights or roles.
 
 ## Audit and rights
-Submit, reject, apply and undo are audited (`structure_proposal_*`, with the before and after). The table `structure_proposals` is written only by the doors (owner `pmis_definer`; no write right for the API role, see `db/sql/app_grants.sql`). The proposals screen and the doors need `fields.edit` for all regions; the approval needs a System Admin.
+Submit, reject, apply and undo are audited (`structure_proposal_*`, with the before and after). The table `structure_proposals` is written only by the doors (owner `sham_definer`; no write right for the API role, see `db/sql/app_grants.sql`). The proposals screen and the doors need `fields.edit` for all regions; the approval needs a System Admin.
 
 ## Not in this slice
 The Data hub (admin widget) links to this screen with the number of proposals waiting; the register screen's columns menu opens the Structure changes tab of its register.
