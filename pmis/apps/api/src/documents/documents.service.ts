@@ -831,9 +831,15 @@ export class DocumentsService {
     };
   }
 
-  /** A QC snag photo (Q132), served through the same download path and audit (SnagPhoto.file_id). Null when the id is not a visible snag photo. */
+  /** A QC snag photo (Q132), served through the same download path and audit (SnagPhoto.file_id). Null when the id is not a visible snag photo.
+   *  U-22 (4480): when the u22.snag_photos switch is 'slots' the file facts come from the slot file (the file id IS the photo id). */
   private async downloadSnagPhoto(id: string, regions: number[] | null): Promise<{ file: StreamableFile; headers: Record<string, string> } | null> {
-    const rows = await this.db.tx.$queryRaw<{ id: string; snag_id: string; site_id: string; region_id: number; site_code: string; scope: string; storage_key: string; mime_type: string; ext: string | null; size_bytes: bigint; sha256: string; uploaded_at: Date; shot_type: string | null }[]>(Prisma.sql`
+    const from = (await this.db.tx.$queryRaw<{ s: string }[]>(Prisma.sql`SELECT u22_snag_photos_file_from() AS s`))[0]?.s;
+    const rows = from === 'slots'
+      ? await this.db.tx.$queryRaw<{ id: string; snag_id: string; site_id: string; region_id: number; site_code: string; scope: string; storage_key: string; mime_type: string; ext: string | null; size_bytes: bigint; sha256: string; uploaded_at: Date; shot_type: string | null }[]>(Prisma.sql`
+      SELECT p.id::text AS id, p.snag_id::text AS snag_id, s.site_id::text AS site_id, s.region_id, si.site_code, s.scope, f.storage_key, f.mime_type, f.ext, f.size_bytes, f.sha256, f.uploaded_at, p.shot_type
+      FROM snag_photos p JOIN snags s ON s.id = p.snag_id JOIN sites si ON si.id = s.site_id JOIN document_files f ON f.id = p.id WHERE p.id = ${id}::uuid`)
+      : await this.db.tx.$queryRaw<{ id: string; snag_id: string; site_id: string; region_id: number; site_code: string; scope: string; storage_key: string; mime_type: string; ext: string | null; size_bytes: bigint; sha256: string; uploaded_at: Date; shot_type: string | null }[]>(Prisma.sql`
       SELECT p.id::text AS id, p.snag_id::text AS snag_id, s.site_id::text AS site_id, s.region_id, si.site_code, s.scope, p.storage_key, p.mime_type, p.ext, p.size_bytes, p.sha256, p.uploaded_at, p.shot_type
       FROM snag_photos p JOIN snags s ON s.id = p.snag_id JOIN sites si ON si.id = s.site_id WHERE p.id = ${id}::uuid`);
     const p = rows[0];

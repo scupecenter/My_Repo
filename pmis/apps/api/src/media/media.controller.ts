@@ -26,6 +26,21 @@ export class MediaController {
     return r;
   }
 
+  // U-22 (4481): the read switch of the snag photo files in the gallery (row of 0046 or document slots)
+  @Get('settings/snag-source')
+  async snagSourceRead(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.snagSourceRead(auth);
+    res.setHeader('ETag', etagHeader(Number(r.version)));
+    return r;
+  }
+
+  @Put('settings/snag-source')
+  async saveSnagSource(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.saveSnagSource(auth, ifMatch, body);
+    res.setHeader('ETag', etagHeader(Number(r.version)));
+    return r;
+  }
+
   @Get('items')
   items(@Query() q: Record<string, unknown>) {
     return this.svc.list(q);

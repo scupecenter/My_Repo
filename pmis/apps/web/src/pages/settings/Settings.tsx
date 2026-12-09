@@ -101,6 +101,7 @@ import { LoginPageSettings } from './LoginPage';
 import { CapacitySettings } from './CapacitySettings';
 import { MediaSettingsScreen } from './MediaSettings';
 import { MediaGeoSettingsCard } from './MediaGeoSettings';
+import { U22StorageCards } from './U22StorageSettings';
 import { PhotoProofSettingsCard } from './PhotoProofSettings';
 import { PhotoRulesSettingsCard } from './PhotoRulesSettings';
 import { DataQualityScreen } from './DataQuality';
@@ -413,6 +414,7 @@ export function SettingsRoutes() {
           <Route path="library" element={<LegacyRedirect to="documents/types" />} />
           <Route path="forms" element={<FormTemplates />} />
           <Route path="archive" element={<ArchiveSettings />} />
+          <Route path="media" element={<><MediaSettingsScreen /><MediaGeoSettingsCard /><U22StorageCards /><PhotoProofSettingsCard /></>} />
           <Route path="media" element={<><MediaSettingsScreen /><MediaGeoSettingsCard /><PhotoProofSettingsCard /><PhotoRulesSettingsCard /></>} />
           <Route path="pages" element={<WikiPagesSettings />} />
           <Route path="numbering" element={<NumberSequences />} />
