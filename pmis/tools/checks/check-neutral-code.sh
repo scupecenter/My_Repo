@@ -5,7 +5,7 @@
 # (pmis/tools/checks/neutral-code-baseline.txt) is reported and tolerated, a NEW file that
 # names the country, the former platform or a competitor tool fails the build.
 # Product data is not scanned: region names, the vendor register key and the time zone
-# Africa/Tripoli (a setting value). Real file names (GSDN_*.html, /etc/gsdn-pmis) are ignored.
+# Africa/Tripoli (a setting value). Real file names (GSDN_*.html, /etc/sham) are ignored.
 # CHANGELOG, migrations (they are never edited once merged), i18n bundles and lock files are out.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -19,7 +19,7 @@ hits=$({ for area in "${areas[@]}"; do
 # Ignore the real file names, as the docs check does: re-test each file with them stripped.
 real=""
 while IFS= read -r f; do
-  stripped=$(sed -E 's/GSDN[_-][A-Za-z0-9_.-]*//g; s#/etc/gsdn-pmis[A-Za-z0-9_./-]*##g' "$f" | grep -cE "$words" || true)
+  stripped=$(sed -E 's/GSDN[_-][A-Za-z0-9_.-]*//g; s#/etc/sham[A-Za-z0-9_./-]*##g' "$f" | grep -cE "$words" || true)
   [ "$stripped" != "0" ] && real="$real$f\n"
 done <<< "$hits"
 real=$(printf '%b' "$real" | sort -u | sed '/^$/d')

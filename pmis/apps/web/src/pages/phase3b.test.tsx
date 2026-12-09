@@ -243,10 +243,10 @@ describe('security log', () => {
 });
 
 describe('online now', () => {
-  it('polls with X-PMIS-Live, has no revoke on your own row, and ends another session with a reason', async () => {
+  it('polls with X-Sham-Live, has no revoke on your own row, and ends another session with a reason', async () => {
     await signIn('pm'); await stepUpDone();
     const seen: (string | null)[] = [];
-    server.events.on('request:start', ({ request }) => { if (request.url.includes('/sessions/active')) seen.push(request.headers.get('X-PMIS-Live')); });
+    server.events.on('request:start', ({ request }) => { if (request.url.includes('/sessions/active')) seen.push(request.headers.get('X-Sham-Live')); });
     const u = userEvent.setup();
     renderApp(<OnlineNow />);
     const own = await screen.findByTestId('session-own');
