@@ -88,7 +88,7 @@ describe('Q143 and Q147: the specialization catalogue and the match table', () =
     const res = await getMatch();
     expect(res.status).toBe(200);
     expect(res.body.can_edit).toBe(true);
-    expect(res.body.groups).toEqual(['CW', 'TE']);
+    expect(res.body.groups).toEqual(['CW', 'TE', 'AN']);   // AN (analysis) since 4218: seeded on STA and ST, ANALYSIS inactive
     expect(res.body.catalogue.slice(0, 8).map((c: { label_en: string }) => c.label_en)).toEqual(['Tower RT', 'Tower GF', 'Adaption', 'TE', 'Dismantle', 'GECOL', 'Fiber', 'Survey']);
     const row = (s: string) => res.body.scopes.find((x: { scope: string }) => x.scope === s);
     expect(row('CW')).toMatchObject({ allowed: [], allowed_groups: ['CW'] });
@@ -197,6 +197,20 @@ describe('Q292: team_specializations is the single source; the list TeamSpeciali
       expect((await putMatch(admin, m.version, { reason: 'TE group on TE Installation', ...body })).status).toBe(200);
       expect(await problem('TE Installation', dis)).toBeNull();     // Dismantle is also in the group TE
       expect(await problem('TE Installation', gec)).not.toBeNull();
+    });
+  });
+
+  it('three groups (CW, TE and AN) are accepted for a scope and for a catalogue value', async () => {
+    await withMatch(async (m) => {
+      await admin.api.stepUp(admin.user.password);
+      const body = { ...bodyOf(m), scopes: bodyOf(m).scopes.map((s) => (s.scope === 'TE Installation' ? { ...s, allowed_groups: ['CW', 'TE', 'AN'] } : s)),
+        catalogue: [{ code: 'DISMANTLE', label_en: 'Dismantle works', groups: ['CW', 'TE', 'AN'] }] };
+      const res = await putMatch(admin, m.version, { reason: 'All three groups', ...body });
+      expect(res.status).toBe(200);
+      expect(res.body.scopes.find((s: { scope: string }) => s.scope === 'TE Installation').allowed_groups).toEqual(expect.arrayContaining(['CW', 'TE', 'AN']));
+      expect(res.body.catalogue.find((c: { code: string }) => c.code === 'DISMANTLE').groups).toEqual(expect.arrayContaining(['CW', 'TE', 'AN']));
+      const four = await putMatch(admin, res.body.version, { reason: 'Four groups', ...bodyOf(res.body), scopes: bodyOf(res.body).scopes.map((s) => (s.scope === 'TE Installation' ? { ...s, allowed_groups: ['CW', 'TE', 'AN', 'CW'] } : s)) });
+      expect(four.status).toBe(422);
     });
   });
 

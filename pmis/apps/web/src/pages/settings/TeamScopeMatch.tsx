@@ -12,7 +12,7 @@ import { QueryFallback } from '@/components/States';
 type Row = { scope: string; exempt: boolean; allowed: string[]; allowed_groups: SpecializationGroup[] };
 type Spec = TeamSpecialization & { is_new?: boolean };
 type Draft = { specializations: string[]; catalogue: Spec[]; scopes: Row[] };
-const GROUPS: SpecializationGroup[] = ['CW', 'TE'];
+const GROUPS: SpecializationGroup[] = ['CW', 'TE', 'AN'];
 const norm = (s: string) => s.trim().toLowerCase().replace(/[\s\p{P}]+/gu, '');
 
 /**
@@ -40,7 +40,7 @@ export function TeamScopeMatch({ readOnly = false }: { readOnly?: boolean }) {
   const groupsOf = (code: string): SpecializationGroup[] => { const c = spec(code); return c?.groups ?? (c?.group ? [c.group] : []); };
   const label = (code: string) => { const c = spec(code); return (i18n.language === 'ar' && c?.label_ar) || c?.label_en || code; };
   // columns: CW group first, then TE, then the codes without a group
-  const cols = [...cur.specializations].sort((a, b) => { const r = (c: string) => { const g = groupsOf(c)[0]; return g === 'CW' ? 0 : g === 'TE' ? 1 : 2; }; return r(a) - r(b); });
+  const cols = [...cur.specializations].sort((a, b) => { const r = (c: string) => { const g = groupsOf(c)[0]; return g === 'CW' ? 0 : g === 'TE' ? 1 : g === 'AN' ? 2 : 3; }; return r(a) - r(b); });
 
   const toggle = (scope: string, code: string, on: boolean) => setDraft({
     ...cur, scopes: cur.scopes.map((s) => (s.scope !== scope ? s : { ...s, allowed: on ? [...s.allowed, code] : s.allowed.filter((x) => x !== code) })),
