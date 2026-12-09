@@ -1,8 +1,8 @@
 # Comfort switches: admin default and own choice (migration 0876)
 
-Scope (2026-11-29): for the six small display features (`copy_link`, `skip_link`, `peek_keys`, `filter_folders`, `table_options`, `remember_scroll`; N-069, N-071, N-083, N-089, the copy-link button and N-114) an admin sets the default in Settings, and each person can still change it for their own device ("On this device").
+Scope (2026-11-29): for the eight small display features (`copy_link`, `skip_link`, `peek_keys`, `filter_folders`, `table_options`, `chart_png`, `totals_row`, `remember_scroll`; N-069, N-071, N-083, N-089, the copy-link button, the chart PNG button, the totals row and N-114) an admin sets the default in Settings, and each person can still change it for their own device ("On this device").
 
-- Setting `ui.comfort_defaults`, a JSON object with the six switches, all on. Guarded key, written only through `admin_set_comfort_defaults` (System Admin, reason, step-up, If-Match, audited `comfort_defaults_update`).
+- Setting `ui.comfort_defaults`, a JSON object with the eight switches, all on. Guarded key, written only through `admin_set_comfort_defaults` (System Admin, reason, step-up, If-Match, audited `comfort_defaults_update`).
 - GET and PUT `/settings/comfort-defaults`. Everyone signed in reads it. The PUT sends only the switches to change.
 - Order that decides what a person sees: their own choice for this device, else the admin default, else on. `Use the default` removes the own choice.
 - The shell reads the default once after sign-in (`ComfortDefaultsSync`) and hands it to `lib/uiExtras.ts`. The screens keep using `useExtra` and `getExtra`, so no screen changed.

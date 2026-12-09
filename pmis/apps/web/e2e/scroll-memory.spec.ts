@@ -5,7 +5,7 @@ import { login } from './helpers';
 for (const c of [{ locale: 'en', w: 1280 }, { locale: 'ar', w: 1280 }, { locale: 'en', w: 390 }] as const) {
   test(`scroll position comes back after Back (${c.locale}, ${c.w}px)`, async ({ page }) => {
     await page.setViewportSize({ width: c.w, height: 500 });
-    await page.addInitScript((l) => { if (!localStorage.getItem('pmis.locale')) localStorage.setItem('pmis.locale', l); }, c.locale);
+    await page.addInitScript((l) => { if (!localStorage.getItem('sham.locale')) localStorage.setItem('sham.locale', l); }, c.locale);
     await login(page, 'pm');
     await page.goto('/admin/settings/screens/interface');
     await expect(page.getByTestId('ui-extra-remember_scroll')).toBeAttached();

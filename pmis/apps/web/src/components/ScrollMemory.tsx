@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useLocation, useNavigationType } from 'react-router-dom';
 import { getExtra } from '@/lib/uiExtras';
 
-const KEY = 'pmis.scroll.page.';
+const KEY = 'sham.scroll.page.';
 const read = (k: string): number => { try { return Number(sessionStorage.getItem(KEY + k) ?? 0) || 0; } catch { return 0; } };
 const write = (k: string, y: number): void => { try { sessionStorage.setItem(KEY + k, String(Math.round(y))); } catch { /* ignore */ } };
 
