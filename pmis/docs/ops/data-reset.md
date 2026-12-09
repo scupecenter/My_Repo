@@ -481,6 +481,10 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | document_grid_views | KEEP | Personal column layout of the documents grid. |
 | dashboard_share_links | KEEP | Dashboard share links (0561): kept like saved views - a link grants nothing by itself and the opener always sees their own data. Row-level security since 1120 (read by exact token only); the plan is unchanged. |
 
+| slack_workspaces | KEEP | Slack workspaces (4268): the connection configuration survives a data reset, like github_repos. |
+| slack_user_links | KEEP | Slack user links (4268): kept with slack_workspaces - a link is identity, not site data. |
+| slack_created_records | KEEP | Records created from Slack messages (4268): the audit trail of what a Slack message made. |
+
 ### Logs (KEEP, append-only)
 
 | Table | Decision | Reason |
