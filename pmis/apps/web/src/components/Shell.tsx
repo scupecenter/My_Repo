@@ -389,8 +389,7 @@ function QuickCreate({ me, allowed, registers }: { me: ReturnType<typeof useMe>[
         <button className="btn" data-testid="topbar-quick-create" aria-label={t('top.quick_create')} title={t('top.quick_create')}><Plus size={16} /></button>
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content align="end" sideOffset={6} data-testid="quick-create-menu" className="card z-50 max-h-[70vh] w-64 overflow-y-auto p-2">
-        <Popover.Content align="end" sideOffset={6} data-testid="quick-create-menu" className={`card z-50 ${MENU_W} p-2`}>
+        <Popover.Content align="end" sideOffset={6} data-testid="quick-create-menu" className={`card z-50 max-h-[70vh] ${MENU_W} overflow-y-auto p-2`}>
           {items.map((i) => <Popover.Close asChild key={i.key}><button className="btn w-full justify-start" data-testid={`qc-${i.key}`} onClick={() => nav(i.to)}><Plus size={14} />{i.label}</button></Popover.Close>)}
         </Popover.Content>
       </Popover.Portal>
