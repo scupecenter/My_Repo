@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# PMIS Workspace: smoke test of a running installation, from the outside (what a browser and the web app would meet). Safe on a live server:
+# Sham PMIS: smoke test of a running installation, from the outside (what a browser and the web app would meet). Safe on a live server:
 # it only reads, and it signs in as nobody.
 #   bash pmis/tools/install/smoke-test.sh [base-url]        default https://127.0.0.1 (a self-signed certificate is accepted)
 # Checks:
