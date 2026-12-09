@@ -165,8 +165,8 @@ export type SiteLinkedRegister = { register_key: string; name_en: string; name_a
 export const useSiteLinked = (siteId: string, enabled = true) =>
   useQuery({ queryKey: ['site-linked', siteId], enabled, queryFn: () => api.get<{ items: SiteLinkedRegister[] }>(`/registers/site-linked/${siteId}`).then((r) => r.items) });
 
-/** L7: GET /registers/{key}/save-warnings: the conflicts a draft would meet later (team and scope, contract, expired permit). A warning, never a block. */
-export type SaveWarning = { kind: 'team_scope' | 'no_contract' | 'permit_expired'; message: string };
+/** L7: GET /registers/{key}/save-warnings: the conflicts a draft would meet later (team and scope, contract, expired permit, suspended or blacklisted company). A warning, never a block. */
+export type SaveWarning = { kind: 'team_scope' | 'no_contract' | 'permit_expired' | 'company_inactive'; message: string };
 export const useRegisterSaveWarnings = (key: string, siteId: string | null | undefined, data: Record<string, unknown>, enabled: boolean) => {
   const json = JSON.stringify(data);
   return useQuery({

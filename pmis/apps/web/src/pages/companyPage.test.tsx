@@ -29,6 +29,16 @@ describe('Company page', () => {
     expect(await screen.findByTestId('company-records-body')).toBeInTheDocument();
     expect(screen.getByTestId('company-tab-records')).toHaveAttribute('aria-selected', 'true');
   });
+  it('shows the status tab: the current status, the suspension details and the status history line', async () => {
+    await signIn('pm');
+    view(`/companies/${ID}?tab=status`);
+    expect(await screen.findByTestId('company-status')).toBeInTheDocument();
+    expect(await screen.findByTestId('company-status-value')).toHaveTextContent('Suspended');
+    expect(screen.getByTestId('company-status-suspend_reason')).toHaveTextContent('Two deliveries late');
+    expect(screen.getByTestId('company-status-suspend_date')).toHaveTextContent('2026-10-15');
+    expect(screen.getByTestId('company-status-history-2')).toHaveTextContent('Active → Suspended');
+    expect(screen.getByTestId('company-tab-status')).toHaveAttribute('aria-selected', 'true');
+  });
   it('says so when the company does not exist', async () => {
     await signIn('pm');
     view('/companies/5b0c1d4e-0000-4000-8000-0000000000ff');

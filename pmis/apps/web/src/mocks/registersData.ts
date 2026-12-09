@@ -24,6 +24,7 @@ const procurement: RegisterDefinition = {
     // migration 0042: the HLC approval date of a scope-HLC request (the HLC purchase request lives here, entered by the HLC Fiber Team)
     F('hlc_approval_date', 'HLC Approval Date', 'تاريخ موافقة HLC', 'date', 'Request', { in_list: true }),
     F('po_wo_no', 'PO / WO No.', 'رقم أمر الشراء / العمل', 'text', 'Order', { in_list: true }), F('po_wo_date', 'PO / WO Date', 'تاريخ أمر الشراء / العمل', 'date', 'Order', { in_list: true }),
+    F('order_value', 'Order Value', 'قيمة الطلب', 'number', 'Order', { in_list: true }), // migration 9527 (K2b)
     F('team_id', 'Team', 'الفريق', 'text', 'Assignment'),
     F('order_status', 'Order Status', 'حالة الطلب', 'list', 'Status and remark', { required: true, in_list: true }),
     { ...F('receipt_pct', 'Received', 'نسبة الاستلام', 'number', 'Status and remark', { in_list: true }), type: 'percentage' as FT, is_custom: true },
@@ -157,6 +158,11 @@ export const contractors: RegisterDefinition = {
     F('contract_ref', 'Contract Ref', 'مرجع العقد', 'text', 'Contract'), F('contract_start', 'Contract Start', 'بداية العقد', 'date', 'Contract'),
     F('contract_end', 'Contract End', 'نهاية العقد', 'date', 'Contract', { in_list: true }), F('contract_scopes', 'Contract Scopes', 'نطاقات العقد', 'text', 'Contract'),
     F('company_status', 'Status', 'الحالة', 'text', 'Contract', { in_list: true }), F('team_name', 'Team', 'الفريق', 'text', 'Teams', { in_list: true }),
+    // migration 9527 (K2b): the reason, date and approver of a suspension and of a blacklisting (company records)
+    F('suspend_reason', 'Suspension Reason', 'سبب الإيقاف', 'text', 'Contract'), F('suspend_date', 'Suspension Date', 'تاريخ الإيقاف', 'date', 'Contract'),
+    F('suspend_by', 'Suspended By', 'أوقف بواسطة', 'user', 'Contract'),
+    F('blacklist_reason', 'Blacklist Reason', 'سبب الحظر', 'text', 'Contract'), F('blacklist_date', 'Blacklist Date', 'تاريخ الحظر', 'date', 'Contract'),
+    F('blacklist_by', 'Blacklisted By', 'حظر بواسطة', 'user', 'Contract'),
     F('contractor', 'Contractor (of the team)', 'مقاول الفريق', 'text', 'Teams', { in_list: true }), F('specialization', 'Specialization', 'التخصص', 'text', 'Teams', { in_list: true }),
   ],
 };
@@ -463,6 +469,11 @@ export function initRegisters() {
     rec('hlc', null, 1, 'in_review', { pr_no: 'HPR-2026-044', hlc_approval_date: '2026-09-14', procurement_record_id: recId(14), fiber_uplink: 'Exchange Ain Zara', fiber_status: 'In Progress', internal_fiber_team: 'HLC Team 1', link_received_date: '2026-09-28', installation_date: '2026-10-05' }),
     // entered before migration 0042: the old request fields stay readable (legacy), the request is not yet in Procurement
     rec('hlc', null, 5, 'approved', { request_no: 'HLC-2026-031', request_date: '2026-08-14', fiber_status: 'Installed', installation_date: '2026-09-02', tx_link_tested_date: '2026-09-09' }),
+    // K2b (migration 9527): the register record of the mock company Al-Nahda Contracting (entity id = the party id of MOCK_COMPANIES); version 2 is in force and holds the suspension fields
+    rec('contractors', 'company', 0, 'approved', { contractor_name: 'Al-Nahda Contracting', company_type: 'CW Contractor', contract_ref: 'C-114', company_status: 'Active' },
+      { id: '5b0c1d4e-0000-4000-8000-0000000000a1', entity_id: '5b0c1d4e-0000-4000-8000-000000000001', site_index: null }),
+    rec('contractors', 'company', 0, 'approved', { contractor_name: 'Al-Nahda Contracting', company_type: 'CW Contractor', contract_ref: 'C-114', company_status: 'Suspended', suspend_reason: 'Two deliveries late', suspend_date: '2026-10-15', suspend_by: '1509' },
+      { id: '5b0c1d4e-0000-4000-8000-0000000000a2', entity_id: '5b0c1d4e-0000-4000-8000-000000000001', version_no: 2, supersedes_id: '5b0c1d4e-0000-4000-8000-0000000000a1', site_index: null, updated_at: '2026-10-15T08:00:00Z' }),
     rec('permits_hse', null, 0, 'approved', { permit_type: 'Access - CW', applied_date: '2026-09-01', status: 'Approved', valid_from: '2026-09-10', has_expiry: true, valid_to: REL_PLUS_20 }),
     rec('permits_hse', null, 2, 'entry', { permit_type: 'PTW - CW', applied_date: '2026-10-10', status: 'Applied', has_expiry: true, jsa_tra: 'Done', stop_work: false }),
     rec('permits_hse', null, 3, 'approved', { permit_type: 'Civil Aviation Authority Permit', applied_date: '2026-08-01', status: 'Approved', valid_from: '2026-08-15', has_expiry: false }),

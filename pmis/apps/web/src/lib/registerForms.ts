@@ -90,7 +90,7 @@ export function isHidden(key: string, code: string, d: Data, def?: RegisterDefin
  */
 const TYPE_FIELDS: Record<string, Record<string, { codes?: string[]; sections?: string[] }>> = {
   contractors: {
-    company: { codes: ['contractor_name', 'company_type', 'contract_ref', 'contract_start', 'contract_end', 'company_status'] },
+    company: { codes: ['contractor_name', 'company_type', 'contract_ref', 'contract_start', 'contract_end', 'company_status', 'suspend_reason', 'suspend_date', 'suspend_by', 'blacklist_reason', 'blacklist_date', 'blacklist_by'] },
     team: { codes: ['team_name', 'team_type', 'contractor', 'specialization', 'team_status', 'more_specializations', 'safety_cert_expiry', 'team_lead_user'] },
     contract: { codes: ['contractor', 'contract_ref', 'contract_start', 'contract_end', 'contract_scopes', 'contract_status'] },
   },

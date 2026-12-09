@@ -1,12 +1,12 @@
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
-import { useContractorCompanies } from '@/api/registers';
+import { useContractorCompanies, useRegisterDefs, useRegisterEntityVersions } from '@/api/registers';
 import { useContractorPerformance } from '@/api/settings';
 import { Chip, pctText } from './ContractorPerformance';
 import { CompanyRecordsBody } from './CompanyRecords';
 
-const TABS = ['overview', 'performance', 'record', 'records'] as const;
+const TABS = ['overview', 'performance', 'record', 'records', 'status'] as const;
 type Tab = (typeof TABS)[number];
 
 /**
@@ -72,6 +72,7 @@ export function CompanyPage() {
         </section>
       )}
       {tab === 'records' && <CompanyRecordsBody id={id} />}
+      {tab === 'status' && <CompanyStatusBody id={id} />}
       {tab === 'record' && (
         <section className="card space-y-2 p-4" data-testid="company-record">
           <p className="text-sm">{t('company.record_note')}</p>
@@ -79,5 +80,59 @@ export function CompanyPage() {
         </section>
       )}
     </div>
+  );
+}
+
+/** K2b (0.15.9527, migration 9527): the Status tab. The page knows the entity id of the company (the register record and the party share it),
+ * so the current approved record and every approved version come from the record list of the entity. The current status chip, the suspension /
+ * blacklisting details (the six additive fields) and the status history line are all read from those versions; the field labels come from the
+ * register catalogue. Nothing here is edited: the record stays the place to change data. */
+const STATUS_DETAIL_CODES = ['suspend_reason', 'suspend_date', 'suspend_by', 'blacklist_reason', 'blacklist_date', 'blacklist_by'] as const;
+
+function CompanyStatusBody({ id }: { id: string }) {
+  const { t, i18n } = useTranslation();
+  const defs = useRegisterDefs();
+  const versions = useRegisterEntityVersions('contractors', id);
+  const def = defs.data?.find((d) => d.register_key === 'contractors');
+  if (versions.isLoading) return <p className="text-sm text-mute">{t('common.loading')}</p>;
+  const rows = (versions.data ?? []).filter((v) => v.state === 'approved').slice().sort((a, b) => a.version_no - b.version_no);
+  const current = versions.data?.find((v) => v.is_current) ?? null;
+  if (!current) return <section className="card p-4"><p className="text-sm text-mute" data-testid="company-status-none">{t('company.status_none')}</p></section>;
+  const data = (current.data ?? {}) as Record<string, unknown>;
+  const status = String(data.company_status ?? '').trim() || '—';
+  const label = (code: string) => { const f = def?.fields.find((x) => x.code === code); return (i18n.language === 'ar' && f?.label_ar) || f?.label_en || code; };
+  const details = STATUS_DETAIL_CODES.filter((c) => String(data[c] ?? '').trim() !== '');
+  // the history line: one entry per change of company_status across the approved versions, oldest first
+  const history: { version_no: number; from: string; to: string; date: string }[] = [];
+  rows.forEach((v, i) => {
+    if (i === 0) return;
+    const to = String(((v.data ?? {}) as Record<string, unknown>).company_status ?? '').trim();
+    const from = String(((rows[i - 1].data ?? {}) as Record<string, unknown>).company_status ?? '').trim();
+    if (to !== from) history.push({ version_no: v.version_no, from: from || '—', to: to || '—', date: String(v.approved_at ?? v.updated_at ?? '').slice(0, 10) });
+  });
+  return (
+    <section className="card space-y-3 p-4" data-testid="company-status">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs text-mute">{t('company.status_current')}</span>
+        <span className="chip bg-card2" data-testid="company-status-value">{status}</span>
+      </div>
+      {details.length > 0 && (
+        <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {details.map((c) => (
+            <div key={c}><dt className="text-xs text-mute">{label(c)}</dt><dd className="text-sm" data-testid={`company-status-${c}`}>{String(data[c])}</dd></div>
+          ))}
+        </dl>
+      )}
+      <div className="space-y-1">
+        <h2 className="text-sm font-semibold">{t('company.status_history')}</h2>
+        {history.length === 0 ? (
+          <p className="text-sm text-mute" data-testid="company-status-history-empty">{t('company.status_history_empty')}</p>
+        ) : (
+          <ul className="space-y-1 text-sm" data-testid="company-status-history">
+            {history.map((h) => <li key={h.version_no} data-testid={`company-status-history-${h.version_no}`}>{t('company.status_history_line', { from: h.from, to: h.to, date: h.date })}</li>)}
+          </ul>
+        )}
+      </div>
+    </section>
   );
 }
