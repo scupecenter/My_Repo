@@ -115,3 +115,21 @@ describe('expiry radar screen', () => {
     expect(await screen.findByTestId('radar-last-changed')).toHaveTextContent('Admin User');
   });
 });
+
+describe('expiry list', () => {
+  it('counts days in the project time zone', async () => {
+    const { daysUntil } = await import('./ExpiryList');
+    const now = new Date('2026-12-01T10:00:00Z');
+    expect(daysUntil('2026-12-01', now)).toBe(0);
+    expect(daysUntil('2026-11-29', now)).toBe(-2);
+    expect(daysUntil('2026-12-31', now)).toBe(30);
+  });
+
+  it('shows the list section with its filters and saved views bar', async () => {
+    await signIn('pm');
+    open();
+    expect(await screen.findByTestId('radar-list-table')).toBeInTheDocument();
+    expect(screen.getByTestId('radar-list-status')).toHaveValue('due');
+    expect(screen.getByTestId('radar-list-register')).toBeInTheDocument();
+  });
+});

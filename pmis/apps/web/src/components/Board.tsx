@@ -50,7 +50,7 @@ export function BoardGrid<C>({ columns, lanes, showLanes, cell, card, cardKey, t
   const [over, setOver] = useState<string | null>(null);
   const hint = (c: string, l: string) => (over === `${c}|${l}` && dropHint ? dropHint(c, l) : null);
   return (
-    <div className="overflow-auto" data-testid={testid} data-card-size={size}>
+    <div className="overflow-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" data-testid={testid} data-card-size={size} tabIndex={0} aria-label={columns.map((c) => c.name).join(', ')}>
       <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${Math.max(columns.length, 1)}, minmax(220px, 1fr))` }}>
         {columns.map((c) => (
           <div key={c.key} data-testid={`board-col-${c.key}`} data-over-wip={c.wip?.over || undefined}
