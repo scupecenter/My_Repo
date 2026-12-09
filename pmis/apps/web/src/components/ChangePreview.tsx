@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next';
 import { setChangePreviewHandler } from '@/api/client';
 import { showValue, type Change } from '@/lib/changeDiff';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 
 export const PREVIEW_KEY = 'sham.settingsPreview';
 /** Personal, per browser: on unless switched off in Settings. */
@@ -13,6 +14,11 @@ const MAX_ROWS = 40;
 export function ChangePreviewProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const [view, setView] = useState<{ path: string; changes: Change[] } | null>(null);
+  const cols: StdCol<Change>[] = [
+    { id: 'setting', label: t('changePreview.setting'), w: 240, multi: true, cell: (c) => <span className="mono" title={view?.path}>{c.path.replace(/_/g, ' ')}</span>, text: (c) => c.path.replace(/_/g, ' ') },
+    { id: 'before', label: t('changePreview.before'), w: 200, multi: true, cell: (c) => <span className="text-mute">{showValue(c.before)}</span>, text: (c) => showValue(c.before) },
+    { id: 'after', label: t('changePreview.after'), w: 200, multi: true, cell: (c) => <span className="font-semibold">{showValue(c.after)}</span>, text: (c) => showValue(c.after) },
+  ];
   const resolver = useRef<((ok: boolean) => void) | null>(null);
   const finish = useCallback((ok: boolean) => { resolver.current?.(ok); resolver.current = null; setView(null); }, []);
   useEffect(() => {
@@ -28,18 +34,8 @@ export function ChangePreviewProvider({ children }: { children: ReactNode }) {
           <Dialog.Content data-testid="change-preview" className="motion-panel card fixed inset-x-0 top-[8vh] z-[80] mx-auto max-h-[84vh] w-[min(720px,94vw)] space-y-3 overflow-y-auto p-5">
             <Dialog.Title className="text-lg font-bold">{t('changePreview.title')}</Dialog.Title>
             <Dialog.Description className="text-sm text-mute">{t('changePreview.note', { count: view?.changes.length ?? 0 })}</Dialog.Description>
-            <table className="w-full text-sm" data-testid="change-preview-table">
-              <thead><tr className="text-start text-mute"><th className="text-start">{t('changePreview.setting')}</th><th className="text-start">{t('changePreview.before')}</th><th className="text-start">{t('changePreview.after')}</th></tr></thead>
-              <tbody>
-                {(view?.changes ?? []).slice(0, MAX_ROWS).map((c) => (
-                  <tr key={c.path} className="border-t border-line align-top" data-testid={`change-preview-row-${c.path}`}>
-                    <td className="mono py-1 pe-2" title={view?.path}>{c.path.replace(/_/g, ' ')}</td>
-                    <td className="py-1 pe-2 text-mute">{showValue(c.before)}</td>
-                    <td className="py-1 font-semibold">{showValue(c.after)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <StandardTable screen="change-preview" testid="change-preview-table" noun="items" chrome="minimal" cols={cols}
+              rows={(view?.changes ?? []).slice(0, MAX_ROWS)} rowId={(c) => c.path} rowTestId={(c) => `change-preview-row-${c.path}`} export={false} />
             {(view?.changes.length ?? 0) > MAX_ROWS && <p className="text-xs text-mute">{t('changePreview.more', { count: (view?.changes.length ?? 0) - MAX_ROWS })}</p>}
             <div className="flex justify-end gap-2">
               <button className="btn" data-testid="change-preview-back" onClick={() => finish(false)}>{t('changePreview.back')}</button>
