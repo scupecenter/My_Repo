@@ -1555,7 +1555,7 @@ export const settingsHandlers = [
     const weeks = Array.from({ length: c.horizon_weeks }, (_, i) => { const d = new Date(monday); d.setUTCDate(d.getUTCDate() + 7 * i); return d.toISOString().slice(0, 10); });
     const e = c.efforts[0], sk = e && c.skills.find((x) => x.code === e.skill);
     if (!e || !sk || weeks.length < 2) return HttpResponse.json({ weeks, regions: [] });
-    return HttpResponse.json({ weeks, regions: [{ region_id: 1, code: 'Tripoli', skills: [{ skill: sk.code, name_en: sk.name_en, name_ar: sk.name_ar,
+    return HttpResponse.json({ weeks, regions: [{ region_id: 1, code: 'Region A', skills: [{ skill: sk.code, name_en: sk.name_en, name_ar: sk.name_ar,
       moves: [{ task_id: '00000000-0000-4000-8000-000000000c93', site_id: '00000000-0000-4000-8000-000000000c94', site_code: 'TRP-0001', task_code: e.task_code, from_week: 0, to_week: 1, days: e.person_days, from: weeks[0]!, to: weeks[1]! }] }] }] });
   }),
   http.get(`${B}/capacity/plan`, ({ request }) => {
