@@ -23,6 +23,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.4332 (2026-12-03): links review gap 35 (migration 4332, mirror `db/sql/4332_register_link_labels_admin.sql`). Additive. Settings > Register links edits the label fields and the target record type of a link: `RegisterLinkEntry` gains `label_fields` (1 to 6 tokens, the 0409 syntax `a|b`, `field>key`, `@party`; a plain token must be a field of the target register) and its `target_record_type` is writable (a record type of the target register, null = any). Both are validated when they change, both bump the link's rev and land in the same audit row. `target_state` stays read only. No new endpoint, table, column, key or permission.
     - 0.15.3030 (2026-12-02): ENG-24, the unified notifications module (migration 3030, mirror `db/sql/3030_unified_notifications.sql`). Additive and off by default. `GET /settings/notifications-module` and `PUT /settings/notifications-module` read and change the `notifications.module` switch (System Admin only, a reason, a step-up and If-Match; audited, `notifications_module_update`). While OFF every notification path behaves exactly as before; while ON every in-app write goes through the shared engine (`notify_emit` / `notify_one`: kind check, loud log and delivery for an unknown kind, the unchanged per-user gate, quiet hours and digests). No endpoint is removed or narrowed.
     - 0.15.2200 (2026-12-02): M5, the Mail section (migration 2200, mirror `db/sql/2200_mail_section.sql`). Additive. New tag `mailbox` with the per-employee company mailbox (`/mailbox/*`: module switch, own account, on-demand sync, messages, send, sync log, shared inboxes), gated by the `mail.module` setting (off by default) and the `mail.self` key; the send honours the mail policy of 0364. See the Versions list.
     - 0.15.2770 (2026-12-02): N-136, the weather overlay (migration 2770, mirror `db/sql/2770_weather_overlay.sql`). Additive. The setting `weather.config` (off by default) with `GET`/`PUT /settings/weather`, and `GET /weather/forecast` (cached days per site, only sites the caller can see). One new table `site_weather` (cache, no direct grant). Free sources only: Open-Meteo and MET Norway.
@@ -30543,8 +30544,9 @@ components:
         from_register: { type: string }
         field: { type: string }
         to_register: { type: string }
-        target_record_type: { type: [string, 'null'], description: 'Read only.' }
+        target_record_type: { type: [string, 'null'], description: 'A record type of the target register; null = any type. Writable since 0.15.4332.' }
         target_state: { type: string, description: 'Read only: the state a record must have to be picked or accepted.' }
+        label_fields: { type: array, items: { type: string }, description: '0.15.4332: the label fields of the picker, in order (a|b alternates, field>key, @party); a plain token is a field of the target register.' }
         same_site: { type: boolean }
         enforce: { type: boolean, description: 'Check the id in entry (D60).' }
         enabled: { type: boolean, description: 'Declared and active (register_links.is_active).' }
