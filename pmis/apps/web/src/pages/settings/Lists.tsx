@@ -1,8 +1,9 @@
-import { ArrowDown, ArrowUp, Download, GripVertical, Pencil, Plus, Trash2, Type } from "lucide-react";
+import { ArrowDown, ArrowUp, Copy, Download, GripVertical, Pencil, Plus, Trash2, Type } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   useAddListValue,
+  useCopyList,
   useCreateList,
   useDeleteListValue,
   useImportListValues,
@@ -40,6 +41,7 @@ type ValueType = (typeof VALUE_TYPES)[number];
 type Dlg =
   | { kind: "new-list" }
   | { kind: "edit-list"; list: ListCatalogue }
+  | { kind: "copy-list"; list: ListCatalogue }
   | { kind: "new-value"; list: ListCatalogue }
   | { kind: "edit-value"; list: ListCatalogue; value: ListValue }
   | { kind: "delete-value"; list: ListCatalogue; value: ListValue };
@@ -78,6 +80,25 @@ export function Lists() {
         .toLowerCase()
         .includes(filter.trim().toLowerCase()),
   );
+  // P3 lists library: a dependent list nests under its parent (a tree); with a filter the list stays flat.
+  const ordered: { c: ListCatalogue; depth: number }[] = [];
+  if (filter.trim()) for (const c of items) ordered.push({ c, depth: 0 });
+  else {
+    const byParent = new Map<string, ListCatalogue[]>();
+    const roots: ListCatalogue[] = [];
+    for (const c of items) {
+      if (c.parent_catalogue && items.some((p) => p.code === c.parent_catalogue)) byParent.set(c.parent_catalogue, [...(byParent.get(c.parent_catalogue) ?? []), c]);
+      else roots.push(c);
+    }
+    const seen = new Set<string>();
+    const walk = (c: ListCatalogue, depth: number) => {
+      if (seen.has(c.code)) return;
+      seen.add(c.code);
+      ordered.push({ c, depth });
+      for (const ch of byParent.get(c.code) ?? []) walk(ch, depth + 1);
+    };
+    for (const r of roots) walk(r, 0);
+  }
   const cur = all.find((c) => c.code === sel) ?? null;
   /** Moves a value to the place of another (drag and drop) or one step (the arrows). Only the values whose position changes are written, each with its own version and reason, so the audit shows every change. */
   const placeValue = async (id: string, targetIndex: number) => {
@@ -137,14 +158,15 @@ export function Lists() {
               </tr>
             </thead>
             <tbody>
-              {items.map((c) => (
+              {ordered.map(({ c, depth }) => (
                 <tr
                   key={c.code}
                   className={`cursor-pointer border-t border-line hover:bg-hover ${sel === c.code ? "bg-accentSoft" : ""} ${c.is_active ? "" : "opacity-60"}`}
                   data-testid={`lists-row-${c.code}`}
+                  data-depth={depth}
                   onClick={() => setSel(c.code)}
                 >
-                  <td className="p-2 mono">{c.code}</td>
+                  <td className="p-2 mono" style={depth ? { paddingInlineStart: 8 + depth * 16 } : undefined}>{depth > 0 ? "↳ " : ""}{c.code}</td>
                   <td className="p-2">{nameOf(c, lang)}</td>
                   <td className="p-2">
                     <span
@@ -235,6 +257,15 @@ export function Lists() {
             >
               <Pencil size={14} />
               {t("lists.edit")}
+            </button>
+            <button
+              type="button"
+              className="btn"
+              data-testid="lists-copy"
+              onClick={() => setDlg({ kind: "copy-list", list: cur })}
+            >
+              <Copy size={14} />
+              {t("lists.copy")}
             </button>
             {!mirrored(cur) && (
               <button
@@ -563,6 +594,7 @@ function ListDialog({
   const { t } = useTranslation();
   const create = useCreateList(),
     update = useUpdateList(),
+    copyL = useCopyList(),
     addV = useAddListValue(),
     updV = useUpdateListValue(),
     delV = useDeleteListValue();
@@ -574,8 +606,8 @@ function ListDialog({
       )
     : [];
   const [f, setF] = useState({
-    code: "",
-    name_en: list?.name_en ?? "",
+    code: dlg.kind === "copy-list" ? `${dlg.list.code}Copy`.slice(0, 41) : "",
+    name_en: dlg.kind === "copy-list" ? `${dlg.list.name_en} copy` : (list?.name_en ?? ""),
     name_ar: list?.name_ar ?? "",
     critical: list?.critical ?? false,
     allow_other: list?.allow_other ?? false,
@@ -596,6 +628,7 @@ function ListDialog({
   const m = {
     "new-list": create,
     "edit-list": update,
+    "copy-list": copyL,
     "new-value": addV,
     "edit-value": updV,
     "delete-value": delV,
@@ -656,6 +689,19 @@ function ListDialog({
         },
         done,
       );
+    else if (dlg.kind === "copy-list")
+      copyL.mutate(
+        {
+          code: dlg.list.code,
+          body: {
+            code: f.code.trim(),
+            name_en: f.name_en.trim(),
+            name_ar: f.name_ar.trim() || null,
+            reason,
+          },
+        },
+        done,
+      );
     else if (dlg.kind === "new-value")
       addV.mutate(
         {
@@ -705,6 +751,7 @@ function ListDialog({
   const title = {
     "new-list": t("lists.new"),
     "edit-list": t("lists.edit"),
+    "copy-list": t("lists.copy"),
     "new-value": t("lists.add_value"),
     "edit-value": t("lists.edit_value", { code: value?.code ?? "" }),
     "delete-value": t("lists.delete_value", {
@@ -756,19 +803,29 @@ function ListDialog({
             {t("lists.delete_hint")}
           </p>
         )}
-        {(dlg.kind === "new-list" || dlg.kind === "new-value") && (
+        {(dlg.kind === "new-list" || dlg.kind === "copy-list" || dlg.kind === "new-value") && (
           <>
             {input("code", t("lists.code"), {
-              maxLength: dlg.kind === "new-list" ? 41 : 80,
+              maxLength: dlg.kind === "new-value" ? 80 : 41,
             })}
             {err("/code")}
             <p className="text-xs text-mute">
               {t(
-                dlg.kind === "new-list"
-                  ? "lists.code_hint_list"
-                  : "lists.code_hint_value",
+                dlg.kind === "new-value"
+                  ? "lists.code_hint_value"
+                  : "lists.code_hint_list",
               )}
             </p>
+          </>
+        )}
+        {dlg.kind === "copy-list" && (
+          <>
+            <p className="text-sm text-mute" data-testid="lists-copy-hint">
+              {t("lists.copy_hint", { code: dlg.list.code })}
+            </p>
+            {input("name_en", t("lists.name_en"))}
+            {err("/name_en")}
+            {input("name_ar", t("lists.name_ar"), { dir: "rtl" })}
           </>
         )}
         {isList ? (
