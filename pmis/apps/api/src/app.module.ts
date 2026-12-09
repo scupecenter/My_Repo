@@ -378,22 +378,6 @@ import { MailboxController } from './mailbox/mailbox.controller';
 import { MailboxService } from './mailbox/mailbox.service';
 import { CustomWidgetsService } from './dashboard/custom-widgets.service';
 
-import { AccessTransparencyController } from './security/access-transparency.controller';
-import { AccessTransparencyService } from './security/access-transparency.service';
-import { CapacityController } from './capacity/capacity.controller';
-import { CapacityService } from './capacity/capacity.service';
-import { DashboardFlowController, DashboardFlowSettingsController } from './dashboard/dashboard-flow.controller';
-import { DashboardFlowService } from './dashboard/dashboard-flow.service';
-import { FileLimitsController } from './file-limits/file-limits.controller';
-import { FileLimitsService } from './file-limits/file-limits.service';
-import { FinanceControlsService } from './finance-hub/finance-controls.service';
-import { HealthChecks } from './health/health-checks';
-import { MaterialsFlowService } from './warehouse/materials-flow.service';
-import { OnAirBoardController } from './dashboard/on-air-board.controller';
-import { SchedulesController } from './schedules/schedules.controller';
-import { SchedulesService } from './schedules/schedules.service';
-import { WarrantyDefaultMonthsController } from './dashboard/warranty-default-months.controller';
-import { WarrantyDefaultMonthsService } from './dashboard/warranty-default-months.service';
 export function appModuleFor(config: AppConfig) {
   @Module({
     controllers: [
