@@ -358,6 +358,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | marketplace_requests | KEEP | FT-32 PART 2 (9402): request, decision and apply history is audit evidence. |
 | field_form_submissions | KEEP | Forms filled in Field mode (1496), one row per client_id; kept in the keep list of data_reset_plan() by migration 1496. |
 | mail_accounts | KEEP | Mail accounts (2200): a reset of operational data does not touch mail. |
+| collaboration_settings | KEEP | The collaboration lane switches (9408): which of canvas, gallery, chat, video comments, calls and autonomous agents is on. Configuration, kept like the other settings. |
 | mail_account_secrets | KEEP | Mail account credentials (2200): kept with mail_accounts. |
 | mail_messages | KEEP | Synced mail messages (2200): kept with mail_accounts. |
 | mail_message_attachments | KEEP | Attachments of synced mail (2200): kept with mail_accounts. |
@@ -459,6 +460,16 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | external_parties | KEEP | The company list (written by the approval of Contractors records). |
 | external_party_contracts | KEEP | Company contracts (see Open). |
 | external_teams | KEEP | Company and internal teams. |
+| canvas_documents | KEEP | Mind maps and whiteboards (FT-36/37, 9408): user-owned shared documents, not project site data; a reset of operational data leaves them, like the wiki company pages. |
+| canvas_members | KEEP | The members (viewer/editor) of a canvas (9408); kept with their document. |
+| gallery_templates | KEEP | The template gallery starters (FT-40, 9408): reusable definitions, kept like the other templates. |
+| chat_channels | KEEP | Chat channels (FT-41, 9408): between users, not site data. |
+| chat_channel_members | KEEP | Channel members (9408); kept with their channel. |
+| chat_channel_messages | KEEP | Channel messages (9408); kept with their channel. |
+| call_sessions | KEEP | Call request records (9408): who asked for a call and when; audit evidence. |
+| video_comments | KEEP | Timestamped frame-pinned video comments (FT-44, 9408): between users, kept like the task comments that stay with kept documents. |
+| agent_definitions | KEEP | Proposal-only agent definitions (FT-35, 9408): configuration-like definitions, admin-gated. |
+| agent_proposals | KEEP | Agent proposals and the human decisions on them (9408): audit evidence, nothing is executed. |
 | external_team_specializations | KEEP | Team specializations. |
 | contractor_alerts_sent | KEEP | Dedup of contractor alerts (certificate expiry, order mismatch); harmless, see Open. |
 | task_sla_choices | KEEP | The explicit no-SLA choice per task code (configuration, 0170). |

@@ -27,6 +27,7 @@ const ROUTES: [string, string][] = [
   ['/library/archive', 'nav.library.archive'],
   ['/library/knowledge', 'lib.tab_knowledge'],
   ['/absence', 'nav.absence'],
+  ['/channels', 'channels.title'],
   ['/messages', 'nav.messages'],
   ['/profile', 'top.my_profile'],
   ['/admin/announcements', 'nav.announcements'],
