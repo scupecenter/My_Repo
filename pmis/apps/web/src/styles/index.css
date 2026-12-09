@@ -86,6 +86,13 @@
 [data-talign='center'] table th:not([data-col='rowno']):not([data-ord='1']):not([data-testid='wide-col-num']):not([data-testid='wide-col-site']){text-align:center}
 [data-talign='center'] table th:not([data-col='rowno']):not([data-ord='1']):not([data-testid='wide-col-num']):not([data-testid='wide-col-site'])>.flex,[data-talign='center'] table th:not([data-col='rowno']):not([data-ord='1']):not([data-testid='wide-col-num']):not([data-testid='wide-col-site'])>span.flex{justify-content:center}
 [data-talign='center'] [data-col]:not([data-col='rowno'])>.flex,[data-talign='center'] [data-col]:not([data-col='rowno'])>span.flex{justify-content:center}
+[data-talign='end'] [data-col]:not([data-col='rowno']),[data-talign='end'] td[data-col]{text-align:end}
+[data-talign='end'] [role='columnheader']:not([data-col='rowno']),[data-talign='end'] .gx-head [data-col]:not([data-col='rowno']){text-align:end}
+[data-talign='end'] [role='columnheader']:not([data-col='rowno'])>.truncate,[data-talign='end'] [role='columnheader']:not([data-col='rowno'])>span.block{text-align:end}
+[data-talign='end'] .gx-head [data-col]:not([data-col='rowno']){padding-inline:.5rem}
+[data-talign='end'] table th:not([data-col='rowno']):not([data-ord='1']):not([data-testid='wide-col-num']):not([data-testid='wide-col-site']){text-align:end}
+[data-talign='end'] table th:not([data-col='rowno']):not([data-ord='1']):not([data-testid='wide-col-num']):not([data-testid='wide-col-site'])>.flex,[data-talign='end'] table th:not([data-col='rowno']):not([data-ord='1']):not([data-testid='wide-col-num']):not([data-testid='wide-col-site'])>span.flex{justify-content:flex-end}
+[data-talign='end'] [data-col]:not([data-col='rowno'])>.flex,[data-talign='end'] [data-col]:not([data-col='rowno'])>span.flex{justify-content:flex-end}
 [data-twrap='1'] [data-col] .truncate{white-space:normal;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
 [data-twrap='1'] td[data-col]{white-space:normal}
 [data-tzebra='0'] .gx-row[data-zebra='1']{background:var(--card)}
@@ -233,6 +240,9 @@
 .login-preview[data-device='desktop'] .auth-shell[data-side='end'] [data-testid='auth-panel']{order:2}
 
 /* N-036: adaptive table columns. A cell never shrinks below 4.5rem (long Arabic or Latin words wrap instead of being cut), and a table wider than its box scrolls in its own wrapper. Text align and padding use logical sides, so Arabic mirrors without a second rule set. */
+/* N-019: the WideTable and the documents grid are TableKit tracks (div role=table), their header cells are columnheader divs: the same Text alignment option, with the # and Site ID columns kept at the start */
+[data-talign='center'] [role='table'] [role='columnheader']:not([data-testid='wide-col-num']):not([data-testid='wide-col-site']){text-align:center;justify-content:center}
+[data-talign='center'] [role='table'] [data-testid='wide-col-site']{text-align:start;justify-content:flex-start}
 table th,table td{min-width:4.5rem;overflow-wrap:anywhere}
 table th[data-col='rowno'],table td[data-col='rowno']{min-width:0}
 .overflow-x-auto>table,.overflow-auto>table{min-width:100%}
