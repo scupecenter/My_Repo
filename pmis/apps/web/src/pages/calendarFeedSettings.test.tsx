@@ -11,7 +11,7 @@ describe('ENG-8: calendar feed kinds in Settings > Interface', () => {
     const u = userEvent.setup();
     renderApp(<Routes><Route path="/x" element={<InterfaceSettings />} /></Routes>, { route: '/x' });
     await screen.findByTestId('ui-calendar-feed');
-    for (const k of ['dlp_end', 'tool_calibration', 'meeting', 'field_trip', 'vehicle_due', 'pm_due']) expect(screen.getByTestId(`ui-cf-${k}`)).not.toBeChecked();
+    for (const k of ['dlp_end', 'tool_calibration', 'meeting', 'field_trip', 'vehicle_due', 'pm_due', 'contract_end', 'lease_end', 'absence', 'acceptance_test', 'deliverable_due']) expect(screen.getByTestId(`ui-cf-${k}`)).not.toBeChecked();
     await u.click(screen.getByTestId('ui-cf-meeting'));
     await u.click(screen.getByTestId('ui-save'));
     await u.type(await screen.findByTestId('ui-dialog-reason'), 'Meetings in my calendar');
