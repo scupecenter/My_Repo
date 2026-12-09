@@ -780,6 +780,7 @@ function alertDetail(rule: string, d: Record<string, unknown> | null): string | 
     case 'backup_missing': return d.last_success_at ? `Last successful backup: ${String(d.last_success_at)}. The window is ${String(d.window_hours)} hours.` : `No successful backup is recorded. The window is ${String(d.window_hours)} hours.`;
     case 'backup_late': return typeof d.message === 'string' ? d.message : null;
     case 'job_failed': return `Job ${String(d.job)}: ${String(d.error)}`;
+    case 'admin_override': return `${String(d.action)} on ${String(d.entity)} ${String(d.entity_id)}, ${String(d.rows)} audit row(s), first ${String(d.audit_id)}.`;
     default: return null;
   }
 }
