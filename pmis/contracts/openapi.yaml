@@ -18398,6 +18398,215 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/slack:
+    get:
+      tags: [settings]
+      operationId: listSlackWorkspaces
+      summary: The Slack workspaces (0.15.4268)
+      description: 0.15.4268 (FT-18). `admin.settings` view. A token or secret is never returned.
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, required: [items], properties: {items: {type: array, items: {type: object, additionalProperties: true, description: 'The workspace row. A token or secret is never returned (only has_bot_token, has_signing_secret, token_hint = last 4 of the bot token).'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
+      operationId: createSlackWorkspace
+      summary: Add a Slack workspace (0.15.4268)
+      description: 0.15.4268 (FT-18). `admin.settings` edit, reason. The bot token and signing secret are pasted from the Slack app settings and stored encrypted.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [team_id, reason]
+              properties:
+                id: {type: string, format: uuid}
+                team_id: {type: string, minLength: 1, maxLength: 40}
+                team_name: {type: string, maxLength: 200}
+                bot_token: {type: string, minLength: 1, maxLength: 300}
+                signing_secret: {type: string, minLength: 1, maxLength: 300}
+                default_register_key: {type: string, minLength: 1, maxLength: 60}
+                title_column: {type: [string, 'null'], minLength: 1, maxLength: 80}
+                body_column: {type: [string, 'null'], minLength: 1, maxLength: 80}
+                enabled: {type: boolean}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true, description: 'The workspace row. A token or secret is never returned (only has_bot_token, has_signing_secret, token_hint = last 4 of the bot token).'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/slack/{id}:
+    put:
+      tags: [settings]
+      operationId: updateSlackWorkspace
+      summary: Save one Slack workspace (0.15.4268)
+      description: 0.15.4268 (FT-18). `admin.settings` edit, reason. A body `id`, when present, must match the path (422 otherwise).
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [team_id, reason]
+              properties:
+                id: {type: string, format: uuid}
+                team_id: {type: string, minLength: 1, maxLength: 40}
+                team_name: {type: string, maxLength: 200}
+                bot_token: {type: string, minLength: 1, maxLength: 300}
+                signing_secret: {type: string, minLength: 1, maxLength: 300}
+                default_register_key: {type: string, minLength: 1, maxLength: 60}
+                title_column: {type: [string, 'null'], minLength: 1, maxLength: 80}
+                body_column: {type: [string, 'null'], minLength: 1, maxLength: 80}
+                enabled: {type: boolean}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true, description: 'The workspace row. A token or secret is never returned (only has_bot_token, has_signing_secret, token_hint = last 4 of the bot token).'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/slack/{id}/delete:
+    post:
+      tags: [settings]
+      operationId: deleteSlackWorkspace
+      summary: Delete one Slack workspace (0.15.4268)
+      description: 0.15.4268 (FT-18). `admin.settings` edit, reason, audited. Answers the remaining workspaces.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, required: [items], properties: {items: {type: array, items: {type: object, additionalProperties: true, description: 'The workspace row. A token or secret is never returned (only has_bot_token, has_signing_secret, token_hint = last 4 of the bot token).'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/slack/{id}/link-user:
+    post:
+      tags: [settings]
+      operationId: linkSlackUser
+      summary: Link a Slack user to a system user (0.15.4268)
+      description: 0.15.4268 (FT-18). `admin.settings` edit. 404 when the workspace does not exist.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [slack_user_id, user_id]
+              properties:
+                slack_user_id: {type: string, minLength: 1, maxLength: 40}
+                user_id: {type: string, format: uuid}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/slack/{teamId}/post:
+    post:
+      tags: [settings]
+      operationId: postSlackMessage
+      summary: Post one message to a Slack channel with the bot token (0.15.4268)
+      description: 0.15.4268 (FT-18). `admin.settings` edit. `teamId` is the Slack team id (not the row id). 404 when the workspace does not exist or is disabled.
+      parameters:
+      - {name: teamId, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [channel, text]
+              properties:
+                channel: {type: string, minLength: 1, maxLength: 40}
+                text: {type: string, minLength: 1, maxLength: 3000}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, required: [team_id, channel, posted], properties: {team_id: {type: string}, channel: {type: string}, posted: {type: boolean}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /integrations/slack/events:
+    post:
+      tags: [settings]
+      operationId: slackEvents
+      summary: The Slack Events API endpoint (0.15.4268)
+      description: 0.15.4268 (FT-18). No session, the Slack signing secret is the credential (`X-Slack-Signature` and `X-Slack-Request-Timestamp`, checked against the raw body). Answers the URL verification challenge during setup, unfurls task links for linked users and ignores every other event. A bad signature answers 401.
+      security: []
+      parameters:
+      - {name: X-Slack-Signature, in: header, required: false, schema: {type: string}}
+      - {name: X-Slack-Request-Timestamp, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /integrations/slack/interactions:
+    post:
+      tags: [settings]
+      operationId: slackInteractions
+      summary: The Slack interactivity endpoint (0.15.4268)
+      description: 0.15.4268 (FT-18). No session, the Slack signing secret is the credential (`X-Slack-Signature` and `X-Slack-Request-Timestamp`, checked against the raw body). A bad signature answers 401.
+      security: []
+      parameters:
+      - {name: X-Slack-Signature, in: header, required: false, schema: {type: string}}
+      - {name: X-Slack-Request-Timestamp, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, properties: {ok: {type: boolean}}, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
   /settings/integrations/inbound:
     get:
       tags: [settings]
