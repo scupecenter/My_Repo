@@ -33,4 +33,23 @@ describe('personal record templates', () => {
     expect(row.rows[0]).toEqual({ is_active: false });
     expect((await ann.api.call('get', '/record-templates')).status).toBe(422);
   });
+
+  it('ties a template to a real register: unknown or archived registers are refused and hidden; retired fields are listed (gap 25, migration 4283)', async () => {
+    const ann = await actor(app, db, { grants: [['sites', 'view']] });
+    const key = `tplreg_${TAG}`;
+    expect((await ann.api.call('post', '/record-templates', { register_key: key, name: 'Ghost', data: { a: 'x' } })).status).toBe(422);
+    await db.query("INSERT INTO register_definitions (register_key, name_en, module_key) VALUES ($1, 'Template test register', 'sites')", [key]);
+    await db.query("INSERT INTO register_fields (register_key, code, label_en, field_type) VALUES ($1, 'kept', 'Kept', 'text'), ($1, 'gone', 'Gone', 'text')", [key]);
+    const made = await ann.api.call('post', '/record-templates', { register_key: key, name: 'Mine', data: { kept: 'a', gone: 'b', base_only: 'c' } });
+    expect(made.status).toBe(201);
+    expect(made.body.retired_keys).toEqual([]);
+    await db.query("UPDATE register_fields SET is_active = false WHERE register_key = $1 AND code = 'gone'", [key]);
+    const listed = await ann.api.call('get', `/record-templates?register_key=${key}`);
+    expect(listed.body.items).toHaveLength(1);
+    expect(listed.body.items[0].retired_keys).toEqual(['gone']);
+    await db.query('UPDATE register_definitions SET is_active = false WHERE register_key = $1', [key]);
+    expect((await ann.api.call('get', `/record-templates?register_key=${key}`)).body.items).toEqual([]);
+    expect((await ann.api.call('post', '/record-templates', { register_key: key, name: 'Again', data: {} })).status).toBe(422);
+    expect((await db.query('SELECT count(*)::int AS n FROM user_record_templates WHERE register_key = $1 AND is_active', [key])).rows[0].n).toBe(1);
+  });
 });
