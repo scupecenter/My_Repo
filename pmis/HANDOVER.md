@@ -18,6 +18,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 > **Goals + record pages (2026-12-05, migration 4245; I-7):** company OKR layer (`goals`, `goal_key_results` recomputed from a source register, `goal_links`, `goal_health()` on_track/at_risk/off_track, `goal_tree()`) above the settings-based dashboard targets, and a free-form rich page per record (`record_pages`, 200 blocks, versioned). Not the FT-08 wiki, not FT-09 rich docs. Goals web UI is a follow-up slice. Plan: `docs/plans/2026-12-05-goals-record-pages.md`.
 
 > **Outbound links (2026-12-05, migration 4146):** `permits_hse`, `procurement` and `contractors` gained outbound link fields (`register_links`, enforce off), and the five site-scoped procurement links are now same-site (G-B08, G-B22, G-B23, G-B24). Plan: `docs/plans/2026-12-05-p1-outbound-links.md`.
+> **Report Center drill-down (2026-12-05, contract 0.15.605):** `ReportRun.register` names the register behind a run's rows and the table's first cell opens that record (`/registers/<register>/records/<id>`). No migration, no path or grant change; the record page keeps its own grants. Plan: `docs/plans/2026-11-28-report-center.md` (drill-down section).
 
 ## 1. Read in this order
 1. `owner-answers-2026-11-04.md`: the binding rules and every owner decision. If code and this file disagree, this file wins until an ADR changes it.

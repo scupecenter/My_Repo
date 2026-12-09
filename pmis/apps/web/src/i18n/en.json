@@ -13211,6 +13211,7 @@
     "freshness_live": "read live from the registers",
     "truncated": "first 5000 rows only",
     "none": "No ready report is available to you.",
-    "failed": "The report could not be run."
+    "failed": "The report could not be run.",
+    "open_record": "Open the record behind this row"
   }
 }

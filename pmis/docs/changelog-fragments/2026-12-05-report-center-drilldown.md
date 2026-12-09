@@ -1,0 +1,1 @@
+- Report Center, drill-down (contract 0.15.605, no migration): `ReportRun.register` names the register the rows come from and a table row's first cell opens the record behind it at `/registers/<register>/records/<id>`; the record page applies its own grants.
