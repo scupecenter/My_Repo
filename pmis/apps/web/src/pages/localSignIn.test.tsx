@@ -260,7 +260,7 @@ describe('hybrid mode list', () => {
       'POST /tasks/:id/submit', 'POST /tasks/:id/review', 'POST /tasks/:id/approve', 'POST /tasks/:id/reject', 'POST /tasks/:id/claim',
       'POST /tasks/:id/release', 'GET /tasks/:id/history', 'GET /tasks/:id/comments', 'POST /tasks/:id/comments', 'GET /approvals',
       // contract 0.4.6: the Responsibility Matrix
-      'POST /approvals/bulk', 'GET /matrix', 'PATCH /matrix', 'GET /matrix/coverage', 'GET /matrix/simulate',
+      'POST /approvals/bulk', 'GET /matrix', 'PATCH /matrix', 'GET /matrix/coverage', 'GET /matrix/simulate', 'GET /matrix/levels', 'GET /matrix/levels/resolve', 'GET /matrix/levels/resolver', 'PUT /matrix/levels/resolver',
       // contract 0.4.5: registers
       'GET /matrix/levels', 'GET /recycle-bin', 'PUT /recycle-bin/retention', 'POST /recycle-bin/:id/restore', 'GET /registers',
       'GET /registers/:key/duplicate-check', 'GET /registers/:key/records', 'POST /registers/:key/records', 'GET /registers/:key/records/:id', 'PATCH /registers/:key/records/:id',
