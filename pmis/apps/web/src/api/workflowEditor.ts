@@ -143,6 +143,9 @@ export const useRemoveSlaRule = (v: number, etag: number) =>
 export type WeightInput = { counts_in_weight: boolean; weight_value?: number; weight_group?: string | null; reason: string };
 export const useSetWeight = (v: number, etag: number) =>
   useWrite<WeightInput & { code: string }, unknown>(v, etag, ({ code, ...body }, e) => api.put(`${base(v)}/tasks/${code}/weight`, { body, version: e }));
+/** Migration 4383: the weight of a milestone (draft only; stored and shown, no progress calculation reads it). */
+export const useSetMilestoneWeight = (v: number, etag: number) =>
+  useWrite<WeightInput & { code: string }, unknown>(v, etag, ({ code, ...body }, e) => api.put(`${base(v)}/milestones/${code}/weight`, { body, version: e }));
 /** Migration 0542: estimated man-days and an optional planned duration of a task (draft only); the suggested weight they imply is advice only. */
 export type EstimateInput = { est_man_days?: number | null; planned_duration_days?: number | null; reason: string };
 export const useSetEstimate = (v: number, etag: number) =>
