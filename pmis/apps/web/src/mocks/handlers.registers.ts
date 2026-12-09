@@ -13,7 +13,7 @@ import { holdersOf, rowOf } from './matrixData';
 import { REGISTER_DEFS, REGISTER_TEMPLATES, STREAM_TEMPLATES, recId, type MockBatch, type MockBatchRow, type MockRecord, type MockRun } from './registersData';
 import { SITE_COUNT, siteIdOf, siteIndex, siteMeta, TODAY } from './sites';
 import { isSystemAdmin, waiver } from './waiverData';
-import { deriveDismantle, gecolCfg, hlcPrView, p4cWarnings } from './p4cData';
+import { deriveDismantle, gecolCfg, gecolPrView, hlcPrView, p4cWarnings } from './p4cData';
 
 const B = API_BASE;
 const R = () => db().reg;
@@ -161,6 +161,8 @@ export function toRecord(r: MockRecord): RegisterRecord {
     warnings: [...warningsOf(r), ...p4cWarnings(r, R().records, gecolCfg())],
     // 0063 (Q150, Q114): the HLC purchase requests of an HLC record; the contractor of a record (derived from the order for an outsourced Dismantle part)
     ...(r.register_key === 'hlc' && r.site_index !== null ? { purchase_requests: hlcPrView(r, R().records) } : {}),
+    // 4178 (AH-71 G-B13): the purchase requests of a GECOL record
+    ...(r.register_key === 'gecol' && r.site_index !== null ? { purchase_requests: gecolPrView(r, R().records) } : {}),
     ...(r.external_party ? { external_party: r.external_party } : {}),
     // 0.15.89: the Contractor of a GECOL / HLC record comes from the latest approved Procurement record of the site that names a company
     ...((r.register_key === 'gecol' || r.register_key === 'hlc') && r.site_index !== null

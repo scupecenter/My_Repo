@@ -568,6 +568,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | acquisition_candidates | Acquisition register. |
 | procurement_records | Procurement register (assignments included). |
 | gecol_records | GECOL register. |
+| gecol_pr_links | GECOL PR links (4178). |
 | hlc_records | HLC register. |
 | hlc_pr_links | HLC PR links. |
 | hlc_legacy_migrations | HLC legacy moves. |

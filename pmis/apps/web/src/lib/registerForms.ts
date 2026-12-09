@@ -59,7 +59,7 @@ const isHlcScope = (d: Data) => d.scope === HLC_SCOPE;
 
 /**
  * A field that is not shown is not sent: `valid_to` of a permanent permit, N/A fields on other rows, PTW fields on other permit types,
- * the HLC approval date on a Procurement scope other than HLC, and the HLC record's pointer to its purchase request (shown as a link instead).
+ * the HLC approval date on a Procurement scope other than HLC, and the HLC / GECOL record's pointer to its purchase request (shown as a link instead).
  */
 /** Q111: the old free text of a meeting, read-only until its conversion; shown only on a record that has it. */
 export const MEETING_LEGACY = ['attendees', 'linked_sites', 'minutes_ref', 'action_items', 'legacy_converted_at', 'legacy_converted_by'];
@@ -71,6 +71,8 @@ export function isHidden(key: string, code: string, d: Data, def?: RegisterDefin
   if (key === 'procurement') return code === 'hlc_approval_date' && !isHlcScope(d);
   // 0063 (Q148): the reason of an emergency exception exists only with the exception
   if (key === 'hlc') return code === 'procurement_record_id' || (code === 'pr_exception_reason' && d.pr_exception !== true);
+  // 4178 (AH-71 G-B13): the GECOL record's pointer to its purchase request (shown as a link instead, like HLC)
+  if (key === 'gecol') return code === 'procurement_record_id';
   // 0063 (Q114): an outsourced Dismantle part names its Procurement order (the contractor comes from it), an in-house one its internal team
   if (key === 'dismantle') return (code === 'procurement_order_id' && !is(d.execution_mode, 'Outsourced')) || (code === 'internal_team' && !is(d.execution_mode, 'In-House'));
   if (key !== 'permits_hse') return false;

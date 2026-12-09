@@ -418,7 +418,7 @@ export class RegistersService {
         CASE WHEN r.state IN ('entry', 'in_review', 'in_approval') THEN coalesce(r.level_opened_at, r.submitted_at, r.updated_at) END AS ball_since,
         CASE WHEN r.state IN ('entry', 'in_review', 'in_approval') THEN cal_workdays_between(cal_local_date(coalesce(r.level_opened_at, r.submitted_at, r.updated_at)), cal_today()) END AS ball_held_wd,
         reg_warnings(r.id) AS warnings,
-        CASE WHEN r.register_key = 'hlc' THEN hlc_pr_view(r.id) END AS purchase_requests,
+        CASE WHEN r.register_key = 'hlc' THEN hlc_pr_view(r.id) WHEN r.register_key = 'gecol' THEN gecol_pr_view(r.id) END AS purchase_requests,
         EXISTS (SELECT 1 FROM register_records o WHERE o.entity_id = r.entity_id AND o.state IN ('entry', 'in_review', 'in_approval')) AS has_open,
         (SELECT ro.id::text FROM register_records ro WHERE ro.entity_id = r.recurrence_of_entity_id AND ro.is_current LIMIT 1) AS recurrence_of_id,
         (SELECT ro.state FROM register_records ro WHERE ro.entity_id = r.recurrence_of_entity_id AND ro.is_current LIMIT 1) AS recurrence_of_state,

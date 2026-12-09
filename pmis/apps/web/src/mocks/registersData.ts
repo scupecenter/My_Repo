@@ -35,6 +35,7 @@ const gecol: RegisterDefinition = {
   fields: [
     F('pr_no', 'GECOL PR No.', 'رقم طلب الشراء (GECOL)', 'text', 'Request', { required: true, in_list: true }), F('request_date', 'GECOL Request Date', 'تاريخ طلب GECOL', 'date', 'Request', { required: true, in_list: true }),
     F('contractor', 'GECOL Contractor', 'مقاول GECOL', 'text', 'Request'),
+    F('procurement_record_id', 'Procurement record', 'سجل المشتريات', 'text', 'Request', { read_only: true }),
     F('survey_date', 'Survey Date', 'تاريخ المسح', 'date', 'Survey and layout'), F('layout_received', 'Layout Received', 'استلام المخطط', 'date', 'Survey and layout'), F('layout_approved', 'Layout Approved', 'اعتماد المخطط', 'date', 'Survey and layout'),
     F('notice_date', 'GECOL Notice Date', 'تاريخ إشعار GECOL', 'date', 'Notice and works'), F('mos_date', 'MOS Date', 'تاريخ MOS', 'date', 'Notice and works'),
     F('installation_finish', 'Installation Finish Date', 'تاريخ انتهاء التركيب', 'date', 'Notice and works', { in_list: true }),

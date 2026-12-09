@@ -1,5 +1,6 @@
 // MSW handlers of work package P4c (contract 0.12.11, migration 0063): the HLC purchase requests of an HLC record (Q150), the Dismantle order picker
 // (Q114), the one-time migration of the legacy HLC requests (Q139) and the GECOL order warnings (Q151). Synthetic data; the rules mirror the database.
+// Migration 4178 (AH-71 G-B13, contract 0.15.4179) adds the same purchase-requests endpoint for GECOL.
 import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
 import { REGISTER_DEFS, recId, type MockRecord } from './registersData';
@@ -52,6 +53,23 @@ export const p4cHandlers = [
     const ids = [...new Set(b.procurement_entity_ids as string[])];
     const bad = ids.map((e, i) => [e, i] as const).filter(([e]) => !R().records.some((x) => x.entity_id === e && x.register_key === 'procurement' && x.site_index === r.site_index && x.data.scope === 'HLC' && x.state !== 'voided'));
     if (bad.length) return fields(...bad.map(([, i]) => ({ path: `/procurement_entity_ids/${i}`, code: 'not_hlc_pr' })));
+    r.pr_links = ids; r.version += 1; r.updated_at = new Date().toISOString(); save();
+    return HttpResponse.json(toRecord(r), { headers: { ETag: `"${r.version}"` } });
+  }),
+
+  // 4178 (AH-71 G-B13): the same endpoint for a GECOL record; any Procurement record of the site counts (no scope, Q56)
+  http.put(`${B}/registers/gecol/records/:id/purchase-requests`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const r = R().records.find((x) => x.id === params.id && x.register_key === 'gecol');
+    if (!r) return problem(404, 'not_found', 'Record not found');
+    const m = ifMatch(request, r.version); if (m) return m;
+    if (r.state !== 'entry') return problem(409, 'invalid_transition', 'The purchase requests are named while the record is in entry.');
+    if (!toRecord(r).allowed_actions?.includes('edit')) return problem(403, 'not_eligible_holder', 'You do not hold the entry level');
+    const b = await body<{ procurement_entity_ids?: unknown }>(request);
+    if (!Array.isArray(b.procurement_entity_ids) || b.procurement_entity_ids.length > 20) return fields({ path: '/procurement_entity_ids', code: 'invalid' });
+    const ids = [...new Set(b.procurement_entity_ids as string[])];
+    const bad = ids.map((e, i) => [e, i] as const).filter(([e]) => !R().records.some((x) => x.entity_id === e && x.register_key === 'procurement' && x.site_index === r.site_index && x.state !== 'voided'));
+    if (bad.length) return fields(...bad.map(([, i]) => ({ path: `/procurement_entity_ids/${i}`, code: 'not_gecol_pr' })));
     r.pr_links = ids; r.version += 1; r.updated_at = new Date().toISOString(); save();
     return HttpResponse.json(toRecord(r), { headers: { ETag: `"${r.version}"` } });
   }),

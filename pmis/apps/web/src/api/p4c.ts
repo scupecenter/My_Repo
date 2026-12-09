@@ -5,10 +5,12 @@ import type { RegisterRecord } from './types';
 
 /**
  * Work package P4c (contract 0.12.11, migration 0063): the HLC purchase requests of an HLC record (Q150), the Dismantle order picker (Q114), the one-time
- * migration of the legacy HLC requests (Q139) and the GECOL order warnings (Q151).
+ * migration of the legacy HLC requests (Q139) and the GECOL order warnings (Q151). Migration 4178 (AH-71 G-B13, contract 0.15.4179) adds the same
+ * purchase-requests panel for GECOL.
  */
 type S = components['schemas'];
 export type HlcPurchaseRequests = S['HlcPurchaseRequests'];
+export type GecolPurchaseRequests = S['GecolPurchaseRequests'];
 export type HlcLegacyMigration = S['HlcLegacyMigration'];
 export type DismantleOrderOption = S['DismantleOrderOption'];
 export type GecolOrderWarnings = S['GecolOrderWarnings'];
@@ -23,6 +25,16 @@ export function useSetHlcPurchaseRequests() {
     mutationFn: ({ record, ids }) => api.put(`/registers/hlc/records/${record.id}/purchase-requests`, { version: record.version, body: { procurement_entity_ids: ids } }),
     onSuccess: (r) => qc.setQueryData(['register-record', 'hlc', r.id], r),
     onSettled: () => void qc.invalidateQueries({ queryKey: ['register-records', 'hlc'] }),
+  });
+}
+
+/** PUT /registers/gecol/records/{id}/purchase-requests (If-Match = record version, 4178). */
+export function useSetGecolPurchaseRequests() {
+  const qc = useQueryClient();
+  return useMutation<RegisterRecord, ApiError, { record: RegisterRecord; ids: string[] }>({
+    mutationFn: ({ record, ids }) => api.put(`/registers/gecol/records/${record.id}/purchase-requests`, { version: record.version, body: { procurement_entity_ids: ids } }),
+    onSuccess: (r) => qc.setQueryData(['register-record', 'gecol', r.id], r),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['register-records', 'gecol'] }),
   });
 }
 
