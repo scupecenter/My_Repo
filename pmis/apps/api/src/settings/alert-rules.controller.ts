@@ -1,5 +1,7 @@
 import { Body, Controller, Get, Headers, Param, Post, Put } from '@nestjs/common';
 import { AlertRulesService } from './alert-rules.service';
+import { Auth } from '../auth/decorators';
+import type { AuthContext } from '../auth/auth.types';
 
 /** The generic alert rules (contract tag `settings`, 0.15.242, migration 0342): notifications only. The session guard is global; the database checks the rights. */
 @Controller('settings/alert-rules')
@@ -34,6 +36,11 @@ export class AlertRulesController {
   @Post()
   create(@Body() body: unknown) {
     return this.svc.create(body);
+  }
+
+  @Put('link-fields')
+  setLinkFields(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.setLinkFields(auth, body);
   }
 
   @Put(':id')
