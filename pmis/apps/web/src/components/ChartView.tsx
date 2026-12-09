@@ -2,6 +2,7 @@ import { useMemo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EChart, type Palette } from '@/components/EChart';
 import type { MeasureSlice } from '@/lib/viewAnalytics';
+import { fmtOrgNum } from '@/lib/numberFormat';
 
 const FONT = 'Cairo, system-ui, sans-serif';
 
@@ -23,7 +24,7 @@ export function ChartView({ testid, slices, kind, label, head, fmt }: {
   fmt?: (n: number) => string;
 }) {
   const { t, i18n } = useTranslation();
-  const f = fmt ?? ((n: number) => n.toLocaleString(i18n.language === 'ar' ? 'ar-LY-u-nu-latn' : 'en-US', { maximumFractionDigits: 2 }));
+  const f = fmt ?? ((n: number) => fmtOrgNum(n, { lang: i18n.language, locale: i18n.language === 'ar' ? 'ar-LY-u-nu-latn' : undefined, maxDigits: 2 }));
   const build = useMemo(() => (p: Palette, rtl: boolean) => kind === 'pie' ? ({
     textStyle: { fontFamily: FONT },
     aria: { enabled: true },

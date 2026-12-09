@@ -6,6 +6,7 @@ import { DateInput } from "@/components/DateInput";
 import { parseTsv, toTsv } from "@/lib/rangeClip";
 import { useExtra } from "@/lib/uiExtras";
 import { applySort, compareRows, removeSort, sortRank, type SortKey } from "@/lib/multiSort";
+import { fmtOrgNum } from "@/lib/numberFormat";
 
 export interface SiteMasterGridRow {
   id: string;
@@ -901,9 +902,7 @@ export function SiteMasterGrid({
                   {t("siteMaster.selection", {
                     count: selCells,
                     numbers: selNumbers,
-                    sum: selSum.toLocaleString(ar ? "ar" : "en", {
-                      maximumFractionDigits: 2,
-                    }),
+                    sum: fmtOrgNum(selSum, { lang: ar ? "ar" : "en", maxDigits: 2 }),
                   })}
                   {rangeEdit && rect.r1 > rect.r0 ? (
                     <button
