@@ -63,6 +63,22 @@ export const MODULES: ModuleDef[] = [
   { key: 'absence', name_en: 'Absence', actions: ['view', 'create', 'edit', 'delete'] },
   { key: 'messages', name_en: 'Messages', actions: ['view', 'create'] },
   { key: 'announcements', name_en: 'Announcements', actions: ['view', 'create'] },
+  // AI read scopes (9592): ai_read.<scope> view = the AI may read that kind of data for this person (on top of ai.view; off for every role until an admin grants it). Row security still decides which rows.
+  {
+    key: 'ai_read',
+    name_en: 'AI read scope',
+    screens: [
+      { key: 'ai_read.sites', name_en: 'AI reads: Sites' },
+      { key: 'ai_read.tasks', name_en: 'AI reads: Tasks' },
+      { key: 'ai_read.registers', name_en: 'AI reads: Register records' },
+      { key: 'ai_read.documents', name_en: 'AI reads: Library documents' },
+      { key: 'ai_read.companies', name_en: 'AI reads: Companies' },
+      { key: 'ai_read.warehouse', name_en: 'AI reads: Warehouse items' },
+      { key: 'ai_read.reports', name_en: 'AI reads: Reports' },
+      { key: 'ai_read.dashboards', name_en: 'AI reads: Dashboards' },
+    ],
+    actions: ['view'],
+  },
   { key: 'audit', name_en: 'Audit Log', actions: ['view', 'view_audit', 'export'] },
   // AI foundation (1661): ai.view = use the AI features (advisory only; off for every role until an admin grants it), ai.edit = Settings > AI.
   { key: 'ai', name_en: 'AI assistant', actions: ['view', 'edit'] },

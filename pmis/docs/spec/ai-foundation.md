@@ -21,6 +21,9 @@ The link's read path uses the existing **personal API tokens** (`docs/spec/perso
 ## Feature switches
 draft_text, summarize, nl_search, data_quality, doc_reading. The switches ship with the foundation; each feature's own UI and endpoint lands in its own PR and works only while its switch is on and the mode is not off.
 
+## Read scopes (9592)
+One view-only permission module `ai_read` with a screen per kind of data: sites, tasks, registers, documents, companies, warehouse, reports, dashboards. The AI reads a kind of data for a person only when the mode is not off, the person holds `ai` view and holds `ai_read.<scope>` view (granting `ai_read` itself grants all scopes). No role has any of them by default; admins toggle them in the permission grid. Row security and field masks still apply on top. Every reader (record reader, library documents, report generation) must call `ai_can_read(scope)` first. Decision (best/most precise rule): per-scope rights, not one global read key, so an admin can give the AI documents without giving it companies. Uses migration 9592; no table, no new role.
+
 ## Data reset
 `ai_provider` and `ai_calls` are KEEP (configuration and audit), with the pmis_reset_owner grant.
 
