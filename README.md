@@ -1,6 +1,6 @@
 # Telecom Site Delivery Workspace
 
-A full-stack workspace for managing telecom site delivery — towers, telecom equipment, and civil works — covering the complete lifecycle of a site from acquisition and design through construction, integration, acceptance, and handover.
+A full-stack workspace for managing telecom site delivery, from acquisition and design through construction, integration, acceptance, and handover.
 
 ## Overview
 
@@ -12,8 +12,8 @@ Every task in the system moves through a multi-level review-and-approval workflo
 
 The system models the standard telecom site-delivery pipeline:
 
-- **Site acquisition** — candidate evaluation, surveys, and site acceptance.
 - **Design** — RF design and detailed design deliverables.
+- **Site acquisition** — candidate evaluation, surveys, and site acceptance.
 - **Civil works (CW)** — foundations, towers, shelters, and site construction.
 - **Telecom equipment (TE)** — installation, integration, and on-air readiness.
 - **Power and utilities** — utility coordination and power-on evidence.
@@ -40,12 +40,15 @@ The system models the standard telecom site-delivery pipeline:
 - **Dashboard number format**: every figure on the dashboard (cards, tables, finance summary, phase table) goes through one formatter; Settings > Screens > Dashboard sets the thousands separator (on by default) and Arabic-Indic digits (off by default).
 - **Dashboards and reporting**: operational KPIs, workload, status updates, and scheduled exports.
 - **Collaboration**: inbox, approvals queue, messages, announcements, and notifications.
+- **Automation: company document expiry rule** (Settings > Automation > Rules): one alert per company document and expiry date, with its own days, document type, audience and EN/AR text. Details in `pmis/docs/customer/company-doc-expiry-rule.md`.
 - **Registers that link to each other**: an editable catalogue of register links (Settings > Register links), custom registers defined in Settings, and a Tools and Equipment register.
 - **Project insight**: Project Status with a detail card per activity (A1 to A8), phase quick filter and group-by Phase, progress forecast, a data quality report, a daily delay log and a site pack (one zip per site).
 - **Notifications by policy**: a notification policy decides who is told what, and each user has personal settings (do not disturb, snooze).
 - **Media gallery** in the Library with grid, list, by-site and by-date views, remembered per user.
 - **In build** (decided, see the ADRs): the Report Center with one A4 print layout, a report library, scheduled email and server PDF ([ADR 0016](pmis/docs/adr/0016-report-center.md)); one Companies page for contractors and their reports ([ADR 0017](pmis/docs/adr/0017-companies-page.md)).
 - **Auditability**: a full audit log of data and configuration changes.
+- **Field mode forms**: admin-defined offline forms with a signature, filled on site and sent once with the field queue (customer text `pmis/docs/customer/05-field-mode.md`).
+- **Offline register entry in Field mode**: an admin opens registers for offline entry in Settings > Screens > Field mode; the site team fills the simple fields on the Field screen, the entry is queued on the device and sent through the normal register endpoints; a change to a record someone else changed first needs attention and overwrites nothing. Plan `pmis/docs/plans/2026-11-29-field-registers.md`.
 - **Login card display settings**: admin control over what the sign-in card shows (render only, no change to authentication). Plan `pmis/docs/plans/2026-11-28-login-card.md`.
 - **Small display features** (per device, Settings > Screens > Interface): copy-link button in record drawers, with chart PNG download, last-updated note, due dates in words, totals row and private notes added by their own changes. Details in `pmis/docs/customer/display-extras.md`.
 - **Resource capacity planning**: planned load against capacity per team and period (plan `pmis/docs/plans/2026-11-28-capacity-planning.md`).
@@ -55,6 +58,7 @@ The system models the standard telecom site-delivery pipeline:
 - **Spreadsheet editing on the Site Master grid**: copy a range of cells, paste from Excel and fill down; every cell saves through the one-cell edit with its validation. Switch in Settings > Screens > Tables (default on) and per screen in the Layout panel (EN/AR). Plan `pmis/docs/plans/2026-11-29-range-edit.md`.
 - **System health page**: a read-only overview for System Admins in Settings > Data (health answer, mail queue, last run of each job, last deployment, open alerts). Plan `pmis/docs/plans/2026-11-29-system-health.md`.
 - **Training mode banner**: a switch in Settings > Data that shows a Training mode banner on every screen (EN/AR). It changes nothing else. Plan `pmis/docs/plans/2026-11-29-training-mode.md`.
+- **Inbox triage**: Done and Later buttons, grouping by record or kind, a bulk bar and keys (D, L, U, X, J, K) on the Inbox; J, K and X also work on Approvals and My Work rows; the keys, what Later snoozes to and the default grouping are set in Settings > Screens > Interface (EN/AR). Done is mark as read, Later is the existing snooze. Plan `pmis/docs/plans/2026-11-29-inbox-triage.md`.
 - **Phone layout**: a bottom tab bar (My Work, Approvals, Inbox, Sites, More), pull down to refresh and the + shortcuts within thumb reach on phones; each is switched in Settings > Screens > Interface (EN/AR), all off by default. Layout only. Plan `pmis/docs/plans/2026-11-29-field-first.md`.
 - **Configuration changes**: a read-only list in Settings > Data of every change to the settings (who, when, why) with the value before and after. Plan `pmis/docs/plans/2026-11-29-config-diff.md`.
 
@@ -110,7 +114,7 @@ Prerequisites: Node.js 24 and PostgreSQL 16.
 # API (from the repository root)
 cd pmis/apps/api && npm ci
 export TEST_PG_ADMIN_URL=postgresql://postgres:<password>@127.0.0.1:5432/postgres
-export TEST_PG_APP_PASSWORD=<pmis_app-password>
+export TEST_PG_APP_PASSWORD=<sham_app-password>
 npm run typecheck && npm run lint && npm run build && npm test
 
 # Web (runs against an in-browser mock layer; no API needed)
