@@ -389,6 +389,8 @@ export const warehouseHandlers = [
   }),
   // Contract 0.15.3822: a receipt (PL or OPEN); a line may carry lots while the lots option is on (422 lots_off otherwise), adding up to at most the line quantity.
   http.post(`${B}/warehouse/movements`, async ({ request }) => {
+    // A stock count adjustment (WH-1) is answered by the next handler below.
+    if (((await request.clone().json().catch(() => ({}))) as { record_type?: string }).record_type === 'adj') return;
     const g = guard(); if (g) return g;
     if (!admin()) return problem(403, 'forbidden', 'Not allowed');
     const b = (await request.json()) as { record_type?: string; doc_no?: string; lines?: { item_id: string; qty: number; lots?: { lot_no: string; expiry_date?: string | null; qty: number }[] }[] };
@@ -440,5 +442,24 @@ export const warehouseHandlers = [
     const { reason: _r, ...rest } = b; void _r;
     Object.assign(it, rest, { version: it.version + 1 });
     return HttpResponse.json(it, tag(it.version));
+  }),
+  // WH-1 (0.15.1461): a stock count posts one adjustment movement; the approval chain is the existing one (status pending).
+  http.post(`${B}/warehouse/movements`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as { record_type?: string; reason?: string; remark?: string; doc_no?: string; lines?: { item_id?: string; qty?: number }[] };
+    if (b.record_type !== 'adj') return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/record_type', code: 'not_supported', message: 'The mock creates adjustments only.' }] });
+    if ((b.reason ?? '').trim().length < 1) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'required' }] });
+    const lines = b.lines ?? [];
+    if (lines.length < 1 || lines.some((l) => !l.item_id || !l.qty)) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/lines', code: 'invalid' }] });
+    const n = W().movements.length + 1;
+    const row = {
+      id: uid(`wh-adj-${crypto.randomUUID().slice(0, 8)}`), doc_no: `ADJ-2026-${String(n).padStart(4, '0')}`, record_type: 'adj', kind: 'adjustment', status: 'pending',
+      site_id: null, site_code: null, register_record_id: null, reserved: false, version: 1, doc_no_locked: false, sequence_key: null, doc_date: new Date().toISOString().slice(0, 10),
+      reason: b.reason!.trim(), remark: b.remark ?? null,
+      lines: lines.map((l) => ({ item_id: l.item_id!, item_code: W().stock.find((x) => x.item_id === l.item_id)?.item_code ?? l.item_id!, qty: l.qty! })),
+      created_by: { id: 'mock-pm', display_name: viewer()?.name ?? 'Demo User 01' }, created_at: new Date().toISOString(), posted_at: null,
+    } as unknown as (ReturnType<typeof W>['movements'])[number];
+    W().movements.unshift(row);
+    return HttpResponse.json(row, { status: 201, ...tag(1) });
   }),
 ];

@@ -124,6 +124,10 @@ const isAdmin = () => viewer()?.key === 'pm';
 const targetPolicy: { manual_override: boolean; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
   { manual_override: false, version: 1, updated_at: null, updated_by: null };
 const targetPolicyView = () => ({ ...targetPolicy, can_edit: isAdmin() });
+// WH-1: the stock count switch (in memory, reset with the module).
+const SC = { enabled: false, version: 0 };
+const scPublic = () => ({ enabled: SC.enabled });
+const scJson = () => ({ ...scPublic(), version: SC.version, updated_at: null, updated_by: null });
 type FieldFormsBody = { code: string; name_en: string; name_ar: string; enabled: boolean; signature: boolean; fields: { key: string; label_en: string; label_ar: string; type: string; required: boolean; options: string[] }[] }[];
 const formKindOk = (f: FieldFormsBody[number]): boolean => /^[a-z0-9_]{2,30}$/.test(f.code) && !!f.name_en?.trim() && typeof f.enabled === 'boolean' && typeof f.signature === 'boolean' && Array.isArray(f.fields) && f.fields.length <= 30
   && new Set(f.fields.map((x) => x.key)).size === f.fields.length
@@ -2573,6 +2577,21 @@ export const settingsHandlers = [
     if (prev) { prev.effective_to = b.effective_date!; if (b.effective_date! <= today) prev.is_active = false; }
     Object.assign(x, { status: 'published', is_active: b.effective_date! <= today, effective_from: b.effective_date!, reason: b.reason!.trim(), changed_by: me(), published_at: new Date().toISOString(), _rev: x._rev + 1 }); save();
     return HttpResponse.json({ weight_set: wOut(x), previous_set_id: prev?.id ?? null, recalculation_job_id: x.code === 'project_status' ? `job-${crypto.randomUUID().slice(0, 8)}` : null });
+  }),
+
+  // ------------------------------------------------- WH-1: warehouse stock count (migration 1461, contract 0.15.1461)
+  http.get(`${B}/warehouse/stock-count-settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json(scPublic()); }),
+  http.get(`${B}/settings/warehouse-stock-count`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(scJson(), tag(SC.version)); }),
+  http.put(`${B}/settings/warehouse-stock-count`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, SC.version); if (p) return p;
+    const b = await body<{ reason?: string; enabled?: boolean }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    if (typeof b.enabled !== 'boolean') return fields({ path: '/enabled', code: 'required' });
+    Object.assign(SC, { enabled: b.enabled, version: SC.version + 1 });
+    return HttpResponse.json(scJson(), tag(SC.version));
   }),
 
   // ------------------------------------------------------------------ freeze
