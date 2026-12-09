@@ -1,0 +1,15 @@
+/*
+ * Shared Settings UI tokens (Settings redesign, phase 1). One accent token for the interface controls: blue by default, and each theme or
+ * appearance accent swaps it (a data-ui-accent value sets --accent, which this token follows). Status colours are never touched.
+ */
+:root { --ui-accent: var(--surface-blue-8); --ui-accent-soft: var(--surface-blue-2); --ui-accent-ink: var(--ink-blue-8); }
+html[data-ui-accent] { --ui-accent: var(--accent); --ui-accent-soft: var(--accentSoft); --ui-accent-ink: var(--accentText); }
+.sui-toggle { transition: background-color var(--motion-fast, 120ms) ease; }
+.sui-toggle > span { transition: transform var(--motion-fast, 120ms) ease; }
+.sui-bar { animation: sui-bar-up 180ms ease-out both; }
+@keyframes sui-bar-up { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+.sui-pulse { animation: sui-pulse 600ms ease-out 1; }
+@keyframes sui-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--wait) 55%, transparent); } 100% { box-shadow: 0 0 0 8px transparent; } }
+html[data-motion='reduced'] .sui-toggle, html[data-motion='reduced'] .sui-toggle > span { transition: none; }
+html[data-motion='reduced'] .sui-bar, html[data-motion='reduced'] .sui-pulse { animation: none; }
+@media (prefers-reduced-motion: reduce) { .sui-toggle, .sui-toggle > span { transition: none; } .sui-bar, .sui-pulse { animation: none; } }
