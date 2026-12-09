@@ -39,7 +39,7 @@ register, the documents, the imports, the Daily Plan and the KPI snapshots with 
 | `daily_plan` | Daily Plan | sites | daily_plans, daily_plan_rows. |
 | `kpi` | Project Status and KPI snapshots | sites | progress_snapshots, dash_snapshot_runs, ps_manual_values, ps_manual_plans. |
 | `procurement` | Procurement (PR / PO / WO, assignments) | sites | its register records (procurement, procurement_hlc) with their steps, holders, locks and scope checks, procurement_records, assignment_readiness, HLC links to its orders, its documents, comments and drafts. |
-| `gecol`, `hlc`, `permits`, `warehouse`, `quality`, `issues`, `risks`, `change_control`, `readiness`, `as_built`, `meetings`, `rf_design`, `acquisition`, `dismantle`, `deliverables` | One register each | sites | the register records of that register (permits: all four Permits & HSE registers; quality: Quality and Quality TE) with their steps, holders, locks, documents, comments and drafts, and its typed tables: gecol_records; hlc_records, hlc_legacy_migrations, hlc_pr_links; permit_records; wh_movements, wh_movement_lines, wh_movement_lots, warehouse_serials, warehouse_site_qty; quality_inspections, snags, snag_photos, snag_level_voters; issues; risks; change_requests, site_scope_exceptions; readiness_handover; as_built_records; meetings, meeting_actions; rf_design_records; acquisition_candidates. |
+| `gecol`, `hlc`, `permits`, `warehouse`, `quality`, `issues`, `risks`, `change_control`, `readiness`, `as_built`, `meetings`, `rf_design`, `acquisition`, `dismantle`, `deliverables` | One register each | sites | the register records of that register (permits: all four Permits & HSE registers; quality: Quality and Quality TE) with their steps, holders, locks, documents, comments and drafts, and its typed tables: gecol_records; hlc_records, hlc_legacy_migrations, hlc_pr_links; permit_records; wh_movements, wh_movement_lines, wh_movement_lots, wh_line_packs, wh_line_inspections, warehouse_serials, warehouse_site_qty; quality_inspections, snags, snag_photos, snag_level_voters; issues; risks; change_requests, site_scope_exceptions; readiness_handover; as_built_records; meetings, meeting_actions; rf_design_records; acquisition_candidates. |
 | `car_dispatcher` | Car Dispatcher bookings (the vehicles stay) | sites, procurement | booking records, vehicle_reservations. |
 | `financial_advances` | Financial Advances | sites, procurement | advance, expense and settlement records. |
 | `users` | Users: deactivate every account except the System Admins | none (optional, never in everything) | `users` rows stay; status `disabled`. |
@@ -435,6 +435,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | doc_sequence_counters | KEEP | Counters: kept so a number is never issued twice ("Numbers are never reused"). |
 | doc_number_issues | KEEP | Every number issued, also of deleted forms: kept so a number is never reused. |
 | warehouse_items | KEEP | Warehouse item master. |
+| warehouse_item_variants | KEEP | Variant codes: aliases of the warehouse item master (migration 3250); they stay with the item master. |
 | warehouse_item_need_rules | KEEP | Design-based need rules. |
 | warehouse_region_vendors | KEEP | Setting tblRegionVendor. |
 | as_built_items | KEEP | As-Built item list. |
@@ -577,6 +578,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | wh_movements | Warehouse movements (DN, RN, PL, adjustments). |
 | wh_movement_lines | Movement lines. |
 | wh_movement_lots | Movement lots (lot number, expiry and quantity per line; FEFO option, off by default). |
+| wh_line_packs | Packs and pallets of a movement line (inbound chain P2, migration 3250). |
+| wh_line_inspections | Receipt inspections of a movement line (migration 3430). |
 | vehicle_reservations | Car Dispatcher bookings (the vehicles stay). |
 | assignment_readiness | Ready to mobilize per assignment. |
 | snags | QC snags. |

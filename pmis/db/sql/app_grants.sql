@@ -31,6 +31,8 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON structure_proposals FROM sham_app, pm
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON site_gate_state FROM sham_app, pmis_app;  -- 0018: written only by calc_gate_watch (the calculation layer, owner sham_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON matrix_cells, matrix_cell_assignees, matrix_state FROM sham_app, pmis_app;  -- 0020: the Responsibility Matrix is written only through matrix_save (audited, with a reason, If-Match)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON wh_movements, wh_movement_lines, wh_movement_lots, warehouse_item_need_rules, warehouse_items, warehouse_serials, warehouse_site_qty, as_built_items FROM sham_app, pmis_app;  -- 0026, 0027: warehouse and As-Built items only through admin_save_* and wh_* / reg_* functions
+REVOKE ALL ON warehouse_item_variants FROM sham_app, pmis_app;  -- 3250: variant codes of the item master only through wh_item_variants / wh_item_find / admin_save_wh_item_variant (owner sham_definer)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON wh_line_packs, wh_line_inspections FROM sham_app, pmis_app;  -- 3250 / 3430: the app role keeps SELECT; writes only through the wh_inbound_* / wh_inspection_* definer doors
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON notifications FROM sham_app, pmis_app;  -- 0031: rows are created only by the definer functions; the owner of a row changes only read_at and snoozed_until (RLS limits them to their own rows)
 GRANT UPDATE (read_at, snoozed_until) ON notifications TO sham_app;
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON watches, status_updates FROM sham_app, pmis_app;  -- 0031: only through x_follow, x_unfollow, x_status_post and x_status_edit

@@ -378,3 +378,54 @@ BEGIN
       wh_item_find(text), wh_shipments(uuid, text, uuid, integer), wh_packing_problems(uuid, integer) TO pmis_app;
   END IF;
 END $$;
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- Data reset (the new-table rule): wh_line_packs goes with the warehouse part, warehouse_item_variants is KEEP master data.
+-- ---------------------------------------------------------------------------------------------------------------------
+-- wh_line_packs is a delete table of the warehouse part: the reset role reads it and empties it (SELECT and DELETE, the same
+-- two privileges the reset framework gives every delete table), like wh_movement_lots before it (3822). Patched in place,
+-- idempotent; the row text drifts through the deparse of every in-place patch, so the row is matched by its table name.
+DO $$
+DECLARE def text; row text; hits int;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''wh_line_packs''' IN def) = 0 THEN
+    SELECT count(*) INTO hits FROM regexp_matches(def, '\(''wh_movement_lines''[^)]*\)', 'g');
+    IF hits <> 1 THEN RAISE EXCEPTION 'data_reset_plan: expected one wh_movement_lines row to patch, found %', hits; END IF;
+    SELECT (regexp_matches(def, '\(''wh_movement_lines''[^)]*\)'))[1] INTO row;
+    def := replace(def, row, row || $q$, ('wh_line_packs', 'delete', 'warehouse', 'ARRAY[''warehouse'']')$q$);
+    EXECUTE def;
+  END IF;
+END $$;
+GRANT SELECT, DELETE ON public.wh_line_packs TO pmis_reset_owner;
+
+-- warehouse_item_variants is KEEP: variant codes are aliases of the item master and stay with it (like
+-- warehouse_item_suppliers, 1541).
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''warehouse_item_variants''' IN def) = 0 THEN
+    IF position('''warehouse_region_vendors''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the keep list anchor was not found'; END IF;
+    def := replace(def, '''warehouse_region_vendors''', '''warehouse_region_vendors'', ''warehouse_item_variants''');
+  END IF;
+  EXECUTE def;
+END $$;
+GRANT SELECT, UPDATE ON public.warehouse_item_variants TO pmis_reset_owner;
+
+-- The delete order of data_reset_core lists every table once, children before parents. wh_line_packs points at
+-- wh_movement_lines (line_id), so it goes before it (the 3822 pattern; only the overload with the table list carries the anchor).
+DO $$
+DECLARE r record; def text; marker text := '''wh_movement_lines'', ''wh_movements'','; found boolean := false;
+BEGIN
+  FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
+    def := pg_get_functiondef(r.oid);
+    IF position('''wh_line_packs''' IN def) > 0 THEN
+      found := true;
+    ELSIF position(marker IN def) > 0 THEN
+      EXECUTE replace(def, marker, '''wh_line_packs'', ' || marker);
+      found := true;
+    END IF;
+  END LOOP;
+  IF NOT found THEN RAISE EXCEPTION 'data_reset_core: the wh_movement_lines delete-order anchor was not found'; END IF;
+END $$;

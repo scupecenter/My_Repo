@@ -223,3 +223,38 @@ BEGIN
       admin_wh_inspect_line(uuid, numeric, numeric, text, text, text[]) TO pmis_app;
   END IF;
 END $$;
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- Data reset (the new-table rule): wh_line_inspections goes with the warehouse part.
+-- ---------------------------------------------------------------------------------------------------------------------
+-- A delete table of the warehouse part: the reset role reads it and empties it (SELECT and DELETE), like wh_movement_lots
+-- (3822) and wh_line_packs (3250). Patched in place, idempotent.
+DO $$
+DECLARE def text; row text; hits int;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''wh_line_inspections''' IN def) = 0 THEN
+    SELECT count(*) INTO hits FROM regexp_matches(def, '\(''wh_movement_lines''[^)]*\)', 'g');
+    IF hits <> 1 THEN RAISE EXCEPTION 'data_reset_plan: expected one wh_movement_lines row to patch, found %', hits; END IF;
+    SELECT (regexp_matches(def, '\(''wh_movement_lines''[^)]*\)'))[1] INTO row;
+    def := replace(def, row, row || $q$, ('wh_line_inspections', 'delete', 'warehouse', 'ARRAY[''warehouse'']')$q$);
+    EXECUTE def;
+  END IF;
+END $$;
+GRANT SELECT, DELETE ON public.wh_line_inspections TO pmis_reset_owner;
+
+-- Delete order in data_reset_core: wh_line_inspections points at wh_movement_lines (line_id), so it goes before it.
+DO $$
+DECLARE r record; def text; marker text := '''wh_movement_lines'', ''wh_movements'','; found boolean := false;
+BEGIN
+  FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
+    def := pg_get_functiondef(r.oid);
+    IF position('''wh_line_inspections''' IN def) > 0 THEN
+      found := true;
+    ELSIF position(marker IN def) > 0 THEN
+      EXECUTE replace(def, marker, '''wh_line_inspections'', ' || marker);
+      found := true;
+    END IF;
+  END LOOP;
+  IF NOT found THEN RAISE EXCEPTION 'data_reset_core: the wh_movement_lines delete-order anchor was not found'; END IF;
+END $$;
