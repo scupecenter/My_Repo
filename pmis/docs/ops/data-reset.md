@@ -451,6 +451,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | team_scope_match_scopes | KEEP | Team scope rules. |
 | data_reset_marker | KEEP | The marker of a running reset (migration 0146): empty outside the reset's own transaction. |
 | settings_scoped | KEEP | Scoped settings (system, project, user, device), migration 9152: configuration, kept by a reset. |
+| kb_articles | KEEP | The Knowledge Base pages (SOP wiki, migration 2730): written procedures are configuration, not site data. |
+| kb_article_revisions | KEEP | The immutable history of the Knowledge Base pages (2730); follows its page. |
+| kb_article_files | KEEP | The links from a Knowledge Base page to Document Library files (2730). |
 
 ### Master data of companies, between users, preferences (KEEP)
 
