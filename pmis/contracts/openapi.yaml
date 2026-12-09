@@ -23,6 +23,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.4132 (2026-12-03): links and relations gap 36, workload limits per person (migration 4132, mirror `db/sql/4132_workload_limits.sql`). Additive. The setting `workload.limits` (`open_per_person`, `late_per_person`; 0 = no limit, the default) with `GET`/`PUT /settings/workload-limits` (`admin.settings`, reason, If-Match, audit `workload_limits_update`). `GET /reports/workload` items gain `over_open` and `over_late`, and the answer gains `limits`. Marks only, nothing is blocked. No table.
     - 0.15.3030 (2026-12-02): ENG-24, the unified notifications module (migration 3030, mirror `db/sql/3030_unified_notifications.sql`). Additive and off by default. `GET /settings/notifications-module` and `PUT /settings/notifications-module` read and change the `notifications.module` switch (System Admin only, a reason, a step-up and If-Match; audited, `notifications_module_update`). While OFF every notification path behaves exactly as before; while ON every in-app write goes through the shared engine (`notify_emit` / `notify_one`: kind check, loud log and delivery for an unknown kind, the unchanged per-user gate, quiet hours and digests). No endpoint is removed or narrowed.
     - 0.15.2200 (2026-12-02): M5, the Mail section (migration 2200, mirror `db/sql/2200_mail_section.sql`). Additive. New tag `mailbox` with the per-employee company mailbox (`/mailbox/*`: module switch, own account, on-demand sync, messages, send, sync log, shared inboxes), gated by the `mail.module` setting (off by default) and the `mail.self` key; the send honours the mail policy of 0364. See the Versions list.
     - 0.15.2770 (2026-12-02): N-136, the weather overlay (migration 2770, mirror `db/sql/2770_weather_overlay.sql`). Additive. The setting `weather.config` (off by default) with `GET`/`PUT /settings/weather`, and `GET /weather/forecast` (cached days per site, only sites the caller can see). One new table `site_weather` (cache, no direct grant). Free sources only: Open-Meteo and MET Norway.
@@ -15364,6 +15365,54 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/workload-limits:
+    get:
+      tags: [settings]
+      operationId: getWorkloadLimits
+      summary: The workload limits (0.15.4132)
+      description: |
+        0.15.4132. The setting `workload.limits`: `open_per_person` (0 to 500) and `late_per_person` (0 to 200), the most open and the most late tasks one person should hold on the workload view. 0 means no limit and is the default. `ranges` repeats the default and range of each key. `version` is 0 until the first save and moves on every save (the ETag). Reads need `admin.settings` view.
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WorkloadLimits'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setWorkloadLimits
+      summary: Save the workload limits (reason, If-Match, audited)
+      description: |
+        0.15.4132. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Both numbers are sent. Field errors (422 `validation_failed`,
+        code `invalid` or `unknown_key`) name the path. One audit row `workload_limits_update` with before and after values and the reason. A saved value applies within 30 seconds.
+      x-db-path: admin_save_workload_limits
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/WorkloadLimitsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WorkloadLimits'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
@@ -38614,6 +38663,35 @@ components:
         storage_purge: {type: integer, minimum: 0, maximum: 23}
         malware_rescan: {type: integer, minimum: 0, maximum: 23}
         integrity: {type: integer, minimum: 0, maximum: 23}
+    WorkloadLimits:
+      allOf:
+      - {$ref: '#/components/schemas/WorkloadLimitsInput'}
+      - type: object
+        required: [version, updated_at, updated_by, ranges]
+        properties:
+          version: {type: integer, minimum: 0}
+          updated_at: {type: [string, 'null'], format: date-time}
+          updated_by: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
+          ranges:
+            type: object
+            required: [open_per_person, late_per_person]
+            properties:
+              open_per_person: {$ref: '#/components/schemas/WorkloadLimitRange'}
+              late_per_person: {$ref: '#/components/schemas/WorkloadLimitRange'}
+    WorkloadLimitsInput:
+      type: object
+      required: [open_per_person, late_per_person]
+      additionalProperties: false
+      properties:
+        open_per_person: {type: integer, minimum: 0, maximum: 500}
+        late_per_person: {type: integer, minimum: 0, maximum: 200}
+    WorkloadLimitRange:
+      type: object
+      required: [default, min, max]
+      properties:
+        default: {type: integer}
+        min: {type: integer}
+        max: {type: integer}
     Schedules:
       allOf:
       - {$ref: '#/components/schemas/SchedulesInput'}
@@ -42856,6 +42934,14 @@ components:
                   entry: {type: integer}
                   review: {type: integer}
                   approve: {type: integer}
+              over_open: {type: boolean, description: '0.15.4132. The person holds more open tasks than the limit (false when the limit is 0).'}
+              over_late: {type: boolean, description: '0.15.4132. The person holds more late tasks than the limit (false when the limit is 0).'}
+        limits:
+          type: object
+          description: '0.15.4132. The workload limits in force (0 = no limit).'
+          properties:
+            open_per_person: {type: integer}
+            late_per_person: {type: integer}
         no_holder:
           type: object
           required: [open, late]

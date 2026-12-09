@@ -212,6 +212,8 @@ import { StructuralFreezeService } from './settings/structural-freeze.service';
 import { UiAssetsController, UiIdentityController, UiPublicController } from './settings/ui-identity.controller';
 import { TrainingModeController } from './ops/training-mode.controller';
 import { TrainingModeService } from './ops/training-mode.service';
+import { WorkloadLimitsController } from './workload-limits/workload-limits.controller';
+import { WorkloadLimitsService } from './workload-limits/workload-limits.service';
 import { FileLimitsController } from './file-limits/file-limits.controller';
 import { FileLimitsService } from './file-limits/file-limits.service';
 import { MeetingCarryController } from './meeting-carry/meeting-carry.controller';
@@ -383,6 +385,7 @@ export function appModuleFor(config: AppConfig) {
       CustomWidgetsController, // 0.15.594 (own line)
       MailboxController, // 2200 (0.15.75, M5): the Mail section (own line)
       CustomRegistersController,
+      WorkloadLimitsController, // 0.15.4132 (own line)
       IntakeFormsController,
       PublicIntakeController,
       WarehouseLotsController, // 3822 (own line)
@@ -514,6 +517,7 @@ GuestAccessService,
       ProgressCurveService, // 0.15.1190 (own line)
       ForecastWindowService, // 0.15.431 (own line)
       WarrantyDefaultMonthsService, // 0.15.1366 (own line)
+      WorkloadLimitsService, // 0.15.4132 (own line)
       FieldFormsService, // 0.15.1496
       SystemValuesService, // 0.15.2785 (own line)
       ScopedSettingsService, // 0.15.9152 (own line)
