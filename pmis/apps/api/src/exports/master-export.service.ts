@@ -35,6 +35,10 @@ const viewSchema = z.object({
   filters: z.record(z.string(), z.unknown()),
   columns: z.array(z.string().regex(CODE)).min(1).max(400),
   sort: z.string().max(100).optional(),
+  /** 0.15.6222 (register view exports): the row grouping of the grid (1 or 2 column codes) and, with `subtotals`, a header row per group, a subtotal row after it and a grand total */
+  group: z.array(z.string().regex(/^[a-z0-9_]{1,60}$/)).min(1).max(2).optional(),
+  subtotals: z.boolean().optional(),
+  bucket: z.literal('month').optional(),
 }).strict();
 const bodySchema = z.object({
   parts: z.array(z.enum(PART_KEYS)).max(PART_KEYS.length).optional(),
@@ -368,6 +372,17 @@ export class MasterExportService {
       if (body.view.source === 'tasks' && typeof body.view.filters.site_id !== 'string') {
         throw problems.validation([{ path: '/view/filters/site_id', code: 'required', message: 'The task list of a site is exported with its site_id.' }]);
       }
+      const bv = body.view;
+      if (bv.subtotals && !bv.group) throw problems.validation([{ path: '/view/group', code: 'required', message: 'Subtotals need the group columns.' }]);
+      if (bv.group || bv.bucket) {
+        const reg = (info.get(bv.source) as PartInfo).register;
+        if (!reg) throw problems.validation([{ path: '/view/group', code: 'invalid', message: 'Grouping applies to register exports only.' }]);
+        if (bv.group && new Set(bv.group).size !== bv.group.length) throw problems.validation([{ path: '/view/group', code: 'duplicate', message: 'A group column is listed twice.' }]);
+        const fieldRows = await this.db.tx.$queryRaw<{ code: string }[]>(Prisma.sql`SELECT code FROM register_fields WHERE register_key = ${reg} AND is_active AND field_type IN ('text', 'date', 'list_code', 'number')`);
+        const okKeys = new Set(['site_code', 'record_type', 'state', ...fieldRows.map((f) => f.code)]);
+        const badKey = (bv.group ?? []).findIndex((g) => !okKeys.has(g));
+        if (badKey >= 0) throw problems.validation([{ path: `/view/group/${badKey}`, code: 'invalid', message: 'The group column must be site_code, record_type, state or an active text, date, list or number field of the register.' }]);
+      }
       view = body.view;
     }
     const scope: Scope = { kind: 'master_export', export_kind: exportKind, parts: exportKind === 'view' ? [] : parts, view, regions: body.regions ?? null, as_of: body.as_of ?? today, ...(pack ? { site_id: pack.id, site_code: pack.site_code } : {}) };
@@ -599,7 +614,7 @@ export class MasterExportService {
       if (v.source === 'sites' || v.source === 'milestones') counts.push(await this.masterViewSheet(wb, auth, v, regs, regionsOf));
       else if (v.source === 'tasks') counts.push(await this.tasksViewSheet(wb, auth, v, regs));
       else if (v.source === 'project_status') counts.push(await this.projectStatusSheet(wb, auth, regs, v.columns));
-      else counts.push(await this.registerSheet(wb, auth, p, regs, regionNames, { filters: v.filters, columns: v.columns }));
+      else counts.push(await this.registerSheet(wb, auth, p, regs, regionNames, { filters: v.filters, columns: v.columns, sort: v.sort, group: v.group, subtotals: v.subtotals, bucket: v.bucket }));
     } else {
       const parts = scope.parts.filter((k) => info.has(k));
       const masterParts = parts.filter((k) => MASTER_SHEET_PARTS.includes(k));
@@ -862,7 +877,7 @@ export class MasterExportService {
 
   private async registerSheet(
     wb: ReturnType<typeof workbookWriter>, auth: AuthContext, p: PartInfo, regs: number[] | null, regionNames: Map<number, string>,
-    view: { filters: Record<string, unknown>; columns: string[]; skipVoided?: boolean } | null, only?: Set<string>,
+    view: { filters: Record<string, unknown>; columns: string[]; skipVoided?: boolean; sort?: string; group?: string[]; subtotals?: boolean; bucket?: 'month' } | null, only?: Set<string>,
   ): Promise<SheetCount> {
     const layout = await this.exportLayout(p);
     let columns: RegisterSheetColumn[] = layout.columns;
@@ -880,16 +895,74 @@ export class MasterExportService {
     sheet.write(layout.header_row, columns.map((c) => c.header), false);
     let n = layout.first_data_row;
     let no = 1;
-    const filters = view ? view.filters : {};
+    let filters: Record<string, unknown> = view ? view.filters : {};
+    // 0.15.6222: with group + subtotals the rows come sorted by the group columns, a header row opens each group, a subtotal row closes it and a grand total ends the sheet
+    const group = view?.subtotals && view.group?.length ? view.group : null;
+    if (group) {
+      const own = (view?.sort ?? '').split(',').map((x) => x.trim()).filter((x) => x && !group.includes(x.split('.')[0]!));
+      filters = { ...filters, sort: [...group.map((g) => `${g}.asc`), ...own].slice(0, 4).join(',') };
+    }
+    const keep = (it: Record<string, unknown>): boolean => {
+      if (only && !only.has(String(it.entity_id))) return false;   // the archive of a reset: only the records it deletes, every state
+      if ((!view || view.skipVoided) && !only && it.state === 'voided') return false;
+      const region = it.region_id === null || it.region_id === undefined ? null : Number(it.region_id);
+      return !(!only && regs !== null && region !== null && !regs.includes(region));
+    };
+    const groupValue = (it: Record<string, unknown>, key: string): string | null => {
+      const raw = key === 'site_code' || key === 'record_type' || key === 'state' ? it[key] : ((it.data ?? {}) as Record<string, unknown>)[key];
+      if (raw === null || raw === undefined || raw === '') return null;
+      return view?.bucket === 'month' && dateCodes.has(key) ? String(raw).slice(0, 7) : String(raw);
+    };
+    const numberCodes = new Set<string>();
+    const dateCodes = new Set<string>();
+    if (group && p.register) {
+      for (const f of await this.db.tx.$queryRaw<{ code: string; field_type: string }[]>(Prisma.sql`SELECT code, field_type FROM register_fields WHERE register_key = ${p.register} AND is_active`)) {
+        if (f.field_type === 'number') numberCodes.add(f.code);
+        if (f.field_type === 'date') dateCodes.add(f.code);
+      }
+    }
+    const isNum = (c: RegisterSheetColumn): boolean => c.source === 'field' && !!c.code && numberCodes.has(c.code);
+    const levels = group ? group.length : 0;
+    type Acc = { n: number; sums: (number | null)[] };
+    const fresh = (): Acc => ({ n: 0, sums: columns.map(() => null) });
+    const acc: Acc[] = Array.from({ length: levels }, fresh);
+    const grand: Acc = fresh();
+    let cur: (string | null)[] | null = null;
+    const counts = new Map<string, number>();
+    const pk = (path: (string | null)[]): string => JSON.stringify(path);
+    const labelOf = (key: string): string => columns.find((c) => c.code === key)?.header ?? key;
+    const text = (v: string | null): string => (v === null ? '(blank)' : v);
+    const line = (label: string, a: Acc | null): unknown[] => columns.map((c, i) => (i === 0 ? label : a && isNum(c) ? a.sums[i] : null));
+    // first pass (grouped only): the rows of every group, so a header row can carry its count before its rows are written
+    if (group) {
+      for await (const items of this.pages((q) => this.registers.listRecords(auth, p.register as string, q), filters)) {
+        for (const it of items) {
+          if (!keep(it)) continue;
+          const vals = group.map((g) => groupValue(it, g));
+          for (let l = 0; l < levels; l++) { const k = pk(vals.slice(0, l + 1)); counts.set(k, (counts.get(k) ?? 0) + 1); }
+        }
+      }
+    }
     for await (const items of this.pages((q) => this.registers.listRecords(auth, p.register as string, q), filters)) {
       for (const it of items) {
-        if (only && !only.has(String(it.entity_id))) continue;   // the archive of a reset: only the records it deletes, every state
-        if ((!view || view.skipVoided) && !only && it.state === 'voided') continue;
+        if (!keep(it)) continue;
         const region = it.region_id === null || it.region_id === undefined ? null : Number(it.region_id);
-        if (!only && regs !== null && region !== null && !regs.includes(region)) continue;
         const data = (it.data ?? {}) as Record<string, unknown>;
         const cust = (it.custom ?? {}) as Record<string, unknown>;
-        sheet.write(n++, columns.map((c) => {
+        if (group) {
+          const vals = group.map((g) => groupValue(it, g));
+          let from = 0;
+          if (cur) { while (from < levels && cur[from] === vals[from]) from++; } 
+          if (cur) {
+            for (let l = levels - 1; l >= from; l--) sheet.write(n++, line(`${'  '.repeat(l)}Subtotal ${text(cur[l]!)} (${acc[l]!.n})`, acc[l]!), false);
+          }
+          for (let l = from; l < levels; l++) {
+            acc[l] = fresh();
+            sheet.write(n++, columns.map((_, i) => (i === 0 ? `${'  '.repeat(l)}${labelOf(group[l]!)}: ${text(vals[l]!)} (${counts.get(pk(vals.slice(0, l + 1))) ?? 0})` : null)), false);
+          }
+          cur = vals;
+        }
+        const row = columns.map((c) => {
           if (c.personal) return null; // Q469: personal columns are never loaded
           switch (c.source) {
             case 'row_no': return no;
@@ -902,9 +975,27 @@ export class MasterExportService {
             case 'field': return c.code ? (data[c.code] ?? null) : null;
             default: return null;
           }
-        }));
+        });
+        sheet.write(n++, row);
+        if (group) {
+          const add = (a: Acc): void => {
+            a.n++;
+            columns.forEach((c, i) => {
+              if (!isNum(c)) return;
+              const v = Number(row[i]);
+              if (row[i] === null || row[i] === '' || !Number.isFinite(v)) return;
+              a.sums[i] = (a.sums[i] ?? 0) + v;
+            });
+          };
+          acc.forEach(add);
+          add(grand);
+        }
         no++;
       }
+    }
+    if (group && cur) {
+      for (let l = levels - 1; l >= 0; l--) sheet.write(n++, line(`${'  '.repeat(l)}Subtotal ${text(cur[l]!)} (${acc[l]!.n})`, acc[l]!), false);
+      sheet.write(n++, line(`Total (${grand.n})`, grand), false);
     }
     await sheet.commit();
     return { sheet: layout.sheet, part: p.key, rows: sheet.rows };

@@ -481,6 +481,9 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     try { localStorage.setItem(`reg-group:${key}`, JSON.stringify(m)); } catch { /* private mode: the fold lasts for this visit */ }
   };
   const [wantOpen, setWantOpen] = useState<Set<string>>(new Set());
+  // 0.15.6222: the export of a grouped grid carries a header row, subtotal rows and a grand total only when the person turns it on (default off, per device)
+  const [subExport, setSubExport] = useState<boolean>(() => { try { return localStorage.getItem(`reg-group-sub:${key}`) === "1"; } catch { return false; } });
+  const setSubExportKept = (v: boolean) => { setSubExport(v); try { localStorage.setItem(`reg-group-sub:${key}`, v ? "1" : "0"); } catch { /* private mode */ } };
   const rowEntries: GroupEntry<RegisterRecord>[] = grouped
     ? buildGroupEntries(items, grp, groupsQ.data?.groups, closed, !!hasNextPage, monthKeys)
     : items.map((r, i) => ({ kind: "row" as const, row: r, index: i }));
@@ -1326,6 +1329,12 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                   </label>
                 )}
                 {grouped && (
+                  <label className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" data-testid="register-group-export-subtotals" checked={subExport} onChange={(e) => setSubExportKept(e.target.checked)} />
+                    <span>{t("registers.group_export_subtotals")}</span>
+                  </label>
+                )}
+                {grouped && (
                   <span className="flex items-center gap-2">
                     <button type="button" className="btn px-2 py-1 text-xs" data-testid="register-group-collapse"
                       onClick={() => setClosed(new Set((groupsQ.data?.groups ?? []).flatMap((g) => [pathKey([g.value]), ...(g.children ?? []).map((c) => pathKey([g.value, c.value]))])))}>
@@ -1359,6 +1368,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
               onFilled={() => void down(true)}
               onUpload={() => setUploading(true)}
               onBatches={() => nav(`/templates?register=${key}`)}
+              grouping={grouped && subExport ? { group: grp, subtotals: true, ...(byMonth ? { bucket: "month" as const } : {}), ...(sortParam ? { sort: sortParam } : {}) } : undefined}
               filters={Object.fromEntries(
                 Object.entries({ ...f, ...(adv ? { filter: adv } : {}) }).filter(([, x]) => x),
               )}

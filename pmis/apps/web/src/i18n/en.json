@@ -2948,6 +2948,7 @@
     "group_by": "Group by",
     "group_then": "Then by",
     "group_month": "Dates by month",
+    "group_export_subtotals": "Subtotals in the export",
     "group_none": "No grouping",
     "group_collapse": "Collapse all",
     "group_expand": "Expand all",

@@ -3,7 +3,7 @@ import { ChevronDown, Download, FileDown, FileSpreadsheet, FileUp, ListChecks } 
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ExportPartKey } from '@/api/types';
-import { useViewExport } from './ExportDialog';
+import { useViewExport, type ExportGrouping } from './ExportDialog';
 
 type Item = { id: string; label: string; icon: ReactNode; testid: string; disabled?: boolean; onSelect: () => void };
 
@@ -12,13 +12,13 @@ type Item = { id: string; label: string; icon: ReactNode; testid: string; disabl
  * caller's permissions), the upload of a filled template, the export of the current view and the batches of the uploads. It takes the place of the
  * plain Export button, so the toolbar keeps its width. Every item keeps the test id it had as a button of its own (`${testid}-...`).
  */
-export function TemplateExportMenu({ testid, exportTestid, source, filters, columns, sort, onBlank, onFilled, onUpload, onBatches, hasTemplate }: {
-  testid: string; exportTestid: string; source: ExportPartKey; filters: Record<string, unknown>; columns: string[]; sort?: string;
+export function TemplateExportMenu({ testid, exportTestid, source, filters, columns, sort, onBlank, onFilled, onUpload, onBatches, hasTemplate, grouping }: {
+  testid: string; exportTestid: string; source: ExportPartKey; filters: Record<string, unknown>; columns: string[]; sort?: string; grouping?: ExportGrouping;
   onBlank: () => void; onFilled: () => void; onUpload: () => void; onBatches?: () => void; hasTemplate: boolean;
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
-  const view = useViewExport(source, filters, columns, sort);
+  const view = useViewExport(source, filters, columns, sort, grouping);
   const items: Item[] = [
     { id: 'blank', label: t('registers.template_download'), icon: <FileDown size={16} />, testid: `${testid}-blank`, disabled: !hasTemplate, onSelect: onBlank },
     { id: 'filled', label: t('registers.template_prefill'), icon: <FileSpreadsheet size={16} />, testid: `${testid}-filled`, disabled: !hasTemplate, onSelect: onFilled },
