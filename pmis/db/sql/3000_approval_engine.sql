@@ -54,7 +54,9 @@ CREATE INDEX IF NOT EXISTS approval_decisions_area_idx ON approval_decisions (ar
 CREATE INDEX IF NOT EXISTS approval_decisions_subject_idx ON approval_decisions (subject_table, subject_id);
 
 ALTER TABLE approval_stage_defs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE approval_stage_defs FORCE ROW LEVEL SECURITY;
 ALTER TABLE approval_decisions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE approval_decisions FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'approval_stage_defs' AND policyname = 'approval_stage_defs_door') THEN
     CREATE POLICY approval_stage_defs_door ON approval_stage_defs FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
@@ -318,3 +320,15 @@ BEGIN
   IF hit = 0 THEN RAISE EXCEPTION 'data_reset_core: the baseline_entries entry was not found'; END IF;
 END $$;
 GRANT SELECT, DELETE ON public.approval_decisions TO pmis_reset_owner;
+
+-- approval_stage_defs is configuration: KEEP on a reset, next to access_requests (0361 pattern, patched in place, idempotent).
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''approval_stage_defs''' IN def) = 0 THEN
+    IF position('''access_requests''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the keep list anchor was not found'; END IF;
+    EXECUTE replace(def, '''access_requests''', '''access_requests'', ''approval_stage_defs''');
+  END IF;
+END $$;
+GRANT SELECT, UPDATE ON public.approval_stage_defs TO pmis_reset_owner;
