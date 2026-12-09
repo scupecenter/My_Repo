@@ -224,6 +224,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/sites/:siteId/stage-times'],
   ['get', '/knowledge/lessons'],
   ['get', '/reports/stage-times'],
+  ['get', '/reports/stage-times/breakdown'],
   ['get', '/reports/team-calendar'],
   ['get', '/reports/site-compare'],
   ['get', '/reports/workload'],

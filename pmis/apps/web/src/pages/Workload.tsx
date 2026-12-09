@@ -1,4 +1,4 @@
-import { StageTimesRanking } from '@/components/StageTimes';
+import { StageTimesBreakdown, StageTimesRanking } from '@/components/StageTimes';
 import { UserRoundCog } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -158,6 +158,7 @@ export function Workload() {
       <WorkloadTable region={region} lead={canReassign(me.data)} />
       <TimeReport region={region} />
       <StageTimesRanking region={region} />
+      <StageTimesBreakdown region={region} />
       <StateDurations region={region} />
       <PlanBaselines region={region} />
     </div>

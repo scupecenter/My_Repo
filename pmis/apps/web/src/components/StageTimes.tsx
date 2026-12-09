@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
-import { useStageTimesReport, useSiteStageTimes } from '@/api/x';
+import { useState } from 'react';
+import { useStageTimesBreakdown, useStageTimesReport, useSiteStageTimes, type StageBreakdownBy } from '@/api/x';
 import { ErrorState, LoadingSkeleton } from '@/components/States';
 
 /**
@@ -86,6 +87,48 @@ export function StageTimesRanking({ region }: { region: string }) {
             {d.slowest_sites.slice(0, 10).map((w) => <li key={`${w.site_id}-${w.code}`}>{w.site_code} · {nm(w)}: {t('stageTimes.days', { count: w.days })}{w.open ? ` · ${t('stageTimes.state_open')}` : ''}</li>)}
           </ul>
         </>
+      )}
+    </section>
+  );
+}
+
+/**
+ * FR-15 (contract 0.15.1161, migration 1161): the median and the 90th percentile of the finished stages by region, contractor or site type, across all
+ * sites the caller may view. Read only; the server applies the regions. Open stages are counted next to them, never inside the median or the P90.
+ */
+export function StageTimesBreakdown({ region }: { region: string }) {
+  const { t, i18n } = useTranslation();
+  const [by, setBy] = useState<StageBreakdownBy>('region');
+  const q = useStageTimesBreakdown(by, region);
+  const ar = i18n.language === 'ar';
+  const none = by === 'contractor' ? t('stageTimes.bd_none_contractor') : t('stageTimes.bd_none_type');
+  return (
+    <section aria-label={t('stageTimes.bd_title')} data-testid="stage-times-breakdown">
+      <div className="mb-1 flex flex-wrap items-center gap-2">
+        <h2 className="font-bold" title={t('stageTimes.bd_tip')}>{t('stageTimes.bd_title')}</h2>
+        <select className="input w-auto py-1 text-sm" data-testid="stb-by" aria-label={t('stageTimes.bd_by')} value={by} onChange={(e) => setBy(e.target.value as StageBreakdownBy)}>
+          <option value="region">{t('stageTimes.bd_by_region')}</option>
+          <option value="contractor">{t('stageTimes.bd_by_contractor')}</option>
+          <option value="type">{t('stageTimes.bd_by_type')}</option>
+        </select>
+      </div>
+      <p className="mb-2 text-xs text-mute">{t('stageTimes.bd_note')}</p>
+      {q.isLoading ? <LoadingSkeleton rows={3} testid="stb-loading" /> : q.isError || !q.data ? <ErrorState onRetry={() => void q.refetch()} testid="stb-error" /> : (
+        <table className="w-full text-sm">
+          <thead><tr className="text-mute">
+            <th className="p-1 text-start">{t(`stageTimes.bd_by_${by}`)}</th><th className="p-1 text-start">{t('stageTimes.col_stage')}</th><th className="p-1 text-start">{t('stageTimes.col_done')}</th>
+            <th className="p-1 text-start">{t('stageTimes.col_median')}</th><th className="p-1 text-start">{t('stageTimes.col_p90')}</th><th className="p-1 text-start">{t('stageTimes.col_open')}</th>
+          </tr></thead>
+          <tbody>
+            {q.data.rows.map((r) => (
+              <tr key={`${r.key ?? ''}-${r.code}`} className="border-t border-line" data-testid={`stb-row-${r.key ?? 'none'}-${r.code}`}>
+                <td className="p-1">{(ar && r.label_ar) || r.label_en || none}</td><td className="p-1">{r.code} · {(ar && r.name_ar) || r.name_en}</td><td className="p-1">{r.finished}</td>
+                <td className="p-1">{r.median_days ?? '—'}</td><td className="p-1">{r.p90_days ?? '—'}</td><td className="p-1">{r.open}</td>
+              </tr>
+            ))}
+            {q.data.rows.length === 0 && <tr><td colSpan={6} className="p-2 text-center text-mute" data-testid="stb-empty">{t('stageTimes.empty')}</td></tr>}
+          </tbody>
+        </table>
       )}
     </section>
   );

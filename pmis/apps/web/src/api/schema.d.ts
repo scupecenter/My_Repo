@@ -16136,6 +16136,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reports/stage-times/breakdown": {
     "/knowledge/lessons": {
         parameters: {
             query?: never;
@@ -16144,6 +16145,13 @@ export interface paths {
             cookie?: never;
         };
         /**
+         * Median and P90 of the finished stages by region, contractor or site type (0.15.1161)
+         * @description 0.15.1161 (FR-15). Read only, same right and regions as `GET /reports/stage-times` (sites view). Across all sites the caller may view, one row per
+         *     group and stage: finished stages, median and 90th percentile of their days (calendar days from the first start to the last approval), and the
+         *     open ones. `by=region` groups by the region of the site, `contractor` by the external party of the stage's latest dated task that has one
+         *     (no key when none), `type` by `sites.site_type` (no key when empty). Rows are ordered slowest P90 first.
+         */
+        get: operations["getStageTimesBreakdown"];
          * The knowledge base, the lessons of the project (0.15.8603)
          * @description 0.15.8603 (FT2-16). The Lessons Learned register as a library, newest lesson first. Needs `view` on `lessons_learned`; a caller without it gets an empty answer. Only approved lessons unless Settings > Data > System values > Knowledge says otherwise. Nothing is written.
          */
@@ -32964,6 +32972,26 @@ export interface components {
                 tasks: number;
                 done: number;
                 rank?: number | null;
+            }[];
+        };
+        StageTimesBreakdown: {
+            /** Format: date */
+            as_of: string;
+            /** @enum {string} */
+            by: "region" | "contractor" | "type";
+            region_id?: number | null;
+            rows: {
+                key?: string | null;
+                label_en?: string | null;
+                label_ar?: string | null;
+                code: string;
+                seq: number;
+                name_en: string;
+                name_ar?: string | null;
+                finished: number;
+                median_days?: number | null;
+                p90_days?: number | null;
+                open: number;
             }[];
         };
         SiteCompareSide: {
@@ -64038,6 +64066,11 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    getStageTimesBreakdown: {
+        parameters: {
+            query?: {
+                by?: "region" | "contractor" | "type";
+                region_id?: number;
     listKnowledgeLessons: {
         parameters: {
             query?: {
@@ -64055,12 +64088,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description The breakdown. */
             /** @description One page of lessons. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/json": components["schemas"]["StageTimesBreakdown"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
                     "application/json": components["schemas"]["KnowledgeLessons"];
                 };
             };
