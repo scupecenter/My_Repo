@@ -4163,6 +4163,8 @@
     "longest": "Longest",
     "working_days": "Working days",
     "now_at": "Now at: {{level}}",
+    "cycle": "Cycle (first submit -> approval): {{duration}}{{- suffix}}",
+    "cycle_running": " so far",
     "none": "No recorded change yet.",
     "open": "now",
     "by": "handled by",

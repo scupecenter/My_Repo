@@ -29,6 +29,8 @@ export function TimeInStatePanel({ taskId }: { taskId: string }) {
       <h3 id="dr-tis" className="mb-1 flex items-center gap-1 font-semibold"><Hourglass size={14} aria-hidden />{t('tis.title')}</h3>
       <p className="mb-2 text-sm text-mute">{t('tis.hint')}</p>
       {d.current_state && <p className="mb-2 text-sm" data-testid="tis-current">{t('tis.now_at', { level: t(`level.${d.current_state}`) })}</p>}
+      {/* B7 (fr5-4): the cycle time, first submit to the approval (running while the task waits). Read only. */}
+      {d.cycle && <p className="mb-2 text-sm" data-testid="tis-cycle">{t('tis.cycle', { duration: fmtDuration(d.cycle.seconds, units), suffix: d.cycle.approved_at ? '' : t('tis.cycle_running') })}</p>}
       <table className="w-full text-sm" data-testid="tis-table">
         <thead><tr className="text-start text-mute"><th className="py-1 text-start font-semibold">{t('tis.level')}</th><th className="text-start font-semibold">{t('tis.visits')}</th><th className="text-start font-semibold">{t('tis.total')}</th><th className="text-start font-semibold">{t('tis.longest')}</th><th className="text-start font-semibold">{t('tis.working_days')}</th></tr></thead>
         <tbody>

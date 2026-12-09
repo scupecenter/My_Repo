@@ -32998,6 +32998,15 @@ export interface components {
                 /** @description Sum of the working days of each visit (weekend Friday and Saturday, holidays). */
                 working_days: number;
             }[];
+            /** @description B7 (fr5-4): the cycle time, first submit to the approval (running, approved_at null, while the task waits). Read only. Null until the first submit. */
+            cycle?: {
+                /** Format: date-time */
+                first_submitted_at: string;
+                /** Format: date-time */
+                approved_at: string | null;
+                seconds: number;
+                working_days: number;
+            } | null;
             segments: {
                 state: components["schemas"]["InStateKind"];
                 /** Format: date-time */

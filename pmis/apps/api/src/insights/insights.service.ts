@@ -128,9 +128,25 @@ export class InsightsService {
       };
     });
     const open = rows.find((r) => r.end_at === null);
+    // B7 (fr5-4): the cycle time, first submit (path_frozen_at) to the approval; read only. Running while the task waits.
+    const cyc = await this.db.tx.$queryRaw<{ frozen: Date | null; approved: Date | null; wd: number | null }[]>(Prisma.sql`
+      SELECT t.path_frozen_at AS frozen,
+             (SELECT max(tr.at) FROM status_transitions tr WHERE tr.entity_type = 'task' AND tr.entity_id = t.id AND tr.to_state = 'approved') AS approved,
+             cal_workdays_between((t.path_frozen_at AT TIME ZONE 'Africa/Tripoli')::date,
+                                  (coalesce((SELECT max(tr.at) FROM status_transitions tr WHERE tr.entity_type = 'task' AND tr.entity_id = t.id AND tr.to_state = 'approved'), now()) AT TIME ZONE 'Africa/Tripoli')::date) AS wd
+      FROM task_instances t WHERE t.id = ${row.id}::uuid`);
+    const c = cyc[0];
     return {
       task_id: row.id,
       current_state: open ? open.kind : null,
+      cycle: c?.frozen
+        ? {
+            first_submitted_at: c.frozen,
+            approved_at: c.approved,
+            seconds: Math.round((Number(c.approved ?? new Date()) - Number(c.frozen)) / 1000),
+            working_days: Number(c.wd ?? 0),
+          }
+        : null,
       items,
       segments: rows.map((r) => ({
         state: r.kind,
