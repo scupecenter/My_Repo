@@ -14,9 +14,6 @@ export type DocumentTypeVersion = S['DocumentTypeVersion'];
 export type ZipExportRequest = S['ZipExportRequest'];
 export type SlotSuggestion = { file_name: string; suggestions: { slot_id: string; doc_code: string; score: number }[] };
 
-/** The reasons of a `file_rejected` answer (contract 0.6.0). */
-export const REJECT_REASONS = ['format_not_allowed', 'executable', 'archive', 'macro', 'script', 'html', 'empty', 'unknown_type', 'too_many_files'] as const;
-
 // ------------------------------------------------------------------------------------------------------------- slots of a task
 export const useTaskSlots = (taskId: string | null) =>
   useQuery({ queryKey: ['task-slots', taskId], enabled: !!taskId, queryFn: () => api.get<{ items: DocumentSlot[] }>(`/tasks/${taskId}/slots`).then((r) => r.items) });

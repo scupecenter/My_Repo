@@ -1,7 +1,7 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
 import { api, ApiError } from './client';
-import type { MatrixSimulation, Comment, CountedPage, DocumentFile, Group, Matrix, MatrixCoverage, MatrixPatch, Page, Region, Role, SiteDetail, SiteImportStatus, SiteWeeklyStatusDraft, SiteWorkflowLocksResult, SiteDraft, SiteDraftInput, SiteListItem, SiteTasks, Stream, ViewRef, TaskDetail, TaskEntryPatch, TaskSummary, TransitionResult, UserPickerItem, WorkflowStep } from './types';
+import type { MatrixSimulation, Comment, CountedPage, Group, Matrix, MatrixCoverage, MatrixPatch, Page, Region, Role, SiteDetail, SiteImportStatus, SiteWeeklyStatusDraft, SiteWorkflowLocksResult, SiteDraft, SiteDraftInput, SiteListItem, SiteTasks, Stream, ViewRef, TaskDetail, TaskEntryPatch, TaskSummary, TransitionResult, UserPickerItem, WorkflowStep } from './types';
 
 export type SiteFilters = { q: string; region_id: string; scenario: string; overall_status: string; stage_code: string; stream?: string; view?: string; bucket?: string; coordinates?: string;
   /** 0.15.4: locked / open */ workflow_locks?: string; /** 0.15.4: with / without */ data_gaps?: string;
@@ -122,21 +122,6 @@ export function useTaskOp(siteId: string) {
     onSuccess: (r) => qc.setQueryData(['task', r.task.id], r.task),
     onError: (_e, _v, ctx) => ctx?.rollback(),
     onSettled: () => settleTask(qc, siteId),
-  });
-}
-
-export function useUpload(task: TaskDetail) {
-  const qc = useQueryClient();
-  return useMutation<DocumentFile, ApiError, { slotId: string; file: File }, { before?: TaskDetail }>({
-    mutationFn: ({ slotId, file }) => { const f = new FormData(); f.append('file', file); return api.post(`/tasks/${task.id}/slots/${slotId}/files`, { body: f }); },
-    onMutate: async ({ slotId, file }) => {
-      await qc.cancelQueries({ queryKey: ['task', task.id] });
-      const before = qc.getQueryData<TaskDetail>(['task', task.id]);
-      if (before) qc.setQueryData<TaskDetail>(['task', task.id], { ...before, slots: before.slots.map((s) => (s.id === slotId ? { ...s, status: 'uploaded', files: [...s.files, { id: 'pending', file_group_id: 'pending', version: 1, is_current: true, original_name: file.name, download_name: file.name, size_bytes: file.size, uploaded_at: new Date().toISOString() }] } : s)) });
-      return { before };
-    },
-    onError: (_e, _v, ctx) => qc.setQueryData(['task', task.id], ctx?.before),
-    onSettled: () => settleTask(qc, task.site_id),
   });
 }
 

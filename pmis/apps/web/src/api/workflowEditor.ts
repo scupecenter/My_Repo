@@ -106,12 +106,6 @@ export const useDiscardDraft = (v: number, etag: number) => useWrite<{ reason: s
 
 /** The SLA (target and limit in working days) of each task in force today, read-only here: the SLA rules are a versioned set with its own publishing (Settings, SLA). */
 export type TaskSla = { min: number; max: number };
-export const useTaskSla = () =>
-  useQuery({
-    queryKey: ['wf-task-sla'], retry: false, staleTime: 60_000,
-    queryFn: () => api.get<{ items: { task_code: string; min_working_days: number; max_working_days: number; scenario?: string | null; region_id?: number | null }[] }>('/settings/sla-rules', { query: { limit: 200 } })
-      .then((r) => { const m = new Map<string, TaskSla>(); for (const x of r.items) if (!x.scenario && !x.region_id && !m.has(x.task_code)) m.set(x.task_code, { min: x.min_working_days, max: x.max_working_days }); return m; }),
-  });
 
 /** Bulk edit of tasks (the table view): one write after the other, each with the ETag the previous answer returned, one reason; stops at the first refusal. */
 export function useBulkTaskPatch(version: number, etag: number) {
