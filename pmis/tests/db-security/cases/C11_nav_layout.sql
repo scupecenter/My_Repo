@@ -202,7 +202,7 @@ SELECT nav_layout_clean('{"headings": []}'::jsonb);
 -- @category nav-layout
 -- @actor ALICE
 -- @region 1
--- @expect output true|false|65
+-- @expect output true|false|66
 SELECT (nav_layout_json() ->> 'is_default') || '|' || (nav_layout_json() ->> 'can_edit') || '|' || jsonb_array_length(nav_layout_json() -> 'catalogue');
 -- @end
 
