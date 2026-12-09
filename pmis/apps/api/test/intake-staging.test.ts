@@ -55,6 +55,7 @@ describe('data intake review queue', () => {
     expect((await q<{ r: { status: string; target_id: string } }>(db, `SELECT entity_alias_resolve('site', $1) AS r`, [writtenSame]))[0]!.r).toMatchObject({ status: 'mapped', target_id: site.id });
 
     // DI-4: the accepted name is kept as a learned alias; saved again by a person it is manual
+    // (migration 4158): staged again it is known at once
     const learned = await admin.api.call('get', '/import-aliases?kind=site');
     expect(learned.body.items.find((x: { target: string }) => x.target === site.code)).toMatchObject({ source: 'learned' });
     const again = await admin.api.call('post', '/import-intake/stage', { kind: 'site', values: [writtenSame] });

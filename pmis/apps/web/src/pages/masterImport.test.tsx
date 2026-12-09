@@ -136,6 +136,21 @@ describe('Template mapping and aliases (Q207, Q8, Q10)', () => {
     expect(screen.queryByTestId('tmap-alias-learned-south gate')).not.toBeInTheDocument();
   });
 
+  it('marks an alias the review queue learned with a Learned chip, and leaves a typed alias without one (DI-4)', async () => {
+    server.use(http.get(`${API_BASE}/import-aliases`, () => HttpResponse.json({
+      items: [
+        { kind: 'site', alias: 'north gate', label: 'North Gate', target: 'S-001', target_name: 'North Gate site', status: 'mapped', is_active: true, note: null, updated_at: '2026-12-04T08:00:00Z', source: 'learned' },
+        { kind: 'site', alias: 'south gate', label: 'South Gate', target: 'S-002', target_name: 'South Gate site', status: 'mapped', is_active: true, note: null, updated_at: '2026-12-04T08:00:00Z', source: 'manual' },
+      ],
+      can_edit: true,
+    })));
+    await signIn('pm');
+    renderApp(<Routed />, { route: '/templates/mapping?tab=site' });
+    expect(await screen.findByTestId('tmap-alias-learned-north gate')).toHaveTextContent('Learned');
+    expect(screen.getByTestId('tmap-alias-south gate')).toBeInTheDocument();
+    expect(screen.queryByTestId('tmap-alias-learned-south gate')).not.toBeInTheDocument();
+  });
+
   it('renders in Arabic', async () => {
     await signIn('pm');
     renderApp(<Routed />, { route: '/templates/mapping?tab=region', locale: 'ar' });
