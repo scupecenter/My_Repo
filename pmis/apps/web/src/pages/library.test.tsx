@@ -38,6 +38,24 @@ describe('Library > Forms', () => {
     expect(screen.getByTestId('lib-forms-count')).toHaveTextContent('1');
   });
 
+  it('several sites: checks readiness per site, generates the ready ones, then offers the zip in a chosen form', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    renderApp(<App />, { route: '/library/forms' });
+    await u.click(await screen.findByTestId('lib-form-bulk-SSR'));
+    const dlg = await screen.findByTestId('lib-bulk-dialog');
+    await u.type(within(dlg).getByTestId('lib-bulk-sites'), `${S0.code}, ${S1.code}, NOPE-0`);
+    await u.click(within(dlg).getByTestId('lib-bulk-check'));
+    const table = await within(dlg).findByTestId('lib-bulk-readiness');
+    expect(within(table).getAllByRole('row').length).toBeGreaterThanOrEqual(2);
+    expect(await within(dlg).findByTestId('lib-bulk-unknown')).toHaveTextContent('NOPE-0');
+    await u.click(within(dlg).getByTestId('lib-bulk-generate'));
+    const res = await within(dlg).findByTestId('lib-bulk-results');
+    expect(res.querySelectorAll('[data-ok="true"]').length).toBeGreaterThanOrEqual(1);
+    expect(within(dlg).getByTestId('lib-bulk-zip')).toBeInTheDocument();
+    expect(within(dlg).getByTestId('lib-bulk-format')).toHaveValue('pdf');
+  });
+
   it('generates a filled document: auto-filled preview in a sandboxed frame, the number, then the signed copy is uploaded', async () => {
     await signIn('pm');
     const u = userEvent.setup();

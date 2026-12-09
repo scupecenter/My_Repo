@@ -14286,6 +14286,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/library/forms/{template_id}/readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Which of these sites may have this form generated now, and why not (nothing is written)
+         * @description Plan 2b. Asks the check the generate call makes for each site (the trigger task, who may generate, the CW guards, the defect liability period before the FAC), so the answer and a later generate never differ. 1 to 100 distinct sites. A site that is not ready is answered with `ready` false and its reason; a site the caller cannot see answers not found as its reason.
+         */
+        post: operations["checkLibraryFormReadiness"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/library/forms/{template_id}/generate-bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Generate the form for several sites in one call
+         * @description Plan 1e. For each listed site, one after the other, the same as the single generate: the database numbers each copy, keeps it and audits it (`library_document_generate`), and checks who may generate. A site that is not ready is answered with its reason and does not stop the others. 1 to 100 distinct sites. Take the copies as one zip with `POST /library/generated/zip`.
+         */
+        post: operations["generateLibraryDocumentsBulk"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/library/generated/zip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Several generated documents in one zip, each in the chosen form
+         * @description Plan 2e. Each document is read like a download (audited, `library_document_download`) and put in the zip in the chosen `format`. The download lock of `generated_documents` applies. 1 to 200 distinct documents.
+         */
+        post: operations["zipLibraryDocuments"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/library/generated/{doc_id}/download": {
         parameters: {
             query?: never;
@@ -60384,10 +60448,137 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    checkLibraryFormReadiness: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    site_ids: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description One answer per site, in the order sent. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ready_count: number;
+                        items: {
+                            /** Format: uuid */
+                            site_id: string;
+                            site_code: string | null;
+                            ready: boolean;
+                            /** Format: uuid */
+                            task_id: string | null;
+                            reason_code: string | null;
+                            reason: string | null;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    generateLibraryDocumentsBulk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    site_ids: string[];
+                    remarks?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description One answer per site, in the order sent. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        generated_count: number;
+                        items: {
+                            /** Format: uuid */
+                            site_id: string;
+                            site_code: string | null;
+                            ok: boolean;
+                            document: components["schemas"]["LibraryGeneratedDocument"] | null;
+                            error: {
+                                code: string;
+                                detail: string;
+                            } | null;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    zipLibraryDocuments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    ids: string[];
+                    /**
+                     * @default html
+                     * @enum {string}
+                     */
+                    format?: "html" | "pdf" | "word" | "xlsx";
+                };
+            };
+        };
+        responses: {
+            /** @description The zip. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     downloadLibraryDocument: {
         parameters: {
             query?: {
                 purpose?: "download" | "print" | "view";
+                /** @description Plan 2e. `html` (default, the stored copy), `pdf` (422 `pdf_unavailable` when the server has no PDF engine), `word` (the page in the Word wrapper, a .doc file) or `xlsx` (the tables of the page, one sheet each; 422 `no_tables` when it has none). */
+                format?: "html" | "pdf" | "word" | "xlsx";
             };
             header?: never;
             path: {
@@ -60397,7 +60588,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The HTML file. */
+            /** @description The file in the chosen form. */
             200: {
                 headers: {
                     "Content-Disposition"?: string;
@@ -60405,6 +60596,9 @@ export interface operations {
                 };
                 content: {
                     "text/html": string;
+                    "application/pdf": string;
+                    "application/msword": string;
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
                 };
             };
             401: components["responses"]["Unauthorized"];

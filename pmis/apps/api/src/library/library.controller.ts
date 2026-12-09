@@ -1,5 +1,5 @@
 import { ExportAction } from '../security/export-lock';
-import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Query, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Query, Res, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
 import type { Response } from 'express';
@@ -36,15 +36,36 @@ export class LibraryMenuController {
     return this.lib.generate(id, body);
   }
 
+  @Post('library/forms/:id/readiness')
+  @HttpCode(200)
+  readiness(@Param('id') id: string, @Body() body: unknown) {
+    return this.lib.readiness(id, body);
+  }
+
+  @Post('library/forms/:id/generate-bulk')
+  @HttpCode(200)
+  generateBulk(@Param('id') id: string, @Body() body: unknown) {
+    return this.lib.generateBulk(id, body);
+  }
+
   @ExportAction({ category: 'generated_documents', exceptQuery: { name: 'purpose', values: ['view'] } })
   @Get('library/generated/:id/download')
-  async download(@Param('id') id: string, @Query('purpose') purpose: string | undefined, @Res({ passthrough: true }) res: Response) {
-    const r = await this.lib.download(id, purpose);
-    downloadHeaders(res, { name: r.download_name, contentType: 'text/html; charset=utf-8', inline: !(purpose === 'download' || purpose === undefined) });
+  async download(@Param('id') id: string, @Query('purpose') purpose: string | undefined, @Query('format') format: string | undefined, @Res({ passthrough: true }) res: Response) {
+    const r = await this.lib.downloadAs(id, purpose, format);
+    downloadHeaders(res, { name: r.name, contentType: r.contentType, inline: !(purpose === 'download' || purpose === undefined) });
     res.setHeader('Content-Security-Policy', FORM_CSP);
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Referrer-Policy', 'no-referrer');
-    return r.html;
+    return typeof r.body === 'string' ? r.body : new StreamableFile(r.body);
+  }
+
+  @ExportAction({ category: 'generated_documents' })
+  @Post('library/generated/zip')
+  @HttpCode(200)
+  async zipGenerated(@Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.lib.zipGenerated(body);
+    downloadHeaders(res, { name: r.name, contentType: 'application/zip' });
+    return new StreamableFile(r.body);
   }
 
   @Post('library/generated/:id/void')

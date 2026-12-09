@@ -167,6 +167,24 @@ export async function viewFile(path: string, mime: string | null | undefined): P
   return parseFilename(res.headers.get('Content-Disposition'));
 }
 
+/** A file that a POST builds (the zip of several generated documents): sent with the CSRF token, then saved like any download. */
+export async function downloadPost(path: string, body: unknown): Promise<string> {
+  const res = await fetch(buildUrl(path, undefined), { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', ...(csrf ? { 'X-CSRF-Token': csrf } : {}) }, body: JSON.stringify(body) });
+  if (!res.ok) throw new ApiError(res.status, await toProblem(res));
+  const name = parseFilename(res.headers.get('Content-Disposition'));
+  const blob = await res.blob();
+  if (typeof URL.createObjectURL === 'function') {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+  }
+  return name;
+}
+
 export async function downloadFile(path: string, query?: RequestOptions['query'], retried = false): Promise<string> {
   const res = await fetch(buildUrl(path, query), { credentials: 'include' });
   if (!res.ok) {
