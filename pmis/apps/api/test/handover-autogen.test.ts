@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startApp, superDb } from "./helpers";
 import { Actor, actor, plainAdmin } from "./wf-helpers";
 
-/** Migration 3620: handover package auto-generation. Setting off by default, admin only, reason needed. */
+/** Migration 3621: handover package auto-generation. Setting off by default, admin only, reason needed. */
 let app: NestExpressApplication;
 let db: PgClient;
 let admin: Actor;
@@ -27,7 +27,7 @@ const put = async (a: Actor, body: Record<string, unknown>) => {
   return a.api.call("put", "/settings/handover-autogen", body, { "If-Match": `"${(cur.body as { version: number }).version}"` });
 };
 
-describe("handover auto-generation (3620)", () => {
+describe("handover auto-generation (3621)", () => {
   it("is off by default with no rules", async () => {
     await db.query(`UPDATE settings SET value = '{"enabled":false,"since":null,"rules":[]}'::jsonb WHERE key = 'handover.autogen'`);
     const g = await admin.api.call("get", "/settings/handover-autogen");

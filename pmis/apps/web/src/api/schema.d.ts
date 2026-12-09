@@ -14339,12 +14339,12 @@ export interface paths {
         };
         /**
          * The handover package auto-generation setting (handover.autogen) with the state of each rule
-         * @description 0.15.3620. `settings` view. `enabled` (default false); `since` is the moment the switch last went on (nothing older is generated); each rule shows `template_status` (approved, draft, retired or missing; only approved templates generate), `pending` and `generated`.
+         * @description 0.15.3621. `settings` view. `enabled` (default false); `since` is the moment the switch last went on (nothing older is generated); each rule shows `template_status` (approved, draft, retired or missing; only approved templates generate), `pending` and `generated`.
          */
         get: operations["getHandoverAutogen"];
         /**
          * Switch the auto-generation and set its rules (reason, If-Match, audited)
-         * @description 0.15.3620. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden`). A reason and If-Match. One rule per template; `on` is task_close or movement_posted; `streams` is CW and/or TE; `kinds` (movement_posted only) is issue, receipt, return (default issue and receipt).
+         * @description 0.15.3621. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden`). A reason and If-Match. One rule per template; `on` is task_close or movement_posted; `streams` is CW and/or TE; `kinds` (movement_posted only) is issue, receipt, return (default issue and receipt).
          */
         put: operations["setHandoverAutogen"];
         post?: never;
@@ -14365,7 +14365,7 @@ export interface paths {
         };
         /**
          * The generated documents of a site (the handover package), with origin and edit state
-         * @description 0.15.3620. Any signed-in user for a site in their regions (404 otherwise).
+         * @description 0.15.3621. Any signed-in user for a site in their regions (404 otherwise).
          */
         get: operations["getHandoverPackage"];
         put?: never;
@@ -14388,7 +14388,7 @@ export interface paths {
         get?: never;
         /**
          * Edit a generated copy by hand (kept; the automatic run never rewrites it)
-         * @description 0.15.3620. A System Admin, a delegate of `document_types` edit for all regions, or the L1 holder of the task. A reason. The html goes through the same allow-list as a template. The first sha256 is kept as `original_sha256`; the edit is audited. A voided document cannot be edited.
+         * @description 0.15.3621. A System Admin, a delegate of `document_types` edit for all regions, or the L1 holder of the task. A reason. The html goes through the same allow-list as a template. The first sha256 is kept as `original_sha256`; the edit is audited. A voided document cannot be edited.
          */
         put: operations["editGeneratedDocument"];
         post?: never;
@@ -18887,7 +18887,7 @@ export interface components {
             template_code: string;
             /** @enum {string} */
             on: "task_close" | "movement_posted";
-            /** @description CW and or TE. TI is accepted in a request as the name of TE and is stored and returned as TE (follow-up to 0.15.3620). */
+            /** @description CW and or TE. TI is accepted in a request as the name of TE and is stored and returned as TE (follow-up to 0.15.3621). */
             streams: ("CW" | "TE" | "TI")[];
             kinds?: ("issue" | "receipt" | "return")[];
         };

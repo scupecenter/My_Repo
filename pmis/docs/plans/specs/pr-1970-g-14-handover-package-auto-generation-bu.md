@@ -1,4 +1,4 @@
-# G-14: handover package auto-generation (built: migration 3620-3639, runner, settings, package panel)
+# G-14: handover package auto-generation (built: migration 3621-3639, runner, settings, package panel)
 
 Spec note for PR #1970, extracted from the diff against its base branch (`main`). It states what the PR contains and adds no scope.
 
@@ -6,7 +6,7 @@ Spec note for PR #1970, extracted from the diff against its base branch (`main`)
 No separate spec document covers this slice; this note is its spec.
 
 ## Summary
-- Title: G-14: handover package auto-generation (built: migration 3620-3639, runner, settings, package panel)
+- Title: G-14: handover package auto-generation (built: migration 3621-3639, runner, settings, package panel)
 - Base branch: `main`
 - Size: 29 files changed, 1608 insertions(+), 2 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
@@ -58,7 +58,7 @@ No separate spec document covers this slice; this note is its spec.
 - generates once for an approved template and a closed task, and a second run writes nothing (`apps/api/test/handover-autogen-run.test.ts`)
 - keeps a manual edit across later runs (`apps/api/test/handover-autogen-run.test.ts`)
 - does not rebuild a voided copy: starting over is a manual regenerate (`apps/api/test/handover-autogen-run.test.ts`)
-- handover auto-generation (3620) (`apps/api/test/handover-autogen.test.ts`)
+- handover auto-generation (3621) (`apps/api/test/handover-autogen.test.ts`)
 - is off by default with no rules (`apps/api/test/handover-autogen.test.ts`)
 - only an administrator changes it, and a reason is needed (`apps/api/test/handover-autogen.test.ts`)
 - Handover auto-generation switch (G-14) (`apps/web/src/pages/settings/HandoverAutogenCard.test.tsx`)

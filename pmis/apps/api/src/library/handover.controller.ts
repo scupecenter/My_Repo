@@ -3,7 +3,7 @@ import type { Response } from 'express';
 import { etagHeader } from '../common/etag';
 import { HandoverService } from './handover.service';
 
-/** G-14 (contract 0.15.3620, migration 3620): handover package auto-generation. The database checks the rights. */
+/** G-14 (contract 0.15.3621, migration 3621): handover package auto-generation. The database checks the rights. */
 @Controller()
 export class HandoverController {
   constructor(private readonly svc: HandoverService) {}

@@ -227,7 +227,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
       return null;
     }
     const result: PolicyTickResult = { ...counts };
-    // 3620 (G-14): the handover packages of tasks closed and movements posted since the switch went on (setting handover.autogen, OFF by default)
+    // 3621 (G-14): the handover packages of tasks closed and movements posted since the switch went on (setting handover.autogen, OFF by default)
     if (await this.jobEnabled('handover_autogen')) {
       const made = await this.handover.runAutogen();
       if (made === null) this.log.warn('handover auto-generation failed');
