@@ -1,6 +1,6 @@
 -- 1121: two security options in Settings, both OFF by default.
 --
--- WHY. The upload malware scan and the Content-Security-Policy become options an administrator turns on in Settings > Security > Scan and page policy. Both start OFF.
+-- WHY. The upload malware scan and the Content-Security-Policy become options an administrator turns on in Settings > Security > Scan and page policy. The scan starts OFF; the page policy starts enforced (csp_enforce: true).
 -- OFF for the policy means report-only. The policy switch flips the served header on the server: the API writes the mode to the state file and the systemd
 -- unit (sham-pmis-csp.path) applies it to the nginx include. While an option is off the Settings screen shows an administrator notice. Nothing is deleted, no
 -- permission or role is changed, no sign-in changes.
