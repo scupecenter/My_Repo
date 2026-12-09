@@ -21,3 +21,15 @@ All of this is off by default. Nothing changes for anyone while time tracking is
 4. **لوحة المؤشرات والتصدير**: بطاقة «الساعات المسجلة» في كتالوج لوحة المؤشرات (لا يظهر شيء حتى تضيفها)، وتصدير الأسبوع CSV من مسار التصدير المعتاد ويحترم قفل التنزيل.
 5. **التذكيرات**: تذكير داخل التطبيق بتسليم أسبوع فيه ساعات ولم يُسلَّم، وتنبيه لأصحاب حق الاعتماد في منطقة الأسبوع المسلَّم.
 6. **أسابيع أذكى**: أيام العطل الرسمية والإجازات المسجلة تُحتسب صفر ساعة مع تنبيه، وتُقترح صفوف من المهام التي لمستها والعمل المخطط (اقتراح فقط)، وزر «انسخ الأسبوع اللي فات» يملأ الجدول.
+
+---
+
+# Time tracking and My timesheet
+
+Where: Settings, Workflow, Time tracking (System Admins turn it on). Then My Work, Timesheet.
+
+When it is on, you can start a timer on a task and stop it when you finish, or add time by hand. The Timesheet shows your week by task and by day, with totals. You can change the minutes or the note of an entry, and remove it. A removed entry is hidden, never deleted.
+
+You see only your own time. Nobody starts a timer for you, and tracking does not change any task, date or permission.
+
+Settings: the switch, how many days back a person can add or change time (1 to 90), and the most minutes one day can hold (60 to 1440). Every change is saved with a reason and a step-up and is audited.

@@ -324,3 +324,5 @@ export type WarehouseLots = S['WarehouseLots'];
 export type LotLevel = S['LotLevel'];
 export type StockMovementLot = S['StockMovementLot'];
 export type SiteCompare = S['SiteCompare'];
+export type TimeEntry = S['TimeEntry'];
+export type TimeTrackingSettings = S['TimeTrackingSettings'];
