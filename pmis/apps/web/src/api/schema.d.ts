@@ -19138,6 +19138,25 @@ export interface components {
                 [key: string]: components["schemas"]["RecordTemplateValue"];
             };
         };
+        /** @description 0.15.1768: the contractor hub on the company page (Settings > Screens > Contractor hub). Cards shown, and the register keys each count card reads. */
+        UiContractorHub: {
+            widgets?: {
+                orders?: boolean;
+                teams?: boolean;
+                score?: boolean;
+                docs?: boolean;
+                snags?: boolean;
+                issues?: boolean;
+                ncr?: boolean;
+                delay?: boolean;
+            };
+            keys?: {
+                orders?: string[];
+                issues?: string[];
+                ncr?: string[];
+                delay?: string[];
+            };
+        };
         /** @description One block of the shared rich-doc editor (headings, paragraph, quote, list, checklist). */
         WikiBlock: {
             /** @enum {string} */
@@ -25646,25 +25665,6 @@ export interface components {
             };
             fail_warn_pct?: number;
         };
-        /** @description 0.15.1768: the contractor hub on the company page (Settings > Screens > Contractor hub). Cards shown, and the register keys each count card reads. */
-        UiContractorHub: {
-            widgets?: {
-                orders?: boolean;
-                teams?: boolean;
-                score?: boolean;
-                docs?: boolean;
-                snags?: boolean;
-                issues?: boolean;
-                ncr?: boolean;
-                delay?: boolean;
-            };
-            keys?: {
-                orders?: string[];
-                issues?: string[];
-                ncr?: string[];
-                delay?: string[];
-            };
-        };
         /** @description 0.15.340. Field mode (the installable app for site teams that keeps working without a connection). `enabled` is the switch (off by default); `cache_hours` how long the read cache of a signed-in user lives on the device; `max_queue` the most actions waiting to sync; `max_photo_mb` the largest photo the device queues; `sync_seconds` the retry interval. */
         UiFieldPwa: {
             enabled: boolean;
@@ -25731,7 +25731,6 @@ export interface components {
             acceptance?: components["schemas"]["UiAcceptance"];
             field_pwa: components["schemas"]["UiFieldPwa"];
             field_registers: components["schemas"]["UiFieldRegisters"];
-            contractor_hub: components["schemas"]["UiContractorHub"];
             hse_hub: components["schemas"]["UiHseHub"];
             map: components["schemas"]["UiMap"];
             finance_hub: components["schemas"]["UiFinanceHub"];
@@ -25742,6 +25741,7 @@ export interface components {
             charts: components["schemas"]["UiCharts"];
             my_day: components["schemas"]["UiMyDay"];
             triage: components["schemas"]["UiTriage"];
+            contractor_hub: components["schemas"]["UiContractorHub"];
             contractor_watch: components["schemas"]["UiContractorWatch"];
             cpm: components["schemas"]["UiCpm"];
             field_first: components["schemas"]["UiFieldFirst"];
@@ -25763,7 +25763,6 @@ export interface components {
             acceptance?: components["schemas"]["UiAcceptance"];
             field_pwa?: components["schemas"]["UiFieldPwa"];
             field_registers?: components["schemas"]["UiFieldRegisters"];
-            contractor_hub?: components["schemas"]["UiContractorHub"];
             hse_hub?: components["schemas"]["UiHseHub"];
             map?: components["schemas"]["UiMap"];
             finance_hub?: components["schemas"]["UiFinanceHub"];
@@ -25774,6 +25773,7 @@ export interface components {
             charts?: components["schemas"]["UiCharts"];
             my_day?: components["schemas"]["UiMyDay"];
             triage?: components["schemas"]["UiTriage"];
+            contractor_hub?: components["schemas"]["UiContractorHub"];
             contractor_watch?: components["schemas"]["UiContractorWatch"];
             cpm?: components["schemas"]["UiCpm"];
             field_first?: components["schemas"]["UiFieldFirst"];
