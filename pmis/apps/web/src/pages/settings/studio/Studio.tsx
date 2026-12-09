@@ -15,6 +15,7 @@ import { StudioAdd, type AddTab } from './StudioAdd';
 import { GateForm, MilestoneForm, TaskForm } from './StudioForms';
 import { StudioPending } from './StudioPending';
 import { StudioReview } from './StudioReview';
+import { StudioRegisterSteps } from './StudioRegisterSteps';
 import { StudioLists, type ListKind } from './StudioLists';
 import { StudioTree } from './StudioTree';
 import { useAsk, useWrites, type Ctx } from './studioCtx';
@@ -130,6 +131,7 @@ function StudioBody({ v, liveNo, versions }: { v: WorkflowVersion; liveNo: numbe
           </>}
         </div>
       </header>
+      <StudioRegisterSteps version={v.version} etag={etag} canEdit={canEdit} why={why} />
       <details className="rounded-lg border border-line p-2" data-testid="studio-lockpanel" open={frozen}><summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold">{t('wfe.lock.panel')}</summary><FreezeCard compact /></details>
       {frozen && <p role="status" className="rounded-lg border border-line bg-lockBg p-3 text-sm text-lockInk" data-testid="studio-frozen-banner">{t('wfe.frozen_banner', { date: until ?? '' })}</p>}
       {!canEdit && <p className="text-sm text-mute" data-testid="studio-readonly">{t('wfe.readonly')}</p>}

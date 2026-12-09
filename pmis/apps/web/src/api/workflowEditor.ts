@@ -21,7 +21,7 @@ function useWrite<I, O>(version: number, etag: number, run: (input: I, etag: num
   const qc = useQueryClient();
   return useMutation<O, ApiError, I>({
     mutationFn: (input) => run(input, etag),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['wf-version', version] }); void qc.invalidateQueries({ queryKey: ['wf-versions'] }); void qc.invalidateQueries({ queryKey: ['wf-archive'] }); void qc.invalidateQueries({ queryKey: ['task-definitions'] }); void qc.invalidateQueries({ queryKey: ['wf-sla-weight'] }); void qc.invalidateQueries({ queryKey: ['wf-weight-totals'] }); },
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['wf-version', version] }); void qc.invalidateQueries({ queryKey: ['wf-versions'] }); void qc.invalidateQueries({ queryKey: ['wf-archive'] }); void qc.invalidateQueries({ queryKey: ['task-definitions'] }); void qc.invalidateQueries({ queryKey: ['wf-sla-weight'] }); void qc.invalidateQueries({ queryKey: ['wf-weight-totals'] }); void qc.invalidateQueries({ queryKey: ['wf-register-steps'] }); },
   });
 }
 
@@ -55,6 +55,13 @@ export type TaskInsertPreview = S['TaskInsertPreview'];
 export type TaskInsertResult = S['TaskInsertResult'];
 export const useInsertTask = (v: number, etag: number) => useWrite<InsertInput, TaskInsertResult>(v, etag, (body, e) => api.post(`${base(v)}/tasks/insert`, { body, version: e }));
 export const useSetSuccessors = (v: number, etag: number) => useWrite<{ code: string; successors: string[]; reason: string }, unknown>(v, etag, ({ code, ...body }, e) => api.put(`${base(v)}/tasks/${code}/successors`, { body, version: e }));
+/** Migration 9551 (F16): the register steps of a version, with their links and the derived status of each register. */
+export type RegisterStep = S['RegisterStep'];
+export const useRegisterSteps = (v: number | null) =>
+  useQuery({ queryKey: ['wf-register-steps', v], enabled: v !== null, retry: false, queryFn: () => api.get<S['RegisterStepsResult']>(`${base(v ?? 0)}/register-steps`) });
+export type RegisterStepInput = { register: string; after_code?: string | null; predecessors?: string[]; successors?: string[]; reason: string };
+export const useInsertRegisterStep = (v: number, etag: number) => useWrite<RegisterStepInput, unknown>(v, etag, (body, e) => api.post(`${base(v)}/register-steps`, { body, version: e }));
+export const useRemoveRegisterStep = (v: number, etag: number) => useWrite<{ register: string; reason: string }, unknown>(v, etag, (body, e) => api.post(`${base(v)}/register-steps/remove`, { body, version: e }));
 /** The preview writes nothing: a mutation only because it is a POST with a body. */
 export const usePreviewInsert = (v: number) =>
   useMutation<TaskInsertPreview, ApiError, { stage_code: string; predecessors: string[]; successors: string[]; remove_direct_links: boolean; counts_toward_milestone: boolean }>({
@@ -126,7 +133,7 @@ export function useBulkTaskPatch(version: number, etag: number) {
       }
       return { done };
     },
-    onSettled: () => { void qc.invalidateQueries({ queryKey: ['wf-version', version] }); void qc.invalidateQueries({ queryKey: ['wf-versions'] }); void qc.invalidateQueries({ queryKey: ['task-definitions'] }); void qc.invalidateQueries({ queryKey: ['wf-sla-weight'] }); void qc.invalidateQueries({ queryKey: ['wf-weight-totals'] }); },
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['wf-version', version] }); void qc.invalidateQueries({ queryKey: ['wf-versions'] }); void qc.invalidateQueries({ queryKey: ['task-definitions'] }); void qc.invalidateQueries({ queryKey: ['wf-sla-weight'] }); void qc.invalidateQueries({ queryKey: ['wf-weight-totals'] }); void qc.invalidateQueries({ queryKey: ['wf-register-steps'] }); },
   });
 }
 

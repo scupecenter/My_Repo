@@ -373,6 +373,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | workflow_view_members | KEEP | Stream view members. |
 | stage_definitions | KEEP | Milestones. |
 | task_definitions | KEEP | Task definitions. |
+| workflow_register_steps | KEEP | Registers placed in a workflow version, with their position (9551). |
+| wf_register_step_links | KEEP | Predecessor and successor links of the placed registers (9551). |
 | task_predecessors | KEEP | Task dependencies. |
 | phase_gate_rules | KEEP | Gates and their conditions. |
 | scenario_task_rules | KEEP | Scenario applicability rules. |

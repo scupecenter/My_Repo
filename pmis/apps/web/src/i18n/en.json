@@ -131,7 +131,7 @@
     "src": {
       "title": "Source of the cell",
       "tab": "Master",
-      "hint": "Click a cell to see where its value comes from.",
+    "hint": "Click a cell to see where its value comes from.",
       "close": "Close",
       "column": "Column",
       "value": "Value",
@@ -2304,7 +2304,7 @@
       "filter": "Find a task by code or name",
       "plan": "Measured against the plan of milestone",
       "plan_none": "No plan (counted only)",
-      "register": "Register key",
+    "register": "Register key",
       "central": "Project-wide item (one value for the project)",
       "legacy": "This rule is not in the structured form and is ignored by the dashboard. Pick a method above to rebuild it. Stored text:",
       "no_tasks": "Pick at least one task.",
@@ -4295,7 +4295,7 @@
   "dash": {
     "kpis": {
       "title": "KPI per discipline",
-      "hint": "Sites that reached the last stage of each stream",
+    "hint": "Sites that reached the last stage of each stream",
       "design": "Design",
       "procurement": "Procurement",
       "civil": "Civil",
@@ -4312,7 +4312,7 @@
       "days": "days",
       "of": "{{matching}} of {{total}} records",
       "by_state": "Records by state",
-      "hint": {
+    "hint": {
         "count": "Records matching the filter.",
         "share": "Matching records as a percentage of all the records you can see.",
         "avg_days": "Average days between the two dates."
@@ -4346,7 +4346,7 @@
     },
     "activity": {
       "title": "Activity per day",
-      "hint": "Deliveries (posted warehouse receipts), approvals (tasks approved) and issues (issues raised) per day of the last 12 months. Darker means more.",
+    "hint": "Deliveries (posted warehouse receipts), approvals (tasks approved) and issues (issues raised) per day of the last 12 months. Darker means more.",
       "deliveries": "Deliveries",
       "approvals": "Approvals",
       "issues": "Issues",
@@ -4363,7 +4363,7 @@
       "sites": "{{n}} sites",
       "label_treemap": "Treemap of sites by region and status",
       "label_funnel": "Funnel of sites by milestone",
-      "status": {
+    "status": {
         "not_started": "Not started",
         "in_progress": "In progress",
         "on_hold": "On hold",
@@ -4517,7 +4517,7 @@
     },
     "pipeline": {
       "title": "Delivery pipeline",
-      "hint": "Click a milestone to open the sites at it.",
+    "hint": "Click a milestone to open the sites at it.",
       "done_of": "{{done}} of {{app}} sites",
       "in_work": "{{n}} in work",
       "waiting": "{{n}} waiting",
@@ -4550,7 +4550,7 @@
     },
     "stock": {
       "title": "Warehouse stock",
-      "hint": "What was received, issued to sites and returned in the period, and what is on hand and available today, per item group. Posted movements only. Click a group for the split by region.",
+    "hint": "What was received, issued to sites and returned in the period, and what is on hand and available today, per item group. Posted movements only. Click a group for the split by region.",
       "period": "Period",
       "period_hint": "The period applies to received, issued and returned. On hand and available are always today's figures.",
       "days": "{{n}} days",
@@ -4576,7 +4576,7 @@
     },
     "pst": {
       "title": "Project Status detail",
-      "hint": "{{a}} activities, {{n}} items. Open a row to see its items.",
+    "hint": "{{a}} activities, {{n}} items. Open a row to see its items.",
       "expand": "Expand all",
       "collapse": "Collapse all",
       "expand_hint": "Open the items of every activity",
@@ -4598,8 +4598,8 @@
     "phase": {
       "manual": "typed (override)",
       "title": "Phase scope",
-      "hint": "Registered sites per project phase (cancelled sites left out) and how many are on air. Every figure and target is computed from the sites; nothing is typed.",
-      "none": "No phase recorded",
+    "hint": "Registered sites per project phase (cancelled sites left out) and how many are on air. Every figure and target is computed from the sites; nothing is typed.",
+    "none": "No phase recorded",
       "unavailable": "The phase scope is not available for your regions.",
       "total": "Sites in scope",
       "total_hint": "Registered, not cancelled sites of the scope",
@@ -4628,7 +4628,7 @@
     },
     "streams": {
       "title": "Streams",
-      "hint": "Sites by status in each stream, Dismantle included.",
+    "hint": "Sites by status in each stream, Dismantle included.",
       "chart": "Sites per stream (done / in progress / waiting): {{list}}",
       "stream": "Stream",
       "done": "Done",
@@ -4648,7 +4648,7 @@
       "at_risk": "At risk",
       "late": "Late",
       "completed": "Completed within the maximum",
-      "none": "No task has a running SLA clock.",
+    "none": "No task has a running SLA clock.",
       "chart": "Open tasks per stage (on time / at risk / late): {{list}}",
       "top_late": "Most overdue tasks",
       "no_late": "No task is past its SLA maximum.",
@@ -4657,7 +4657,7 @@
     "gates": {
       "title": "Blocked gates",
       "unavailable": "The state of a gate is kept for today only; pick today to see the blocked gates.",
-      "none": "No gate is blocked.",
+    "none": "No gate is blocked.",
       "no_reason": "The calculation layer gave no reason.",
       "historically_unavailable": "Historically unavailable: the state of the gates on {{date}} was not kept.",
       "snapshot": "From the snapshot of {{date}}: {{n}} blocked. Reasons are kept for today only."
@@ -4702,7 +4702,7 @@
     },
     "delay": {
       "title": "Delay attribution",
-      "none": "No overdue task.",
+    "none": "No overdue task.",
       "unassigned": "Not assigned",
       "type": {
         "cw_contractor": "CW contractor",
@@ -9006,6 +9006,25 @@
     "cancel": "Go back",
     "confirm": "Submit anyway"
   },
+  "studioReg": {
+    "title": "Register steps",
+    "hint": "A register placed here sits in the workflow at its position with its dependencies. It keeps no state of its own and blocks nothing; the counts come from its own approvals.",
+    "add": "Place a register",
+    "register": "Register",
+    "after": "Placed after (task or milestone code)",
+    "predecessors": "Waits for (codes, comma separated)",
+    "successors": "Comes before (codes, comma separated)",
+    "place": "Place",
+    "placed": "Register placed",
+    "remove": "Remove the step",
+    "remove_hint": "Only the placement goes; the register and its records stay.",
+    "removed": "Register step removed",
+    "none": "No register is placed in this version yet.",
+    "position": "after {{code}}",
+    "waits": "waits for {{codes}}",
+    "before": "comes before {{codes}}",
+    "status": "{{approved}} approved · {{open}} open"
+    },
   "studio": {
     "title": "Workflow Studio",
     "crumb_settings": "Settings",

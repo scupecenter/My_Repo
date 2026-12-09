@@ -64,6 +64,14 @@ const insertPreviewBody = z.object({
 }).strict();
 const taskInsertBody = z.object({ ...insertFields, add_to_open_sites: z.boolean().optional(), reason, confirm_master_impact: confirmImpact }).strict();
 const successorsBody = z.object({ successors: z.array(code).max(100), reason }).strict();
+const registerStepPreviewBody = z.object({
+  after_code: code.nullable().optional(), predecessors: z.array(code).max(100).optional(), successors: z.array(code).max(100).optional(),
+}).strict();
+const registerStepInsertBody = z.object({
+  register: z.string().trim().min(1).max(60), after_code: code.nullable().optional(),
+  predecessors: z.array(code).max(100).optional(), successors: z.array(code).max(100).optional(), reason,
+}).strict();
+const registerStepRemoveBody = z.object({ register: z.string().trim().min(1).max(60), reason }).strict();
 const selection = z.object({
   site_ids: z.array(uuidSchema).max(1000).optional(),
   filter: z.object({ region_id: z.array(z.number().int()).optional(), from_version: z.number().int().optional(), overall_status: z.array(z.string()).optional() }).strict().optional(),
@@ -190,6 +198,34 @@ export class WorkflowEditorService {
     const etag = await this.gate(auth, 'task_definitions', 'edit', ifMatch);
     const { reason: why, confirm_master_impact: confirm, ...patch } = b;
     return this.one(Prisma.sql`SELECT admin_wf_task_update(${version}::int, ${etag}::int, ${task}::text, ${JSON.stringify(patch)}::jsonb, ${why}::text, ${confirm ?? null}::text) AS r`);
+  }
+
+  /** Migration 9551 (F16): register steps of a version with their links and the read-only derived status of each register. */
+  async registerSteps(version: number): Promise<Json> {
+    await this.access.requireAdmin('task_definitions', 'view');
+    return this.one(Prisma.sql`SELECT admin_wf_register_steps(${version}::int) AS r`);
+  }
+
+  /** Migration 9551: the preview of a register placement; nothing is written. */
+  async previewRegisterStep(version: number, raw: unknown): Promise<Json> {
+    const b = parse(registerStepPreviewBody, raw);
+    await this.access.requireAdmin('task_definitions', 'view');
+    return this.one(Prisma.sql`SELECT admin_wf_register_step_preview(${version}::int, ${b.after_code ?? null}::text, ${b.predecessors ?? []}::text[], ${b.successors ?? []}::text[]) AS r`);
+  }
+
+  /** Migration 9551: a register is placed in the version at a position with dependencies (placement only, no engine). */
+  async insertRegisterStep(auth: AuthContext, version: number, ifMatch: string | undefined, raw: unknown): Promise<Json> {
+    const b = parse(registerStepInsertBody, raw);
+    const etag = await this.gate(auth, 'task_definitions', 'create', ifMatch);
+    return this.one(Prisma.sql`SELECT admin_wf_register_step_insert(${version}::int, ${etag}::int, ${b.register}::text, ${b.after_code ?? null}::text,
+      ${b.predecessors ?? []}::text[], ${b.successors ?? []}::text[], ${b.reason}::text) AS r`);
+  }
+
+  /** Migration 9551: a register step leaves the version; the register itself and its records are untouched. */
+  async removeRegisterStep(auth: AuthContext, version: number, ifMatch: string | undefined, raw: unknown): Promise<Json> {
+    const b = parse(registerStepRemoveBody, raw);
+    const etag = await this.gate(auth, 'task_definitions', 'edit', ifMatch);
+    return this.one(Prisma.sql`SELECT admin_wf_register_step_remove(${version}::int, ${etag}::int, ${b.register}::text, ${b.reason}::text) AS r`);
   }
 
   /** Migration 0096: the task that closes its milestone (one per milestone) is chosen in a draft; the structural freeze stops it. */

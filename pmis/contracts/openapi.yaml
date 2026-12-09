@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: Sham PMIS API
-  version: 0.15.8905
+  version: 0.15.9551
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9551 (2026-12-09): register steps in the workflow editor (plan 2026-11-15 F16, batch 5; migration 9551, mirror `db/sql/9551_wf_register_steps.sql`). Additive. A register (Car Dispatcher, Financial Advances, or any active register) is placed in a workflow version at a position with predecessor and successor links to tasks and milestones - placement only, no engine: the step keeps no state and gates nothing, and its read adds the register's derived status from its own record approvals. New paths: `GET /workflow/versions/{version}/register-steps` (`listRegisterSteps`), `POST /workflow/versions/{version}/register-steps/preview` (`previewRegisterStep`), `POST /workflow/versions/{version}/register-steps` (`insertRegisterStep`, reason, If-Match, step-up), `POST /workflow/versions/{version}/register-steps/remove` (`removeRegisterStep`, reason, If-Match, step-up). New tables `workflow_register_steps` and `wf_register_step_links`, copied into a new draft by `admin_create_workflow_draft`. New schemas `RegisterStepPlan`, `RegisterStep`, `RegisterStepsResult`. No permission, role or grant change beyond the new doors; the editor's `task_definitions` right covers the steps.
     - 0.15.6021 (2026-12-04): item 29, recurrence of and the carry-over of open meeting actions (migration 6021, mirror `db/sql/6021_recurrence_carry_over.sql`; spec `docs/spec/recurrence-and-carry-over.md`). Additive. (1) `RegisterRecord.recurrence_of` (`id`, `state`; absent when empty): the previous occurrence of a recurring record, set by the schedule job (`pm_schedule_mark_generated`) when it opens the next one; read under the caller's own visibility. New column `register_records.recurrence_of_entity_id`. (2) The setting `meetings.carry_over` (`enabled`, default false) with `GET`/`PUT /settings/meeting-carry-over` (`admin.settings`, reason, If-Match, audit `meeting_carry_over_update`). (3) `GET /registers/meetings/records/{record_id}/carry-state` and `POST /registers/meetings/records/{record_id}/carry-actions`: the open rows of the child list `action_items_list` (status in the ActionStatus group `open`) of the previous meeting of the same title and region are copied into this meeting while it is in entry, through the register's own save (edit right, region, lock and field rules of a normal edit), once per source row, up to the list limit. New child column `carried_from` on `action_items_list` (text, `<entity id>#<row number>`). The POST needs the database EXECUTE of `meeting_carry_actions`, which is a separate step; until it is given the answer is 403 `action_forbidden`.
     - 0.15.8857 (2026-12-07): the UI design list and the delay-party list (migration 8857, mirror `db/sql/8857_sham_brand_delay_party.sql`). Non-additive. `UiBrand` is `current`, `sham`, `executive`, `field`, `obsidian`, `sahara` (users.ui_brand, `ui.identity` default_brand, `PATCH /me/profile`) and `DelayParty` is `gecol`, `hlc`, `client`, `contractor`, `external`, `sham` (`POST /tasks/{task_id}/delay-periods`). The design changes the sidebar, the accent, the page background, lines and type size only, never the status colours. A delay period is attributed to its party; the value is checked by `delay_period_propose`.
     - 0.15.9152 (2026-12-07): P-18, settings inheritance system > global > project > user (migration 9152, mirror `db/sql/9152_settings_inheritance.sql`). Additive. New table `settings_scoped` (one row per key and scope owner; scopes `system`, `project`, `user`, `device`; the `global` layer stays the `settings` table itself, so every existing reader and writer is unchanged). New `GET /settings/resolved` (`getResolvedSetting`, `admin.settings` view): the effective value of one key for the caller, with the scope it won at (user, then device, then project, then global, then system; a device override beats the project default but never the user's own choice). New `GET /settings/scoped` (`listScopedSettings`, `admin.settings` view): the rows of one list (admin, user, device or multi-project). New `PUT /settings/scoped` (`saveScopedSetting`) and `DELETE /settings/scoped` (`deleteScopedSetting`, both `admin.settings` edit, reason, audited `scoped_setting_update` / `scoped_setting_delete`); the global layer is not writable here — it stays owned by the existing per-setting doors. No permission, role or grant change; the new table, grants and functions are listed in the pull request for the owner.
@@ -7046,6 +7047,147 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/TaskInsertResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /workflow/versions/{version}/register-steps:
+    get:
+      tags: [workflow]
+      operationId: listRegisterSteps
+      summary: Register steps of a workflow version, with their links and the derived status of each register
+      description: |
+        Migration 9551 (F16). The registers placed in the version, each with its position anchor, predecessor and successor task codes and a read-only
+        `status` (record counts by state and the last approval, from the register's own matrix approvals). Placement only: a step keeps no state and gates nothing.
+      x-db-path: admin_wf_register_steps
+      parameters:
+        - $ref: '#/components/parameters/WorkflowVersionNo'
+      responses:
+        '200':
+          description: The register steps.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RegisterStepsResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [workflow]
+      operationId: insertRegisterStep
+      summary: Place a register in the version as a step with a position and dependencies (placement only, no engine)
+      description: |
+        Migration 9551 (F16). The register must be active and not already a step of this version (422 on `/register`, code `exists`). The position anchor and the
+        predecessor and successor codes must be active tasks or milestones of the version (422 on the field, code `unknown`); a successor that already comes before
+        a chosen predecessor is a cycle (422 on `/successors`, code `cycle`). Needs a reason, `If-Match` and a step-up; audited `workflow_register_step_insert`.
+      x-step-up: true
+      x-db-path: admin_wf_register_step_insert (app_actor_is_admin('task_definitions', 'create'))
+      parameters:
+        - $ref: '#/components/parameters/WorkflowVersionNo'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [register, reason]
+              properties:
+                register: { type: string, minLength: 1, maxLength: 60 }
+                after_code: { type: [string, 'null'] }
+                predecessors: { type: array, items: { type: string } }
+                successors: { type: array, items: { type: string } }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '201':
+          description: Placed.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [register_key, step_id, version]
+                properties:
+                  register_key: { type: string }
+                  step_id: { type: string, format: uuid }
+                  version: { $ref: '#/components/schemas/WorkflowVersion' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /workflow/versions/{version}/register-steps/preview:
+    post:
+      tags: [workflow]
+      operationId: previewRegisterStep
+      summary: Preview the placement of a register step (nothing is written)
+      description: |
+        Migration 9551. The same validation as the insert: unknown anchor, predecessor or successor codes and a cycle come back as `valid` false with the errors.
+      x-db-path: admin_wf_register_step_preview
+      parameters:
+        - $ref: '#/components/parameters/WorkflowVersionNo'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                after_code: { type: [string, 'null'] }
+                predecessors: { type: array, items: { type: string } }
+                successors: { type: array, items: { type: string } }
+      responses:
+        '200':
+          description: The preview.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RegisterStepPlan' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /workflow/versions/{version}/register-steps/remove:
+    post:
+      tags: [workflow]
+      operationId: removeRegisterStep
+      summary: A register step leaves the version; the register itself and its records are untouched
+      description: |
+        Migration 9551. 422 on `/register` (code `unknown`) when the register is not a step of this version. Needs a reason, `If-Match` and a step-up;
+        audited `workflow_register_step_remove`.
+      x-step-up: true
+      x-db-path: admin_wf_register_step_remove (app_actor_is_admin('task_definitions', 'edit'))
+      parameters:
+        - $ref: '#/components/parameters/WorkflowVersionNo'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [register, reason]
+              properties:
+                register: { type: string, minLength: 1, maxLength: 60 }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: Removed.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [register_key, removed, version]
+                properties:
+                  register_key: { type: string }
+                  removed: { type: boolean }
+                  version: { $ref: '#/components/schemas/WorkflowVersion' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -32568,6 +32710,44 @@ components:
         predecessors_before: { type: array, items: { type: string } }
         removed_links: { type: array, items: { type: string }, description: 'Direct links from the chosen predecessors that go (only with remove_direct_links).' }
         predecessors_after: { type: array, items: { type: string }, description: 'Without the new task, which is added to every successor.' }
+    RegisterStepPlan:
+      type: object
+      required: [valid, errors, after_code, predecessors, successors]
+      properties:
+        valid: { type: boolean }
+        errors: { type: array, items: { type: object, required: [path, code, message], properties: { path: { type: string }, code: { type: string }, message: { type: string } } } }
+        after_code: { type: [string, 'null'] }
+        predecessors: { type: array, items: { type: string } }
+        successors: { type: array, items: { type: string } }
+    RegisterStep:
+      type: object
+      required: [register_key, name_en, name_ar, kind, after_code, predecessors, successors, status]
+      properties:
+        register_key: { type: string }
+        name_en: { type: string }
+        name_ar: { type: [string, 'null'] }
+        kind: { type: string }
+        after_code: { type: [string, 'null'] }
+        predecessors: { type: array, items: { type: string } }
+        successors: { type: array, items: { type: string } }
+        status:
+          type: object
+          required: [entry, in_review, in_approval, approved, voided, last_approved_at]
+          description: Read-only derived status of the register, from its own record approvals; the step keeps no state of its own.
+          properties:
+            entry: { type: integer }
+            in_review: { type: integer }
+            in_approval: { type: integer }
+            approved: { type: integer }
+            voided: { type: integer }
+            last_approved_at: { type: [string, 'null'], format: date-time }
+    RegisterStepsResult:
+      type: object
+      required: [version, status, steps]
+      properties:
+        version: { type: integer }
+        status: { type: string }
+        steps: { type: array, items: { $ref: '#/components/schemas/RegisterStep' } }
     TaskInsertPreview:
       type: object
       required: [valid, errors, predecessors, successors, rewiring, removed_link_count, warnings, version_status, open_sites]

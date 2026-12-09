@@ -19,6 +19,10 @@ const seed = (): Ver[] => [{
   tasks: [t('A1', 'MS1', 1, 'SAR', 'تقرير المسح'), t('A2', 'MS1', 2, 'TSSR', 'تقرير TSSR', ['A1']), t('A4', 'MS1', 3, 'LLD', 'التصميم المنخفض المستوى', ['A2']), t('B1', 'MS2', 1, 'PR email', 'بريد طلب الشراء'), t('B2', 'MS2', 2, 'PO email', 'بريد أمر الشراء', ['B1'])],
 }];
 let state = seed();
+/** Migration 9551 (F16): the register steps per version. Placement only; the mock derives a fixed status. */
+interface RegStep { register_key: string; name_en: string; name_ar: string | null; after_code: string | null; predecessors: string[]; successors: string[] }
+let regSteps: Record<number, RegStep[]> = {};
+const REG_NAMES: Record<string, [string, string]> = { car_dispatcher: ['Car Dispatcher', 'موزع السيارات'], financial_advances: ['Financial Advances', 'العهد المالية'] };
 /** The archive of deleted versions (contract 0.15.436): the version object itself, so a restore puts it back as it was. */
 const archive: { id: string; at: string; reason: string; v: (typeof state)[number]; restored: boolean }[] = [];
 interface Mig { id: string; site_id: string; site_code: string; from_version: number; to_version: number; reason: string; migrated_at: string; reverted_at: string | null; revertible: boolean }
@@ -27,7 +31,7 @@ type SlaWeightMock = { counts: boolean; value: number; group: string | null; sla
 const slaW = new Map<string, SlaWeightMock>();
 /** Test hook: set the lock mode of the live (published) version. */
 export const setLiveLockModeMock = (m: 'strict' | 'open') => { for (const v of state) if (v.status === 'published') { v.lock_mode = m; v.etag += 1; } };
-export const resetWorkflowEditorMock = () => { state = seed(); migrations = []; slaW.clear(); resetSiteColumnsMock(); };
+export const resetWorkflowEditorMock = () => { state = seed(); migrations = []; slaW.clear(); regSteps = {}; resetSiteColumnsMock(); };
 /** Until someone drafts a version, the reads fall through to the settings mock that the matrix and the rules screens already use. */
 const untouched = () => state.length === 1 && state[0]!.etag === 1;
 
@@ -99,6 +103,7 @@ export const workflowEditorHandlers = [
     if (!p) return problem(404, 'not_found', 'The parent version does not exist.');
     const v: Ver = { ...structuredClone(p), version: Math.max(...state.map((x) => x.version)) + 1, status: 'draft', etag: 1, reason: b.reason ?? null, parent: p.version };
     state.push(v);
+    regSteps[v.version] = structuredClone(regSteps[p.version] ?? []);
     return reply(v, 201);
   }),
   http.get(`${B}/workflow/versions/:version`, ({ params }) => {
@@ -191,6 +196,52 @@ export const workflowEditorHandlers = [
     }
     v.etag += 1;
     return HttpResponse.json({ task_code: b.code, warnings: pl.warnings, rewiring: pl.rewiring, open_sites_added: b.add_to_open_sites && v.status === 'published' ? 12 : 0, version: json(v) }, { status: 201, headers: { ETag: `"${v.etag}"` } });
+  }),
+  // Migration 9551 (F16): the register steps of a version - placement only, with the derived status of each register.
+  http.get(`${B}/workflow/versions/:version/register-steps`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const v = state.find((x) => x.version === Number(params.version));
+    if (!v) return problem(404, 'not_found', 'The workflow version does not exist.');
+    return HttpResponse.json({ version: v.version, status: v.status, steps: (regSteps[v.version] ?? []).map((r) => ({ ...r, kind: 'register', status: { entry: 1, in_review: 0, in_approval: 1, approved: 5, voided: 0, last_approved_at: '2026-12-08T10:00:00.000Z' } })) });
+  }),
+  http.post(`${B}/workflow/versions/:version/register-steps/preview`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    if (!canEdit()) return problem(403, 'action_forbidden', 'You need view on task definitions.');
+    const v = state.find((x) => x.version === Number(params.version));
+    if (!v) return problem(404, 'not_found', 'The workflow version does not exist.');
+    const b = (await request.json()) as { after_code?: string | null; predecessors?: string[]; successors?: string[] };
+    const preds = [...new Set(b.predecessors ?? [])];
+    const succs = [...new Set(b.successors ?? [])];
+    const errors: { path: string; code: string; message: string }[] = [];
+    if (b.after_code && !v.tasks.some((x) => x.task_code === b.after_code)) errors.push({ path: '/after_code', code: 'unknown', message: 'unknown anchor' });
+    if (preds.some((c) => !v.tasks.some((x) => x.task_code === c))) errors.push({ path: '/predecessors', code: 'unknown', message: 'unknown predecessor' });
+    if (succs.some((c) => !v.tasks.some((x) => x.task_code === c))) errors.push({ path: '/successors', code: 'unknown', message: 'unknown successor' });
+    if (errors.length === 0 && succs.some((sc) => preds.some((p) => reaches(v, p, sc)))) errors.push({ path: '/successors', code: 'cycle', message: 'cycle' });
+    return HttpResponse.json({ valid: errors.length === 0, errors, after_code: b.after_code ?? null, predecessors: preds, successors: succs });
+  }),
+  http.post(`${B}/workflow/versions/:version/register-steps`, async ({ params, request }) => {
+    const b = (await request.json()) as { register?: string; after_code?: string | null; predecessors?: string[]; successors?: string[]; reason?: string };
+    const w = write(params, request, b); if ('r' in w) return w.r;
+    const v = w.v;
+    if (!b.register) return fieldErr('/register', 'required');
+    if ((regSteps[v.version] ?? []).some((r) => r.register_key === b.register)) return fieldErr('/register', 'exists');
+    for (const c of [...(b.predecessors ?? []), ...(b.successors ?? []), ...(b.after_code ? [b.after_code] : [])]) {
+      if (!v.tasks.some((x) => x.task_code === c)) return fieldErr('/predecessors', 'unknown');
+    }
+    const names = REG_NAMES[b.register] ?? [b.register, b.register];
+    const step: RegStep = { register_key: b.register, name_en: names[0]!, name_ar: names[1]!, after_code: b.after_code ?? null, predecessors: b.predecessors ?? [], successors: b.successors ?? [] };
+    regSteps[v.version] = [...(regSteps[v.version] ?? []), step];
+    v.etag += 1;
+    return HttpResponse.json({ step_id: '00000000-0000-4000-8000-000000009551', register_key: b.register, version: json(v) }, { status: 201, headers: { ETag: `"${v.etag}"` } });
+  }),
+  http.post(`${B}/workflow/versions/:version/register-steps/remove`, async ({ params, request }) => {
+    const b = (await request.json()) as { register?: string; reason?: string };
+    const w = write(params, request, b); if ('r' in w) return w.r;
+    const v = w.v;
+    if (!(regSteps[v.version] ?? []).some((r) => r.register_key === b.register)) return fieldErr('/register', 'unknown');
+    regSteps[v.version] = (regSteps[v.version] ?? []).filter((r) => r.register_key !== b.register);
+    v.etag += 1;
+    return HttpResponse.json({ register_key: b.register, removed: true, version: json(v) }, { headers: { ETag: `"${v.etag}"` } });
   }),
   // F14 (migration 0109/0110, contract 0.15.26): SLA rule and weight of a task; the mock keeps them per task code.
   http.get(`${B}/workflow/versions/:version/sla-weight`, ({ params }) => {

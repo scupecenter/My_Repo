@@ -107,6 +107,37 @@ export class WorkflowEditorController {
     return r;
   }
 
+  /** Migration 9551 (F16): the register steps of a version with their links and derived status. */
+  @Get('versions/:version/register-steps')
+  registerSteps(@Param('version', ParseIntPipe) version: number): Promise<Json> {
+    return this.editor.registerSteps(version);
+  }
+
+  /** Migration 9551: the preview of a register placement; nothing is written. */
+  @Post('versions/:version/register-steps/preview')
+  @HttpCode(200)
+  previewRegisterStep(@Param('version', ParseIntPipe) version: number, @Body() body: unknown): Promise<Json> {
+    return this.editor.previewRegisterStep(version, body);
+  }
+
+  /** Migration 9551: place a register in the version (step-up; If-Match). */
+  @Post('versions/:version/register-steps')
+  @HttpCode(201)
+  async insertRegisterStep(@Auth() auth: AuthContext, @Param('version', ParseIntPipe) version: number, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<Json> {
+    const r = await this.editor.insertRegisterStep(auth, version, ifMatch, body);
+    this.tag(res, (r.version ?? {}) as Json);
+    return r;
+  }
+
+  /** Migration 9551: a register step leaves the version (step-up; If-Match). */
+  @Post('versions/:version/register-steps/remove')
+  @HttpCode(200)
+  async removeRegisterStep(@Auth() auth: AuthContext, @Param('version', ParseIntPipe) version: number, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<Json> {
+    const r = await this.editor.removeRegisterStep(auth, version, ifMatch, body);
+    this.tag(res, (r.version ?? {}) as Json);
+    return r;
+  }
+
   /** Migration 0110: the SLA rule and the weight of each task of a version. */
   @Get('versions/:version/sla-weight')
   slaWeightItems(@Param('version', ParseIntPipe) version: number): Promise<Json> {
