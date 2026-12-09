@@ -26,6 +26,13 @@ CREATE TABLE link_types (
   updated_by  uuid
 );
 COMMENT ON TABLE link_types IS '0922 (FR-2): the kinds of link kept in record_links. Seeded by migration; labels, active flag and order are edited in Settings > Registers > Link types through admin_save_link_type.';
+-- Review audit batch 6: row-level security on, like every other table (tools/check-rls.mjs). link_types is a global catalogue with no site data:
+-- the app role reads it (record_links_of runs as the caller), nothing else changes. The owner pmis_definer is not subject to the policies and does the writes
+-- (admin_save_link_type); the data reset (app_is_seeding()) may write it. No grant is added.
+ALTER TABLE link_types ENABLE ROW LEVEL SECURITY;
+ALTER TABLE link_types FORCE ROW LEVEL SECURITY;
+CREATE POLICY rls_select ON link_types FOR SELECT USING (true);
+CREATE POLICY rls_seed_write ON link_types FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 INSERT INTO link_types (code, name_en, name_ar, from_kind, to_kind, source, sort_order) VALUES
   ('register_field', 'Register link field', 'حقل ربط سجل', 'register_record', 'register_record', 'register_field', 10);
 
@@ -55,6 +62,7 @@ CREATE POLICY rls_seed_write ON record_links FOR ALL USING (app_is_seeding()) WI
 CREATE OR REPLACE FUNCTION record_links_sync(p_register text, p_entity uuid) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
+  -- grant-gate: trigger-only sync; runs from the z_record_links_sync / z_record_links_gone triggers on register_records and register_links, never called by the API directly. Rebuilds the derived register_field links of the touched rows only.
   DELETE FROM public.record_links l
    WHERE l.link_type = 'register_field'
      AND (p_entity IS NULL OR l.from_id = p_entity)
@@ -128,6 +136,35 @@ BEGIN
     'source', t.source, 'is_active', t.is_active, 'sort_order', t.sort_order, 'version', t.version,
     'link_count', (SELECT count(*) FROM public.record_links l WHERE l.link_type = t.code)) ORDER BY t.sort_order, t.code), '[]'::jsonb)
   FROM public.link_types t);
+END $$;
+
+CREATE OR REPLACE FUNCTION admin_save_link_type(p_code text, p_patch jsonb, p_reason text, p_version integer) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE cur public.link_types%ROWTYPE; before jsonb; after jsonb; errs jsonb := '[]'::jsonb; k text; n_en text; n_ar text; act boolean; srt int;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  SELECT * INTO cur FROM public.link_types WHERE code = p_code FOR UPDATE;
+  IF NOT FOUND THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'Unknown link type.')); END IF;
+  IF p_version IS NOT NULL AND p_version <> cur.version THEN PERFORM public.wf_err('precondition_failed'); END IF;
+  IF jsonb_typeof(p_patch) <> 'object' THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/', 'invalid', 'An object.'))); END IF;
+  FOR k IN SELECT jsonb_object_keys(p_patch) LOOP
+    IF NOT (k = ANY (ARRAY['name_en', 'name_ar', 'is_active', 'sort_order'])) THEN errs := errs || public.reg_err_item('/' || k, 'unknown_field', 'name_en, name_ar, is_active or sort_order.'); END IF;
+  END LOOP;
+  n_en := coalesce(p_patch ->> 'name_en', cur.name_en);
+  n_ar := CASE WHEN p_patch ? 'name_ar' THEN nullif(btrim(p_patch ->> 'name_ar'), '') ELSE cur.name_ar END;
+  IF char_length(btrim(n_en)) NOT BETWEEN 2 AND 100 THEN errs := errs || public.reg_err_item('/name_en', 'invalid', '2 to 100 characters.'); END IF;
+  IF p_patch ? 'is_active' AND jsonb_typeof(p_patch -> 'is_active') <> 'boolean' THEN errs := errs || public.reg_err_item('/is_active', 'invalid', 'true or false.'); END IF;
+  IF p_patch ? 'sort_order' AND (jsonb_typeof(p_patch -> 'sort_order') <> 'number' OR (p_patch ->> 'sort_order') !~ '^[0-9]{1,5}$') THEN errs := errs || public.reg_err_item('/sort_order', 'invalid', 'A whole number 0 to 99999.'); END IF;
+  IF errs <> '[]'::jsonb THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs)); END IF;
+  act := coalesce((p_patch ->> 'is_active')::boolean, cur.is_active);
+  srt := coalesce((p_patch ->> 'sort_order')::int, cur.sort_order);
+  before := jsonb_build_object('code', cur.code, 'name_en', cur.name_en, 'name_ar', cur.name_ar, 'is_active', cur.is_active, 'sort_order', cur.sort_order, 'version', cur.version);
+  UPDATE public.link_types SET name_en = btrim(n_en), name_ar = n_ar, is_active = act, sort_order = srt, version = version + 1, updated_at = now(), updated_by = public.app_actor() WHERE code = p_code;
+  SELECT jsonb_build_object('code', t.code, 'name_en', t.name_en, 'name_ar', t.name_ar, 'is_active', t.is_active, 'sort_order', t.sort_order, 'version', t.version) INTO after FROM public.link_types t WHERE t.code = p_code;
+  PERFORM public.log_audit_write('link_type_update', 'link_type', p_code, before, after, btrim(p_reason));
+  RETURN after || jsonb_build_object('from_kind', cur.from_kind, 'to_kind', cur.to_kind, 'source', cur.source,
+    'link_count', (SELECT count(*) FROM public.record_links l WHERE l.link_type = p_code));
 END $$;
 
 -- Ownership and grants (0166 pattern). The app role reads record_links through row-level security and writes nothing.
