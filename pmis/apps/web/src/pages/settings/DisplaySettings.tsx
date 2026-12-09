@@ -11,6 +11,7 @@ import { fieldErrors } from '@/lib/fields';
 import { DENSITIES, DISPLAY_SEED } from '@/lib/tablePrefs';
 import { FieldErr } from './Calendar';
 import { Switch } from '@/components/ui';
+import { Switch } from '@/components/ui/Switch';
 
 /**
  * Administration > Settings > Display (W8 item 4, migration 0148): the defaults of the Display menu of every site-data table (text size, alignment of

@@ -10,6 +10,7 @@ import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
 import { Switch } from '@/components/ui';
+import { Switch } from '@/components/ui/Switch';
 
 /**
  * Administration > Settings > Screens > Data hub: every Data hub setting in one place. Which widgets show on the landing page, whether the Uploads & batches

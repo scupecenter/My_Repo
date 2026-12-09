@@ -5,6 +5,7 @@ import { setSwipe, swipeOn } from "@/lib/swipe";
 import { celebrateOn, onAirBoardOn, setCelebrate, setOnAirBoard } from "@/lib/celebrate";
 import { applyMotion, currentMotion, type MotionPref } from "@/lib/motion";
 import { Switch } from '@/components/ui';
+import { Switch } from '@/components/ui/Switch';
 
 const CHOICES: MotionPref[] = ["auto", "reduced"];
 
