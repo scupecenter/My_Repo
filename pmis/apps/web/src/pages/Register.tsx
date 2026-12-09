@@ -63,6 +63,7 @@ import { useOpenRecordMode } from "@/lib/openRecordPref";
 import { GridCellEditor, INLINE_TYPES } from "@/components/GridCellEditor";
 import { FieldValue } from "@/components/FieldValue";
 import { RegisterGrid } from "@/components/RegisterGrid";
+import { StandardTable } from "@/components/StandardTable";
 import { RejectDialog } from "@/components/RejectDialog";
 import { TemplateUploadDialog } from "@/components/TemplateUploadDialog";
 import { Holders } from "@/components/HolderChip";
@@ -107,7 +108,7 @@ import { FindReplaceDialog } from "@/components/FindReplaceDialog";
 import { BatchEditBar } from "@/components/BatchEditBar";
 import { useBatchEdit } from "@/lib/useBatchEdit";
 import { MoreMenu, PageHeader } from "@/components/PageHeader";
-import { displayAttrs, PastedChip, ROWNO_COL, RowNo, SearchBox, ShownFooter, TableCount, TableToolbar } from "@/components/TableStandard";
+import { PastedChip, ROWNO_COL, RowNo, SearchBox, ShownFooter, TableCount, TableToolbar } from "@/components/TableStandard";
 import type { CountedPage } from "@/api/types";
 import {
   ActiveChips,
@@ -115,13 +116,7 @@ import {
   ColumnMenu,
   Empty,
   gxRow,
-  HeaderRow,
-  pin,
-  rowPad,
-  SelectBox,
   StatusChip,
-  totalWidth,
-  tracks,
   Trunc,
   useAutoFit,
   useTablePrefs,
@@ -427,7 +422,6 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
           }[id] ?? id,
         );
   };
-  const W = totalWidth(tbl.cols, true);
   const real = items.filter((r) => !r.id.startsWith("tmp-"));
   const flip = (id: string) =>
     setPicked((p) => {
@@ -1337,115 +1331,92 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             <RegisterTimeline def={def} records={real} onOpen={setRecord} partial={partial} />
           )}
           {layout === "list" && (
-          <div className="card gx overflow-hidden" {...displayAttrs(tbl.display)} data-testid="register-list-card">
-            <div
-              className="relative max-h-[calc(100vh-18rem)] min-h-40 overflow-auto"
-              data-testid="register-scroll"
-            >
-              <HeaderRow
-                api={tbl}
-                label={label}
-                colMenu={grid.colMenu}
-                select={{
+          <StandardTable<RegisterRecord>
+            screen={`register-${key}`}
+            testid="register-list-table"
+            exportName={`register-${key}`}
+            cols={defs.map((d) => ({
+              id: d.id, label: label(d.id), w: d.w, min: d.min, max: d.max, pinned: d.pinned, off: d.off,
+              text: () => "", action: true,
+              cell: (r: RegisterRecord, i: number) => (d.id === "rowno" ? <span data-testid="reg-row-no"><RowNo n={i + 1} /></span> : cell(d.id, r)),
+            }))}
+            rows={items}
+            rowId={(r) => r.id}
+            list={{
+              table: tbl,
+              colMenu: grid.colMenu,
+              cardTestId: "register-list-card",
+              scrollTestId: "register-scroll",
+              listTestId: "register-list",
+              select: {
+                head: {
                   checked: allPicked,
                   indeterminate: picked.size > 0,
-                  onChange: () =>
-                    setPicked(
-                      allPicked ? new Set() : new Set(real.map((r) => r.id)),
-                    ),
+                  onChange: () => setPicked(allPicked ? new Set() : new Set(real.map((r) => r.id))),
                   label: t("table.select_all"),
                   testid: "register-select-all",
-                }}
-              />
-              <div
-                data-testid="register-list"
-                role="list"
-                style={{ minWidth: W }}
-              >
-                {items.map((r, i) => {
-                  const tmp = r.id.startsWith("tmp-"),
-                    on = picked.has(r.id),
-                    cur = recordId === r.id;
-                  const g = gxRow(i, { picked: on, current: cur, muted: tmp });
-                  return (
-                    <div
-                      key={r.id}
-                      role="listitem"
-                      tabIndex={0}
-                      aria-current={on || cur ? 'true' : undefined}
-                      onKeyDown={(e) => {
-                        if (
-                          (e.key === "Enter" || e.key === " ") &&
-                          e.target === e.currentTarget
-                        ) {
-                          e.preventDefault();
-                          // Enter opens the record, Space shows the quick preview
-                          if (!tmp) {
-                            if (e.key === " ") setPreviewId(r.id);
-                            else setRecord(r.id);
-                          }
-                        }
-                      }}
-                      data-row-duplicate={tmp ? undefined : r.id}
-                      data-testid={`reg-row-${r.id}`}
-                      data-state={r.state}
-                      data-locked={r.locked || undefined}
-                      data-current={cur || undefined}
-                      data-zebra={g["data-zebra"]}
-                      data-picked={g["data-picked"]}
-                      onClick={() => !tmp && setRecord(r.id)}
-                      data-fmt-row={rowFmt(r)?.tone}
-                      title={rowFmt(r) ? t("fmt.rule_hint", { rule: ruleText(rowFmt(r)!, formatCols, t) }) : undefined}
-                      style={{ gridTemplateColumns: tracks(tbl.cols, true), ...(rowFmt(r) ? TONE_STYLE[rowFmt(r)!.tone] : {}) }}
-                      className={`grid w-full cursor-pointer items-center border-b border-line text-start text-sm ${rowPad(tbl.density)} ${g.className}`}
-                    >
-                      <div className="sticky start-0 z-10 flex items-center justify-center gap-1 bg-inherit">
-                        {!tmp && (
-                          <SelectBox
-                            checked={on}
-                            onChange={() => flip(r.id)}
-                            label={t("table.select_row", {
-                              code: r.site_code ?? r.id,
-                            })}
-                            testid={`reg-select-${r.id}`}
-                          />
-                        )}
-                      </div>
-                      {tbl.cols.map((c) => {
-                        const p = pin(c, true, tbl.cols);
-                        return (
-                          <div
-                            key={c.id}
-                            data-col={c.id}
-                            className={`min-w-0 px-2 ${p.className}`}
-                            data-fmt={c.id.startsWith("f:") ? cellFmt(c.id, r)?.tone : undefined}
-                            title={c.id.startsWith("f:") && cellFmt(c.id, r) ? t("fmt.rule_hint", { rule: ruleText(cellFmt(c.id, r)!, formatCols, t) }) : undefined}
-                            style={{ ...p.style, ...(c.id.startsWith("f:") && cellFmt(c.id, r) ? { ...TONE_STYLE[cellFmt(c.id, r)!.tone], borderInlineStart: "3px solid currentColor" } : {}) }}
-                          >
-                            {c.id === "rowno" ? <span data-testid="reg-row-no"><RowNo n={i + 1} /></span> : cell(c.id, r)}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  );
-                })}
-                {list.isLoading && <LoadingSkeleton />}
-                {list.isSuccess &&
-                  !items.length &&
-                  (activeFilters ? (
-                    <NoResults testid="register-empty" onClear={clearAll} />
-                  ) : (
-                    <EmptyState
-                      testid="register-empty"
-                      title={t("registers.empty")}
-                    />
-                  ))}
-                {list.isError && (
-                  <ErrorState onRetry={() => void list.refetch()} />
-                )}
-              </div>
-            </div>
-          </div>
+                },
+                checked: (r) => picked.has(r.id),
+                onChange: (r) => flip(r.id),
+                label: (r) => t("table.select_row", { code: r.site_code ?? r.id }),
+                testid: (r) => `reg-select-${r.id}`,
+                hidden: (r) => r.id.startsWith("tmp-"),
+              },
+              rowProps: (r, i) => {
+                const tmp = r.id.startsWith("tmp-"), on = picked.has(r.id), cur = recordId === r.id;
+                const g = gxRow(i, { picked: on, current: cur, muted: tmp });
+                const rf = rowFmt(r);
+                return {
+                  current: on || cur,
+                  attrs: {
+                    "data-row-duplicate": tmp ? undefined : r.id,
+                    "data-testid": `reg-row-${r.id}`,
+                    "data-state": r.state,
+                    "data-locked": r.locked || undefined,
+                    "data-current": cur || undefined,
+                    "data-zebra": g["data-zebra"],
+                    "data-picked": g["data-picked"],
+                    "data-fmt-row": rf?.tone,
+                  },
+                  title: rf ? t("fmt.rule_hint", { rule: ruleText(rf, formatCols, t) }) : undefined,
+                  style: rf ? TONE_STYLE[rf.tone] : undefined,
+                  className: g.className,
+                  onClick: () => { if (!tmp) setRecord(r.id); },
+                  onKeyDown: (e) => {
+                    if ((e.key === "Enter" || e.key === " ") && e.target === e.currentTarget) {
+                      e.preventDefault();
+                      // Enter opens the record, Space shows the quick preview
+                      if (!tmp) {
+                        if (e.key === " ") setPreviewId(r.id);
+                        else setRecord(r.id);
+                      }
+                    }
+                  },
+                };
+              },
+              cellProps: (cid, r) => {
+                const cf = cid.startsWith("f:") ? cellFmt(cid, r) : undefined;
+                return {
+                  attrs: { "data-fmt": cf?.tone },
+                  title: cf ? t("fmt.rule_hint", { rule: ruleText(cf, formatCols, t) }) : undefined,
+                  style: cf ? { ...TONE_STYLE[cf.tone], borderInlineStart: "3px solid currentColor" } : undefined,
+                };
+              },
+              footer: (
+                <>
+                  {list.isLoading && <LoadingSkeleton />}
+                  {list.isSuccess &&
+                    !items.length &&
+                    (activeFilters ? (
+                      <NoResults testid="register-empty" onClear={clearAll} />
+                    ) : (
+                      <EmptyState testid="register-empty" title={t("registers.empty")} />
+                    ))}
+                  {list.isError && <ErrorState onRetry={() => void list.refetch()} />}
+                </>
+              ),
+            }}
+          />
           )}
           {layout !== "list" && list.isError && (
             <ErrorState onRetry={() => void list.refetch()} />
