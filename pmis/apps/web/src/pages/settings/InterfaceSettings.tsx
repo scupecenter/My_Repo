@@ -9,6 +9,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
+import { Switch } from '@/components/ui/Switch';
 import { fieldErrors } from '@/lib/fields';
 import { INBOX_TABS } from '@/lib/inboxPriority';
 import { FieldErr } from './Calendar';

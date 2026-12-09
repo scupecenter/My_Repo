@@ -7,6 +7,7 @@ import { useMe } from '@/api/hooks';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { canEditDisplayDefaults, displayAttrs } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
+import { Switch } from '@/components/ui/Switch';
 import { fieldErrors } from '@/lib/fields';
 import { DENSITIES, DISPLAY_SEED } from '@/lib/tablePrefs';
 import { FieldErr } from './Calendar';
