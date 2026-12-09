@@ -68,6 +68,16 @@ const limitPut = z
   })
   .strict();
 const itemSupplierPut = z.object({ state: z.enum(["listed", "preferred", "removed"]), reason }).strict();
+const storeBody = z
+  .object({
+    code: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,29}$/),
+    name_en: z.string().trim().min(1).max(120),
+    name_ar: z.string().trim().min(1).max(120).nullable().optional(),
+    region_id: z.number().int().positive(),
+    is_active: z.boolean().optional(),
+    reason,
+  })
+  .strict();
 const RMA_STATUSES = ["sent", "replaced", "credited", "rejected", "closed"];
 const rmaCreate = z
   .object({
@@ -220,6 +230,27 @@ export class WarehouseConfigService {
     if (!uuidSchema.safeParse(rawParty).success) throw problems.notFound("Unknown supplier.");
     const b = parse(itemSupplierPut, raw);
     return this.call(Prisma.sql`SELECT admin_save_item_supplier(${rawItem}::uuid, ${rawParty}::uuid, ${b.state}::text, ${b.reason}::text) AS r`);
+  }
+
+  // ------------------------------------------------------------------ stores (contract 0.15.1540)
+  /** The stores the caller may read (by region). Needs the warehouse view. */
+  async listStores(auth: AuthContext, q: Query): Promise<{ items: unknown[] }> {
+    await this.access.requireRegions("warehouse", "view");
+    const all = oneParam(q, "include_inactive") === "true";
+    const res = await this.db.tx.$queryRaw<{ r: Record<string, unknown>[] }[]>(Prisma.sql`SELECT wh_stores_list(${all}::boolean) AS r`);
+    const rows = res[0]?.r ?? [];
+    return { items: rows };
+  }
+
+  /** Create (no id) or change a store: System Admin or a delegate of warehouse.items.edit for all regions, a reason, audited. */
+  async saveStore(rawId: string | null, ifMatch: string | undefined, raw: unknown): Promise<{ version: number } & Record<string, unknown>> {
+    const version = ifMatch === undefined || ifMatch.trim() === "" ? null : parseIfMatch(ifMatch);
+    await this.access.requireAdmin("warehouse_items", "edit");
+    if (rawId !== null && !uuidSchema.safeParse(rawId).success) throw problems.notFound("Unknown store.");
+    const b = parse(storeBody, raw);
+    return this.call(
+      Prisma.sql`SELECT admin_save_store(${rawId}::uuid, ${b.code}::text, ${b.name_en}::text, ${b.name_ar ?? null}::text, ${b.region_id}::int, ${b.is_active ?? null}::boolean, ${b.reason}::text, ${version}::int) AS r`,
+    );
   }
 
   // ------------------------------------------------------------------ reorder limits (contract 0.15.342)
