@@ -19,6 +19,7 @@ import { displayAttrs, ROWNO_COL, RowNo, SearchBox, TableCount, TableToolbar, WR
 import { SavedViews } from './SavedViews';
 import { LayoutPanel } from './LayoutPanel';
 import { UnifiedFilter } from './UnifiedFilter';
+import { getExtra } from '@/lib/uiExtras';
 import { decodeFilter, encodeFilter, type FilterTree } from '@/api/views';
 import { fmtDate } from '@/lib/time';
 import { useToast } from './Toast';
@@ -161,7 +162,7 @@ export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, views, l
 
   useLayoutEffect(() => { // scroll position is restored when coming back to the site (plan F9)
     const el = box.current, y = Number(sessionStorage.getItem(`sham.scroll.grid.${siteId}`) ?? 0);
-    if (el && y) el.scrollTop = y;
+    if (el && y && getExtra('remember_scroll')) el.scrollTop = y;
   }, [siteId]);
   useEffect(() => { // keep the active row inside the window when moving by keyboard
     const el = box.current;
