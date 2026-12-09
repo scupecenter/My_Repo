@@ -4312,10 +4312,14 @@
       "days": "days",
       "of": "{{matching}} of {{total}} records",
       "by_state": "Records by state",
+      "no_rows": "No matching records.",
+      "map_off": "The site map tiles are switched off (Settings > Screens > Map). The sites are listed instead.",
+      "map_label": "Sites of the matching records",
       "hint": {
         "count": "Records matching the filter.",
         "share": "Matching records as a percentage of all the records you can see.",
-        "avg_days": "Average days between the two dates."
+        "avg_days": "Average days between the two dates.",
+        "overdue_share": "Open matching records past the SLA days, as a percentage of the open matching records."
       },
       "na": {
         "register_unavailable": "This register is switched off.",
@@ -4724,6 +4728,7 @@
         "client": "Client",
         "contractor": "Contractor",
         "external": "Other external party",
+        "aljeel": "Aljeel",
         "sham": "Sham"
       },
       "unattributed": "Unattributed",
@@ -5873,6 +5878,7 @@
       "client": "Client",
       "contractor": "Contractor",
       "external": "Other external party",
+      "aljeel": "Aljeel",
       "sham": "Sham"
     },
     "evidence": "Evidence (optional)",
@@ -5909,6 +5915,7 @@
   "scope": {
     "tab": "Scope",
     "rfi_title": "Site RFI",
+    "rfi_pmis": "Workspace (scenario, then flags)",
     "rfi_sham": "Workspace (scenario, then flags)",
     "rfi_master": "Master formula (comparison only)",
     "rfi_differs": "Differs from the Master",
@@ -7351,6 +7358,9 @@
       "avg_days": "Number: average days between two dates",
       "by_state_bar": "Bar chart: records by state",
       "by_state_donut": "Donut chart: records by state",
+      "latest_list": "List: the latest matching records",
+      "sla_overdue": "SLA: open records past the SLA days",
+      "sites_map": "Map: sites of the matching records",
       "custom": "Custom (choose the measure and the chart below)"
     },
     "view_label": "Fill the filter from a saved view",
@@ -7369,20 +7379,26 @@
     "pick": "Choose...",
     "filter": "Filter (optional)",
     "measure_label": "Measure",
+    "sla_days": "SLA days",
+    "sla_days_hint": "A record counts as past the SLA when its current level has been open longer than this many days (1 to 365).",
     "measure": {
       "count": "Count",
       "share": "Share of all records",
-      "avg_days": "Average days between two dates"
+      "avg_days": "Average days between two dates",
+      "overdue_share": "Share of open records past the SLA"
     },
     "measure_hint": {
       "count": "How many records match the filter.",
       "share": "Matching records as a percentage of all the records of the register you can see.",
-      "avg_days": "Average of the second date minus the first, over matching records that have both."
+      "avg_days": "Average of the second date minus the first, over matching records that have both.",
+      "overdue_share": "Open matching records whose current level has been open longer than the SLA days, as a percentage of the open matching records."
     },
     "chart": "Chart",
     "chart_none": "Number only",
     "chart_bar": "Bars by state",
     "chart_donut": "Donut by state",
+    "chart_list": "List of the latest records",
+    "chart_map": "Map of the sites",
     "date_from": "From date",
     "date_to": "To date"
   },
@@ -8602,10 +8618,12 @@
   },
   "brand": {
     "current": "Current (standard)",
+    "aljeel": "Aljeel",
     "sham": "Sham",
     "executive": "Executive",
     "field": "Field (high contrast)",
     "current_desc": "The look of the system today. The default.",
+    "aljeel_desc": "The company brand: a navy sidebar with an orange marker and a blue accent.",
     "sham_desc": "The company brand: a navy sidebar with an orange marker and a blue accent.",
     "executive_desc": "A white sidebar and a light page, for reading and reviews.",
     "field_desc": "High contrast and larger type for site teams and bright light.",

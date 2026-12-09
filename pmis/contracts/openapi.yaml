@@ -545,6 +545,8 @@ info:
 
     - 0.15.4967 (2026-12-01): test-only diagnostic of the dashboard export time (no migration, no path, no schema change). Additive and informational; the label is a history entry only.
     - 0.15.826 (2026-11-28): the company document expiry rule of the Automation centre (automation item 1; migration 0824, mirror `db/sql/823_company_doc_expiry_alert.sql`). Additive. A new alert kind `company_doc_expiry` (params `type_code`, `days`) in `AlertRule.kind`, `AlertRuleInput.kind` and the catalogue of `GET /settings/alert-rules`. No new path.
+    - 0.15.4000 (2026-12-10): R2-5, the widget library gets the list kind (migration 4000, mirror `db/sql/4000_widget_list_kind.sql`). Additive. The chart choice of a custom widget widens from none|bar|donut to none|bar|donut|list: a list widget shows the latest matching records of its register (at most 10, newest update first), read with the same filter, region scope and latest version as the number. `admin_save_custom_widgets()` is patched in place; no table, path or permission change.
+    - 0.15.4001 (2026-12-10): R2-5, the widget library gets the SLA measure and the map kind (migration 4001, mirror `db/sql/4001_widget_sla_map_kinds.sql`). Additive. Measure `overdue_share`: the open matching records whose current level has been open longer than the widget's own `sla_days` (1 to 365, set in Settings > Dashboard), as a percentage of the open matching records. Chart `map`: the sites of the matching records that have coordinates, with how many records each holds (at most 200, most records first). `admin_save_custom_widgets()` is patched in place; no table, path or permission change.
     ## Changes since 0.1
     - **Auth**: `GET /auth/login` accepts `identifier` (email, 4-digit employee ID or E.164 phone) and answers 302 the same way whether or not it matches; rate limited (ADR 0002 §9b). Local password sign-in stays deferred and is not in the contract.
     - **Staff registry** (`staff-registry`): search, hover card with visibility applied, create, update, deactivate, reactivate, template import, field-visibility settings.
@@ -40433,10 +40435,11 @@ components:
         name_ar: { type: string, maxLength: 80 }
         register_key: { type: string }
         filter: { description: 'The saved-views filter tree (AND/OR groups of conditions) of the register screen.' }
-        measure: { type: string, enum: [count, share, avg_days] }
+        measure: { type: string, enum: [count, share, avg_days, overdue_share] }
+        sla_days: { type: [integer, 'null'], minimum: 1, maximum: 365, description: '0.15.4001 (R2-5). Measure overdue_share: the open matching records whose current level has been open longer than this many days, as a percentage of the open matching records.' }
         date_from: { type: [string, 'null'], description: 'A date field of the register (measure avg_days).' }
         date_to: { type: [string, 'null'], description: 'A date field of the register (measure avg_days).' }
-        chart: { type: string, enum: [none, bar, donut], default: none }
+        chart: { type: string, enum: [none, bar, donut, list, map], default: none }
     CustomWidgetsInput:
       type: object
       required: [items]
@@ -40460,8 +40463,8 @@ components:
         name_en: { type: string }
         name_ar: { type: string }
         register_key: { type: string }
-        measure: { type: string, enum: [count, share, avg_days] }
-        chart: { type: string, enum: [none, bar, donut] }
+        measure: { type: string, enum: [count, share, avg_days, overdue_share] }
+        chart: { type: string, enum: [none, bar, donut, list, map] }
         available: { type: boolean }
         reason: { type: [string, 'null'], enum: [register_unavailable, no_access, field_unavailable, null] }
         value: { type: [number, 'null'] }
@@ -40469,6 +40472,14 @@ components:
         matching: { type: integer }
         total: { type: integer }
         by_state: { type: array, items: { type: object, required: [state, count], properties: { state: { type: string }, count: { type: integer } } } }
+        rows:
+          type: array
+          description: '0.15.4000 (R2-5). Only for chart list: the latest matching records (at most 10, newest update first), read with the same filter, region scope and latest version as the number.'
+          items: { type: object, required: [entity_id, state, updated_at], properties: { entity_id: { type: string, format: uuid }, site_code: { type: [string, 'null'] }, state: { type: string }, updated_at: { type: string, format: date-time } } }
+        points:
+          type: array
+          description: '0.15.4001 (R2-5). Only for chart map: the sites of the matching records that have coordinates, with how many records each holds (at most 200, most records first).'
+          items: { type: object, required: [site_id, site_code, latitude, longitude, count], properties: { site_id: { type: string, format: uuid }, site_code: { type: string }, latitude: { type: number }, longitude: { type: number }, count: { type: integer } } }
     SiteComplexityWeightingInput:
       type: object
       required: [enabled]
