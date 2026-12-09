@@ -1,6 +1,6 @@
 # Generic region names (RN-1)
 
-Status: built (migration 0948).
+Status (checked against main 2026-12-09): 3 of 3 points executed, 0 open.
 
 ## What already exists
 `regions` (ids 1 to 7, seeded with names by migration 0013) and `region_aliases` (0059), the one table imports and site creation resolve a region through, edited in Settings > Template mapping with a reason and an audit row.
@@ -17,3 +17,7 @@ The public repo and the screens carried the real region names as product data.
 - Ids and codes stay: they are keys.
 - Old names stay as aliases already stored; the owner edits aliases in Settings.
 - Staff registry and fleet home-region values are unchanged.
+
+## Done (verified 2026-12-09)
+
+migration 0948_region_generic_names; region_aliases (0059); Profile.tsx reads regions via the regions query (no built-in list)
