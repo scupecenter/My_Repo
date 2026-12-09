@@ -8,6 +8,23 @@ import { HYBRID, isHybrid, isRealJob } from '@/lib/hybrid';
  * Keep this the single list; the real API grows by adding lines here, and by changing `VITE_REAL_API` later.
  */
 export const REAL_API_AUTH_USERS = [
+  // GAP2-06..09 (migration 9120): advanced operations.
+  ['get', '/settings/advanced-ops'],
+  ['put', '/settings/advanced-ops'],
+  ['post', '/approval-quorum/policies'],
+  ['post', '/approval-quorum/evaluate'],
+  ['post', '/approval-quorum/votes'],
+  ['post', '/vendor-sla/rules'],
+  ['post', '/vendor-sla/assess'],
+  ['post', '/vendor-sla/scorecards/generate'],
+  ['get', '/vendor-sla/scorecards'],
+  ['post', '/document-review/compare'],
+  ['post', '/document-review/stamps'],
+  ['get', '/document-review/files/:file_id/stamps'],
+  ['post', '/incident-investigations'],
+  ['post', '/incident-investigations/capa'],
+  ['post', '/incident-investigations/close'],
+  ['get', '/incident-investigations/indicators'],
   ['post', '/auth/local/login'],
   ['post', '/auth/local/password'],
   ['post', '/auth/local/password-reset/request'],
@@ -174,7 +191,10 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/template-mapping'],
   ['get', '/import-aliases'],
   ['put', '/import-aliases'],
-  ['get', '/import-header-aliases'], ['put', '/import-header-aliases'], ['get', '/import-intake'], ['post', '/import-intake/stage'], ['post', '/import-intake/decide'],
+  ['get', '/import-header-aliases'], ['put', '/import-header-aliases'],
+  ['get', '/import-intake'],
+  ['post', '/import-intake/stage'],
+  ['post', '/import-intake/decide'],
   // Contract 0.4.10 and 0.7.1, phase 4b (apps/api: notifications, follow, insights, status-updates; migrations 0031 and 0040).
   ['get', '/notifications'],
   ['post', '/notifications/read-all'],
@@ -507,6 +527,8 @@ export const REAL_API_AUTH_USERS = [
   ['delete', '/me/drafts/:key'],
   // Contract 0.13.2 (follow-up group C, migration 0068): a System Admin cancels an approved Quality snag record entered by mistake (Q267).
   ['post', '/registers/quality/records/:id/cancel-snag'],
+  ['get', '/registers/meetings/records/:id/carry-state'],
+  ['post', '/registers/meetings/records/:id/carry-actions'],
   // Contract 0.14.0 (site creation, migration 0070, Q460; apps/api: sites): POST /sites creates a site draft, /site-drafts/* is its life. The template download, the
   // upload and the batch review use the paths of 0.7.0 above (no endpoint was added for them).
   ['post', '/sites'],
@@ -554,11 +576,26 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/imports/match'],
   ['put', '/settings/imports/match'],
   ['post', '/settings/imports/match/test'],
+  // Contract 0.15.935 (migration 0935): who may merge duplicate sites, and the merge log.
+  ['get', '/settings/imports/merge'],
+  ['put', '/settings/imports/merge'],
+  ['get', '/settings/site-merge/log'],
   ['get', '/settings/template-change-notice'],
   ['put', '/settings/template-change-notice'],
   // Contract 0.15.1 (migration 0081; apps/api: settings): the shared layout of the side menu.
   ['get', '/settings/nav-layout'],
   ['put', '/settings/nav-layout'],
+  // Contract 0.15.5073 (migrations 9401 and 9402; apps/api: settings): the App Marketplace approval workflow and release records (FT-32 PART 2).
+  ['get', '/settings/marketplace/approvals'],
+  ['put', '/settings/marketplace/approvals'],
+  ['get', '/settings/marketplace/requests'],
+  ['post', '/settings/marketplace/requests'],
+  ['post', '/settings/marketplace/requests/:id/withdraw'],
+  ['put', '/settings/marketplace/requests/:id/decision'],
+  ['post', '/settings/marketplace/requests/:id/apply'],
+  ['get', '/settings/marketplace/releases'],
+  ['post', '/settings/marketplace/releases'],
+  ['put', '/settings/marketplace/releases/:id/enabled'],
   // Contract 0.15.41 (migration 0130; apps/api: settings): the organization default UI design (Settings, Identity & themes).
   ['get', '/settings/identity'],
   ['put', '/settings/identity'],
@@ -576,6 +613,9 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/ops-limits'],
   ['get', '/settings/file-limits'],
   ['put', '/settings/file-limits'],
+  // Contract 0.15.6021 (migration 6021; apps/api: meeting-carry): the carry-over switch and the Carry open actions button of a meeting.
+  ['get', '/settings/meeting-carry-over'],
+  ['put', '/settings/meeting-carry-over'],
   ['get', '/settings/system-values/:group'],
   ['put', '/settings/system-values/:group'],
   ['get', '/settings/schedules'],
@@ -637,6 +677,12 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/security-pages-access'],
   ['get', '/settings/security-role-access'],
   ['put', '/settings/security-role-access'],
+  // Contract 0.15.901 (migration 0901; apps/api: security): inbound mail staged as review drafts (Settings, Security, Email-in).
+  ['post', '/email-in'],
+  ['get', '/settings/email-in-settings'],
+  ['put', '/settings/email-in-settings'],
+  ['get', '/settings/email-in-drafts'],
+  ['post', '/settings/email-in-drafts/:id/review'],
   // Contract 0.15.193 (migration 0293; apps/api: security): the download lock categories (Settings, Security, Lock keys).
   ['get', '/settings/download-locks'],
   ['put', '/settings/download-locks'],
@@ -995,6 +1041,23 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.102 (migration 0196): the interface features setting
   ['get', '/settings/ui-features'],
   ['put', '/settings/ui-features'],
+  ['get', '/mailbox/module'],
+  ['put', '/mailbox/module'],
+  ['get', '/mailbox/account'],
+  ['put', '/mailbox/account'],
+  ['delete', '/mailbox/account'],
+  ['post', '/mailbox/sync'],
+  ['get', '/mailbox/messages'],
+  ['get', '/mailbox/messages/:id'],
+  ['post', '/mailbox/messages/:id/read'],
+  ['post', '/mailbox/send'],
+  ['get', '/mailbox/sync-log'],
+  ['get', '/mailbox/shared'],
+  ['put', '/mailbox/shared'],
+  ['get', '/mailbox/shared/:id/items'],
+  ['post', '/mailbox/shared/:id/items'],
+  ['post', '/mailbox/shared/items/:id/claim'],
+  ['post', '/mailbox/shared/items/:id/done'],
   ['get', '/settings/idle-task-alert'],
   ['put', '/settings/idle-task-alert'],
   ['get', '/settings/expiry-radar'],
