@@ -39,6 +39,7 @@ interface Row { kind: string; code: string; register_key: string | null; approva
 interface MatrixBody { workflow_version: number; version: number; stages: Row[] }
 
 const REGISTER_CODES = ['site_creation', 'procurement', 'procurement_hlc', 'contractors', 'rf_design', 'acquisition', 'gecol', 'hlc', 'permits_hse', 'permits_hse_te', 'permits_hse_acq', 'permits_hse_om', 'warehouse', 'quality', 'quality_te', 'issues', 'risks', 'change_control',
+  'readiness_handover', 'as_built', 'meetings', 'deliverables', 'car_dispatcher', 'financial_advances', 'daily_plan', 'incidents', 'lessons_learned', 'invoices', 'tools_equipment', 'contract_boq', 'warranty_dlp', 'stakeholder_directory'];
   'readiness_handover', 'as_built', 'meetings', 'deliverables', 'car_dispatcher', 'financial_advances', 'daily_plan', 'incidents', 'lessons_learned', 'invoices', 'tools_equipment', 'contract_boq', 'acceptance_tests', 'tenders', 'warranty_dlp'];
 /** Built in migration 0019: the registers suite owns their level count and region cells (it changes them while this suite runs). Migration 0035 (Q90) gives them their L2 holders.
  *  quality_te: the Matrix row of the TE stream of QC snags (migration 0056, Q230), seeded as a copy of the Quality row.
@@ -876,6 +877,7 @@ describe('the seed of the register rows', () => {
       await calc.query(seed);
 
       const rows = await calc.query(`SELECT count(*)::int AS n FROM register_definitions WHERE register_key = ANY($1::text[])`, [[...REGISTER_CODES, 'dismantle']]);
+      expect(rows.rows[0].n).toBe(35); // 0149: the Daily Plan row; 0183: Incidents & Security; 0184: Lessons Learned; 0185: Invoices; 0597: Tools & Equipment; 1137: Warranty & DLP; 1129: contract BOQ; 4186: Stakeholder Directory
       expect(rows.rows[0].n).toBe(34); // 8260: Bids & Tenders; 0149: the Daily Plan row; 0183: Incidents & Security; 0184: Lessons Learned; 0185: Invoices; 0597: Tools & Equipment; 1137: Warranty & DLP; 1129: contract BOQ; 1131: Acceptance Tests
       const back = await calc.query(`SELECT count(*)::int AS n FROM matrix_cells c JOIN matrix_cell_assignees a ON a.cell_id = c.id WHERE c.register_key = 'deliverables'`);
       expect(back.rows[0].n).toBeGreaterThanOrEqual(3);
@@ -890,6 +892,7 @@ describe('the seed of the register rows', () => {
       const n1 = (await calc.query('SELECT count(*)::int AS n FROM matrix_cells')).rows[0].n;
       await calc.query(seed);
       expect((await calc.query('SELECT count(*)::int AS n FROM matrix_cells')).rows[0].n).toBe(n1);
+      expect((await calc.query('SELECT count(*)::int AS n FROM register_definitions')).rows[0].n).toBe(35); // 0149: the Daily Plan row; 0183: Incidents & Security; 0184: Lessons Learned; 0185: Invoices; 0597: Tools & Equipment; 1137: Warranty & DLP; 1129: contract BOQ; 4186: Stakeholder Directory
       expect((await calc.query('SELECT count(*)::int AS n FROM register_definitions')).rows[0].n).toBe(34); // 8260: Bids & Tenders; 0149: the Daily Plan row; 0183: Incidents & Security; 0184: Lessons Learned; 0185: Invoices; 0597: Tools & Equipment; 1137: Warranty & DLP; 1129: contract BOQ; 1131: Acceptance Tests
     } finally {
       await calc.end();
