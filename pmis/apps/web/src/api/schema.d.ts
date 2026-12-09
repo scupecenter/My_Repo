@@ -20461,6 +20461,11 @@ export interface components {
             /** @description The opt-in totals row (with its batch). */
             totals: boolean;
         };
+        /** @description 0.15.9525 (migration 9525): row grouping on the register grid (Settings > Screens > Tables); default off. Display only. */
+        UiGridGroups: {
+            /** @description The Group by and Then by controls of the register grid Layout panel, and the group headers with their counts and subtotals. */
+            enabled: boolean;
+        };
         /** @description 0.15.851 (N-101): one pass of a posted warehouse document through the gate of its site. */
         GateLogEntry: {
             /** Format: uuid */
@@ -25724,6 +25729,7 @@ export interface components {
             cpm: components["schemas"]["UiCpm"];
             field_first: components["schemas"]["UiFieldFirst"];
             grid_menus?: components["schemas"]["UiGridMenus"];
+            grid_groups?: components["schemas"]["UiGridGroups"];
         };
         UiFeaturesPatch: {
             avatars?: components["schemas"]["UiAvatars"];
@@ -25755,6 +25761,7 @@ export interface components {
             cpm?: components["schemas"]["UiCpm"];
             field_first?: components["schemas"]["UiFieldFirst"];
             grid_menus?: components["schemas"]["UiGridMenus"];
+            grid_groups?: components["schemas"]["UiGridGroups"];
         };
         UiFeaturesSetting: {
             sections: components["schemas"]["UiFeatures"];
