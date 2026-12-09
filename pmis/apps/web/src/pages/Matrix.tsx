@@ -86,13 +86,12 @@ function Overrides() {
   const [region, setRegion] = useState<number | null>(null);
   const q = useMatrixOverrides(region), del = useDeleteMatrixCell();
   const [target, setTarget] = useState<{ cell: MatrixCell; row: Row } | null>(null);
-  const [why, setWhy] = useState('');
   const items = (q.data?.stages ?? []).flatMap((row) => row.cells.filter((c) => c.region_id || c.task_code).map((cell) => ({ row, cell })));
   const regionName = (id: number) => { const r = regions.data?.find((x) => x.id === id); return (i18n.language === 'ar' && r?.name_ar) || r?.name_en || String(id); };
-  const confirm = () => {
+  const confirm = (why: string) => {
     if (!target || !q.data) return;
-    del.mutate({ version: q.data.version, cellId: target.cell.id, reason: why.trim() }, {
-      onSuccess: () => { toast(t('matrix.override_deleted')); setTarget(null); setWhy(''); },
+    del.mutate({ version: q.data.version, cellId: target.cell.id, reason: why }, {
+      onSuccess: () => { toast(t('matrix.override_deleted')); setTarget(null); },
       onError: (e) => {
         setTarget(null);
         if (e instanceof ApiError && e.code === 'step_up_required') return; // the step-up dialog already said it
@@ -119,16 +118,13 @@ function Overrides() {
               <span className="chip bg-card2">{t(`matrix.${levelCode(cell.level) === 'L1' ? 'l1_short' : 'l2_short'}`)}</span>
               <span className="chip bg-card2">{cell.region_id ? t('matrix.override_region', { name: regionName(cell.region_id) }) : t('matrix.override_task', { code: cell.task_code })}</span>
               <span className="flex flex-wrap gap-1">{cell.assignees.map((a) => <HolderChip key={a.ref_id} a={a} />)}</span>
-              <button type="button" className="btn ms-auto px-2 py-0.5 text-xs" data-testid={`matrix-override-delete-${cell.id}`} onClick={() => { setTarget({ cell, row }); setWhy(''); }}>{t('matrix.override_delete')}</button>
+              <button type="button" className="btn ms-auto px-2 py-0.5 text-xs" data-testid={`matrix-override-delete-${cell.id}`} onClick={() => setTarget({ cell, row })}>{t('matrix.override_delete')}</button>
             </li>
           ))}
         </ul>
       )}
-      <FormDialog open={!!target} onClose={() => setTarget(null)} title={t('matrix.override_delete_title')} description={t('matrix.override_delete_body')} testid="matrix-override-dialog" withReason={false}
-        submitTestid="matrix-override-confirm" submitLabel={t('matrix.override_delete')} disabled={why.trim().length < 3 || del.isPending} onSubmit={confirm}>
-        <label htmlFor="mx-del-reason" className="block text-sm font-semibold">{t('matrix.reason')}</label>
-        <textarea id="mx-del-reason" data-testid="matrix-override-reason" className="input min-h-20" value={why} onChange={(e) => setWhy(e.target.value)} />
-      </FormDialog>
+      <FormDialog open={!!target} onClose={() => setTarget(null)} title={t('matrix.override_delete_title')} testid="matrix-override" description={t('matrix.override_delete_body')} reasonLabel={t('matrix.reason')} busy={del.isPending} danger
+        submitLabel={t('matrix.override_delete')} ids={{ dialog: 'matrix-override-dialog', submit: 'matrix-override-confirm', reason: 'matrix-override-reason' }} onSubmit={confirm} />
     </section>
   );
 }
@@ -140,7 +136,6 @@ export function MatrixPage() {
   const coverage = useMatrixCoverage();
   const [cells, setCells] = useState<Record<string, MatrixCell>>({});
   const [asking, setAsking] = useState(false);
-  const [reason, setReason] = useState('');
   const [refused, setRefused] = useState<string[]>([]);
   const [error, setError] = useState('');
   const m = q.data;
@@ -183,14 +178,14 @@ export function MatrixPage() {
     return names.length ? { row: r, names } : null;
   }).filter((x): x is { row: Row; names: string[] } => !!x);
 
-  const send = () => {
+  const send = (reason: string) => {
     if (!m || !draft) return;
     const patch: MatrixPatch = {
-      reason: reason.trim(),
+      reason,
       cells: Object.values(cells).map((c) => ({ stage_code: c.stage_code, task_code: null, level: c.level, region_id: null, rule: c.rule, assignees: c.assignees.map((a) => ({ kind: a.kind, ref_id: a.ref_id })) })),
     };
     publish.mutate({ matrix: m, patch, draft }, {
-      onSuccess: () => { toast(t('matrix.published')); setCells({}); setAsking(false); setReason(''); setRefused([]); setError(''); },
+      onSuccess: () => { toast(t('matrix.published')); setCells({}); setAsking(false); setRefused([]); setError(''); },
       onError: (e) => {
         setAsking(false);
         if (e instanceof ApiError && e.code === 'step_up_required') return; // the step-up dialog already said it
@@ -256,11 +251,8 @@ export function MatrixPage() {
         {q.isLoading && <p className="p-4 text-mute">{t('common.loading')}</p>}
       </div>
       <Overrides />
-      <FormDialog open={asking} onClose={() => setAsking(false)} title={t('matrix.publish_title')} description={t('matrix.publish_body')} testid="matrix-publish-dialog" withReason={false}
-        submitTestid="matrix-publish-confirm" submitLabel={t('matrix.publish')} disabled={reason.trim().length < 3 || publish.isPending} onSubmit={send}>
-        <label htmlFor="mx-reason" className="block text-sm font-semibold">{t('matrix.reason')}</label>
-        <textarea id="mx-reason" data-testid="matrix-reason" className="input min-h-20" value={reason} onChange={(e) => setReason(e.target.value)} />
-      </FormDialog>
+      <FormDialog open={asking} onClose={() => setAsking(false)} title={t('matrix.publish_title')} testid="matrix-publish" description={t('matrix.publish_body')} reasonLabel={t('matrix.reason')} busy={publish.isPending}
+        submitLabel={t('matrix.publish')} ids={{ dialog: 'matrix-publish-dialog', submit: 'matrix-publish-confirm', reason: 'matrix-reason' }} onSubmit={send} />
     </div>
   );
 }

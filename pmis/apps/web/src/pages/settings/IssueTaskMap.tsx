@@ -1,3 +1,4 @@
+import { FormDialog } from '@/components/FormDialog';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useListCatalogues } from '@/api/lists';
@@ -23,7 +24,6 @@ export function IssueTaskMap() {
   const [cat, setCat] = useState('');
   const [rsn, setRsn] = useState('');
   const [active, setActive] = useState(true);
-  const [why, setWhy] = useState('');
   const d = q.data;
   if (!d) return <section className="card p-4" data-testid="issue-map"><QueryFallback queries={[q]} testid="issue-map-loading" /></section>;
   const values = (code: string) => (lists.data ?? []).find((c) => c.code === code)?.values.filter((v) => v.is_active) ?? [];
@@ -32,10 +32,10 @@ export function IssueTaskMap() {
     const x = (lists.data ?? []).find((c) => c.code === code)?.values.find((y) => y.code === v);
     return (i18n.language === 'ar' ? x?.label_ar : null) ?? x?.label_en ?? v;
   };
-  const open = (r: IssueTaskMapItem) => { setCat(r.category ?? 'Other'); setRsn(r.blocker_reason ?? r.reason ?? ''); setActive(r.is_active ?? true); setWhy(''); setDlg(r); };
-  const submit = () => {
+  const open = (r: IssueTaskMapItem) => { setCat(r.category ?? 'Other'); setRsn(r.blocker_reason ?? r.reason ?? ''); setActive(r.is_active ?? true); setDlg(r); };
+  const submit = (why: string) => {
     if (!dlg) return;
-    save.mutate({ task: dlg.task_code, category: cat, reason: rsn || null, is_active: active, why: why.trim() }, {
+    save.mutate({ task: dlg.task_code, category: cat, reason: rsn || null, is_active: active, why }, {
       onSuccess: () => setDlg(null),
       onError: (e) => toast(err(e)),
     });
@@ -63,10 +63,8 @@ export function IssueTaskMap() {
           </tbody>
         </table>
       </div>
-      {dlg && (
-        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" data-testid="issue-map-dialog">
-          <div className="card w-full max-w-md space-y-3 p-4">
-            <h3 className="font-bold">{t('issueMap.edit')}: {dlg.task_code}</h3>
+      <FormDialog open={!!dlg} onClose={() => setDlg(null)} title={`${t('issueMap.edit')}: ${dlg?.task_code ?? ''}`} testid="issue-map" reasonLabel={t('issueMap.why')} busy={save.isPending} disabled={!cat}
+        submitLabel={t('issueMap.save')} ids={{ dialog: 'issue-map-dialog', submit: 'issue-map-save', reason: 'issue-map-why' }} onSubmit={submit}>
             <label className="block text-sm">{t('issueMap.col_category')}
               <select className="input mt-1 w-full" data-testid="issue-map-cat" value={cat} onChange={(e) => setCat(e.target.value)}>
                 {values('IssueCategory').map((v) => <option key={v.code} value={v.code}>{label('IssueCategory', v.code)}</option>)}
@@ -79,14 +77,7 @@ export function IssueTaskMap() {
               </select>
             </label>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />{t('issueMap.active')}</label>
-            <label className="block text-sm">{t('issueMap.why')}<input className="input mt-1 w-full" data-testid="issue-map-why" value={why} onChange={(e) => setWhy(e.target.value)} /></label>
-            <div className="flex justify-end gap-2">
-              <button className="btn" onClick={() => setDlg(null)}>{t('issueMap.cancel')}</button>
-              <button className="btn btn-accent" data-testid="issue-map-save" disabled={why.trim().length < 3 || !cat || save.isPending} onClick={submit}>{t('issueMap.save')}</button>
-            </div>
-          </div>
-        </div>
-      )}
+      </FormDialog>
     </section>
   );
 }
