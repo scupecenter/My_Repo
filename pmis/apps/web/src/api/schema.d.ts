@@ -14488,6 +14488,27 @@ export interface paths {
         };
         /** The window of the Need and Shortfall columns of the stock summary (RG-WH, migration 7611) */
         get: operations["getWarehouseSummarySettings"];
+        /**
+         * Set the window of the Need and Shortfall columns (System Admin or a delegate of warehouse.items.edit for all regions)
+         * @description `If-Match` is optional; when it is sent, a stale version answers 412. A reason is required; the change is audited (`wh_summary_need_days_update`) with before and after.
+         */
+        put: operations["putWarehouseSummarySettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/summary-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The window of the Need and Shortfall columns of the stock summary (RG-WH, migration 7611) */
+        get: operations["getWarehouseSummarySettings"];
         /** Set the window of the Need and Shortfall columns (System Admin or a delegate of warehouse.items.edit for all regions) */
         put: operations["putWarehouseSummarySettings"];
         post?: never;
@@ -30620,6 +30641,10 @@ export interface components {
              * @enum {string|null}
              */
             missing?: "need_quantity" | "region_wl_vendor" | "rf_design_sectors" | "rf_design" | null;
+            /** @description RG-WH summary: the confirmed material need of the sites with open planned tasks inside the window of the setting `warehouse.summary_need_days` (default 90 days), for this item. null for a site row. */
+            need?: number | null;
+            /** @description RG-WH summary: what those sites still lack (their short quantity) beyond `available`, never below 0. null for a site row. */
+            shortfall?: number | null;
             items: {
                 /** Format: uuid */
                 item_id?: string;
@@ -60497,6 +60522,76 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getWarehouseSummarySettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The window in days (1 to 365, default 90) with its version (seconds of the last change, 0 when never changed). */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        need_days: number;
+                        version: number;
+                        /** Format: date-time */
+                        updated_at?: string | null;
+                        /** Format: uuid */
+                        updated_by?: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putWarehouseSummarySettings: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & {
+                    need_days: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        need_days: number;
+                        version: number;
+                        /** Format: date-time */
+                        updated_at?: string | null;
+                        /** Format: uuid */
+                        updated_by?: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     listReorderLimits: {
         parameters: {
             query?: {
@@ -61996,6 +62091,8 @@ export interface operations {
                 item_id?: string;
                 /** @description Net quantity on a site (DN minus RN). */
                 site_id?: string;
+                /** @description RG-WH summary: the planning window, in days, of `StockLevel.need` and `shortfall` (central rows only). Default: the setting `warehouse.summary_need_days`, 90 when absent. 422 `invalid` on /need_days outside 1 to 365. */
+                need_days?: number;
                 /** @description RG-WH summary: the planning window, in days, of `StockLevel.need` and `shortfall` (central rows only). Default: the setting `warehouse.summary_need_days`, 90 when absent. 422 `invalid` on /need_days outside 1 to 365. */
                 need_days?: number;
                 q?: string;
