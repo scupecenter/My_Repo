@@ -4,6 +4,7 @@ import { AccessService } from '../access/access.service';
 import { ProblemException, problems } from '../common/problem';
 import { oneParam, Query } from '../common/query';
 import { DbService } from '../db/db.service';
+import { limit as opsLimit } from '../ops/ops-limits';
 import { COLUMNS_SQL } from '../site-master/site-master-columns-sql';
 import { buildMenu, SITE_MASTER_MENUS, type SiteMasterColumnRow, type SiteMasterMenu } from '../site-master/site-master-sections';
 import {
@@ -36,11 +37,12 @@ import {
  * decided by the database for the caller (sv_filter_hidden): they are left out of the catalogue and refused like unknown ones.
  *
  * Value lists (0.15.45): a field that holds codes or repeating text is an `enum` whose `options` are the distinct non-empty values the caller can see
- * (row security and region scope apply), at most CAP of them with `truncated` when there are more; a list field offers the values of its list catalogue.
+ * (row security and region scope apply), at most filters.catalog_cap of them with `truncated` when there are more; a list field offers the values of its list catalogue.
  * The options are loaded only for GET /saved-views/filter-fields, never when a list compiles its filter; and a value that is not in the options of such a
  * field is not an error (the data changes), it matches nothing.
  */
-const CAP = 500;
+/** At most this many values one filter field offers: the limit filters.catalog_cap (default 500, migration 4010). */
+const cap = (): number => opsLimit('filters.catalog_cap');
 
 /**
  * 0.15.368: the `project_phase` quick filter of the dashboard (a comma-separated list of phase values of `sites.project_phase`, as the filter tree
@@ -410,8 +412,8 @@ export class FilterCatalogService {
         const own = fixed.get(c.ord);
         if (c.list_catalogue) built.wants.set(key, { kind: 'catalogue', code: c.list_catalogue });
         else if (own) {
-          f.options = own.slice(0, CAP).map((v) => ({ value: v, label_en: v }));
-          f.truncated = own.length > CAP;
+          f.options = own.slice(0, cap()).map((v) => ({ value: v, label_en: v }));
+          f.truncated = own.length > cap();
         }
         built.fields.push(f);
         continue;
@@ -709,15 +711,15 @@ export class FilterCatalogService {
 
   /**
    * Loads the options of the enum fields that want them: the distinct non-empty values the caller can see (region scope and row security apply, a field the
-   * caller may not see is not in `fields`), or the active values of a list catalogue; at most CAP each, `truncated` when there are more.
+   * caller may not see is not in `fields`), or the active values of a list catalogue; at most filters.catalog_cap each, `truncated` when there are more.
    */
   private async resolveOptions(fields: FilterField[], wants: Map<string, OptionWant>): Promise<void> {
     const byKey = new Map(fields.map((f) => [f.key, f]));
     const set = (key: string, rows: { value: string; label_en?: string; label_ar?: string | null }[]): void => {
       const f = byKey.get(key);
       if (!f) return;
-      f.truncated = rows.length > CAP;
-      f.options = rows.slice(0, CAP).map((r) => ({
+      f.truncated = rows.length > cap();
+      f.options = rows.slice(0, cap()).map((r) => ({
         value: r.value,
         label_en: r.label_en ?? r.value,
         ...(r.label_ar ? { label_ar: r.label_ar } : {}),
@@ -739,7 +741,7 @@ export class FilterCatalogService {
       const got = await distinct(
         siteWants.map(
           ([k, w]) => Prisma.sql`(SELECT ${k}::text AS k, d.v FROM (SELECT DISTINCT (${w.expr})::text AS v FROM sites s WHERE s.is_active ${scope}) d
-        WHERE nullif(btrim(d.v), '') IS NOT NULL ORDER BY d.v LIMIT ${CAP + 1})`,
+        WHERE nullif(btrim(d.v), '') IS NOT NULL ORDER BY d.v LIMIT ${cap() + 1})`,
         ),
       );
       for (const [k] of siteWants)
@@ -756,7 +758,7 @@ export class FilterCatalogService {
           ([k, w]) => Prisma.sql`(SELECT ${k}::text AS k, d.v FROM (SELECT DISTINCT (${w.expr})::text AS v FROM register_records r
         WHERE r.register_key = ${w.key} AND ${w.regs === null ? Prisma.sql`true` : Prisma.sql`(r.is_global OR r.region_id = ANY(${w.regs}::int[]))`}
           AND NOT EXISTS (SELECT 1 FROM register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no)) d
-        WHERE nullif(btrim(d.v), '') IS NOT NULL ORDER BY d.v LIMIT ${CAP + 1})`,
+        WHERE nullif(btrim(d.v), '') IS NOT NULL ORDER BY d.v LIMIT ${cap() + 1})`,
         ),
       );
       for (const [k] of regWants)
@@ -784,7 +786,7 @@ export class FilterCatalogService {
           k,
           rows
             .filter((r) => r.catalogue_code === w.code)
-            .slice(0, CAP + 1)
+            .slice(0, cap() + 1)
             .map((r) => ({
               value: r.code,
               label_en: r.label_en,
@@ -811,7 +813,7 @@ export class FilterCatalogService {
           k,
           rows
             .filter((r) => r.fcode === w.code)
-            .slice(0, CAP + 1)
+            .slice(0, cap() + 1)
             .map((r) => ({
               value: r.code,
               label_en: r.label_en,

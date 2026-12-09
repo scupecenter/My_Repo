@@ -5,6 +5,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { DbService } from '../db/db.service';
 import { ImportService } from '../templates/import.service';
 import { TemplatesService } from '../templates/templates.service';
+import { limit as opsLimit } from '../ops/ops-limits';
 
 /** Why a batch waits for the caller: send it for approval (the caller uploaded it), review it as L2, or it came back to the caller. `checking` is shown but not counted. */
 export type BatchAction = 'send' | 'review_l2' | 'returned' | 'checking';
@@ -26,7 +27,8 @@ export interface HubSummary {
 const WAITING_STATUSES = ['in_review', 'in_approval', 'partially_approved'] as const;
 /** Fallback of ui.features data_hub.change_days (Settings > Screens > Data hub, migration 0849). */
 const CHANGE_WINDOW_DAYS = 45;
-const MAX_ITEMS = 5;
+
+/** Widget lists show at most the limit data_hub.max_items (default 5, migration 4010). */
 
 /**
  * The Data hub landing page (owner decision 2026-11-27): the pieces that need a rule of their own, in one call. It reuses the batch list and the template catalogue
@@ -72,7 +74,7 @@ export class DataHubService {
     const running = await this.imports.list(auth, { status: 'parsing', limit: '50' });
     const checking = (running.items as Record<string, unknown>[]).filter(uploader).map((b) => this.shape(b, 'checking'));
     const needs = out.sort((a, b) => String(b.uploaded_at ?? '').localeCompare(String(a.uploaded_at ?? '')));
-    return { count: needs.length, items: [...needs, ...checking].slice(0, MAX_ITEMS) };
+    return { count: needs.length, items: [...needs, ...checking].slice(0, opsLimit('data_hub.max_items')) };
   }
 
   /** The module a register batch belongs to (the right to approve is checked on it, as the batch decision does). */
@@ -112,7 +114,7 @@ export class DataHubService {
     const recent = list
       .filter((t) => t.current_version > 1 && new Date(t.issued_at).getTime() >= since)
       .sort((a, b) => new Date(b.issued_at).getTime() - new Date(a.issued_at).getTime())
-      .slice(0, MAX_ITEMS);
+      .slice(0, opsLimit('data_hub.max_items'));
     const out: HubTemplateChange[] = [];
     for (const t of recent) {
       const compat = await this.templates.compat(t.template_id, t.current_version - 1);

@@ -120,6 +120,19 @@ describe('PUT /settings/ops-limits', () => {
   });
 });
 
+describe('List and view caps (migration 4010)', () => {
+  it('are in the catalogue with the old numbers and are range-checked', async () => {
+    await reset();
+    const r = await read(admin);
+    const byKey = Object.fromEntries((r.body.items as { key: string; value: number }[]).map((i) => [i.key, i]));
+    expect(['data_hub.max_items', 'logs.filter_window', 'filters.catalog_cap', 'relations.max_rows'].map((k) => byKey[k]?.value)).toEqual([5, 20000, 500, 200]);
+    const tag = etag(r);
+    expect((await put(admin, { values: { 'data_hub.max_items': 0 }, reason: REASON }, tag)).status).toBe(422);
+    expect((await put(admin, { values: { 'logs.filter_window': 50000, 'relations.max_rows': 500 }, reason: REASON }, tag)).status).toBe(200);
+    await reset();
+  });
+});
+
 describe('sign-in rate limits (migration 0563)', () => {
   it('are in the catalogue with the old numbers, are range-checked, and loginLimits() follows a saved value', async () => {
     await reset();
