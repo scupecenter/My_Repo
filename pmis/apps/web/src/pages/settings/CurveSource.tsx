@@ -8,6 +8,7 @@ import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { UnsavedGuard } from "@/lib/unsavedGuard";
+import { SettingChangePreview } from "./SettingChangePreview";
 
 const SOURCES = ["snapshots", "tasks", "tasks_reports"] as const;
 type Src = (typeof SOURCES)[number];
@@ -57,6 +58,7 @@ export function CurveSource() {
           ))}
         </select>
       </label>
+      <SettingChangePreview id="screens/dashboard" testid="curve-source-preview" before={{ source: asSrc(s.source) }} after={{ source: cur }} />
       <UnsavedGuard
         scope="settings"
         dirty={draft !== null && changed}

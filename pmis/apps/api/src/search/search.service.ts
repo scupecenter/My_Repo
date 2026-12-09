@@ -12,7 +12,7 @@ import { DbService } from '../db/db.service';
 import { limit as opsLimit } from '../ops/ops-limits';
 import { matchRanges } from './search-text';
 
-export const SEARCH_TYPES = ['sites', 'registers', 'documents', 'meetings', 'people', 'contractors', 'tasks', 'warehouse_items', 'snags', 'risks', 'issues', 'invoices', 'linked'] as const;
+export const SEARCH_TYPES = ['sites', 'registers', 'documents', 'meetings', 'people', 'contractors', 'company_contacts', 'company_documents', 'tasks', 'warehouse_items', 'snags', 'risks', 'issues', 'invoices', 'linked'] as const;
 /** Registers that get their own group (so their hits are not crowded out by the others); the generic `registers` group leaves them out. */
 const OWN_GROUP_REGISTERS = ['risks', 'issues', 'invoices'] as const;
 export type SearchType = (typeof SEARCH_TYPES)[number];
@@ -234,7 +234,7 @@ export class SearchService {
         FROM external_parties e WHERE e.is_active AND search_party_text(e.name, e.contract_ref) % ${norm}
         ORDER BY similarity(search_party_text(e.name, e.contract_ref), ${norm}) DESC, e.name LIMIT ${limit}`);
     }
-    return []; // tasks, warehouse_items, snags: no trigram index, exact search only
+    return []; // tasks, warehouse_items, snags, risks, issues, invoices, linked, company contacts and documents: no trigram index, exact search only
   }
   /** The OR-clauses that say which register records the caller may read (module right and region, per register), or null when none; `alias` is the table alias. */
   private async registerReach(only: string | null, alias = 'r'): Promise<Prisma.Sql[] | null> {
@@ -375,6 +375,29 @@ export class SearchService {
         WHERE si.is_active AND search_norm(st.code || ' ' || st.name_en || ' ' || coalesce(st.name_ar, '') || ' ' || sg.description || ' ' || coalesce(sg.severity, '') || ' ' || sg.scope || ' ' || sg.status::text || ' ' || si.site_code) LIKE ${pattern}
           ${reach.length ? Prisma.join(reach, ' ') : Prisma.empty}
         ORDER BY sg.raised_at DESC, sg.id LIMIT ${limit}`);
+    }
+    if (type === 'company_contacts') {
+      // Batch 5 gap review (0.15.9541): the contacts of a company (K3, 0744) join the search. Read only; the Companies view right of the caller, no region (companies are global).
+      if (!(await this.access.hasGrant(auth, 'contractors', 'view'))) return null;
+      return tx.$queryRaw<Row[]>(Prisma.sql`SELECT c.id::text AS id, c.name AS title,
+          e.name || coalesce(' - ' || nullif(c.role, ''), '') AS subtitle, NULL::int AS region_id,
+          concat('/companies/', c.party_id::text, '?tab=records') AS href, (COUNT(*) OVER())::int AS total
+        FROM company_contacts c JOIN external_parties e ON e.id = c.party_id
+        WHERE c.is_active AND e.is_active
+          AND search_norm(c.name || ' ' || coalesce(c.role, '') || ' ' || coalesce(c.phone, '') || ' ' || coalesce(c.email, '')) LIKE ${pattern}
+        ORDER BY c.name, c.id LIMIT ${limit}`);
+    }
+    if (type === 'company_documents') {
+      // Batch 5 gap review (0.15.9541): the documents of a company (K3, 0744) join the search by title, number, type and notes. Same right as the contacts.
+      if (!(await this.access.hasGrant(auth, 'contractors', 'view'))) return null;
+      return tx.$queryRaw<Row[]>(Prisma.sql`SELECT d.id::text AS id,
+          coalesce(nullif(d.title, ''), ty.label_en) || coalesce(' - ' || nullif(d.doc_number, ''), '') AS title,
+          e.name AS subtitle, NULL::int AS region_id,
+          concat('/companies/', d.party_id::text, '?tab=records') AS href, (COUNT(*) OVER())::int AS total
+        FROM company_documents d JOIN external_parties e ON e.id = d.party_id JOIN company_document_types ty ON ty.code = d.type_code
+        WHERE d.is_active AND e.is_active
+          AND search_norm(coalesce(d.title, '') || ' ' || coalesce(d.doc_number, '') || ' ' || ty.label_en || ' ' || ty.label_ar || ' ' || coalesce(d.notes, '')) LIKE ${pattern}
+        ORDER BY title, d.id LIMIT ${limit}`);
     }
     // contractors
     if (!(await this.access.hasGrant(auth, 'contractors', 'view'))) return null;

@@ -36,6 +36,18 @@ describe('CommandPalette (global search)', () => {
     expect(screen.queryByTestId('palette-section-sites')).toBeNull();
   });
 
+  it('lists the company contacts and documents groups (batch 5 gap review, 0.15.9541)', async () => {
+    renderPalette();
+    await userEvent.type(screen.getByTestId('palette-input'), 'musa test');
+    await waitFor(() => expect(screen.getByTestId('palette-section-company_contacts')).toBeInTheDocument(), { timeout: 3000 });
+    const hit = document.querySelector('[data-testid^="palette-hit-company_contacts-"]') as HTMLElement;
+    expect(hit).not.toBeNull();
+    expect(hit.textContent).toContain('Musa Test Contact');
+    await userEvent.clear(screen.getByTestId('palette-input'));
+    await userEvent.type(screen.getByTestId('palette-input'), 'CR-TEST-55');
+    await waitFor(() => expect(screen.getByTestId('palette-section-company_documents')).toBeInTheDocument(), { timeout: 3000 });
+  });
+
   it('moves the active option with the arrow keys', async () => {
     renderPalette();
     const input = screen.getByTestId('palette-input');

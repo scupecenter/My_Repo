@@ -200,6 +200,34 @@ describe('typo-tolerant search (N-090, 0.15.865)', () => {
     expect(out.body.groups[0].items.every((h: { title: string }) => !h.title.includes('Greenfield Antenna Park'))).toBe(true);
   });
 });
+describe('GET /search: company contacts and documents (batch 5 gap review, 0.15.9541)', () => {
+  it('finds a company contact by role and a company document by number; a caller without the Companies right sees neither group', async () => {
+    const word = `zqco${Date.now().toString(36)}`;
+    const party = (await db.query(`INSERT INTO external_parties (name, type, is_active) VALUES ($1, 'cw_contractor', true) RETURNING id`, [`${word} Co`])).rows[0].id as string;
+    const contact = (await db.query(
+      `INSERT INTO company_contacts (party_id, name, role, phone, email, is_primary) VALUES ($1, $2, $3, NULL, NULL, true) RETURNING id`,
+      [party, `${word} Manager`, 'site agent'])).rows[0].id as string;
+    const doc = (await db.query(
+      `INSERT INTO company_documents (party_id, type_code, title, doc_number) VALUES ($1, 'commercial_registration', $2, $3) RETURNING id`,
+      [party, null, `${word}-CR-1`])).rows[0].id as string;
+    try {
+      const res = await admin.api.call('get', `/search?q=${word}&types=company_contacts,company_documents&limit=10`);
+      expect(res.status).toBe(200);
+      const g = (t: string) => res.body.groups.find((x: { type: string }) => x.type === t);
+      const contactHit = (g('company_contacts')?.items ?? []).find((i: { id: string }) => i.id === String(contact));
+      expect(contactHit?.href).toBe(`/companies/${party}?tab=records`);
+      const docHit = (g('company_documents')?.items ?? []).find((i: { id: string }) => i.id === String(doc));
+      expect(docHit?.subtitle).toBe(`${word} Co`);
+      const denied = await inRegion.api.call('get', `/search?q=${word}&types=company_contacts,company_documents`);
+      expect(denied.body.groups).toEqual([]);
+    } finally {
+      await db.query('DELETE FROM company_documents WHERE id = $1', [doc]);
+      await db.query('DELETE FROM company_contacts WHERE id = $1', [contact]);
+      await db.query('DELETE FROM external_parties WHERE id = $1', [party]);
+    }
+  });
+});
+
 describe('GET /search: risks, issues, invoices and linked records', () => {
   const word = `zqrisk${Date.now().toString(36)}`;
   it('gives risks, issues and invoices their own group, opens the record, and finds a record through its link', async () => {
