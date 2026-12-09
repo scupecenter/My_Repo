@@ -102,7 +102,7 @@ EOF
 # Weekly restore test (Sundays 05:00): newest snapshot is recent, the repository reads, a sample of files restores with the listed size.
 cat >/etc/systemd/system/gsdn-pmis-files-restore-test.service <<EOF
 [Unit]
-Description=GSDN Workspace weekly restore test of the stored-files backup
+Description=Sham PMIS weekly restore test of the stored-files backup
 After=network-online.target
 
 [Service]
@@ -118,7 +118,7 @@ IOSchedulingClass=idle
 EOF
 cat >/etc/systemd/system/gsdn-pmis-files-restore-test.timer <<'EOF'
 [Unit]
-Description=Weekly restore test of the GSDN Workspace stored-files backup
+Description=Weekly restore test of the Sham PMIS stored-files backup
 
 [Timer]
 OnCalendar=Sun *-*-* 05:00:00

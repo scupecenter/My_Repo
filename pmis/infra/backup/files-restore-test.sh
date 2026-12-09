@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GSDN Workspace: weekly restore test of the stored-files backup (restic). Proves that the newest snapshot is recent, that the repository is
+# Sham PMIS: weekly restore test of the stored-files backup (restic). Proves that the newest snapshot is recent, that the repository is
 # readable (restic check with a 5% sample of the data), and that real files restore with the size the snapshot lists: up to 20 files, spread
 # over the snapshot, are restored into a scratch folder and compared, and the folder is removed. Nothing is written to the live store.
 # Run every Sunday 05:00 by gsdn-pmis-files-restore-test.timer, as the service user (same environment as files-backup.sh).

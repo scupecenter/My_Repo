@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# GSDN Workspace: periodic restore test of the nightly pg_dump copy. Takes the newest snapshot of the dump repository (DB_DUMP_RESTIC_REPOSITORY,
-# written by db-dump.sh), restores it into a scratch database (name starts with drill_), checks that it is a real GSDN Workspace database
+# Sham PMIS: periodic restore test of the nightly pg_dump copy. Takes the newest snapshot of the dump repository (DB_DUMP_RESTIC_REPOSITORY,
+# written by db-dump.sh), restores it into a scratch database (name starts with drill_), checks that it is a real Sham PMIS database
 # (migrations recorded, the core tables present, the same newest migration as the live database or older), and drops the scratch database.
 # Run every Sunday 04:00 by gsdn-pmis-db-restore-test.timer, as postgres. Writes one job_runs row (name db_restore_test). A failure is written to
 # the System Log (source backup, level error) and raises the security alert backup_late; a pass writes an info row.
