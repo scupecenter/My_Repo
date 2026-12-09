@@ -12,8 +12,8 @@ import { authenticator } from './webauthn-authenticator';
  * Passkeys (migration 0294, contract 0.15.194): off by default; an admin turns them on; an account with two-step verification adds a passkey and signs in with it instead
  * of the code; the code path, replay, counter rollback, revoke and the admin recovery all hold; turning the setting off changes nothing for the code path.
  */
-const BASE = 'https://pmis.example.test';
-const rp = { rpId: 'pmis.example.test', rpName: 'GSDN Workspace', origins: [BASE] };
+const BASE = 'https://sham.example.test';
+const rp = { rpId: 'sham.example.test', rpName: 'Sham PMIS', origins: [BASE] };
 const REASON = 'Owner decision for the test';
 let app: NestExpressApplication;
 let db: Pg;
@@ -63,7 +63,7 @@ const addPasskey = async (e: Enrolled, label = 'Phone') => {
   return { a, o, v };
 };
 const startSignIn = async (e: Enrolled) => {
-  app.get(RateLimiter).reset();
+  await app.get(RateLimiter).reset();
   const api = new Api(app);
   const login = await api.login(e.user.email, e.user.password);
   expect(login.body).toMatchObject({ authenticated: false, next: 'two_factor' });
