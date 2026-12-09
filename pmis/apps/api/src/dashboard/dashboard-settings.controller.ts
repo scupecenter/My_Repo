@@ -53,4 +53,23 @@ export class DashboardSettingsController {
     res.setHeader("ETag", etagHeader(r.version));
     return r;
   }
+
+  @Get("dashboard/index-texts")
+  async getIndexTexts(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.getIndexTexts(auth);
+    res.setHeader("ETag", etagHeader(r.version));
+    return r;
+  }
+
+  @Put("dashboard/index-texts")
+  async putIndexTexts(
+    @Auth() auth: AuthContext,
+    @Headers("if-match") ifMatch: string | undefined,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const r = await this.svc.putIndexTexts(auth, ifMatch, body);
+    res.setHeader("ETag", etagHeader(r.version));
+    return r;
+  }
 }
