@@ -4,7 +4,7 @@ import { login } from './helpers';
 // Decision 11: typed input asks before a dialog closes. Stay keeps the typing, Discard closes. EN/light and AR/dark (RTL).
 for (const c of [{ locale: 'en', theme: 'light' }, { locale: 'ar', theme: 'dark' }] as const) {
   test(`unsaved guard: department dialog stay/discard (${c.locale}/${c.theme})`, async ({ page }) => {
-    await page.addInitScript(([l, t]) => { localStorage.setItem('pmis.locale', l); localStorage.setItem('pmis.theme', t); }, [c.locale, c.theme]);
+    await page.addInitScript(([l, t]) => { localStorage.setItem('sham.locale', l); localStorage.setItem('sham.theme', t); }, [c.locale, c.theme]);
     await login(page, 'pm');
     await page.goto('/admin/users');
     await page.getByTestId('users-tab-departments').click();

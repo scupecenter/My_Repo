@@ -1,0 +1,9 @@
+# Plan: Uplink Site Not Ready as an automatic issue cause
+
+Contract 0.15.4991, no migration. Spec `docs/spec/uplink-not-ready-issues.md`.
+
+1. API: `IssueStoppedService.rows` reads the active, unfinished sites whose uplink site is not On-Air and merges one uplink row per site into the task rows (a site with a task row gains the uplink fields).
+2. Contract: `IssueStoppedRow` (nullable task fields, `why` value, uplink fields), `counts.uplink_not_ready`, history line 0.15.4991; `schema.d.ts` by hand.
+3. Tests: `apps/api/test/issue-task-map.test.ts` (uplink row, closes at On-Air, self and unknown uplink, finished site, merge with a task row, no register record written; CI only).
+4. Web: `components/IssueStoppedPanel.tsx` on the Issues register (existing screen, no new page), EN and AR strings, `site_id` on each row for the link, test `pages/issueStoppedPanel.test.tsx`.
+5. Docs: spec, HANDOVER row, Arabic changelog fragment, contract history line.

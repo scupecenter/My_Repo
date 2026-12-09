@@ -9,7 +9,7 @@ type Tile = { key: string; label: string; value: string; sub?: string; to: strin
 /**
  * FINAL-D1: hub tiles. One tile per hub, read from the numbers GET /dashboard/ops already returns (no new endpoint, no new query): a tile shows only
  * when that part of the answer is available to the caller, so the card never invents a number and never widens what a person sees. Each tile opens its hub.
- * A hub that has no register yet (warranty and DLP) adds its tile here when its register ships.
+ * The warranty and DLP tile reads the expiry radar (the same alerts strip answer); it shows when that register has dates to watch.
  */
 export function HubCardsCard({ ops }: { ops: Ops }) {
   const { t } = useTranslation();

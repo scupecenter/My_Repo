@@ -169,7 +169,8 @@ export function RegisterWide({ pending, def, records, admin, regionName, onOpen,
         return onSave(row.rec, f.code, value === '' ? null : value);
       }}
       picked={picked} onPick={onPick} onPickAll={onPickAll} hasMore={hasMore} loadingMore={loadingMore} onMore={onMore} moreTestid="register-wide-more"
-      loaded={loaded} filtered={filtered} onClear={onClear} emptyTestid="register-empty" emptyTitle={t('registers.empty')} />
+      loaded={loaded} filtered={filtered} onClear={onClear} emptyTestid="register-empty" emptyTitle={t('registers.empty')}
+      totals={{ numeric: (k) => byCode.get(k)?.type === 'number', value: (k, row) => { const f = byCode.get(k); const v = f ? row.rec.data[f.code] : undefined; return typeof v === 'number' && Number.isFinite(v) ? v : null; }, storeKey: `reg.${def.register_key}` }} />
   );
 }
 
@@ -339,8 +340,10 @@ export function RegisterChart({ def, records, axis, measure, kind, partial }: {
 }
 
 /** Decision V2: the register's records on a month calendar, read only, on the date field chosen in the Layout panel. */
-export function RegisterCalendar({ def, records, field, onOpen, partial }: {
+export function RegisterCalendar({ def, records, field, onOpen, partial, onMove, admin }: {
   def: RegisterDefinition; records: RegisterRecord[]; field: RegisterField | undefined; onOpen: (id: string) => void; partial?: { shown: number; total: number } | null;
+  /** drag a record to another day: the page saves the date field through the normal edit path */
+  onMove?: (r: RegisterRecord, date: string) => void; admin?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
@@ -348,11 +351,13 @@ export function RegisterCalendar({ def, records, field, onOpen, partial }: {
   const items = records.map((r) => {
     const titleField = def.fields.find((y) => y.in_list && y.code !== field.code && r.data[y.code] !== undefined && r.data[y.code] !== null && r.data[y.code] !== '');
     const label = [r.site_code, titleField ? valueText(titleField, r.data[titleField.code], lang, t) : ''].filter(Boolean).join(' ') || r.id;
-    return { id: r.id, label, date: String(r.data[field.code] ?? '').slice(0, 10), late: false };
+    return { id: r.id, label, date: String(r.data[field.code] ?? '').slice(0, 10), late: false,
+      movable: !!r.allowed_actions?.includes('edit') && !field.read_only && (!!admin || (!field.locked && !r.locked)) };
   });
   return (
     <section className="card p-3" data-testid="register-calendar-card" aria-label={t('calview.title')}>
       <CalendarGrid testid="register-calendar" items={items} onOpen={onOpen}
+        onMove={onMove ? (id, date) => { const r = records.find((x) => x.id === id); if (r) onMove(r, date); } : undefined}
         head={partial ? <span className="chip bg-waitBg text-waitInk" role="note" data-testid="register-calendar-partial">{t('regviews.partial', { shown: partial.shown, total: partial.total })}</span> : undefined} />
     </section>
   );
@@ -484,7 +489,7 @@ export function RegisterTimeline({ def, records, onOpen, partial }: {
       {!model ? <EmptyState testid="register-timeline-empty" title={t('timeline.empty')} hint={t('timeline.empty_hint')} /> : (
         <div dir="ltr" className="overflow-x-auto">
           <div className="min-w-[640px]">
-            <div className="relative ms-[12.5rem] me-2 h-6 border-b border-line text-[11px] text-mute" aria-hidden>
+            <div className="relative ms-[12.5rem] me-2 h-6 border-b border-line text-xs text-mute" aria-hidden>
               {model.months.map((m) => <span key={m.day} className="absolute -translate-x-1/2" style={{ left: `${posPct(model, m.day)}%` }}>{m.label}</span>)}
             </div>
             <div className="relative">

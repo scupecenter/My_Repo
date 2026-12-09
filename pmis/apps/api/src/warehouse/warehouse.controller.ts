@@ -18,6 +18,7 @@ import { Auth } from "../auth/decorators";
 import { etagHeader } from "../common/etag";
 import { IdempotencyService } from "../common/idempotency.service";
 import { AsBuiltItemsService } from "./as-built-items.service";
+import { MaterialsFlowService } from "./materials-flow.service";
 import { WarehouseConfigService } from "./warehouse-config.service";
 import { WarehouseService } from "./warehouse.service";
 
@@ -27,13 +28,37 @@ export class WarehouseController {
   constructor(
     private readonly wh: WarehouseService,
     private readonly cfg: WarehouseConfigService,
+    private readonly flow: MaterialsFlowService,
     private readonly idem: IdempotencyService,
   ) {}
+
+  /** FINAL-H4: BOQ, received, issued, returned and installed per item with the differences, derived and read only. */
+  @Get("materials-flow")
+  materialsFlow() {
+    return this.flow.flow();
+  }
 
   // Migration 0053 (P7): the TE dispatch of each site (D6), the region WL vendors (D58) and the owner data still missing (Q107).
   @Get("dispatch-status")
   dispatch(@Query() q: Record<string, unknown>) {
     return this.cfg.dispatchList(q);
+  }
+
+  // Migration 2912 (RG-ASB): where the CW PAC form takes its quantities.
+  @Get("pac-settings")
+  pacSettings(@Auth() auth: AuthContext) {
+    return this.cfg.getPacSettings(auth);
+  }
+
+  @Put("pac-settings")
+  async putPacSettings(
+    @Headers("if-match") ifMatch: string | undefined,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const r = await this.cfg.putPacSettings(ifMatch, body);
+    res.setHeader("ETag", etagHeader(r.version));
+    return r;
   }
 
   @Get("dispatch-status/:siteId")
@@ -58,6 +83,17 @@ export class WarehouseController {
     return r;
   }
 
+  // Contract 0.15.1541: suppliers of an item (a preferred one and a list).
+  @Get("items/:itemId/suppliers")
+  itemSuppliers(@Param("itemId") itemId: string) {
+    return this.cfg.listItemSuppliers(itemId);
+  }
+
+  @Put("items/:itemId/suppliers/:partyId")
+  putItemSupplier(@Param("itemId") itemId: string, @Param("partyId") partyId: string, @Body() body: unknown) {
+    return this.cfg.putItemSupplier(itemId, partyId, body);
+  }
+
   // Contract 0.15.342: reorder limits and supplier returns (RMA).
   @Get("reorder-limits")
   reorderLimits(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
@@ -76,6 +112,16 @@ export class WarehouseController {
   @Get("rma")
   rmaList(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
     return this.cfg.listRma(auth, q);
+  }
+
+  @Get("rma/suppliers")
+  rmaSuppliers(@Auth() auth: AuthContext) {
+    return this.cfg.rmaSuppliers(auth);
+  }
+
+  @Get("rma/prefill")
+  rmaPrefill(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.cfg.rmaPrefill(auth, q);
   }
 
   @Post("rma")

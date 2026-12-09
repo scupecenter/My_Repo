@@ -22,6 +22,8 @@ export function seedLists(): ListCatalogue[] {
     cat('TeamSpecialization', 'Team specialization', 'تخصص الفريق', { critical: true, status: 'confirmed' },
       [...['Tower RT', 'Tower GF', 'Adaption'].map((c) => val(c, ++seq, { groups: ['CW'] })), val('TE', ++seq, { groups: ['TE'] }), ...vals(['Dismantle', 'GECOL', 'Fiber', 'Survey']), val('CW', ++seq, { groups: ['CW'], is_active: false })],
       [{ register_key: 'contractors', field_code: 'specialization' }]),
+    // audit B1 (migration 0912): the WL vendor of a region and of a need rule is a value of this list, edited in Settings
+    cat('WLVendor', 'WL vendor', 'مورد WL', { critical: true, status: 'confirmed' }, vals(['Cambium', 'Intracom'])),
     cat('StaffStatus', 'Staff status', 'حالة الموظف', { critical: true, status: 'confirmed' }, vals(['Active', 'Inactive'])),
     // Migration 0173: the flat 16-value Procurement scope list (owner design 2026-11-26), values editable in Settings.
     cat('ProcScope', 'Delivery Scope', 'نطاق التسليم', { critical: true, status: 'confirmed' },
@@ -36,10 +38,14 @@ export function seedLists(): ListCatalogue[] {
       [val('CRITICAL', ++seq, { label_en: 'Critical', label_ar: 'حرجة' }), val('MAJOR', ++seq, { label_en: 'Major', label_ar: 'رئيسية' }), val('MINOR', ++seq, { label_en: 'Minor', label_ar: 'ثانوية' })],
       [{ register_key: 'quality', field_code: 'severity' }]),
     cat('RiskStatus', 'Risk status', 'حالة الخطر', { allow_other: true }, vals(['Open', 'Monitoring', 'Closed', 'Materialized']), [{ register_key: 'risks', field_code: 'status' }]),
+    // B7 (migration 1501): the teams of the weekly status updates (codes not fixed: a new team needs no deploy).
+    cat('StatusUpdateTeam', 'Status update team', 'فريق تحديث الحالة', { critical: true, status: 'confirmed' },
+      [val('cw', ++seq, { label_en: 'CW', label_ar: 'أعمال مدنية' }), val('te', ++seq, { label_en: 'TE', label_ar: 'TE' })]),
     cat('MeetingType', 'Meeting type', 'نوع الاجتماع', { allow_other: true }, [], [{ register_key: 'meetings', field_code: 'meeting_type' }]),
     cat('ActionStatus', 'Action status', 'حالة الإجراء', {},
       [val('Open', ++seq, { groups: ['open'] }), val('In Progress', ++seq, { groups: ['open'] }), val('Done', ++seq, { groups: ['closed'] }), val('Cancelled', ++seq, { groups: ['closed'] })],
       [{ register_key: 'meetings', field_code: 'action_items_list', column: 'status' }]),
+    cat('Regions', 'Regions', 'المناطق', { critical: true, status: 'confirmed' }, [['TRIPOLI', 'Tripoli', 'طرابلس'], ['MIDDLE', 'Middle', 'الوسطى'], ['WM', 'WM', 'الجبل الغربي'], ['ZAWIA', 'Zawia', 'الزاوية'], ['BENGHAZI', 'Benghazi', 'بنغازي'], ['GM', 'GM', 'الجبل الأخضر'], ['SEBHA', 'Sebha', 'سبها']].map(([c, en, ar]) => val(c!, ++seq, { label_en: en!, label_ar: ar! }))),
   ];
 }
 type Store = { lists?: ListCatalogue[] };

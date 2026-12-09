@@ -1,6 +1,6 @@
 # feat(dashboard): warehouse stock card (StockCard-1, 0885, 0.15.593)
 
-Status: BUILT in PR #605. Product: Telecom Site Delivery Workspace.
+Status: BUILT in PR #605. Product: Sham PMIS.
 
 Warehouse stock card on the dashboard (StockCard-1). Migration 0885, db/sql 885, contract label 0.15.593.
 
