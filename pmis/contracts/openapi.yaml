@@ -17,6 +17,7 @@ info:
     - 0.15.8603 (2026-12-06, FT2-16): the knowledge base (migration 8603, mirror `db/sql/8603_knowledge_values.sql`). Additive, read only, no table: the Lessons Learned register read as a library. `GET /knowledge/lessons?q=&category=&site_id=&offset=&limit=` answers the lessons (title, category, what happened, the lesson, recommendation, where applied, site, link to the record) with a count per category. Needs `view` on the module `lessons_learned` and shows only its regions (plus global records). New System values group `knowledge` (`page_size` 5 to 50, `only_approved`). No grant, role or permission change.
     - 0.15.5073 (2026-12-06): FT-32 PART 2, App Marketplace approval workflow and release records (migrations 9401 and 9402, mirrors `db/sql/9401_marketplace_releases.sql` and `db/sql/9402_marketplace_requests.sql`; spec `docs/specs/ft32-app-marketplace.md`). Additive. New tables `marketplace_releases` (version, fingerprint, compatibility window, changelog, scan record, settings snapshot) and `marketplace_requests` (requester, approver, installer, expiry), both with row-level security and no policy (only SECURITY DEFINER doors), classified KEEP in the data reset. No new permission key. New paths under `/settings/marketplace`: `GET`/`PUT approvals` (`getMarketplaceApprovals`/`putMarketplaceApprovals`; request lifetime, alerts, retention; System Admin writes, reason, If-Match, audited), `GET`/`POST requests` (`listMarketplaceRequests`/`createMarketplaceRequest`), `POST requests/{id}/withdraw`, `PUT requests/{id}/decision`, `POST requests/{id}/apply`, `GET`/`POST releases` and `PUT releases/{id}/enabled`. Role separation is enforced in the database: the requester cannot decide or apply an own request, the approver cannot apply an own decision, and deciding and applying are System Admin only; a request names only a part of the catalogue (module, custom register, interface feature or switch); an open request expires after `request_ttl_days` (default 30) and the requester may withdraw it. A release records the fingerprint, the scan result (`scan_pending`, `scan_pass`, `scan_fail`) and its date; enabling a release runs the compatibility check (the system contract range, dependencies with an enabled scanned release, conflicts) and a failed scan can never be enabled. A rollback request names a target release and restores its settings snapshot by update only (nothing is deleted).
     - 0.15.8073 (2026-12-05): Media gallery thumbnail rate override (AH-1, migration 8073, mirror `db/sql/8073_media_thumb_rate_override.sql`). Additive. `GET`/`PUT /media/settings` thumbnails take `rate_per_min` (0 to 2000, default 0): 0 keeps the system limit `media.thumbnails_per_minute`, 1 to 2000 replaces it for this gallery. No new settings key.
+    - 0.15.3404 (2026-12-06, GAP2-11): additive (migration 3404, mirror `db/sql/3404_field_events.sql`). `POST /sites/{site_id}/field-events` receives a queued field event (`crew_checkin`, `customer_signoff`, `field_completion`) with a required `Idempotency-Key` (400 without it); the server re-checks the ui.features `field_checkin` gates and recomputes the geofence, then stores it in `field_events` through `field_event_record` (audit `field_event_recorded`). Sites view in the site region, otherwise 404. No permission key or role change.
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
     - 0.15.4819 (2026-12-03): U-09 first slice and fold step 1 (migrations 4814 and 4819, mirrors `db/sql/4814_locks_one_view.sql`, `db/sql/4819_register_locks_mirror.sql`). Additive, database only: view `locks_open`, functions `lock_set`, `lock_parity`, kind `register_record` in `entity_locks`. No route or key.
     - 0.15.6204 (2026-12-05, AT-01): the weekly status draft carries the ids its links need (no migration). Additive. `SiteWeeklyDraftIssue.register_entity_id` and `SiteWeeklyDraftStopped.task_id`; the Site page draft shows the milestone, progress, open issues and the stopped-at task as links above the editable text. Still read only; nothing is stored or sent. No grant, role or permission change.
@@ -24489,6 +24490,39 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /sites/{site_id}/field-events:
+    parameters:
+    - {$ref: '#/components/parameters/SiteId'}
+    post:
+      tags: [qc]
+      operationId: recordFieldEvent
+      summary: Record a queued field event of a site (crew check-in, customer sign-off or field completion, GAP2-11)
+      x-db-path: field_event_record
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        description: Required on this door (the shared component stays optional). Send the queued action id, so a replay after a lost answer returns the first answer instead of a second event.
+        schema: { type: string, maxLength: 100 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/FieldEventInput'}
+      responses:
+        '201':
+          description: Recorded.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FieldEvent'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /snags/{snag_id}:
     parameters:
     - {$ref: '#/components/parameters/SnagId'}
@@ -41855,6 +41889,32 @@ components:
         geofence_radius_m: { type: integer, description: 'The radius in force when the photo was uploaded.' }
         uploaded_by: { $ref: '#/components/schemas/UserRef' }
         uploaded_at: { type: string, format: date-time }
+    FieldEventInput:
+      type: object
+      additionalProperties: false
+      required: [kind, payload]
+      description: One queued field event as built offline on the device (GAP2-11). The server re-checks every gate of the ui.features field_checkin section and recomputes the geofence from the registered site point; the payload distance and result claims are ignored.
+      properties:
+        kind: {type: string, enum: [crew_checkin, customer_signoff, field_completion]}
+        payload:
+          type: object
+          additionalProperties: true
+          description: 'crew_checkin: site_id, crew_member_ids, checked_in_at, lat, lon, accuracy_m, override_reason, note. customer_signoff: site_id, snag_id, customer_name, customer_company, customer_role, typed_signature, consent, work_summary, note, signed_at. field_completion: checkin and signoff payloads as above.'
+    FieldEvent:
+      type: object
+      additionalProperties: false
+      required: [id, site_id, region_id, snag_id, kind, payload, recorded_by, event_at, recorded_at, version]
+      properties:
+        id: {type: string, format: uuid}
+        site_id: {type: string, format: uuid}
+        region_id: {type: integer}
+        snag_id: {type: [string, 'null'], format: uuid}
+        kind: {type: string, enum: [crew_checkin, customer_signoff, field_completion]}
+        payload: {type: object, additionalProperties: true}
+        recorded_by: {type: string, format: uuid}
+        event_at: {type: [string, 'null'], format: date-time}
+        recorded_at: {type: string, format: date-time}
+        version: {type: integer}
     Snag:
       type: object
       required: [id, site_id, site_code, snag_type, state, version]

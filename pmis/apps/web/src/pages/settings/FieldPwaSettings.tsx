@@ -10,6 +10,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
+import { FIELD_CHECKIN_SEED, type FieldCheckinSettings } from '@/lib/fieldCheckin';
 import { FieldErr } from './Calendar';
 
 const NUMS: { key: 'cache_hours' | 'max_queue' | 'max_photo_mb' | 'sync_seconds'; min: number; max: number }[] = [
@@ -35,6 +36,12 @@ export function FieldPwaSettings() {
   if (!q.data) return <QueryFallback queries={[q]} />;
   const saved = q.data.sections as Partial<UiFeatures>;
   const v: UiFieldPwa = f ?? { ...FIELD_PWA_SEED, ...saved.field_pwa };
+  const ci: FieldCheckinSettings = { ...FIELD_CHECKIN_SEED, ...((saved as { field_checkin?: Partial<FieldCheckinSettings> }).field_checkin ?? v.checkin ?? {}) };
+  const setCi = (patch: Partial<FieldCheckinSettings>) => setF({ ...v, checkin: { ...ci, ...patch } });
+  const CI_BOOLS = ['checkin_enabled', 'require_inside_geofence', 'allow_outside_override_with_reason', 'signoff_required', 'require_customer_company', 'require_customer_role', 'require_typed_signature', 'require_consent', 'completion_requires_checkin', 'completion_requires_signoff'] as const;
+  const CI_NUMS: { key: 'geofence_radius_m' | 'max_gps_accuracy_m' | 'max_gps_age_seconds' | 'max_event_age_days'; min: number; max: number }[] = [
+    { key: 'geofence_radius_m', min: 50, max: 5000 }, { key: 'max_gps_accuracy_m', min: 5, max: 1000 }, { key: 'max_gps_age_seconds', min: 30, max: 3600 }, { key: 'max_event_age_days', min: 1, max: 30 },
+  ];
   const keys = fk ?? saved.field_registers?.keys ?? [];
   const dirty = !!f || fk !== null;
   return (
@@ -67,6 +74,24 @@ export function FieldPwaSettings() {
           </label>
         ))}
       </section>
+      <section className="card space-y-3 p-4" data-testid="fps-checkin">
+        <h2 className="font-bold">{t('fps.ci_title')}</h2>
+        {CI_BOOLS.map((key) => (
+          <label key={key} className="flex items-center gap-2 text-sm">
+            <input type="checkbox" disabled={!can} data-testid={`fps-ci-${key}`} checked={ci[key]} onChange={(e) => setCi({ [key]: e.target.checked })} />
+            {t(`fps.ci_${key}`)}
+          </label>
+        ))}
+        {CI_NUMS.map((n) => (
+          <label key={n.key} className="block text-sm">
+            <span className="font-semibold">{t(`fps.ci_${n.key}`)}</span>
+            <input type="number" className="input mt-1 w-32" disabled={!can} min={n.min} max={n.max} data-testid={`fps-ci-${n.key}`} value={ci[n.key]}
+              onChange={(e) => setCi({ [n.key]: Number(e.target.value) })} />
+            <span className="ms-2 text-xs text-mute">{n.min} – {n.max}</span>
+            <FieldErr errs={errs} path={`/sections/field_pwa/checkin/${n.key}`} />
+          </label>
+        ))}
+      </section>
       <section className="card space-y-2 p-4" data-testid="fps-registers">
         <div><h2 className="font-bold">{t('fps.registers')}</h2><p className="text-sm text-mute">{t('fps.registers_note')}</p></div>
         {defs.data && defs.data.length === 0 && <p className="text-sm text-mute">{t('fps.registers_none')}</p>}
@@ -92,8 +117,7 @@ export function FieldPwaSettings() {
       ) : <p className="text-sm text-mute" data-testid="fps-read-only">{t('tstd.settings_read_only')}</p>}
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="fps-dialog" title={t('fps.title')} busy={save.isPending} error={save.isError && !Object.keys(errs).length ? errText(save.error, t) : null}
-          onSubmit={(reason) => save.mutate({ sections: { ...UI_FEATURES_SEED, ...saved, field_pwa: v, field_registers: { keys } }, reason, version: q.data.version }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setF(null); setFk(null); } })} />
-
+          onSubmit={(reason) => save.mutate({ sections: { ...UI_FEATURES_SEED, ...saved, field_pwa: (({ checkin: _c, ...rest }) => rest)(v), field_checkin: ci, field_registers: { keys } } as never, reason, version: q.data.version }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setF(null); setFk(null); } })} />
       )}
     </div>
   );

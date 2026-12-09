@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Camera, CloudOff, FileSignature, Image as ImageIcon, Inbox, ListTodo, Navigation, RefreshCw, RotateCcw, Send, Trash2, TriangleAlert } from 'lucide-react';
+import { Camera, CloudOff, FileSignature, Image as ImageIcon, Inbox, ListTodo, Navigation, Plus, RefreshCw, RotateCcw, Send, Trash2, TriangleAlert } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -7,15 +7,17 @@ import { useFieldPwaSettings, useFieldWorker, useOnline } from '@/api/fieldPwa';
 import { useMe } from '@/api/hooks';
 import { useMapSettings } from '@/api/mapSettings';
 import { api } from '@/api/client';
-import type { Snag } from '@/api/qc';
+import type { Snag, SnagSeverity, SnagSeverityList, SnagType } from '@/api/qc';
 import { useUiFeatures } from '@/api/uiFeatures';
 import type { RegisterDefinition, RegisterRecord, TaskSummary } from '@/api/types';
+import { FieldCheckin } from '@/components/FieldCheckin';
 import { FieldFormsPanel, type FormDraft } from '@/components/FieldFormsPanel';
+import { FieldNewSnag, type NewSnagInput } from '@/components/FieldNewSnag';
 import { FieldRegistersPanel, type EntryDraft } from '@/components/FieldRegistersPanel';
 import { PageHeader } from '@/components/PageHeader';
 import { useToast } from '@/components/Toast';
 import { enqueue, indexedDbStore, labelOf, memoryStore, newActionId, snapshotFresh, type FieldAction, type FieldStore } from '@/lib/fieldOutbox';
-import { apiSender, requeue, syncOutbox } from '@/lib/fieldSync';
+import { apiSender, registerFieldSender, requeue, syncOutbox } from '@/lib/fieldSync';
 import { useWeatherForecast } from '@/api/weather';
 import { WeatherCredit } from '@/components/WeatherBadge';
 import { accessOf, daysOf } from '@/lib/weather';
@@ -27,7 +29,31 @@ import { formatDistance, nearestFirst, type LatLon } from '@/lib/geoDistance';
  * Approving or rejecting a snag is not here: it stays with L2 and is never done offline.
  * Lists are read online and kept on the device (the last read, for the cache hours of the setting); offline the last read shows with its age.
  */
-type FieldTab = 'tasks' | 'snags' | 'forms' | 'queue';
+type FieldTab = 'tasks' | 'snags' | 'checkin' | 'forms' | 'queue';
+
+// GAP2-11: a snag reported from the site is one queued action. On sync the report is raised with the action id as its Idempotency-Key (a replay after a
+// lost answer returns the first answer), then its photo goes to the snag it made. The server checks the rights again when the action is sent.
+registerFieldSender('snag_create', async (a) => {
+  const p = (a.payload ?? {}) as { site_id?: string; snag_type_id?: string; scope?: 'CW' | 'TE'; title?: string; description?: string; severity?: string };
+  const created = await api.post<Snag>(`/sites/${p.site_id}/snags`, { body: { snag_type_id: p.snag_type_id, scope: p.scope, title: p.title, ...(p.description ? { description: p.description } : {}), severity: p.severity }, idempotencyKey: a.id });
+  if (a.blob) {
+    const f = new FormData();
+    f.append('file', a.blob, a.fileName ?? 'photo.jpg');
+    if (a.lat != null && a.lon != null) { f.append('device_lat', String(a.lat)); f.append('device_lon', String(a.lon)); }
+    if (a.inAppCamera) f.append('in_app_camera', 'true');
+    await api.post(`/snags/${created.id}/photos`, { body: f, idempotencyKey: `${a.id}-photo` });
+  }
+  return { kind: 'ok' };
+});
+
+// GAP2-11: verified check-in/sign-off/completion payloads queue like snag reports and send to the site field-events door with the action id as Idempotency-Key.
+for (const kind of ['crew_checkin', 'customer_signoff', 'field_completion'] as const) {
+  registerFieldSender(kind, async (a) => {
+    const payload = (a.payload ?? {}) as { site_id?: string };
+    await api.post(`/sites/${payload.site_id}/field-events`, { body: { kind, payload: a.payload }, idempotencyKey: a.id });
+    return { kind: 'ok' };
+  });
+}
 
 type Page<T> = { items: T[] };
 const BUCKETS = ['late', 'do_now', 'waiting'] as const;
@@ -121,7 +147,7 @@ export function Field() {
   const [here, setHere] = useState<LatLon | null>(null);
   const [locating, setLocating] = useState(false);
   const coordsKey = sites.map((x) => x.id).join(',');
-  const coords = useKept<Record<string, LatLon | null>>(store, `sitecoords:${coordsKey}`, cfg.cache_hours, cfg.enabled && showDistance, async () => {
+  const coords = useKept<Record<string, LatLon | null>>(store, `sitecoords:${coordsKey}`, cfg.cache_hours, cfg.enabled && sites.length > 0, async () => {
     const out: Record<string, LatLon | null> = {};
     await Promise.all(sites.map(async (x) => {
       const d = await api.get<{ latitude?: number | null; longitude?: number | null }>(`/sites/${x.id}`);
@@ -141,6 +167,10 @@ export function Field() {
     if (first && first.km !== null) setSiteId(first.id);
   };
   const snags = useKept<Snag[]>(store, `snags:${siteId ?? ''}`, cfg.cache_hours, cfg.enabled && !!siteId, async () => (await api.get<Page<Snag>>(`/sites/${siteId}/snags`, { query: { limit: 200 } })).items);
+  // GAP2-11: the report form reads the types and severities the device kept from its last online read, so it still opens without a connection.
+  const snagTypes = useKept<SnagType[]>(store, 'snag-types', cfg.cache_hours, cfg.enabled, async () => (await api.get<{ items: SnagType[] }>('/snag-types')).items);
+  const severities = useKept<SnagSeverity[]>(store, 'snag-severities', cfg.cache_hours, cfg.enabled, async () => (await api.get<SnagSeverityList>('/snag-severities')).items.filter((x) => x.is_active));
+  const [newSnag, setNewSnag] = useState(false);
   // N-078: the weather and access note of the chosen site (Settings > Screens > Map). The forecast is the server cache of the weather overlay
   // (setting weather.config); the browser never calls a weather host. Nothing shows while that overlay is off.
   const fc = useWeatherForecast(cfg.enabled && mapCfg.weather_mode === 'forecast');
@@ -151,6 +181,27 @@ export function Field() {
     const r = await enqueue(store, kind === 'photo'
       ? { kind: 'snag_photo', snagId: snag.id, snagLabel: `${snag.site_code} ${snag.title ?? ''}`.trim(), blob: file, fileName: file?.name, capturedAt: new Date().toISOString(), lat: pos?.lat ?? null, lon: pos?.lon ?? null, inAppCamera: inApp }
       : { kind: 'snag_submit', snagId: snag.id, snagLabel: `${snag.site_code} ${snag.title ?? ''}`.trim() }, cfg);
+    if (!r.ok) { toast(t(r.reason === 'queue_full' ? 'field.queue_full' : 'field.too_large', { max: cfg.max_photo_mb })); return; }
+    await reload();
+    toast(t('field.queued'));
+    if (online) void sync();
+  }
+  async function addNewSnag(input: NewSnagInput, file?: File, inApp = false) {
+    if (!store || !siteId) return;
+    const pos = file ? await geo() : null;
+    const r = await enqueue(store, {
+      kind: 'snag_create', groupId: `site:${siteId}`, label: input.title, payload: { site_id: siteId, ...input },
+      ...(file ? { blob: file, fileName: file.name, capturedAt: new Date().toISOString(), lat: pos?.lat ?? null, lon: pos?.lon ?? null, inAppCamera: inApp } : {}),
+    }, cfg);
+    if (!r.ok) { toast(t(r.reason === 'queue_full' ? 'field.queue_full' : 'field.too_large', { max: cfg.max_photo_mb })); return; }
+    setNewSnag(false);
+    await reload();
+    toast(t('field.queued'));
+    if (online) void sync();
+  }
+  async function addCheckin(kind: 'crew_checkin' | 'customer_signoff' | 'field_completion', payload: Record<string, unknown>, label: string) {
+    if (!store || !siteId) return;
+    const r = await enqueue(store, { kind, groupId: `site:${siteId}`, label, payload }, cfg);
     if (!r.ok) { toast(t(r.reason === 'queue_full' ? 'field.queue_full' : 'field.too_large', { max: cfg.max_photo_mb })); return; }
     await reload();
     toast(t('field.queued'));
@@ -195,6 +246,7 @@ export function Field() {
   const tabs: { key: FieldTab; label: string; icon: typeof ListTodo; badge: number }[] = [
     { key: 'tasks', label: t('field.tab_tasks'), icon: ListTodo, badge: tasks.data?.data.length ?? 0 },
     { key: 'snags', label: t('field.tab_snags'), icon: TriangleAlert, badge: snags.data?.data.filter((s) => s.state === 'open' || s.state === 'fix_submitted').length ?? 0 },
+    { key: 'checkin', label: t('field.tab_checkin'), icon: Navigation, badge: 0 },
     { key: 'forms', label: t('field.tab_forms'), icon: FileSignature, badge: 0 },
     { key: 'queue', label: t('field.tab_queue'), icon: Inbox, badge: waiting + attention },
   ];
@@ -239,6 +291,19 @@ export function Field() {
         ))}
       </section>}
 
+      {tab === 'checkin' && <section className="card space-y-3 p-4" data-testid="field-checkin">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="font-bold">{t('field.ci_title')}</h2>
+          <select className="input" aria-label={t('field.pick_site')} data-testid="field-ci-site" value={siteId ?? ''} onChange={(e) => setSiteId(e.target.value || null)}>
+            <option value="">{t('field.pick_site')}</option>
+            {sitesByDistance.map((x) => <option key={x.id} value={x.id}>{x.code}</option>)}
+          </select>
+        </div>
+        {siteId
+          ? <FieldCheckin siteId={siteId} site={coords.data?.data[siteId] ?? null} crewSeed={me?.user.display_name ?? me?.user.id ?? ''} settings={cfg.checkin} onQueue={(kind, payload, label) => void addCheckin(kind, payload, label)} />
+          : <p className="text-sm text-mute">{t('field.pick_site')}</p>}
+      </section>}
+
       {tab === 'snags' && <section className="card space-y-3 p-4" data-testid="field-snags">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="font-bold">{t('field.snags_title')}</h2>
@@ -247,7 +312,13 @@ export function Field() {
             {sitesByDistance.map((s) => <option key={s.id} value={s.id}>{s.km === null ? s.code : `${s.code} · ${t('field.site_away', { distance: formatDistance(s.km, cfg.distance_unit ?? 'km') })}`}</option>)}
           </select>
           {showDistance && <button type="button" className="btn text-sm" data-testid="field-nearest" disabled={locating || !coords.data} title={t('field.nearest_note')} onClick={() => void findNearest()}><Navigation size={14} aria-hidden />{locating ? t('field.nearest_busy') : t('field.nearest')}</button>}
+          {siteId && <button type="button" className={`btn text-sm ${newSnag ? 'btn-accent' : ''}`} data-testid="field-new-snag" aria-expanded={newSnag} onClick={() => setNewSnag((v) => !v)}><Plus size={14} aria-hidden />{t('field.new_snag')}</button>}
         </div>
+        {newSnag && siteId && (
+          snagTypes.data && severities.data
+            ? <FieldNewSnag types={snagTypes.data.data} severities={severities.data.data} onQueue={(input, file, inApp) => void addNewSnag(input, file, inApp)} onCancel={() => setNewSnag(false)} />
+            : <p className="text-sm text-mute" data-testid="field-ns-loading">{t('field.no_data')}</p>
+        )}
         {mapCfg.weather_mode === 'manual' && siteId && (i18n.language.startsWith('ar') ? mapCfg.weather_note_ar || mapCfg.weather_note_en : mapCfg.weather_note_en || mapCfg.weather_note_ar) && (
           <div className="space-y-1 border-t border-line pt-2" data-testid="field-weather">
             <h3 className="text-sm font-semibold">{t('field.weather_title')}</h3>
