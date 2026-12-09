@@ -360,6 +360,8 @@ Menu numbers (N-002): the Approvals and My Work totals are read on demand throug
 
 **Save warnings (1626, L7).** While an order (Procurement or Dismantle) is typed, the form shows the conflicts it would meet later (`GET /registers/{key}/save-warnings`, `register_save_warnings()`): team not allowed for the scope, no active contract for the scope on the order date, an expired permit on the site. They reuse the rules of the save and the gates, are read only and never block. Spec: `docs/specs/l7-save-warnings.md`.
 
+**SLA end events check (4181, gap 30).** `sla_end_events_health()` reads `register_fields` (gecol, hlc), `information_schema.columns` of `gecol_records` and `hlc_records`, the `task_values_guard` function and counts `sla_rules.end_ref` and `sla_rule_set_items.end_ref`. Read only; the list of events is still in code and in the CHECK constraints.
+
 **Rename code (DAY1-6).** The web sends `site-master-<menu>` screen keys for saved views and the filter builder of the Site Master menus (the server maps the old `site360-` key to the new one, 0158). UI and code only, no database object changes.
 **Delegation modules (gap 34).** `module_codes` becomes `delegation_grants` rows (every action per module); `deleg_covers` already matches a module and its screens. Read back by `modulesFromGrants`.
 

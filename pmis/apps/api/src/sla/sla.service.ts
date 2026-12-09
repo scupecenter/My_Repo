@@ -122,6 +122,14 @@ export class SlaService {
     private readonly idem: IdempotencyService,
   ) {}
 
+  // ------------------------------------------------------------------ GET /settings/sla-end-events (gap 30)
+  /** Read only: does each SLA end event still resolve to a live field? Changes nothing. */
+  async endEventsHealth(auth: AuthContext): Promise<{ items: unknown[] }> {
+    await this.access.requireModuleView(auth, 'admin.settings');
+    const r = await this.db.tx.$queryRaw<{ r: unknown[] }[]>`SELECT sla_end_events_health() AS r`;
+    return { items: r[0]?.r ?? [] };
+  }
+
   // ------------------------------------------------------------------ GET /settings/sla-rules
   async rules(auth: AuthContext, q: Query): Promise<unknown> {
     // Same gate as the rule-set endpoints: the rows name who changed them and count open tasks in every region.
