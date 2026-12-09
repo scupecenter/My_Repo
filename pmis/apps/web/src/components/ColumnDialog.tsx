@@ -13,6 +13,8 @@ import { parseFormula } from '../lib/columnFormula';
 /** The types the admin picks, in the order of the picker. `child_list` and `multi_site` are kept for the existing columns only. */
 export const COLUMN_TYPES: RegisterColumnType[] = ['text', 'long_text', 'number', 'currency', 'percentage', 'date', 'datetime', 'yes_no', 'list', 'multi_list', 'user', 'multi_user', 'site', 'external_party', 'warehouse_item', 'email', 'phone', 'link', 'document', 'computed', 'auto_number', 'scan'];
 const FORMULA_OPS = ['sum', 'diff', 'product', 'ratio', 'days_between'] as const;
+/** 0.15.9553 (P3): the types of the quick add, each with an example. */
+const QUICK_TYPES: RegisterColumnType[] = ['text', 'long_text', 'number', 'date', 'yes_no', 'list'];
 const NUMERIC: RegisterColumnType[] = ['number', 'currency', 'percentage'];
 const DATES: RegisterColumnType[] = ['date', 'datetime'];
 
@@ -29,13 +31,13 @@ export type Place = { code: string; side: 'before' | 'after' } | null;
  * locked with the reason. A change of type shows the conversion preview first: it is allowed when every value converts, and the failing values are listed
  * otherwise. The list type picks a catalogue or creates one with its values in the same dialog.
  */
-type Props = { open: boolean; onClose: () => void; registerKey: string; column?: RegisterColumn; columns: RegisterColumn[]; sections: RegisterSection[]; place?: Place };
+type Props = { open: boolean; onClose: () => void; registerKey: string; column?: RegisterColumn; columns: RegisterColumn[]; sections: RegisterSection[]; place?: Place; /** 0.15.9553 (P3): the short add flow - a name, a type card and, for a list, its values. */ quick?: boolean };
 export function ColumnDialog(p: Props) {
   // the form state starts from the column each time the dialog opens: a fresh instance, not an effect that resets it
-  return p.open ? <ColumnForm key={p.column?.code ?? `new-${p.place?.code ?? ''}-${p.place?.side ?? ''}`} {...p} /> : null;
+  return p.open ? <ColumnForm key={p.column?.code ?? `new-${p.quick ? 'quick-' : ''}${p.place?.code ?? ''}-${p.place?.side ?? ''}`} {...p} /> : null;
 }
 
-function ColumnForm({ open, onClose, registerKey, column, columns, sections, place }: Props) {
+function ColumnForm({ open, onClose, registerKey, column, columns, sections, place, quick }: Props) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const edit = !!column;
@@ -52,7 +54,7 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
   const [op, setOp] = useState<(typeof FORMULA_OPS)[number]>('sum'), [fa, setFa] = useState(''), [fb, setFb] = useState(''), [exprMode, setExprMode] = useState(false), [exprText, setExprText] = useState('');
   const [an, setAn] = useState({ prefix: column?.auto_number?.prefix ?? '', pad: column?.auto_number?.pad ?? 4, yearly: column?.auto_number?.yearly ?? false, start: column?.auto_number?.start ?? 1 });
   const [cur, setCur] = useState(column?.currency ?? '');
-  const [vis, setVis] = useState({ in_list: column?.in_list ?? true, in_filter: column?.in_filter ?? true, in_template: column?.in_template ?? true, in_export: column?.in_export ?? true });
+  const [vis, setVis] = useState({ in_list: column?.in_list ?? true, in_filter: column?.in_filter ?? true, in_template: column?.in_template ?? true, in_export: column?.in_export ?? true, in_form: column?.in_form ?? true, in_import: column?.in_import ?? true });
   const [confirm, setConfirm] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [blocked, setBlocked] = useState<{ record_id?: string; value?: unknown; message?: string }[] | null>(null);
@@ -67,7 +69,7 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
   const valueList = listValues.split(/[\n,;]/).map((x) => x.trim()).filter(Boolean);
   const finalCode = edit ? column!.code : (codeTouched ? code : codeFrom(label_en));
   const codeTaken = !edit && columns.some((c) => c.code === finalCode);
-  const listOk = !isList || (newList ? !!listName.trim() && valueList.length > 0 : !!catalogue);
+  const listOk = !isList || (quick ? valueList.length > 0 : newList ? !!listName.trim() && valueList.length > 0 : !!catalogue);
   const numCodes = useMemo(() => columns.filter((c) => sameKind(c, NUMERIC) && c.type !== 'computed').map((c) => c.code), [columns, column]); // eslint-disable-line react-hooks/exhaustive-deps
   const parsed = useMemo(() => (exprMode ? parseFormula(exprText, numCodes) : null), [exprMode, exprText, numCodes]);
   const formulaOk = type !== 'computed' || (exprMode ? !!parsed && parsed.ok : (!!fa && !!fb && fa !== fb));
@@ -78,8 +80,14 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
   const ready = linkOk && !!label_en.trim() && (edit || (!!finalCode && !codeTaken)) && listOk && formulaOk && anOk && curOk && convOk && !(typeChanged && (impact.isLoading || !conv));
   const busy = create.isPending || update.isPending || reorder.isPending || saveLinks.isPending;
   const canLink = !edit && !!linkCat.data?.can_edit;
+  // 0.15.9553: the reason is optional for an add without a place, a link or a new list, and for an edit that only renames.
+  const beyondRename = edit && ((section || '') !== (column!.section ?? '') || required !== !!column!.required || typeChanged
+    || vis.in_list !== column!.in_list || vis.in_filter !== column!.in_filter || vis.in_template !== column!.in_template || vis.in_export !== column!.in_export
+    || vis.in_form !== (column!.in_form ?? true) || vis.in_import !== (column!.in_import ?? true)
+    || (isList && (newList || catalogue !== (column!.list_catalogue ?? ''))) || (type === 'currency' && cur !== (column!.currency ?? '')) || type === 'auto_number');
+  const reasonOptional = edit ? !beyondRename : !place && !linkOn && !(isList && (newList || quick === true));
 
-  const newListBody = newList && isList ? { name_en: listName.trim(), values: valueList.map((v) => ({ label_en: v })) } : undefined;
+  const newListBody = (newList || (quick === true && isList)) && isList ? { name_en: (quick ? listName.trim() || label_en.trim() : listName.trim()), values: valueList.map((v) => ({ label_en: v })) } : undefined;
   const submit = async (reason: string) => {
     setErr(null); setBlocked(null);
     try {
@@ -90,7 +98,7 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
       const f3 = type === 'currency' && cur !== (column?.currency ?? '') ? { currency: cur || null } : {};
       const lst = isList ? (newListBody ? { new_list: newListBody } : { list_catalogue: catalogue }) : {};
       if (!edit) {
-        const body: RegisterColumnCreate = { code: finalCode, field_type: linkOn ? 'text' : type, required, ...names, ...where, ...f, ...f2, ...(cur ? f3 : {}), ...lst, ...vis, reason };
+        const body: RegisterColumnCreate = { code: finalCode, field_type: linkOn ? 'text' : type, required, ...names, ...where, ...f, ...f2, ...(cur ? f3 : {}), ...lst, ...vis, ...(reason ? { reason } : {}) };
         const r = await create.mutateAsync(body);
         if (linkOn && linkTo) {
           await saveLinks.mutateAsync({ version: linkCat.data?.version, links: [...(linkCat.data?.links ?? []), { from_register: registerKey, field: r.code, to_register: linkTo, enabled: true, enforce: false, same_site: false }], reason });
@@ -103,7 +111,16 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
         }
         toast(t('regcols.added', { name: label_en.trim() }));
       } else {
-        const patch: RegisterColumnPatch = { ...names, ...where, ...vis, reason };
+        // 0.15.9553: only the changed keys go to the door, so a pure rename stays a rename (reason optional) and every other change keeps the reason.
+        const patch: RegisterColumnPatch = { ...names };
+        if ((section || '') !== (column!.section ?? '')) patch.section = section || null;
+        if (vis.in_list !== column!.in_list) patch.in_list = vis.in_list;
+        if (vis.in_filter !== column!.in_filter) patch.in_filter = vis.in_filter;
+        if (vis.in_template !== column!.in_template) patch.in_template = vis.in_template;
+        if (vis.in_export !== column!.in_export) patch.in_export = vis.in_export;
+        if (vis.in_form !== (column!.in_form ?? true)) patch.in_form = vis.in_form;
+        if (vis.in_import !== (column!.in_import ?? true)) patch.in_import = vis.in_import;
+        if (reason) patch.reason = reason;
         if (!locked) {
           if (required !== !!column!.required) patch.required = required;
           if (typeChanged) { patch.field_type = type; Object.assign(patch, f, lst); if (conv && (conv.rewritten ?? 0) > 0) patch.confirm_conversion = true; }
@@ -125,25 +142,36 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
   const typeLabel = (x: RegisterColumnType) => t(`regcols.type_${x}`);
   const flip = (k: keyof typeof vis) => setVis((v) => ({ ...v, [k]: !v[k] }));
   return (
-    <FormDialog inline open={open} onClose={onClose} testid="column-dialog" wide title={edit ? t('regcols.edit_title', { code: column!.code }) : t('regcols.add_title')} onSubmit={(r) => void submit(r)} busy={busy} disabled={!ready} error={err}>
+    <FormDialog inline open={open} onClose={onClose} testid="column-dialog" wide title={edit ? t('regcols.edit_title', { code: column!.code }) : quick ? t('regcols.quick_title') : t('regcols.add_title')} onSubmit={(r) => void submit(r)} busy={busy} disabled={!ready} error={err} reasonOptional={reasonOptional}>
       {!edit && <p className="rounded border border-line bg-card2 p-2 text-sm" data-testid="column-add-impact">{t(vis.in_template ? 'regcols.add_impact_tpl' : 'regcols.add_impact')}</p>}
       {locked && <p className="rounded border border-line bg-card2 p-2 text-sm" data-testid="column-protected">{t('regcols.protected_note', { reason: column!.system_reason ?? '' })}</p>}
+      {quick && !edit && (
+        <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label={t('regcols.type')} data-testid="col-quick-types">
+          {QUICK_TYPES.map((x) => (
+            <button key={x} type="button" role="radio" aria-checked={type === x} data-testid={`col-quick-type-${x}`} onClick={() => { setType(x); setConfirm(false); }}
+              className={`rounded border border-line p-2 text-start text-sm ${type === x ? 'bg-accentSoft text-accentText' : 'bg-card'}`}>
+              <span className="block font-semibold">{typeLabel(x)}</span>
+              <span className="block text-xs text-mute">{t(`regcols.quick_ex_${x}`)}</span>
+            </button>
+          ))}
+        </div>
+      )}
       <div className="grid gap-3 sm:grid-cols-2">
         <div><label className="text-sm font-semibold" htmlFor="col-en">{t('regcols.label_en')}</label>
           <input id="col-en" data-testid="col-label-en" className="input mt-1" value={label_en} maxLength={200} onChange={(e) => setEn(e.target.value)} /></div>
-        <div><label className="text-sm font-semibold" htmlFor="col-ar">{t('regcols.label_ar')}</label>
-          <input id="col-ar" data-testid="col-label-ar" dir="rtl" className="input mt-1" value={label_ar} maxLength={200} onChange={(e) => setAr(e.target.value)} /></div>
-        {!edit && <details data-testid="col-code-details" className="text-sm"><summary className="cursor-pointer text-mute">{t('regcols.code_generated', { code: finalCode || '-' })}</summary>
+        {!quick && <div><label className="text-sm font-semibold" htmlFor="col-ar">{t('regcols.label_ar')}</label>
+          <input id="col-ar" data-testid="col-label-ar" dir="rtl" className="input mt-1" value={label_ar} maxLength={200} onChange={(e) => setAr(e.target.value)} /></div>}
+        {!edit && !quick && <details data-testid="col-code-details" className="text-sm"><summary className="cursor-pointer text-mute">{t('regcols.code_generated', { code: finalCode || '-' })}</summary>
           <label className="font-semibold" htmlFor="col-code">{t('regcols.code')}</label>
 
           <input id="col-code" data-testid="col-code" dir="ltr" className="input mono mt-1" value={finalCode} onChange={(e) => { setCodeTouched(true); setCode(e.target.value.toLowerCase()); }} aria-invalid={codeTaken} />
           <p className="mt-1 text-mute">{t('regcols.code_hint')}</p></details>}
         {edit && <p data-testid="col-code-fixed" className="text-sm"><span className="font-semibold">{t('regcols.code')}: </span><span dir="ltr" className="mono">{column!.code}</span> <span className="text-mute">{t('regcols.code_fixed')}</span></p>}
-        <div><label className="text-sm font-semibold" htmlFor="col-type">{t('regcols.type')}</label>
+        {!quick && <div><label className="text-sm font-semibold" htmlFor="col-type">{t('regcols.type')}</label>
           <select id="col-type" data-testid="col-type" className="input mt-1" value={type} disabled={locked} onChange={(e) => { setType(e.target.value as RegisterColumnType); setConfirm(false); }}>
             {[...new Set([...(edit && !COLUMN_TYPES.includes(column!.type) ? [column!.type] : []), ...COLUMN_TYPES])].map((x) => <option key={x} value={x}>{typeLabel(x)}</option>)}
-          </select></div>
-        {canLink && (
+          </select></div>}
+        {canLink && !quick && (
           <div className="sm:col-span-2" data-testid="col-link-box">
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="col-link-on" checked={linkOn} disabled={type !== 'text'} onChange={(e) => { setLinkOn(e.target.checked); if (!e.target.checked) setLinkTo(''); }} />{t('regcols.link_on')}</label>
             {linkOn && (
@@ -155,22 +183,24 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
             <p className="mt-1 text-xs text-mute">{t('regcols.link_note')}</p>
           </div>
         )}
-        <div><label className="text-sm font-semibold" htmlFor="col-section">{t('regcols.section')}</label>
+        {!quick && <div><label className="text-sm font-semibold" htmlFor="col-section">{t('regcols.section')}</label>
           <select id="col-section" data-testid="col-section" className="input mt-1" value={section} onChange={(e) => setSection(e.target.value)}>
             <option value="">{t('regcols.no_section')}</option>{sections.map((s) => <option key={s.id} value={s.name_en}>{secName(s)}</option>)}
-          </select></div>
+          </select></div>}
       </div>
-      <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="col-required" checked={required} disabled={locked || type === 'computed' || type === 'auto_number' || type === 'document'} onChange={(e) => setRequired(e.target.checked)} />{t('regcols.required')}</label>
-      <p className="-mt-2 text-xs text-mute">{t('regcols.required_note')}</p>
+      {!quick && <>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="col-required" checked={required} disabled={locked || type === 'computed' || type === 'auto_number' || type === 'document'} onChange={(e) => setRequired(e.target.checked)} />{t('regcols.required')}</label>
+        <p className="-mt-2 text-xs text-mute">{t('regcols.required_note')}</p>
+      </>}
 
       {isList && (
         <fieldset className="space-y-2 rounded border border-line p-3" data-testid="col-list-box">
           <legend className="px-1 text-sm font-semibold">{t('regcols.list_legend')}</legend>
-          <div className="flex gap-4 text-sm">
+          {!quick && <div className="flex gap-4 text-sm">
             <label className="flex items-center gap-1"><input type="radio" name="col-list-mode" data-testid="col-list-existing" checked={!newList} onChange={() => setNewList(false)} />{t('regcols.list_existing')}</label>
             <label className="flex items-center gap-1"><input type="radio" name="col-list-mode" data-testid="col-list-new" checked={newList} onChange={() => setNewList(true)} />{t('regcols.list_new')}</label>
-          </div>
-          {!newList
+          </div>}
+          {!newList && !quick
             ? <select className="input" aria-label={t('regcols.list_existing')} data-testid="col-list-pick" value={catalogue} onChange={(e) => setCatalogue(e.target.value)}>
                 <option value="">{t('regcols.list_pick')}</option>{(lists.data ?? []).map((c) => <option key={c.code} value={c.code}>{(i18n.language === 'ar' && c.name_ar) || c.name_en}</option>)}
               </select>
@@ -223,12 +253,12 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
       )}
       {type === 'document' && <p className="text-sm text-mute" data-testid="col-document-note">{t('regcols.document_note')}</p>}
 
-      <fieldset className="rounded border border-line p-3">
+      {!quick && <fieldset className="rounded border border-line p-3">
         <legend className="px-1 text-sm font-semibold">{t('regcols.visibility')}</legend>
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-          {(['in_list', 'in_filter', 'in_template', 'in_export'] as const).map((k) => <label key={k} className="flex items-center gap-1"><input type="checkbox" data-testid={`col-${k}`} checked={vis[k]} onChange={() => flip(k)} />{t(`regcols.${k}`)}</label>)}
+          {(['in_list', 'in_filter', 'in_form', 'in_import', 'in_template', 'in_export'] as const).map((k) => <label key={k} className="flex items-center gap-1"><input type="checkbox" data-testid={`col-${k}`} checked={vis[k]} onChange={() => flip(k)} />{t(`regcols.${k}`)}</label>)}
         </div>
-      </fieldset>
+      </fieldset>}
 
       {typeChanged && (
         <div className="space-y-2 rounded border border-line bg-card2 p-3" data-testid="col-conversion" aria-live="polite">

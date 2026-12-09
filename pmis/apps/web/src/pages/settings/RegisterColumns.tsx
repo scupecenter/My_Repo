@@ -21,7 +21,7 @@ import { TaskSourceRules } from './TaskSourceRules';
 import { isStreamKey, STREAM_MENUS, STREAM_PREFIX, StreamColumns, type StreamMenu } from './StreamColumns';
 
 type Dlg =
-  | { k: 'add'; place?: Place } | { k: 'edit'; c: RegisterColumn } | { k: 'delete'; c: RegisterColumn } | { k: 'react'; c: RegisterColumn }
+  | { k: 'add'; place?: Place } | { k: 'quick' } | { k: 'edit'; c: RegisterColumn } | { k: 'delete'; c: RegisterColumn } | { k: 'react'; c: RegisterColumn }
   | { k: 'section'; s?: RegisterSection } | { k: 'section-del'; s: RegisterSection } | { k: 'rename' } | { k: 'default'; c: RegisterColumn } | { k: 'prefill'; c: RegisterColumn } | { k: 'dupwarn'; c: RegisterColumn };
 
 /** 0.15.103: the column types that can carry a default value (the database refuses the others). */
@@ -181,7 +181,8 @@ function RegisterColumnsOf() {
           <ColumnsPicker value={key} onChange={setKey} />
           <button type="button" className="btn" data-testid="regcols-rename" onClick={() => { setName({ en: scr.data?.register.name_en ?? '', ar: scr.data?.register.name_ar ?? '' }); setDlg({ k: 'rename' }); }}><Pencil size={14} />{t('regcols.rename_register')}</button>
           <button type="button" className="btn" data-testid="regcols-section-new" onClick={() => { setSec({ en: '', ar: '' }); setDlg({ k: 'section' }); }}><Plus size={14} />{t('regcols.add_section')}</button>
-          <button type="button" className="btn btn-accent ms-auto" data-testid="regcols-add" onClick={() => setDlg({ k: 'add' })}><Plus size={14} />{t('regcols.add')}</button>
+          <button type="button" className="btn ms-auto" data-testid="regcols-quick-add" onClick={() => setDlg({ k: 'quick' })}><Plus size={14} />{t('regcols.quick_add')}</button>
+          <button type="button" className="btn btn-accent" data-testid="regcols-add" onClick={() => setDlg({ k: 'add' })}><Plus size={14} />{t('regcols.add')}</button>
         </div>
         {scr.isLoading && <p className="text-mute">{t('common.loading')}</p>}
         {scr.isError && <p role="alert" className="text-lateInk">{t('errors.generic')}</p>}
@@ -273,7 +274,7 @@ function RegisterColumnsOf() {
         </div>
       </div>
 
-      <ColumnDialog open={dlg?.k === 'add' || dlg?.k === 'edit'} onClose={close} registerKey={key} column={dlg?.k === 'edit' ? dlg.c : undefined} columns={fields} sections={sections} place={dlg?.k === 'add' ? dlg.place : null} />
+      <ColumnDialog open={dlg?.k === 'add' || dlg?.k === 'edit' || dlg?.k === 'quick'} onClose={close} registerKey={key} column={dlg?.k === 'edit' ? dlg.c : undefined} columns={fields} sections={sections} place={dlg?.k === 'add' ? dlg.place : null} quick={dlg?.k === 'quick'} />
 
       <FormDialog inline open={dlg?.k === 'delete'} onClose={close} testid="column-delete" title={dlg?.k === 'delete' ? t('regcols.delete_title', { code: dlg.c.code }) : ''} error={err} busy={del.isPending}
         submitLabel={impact.data?.delete_mode === 'hard' ? t('regcols.delete') : t('regcols.deactivate')}

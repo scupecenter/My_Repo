@@ -9,16 +9,16 @@ import { useAskLeave, useGuardApi, useUnsavedGuard, type GuardSource } from '@/l
  * 3 characters, `onSubmit` gets the trimmed reason) but the form is part of the page, where the row or the section is, not a modal. The save path, the
  * version check and the audit are the caller's and do not change.
  */
-export function InlinePanel({ onClose, title, testid, children, onSubmit, submitLabel, busy, error, disabled, withReason = true, as: Tag = 'div' }: {
+export function InlinePanel({ onClose, title, testid, children, onSubmit, submitLabel, busy, error, disabled, withReason = true, reasonOptional = false, as: Tag = 'div' }: {
   onClose: () => void; title: string; testid: string; children?: ReactNode; onSubmit: (reason: string) => void; submitLabel?: string; busy?: boolean;
-  error?: string | null; disabled?: boolean; withReason?: boolean; as?: 'div' | 'section';
+  error?: string | null; disabled?: boolean; withReason?: boolean; /** 0.15.9553: the reason can stay empty (a typed one keeps the 3-character rule). */ reasonOptional?: boolean; as?: 'div' | 'section';
 }) {
   const { t } = useTranslation();
   const [reason, setReason] = useState('');
   const [touched, setTouched] = useState(false);
   const ref = useRef<HTMLElement>(null);
   useEffect(() => { ref.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); }, []);
-  const short = withReason && reason.trim().length < 3;
+  const short = withReason && (reasonOptional ? reason.trim().length > 0 && reason.trim().length < 3 : reason.trim().length < 3);
   // Decision 11: typed input is guarded for Cancel, Esc and for leaving the page
   const [typed, setTyped] = useState(false);
   const src: GuardSource = { scope: 'inline', dirty: typed, label: title, onSave: () => { if (short || disabled || busy) { setTouched(true); return false; } sentRef.current = true; onSubmit(reason.trim()); return 'stay'; } };
@@ -40,7 +40,7 @@ export function InlinePanel({ onClose, title, testid, children, onSubmit, submit
       {children}
       {withReason && (
         <div>
-          <label htmlFor={`${testid}-reason`} className="text-sm font-semibold">{t('common.reason')}</label>
+          <label htmlFor={`${testid}-reason`} className="text-sm font-semibold">{reasonOptional ? t('common.reason_optional') : t('common.reason')}</label>
           <textarea id={`${testid}-reason`} data-testid={`${testid}-reason`} className="input mt-1 min-h-16" value={reason} onChange={(e) => setReason(e.target.value)} onBlur={() => setTouched(true)} />
           {touched && short && <p role="alert" data-testid={`${testid}-reason-error`} className="mt-1 text-sm text-lateInk">{t('common.reason_required')}</p>}
         </div>
