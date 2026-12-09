@@ -16,6 +16,10 @@ const linkBody = z.object({
 }).strip();
 // N-030: PUT accepts what GET returns. `version` and `can_edit` of the GET answer may stay in the body: `can_edit` is ignored, `version` is the
 // precondition when no If-Match header is sent (the header wins). Any other unknown key is still refused.
+const enforceBody = z.object({
+  mode: z.enum(['off', 'same_site', 'enforce']), reason: z.string().trim().min(3).max(1000),
+  version: z.number().int().min(0).optional(),
+}).strict();
 const saveBody = z.object({
   links: z.array(linkBody).max(300), reason: z.string().trim().min(3).max(1000),
   version: z.number().int().min(0).optional(), can_edit: z.boolean().optional(),
@@ -46,6 +50,13 @@ export class RegisterLinksService {
 
   list(): Promise<Json> {
     return this.door(Prisma.sql`SELECT register_link_catalogue() AS r`);
+  }
+
+  async enforceAll(ifMatch: string | undefined, raw: unknown): Promise<Json> {
+    const b = parse(enforceBody, raw);
+    await this.access.requireAdmin('settings', 'edit');
+    const v = ifMatch === undefined || ifMatch.trim() === '' ? (b.version ?? null) : parseIfMatch(ifMatch);
+    return this.door(Prisma.sql`SELECT admin_enforce_all_links(${b.mode}::text, ${b.reason}::text, ${v}::int) AS r`);
   }
 
   async save(ifMatch: string | undefined, raw: unknown): Promise<Json> {
