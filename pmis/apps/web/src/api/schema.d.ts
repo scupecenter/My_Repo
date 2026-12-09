@@ -6633,6 +6633,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/entity-locks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether sites and documents can be locked (0.15.1444)
+         * @description 0.15.1444 (migration 7251): the settings `locks.site.enabled` and `locks.document.enabled`, both off by default. System Admin only.
+         */
+        get: operations["getEntityLockSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/entity-locks/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "site" | "document";
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch locks of sites or documents on or off (0.15.1444)
+         * @description 0.15.1444 (migration 7251, `admin_save_entity_lock_setting`): System Admin only, a reason and If-Match (the version of that kind). Audited.
+         */
+        put: operations["putEntityLockSetting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/alert-rules/runs": {
         parameters: {
             query?: never;
@@ -15442,6 +15484,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/entity-locks/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every open lock in one list (0.15.1446)
+         * @description System Admin only. Register locks (0103), entity locks (0565, 1444) and the sites whose workflow locks are switched off (0085). List only; enforcement is unchanged.
+         */
+        get: operations["getLocksOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/entity-locks": {
         parameters: {
             query?: never;
@@ -15464,7 +15526,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                kind: "wh_item" | "wh_movement" | "daily_plan_row";
+                kind: "wh_item" | "wh_movement" | "daily_plan_row" | "site";
                 field: string;
             };
             cookie?: never;
@@ -15488,7 +15550,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                kind: "wh_item" | "wh_movement" | "daily_plan" | "daily_plan_row";
+                kind: "wh_item" | "wh_movement" | "daily_plan" | "daily_plan_row" | "site" | "document";
                 target_id: string;
             };
             cookie?: never;
@@ -33936,6 +33998,10 @@ export interface components {
             updated_at: string | null;
             updated_by: components["schemas"]["UserRef"] | null;
         };
+        EntityLockSettings: {
+            site: components["schemas"]["PartialCreditSettings"];
+            document: components["schemas"]["PartialCreditSettings"];
+        };
         /** @description 0.12.7 (Q177): Actual / Planned over the items that have a plan, with the share of the weight they cover. */
         PartialPlanIndex: {
             value: number | null;
@@ -46805,6 +46871,67 @@ export interface operations {
                 };
             };
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getEntityLockSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The two settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntityLockSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putEntityLockSetting: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                kind: "site" | "document";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartialCreditSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     getAlertRuleRuns: {
@@ -62661,10 +62788,51 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getLocksOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The open locks, newest first (at most 1500). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** @enum {string} */
+                            source: "register" | "entity" | "workflow";
+                            /** @enum {string} */
+                            scope: "record" | "column" | "site_open";
+                            kind: string;
+                            target_id?: string | null;
+                            field?: string | null;
+                            label?: string | null;
+                            reason: string;
+                            at: string;
+                            by?: string | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description Not a System Admin. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     listEntityLocks: {
         parameters: {
             query?: {
-                kind?: "wh_item" | "wh_movement" | "daily_plan" | "daily_plan_row";
+                kind?: "wh_item" | "wh_movement" | "daily_plan" | "daily_plan_row" | "site" | "document";
             };
             header?: never;
             path?: never;
@@ -62679,6 +62847,11 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @description 0.15.1444: whether locks of sites and documents are switched on in Settings. */
+                        enabled?: {
+                            site?: boolean;
+                            document?: boolean;
+                        };
                         records: {
                             /** Format: uuid */
                             id: string;
@@ -62711,7 +62884,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "wh_item" | "wh_movement" | "daily_plan_row";
+                kind: "wh_item" | "wh_movement" | "daily_plan_row" | "site";
                 field: string;
             };
             cookie?: never;
@@ -62746,7 +62919,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "wh_item" | "wh_movement" | "daily_plan_row";
+                kind: "wh_item" | "wh_movement" | "daily_plan_row" | "site";
                 field: string;
             };
             cookie?: never;
@@ -62781,7 +62954,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "wh_item" | "wh_movement" | "daily_plan" | "daily_plan_row";
+                kind: "wh_item" | "wh_movement" | "daily_plan" | "daily_plan_row" | "site" | "document";
                 target_id: string;
             };
             cookie?: never;
@@ -62818,7 +62991,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "wh_item" | "wh_movement" | "daily_plan" | "daily_plan_row";
+                kind: "wh_item" | "wh_movement" | "daily_plan" | "daily_plan_row" | "site" | "document";
                 target_id: string;
             };
             cookie?: never;

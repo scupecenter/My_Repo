@@ -1,11 +1,12 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { useDownloadGate } from '@/lib/downloadGate';
-import { ArrowLeft, Download, Eye, FileArchive, FilePlus2, FolderOpen, History, X } from 'lucide-react';
+import { ArrowLeft, Download, Eye, FileArchive, FilePlus2, FolderOpen, History, Lock, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { downloadFile, fetchBlob, type ApiError } from '@/api/client';
 import { useDocuments } from '@/api/documents';
+import { useEntityLocks } from '@/api/entityLocks';
 import { allArchiveRows, archiveZip, useArchive, useArchiveRows, useArchiveSetting, DOC_STATUSES, type ArchiveQuery, type LibraryArchiveRow, type LibraryDocStatus } from '@/api/library';
 import { decodeFilter, encodeFilter, type FilterTree } from '@/api/views';
 import { LibraryTabs } from './LibraryTabs';
@@ -140,7 +141,7 @@ function MarkChip({ yes, needed, label, id }: { yes?: boolean | null; needed?: b
 }
 
 /** One row of the Archive list. */
-function Row({ r, n, tbl, onPreview, onHistory }: { r: LibraryArchiveRow; n: number; tbl: TableApi; onPreview: (r: LibraryArchiveRow) => void; onHistory: (r: LibraryArchiveRow) => void }) {
+function Row({ r, n, tbl, locked, onPreview, onHistory }: { r: LibraryArchiveRow; locked: boolean; n: number; tbl: TableApi; onPreview: (r: LibraryArchiveRow) => void; onHistory: (r: LibraryArchiveRow) => void }) {
   const gate = useDownloadGate();
   const { t, i18n } = useTranslation();
   const toast = useToast();
@@ -152,7 +153,7 @@ function Row({ r, n, tbl, onPreview, onHistory }: { r: LibraryArchiveRow; n: num
       case 'site_name': return r.site_name ? <Trunc text={r.site_name} /> : <Empty />;
       case 'region': return r.region_name ? <Trunc text={(ar && r.region_name_ar) || r.region_name} /> : <Empty />;
       case 'cluster': return r.cluster ? <span className="mono">{r.cluster}</span> : <Empty />;
-      case 'doc_type': return <span className="block min-w-0"><span className="mono">{r.doc_code}</span> <Trunc text={((ar && r.doc_name_ar) || r.doc_name_en) + (r.candidate_label ? ` · ${r.candidate_label}` : '')} /></span>;
+      case 'doc_type': return <span className="block min-w-0">{locked && <Lock size={12} className="me-1 inline text-mute" aria-label={t('entity_locks.locked_doc')} data-testid={`lib-row-lock-${r.key}`} />}<span className="mono">{r.doc_code}</span> <Trunc text={((ar && r.doc_name_ar) || r.doc_name_en) + (r.candidate_label ? ` · ${r.candidate_label}` : '')} /></span>;
       case 'doc_number': return r.doc_number ? <span className="mono">{r.doc_number}</span> : <Empty />;
       case 'version': return r.version ? <span className="chip bg-card2 text-mute">v{r.version}</span> : <Empty />;
       case 'status': return <StatusChip status={r.status} />;
@@ -191,6 +192,9 @@ export function ArchiveList() {
   const [sp, setSp] = useSearchParams();
   const setting = useArchiveSetting();
   const cards = useArchive();
+  // item 22: a lock icon on a locked document (only while document locks are on in Settings)
+  const docLocks = useEntityLocks('document');
+  const lockedSlots = new Set(docLocks.data?.enabled?.document ? docLocks.data.records.map((l) => l.target_id) : []);
   const q = sp.get('q') ?? '', adv = sp.get('adv') ?? '', superseded = sp.get('superseded') === 'true';
   const advTree = decodeFilter(adv);
   const query: ArchiveQuery = { doc_code: docCode, q, filter: adv || undefined, include_superseded: superseded };
@@ -251,7 +255,7 @@ export function ArchiveList() {
       <div className="card gx relative overflow-auto" {...displayAttrs(tbl.display)} data-testid="lib-archive-table" role="table" aria-label={title}>
         <div className="sticky top-0 z-20"><HeaderRow api={tbl} label={label} testid="lib-archive-head" /></div>
         <div role="rowgroup" style={{ minWidth: totalWidth(tbl.cols, false) }}>
-          {items.map((r) => <Row key={r.key} r={r} n={++n} tbl={tbl} onPreview={setPreview} onHistory={setHistory} />)}
+          {items.map((r) => <Row key={r.key} r={r} n={++n} tbl={tbl} locked={lockedSlots.has(r.slot_id)} onPreview={setPreview} onHistory={setHistory} />)}
         </div>
         {rows.isSuccess && !items.length && <EmptyState testid="lib-archive-none" title={t('lib.no_rows')} />}
         {!rows.data && <QueryFallback queries={[rows]} />}
