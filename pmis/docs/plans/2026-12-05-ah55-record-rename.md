@@ -1,6 +1,6 @@
 # AH-55: rename a record (change its record code) as an explicit action
 
-Date: 2026-12-05. Owner: Muse. Master row: AH-55 (جاري → تم on merge).
+Date: 2026-12-05. Owner: the implementation developer. Master row: AH-55 (جاري → تم on merge).
 
 ## Problem
 
