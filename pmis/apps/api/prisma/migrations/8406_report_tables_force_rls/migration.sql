@@ -1,4 +1,4 @@
--- 8406_report_tables_force_rls: row security forced on the Report Center door tables (migrations 1839 and 1847).
+-- 8406_report_tables_force_rls: row security forced on the Report Center door tables (migrations 8401, 8402 and 8404).
 -- Additive and idempotent. report_deliveries, report_delivery_recipients and report_schedules already have row security ON and one
 -- policy for pmis_definer (the owner of the door functions). FORCE makes the table owner obey the same policies, so only the definer
 -- functions reach the rows. No grant, role, permission or visibility change; the doors and their audit lines are untouched.
