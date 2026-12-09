@@ -742,6 +742,10 @@ const biView = () => ({ ...BI(), owners: BI().owner_ids.map((id) => { const s = 
 
 // N-062 (0833): the switch of comment replies and field comments (on by default); handlers.sites.ts and handlers.x.ts read it through commentThreadsOn()
 // N-062 (0833): the switch of comment replies and field comments (on by default), kept in commentThreads.ts for the comment handlers
+/** Warehouse inbound chain P1 (contract 0.15.3240): the setting warehouse.inbound (on by default) and an empty completeness report. */
+let whiState = { version: 0, enabled: true, required: ['shipment_no', 'invoice_no', 'bol_awb_no'] as string[] };
+const whiView = () => ({ ...whiState, fields: ['shipment_no', 'invoice_no', 'bol_awb_no', 'ship_date'], updated_at: null, updated_by: null, can_edit: isAdmin() });
+
 
 /** 0.15.5073 (FT-32 PART 2): the App Marketplace approval workflow and the release records. State persists across tests of one file; the seeded rows belong to other people. */
 type MpaReq = { id: string; card_key: string; action: string; release_id: string | null; requested_by: string; requester_name: string; note: string | null; status: string; created_at: string; expires_at: string; decided_by: string | null; decider_name: string | null; decided_at: string | null; decision_reason: string | null; applied_by: string | null; applier_name: string | null; applied_at: string | null; row_version: number };
@@ -776,6 +780,22 @@ const mpaMe = () => uid(viewer()?.employee_id ?? '9999');
 const mpaExpire = () => { const now = Date.now(); for (const r of mpaReqs) if (r.status === 'open' && Date.parse(r.expires_at) < now) { r.status = 'expired'; r.decided_at = new Date().toISOString(); r.row_version += 1; } };
 
 export const settingsHandlers = [
+  // ------------------------------------------------------------------ warehouse inbound shipment data (contract 0.15.3240)
+  http.get(`${B}/warehouse/inbound/settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json(whiView(), tag(whiState.version)); }),
+  http.put(`${B}/warehouse/inbound/settings`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, whiState.version); if (p) return p;
+    const b = (await request.json()) as { enabled?: boolean; required?: string[]; reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'invalid' });
+    if (!Array.isArray(b.required)) errs.push({ path: '/required', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    whiState = { version: whiState.version + 1, enabled: b.enabled!, required: b.required! };
+    return HttpResponse.json(whiView(), tag(whiState.version));
+  }),
+  http.get(`${B}/warehouse/inbound/report`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ enabled: whiState.enabled, required: whiState.required, total: 0, incomplete: 0, items: [] }); }),
   http.get(`${B}/import-header-aliases`, ({ request }) => {
     const g = guard(); if (g) return g;
     const reg = new URL(request.url).searchParams.get('register');
