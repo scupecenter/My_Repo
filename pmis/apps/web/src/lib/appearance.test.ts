@@ -31,10 +31,20 @@ describe('appearance profiles (0241)', () => {
     expect(document.documentElement.hasAttribute('data-ui-font-scale')).toBe(false);
   });
 
+  it('home_screen is a navigation choice: no data-ui attribute is painted for it (4071)', () => {
+    paint({ home_screen: 'inbox', density: 'compact' });
+    const el = document.documentElement;
+    expect(el.hasAttribute('data-ui-home-screen')).toBe(false);
+    expect(el.hasAttribute('data-ui-home_screen')).toBe(false);
+    expect(el.getAttribute('data-ui-density')).toBe('compact');
+    expect(sanitizeAppearance({ home_screen: 'inbox' })).toEqual({ home_screen: 'inbox' });
+    expect(sanitizeAppearance({ home_screen: 'nowhere' })).toEqual({});
+  });
+
   it('every preset fills all seven dimensions', () => {
     for (const p of Object.values(APPEARANCE_PRESETS)) {
-      // the look dimensions only: where the notification panel sits (inbox_*) is a working choice, not part of a look
-      for (const k of Object.keys(APPEARANCE_DEFAULTS).filter((x) => !x.startsWith('inbox_') && x !== 'more_menu' && x !== 'settings_mode')) expect(p.prefs).toHaveProperty(k);
+      // the look dimensions only: where the notification panel sits (inbox_*), the menu modes and the landing page are working choices, not part of a look
+      for (const k of Object.keys(APPEARANCE_DEFAULTS).filter((x) => !x.startsWith('inbox_') && x !== 'more_menu' && x !== 'settings_mode' && x !== 'home_screen')) expect(p.prefs).toHaveProperty(k);
     }
     expect(APPEARANCE_PRESETS.night.theme).toBe('dark');
   });

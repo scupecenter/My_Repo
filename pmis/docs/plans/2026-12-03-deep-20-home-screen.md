@@ -1,0 +1,6 @@
+# Plan — deep-20 landing page as an appearance dimension (0.15.4071)
+
+1. Migration 4071 (the 2774 pattern): idempotent in-place patch of `ui_pref_options()` and `ui_pref_defaults()`, dimension `home_screen` (`default` + the 66 plain-route navigation keys), built-in default `default` = the role home the app opened before. db/sql and prisma mirrors byte-identical.
+2. API: `ui-prefs.ts` options + zod schema gain the dimension; contract history dash 0.15.4071; `UiPrefs.home_screen` enum; gen:api.
+3. Web: `lib/appearance.ts` (options, default, `paint()` skips it); `lib/homePref.ts` rewritten (own dimension, then the legacy draft-store choice, then the organization default, then the role home; the hook saves through `useUpdateMyProfile` and discards the legacy row); `HomeScreenCard` dimension-backed and lock-aware; Profile presets keep the choice; Identity built-in labels use the real defaults; labels en/ar.
+4. Tests: api ui-identity (options, default, org default merge, personal choice wins, 422), web homePref (resolution order), appearance (no attribute painted, sanitize, presets exclude it), i18n. Replay of every migration on a scratch database, idempotent re-run, mirrors check, tsc, vitest.

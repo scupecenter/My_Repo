@@ -16,6 +16,7 @@ export const UI_PREF_OPTIONS = {
   inbox_panel: ['overlay', 'floating', 'docked'], // 0526: the notification panel as an overlay, a floating window or docked
   more_menu: ['list', 'grid'], // 0581: the More menu of the table screens as a list or an icon grid with search
   settings_mode: ['basic', 'advanced'], // 0842: Settings shows every tab (advanced, today) or hides the rarely used ones (basic)
+  home_screen: ['default', 'my_work', 'daily_plan', 'inbox', 'approvals', 'workload', 'status_updates', 'dashboard', 'messages', 'sites', 'dismantle', 'procurement', 'gecol', 'hlc', 'permits_hse', 'incidents', 'lessons_learned', 'invoices', 'deliverables', 'tools_equipment', 'contract_boq', 'warranty_dlp', 'warehouse', 'quality', 'issues', 'risks', 'change_control', 'readiness', 'as_built', 'meetings', 'rf_design', 'acquisition', 'contractors', 'car_dispatcher', 'finance_hub', 'financial_advances', 'registers.custom', 'data_hub', 'templates', 'master_import', 'column_mapping', 'data_reset', 'recycle_bin', 'library.forms', 'library.archive', 'admin.users', 'admin.roles', 'admin.groups', 'admin.delegation', 'capacity', 'absence', 'field', 'admin.matrix', 'admin.settings', 'admin.online', 'announcements', 'audit', 'logs.field_changes', 'admin.security_log', 'logs.system', 'logs.online', 'logs.alerts', 'logs.job_runs', 'logs.deployments', 'logs.activity_report', 'logs.integrity', 'logs.mail'], // 4071 (deep review item 20): the page opened after sign-in; 'default' = the role home the app opened before
   inbox_anchor: ['end-top', 'end-bottom', 'start-top', 'start-bottom'], // 0526: the corner of the floating panel
 } as const;
 
@@ -36,6 +37,7 @@ export const uiPrefsSchema = z.object({
   inbox_anchor: z.enum(UI_PREF_OPTIONS.inbox_anchor).optional(),
   more_menu: z.enum(UI_PREF_OPTIONS.more_menu).optional(),
   settings_mode: z.enum(UI_PREF_OPTIONS.settings_mode).optional(),
+  home_screen: z.enum(UI_PREF_OPTIONS.home_screen).optional(),
 }).strict();
 
 /**
