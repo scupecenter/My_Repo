@@ -81,9 +81,12 @@ describe('registers list at scale', () => {
   });
 
   it('logs the EXPLAIN ANALYZE times: functions per row before the limit (old shape) against the page first (new shape)', async () => {
+    // 9517: reg_data_for needs a signed-in person (or a signed job); the raw fixture connection borrows the admin.
+    await db.query(`SELECT set_config('app.user_id', $1, false)`, [admin.user.id]);
     const fns = `reg_levels(r.id) AS n_levels, reg_warnings(r.id) AS warnings, reg_data_for(r.id, r.register_key, r.record_type, r.entity_id, r.data) AS data`;
     const oldMs = await explainMs(`SELECT r.id, ${fns} FROM register_records r LEFT JOIN LATERAL (SELECT 1) k ON true WHERE r.register_key = '${KEY}' ORDER BY r.created_at DESC, r.id DESC LIMIT 51`);
     const newMs = await explainMs(`SELECT r.id, ${fns} FROM register_records r WHERE r.id = ANY (ARRAY(SELECT x.id FROM register_records x WHERE x.register_key = '${KEY}' ORDER BY x.created_at DESC, x.id DESC LIMIT 51))`);
+    await db.query(`SELECT set_config('app.user_id', '', false)`);
     console.log(`D62 EXPLAIN ANALYZE at ${N} records: old shape ${oldMs.toFixed(1)} ms, new shape ${newMs.toFixed(1)} ms`);
     expect(newMs).toBeLessThan(3000);
   });
