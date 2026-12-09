@@ -6,6 +6,7 @@ import type { DailyPlanDay, DailyPlanRegion, DailyPlanRow, DailyPlanSettings } f
 import { OVERRIDE_KEYS, OWNER_COLUMNS } from '@/lib/dailyPlan';
 import { stepUpValid, viewer } from './db';
 import { guard, problem, stepUp } from './handlers';
+import { dpCopyEnabled } from './handlers.settings';
 
 const B = API_BASE;
 type Auto = Record<string, string | null>;
@@ -208,6 +209,14 @@ export const dailyPlanHandlers = [
     if (!s) return problem(404, 'not_found', 'The site is not in this plan');
     if (s.id === extraSite.id) p!.rows.delete(s.id);
     else p!.rows.set(s.id, { ...(p!.rows.get(s.id) ?? { overrides: {}, reason: null, remark: null, origin: 'auto' as const }), removed: true });
+    p!.version++;
+    return HttpResponse.json(day(date, [region]));
+  }),
+  http.post(`${B}/daily-plans/:date/regions/:region/copy-previous`, ({ request, params }) => {
+    const date = String(params.date), region = Number(params.region);
+    if (!dpCopyEnabled()) return problem(409, 'invalid_transition', 'Copying the previous plan is switched off in Settings.');
+    const { r, p } = pre(request, date, region); if (r) return r;
+    p!.rows.set(extraSite.id, { overrides: {}, reason: null, remark: null, removed: false, origin: 'added' });
     p!.version++;
     return HttpResponse.json(day(date, [region]));
   }),
