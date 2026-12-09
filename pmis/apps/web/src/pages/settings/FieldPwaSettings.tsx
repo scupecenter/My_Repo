@@ -49,6 +49,10 @@ export function FieldPwaSettings() {
           <input type="checkbox" disabled={!can} data-testid="fps-show-distance" checked={v.show_distance !== false} onChange={(e) => setF({ ...v, show_distance: e.target.checked })} />
           {t('fps.show_distance')}
         </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" disabled={!can} data-testid="fps-warehouse-outbox" checked={v.warehouse_outbox === true} onChange={(e) => setF({ ...v, warehouse_outbox: e.target.checked })} />
+          {t('fps.warehouse_outbox')}
+        </label>
         <label className="block text-sm">
           <span className="font-semibold">{t('fps.distance_unit')}</span>
           <select className="input mt-1 w-40" disabled={!can} data-testid="fps-distance-unit" value={v.distance_unit ?? 'km'} onChange={(e) => setF({ ...v, distance_unit: e.target.value === 'mi' ? 'mi' : 'km' })}>
