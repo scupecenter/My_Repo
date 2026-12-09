@@ -496,6 +496,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | security_alerts | KEEP | Security alerts. |
 | security_alert_state | KEEP | Alert state. |
 | job_runs | KEEP | Job runs (append-only). |
+| warehouse_item_bins | KEEP | Where an item sits in one store, a bin or shelf text per item per site (migration 1491): reference data of the warehouse, written only by the warehouse_item_bin_save definer function (every change has an audit entry). A reset leaves it as it is, like the item list it belongs to. |
 | deployments | KEEP | Deployment log. |
 | mail_outbox | KEEP | Outgoing mail log with its own retention purge; see Open. |
 | status_transitions | KEEP | Approved state transitions (append-only by design, derived from step ledgers); see Open. |
