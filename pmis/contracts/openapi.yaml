@@ -31572,7 +31572,7 @@ components:
       type: object
       required: [endpoint_url, models, default_model, timeout_ms]
       properties:
-        endpoint_url: { type: string, maxLength: 200, description: 'OpenAI-compatible base URL; empty until configured. local: loopback or private addresses only. external: https, public address.' }
+        endpoint_url: { type: string, maxLength: 200, description: 'provider-compatible base URL; empty until configured. local: loopback or private addresses only. external: https, public address.' }
         models: { type: array, maxItems: 20, items: { type: string, minLength: 1, maxLength: 120 }, description: 'The model list of this provider.' }
         default_model: { type: string, maxLength: 120, description: 'Empty or one of models; the model a call uses (else the first of the list).' }
         timeout_ms: { type: integer, minimum: 3000, maximum: 120000 }
