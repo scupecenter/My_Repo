@@ -1,5 +1,7 @@
 # Standard context menu
 
+Status (checked against main 2026-12-04): built, code found: `RowActions` in `apps/web/src/components/RowActions.tsx`, `RowActions.test.tsx`.
+
 One menu for every list, opened by right-click, Shift + F10 or the Menu key. Shift + right-click and any text field keep the native browser menu.
 
 ## What it reuses
