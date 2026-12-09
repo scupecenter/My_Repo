@@ -10,7 +10,7 @@ import { errText } from '@/components/FormDialog';
  * link differs from the approved record it links to in a date or list field, the daily job PROPOSES a new version (before and after value). It never writes a
  * record: an entry holder of the target row applies the proposal, through the new-version call, the Matrix and the approval chain. Off by default; a dry run
  * shows what a run would propose and writes nothing.
- * Q7 (migration 3905, contract 0.15.3905): the same screen also holds the second kind, a DRAFT rule: when a record of the linked register is approved, one entry
+ * Q7 (migration 4922, contract 0.15.4922): the same screen also holds the second kind, a DRAFT rule: when a record of the linked register is approved, one entry
  * draft opens in this register, with the back link and the mapped fields. Same switch, reason, audit and dry run; the guards are in the database.
  */
 export function LinkTriggers() {

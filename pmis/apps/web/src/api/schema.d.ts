@@ -17776,8 +17776,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Declare a link rule that opens a draft (0.15.3905)
-         * @description 0.15.3905 (migration 3905). System Admin, with a reason. Off unless `enabled` is true. One draft rule per link (422 `duplicate`); a rule that would close a loop of registers is refused (422 `loop`); at most 5 enabled rules per approved register (422 `limit`).
+         * Declare a link rule that opens a draft (0.15.4922)
+         * @description 0.15.4922 (migration 4922). System Admin, with a reason. Off unless `enabled` is true. One draft rule per link (422 `duplicate`); a rule that would close a loop of registers is refused (422 `loop`); at most 5 enabled rules per approved register (422 `limit`).
          */
         post: operations["createLinkRule"];
         delete?: never;
@@ -17795,8 +17795,8 @@ export interface paths {
         };
         get?: never;
         /**
-         * Change or switch a link rule that opens a draft (0.15.3905)
-         * @description 0.15.3905 (migration 3905). System Admin, with a reason. The link of a rule never changes; `register_key` and `field_code` must repeat it.
+         * Change or switch a link rule that opens a draft (0.15.4922)
+         * @description 0.15.4922 (migration 4922). System Admin, with a reason. The link of a rule never changes; `register_key` and `field_code` must repeat it.
          */
         put: operations["updateLinkRule"];
         post?: never;
@@ -32407,7 +32407,7 @@ export interface components {
                 rev: number;
                 open_proposals: number;
                 /**
-                 * @description propose_change (0629) or open_draft (3905).
+                 * @description propose_change (0629) or open_draft (4922).
                  * @enum {string}
                  */
                 action_kind: "propose_change" | "open_draft";

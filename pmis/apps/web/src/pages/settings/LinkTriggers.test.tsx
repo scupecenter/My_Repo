@@ -31,7 +31,7 @@ describe('Link triggers (0.15.488)', () => {
     expect(await screen.findByTestId(/^lt-preview-result-/)).toHaveTextContent('1');
   }, 30_000);
 
-  it('adds a draft rule that starts switched off, then shows its dry run (Q7, 0.15.3905)', async () => {
+  it('adds a draft rule that starts switched off, then shows its dry run (Q7, 0.15.4922)', async () => {
     const u = userEvent.setup();
     await signIn('pm');
     renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/alerts/triggers' });

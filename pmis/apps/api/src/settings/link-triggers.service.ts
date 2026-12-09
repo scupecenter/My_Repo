@@ -23,7 +23,7 @@ const saveSchema = z.object({
   reason: z.string().trim().min(3).max(1000),
 }).strict();
 
-/** Q7 (migration 3905): a rule that opens ONE entry draft in the register that holds the declared link when a record of the linked register is approved. */
+/** Q7 (migration 4922): a rule that opens ONE entry draft in the register that holds the declared link when a record of the linked register is approved. */
 const ruleSchema = z.object({
   register_key: z.string().max(80),
   field_code: fieldCode,
