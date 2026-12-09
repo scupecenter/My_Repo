@@ -62,7 +62,7 @@ CREATE TRIGGER a_reg_backstop BEFORE INSERT OR UPDATE OR DELETE ON record_locks 
 CREATE OR REPLACE FUNCTION record_locks_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
-  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'record_locks_json: needs a signed-in user or a signed job context' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF public.app_actor() IS NULL AND NULLIF(public.app_ctx_get('job_name'), '') IS NULL THEN RAISE EXCEPTION 'record_locks_json: needs a signed-in user or a signed job context' USING ERRCODE = 'insufficient_privilege'; END IF;
   RETURN (
   SELECT jsonb_build_object('enabled', coalesce((s.value ->> 'enabled')::boolean, false), 'excluded_kinds', coalesce(s.value -> 'excluded_kinds', '[]'::jsonb),
     'kinds', public.record_lock_kinds(), 'version', coalesce((s.value ->> 'version')::int, 0), 'updated_at', s.updated_at, 'updated_by', s.updated_by)
@@ -157,7 +157,7 @@ END $$;
 CREATE OR REPLACE FUNCTION record_lock_state(p_kind text, p_id uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
-  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'record_lock_state: needs a signed-in user or a signed job context' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF public.app_actor() IS NULL AND NULLIF(public.app_ctx_get('job_name'), '') IS NULL THEN RAISE EXCEPTION 'record_lock_state: needs a signed-in user or a signed job context' USING ERRCODE = 'insufficient_privilege'; END IF;
   RETURN (
   SELECT coalesce((SELECT jsonb_build_object('locked', true, 'reason', l.reason, 'locked_at', l.locked_at, 'locked_by', u.display_name)
       FROM public.record_locks l LEFT JOIN public.users u ON u.id = l.locked_by
@@ -169,7 +169,7 @@ END $$;
 CREATE OR REPLACE FUNCTION record_lock_events(p_kind text, p_id uuid) RETURNS TABLE (id uuid, at timestamptz, action text, reason text, by_name text)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
-  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'record_lock_events: needs a signed-in user or a signed job context' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF public.app_actor() IS NULL AND NULLIF(public.app_ctx_get('job_name'), '') IS NULL THEN RAISE EXCEPTION 'record_lock_events: needs a signed-in user or a signed job context' USING ERRCODE = 'insufficient_privilege'; END IF;
   RETURN QUERY
   SELECT l.id, l.locked_at, 'locked', l.reason, u.display_name FROM public.record_locks l LEFT JOIN public.users u ON u.id = l.locked_by WHERE l.target_kind = p_kind AND l.target_id = p_id AND public.record_lock_can_read(p_kind, p_id)
   UNION ALL
@@ -184,7 +184,8 @@ DECLARE rid uuid; s jsonb;
 BEGIN
   rid := (to_jsonb(OLD) ->> TG_ARGV[1])::uuid;
   IF EXISTS (SELECT 1 FROM public.record_locks l WHERE l.target_kind = TG_ARGV[0] AND l.target_id = rid AND l.unlocked_at IS NULL) THEN
-    s := public.record_locks_json();
+    SELECT jsonb_build_object('enabled', coalesce((st.value ->> 'enabled')::boolean, false), 'excluded_kinds', coalesce(st.value -> 'excluded_kinds', '[]'::jsonb)) INTO s
+      FROM public.settings st WHERE st.key = 'locks.records'; -- direct read, not the gated door: the guard must also run for no-actor writes (seeding, backfill, unsigned import)
     IF coalesce((s ->> 'enabled')::boolean, false) AND NOT (coalesce(s -> 'excluded_kinds', '[]'::jsonb) ? TG_ARGV[0])
        AND public.app_actor() IS NOT NULL AND NOT public.app_actor_is_system_admin() THEN
       PERFORM public.wf_err('register_locked', jsonb_build_object('detail', 'This record is locked. Only a System Admin can change it, or it must be unlocked first.'));

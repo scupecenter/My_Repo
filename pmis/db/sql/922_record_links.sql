@@ -130,7 +130,7 @@ $$;
 CREATE OR REPLACE FUNCTION link_types_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
-  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'link_types_json: needs a signed-in user or a signed job context' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF public.app_actor() IS NULL AND NULLIF(public.app_ctx_get('job_name'), '') IS NULL THEN RAISE EXCEPTION 'link_types_json: needs a signed-in user or a signed job context' USING ERRCODE = 'insufficient_privilege'; END IF;
   RETURN (
   SELECT coalesce(jsonb_agg(jsonb_build_object('code', t.code, 'name_en', t.name_en, 'name_ar', t.name_ar, 'from_kind', t.from_kind, 'to_kind', t.to_kind,
     'source', t.source, 'is_active', t.is_active, 'sort_order', t.sort_order, 'version', t.version,

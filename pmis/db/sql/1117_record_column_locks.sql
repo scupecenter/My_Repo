@@ -54,7 +54,7 @@ $$;
 CREATE OR REPLACE FUNCTION record_column_locks_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
-  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'record_column_locks_json: needs a signed-in user or a signed job context' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF public.app_actor() IS NULL AND NULLIF(public.app_ctx_get('job_name'), '') IS NULL THEN RAISE EXCEPTION 'record_column_locks_json: needs a signed-in user or a signed job context' USING ERRCODE = 'insufficient_privilege'; END IF;
   RETURN (
   SELECT CASE WHEN NOT public.app_actor_is_system_admin() THEN NULL ELSE jsonb_build_object(
     'locks', coalesce((SELECT jsonb_agg(jsonb_build_object('kind', l.target_kind, 'column', l.column_name, 'reason', l.reason, 'locked_at', l.locked_at, 'locked_by', u.display_name)
@@ -92,7 +92,8 @@ CREATE OR REPLACE FUNCTION record_lock_guard() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE rid uuid; s jsonb; col text;
 BEGIN
-  s := public.record_locks_json();
+  SELECT jsonb_build_object('enabled', coalesce((st.value ->> 'enabled')::boolean, false), 'excluded_kinds', coalesce(st.value -> 'excluded_kinds', '[]'::jsonb)) INTO s
+  FROM public.settings st WHERE st.key = 'locks.records'; -- direct read, not the gated door: the guard must also run for no-actor writes (seeding, backfill, unsigned import)
   IF coalesce((s ->> 'enabled')::boolean, false) AND NOT (coalesce(s -> 'excluded_kinds', '[]'::jsonb) ? TG_ARGV[0]) THEN
     rid := (to_jsonb(OLD) ->> TG_ARGV[1])::uuid;
     IF EXISTS (SELECT 1 FROM public.record_locks l WHERE l.target_kind = TG_ARGV[0] AND l.target_id = rid AND l.unlocked_at IS NULL) THEN

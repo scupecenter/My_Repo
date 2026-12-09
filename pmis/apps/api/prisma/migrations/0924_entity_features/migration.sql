@@ -42,7 +42,7 @@ INSERT INTO entity_features (code, kind, feature, name_en, name_ar, store_table,
 CREATE OR REPLACE FUNCTION entity_features_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
-  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'entity_features_json: needs a signed-in user or a signed job context' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF public.app_actor() IS NULL AND NULLIF(public.app_ctx_get('job_name'), '') IS NULL THEN RAISE EXCEPTION 'entity_features_json: needs a signed-in user or a signed job context' USING ERRCODE = 'insufficient_privilege'; END IF;
   RETURN (
   SELECT coalesce(jsonb_agg(jsonb_build_object('code', s.code, 'kind', s.kind, 'feature', s.feature, 'name_en', s.name_en, 'name_ar', s.name_ar, 'module_key', s.module_key,
     'is_active', s.is_active, 'sort_order', s.sort_order, 'version', s.version) ORDER BY s.sort_order, s.code), '[]'::jsonb)
