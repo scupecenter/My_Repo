@@ -13,6 +13,11 @@ import { RegistersService } from '../registers/registers.service';
 
 export const PUSH_EVERY_MS = 30_000;
 export const PUSH_BATCH = 50;
+/** Report2 A3: the claim window comes from setting automation.push_claim_seconds (default 120, clamped 10..900). */
+export function pushClaimSeconds(value: unknown): number {
+  const n = typeof value === 'number' ? value : typeof value === 'string' ? Number(value) : NaN;
+  return Number.isFinite(n) ? Math.max(10, Math.min(900, Math.trunc(n))) : 120;
+}
 /** The whole message a browser receives. Nothing about a site, task or record: the inbox shows the detail after sign-in, with its own filters. */
 export const PUSH_PAYLOAD = JSON.stringify({ type: 'notification', url: '/inbox' });
 
@@ -23,7 +28,7 @@ const subscribeSchema = z.object({
 }).strict();
 const endpointSchema = z.object({ endpoint: z.string().url().max(2048) }).strict();
 
-interface Due { sub_id: string; endpoint: string; p256dh: string; auth: string; newest: string; n: number }
+interface Due { sub_id: string; endpoint: string; p256dh: string; auth: string; newest: string; n: number; claim_token: string }
 export type PushSend = (sub: { endpoint: string; keys: { p256dh: string; auth: string } }, payload: string) => Promise<{ statusCode: number }>;
 
 /**
@@ -93,7 +98,12 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
     if (!this.enabled || this.busy) return { sent: 0, failed: 0 };
     this.busy = true;
     try {
-      const rows = await this.db.client.$queryRaw<Due[]>(Prisma.sql`SELECT sub_id, endpoint, p256dh, auth, newest::text AS newest, n FROM push_due(${PUSH_BATCH}::int)`);
+      const cfg = await this.db.client.$queryRaw<{ value: unknown }[]>(Prisma.sql`SELECT value FROM settings WHERE key = 'automation.push_claim_seconds'`);
+      const claimSeconds = pushClaimSeconds(cfg[0]?.value);
+      const rows = await this.db.client.$transaction(async (tx) => {
+        await this.runs.context(tx, 'web_push');
+        return tx.$queryRaw<Due[]>(Prisma.sql`SELECT sub_id, endpoint, p256dh, auth, newest::text AS newest, n, claim_token::text AS claim_token FROM push_claim_due(${PUSH_BATCH}::int, ${claimSeconds}::int)`);;
+      });
       if (rows.length === 0) return { sent: 0, failed: 0 };
       const id = await this.runs.start('web_push');
       let sent = 0, failed = 0;
@@ -105,10 +115,10 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
           const code = (e as { statusCode?: number }).statusCode;
           outcome = code === 404 || code === 410 ? 'gone' : 'failed';
         }
-        // 9470: push_mark checks the signed web_push job context
         await this.db.client.$transaction(async (tx) => {
+          // 9470 + 9110: the signed web_push job context is required; push_mark_claimed is job-only
           await applyContext(tx, jobContext('web_push'));
-          await tx.$executeRaw(Prisma.sql`SELECT push_mark(${r.sub_id}::uuid, ${r.newest}::timestamptz, ${outcome}::text)`);
+          await tx.$executeRaw(Prisma.sql`SELECT push_mark_claimed(${r.sub_id}::uuid, ${r.newest}::timestamptz, ${outcome}::text, ${r.claim_token}::uuid)`);
         });
         if (outcome === 'ok') sent++; else failed++;
       }

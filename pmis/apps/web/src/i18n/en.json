@@ -12576,6 +12576,21 @@
   "noAccess": {
     "line": "No access"
   },
+  "automationHealth": {
+    "title": "Automation health",
+    "email_channel": "Email channel",
+    "push_channel": "Push channel",
+    "outbound": "Outbound: {{state}}",
+    "on": "on",
+    "off": "off",
+    "push_counts": "Push browsers {{subs}}, claimed {{claimed}}, failing {{failing}}",
+    "audit_pending": "Audit fallback pending: {{count}}",
+    "retry_kind": "Delivery kind",
+    "retry_id": "Delivery id",
+    "retry": "Retry delivery",
+    "replay": "Replay",
+    "done": "Done."
+  },
   "mailbox": {
     "title": "Mail",
     "off": "The Mail section is off for this company. A System Admin turns it on in Settings → Mail.",
