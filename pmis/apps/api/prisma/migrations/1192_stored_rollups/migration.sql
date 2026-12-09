@@ -69,6 +69,7 @@ CREATE TRIGGER rollup_enqueue AFTER INSERT OR UPDATE OR DELETE ON register_recor
 -- One value: the latest non-voided version of each linked source record decides.
 CREATE OR REPLACE FUNCTION rollup_compute(p_code text, p_host uuid, OUT o_value jsonb, OUT o_count integer)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  -- grant-gate: internal reader. No EXECUTE for the application role (granted only to the definer owner); reached only from rollup_refresh_worker and rollup_values_for, which carry the signed-in-actor or signed-job check.
 DECLARE d public.rollup_defs%ROWTYPE; n integer; acc numeric; t text; num boolean;
 BEGIN
   SELECT * INTO d FROM public.rollup_defs WHERE code = p_code;
@@ -112,7 +113,7 @@ BEGIN
 END $$;
 
 
--- Claude audit on #983: rollup_refresh is a SECURITY DEFINER writer granted to the application role with no caller or job check: SQL running as
+-- Security audit on #983: rollup_refresh is a SECURITY DEFINER writer granted to the application role with no caller or job check: SQL running as
 -- the application role (an injection, a bug) could drain and rewrite every stored roll-up value at will. The refresh is reached only from the
 -- notification_policy job tick (jobs.service.ts, which runs under the runner's signed 'notification_policy' job context); the application role
 -- cannot mint that context itself. REVOKE EXECUTE is not possible: the tick runs as the application role.
@@ -121,6 +122,7 @@ END $$;
 -- the two callers reach it as the definer owner.
 CREATE OR REPLACE FUNCTION rollup_refresh_worker(p_hosts uuid[], p_limit integer) RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  -- grant-gate: internal drain. No EXECUTE for the application role; reached only from rollup_refresh (signed 'notification_policy' job context) and rollup_values_for (signed-in actor or job).
 DECLARE e record; r record; n integer := 0;
 BEGIN
   FOR e IN SELECT q.def_code, q.host_entity FROM public.rollup_events q
@@ -263,6 +265,20 @@ BEGIN
     GRANT EXECUTE ON FUNCTION public.admin_save_rollup_def(text, jsonb, text, integer) TO pmis_app;
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN GRANT SELECT, UPDATE ON public.rollup_defs, public.rollup_values, public.rollup_events TO pmis_reset_owner; END IF;
+END $$;
+
+-- Row-level security (tools/check-rls.mjs): on and forced, no select policy. The application role reads and writes nothing directly (it holds no table grant);
+-- every read and write goes through the definer functions above, run as the owner pmis_definer. Only the data reset (app_is_seeding()) may write.
+DO $$
+DECLARE t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['rollup_defs', 'rollup_values', 'rollup_events'] LOOP
+    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
+    EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
+    EXECUTE format('CREATE POLICY rls_seed_write ON public.%I FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding())', t);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN EXECUTE format('REVOKE ALL ON public.%I FROM sham_app', t); END IF;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN EXECUTE format('REVOKE ALL ON public.%I FROM pmis_app', t); END IF;
+  END LOOP;
 END $$;
 
 -- The data reset keeps the definitions and clears nothing it must not (same entry as link_types).
