@@ -20,6 +20,7 @@ import {
   sortRisksForTop,
   SiteGapReport,
   RiskBand,
+  rslSummary,
 } from "./dashboard-extras.rules";
 
 const OVERALL = [
@@ -114,6 +115,7 @@ export class DashboardExtrasService {
       : null;
     const dq = sitesOk ? await this.dataQuality(siteWhere) : null;
     const swap = sitesOk ? await this.swapRelocation(siteWhere) : null;
+    const rsl = sitesOk ? await this.rslDeviation(siteWhere) : null;
     const counters = sitesOk
       ? await this.counters(siteWhere, dq, {
           scope: sitesScope,
@@ -143,6 +145,13 @@ export class DashboardExtrasService {
         available: false,
         unscenarioed: null,
         rows: null,
+      },
+      rsl_deviation: rsl ?? {
+        available: false,
+        tolerance_db: null,
+        links_total: null,
+        outside_tolerance: null,
+        bins: null,
       },
       counters: counters ?? {
         available: false,
@@ -534,6 +543,23 @@ export class DashboardExtrasService {
       sites_with_gaps: agg.sites_with_gaps,
       gaps_total: agg.gaps_total,
       by_kind: agg.by_kind,
+    };
+  }
+
+  /** The MW links outside the RSL tolerance (setting dashboard.rsl_tolerance) and the histogram of column CZ of the site master, for the sites in scope. */
+  private async rslDeviation(siteWhere: Prisma.Sql) {
+    const tol = await this.db.tx.$queryRaw<{ t: string }[]>(
+      Prisma.sql`SELECT (dashboard_rsl_tolerance_state() ->> 'tolerance_db') AS t`,
+    );
+    const rows = await this.db.tx.$queryRaw<{ value: string | null }[]>(Prisma.sql`
+      SELECT v.value
+      FROM site360_master_values v
+      JOIN sites s ON s.id = v.site_id
+      LEFT JOIN clusters c ON c.id = s.cluster_id
+      WHERE v.ord = 104 AND s.is_active ${siteWhere}`);
+    return {
+      available: true,
+      ...rslSummary(rows.map((r) => r.value), Number(tol[0]?.t ?? 3)),
     };
   }
 

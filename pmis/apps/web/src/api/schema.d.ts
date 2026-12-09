@@ -11176,6 +11176,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/dashboard-rsl-tolerance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The MW RSL tolerance of the dashboard, in dB (0.15.9526)
+         * @description Every signed-in user may read it. `tolerance_db` is 3 by default. `can_edit` is true for a System Admin or a delegate of `settings` edit for all regions.
+         */
+        get: operations["getDashboardRslTolerance"];
+        /**
+         * Set the MW RSL tolerance (reason, step-up, If-Match, audited)
+         * @description A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise). A reason of 3 to 1000 characters, a recent step-up (403
+         *     `step_up_required`) and `If-Match` (428 / 412) are required. Saving the current value answers 409 `invalid_transition`. Audited `dashboard_rsl_tolerance_update`
+         *     with before and after. A value from 0.1 to 20 with at most one decimal (422 otherwise).
+         */
+        put: operations["setDashboardRslTolerance"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/dashboard/health-bands": {
         parameters: {
             query?: never;
@@ -29279,6 +29305,36 @@ export interface components {
         DashboardTargetPolicyInput: components["schemas"]["WithReason"] & {
             manual_override: boolean;
         };
+        /** @description 0.15.9526. The MW RSL tolerance (setting `dashboard.rsl_tolerance`, migration 9526). */
+        DashboardRslTolerance: {
+            /** @description A link whose RSL deviation is more than this many dB from zero counts as outside the tolerance. Default 3. */
+            tolerance_db: number;
+            default_db: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            /** @description A System Admin or a delegate of `settings` edit for all regions. */
+            can_edit: boolean;
+        };
+        DashboardRslToleranceInput: components["schemas"]["WithReason"] & {
+            tolerance_db: number;
+        };
+        /** @description 0.15.9526. The MW links outside the RSL tolerance and the histogram of the RSL deviation (site master column CZ, values below 40 dB in size only), for the sites in scope. */
+        DashboardRslDeviation: {
+            available: boolean;
+            tolerance_db: number | null;
+            links_total: number | null;
+            outside_tolerance: number | null;
+            bins: {
+                /** @enum {string} */
+                code: "lt_m9" | "m9_m6" | "m6_m3" | "m3_m1" | "pm1" | "p1_p3" | "p3_p6" | "p6_p9" | "gt_p9";
+                min_db: number | null;
+                max_db: number | null;
+                count: number;
+            }[] | null;
+        };
         /** @description 0.15.367: the registered, not cancelled sites per project phase (sites.project_phase) with the share on air, and the targets derived from them. Only the sites and their On-Air task are read; nothing is typed. */
         DashboardOpsPhaseScope: {
             /** @description False when the caller has no dashboard region; every figure is then null. */
@@ -34209,6 +34265,7 @@ export interface components {
             risk_matrix: components["schemas"]["DashboardRiskMatrix"];
             data_quality: components["schemas"]["DashboardDataQuality"];
             swap_relocation: components["schemas"]["DashboardSwapRelocation"];
+            rsl_deviation?: components["schemas"]["DashboardRslDeviation"];
             decisions: components["schemas"]["DashboardDecisions"];
             counters: components["schemas"]["DashboardCounters"];
         };
@@ -54708,6 +54765,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DashboardTargetPolicy"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getDashboardRslTolerance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The RSL tolerance. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardRslTolerance"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setDashboardRslTolerance: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DashboardRslToleranceInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardRslTolerance"];
                 };
             };
             401: components["responses"]["Unauthorized"];

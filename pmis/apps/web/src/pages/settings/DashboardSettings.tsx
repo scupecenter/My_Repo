@@ -1,6 +1,7 @@
 import { FlowSettingsPanel } from './FlowSettings';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Columns2, Square } from "lucide-react";
 import { TargetPolicyPanel } from "./TargetPolicyPanel";
+import { RslTolerancePanel } from "./RslTolerancePanel";
 import { useDashboardTargetPolicy } from "@/api/settings";
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useState } from "react";
@@ -126,6 +127,8 @@ export function DashboardSettings() {
       </p>
 
       <TargetPolicyPanel />
+
+      <RslTolerancePanel />
 
       {policy.data?.manual_override ? (
         <fieldset

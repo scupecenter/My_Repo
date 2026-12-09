@@ -312,6 +312,7 @@ export type AlertRuleRun = { id: number; rule_id: string; rule_code: string; kin
 export type AlertRuleTemplate = AlertRulesResponse['catalogue']['templates'][number];
 
 export type DashboardTargetPolicy = S['DashboardTargetPolicy'];
+export type DashboardRslTolerance = S['DashboardRslTolerance'];
 export type ApiTokenSetting = S['ApiTokenSetting'];
 export type ApiToken = S['ApiToken'];
 

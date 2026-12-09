@@ -211,6 +211,11 @@ export const dashboardHandlers = [
         available: true, unscenarioed: 4,
         rows: scen.map((sc, i) => ({ scenario: sc, sites_total: 20 + i * 5, by_overall_status: { not_started: 4, in_progress: 10 + i, on_hold: 1, completed: 5, cancelled: 0 } })),
       },
+      rsl_deviation: {
+        available: true, tolerance_db: 3, links_total: 40, outside_tolerance: 9,
+        bins: [['lt_m9', null, -9, 1], ['m9_m6', -9, -6, 1], ['m6_m3', -6, -3, 3], ['m3_m1', -3, -1, 6], ['pm1', -1, 1, 14], ['p1_p3', 1, 3, 9], ['p3_p6', 3, 6, 4], ['p6_p9', 6, 9, 1], ['gt_p9', 9, null, 1]]
+          .map(([code, min_db, max_db, count]) => ({ code, min_db, max_db, count })),
+      },
       decisions: {
         available: true,
         items: top.slice(0, 4).map((r) => ({ tag: r.band === 'high' ? 'act_now' : 'watch', risk_code: r.risk_code, statement: r.statement, score: r.score, band: r.band, risk_owner: r.risk_owner, region_id: r.region_id })),
