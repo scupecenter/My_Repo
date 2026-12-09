@@ -399,6 +399,10 @@ describe('hybrid mode list', () => {
       'PUT /settings/imports/merge', 'GET /settings/site-merge/log', 'GET /settings/template-change-notice', 'PUT /settings/template-change-notice',
       // contract 0.15.1: the shared layout of the side menu
       'GET /settings/nav-layout', 'PUT /settings/nav-layout',
+      // contract 0.15.5070: the app marketplace catalogue (FT-32, slice 1)
+      'GET /settings/marketplace',
+      // contract 0.15.5072: the global external kill switch (FT-32 extras, migration 7221)
+      'GET /settings/marketplace/external-suspended', 'PUT /settings/marketplace/external-suspended',
       // contract 0.15.5073: the App Marketplace approval workflow and release records (FT-32 PART 2)
       'GET /settings/marketplace/approvals', 'PUT /settings/marketplace/approvals', 'GET /settings/marketplace/requests', 'POST /settings/marketplace/requests', 'POST /settings/marketplace/requests/:id/withdraw', 'PUT /settings/marketplace/requests/:id/decision', 'POST /settings/marketplace/requests/:id/apply', 'GET /settings/marketplace/releases', 'POST /settings/marketplace/releases', 'PUT /settings/marketplace/releases/:id/enabled',
       // contract 0.15.41: Settings, Identity & themes
