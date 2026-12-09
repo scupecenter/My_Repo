@@ -8,12 +8,12 @@
 --     in one go). It reads the cap, the hard stop and the alert percent from the stored setting itself (a caller cannot pass them) and takes the month
 --     from the database clock. Same defaults as the API (caps 10000, 10000, 10000, 100000; alert 80 percent; hard stop on). At a cap with the hard stop
 --     on it counts nothing and answers allowed false. It returns the alert flag once per month and feature, the first time the alert percent is reached.
---     The old six-argument add(month, feature, n, cap, hard_stop, alert_percent) is dropped; the API caller is updated in the same change;
+--     Like 9446 it needs a signed-in actor (kept on purpose, defense in depth). The old six-argument add(month, feature, n, cap, hard_stop,
+--     alert_percent) is dropped; the API caller is updated in the same change;
 --   * door maps_google_usage_get(month): the counts of one month, for GET /maps/google/usage. It now checks admin.settings view itself, behind the
 --     same gate the API already applies, so the door is safe even when called without the API in front.
--- Known and accepted (9374's tradeoff, kept): like rl_hit, the counting door runs without a signed-in actor, so any pmis_app session can add one call at
--- a time to a counter; it can never lower a count, change a cap or read another table, and the cap itself comes from the stored setting. The 9446 actor
--- check on the counting door goes away with this; the state door is stricter than 9446 (admin.settings instead of any actor).
+-- Both doors need a signed-in actor (9446's check kept on the counting door, defense in depth); the state door is stricter than 9446
+-- (admin.settings instead of any actor).
 -- Table, policies and grants are unchanged (9446): row security on and forced, the table closed to pmis_app, EXECUTE on the two doors only. Data reset:
 -- KEEP (patched by 9446, unchanged). Idempotent. Nothing deleted from existing tables.
 
@@ -25,6 +25,7 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE
   g jsonb; k text; cap bigint; pct integer; hard boolean; m text; prev bigint; u bigint; was boolean; fresh boolean;
 BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF p_feature IS NULL OR p_feature NOT IN ('geocoding', 'places', 'routes', 'tiles') THEN
     RAISE EXCEPTION 'maps_google_usage_add: bad arguments' USING ERRCODE = '22023';
   END IF;

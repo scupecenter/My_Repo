@@ -3,7 +3,8 @@
  * What it proves: the migration and its mirror are identical; the table is behind forced row-level security and closed to pmis_app, which may only
  * execute the two doors; the counting door counts one call at a time, stops at a cap with the hard stop, counts nothing when it refuses, raises the
  * alert flag once, reads the cap from the stored setting (inside a rolled-back transaction, so no other suite sees it) and falls back to the API
- * defaults on a missing or malformed setting; the old six-argument door is gone; the usage door checks admin.settings itself and refuses a bad month.
+ * defaults on a missing or malformed setting; the old six-argument door is gone; both doors need a signed-in actor; the usage door checks
+ * admin.settings itself and refuses a bad month.
  * Stacked on 9446 (feat/maps-google-provider), which created the table and the first doors.
  */
 import { readFileSync } from 'node:fs';
@@ -16,6 +17,10 @@ const root = join(__dirname, '..', '..', '..');
 const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '9548_maps_google_usage_door_policy', 'migration.sql'), 'utf8');
 const mirror = readFileSync(join(root, 'db', 'sql', '9548_maps_google_usage_door_policy.sql'), 'utf8');
 const MONTH = "to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM')";
+const ACTOR = '11111111-1111-1111-1111-111111111111';
+/** A signed-in actor inside the current transaction (rolled back with it). */
+const ACTOR_SQL = `INSERT INTO users (id, display_name, status, email, updated_at) VALUES ('${ACTOR}', 'maps usage test', 'active', 'maps-usage-test@example.invalid', now())`;
+const ACTOR_CFG = `SELECT set_config('app.user_id', '${ACTOR}', true)`;
 
 describe('Google Maps monthly counters with the policy inside the doors (9548)', () => {
   let db: PgClient;
@@ -26,10 +31,12 @@ describe('Google Maps monthly counters with the policy inside the doors (9548)',
     await db.end();
   });
 
-  /** Runs fn in a transaction that is always rolled back, with the stored setting's google section replaced by `google`. */
+  /** Runs fn in a transaction that is always rolled back, with a signed-in actor and the stored setting's google section replaced by `google`. */
   const withSetting = async (google: Record<string, unknown>, fn: () => Promise<void>) => {
     await db.query('BEGIN');
     try {
+      await db.query(ACTOR_SQL);
+      await db.query(ACTOR_CFG);
       const cur = (await db.query(`SELECT value FROM settings WHERE key = 'ui.features'`)).rows[0]?.value ?? { sections: {} };
       const next = { ...cur, sections: { ...(cur.sections ?? {}), map: { ...(cur.sections?.map ?? {}), google } } };
       if ((await db.query(`SELECT 1 FROM settings WHERE key = 'ui.features'`)).rowCount) await db.query(`UPDATE settings SET value = $1::jsonb WHERE key = 'ui.features'`, [JSON.stringify(next)]);
@@ -97,12 +104,22 @@ describe('Google Maps monthly counters with the policy inside the doors (9548)',
   it('refuses a bad feature, and the old six-argument door is gone', async () => {
     for (const f of ['bogus', '', 'Tiles']) {
       await db.query('BEGIN');
+      await db.query(ACTOR_SQL);
+      await db.query(ACTOR_CFG);
       await expect(db.query(`SELECT maps_google_usage_add($1::text)`, [f])).rejects.toMatchObject({ code: '22023' });
       await db.query('ROLLBACK');
     }
     await db.query('BEGIN');
+    await db.query(ACTOR_SQL);
+    await db.query(ACTOR_CFG);
     await expect(db.query(`SELECT maps_google_usage_add('2026-01', 'tiles', 1, 0, true, 80)`)).rejects.toMatchObject({ code: '42883' });
     await db.query('ROLLBACK');
+  });
+
+  it('both doors need a signed-in actor', async () => {
+    await expect(db.query(`SELECT maps_google_usage_add('tiles')`)).rejects.toMatchObject({ code: '42501' });
+    await expect(db.query(`SELECT maps_google_usage_get(${MONTH})`)).rejects.toMatchObject({ code: '42501' });
+    expect(mig).toContain('app_actor()');
   });
 
   it('the usage door checks admin.settings itself and refuses a bad month', async () => {
