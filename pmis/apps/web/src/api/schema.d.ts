@@ -9868,7 +9868,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/schedules/late-after": {
     "/settings/meeting-carry-over": {
         parameters: {
             query?: never;
@@ -9877,18 +9876,6 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * How long a job may go without a good run, and which jobs are late (0.15.2778)
-         * @description 0.15.2778. The setting `jobs.late_after`: `daily`, `notification_policy`, `storage_purge`, `malware_rescan` and `integrity`, each a whole number of hours 1 to 168 (defaults 26, 3, 26, 26, 26, repeated in `defaults`).
-         *     `status` has one row per job: `state` is `late` when the last run with outcome ok finished more than the limit ago, `never` when there is no good run yet, `switched_off` when the job is off in the job registry,
-         *     otherwise `ok`. The check only reports. `version` is 0 until the first save (the ETag). Reads need `admin.settings` view.
-         */
-        get: operations["getJobLateAfter"];
-        /**
-         * Save the lateness limits (reason, If-Match, audited)
-         * @description 0.15.2778. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). All five limits are sent. Field errors (422 `validation_failed`, code `invalid` or `unknown_key`)
-         *     name the path. One audit row `job_late_after_update` with before and after values and the reason.
-         */
-        put: operations["setJobLateAfter"];
          * The switch for carrying open meeting actions (0.15.6021)
          * @description 0.15.6021. The setting `meetings.carry_over`: `enabled` (default false). `version` is 0 until the first save and moves on every save (the ETag). Reads need `admin.settings` view.
          */
@@ -9945,6 +9932,33 @@ export interface paths {
          * @description 0.15.6021. Works only while the switch is on (409 `invalid_transition` otherwise) and the meeting is in entry. Saves through the register's own edit, so a normal edit's rights, region, lock and field rules apply (403, 409, 422 as for an edit). A row already carried is not copied again. 403 `action_forbidden` while the database EXECUTE of `meeting_carry_actions` is not given.
          */
         post: operations["carryMeetingActions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/schedules/late-after": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How long a job may go without a good run, and which jobs are late (0.15.2778)
+         * @description 0.15.2778. The setting `jobs.late_after`: `daily`, `notification_policy`, `storage_purge`, `malware_rescan` and `integrity`, each a whole number of hours 1 to 168 (defaults 26, 3, 26, 26, 26, repeated in `defaults`).
+         *     `status` has one row per job: `state` is `late` when the last run with outcome ok finished more than the limit ago, `never` when there is no good run yet, `switched_off` when the job is off in the job registry,
+         *     otherwise `ok`. The check only reports. `version` is 0 until the first save (the ETag). Reads need `admin.settings` view.
+         */
+        get: operations["getJobLateAfter"];
+        /**
+         * Save the lateness limits (reason, If-Match, audited)
+         * @description 0.15.2778. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). All five limits are sent. Field errors (422 `validation_failed`, code `invalid` or `unknown_key`)
+         *     name the path. One audit row `job_late_after_update` with before and after values and the reason.
+         */
+        put: operations["setJobLateAfter"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -28874,35 +28888,12 @@ export interface components {
             run_now: string[];
             enabled: boolean;
         };
-        JobLateAfterInput: {
-            daily: number;
-            notification_policy: number;
-            storage_purge: number;
-            malware_rescan: number;
-            integrity: number;
-        };
-        JobLateAfter: components["schemas"]["JobLateAfterInput"] & {
         MeetingCarryOver: {
             enabled: boolean;
             version: number;
             /** Format: date-time */
             updated_at: string | null;
             updated_by: components["schemas"]["UserRef"] | null;
-            defaults: components["schemas"]["JobLateAfterInput"];
-            status: {
-                /** @enum {string} */
-                code: "daily" | "notification_policy" | "storage_purge" | "malware_rescan" | "integrity";
-                /** @enum {string} */
-                state: "ok" | "late" | "never" | "switched_off";
-                late_after_hours: number;
-                hours_since_ok: number | null;
-                /** Format: date-time */
-                last_ok_at: string | null;
-                /** Format: date-time */
-                last_run_at: string | null;
-                last_outcome: string | null;
-            }[];
-        };
         };
         MeetingCarryState: {
             enabled: boolean;
@@ -28930,6 +28921,33 @@ export interface components {
             skipped: number;
             /** Format: uuid */
             previous_entity_id: string | null;
+        };
+        JobLateAfterInput: {
+            daily: number;
+            notification_policy: number;
+            storage_purge: number;
+            malware_rescan: number;
+            integrity: number;
+        };
+        JobLateAfter: components["schemas"]["JobLateAfterInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at: string | null;
+            updated_by: components["schemas"]["UserRef"] | null;
+            defaults: components["schemas"]["JobLateAfterInput"];
+            status: {
+                /** @enum {string} */
+                code: "daily" | "notification_policy" | "storage_purge" | "malware_rescan" | "integrity";
+                /** @enum {string} */
+                state: "ok" | "late" | "never" | "switched_off";
+                late_after_hours: number;
+                hours_since_ok: number | null;
+                /** Format: date-time */
+                last_ok_at: string | null;
+                /** Format: date-time */
+                last_run_at: string | null;
+                last_outcome: string | null;
+            }[];
         };
         FileLimitsInput: {
             company_file_max_mb: number;
@@ -52676,7 +52694,6 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    getJobLateAfter: {
     getMeetingCarryOver: {
         parameters: {
             query?: never;
@@ -52686,7 +52703,6 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The limits and the state of each job. */
             /** @description The setting. */
             200: {
                 headers: {
@@ -52694,7 +52710,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["JobLateAfter"];
                     "application/json": components["schemas"]["MeetingCarryOver"];
                 };
             };
@@ -52702,7 +52717,6 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
-    setJobLateAfter: {
     setMeetingCarryOver: {
         parameters: {
             query?: never;
@@ -52715,7 +52729,6 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["WithReason"] & components["schemas"]["JobLateAfterInput"];
                 "application/json": components["schemas"]["WithReason"] & {
                     enabled: boolean;
                 };
@@ -52729,7 +52742,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["JobLateAfter"];
                     "application/json": components["schemas"]["MeetingCarryOver"];
                 };
             };
@@ -52792,6 +52804,62 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getJobLateAfter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The limits and the state of each job. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobLateAfter"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setJobLateAfter: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["JobLateAfterInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobLateAfter"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     getFileLimits: {
