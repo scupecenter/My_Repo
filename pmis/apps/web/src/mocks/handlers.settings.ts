@@ -907,6 +907,17 @@ export const settingsHandlers = [
       registers: [{ register_key: 'procurement', name_en: 'Procurement', name_ar: 'المشتريات', enabled: true, entry: { any_one: 1, all_members: 0 }, approve: { any_one: 0, all_members: 1 } }],
     });
   }),
+  http.get(`${B}/matrix/levels/resolve`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!isAdmin()) return problem(403, 'action_forbidden', 'Forbidden');
+    const u = new URL(request.url); const kind = u.searchParams.get('kind') ?? 'task'; const level = u.searchParams.get('level') === 'L2' ? 'L2' : 'L1';
+    return HttpResponse.json({
+      kind, ref: u.searchParams.get('ref'), level_code: level, level_kind: level === 'L1' ? 'entry' : 'approve', cell_id: '00000000-0000-4000-8000-0000000000c1', source: 'default', task_specific: false,
+      rule: level === 'L1' ? 'any_one' : 'all_members',
+      people: [{ user_id: '00000000-0000-4000-8000-0000000000a1', name: 'Demo Approver', email: 'demo.approver@example.test', via_group: null }],
+      excluded_user_ids: kind === 'snag' && level === 'L2' ? ['00000000-0000-4000-8000-0000000000a2'] : [],
+    });
+  }),
   http.get(`${B}/matrix/simulate`, ({ request }) => {
     const g = guard(); if (g) return g;
     const u = new URL(request.url); const kind = u.searchParams.get('kind') === 'register' ? 'register' : 'task'; const code = u.searchParams.get('code') ?? '';

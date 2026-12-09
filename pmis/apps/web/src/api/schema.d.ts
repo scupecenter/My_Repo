@@ -3853,6 +3853,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/matrix/levels/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who may act at one level of one task, register record or snag (read only, admin)
+         * @description 0.15.9520 (FR-7 phases 2 and 3, migration 9520). The rule that decides and the people who may act at L1 or L2, as the task, register and snag paths answer
+         *     today. Read only. Same gate as `GET /matrix/levels`.
+         */
+        get: operations["getLevelResolve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/matrix/coverage": {
         parameters: {
             query?: never;
@@ -32713,6 +32734,37 @@ export interface components {
             tasks: components["schemas"]["LevelOverviewRow"];
             registers: components["schemas"]["LevelOverviewRow"][];
         };
+        LevelResolvePerson: {
+            /** Format: uuid */
+            user_id: string;
+            name?: string | null;
+            email?: string | null;
+            /**
+             * Format: uuid
+             * @description The group that brought the person in, when there is one.
+             */
+            via_group?: string | null;
+        };
+        LevelResolve: {
+            /** @enum {string} */
+            kind: "task" | "register" | "snag";
+            /** Format: uuid */
+            ref: string;
+            /** @enum {string} */
+            level_code: "L1" | "L2";
+            /** @enum {string} */
+            level_kind: "entry" | "approve";
+            /** Format: uuid */
+            cell_id?: string | null;
+            /** @enum {string} */
+            source: "none" | "default" | "region";
+            task_specific: boolean;
+            /** @enum {string|null} */
+            rule?: "any_one" | "all_members" | null;
+            people: components["schemas"]["LevelResolvePerson"][];
+            /** @description Snags only; the people who raised, found or fixed the snag and so may not approve it. */
+            excluded_user_ids: string[];
+        };
         /** @description 0.15.585: PUT /me/dashboard-layout/{tab} body. */
         UserDashboardLayoutSave: {
             order: string[];
@@ -41748,6 +41800,35 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getLevelResolve: {
+        parameters: {
+            query: {
+                kind: "task" | "register" | "snag";
+                /** @description The task, register record or snag id. */
+                ref: string;
+                level: "L1" | "L2";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LevelResolve"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getMatrixCoverage: {

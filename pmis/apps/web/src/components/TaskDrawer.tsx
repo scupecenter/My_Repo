@@ -20,6 +20,7 @@ import { TaskChecklistPanel } from './TaskChecklist';
 import { Holders } from './HolderChip';
 import { BlockedByPanel, TimeInStatePanel } from './InsightPanels';
 import { AdminTaskOverride } from './AdminTaskOverride';
+import { WhoCanAct } from './WhoCanAct';
 import { OverrideBadge } from './OverrideBadge';
 import { TaskRegisterFields } from './TaskRegisterFields';
 import { BallSince, ExternalParty, SlaOverrun, StaleBadge } from './TaskTiming';
@@ -177,6 +178,7 @@ function Body({ task, regFields, intent }: { task: TaskDetail; regFields: TaskRe
         </section>
 
         <TaskRegisterFields fields={regFields} siteId={task.site_id} />
+        <WhoCanAct kind="task" refId={task.id} />
         <AdminTaskOverride task={task} />
         </div>
 
