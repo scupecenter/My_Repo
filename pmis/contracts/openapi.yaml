@@ -28623,35 +28623,52 @@ components:
               generated_at: {type: string, format: date-time}
               has_file: {type: boolean}
     MailModule:
+      type: object
       required: [enabled, version, updated_at, updated_by]
+      properties:
+        enabled: {type: boolean}
         version: {type: integer}
+        updated_at: {type: [string, 'null'], format: date-time}
         updated_by: {type: [string, 'null'], format: uuid}
     MailModuleInput:
+      type: object
       required: [enabled, reason]
+      properties:
+        enabled: {type: boolean}
         reason: {type: string, minLength: 3, maxLength: 500}
     MailAccount:
+      type: object
       required: [id, provider, email_address, display_name, config, status, last_error, last_sync_at, created_at]
+      properties:
+        id: {type: string, format: uuid}
         provider: {type: string, enum: [graph, ews, imap]}
         email_address: {type: string, format: email}
         display_name: {type: string}
         config:
+          type: object
           additionalProperties: true
         status: {type: string, enum: [pending, active, error, off]}
         last_error: {type: [string, 'null']}
         last_sync_at: {type: [string, 'null'], format: date-time}
         created_at: {type: string, format: date-time}
     MailConnectInput:
+      type: object
       required: [provider, email_address, display_name, config, secret]
+      properties:
         provider: {type: string, enum: [graph, ews, imap]}
         email_address: {type: string, format: email}
         display_name: {type: string, maxLength: 200}
         config:
+          type: object
           additionalProperties: true
           description: Provider-shaped; see the operation. Unknown keys are refused (422 at `/config/<key>`).
         secret: {type: string, minLength: 1, description: Write-only; stored in the definer-only encrypted store.}
         smtp_secret: {type: string, description: 'Optional separate SMTP password (IMAP), same encrypted envelope.'}
     MailMessageRow:
+      type: object
       required: [id, folder, subject, from_address, to_addresses, cc_addresses, snippet, received_at, is_read, has_attachments]
+      properties:
+        id: {type: string, format: uuid}
         folder: {type: string}
         subject: {type: string}
         from_address: {type: string}
@@ -28662,47 +28679,69 @@ components:
         is_read: {type: boolean}
         has_attachments: {type: boolean}
     MailAttachmentRef:
+      type: object
       required: [id, filename, mime_type, size_bytes]
+      properties:
+        id: {type: string, format: uuid}
         filename: {type: string}
         mime_type: {type: string}
         size_bytes: {type: integer}
     MailMessage:
+      allOf:
       - {$ref: '#/components/schemas/MailMessageRow'}
+      - type: object
         required: [body_text, body_html, attachments]
+        properties:
           body_text: {type: string}
           body_html: {type: [string, 'null'], description: Sanitized with the Library allow-list (W5).}
           attachments:
+            type: array
             items: {$ref: '#/components/schemas/MailAttachmentRef'}
     MailSendInput:
+      type: object
       required: [to, subject, body_text]
+      properties:
         to: {type: string, format: email}
         subject: {type: string, maxLength: 500}
         body_text: {type: string, maxLength: 100000}
     MailSyncResult:
+      type: object
       required: [stored, status]
+      properties:
         stored: {type: integer}
         status: {type: string, enum: [ok, error]}
     MailSyncLogRow:
+      type: object
       required: [id, kind, status, detail, created_at]
+      properties:
+        id: {type: string, format: uuid}
         kind: {type: string, enum: [connect, sync, send]}
         status: {type: string, enum: [ok, error]}
         detail: {type: string}
         created_at: {type: string, format: date-time}
     MailSharedInbox:
+      type: object
       required: [id, name, address, members, open_count]
+      properties:
+        id: {type: string, format: uuid}
         name: {type: string}
         address: {type: string, format: email}
         members: {type: array, items: {type: string, format: uuid}}
         open_count: {type: integer}
     MailSharedInboxInput:
+      type: object
       required: [id, name, address, members, reason]
+      properties:
         id: {type: [string, 'null'], format: uuid, description: Null creates a new inbox.}
         name: {type: string, minLength: 1, maxLength: 200}
         address: {type: string, format: email}
         members: {type: array, items: {type: string, format: uuid}}
         reason: {type: string, minLength: 3, maxLength: 500}
     MailSharedItem:
+      type: object
       required: [id, subject, from_address, body_text, received_at, state, claimed_by, claimed_at, note]
+      properties:
+        id: {type: string, format: uuid}
         subject: {type: string}
         from_address: {type: string}
         body_text: {type: string}
@@ -28712,7 +28751,9 @@ components:
         claimed_at: {type: [string, 'null'], format: date-time}
         note: {type: string}
     MailSharedPostInput:
+      type: object
       required: [subject, from, body_text]
+      properties:
         subject: {type: string, maxLength: 500}
         from: {type: string, maxLength: 320}
         body_text: {type: string, maxLength: 100000}
