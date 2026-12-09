@@ -2847,6 +2847,9 @@ export const settingsHandlers = [
           else if (['pass_rate_amber', 'pass_rate_red'].includes(k)) { if (!Number.isInteger(o[k]) || (o[k] as number) < 0 || (o[k] as number) > 100) errs.push({ path: `${path}/${k}`, code: 'invalid' }); }
           else errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         }
+      } else if (name === 'import_wizard') {
+        for (const k of Object.keys(o)) if (!['auto_map', 'cleanup', 'match_lists'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        for (const k of ['auto_map', 'cleanup', 'match_lists']) if (o[k] !== undefined && typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
       } else if (name === 'row_quick') {
         for (const k of Object.keys(o)) {
           if (!['hover_actions', 'add_key'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
