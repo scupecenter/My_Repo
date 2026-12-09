@@ -35,6 +35,8 @@ export interface ChooserProps {
   tip?: string;
   width?: string;
   autoFocus?: boolean;
+  /** The field cannot be changed (a missing right, a locked form): the input is disabled and the list does not open. */
+  disabled?: boolean;
   /** Draw the list in place instead of in a popover (a picker that is the main content of a dialog). */
   inline?: boolean;
   /** Content under the list, for example an "add all" button. */
@@ -125,7 +127,7 @@ export function Chooser(p: ChooserProps) {
       <input
         ref={input} role="combobox" aria-expanded={p.inline ? listShown : open} aria-controls={listId} aria-autocomplete="list" aria-label={p.label} title={p.tip ?? p.label}
         aria-activedescendant={listShown && rows[active] ? optId(active) : undefined} data-testid={testid} autoComplete="off" spellCheck={false}
-        className="input w-full pe-8" placeholder={current ? current.label : p.placeholder}
+        disabled={p.disabled} className="input w-full pe-8" placeholder={current ? current.label : p.placeholder}
         value={open || multiple || p.inline ? q : (current?.label ?? '')}
         onChange={(e) => { setQ(e.target.value); p.onQuery?.(e.target.value); if (!open) setOpen(true); }} onKeyDown={onKey}
         onClick={() => setOpen(true)} onFocus={(e) => { if (!multiple && !p.inline) e.currentTarget.select(); }}
@@ -152,7 +154,7 @@ export function Chooser(p: ChooserProps) {
           {listShown && <div className="card mt-1 max-h-40 overflow-y-auto p-1">{list}</div>}
         </>
       ) : (
-        <Popover.Root open={open} onOpenChange={(o) => { setOpen(o); if (!o) { setQ(''); p.onQuery?.(''); } }}>
+        <Popover.Root open={open && !p.disabled} onOpenChange={(o) => { setOpen(o); if (!o) { setQ(''); p.onQuery?.(''); } }}>
           <Popover.Anchor asChild>{field}</Popover.Anchor>
           <Popover.Portal>
             <Popover.Content align="start" sideOffset={4} onOpenAutoFocus={(e) => e.preventDefault()} onInteractOutside={(e) => { if (e.target instanceof Node && input.current?.contains(e.target)) e.preventDefault(); }}
