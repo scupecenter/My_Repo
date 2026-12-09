@@ -33,10 +33,7 @@ GRANT SELECT, INSERT, UPDATE ON bi_tombstones TO pmis_definer;
 CREATE OR REPLACE FUNCTION bi_tombstone_record(p_dataset text, p_row_key text, p_region_id integer DEFAULT NULL) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
-  -- in-DB proof: a signed-in person or the signed job 'bi_feed' (the feed's own writer); no session and any other job are refused.
-  IF public.app_actor() IS NULL AND coalesce(public.app_ctx_get('job_name'), '') <> 'bi_feed' THEN
-    RAISE EXCEPTION 'permission denied: a signed-in session or the signed bi_feed job is required' USING ERRCODE = 'insufficient_privilege';
-  END IF;
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'bi_feed' THEN RAISE EXCEPTION 'not the bi_feed job' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: the named signed job
   IF p_dataset IS NULL OR p_dataset !~ '^[a-z][a-z0-9_.:-]{0,79}$' THEN RAISE EXCEPTION 'bi feed: not a dataset key' USING ERRCODE = 'check_violation'; END IF;
   IF p_row_key IS NULL OR length(btrim(p_row_key)) NOT BETWEEN 1 AND 200 THEN RAISE EXCEPTION 'bi feed: not a row key' USING ERRCODE = 'check_violation'; END IF;
   IF p_region_id IS NOT NULL AND p_region_id NOT BETWEEN 1 AND 99 THEN RAISE EXCEPTION 'bi feed: not a region' USING ERRCODE = 'check_violation'; END IF;
@@ -71,19 +68,6 @@ BEGIN
     GRANT EXECUTE ON FUNCTION bi_tombstone_record(text, text, integer), bi_tombstones_read(text, timestamptz) TO pmis_app;
   END IF;
 END $$;
-
--- data reset: a log of the feed's deletions (KEEP), patched in place into data_reset_plan() (0361 pattern); pmis_reset_owner gets its grants
-DO $$
-DECLARE def text;
-BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''bi_tombstones''' IN def) = 0 THEN
-    IF position('''phase_gate_rules''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the keep list anchor was not found'; END IF;
-    EXECUTE replace(def, '''phase_gate_rules''', '''phase_gate_rules'', ''bi_tombstones''');
-  END IF;
-END $$;
-
-GRANT SELECT, UPDATE ON public.bi_tombstones TO pmis_reset_owner;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('bi_feed_applied', 'workflow', NULL,
