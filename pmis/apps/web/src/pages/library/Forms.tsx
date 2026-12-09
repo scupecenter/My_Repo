@@ -32,7 +32,7 @@ export function SitePicker({ value, onChange }: { value: SiteHit | null; onChang
         <input className="input mt-1 w-full" data-testid="lib-site-input" placeholder={t('lib.pick_site_ph')} value={q} onChange={(e) => { setQ(e.target.value); onChange(null); }} />
       </label>
       {!!hits.data?.length && !value && (
-        <ul className="card absolute z-10 mt-1 max-h-56 w-full overflow-auto p-1 text-sm" role="listbox" data-testid="lib-site-hits">
+        <ul className="card absolute z-sticky mt-1 max-h-56 w-full overflow-auto p-1 text-sm" role="listbox" data-testid="lib-site-hits">
           {hits.data.map((s) => (
             <li key={s.id}><button type="button" role="option" aria-selected={false} className="w-full rounded px-2 py-1 text-start hover:bg-hover" data-testid={`lib-site-hit-${s.site_code}`}
               onClick={() => { onChange(s); setQ(s.site_code); }}><b className="mono">{s.site_code}</b> {s.name}</button></li>
@@ -79,8 +79,8 @@ export function GenerateDialog({ form, initialSite, recordId, onClose }: { form:
   return (
     <Dialog.Root open onOpenChange={(o) => { if (!o) onClose(); }}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[70] bg-scrim/60" />
-        <Dialog.Content data-testid="lib-generate-dialog" className="card fixed inset-x-0 top-[4vh] z-[70] mx-auto max-h-[92vh] w-[min(980px,96vw)] space-y-3 overflow-y-auto p-5">
+        <Dialog.Overlay className="fixed inset-0 z-dialog bg-scrim/60" />
+        <Dialog.Content data-testid="lib-generate-dialog" className="card fixed inset-x-0 top-[4vh] z-dialog mx-auto max-h-[92vh] w-[min(980px,96vw)] space-y-3 overflow-y-auto p-5">
           <div className="flex items-center gap-2">
             <Dialog.Title className="flex-1 text-lg font-bold">{name} <span className="mono text-sm text-mute">{form.code} v{form.version}</span></Dialog.Title>
             <Dialog.Close className="btn px-2 py-1" aria-label={t('common.close')}><X size={16} /></Dialog.Close>

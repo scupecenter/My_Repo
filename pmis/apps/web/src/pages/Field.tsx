@@ -301,7 +301,7 @@ export function Field() {
 
       {tab === 'forms' && <FieldFormsPanel siteId={siteId ?? null} online={online} onQueue={addForm} />}
 
-      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur" aria-label={t('field.title')} data-testid="field-tabs">
+      <nav className="fixed inset-x-0 bottom-0 z-dropdown border-t border-line bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur" aria-label={t('field.title')} data-testid="field-tabs">
         <div className="mx-auto flex max-w-lg">
           {tabs.map((x) => (
             <button key={x.key} type="button" onClick={() => setTab(x.key)} aria-current={tab === x.key ? 'page' : undefined}

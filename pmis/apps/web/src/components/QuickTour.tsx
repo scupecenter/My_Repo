@@ -21,8 +21,8 @@ export function QuickTour({ userId }: { userId: string }) {
   return (
     <Dialog.Root open={open} onOpenChange={(v) => { if (!v) close(); }}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/40" />
-        <Dialog.Content className="card fixed start-1/2 top-1/4 z-50 w-[min(92vw,26rem)] -translate-x-1/2 p-4 rtl:translate-x-1/2" data-testid="quick-tour" aria-describedby={undefined}>
+        <Dialog.Overlay className="fixed inset-0 z-overlay bg-black/40" />
+        <Dialog.Content className="card fixed start-1/2 top-1/4 z-overlay w-[min(92vw,26rem)] -translate-x-1/2 p-4 rtl:translate-x-1/2" data-testid="quick-tour" aria-describedby={undefined}>
           <p className="text-xs text-mute" data-testid="tour-step">{t('tour.step', { i: i + 1, n: STEPS.length })}</p>
           <Dialog.Title className="mb-1 text-lg font-semibold">{t(`tour.${STEPS[i]}_t`)}</Dialog.Title>
           <p className="text-sm">{t(`tour.${STEPS[i]}_b`)}</p>

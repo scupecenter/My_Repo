@@ -76,7 +76,7 @@ export function SecurityLog() {
         {adv && (q.data as { windowFull?: boolean } | undefined)?.windowFull && <p className="mt-1 text-xs text-mute" data-testid="seclog-filter-window">{t('logs.filter_window')}</p>}</div>
       <div className={`card ${vr.on ? 'max-h-[70vh] overflow-auto' : 'overflow-x-auto'}`} onScroll={vr.onScroll} data-testid="seclog-scroller">
         <table className="w-full text-sm">
-          <thead className={`border-b border-line bg-card2 text-mute ${vr.on ? 'sticky top-0 z-10' : ''}`}><tr>
+          <thead className={`border-b border-line bg-card2 text-mute ${vr.on ? 'sticky top-0 z-sticky' : ''}`}><tr>
             <th className="p-2 text-start">#</th><th className="p-2 text-start">{t('seclog.at')}</th><th className="p-2 text-start">{t('seclog.event')}</th><th className="p-2 text-start">{t('seclog.outcome')}</th><th className="p-2 text-start">{t('seclog.who')}</th><th className="p-2 text-start">{t('seclog.actor')}</th>
             {admin && <th className="p-2 text-start" data-testid="seclog-ip-col">IP</th>}<th className="p-2 text-start">{t('logs.c_device')}</th><th className="p-2 text-start">{t('logs.c_session')}</th><th className="p-2 text-start">{t('seclog.request')}</th>
           </tr></thead>

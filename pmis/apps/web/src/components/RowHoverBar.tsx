@@ -71,7 +71,7 @@ export function RowQuick() {
   };
   return (
     <div ref={bar} role="toolbar" aria-label={t('rowQuick.label')} data-testid="row-hover-bar" onMouseLeave={() => setAt(null)}
-      style={{ position: 'fixed', top: at.y, left: at.x, transform: `translate(${rtl ? '0' : '-100%'}, -50%)` }} className="card motion-pop z-40 flex gap-0.5 p-0.5 shadow-md">
+      style={{ position: 'fixed', top: at.y, left: at.x, transform: `translate(${rtl ? '0' : '-100%'}, -50%)` }} className="card motion-pop z-overlay-lo flex gap-0.5 p-0.5 shadow-md">
       {items.map((n) => {
         const Icon = ICON[n];
         const label = t(`rowActions.act_${n}`, { defaultValue: t('rowActions.duplicate') });

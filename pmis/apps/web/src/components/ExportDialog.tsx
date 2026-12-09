@@ -41,8 +41,8 @@ export function ExportDialog({ open, onClose }: { open: boolean; onClose: () => 
   return (
     <Dialog.Root open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[70] bg-scrim/60" />
-        <Dialog.Content data-testid="export-dialog" className="card fixed inset-x-0 top-[5vh] z-[70] mx-auto max-h-[90vh] w-[min(760px,94vw)] space-y-3 overflow-y-auto p-5">
+        <Dialog.Overlay className="fixed inset-0 z-dialog bg-scrim/60" />
+        <Dialog.Content data-testid="export-dialog" className="card fixed inset-x-0 top-[5vh] z-dialog mx-auto max-h-[90vh] w-[min(760px,94vw)] space-y-3 overflow-y-auto p-5">
           <Dialog.Title className="text-lg font-bold">{t('export.title')}</Dialog.Title>
           <Dialog.Description className="text-sm text-mute">{t('export.body')}</Dialog.Description>
           <div role="radiogroup" aria-label={t('export.title')} className="flex flex-col gap-1 text-sm">

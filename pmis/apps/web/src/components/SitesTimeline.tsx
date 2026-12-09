@@ -70,7 +70,7 @@ export function SitesTimeline({ query }: { query: Record<string, string | undefi
               {model.months.map((m) => <span key={m.day} className="absolute -translate-x-1/2" style={{ left: `${posPct(model, m.day)}%` }}>{m.label}</span>)}
             </div>
             <div className="relative">
-            <span aria-hidden data-testid="timeline-today" title={t('timeline.today')} className="pointer-events-none absolute inset-y-0 z-10 w-px bg-late"
+            <span aria-hidden data-testid="timeline-today" title={t('timeline.today')} className="pointer-events-none absolute inset-y-0 z-sticky w-px bg-late"
               style={{ left: `calc(12.5rem + (100% - 13rem) * ${posPct(model, Math.floor(Date.parse(`${today}T00:00:00Z`) / 86_400_000)) / 100})` }} />
             <ul data-testid="timeline-rows">
               {model.rows.map((r) => (

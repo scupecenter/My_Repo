@@ -32,7 +32,7 @@ export function CardPinToggle({ code, label }: { code: string; label: string }) 
       aria-label={`${pinned ? t("dash.pins.unpin_card") : t("dash.pins.pin_card")}: ${label}`}
       title={pinned ? t("dash.pins.unpin_card") : t("dash.pins.pin_card")}
       data-testid={`card-pin-${code}`}
-      className="absolute end-1 top-1 z-10 rounded p-1 text-mute hover:bg-hover hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+      className="absolute end-1 top-1 z-sticky rounded p-1 text-mute hover:bg-hover hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
     >
       <Star size={14} aria-hidden fill={pinned ? "currentColor" : "none"} className={pinned ? "text-accent" : undefined} />
     </button>

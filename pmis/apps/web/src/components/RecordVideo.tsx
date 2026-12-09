@@ -71,7 +71,7 @@ export function RecordVideo({ formats, onFile, testid }: { formats: string[]; on
     <>
       <button type="button" className="btn text-sm" data-testid={testid} onClick={begin}><Video size={14} />{t('capture.video')}</button>
       {open && (
-        <div className="motion-panel card fixed inset-x-0 top-[6vh] z-[70] mx-auto max-h-[86vh] w-[min(640px,94vw)] space-y-3 overflow-y-auto p-4" role="dialog" aria-modal="true" data-testid={`${testid}-dialog`}>
+        <div className="motion-panel card fixed inset-x-0 top-[6vh] z-dialog mx-auto max-h-[86vh] w-[min(640px,94vw)] space-y-3 overflow-y-auto p-4" role="dialog" aria-modal="true" data-testid={`${testid}-dialog`}>
           <b>{t('capture.video_title', { seconds: CAP_SECONDS })}</b>
           {err && <p role="alert" className="text-sm text-lateInk" data-testid={`${testid}-error`}>{t('capture.video_unsupported')}</p>}
           {!err && !done && <video ref={videoRef} className="w-full rounded border border-line" muted playsInline data-testid={`${testid}-live`} />}

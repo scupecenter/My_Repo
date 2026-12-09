@@ -20,8 +20,8 @@ export function EnrolCodeDialog({ code, expiresAt, name, onClose }: { code: stri
   return (
     <Dialog.Root open onOpenChange={() => { /* closed only by the button */ }}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[80] bg-scrim/60" />
-        <Dialog.Content data-testid="enrol-code-dialog" className="card fixed inset-x-0 top-[10vh] z-[80] mx-auto w-[min(480px,94vw)] space-y-3 p-5"
+        <Dialog.Overlay className="fixed inset-0 z-toast bg-scrim/60" />
+        <Dialog.Content data-testid="enrol-code-dialog" className="card fixed inset-x-0 top-[10vh] z-toast mx-auto w-[min(480px,94vw)] space-y-3 p-5"
           onInteractOutside={(e) => e.preventDefault()} onEscapeKeyDown={(e) => e.preventDefault()}>
           <Dialog.Title className="text-lg font-bold">{t('twoFactor.code_dialog_title', { name })}</Dialog.Title>
           <Dialog.Description className="text-mute">{t('twoFactor.code_dialog_body', { name })}</Dialog.Description>

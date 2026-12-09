@@ -25,7 +25,7 @@ function UserField({ id, value, onChange, disabled }: { id: string; value: Perso
     <div className="relative">
       <input id={id} data-testid={id} className="input" placeholder={t('picker.search')} value={q} disabled={disabled} onChange={(e) => setQ(e.target.value)} />
       {q.trim().length >= 2 && (
-        <ul className="card absolute inset-x-0 z-10 mt-1 max-h-48 overflow-y-auto text-sm">
+        <ul className="card absolute inset-x-0 z-sticky mt-1 max-h-48 overflow-y-auto text-sm">
           {(res.data ?? []).map((u) => <li key={u.id}><button type="button" className="w-full p-2 text-start hover:bg-hover" onClick={() => { onChange({ id: u.id, display_name: u.display_name, employee_id: u.employee_id }); setQ(''); }}>{u.display_name} <span className="mono text-xs text-mute">{u.employee_id}</span></button></li>)}
           {res.isSuccess && !res.data.length && <li className="p-2 text-mute">{t('picker.none')}</li>}
         </ul>

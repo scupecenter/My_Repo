@@ -35,8 +35,8 @@ export function MediaViewer({ it, ar, onClose }: { it: MediaItem; ar: boolean; o
   return (
     <Dialog.Root open onOpenChange={(o) => { if (!o) onClose(); }}>
       <Dialog.Portal>
-        <Dialog.Overlay className="motion-overlay fixed inset-0 z-[70] bg-scrim/60" />
-        <Dialog.Content data-testid="media-viewer" data-kind={it.media_kind} className="motion-panel card fixed inset-x-0 top-[4vh] z-[70] mx-auto flex max-h-[92vh] w-[min(1100px,96vw)] flex-col gap-3 overflow-y-auto p-4">
+        <Dialog.Overlay className="motion-overlay fixed inset-0 z-dialog bg-scrim/60" />
+        <Dialog.Content data-testid="media-viewer" data-kind={it.media_kind} className="motion-panel card fixed inset-x-0 top-[4vh] z-dialog mx-auto flex max-h-[92vh] w-[min(1100px,96vw)] flex-col gap-3 overflow-y-auto p-4">
           <div className="flex items-center gap-2">
             <Dialog.Title className="min-w-0 flex-1 truncate text-lg font-bold">{typeName}</Dialog.Title>
             {pano && <span className="chip bg-accentSoft text-accentText" data-testid="viewer-kind"><RotateCw size={12} aria-hidden /> {t('media.kind_panorama')}</span>}

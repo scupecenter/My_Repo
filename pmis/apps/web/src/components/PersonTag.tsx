@@ -44,7 +44,7 @@ export function IdBadge({ employeeId }: { employeeId: string }) {
           className="mono rounded bg-card2 px-1 text-xs text-mute hover:bg-hover">{employeeId}</button>
       </HoverCard.Trigger>
       <HoverCard.Portal>
-        <HoverCard.Content data-testid="staff-card" sideOffset={6} className="card z-50 w-64 p-3 text-sm"><CardBody employeeId={employeeId} open={open} /></HoverCard.Content>
+        <HoverCard.Content data-testid="staff-card" sideOffset={6} className="card z-overlay w-64 p-3 text-sm"><CardBody employeeId={employeeId} open={open} /></HoverCard.Content>
       </HoverCard.Portal>
     </HoverCard.Root>
     <AvailabilityBadge employeeId={employeeId} />

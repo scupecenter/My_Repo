@@ -32,7 +32,7 @@ export function TemplateExportMenu({ testid, exportTestid, source, filters, colu
         <button type="button" className="btn" data-testid={testid} aria-haspopup="menu"><FileSpreadsheet size={16} />{t('tplmenu.title')}<ChevronDown size={14} /></button>
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content align="end" sideOffset={6} role="menu" className="card z-50 min-w-56 p-1 shadow-lg" data-testid={`${testid}-panel`}>
+        <Popover.Content align="end" sideOffset={6} role="menu" className="card z-overlay min-w-56 p-1 shadow-lg" data-testid={`${testid}-panel`}>
           {items.map((i) => (
             <button key={i.id} type="button" role="menuitem" disabled={i.disabled} data-testid={i.testid}
               className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-start text-sm hover:bg-hover disabled:opacity-50" onClick={() => { setOpen(false); i.onSelect(); }}>{i.icon}{i.label}</button>
