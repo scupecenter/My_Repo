@@ -13157,6 +13157,12 @@
     "smtpUsername": "SMTP username (optional: the mailbox user is used)",
     "smtpSecret": "SMTP password (optional: the mailbox password is used)"
   },
+  "toolLabel": {
+    "site": "Site",
+    "holder": "Holder",
+    "last_move": "Last movement",
+    "header_hint": "Where the tool is, who holds it and the day it last changed hands (from the record)"
+  },
   "qrl": {
     "set_title": "QR labels",
     "set_note": "A label button on the record page, with a printable code that opens the record. Off by default. Saved with a reason and recorded in the settings history.",
