@@ -114,6 +114,7 @@ export const logsWebHandlers = [
   }),
   http.put(`${B}/settings/job-registry`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
     const b = (await request.json()) as { jobs?: { code: string; is_active: boolean }[]; reason?: string };
     if (!Array.isArray(b.jobs) || typeof b.reason !== 'string' || b.reason.trim().length < 3) return fields('/reason', 'required');
     const s = S(); s.registryVersion += 1;
