@@ -9,6 +9,7 @@ import { problems } from '../common/problem';
 import { oneParam } from '../common/query';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { levelSkill, type LevelMove, type LevelTask } from './capacity-levelling';
 
 const code = z.string().regex(/^[a-z0-9_]{2,30}$/);
 const putBody = z.object({
@@ -50,6 +51,11 @@ export interface CapacityPlanDto {
     crews: number;
   }[];
   undated_tasks: number;
+}
+
+export interface CapacityLevellingDto {
+  weeks: string[];
+  regions: { region_id: number; code: string; skills: { skill: string; name_en: string; name_ar: string; moves: (LevelMove & { from: string; to: string })[] }[] }[];
 }
 
 const round1 = (n: number): number => Math.round(n * 10) / 10;
@@ -154,5 +160,56 @@ export class CapacityService {
       });
     }
     return { horizon_weeks: cfg.horizon_weeks, weeks, regions: out, undated_tasks: undated };
+  }
+
+  /**
+   * GET /capacity/levelling?region_id= (C-093, contract 0.15.868): suggestions only. For each region and skill with an over-capacity week, open tasks that
+   * could move to a later week with room (never past their due date). Nothing is changed; the person applies a move through the task's plan date.
+   */
+  async levelling(q: Record<string, unknown>): Promise<CapacityLevellingDto> {
+    const allowed = await this.regions();
+    const one = oneParam(q, 'region_id');
+    if (one && !/^[1-7]$/.test(one)) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'region_id is 1 to 7.' }]);
+    const scope = allowed === null ? null : one ? allowed.filter((r) => r === Number(one)) : allowed;
+    const only = scope === null && one ? [Number(one)] : scope;
+    const cfg = await this.one(Prisma.sql`SELECT capacity_plan_state() AS r`);
+    const weeks = (await this.db.tx.$queryRaw<{ w: string }[]>(Prisma.sql`
+      SELECT to_char(date_trunc('week', public.cal_today()::timestamp) + (g * interval '7 days'), 'YYYY-MM-DD') AS w FROM generate_series(0, ${cfg.horizon_weeks - 1}::int) g ORDER BY g`)).map((r) => r.w);
+    const regionCond = only === null ? Prisma.sql`true` : Prisma.sql`t.region_id = ANY(${only}::int[])`;
+    const rows = await this.db.tx.$queryRaw<{ id: string; region_id: number; site_id: string; site_code: string; task_code: string; wk: string; planned: string | null; due: string | null }[]>(Prisma.sql`
+      SELECT t.id, t.region_id, t.site_id, s.site_code, td.code AS task_code,
+             to_char(date_trunc('week', greatest(coalesce(t.planned_date, t.due_date), public.cal_today())::timestamp), 'YYYY-MM-DD') AS wk,
+             to_char(t.planned_date, 'YYYY-MM-DD') AS planned, to_char(t.due_date, 'YYYY-MM-DD') AS due
+        FROM task_instances t JOIN task_definitions td ON td.id = t.task_def_id JOIN sites s ON s.id = t.site_id
+       WHERE t.state IN ('locked', 'open', 'entry', 'in_review', 'in_approval') AND NOT t.is_na AND ${regionCond}
+         AND coalesce(t.planned_date, t.due_date) IS NOT NULL
+         AND coalesce(t.planned_date, t.due_date) < date_trunc('week', public.cal_today()::timestamp)::date + ${cfg.horizon_weeks * 7}::int
+       ORDER BY t.id`);
+    const names = await this.db.tx.$queryRaw<{ id: number; code: string }[]>(Prisma.sql`SELECT id, code FROM regions ORDER BY id`);
+    const effort = new Map(cfg.efforts.map((e) => [e.task_code, e]));
+    const skillName = new Map(cfg.skills.map((s) => [s.code, s]));
+    const perCrewDay = (cfg.days_per_week * cfg.utilization_pct) / 100;
+    const out: CapacityLevellingDto['regions'] = [];
+    for (const r of names) {
+      if (only !== null && !only.includes(r.id)) continue;
+      const cap = new Map<string, number>();
+      for (const c of cfg.crews.filter((x) => x.region_id === r.id)) for (const sk of c.skills) cap.set(sk, (cap.get(sk) ?? 0) + (c.size * perCrewDay) / c.skills.length);
+      const bySkill = new Map<string, LevelTask[]>();
+      for (const d of rows.filter((x) => x.region_id === r.id)) {
+        const e = effort.get(d.task_code);
+        const wi = weeks.indexOf(d.wk);
+        if (!e || wi < 0) continue;
+        const arr = bySkill.get(e.skill) ?? [];
+        arr.push({ task_id: d.id, site_id: d.site_id, site_code: d.site_code, task_code: d.task_code, week: wi, days: e.person_days, planned_date: d.planned, due_date: d.due });
+        bySkill.set(e.skill, arr);
+      }
+      const skills: CapacityLevellingDto['regions'][number]['skills'] = [];
+      for (const [skill, tasks] of bySkill) {
+        const moves = levelSkill(cap.get(skill) ?? 0, weeks, tasks);
+        if (moves.length) skills.push({ skill, name_en: skillName.get(skill)?.name_en ?? skill, name_ar: skillName.get(skill)?.name_ar ?? '', moves: moves.map((m) => ({ ...m, from: weeks[m.from_week]!, to: weeks[m.to_week]! })) });
+      }
+      if (skills.length) out.push({ region_id: r.id, code: r.code, skills });
+    }
+    return { weeks, regions: out };
   }
 }

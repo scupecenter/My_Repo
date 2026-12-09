@@ -138,6 +138,8 @@ export type FieldFormField = S['FieldFormField'];
 export type FieldFormSubmission = S['FieldFormSubmission'];
 export type CapacityPlanSettings = S['CapacityPlanSettings'];
 export type CapacityPlan = S['CapacityPlan'];
+
+export type CapacityLevelling = S['CapacityLevelling'];
 export type CapacityCell = S['CapacityCell'];
 export type LoginPage = S['LoginPage'];
 export type LoginPagePublic = S['LoginPagePublic'];
