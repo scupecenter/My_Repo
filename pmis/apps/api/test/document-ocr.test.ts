@@ -11,7 +11,7 @@ import { G } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 // Loaded after the helpers on purpose: a direct import of the service first changes the module evaluation order and breaks the registers/sites dependency cycle.
 import { DocumentTextService } from '../src/documents/document-text.service';
-import { ocrWorkerFactoryReset, ocrWorkerFactorySet } from '../src/documents/ocr-extract';
+import { ocrKindOf, ocrLangsFrom, ocrWorkerFactoryReset, ocrWorkerFactorySet, withTimeout } from '../src/documents/ocr-extract';
 
 /** The second half of N-090 (migration 0892, contract 0.15.892): OCR of scanned image files behind the System Admin switch documents.ocr_enabled. Runs on the documents database (the seeded document slots live there, as in documents.test.ts). */
 let app: NestExpressApplication;
@@ -28,7 +28,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   ocrWorkerFactoryReset();
-  await db.query(`DELETE FROM settings WHERE key = 'documents.ocr_enabled'`);
+  await db.query(`DELETE FROM settings WHERE key IN ('documents.ocr_enabled', 'documents.ocr_options')`);
   await db.end();
   await app.close();
 });
@@ -52,6 +52,33 @@ async function seedFiles() {
   const addImage = () => up(PNG, `scan-${U}-${randomUUID().slice(0, 4)}.png`, 'image/png', 'unsupported');
   return { slot, imgUnsupported, imgEmpty, imgDone, pdfEmpty, addImage };
 }
+
+// migration 1471: the config door answers a signed-in session or the signed context of the OCR job, so these reads run as that job
+const asOcrJob = async (sql: string, params: unknown[] = []) => {
+  await db.query('BEGIN');
+  try {
+    await beginAs(db, null, { via: 'job', jobName: 'document_ocr' });
+    return await db.query(sql, params);
+  } finally {
+    await db.query('ROLLBACK');
+  }
+};
+
+describe('document_ocr_config needs an actor or the OCR job context (1471)', () => {
+  it('refuses a call with no actor and no job context, and another job name; answers the OCR job', async () => {
+    for (const over of [{}, { via: 'job' as const, jobName: 'other_job' }]) {
+      await db.query('BEGIN');
+      try {
+        await beginAs(db, null, over);
+        await expect(db.query(`SELECT document_ocr_config()`)).rejects.toMatchObject({ code: '42501' });
+      } finally {
+        await db.query('ROLLBACK');
+      }
+    }
+    const r = await asOcrJob(`SELECT document_ocr_config() AS c`);
+    expect(typeof (r.rows[0].c as { enabled: boolean }).enabled).toBe('boolean');
+  });
+});
 
 describe('document_ocr_pending and document_ocr_put (migration 0892)', () => {
   it('selects only clean-scan image files with an unsupported or empty text row never OCRed, and the writer stamps the attempt', async () => {
@@ -77,7 +104,7 @@ describe('document_ocr_pending and document_ocr_put (migration 0892)', () => {
     const row = await db.query(`SELECT status, text_norm, chars, ocr_at IS NOT NULL AS stamped FROM document_texts WHERE file_id = $1`, [s.imgUnsupported]);
     expect(row.rows[0]).toMatchObject({ status: 'done', text_norm: `scanned tower note ${U}`, stamped: true });
     expect(row.rows[0].chars).toBe(`scanned tower note ${U}`.length);
-    const pendingAfter = await db.query(`SELECT count(*)::int AS n FROM document_ocr_pending(200) WHERE file_id = $1`, [s.imgUnsupported]);
+    const pendingAfter = await db.query(`SELECT count(*)::int AS n FROM document_ocr_pending(200) WHERE file_id = $1`, [s.imgUnsupported]); // 9428: the door opens only for the document_text job - this transaction already carries that context
     expect(pendingAfter.rows[0].n).toBe(0);     // ocr_at marks the attempt: never read twice
     await db.query('COMMIT');
     for (const [args, re] of [[[s.imgEmpty, 'failed', ''], /bad status/], [[randomUUID(), 'done', 'x'], /unknown file/]] as const) {
@@ -153,5 +180,75 @@ describe('the OCR switch and the background pass (0.15.892)', () => {
     // restore the default for the next suite
     const st2 = await admin.api.call('get', '/admin/document-search-index');
     await admin.api.call('put', '/admin/document-search-index/ocr-enabled', { enabled: false, reason: 'restore default' }, { 'If-Match': `"${st2.body.ocr_version}"` });
+  });
+});
+
+describe('the OCR options (migration 1471, contract 0.15.1471)', () => {
+  it('kind detection reads pdf and raster images by type or name, and never svg, gif or webp', () => {
+    expect(ocrKindOf('a.pdf', 'application/octet-stream')).toBe('pdf');
+    expect(ocrKindOf('a.bin', 'application/pdf')).toBe('pdf');
+    expect(ocrKindOf('a.PNG', 'application/octet-stream')).toBe('image');
+    expect(ocrKindOf('a.jpg', 'image/jpeg')).toBe('image');
+    expect(ocrKindOf('a.svg', 'image/svg+xml')).toBeNull();
+    expect(ocrKindOf('a.gif', 'image/gif')).toBeNull();
+    expect(ocrKindOf('a.webp', 'image/webp')).toBeNull();
+    expect(ocrKindOf('a.txt', 'text/plain')).toBeNull();
+    expect(ocrLangsFrom('eng')).toEqual(['eng']);
+    expect(ocrLangsFrom('ara+eng')).toEqual(['ara', 'eng']);
+    expect(ocrLangsFrom('xx')).toEqual(['eng', 'ara']);
+  });
+
+  it('a recognize call that runs too long is given up', async () => {
+    await expect(withTimeout(new Promise<string>(() => undefined), 20)).rejects.toMatchObject({ name: 'OcrTimeout' });
+    await expect(withTimeout(Promise.resolve('ok'), 20)).resolves.toBe('ok');
+  });
+
+  it('PUT ocr-options is System Admin only, validated, audited, with If-Match on its own counter; the switch keeps the options', async () => {
+    const st0 = await admin.api.call('get', '/admin/document-search-index');
+    expect(st0.body.ocr_options).toEqual({ langs: 'ara+eng', max_pages: 20, max_mb: 15, batch: 20 });
+    const v0 = st0.body.ocr_options_version as number;
+    const put = (body: unknown, v: number | null) => admin.api.call('put', '/admin/document-search-index/ocr-options', body, v === null ? {} : { 'If-Match': `"${v}"` });
+    expect((await namesOnly.api.call('put', '/admin/document-search-index/ocr-options', { max_pages: 5, reason: 'fewer pages' }, { 'If-Match': `"${v0}"` })).status).toBe(403);
+    expect((await put({ max_pages: 5, reason: 'fewer pages' }, null)).status).toBe(428);
+    expect((await put({ max_pages: 5, reason: 'x' }, v0)).status).toBe(422);
+    expect((await put({ reason: 'nothing to send' }, v0)).status).toBe(422);
+    expect((await put({ max_pages: 101, reason: 'too many pages' }, v0)).status).toBe(422);
+    expect((await put({ max_mb: 0, reason: 'too small file' }, v0)).status).toBe(422);
+    expect((await put({ batch: 21, reason: 'too many files' }, v0)).status).toBe(422);
+    expect((await put({ langs: 'fra', reason: 'unknown language' }, v0)).status).toBe(422);
+    expect((await put({ max_pages: 5, extra: 1, reason: 'unknown field' }, v0)).status).toBe(422);
+    expect((await put({ max_pages: 5, reason: 'fewer pages' }, v0 + 9)).status).toBe(412);
+    const ok = await put({ max_pages: 5, max_mb: 2, batch: 3, langs: 'eng', reason: 'smaller passes' }, v0);
+    expect(ok.status).toBe(200);
+    expect(ok.body).toMatchObject({ langs: 'eng', max_pages: 5, max_mb: 2, batch: 3, version: v0 + 1 });
+    expect(ok.headers.etag).toBe(`"${v0 + 1}"`);
+    expect((await put({ max_pages: 5, reason: 'same again' }, v0 + 1)).status).toBe(409);
+    const audit = await db.query(`SELECT action, entity_id FROM audit_log WHERE action = 'document_ocr_options_update' ORDER BY id DESC LIMIT 1`);
+    expect(audit.rows[0]).toMatchObject({ action: 'document_ocr_options_update', entity_id: 'documents.ocr_options' });
+    // the switch does not drop the options, and the version of the switch is its own
+    const st1 = await admin.api.call('get', '/admin/document-search-index');
+    const on = await admin.api.call('put', '/admin/document-search-index/ocr-enabled', { enabled: true, reason: 'read with limits' }, { 'If-Match': `"${st1.body.ocr_version}"` });
+    expect(on.status).toBe(200);
+    const st2 = await admin.api.call('get', '/admin/document-search-index');
+    expect(st2.body).toMatchObject({ ocr_enabled: true, ocr_options: { langs: 'eng', max_pages: 5, max_mb: 2, batch: 3 }, ocr_options_version: v0 + 1 });
+    // the pass uses them: the batch size and the languages reach the worker, files over the size cap are not selected
+    const s = await seedFiles();
+    const seenLangs: (string[] | undefined)[] = [];
+    ocrWorkerFactorySet(async (langs) => { seenLangs.push(langs); return { recognize: async () => `limited ${U}`, terminate: async () => undefined }; });
+    const svc = app.get(DocumentTextService);
+    const r = await svc.ocrBatch();
+    expect(r.done).toBeLessThanOrEqual(3);          // batch = 3
+    expect(seenLangs[0]).toEqual(['eng']);
+    await db.query(`UPDATE document_files SET size_bytes = 3 * 1024 * 1024 WHERE id = $1`, [s.imgDone]);
+    await db.query(`UPDATE document_texts SET status = 'unsupported' WHERE file_id = $1`, [s.imgDone]);
+    const capped = await asOcrJob(`SELECT count(*)::int AS n FROM document_ocr_pending(200) WHERE file_id = $1`, [s.imgDone]);
+    expect(capped.rows[0].n).toBe(0);               // over max_mb = 2
+    // a file already stamped is never read again, even when its status is empty
+    const done = await asOcrJob(`SELECT count(*)::int AS n FROM document_ocr_pending(200) p JOIN document_texts t ON t.file_id = p.file_id WHERE t.ocr_at IS NOT NULL`);
+    expect(done.rows[0].n).toBe(0);
+    // restore the defaults for the next suite
+    const st3 = await admin.api.call('get', '/admin/document-search-index');
+    await put({ langs: 'ara+eng', max_pages: 20, max_mb: 15, batch: 20, reason: 'restore defaults' }, st3.body.ocr_options_version);
+    await admin.api.call('put', '/admin/document-search-index/ocr-enabled', { enabled: false, reason: 'restore default' }, { 'If-Match': `"${st3.body.ocr_version}"` });
   });
 });
