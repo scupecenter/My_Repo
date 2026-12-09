@@ -416,7 +416,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | matrix_cell_assignees | KEEP | Matrix holders. |
 | matrix_state | KEEP | Matrix revision (ETag). |
 | settings | KEEP | All settings, UI identity, notification policy, the Daily Plan settings (`daily_plan.settings`, migration 0149) and `table.display` (the Display defaults of the site-data tables, migration 0148, W8: configuration; no new table) included. |
-| nav_item_catalogue | KEEP | Menu keys. |
+| nav_item_catalogue | KEEP | Menu keys (9495 adds library.pages). |
 | master_columns | KEEP | Master columns. |
 | master_header_aliases | KEEP | Accepted Master header aliases. |
 | regions | KEEP | Regions (seed). |
