@@ -160,3 +160,4 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON media_geo, plan_freezes, plan_freeze_
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON warehouse_item_suppliers, warehouse_reorder_limits, wh_rma FROM pmis_app;  -- 1541 / 412 / 1517: only through admin_save_item_supplier, admin_save_reorder_limit and wh_rma_create / wh_rma_set_status (owner pmis_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON gate_passed_events FROM pmis_app;  -- 8108 / 9156: stored gate-passed events are written only by gate_passed_scan (owner pmis_definer); reads stay row-scoped to the site's region (RLS)
 REVOKE ALL ON marketplace_releases, marketplace_requests FROM pmis_app;  -- 9401/9402: only through the marketplace doors
+REVOKE ALL ON import_held_uploads FROM sham_app, pmis_app;  -- 9555: held uploads only through the import_held_* definer doors (import_held_uploads_json, import_held_decide, import_held_withdraw; owner pmis_definer); the reset clears them through pmis_reset_owner
