@@ -136,7 +136,7 @@ describe('the engine reads the attributes (9528)', () => {
       `SELECT td.code FROM task_definitions td JOIN stage_definitions st ON st.id = td.stage_id JOIN workflow_definitions w ON w.id = td.workflow_id
        WHERE w.version = 1 AND td.is_active AND NOT td.is_milestone_task ORDER BY st.seq, td.sort_order LIMIT 2`,
     );
-    const [pa, sa] = defs.rows.map((r: { code: string }) => r.code);
+    const [pa, sa] = defs.rows.map((r: { code: string }) => r.code) as [string, string];
     pDef = await taskDef(db, pa).then((d) => d.id);
     sDef = await taskDef(db, sa).then((d) => d.id);
     pId = await makeTask(db, site, pa, 'open', { levels: 1 });
