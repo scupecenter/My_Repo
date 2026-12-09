@@ -274,6 +274,8 @@ import { SiteMasterColumnsService } from './site-master/site-master-columns.serv
 import { SiteMasterService } from './site-master/site-master.service';
 import { EntityRelatedController } from './relations/entity-related.controller';
 import { EntityRelatedService } from './relations/entity-related.service';
+import { ImpactController } from './relations/impact.controller';
+import { ImpactService } from './relations/impact.service';
 import { P4cController } from './registers/p4c.controller';
 import { FleetController } from './registers/fleet.controller';
 import { FleetService } from './registers/fleet.service';
@@ -401,6 +403,7 @@ StartChecklistController,
 LinkTriggersController, 
 GuestAccessController,
       CapacityController,
+      ImpactController,
       PartialCreditController, // 0.15.269 progress standards
       EmailInController, // email-in (own line)
       SigninBlockController, // sign-in block (own line)
@@ -488,6 +491,7 @@ StartChecklistService,
 LinkTriggersService, 
 GuestAccessService,
       CapacityService, HealthChecks,
+      ImpactService,
       PartialCreditService, // 0.15.269 progress standards
       EmailInService, // email-in (own line)
       SigninBlockService, // sign-in block (own line)
