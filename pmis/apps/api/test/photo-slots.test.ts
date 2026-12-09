@@ -29,11 +29,17 @@ describe('photo fields of decision 32', () => {
         WHERE dt.code LIKE 'PHOTO\\_%' ORDER BY dt.code`,
     );
     const by = Object.fromEntries(r.rows.map((x) => [x.code as string, x]));
-    expect(Object.keys(by).sort()).toEqual(['PHOTO_DEMO_AFTER', 'PHOTO_DEMO_BEFORE', 'PHOTO_HOTO', 'PHOTO_HSE', 'PHOTO_WH_RECEIPT', 'PHOTO_WH_RECEIPT_CW', 'PHOTO_WH_RETURN']);
+    expect(Object.keys(by).sort()).toEqual(['PHOTO_DEMO_AFTER', 'PHOTO_DEMO_BEFORE', 'PHOTO_HOTO', 'PHOTO_HSE', 'PHOTO_SITE_VISIT', 'PHOTO_WH_RECEIPT', 'PHOTO_WH_RECEIPT_CW', 'PHOTO_WH_RETURN']);
     for (const x of r.rows) expect(x).toMatchObject({ kind: 'photo', is_active: true, is_mandatory: false, min_files: 1 });
     expect(by.PHOTO_DEMO_BEFORE).toMatchObject({ register_key: 'dismantle', record_type: null });
     expect(by.PHOTO_HOTO).toMatchObject({ register_key: 'readiness_handover' });
     expect(by.PHOTO_HSE).toMatchObject({ register_key: 'permits_hse' });
     expect(by.PHOTO_WH_RETURN).toMatchObject({ register_key: 'warehouse', record_type: 'sup_dn' });
+    expect(by.PHOTO_SITE_VISIT).toMatchObject({ register_key: 'permits_hse', record_type: null });
+  });
+
+  it('DAY1-39: the site-visit photo field applies to exploratory visits only, through a record rule', async () => {
+    const r = await db.query(`SELECT condition_rule FROM document_types WHERE code = 'PHOTO_SITE_VISIT'`);
+    expect(r.rows[0]?.condition_rule).toEqual({ eq: ['record.data.request_kind', 'exploratory_visit'] });
   });
 });
