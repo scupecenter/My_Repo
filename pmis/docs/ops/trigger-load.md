@@ -22,8 +22,30 @@ state rules are the usual homes), or raise the cap in the same PR and say why. T
 
 The replay does not see triggers made by a loop with `format()` (the `custom_validate_<key>` family and the audit trigger); the database test allows for them.
 
-## Real-server run (not scheduled yet)
+## Load run (many users saving at the same time)
 
-Same as `docs/ops/load-test.md`, on the production-like host after the link work is merged: seed the 1000-site database, then run saves (insert and update of
-data, and a state change) of the busiest registers from 100 users, and read the per-trigger time from `EXPLAIN (ANALYZE)` on the same host. Pass when the p95 of a
-save is under 2 seconds and the trigger share is under the cap. The date is the owner's call; the run needs no code change.
+```
+cd apps/api
+LOAD_TEST=1 LOAD_OUT=/tmp/save-load.md npm run test:load:saves
+```
+
+`apps/api/test/load-register-save.test.ts` is off in the normal suite. Each virtual user (default 100, spread over 7 teams, one per region) creates a Procurement
+record, changes its data and submits it (a state change), with a think time between records. It prints p50, p95, p99 and the maximum per kind of save, counts failed
+saves, then reads the time of every trigger of one more data save on the loaded table with `EXPLAIN (ANALYZE)`.
+It fails when a save fails, when the p95 of all saves is 2 seconds or more, or when the trigger time of the probe save is over `max_save_trigger_ms` of `docs/ops/trigger-budget.json`.
+
+| Knob | Default | Meaning |
+|---|---|---|
+| `LOAD_USERS` | 100 | users at the same time |
+| `LOAD_ROUNDS` | 5 | records per user (three saves each) |
+| `LOAD_THINK_MS` | 2000 | average pause between two records of one user; 0 is a stress run |
+| `LOAD_TEAMS` | 7 | teams (entry, review, approve holders and a site) the users share |
+| `LOAD_OUT` | none | file for the result table |
+
+Users and the API share one process here, so the numbers are a floor, the same limit as `docs/ops/load-test.md`.
+
+## Real-server run
+
+Run the same test on the production-like host after the link work is merged, against a restored copy of the data (the run writes records), with the 1000-site
+database from `docs/ops/load-test.md`. Pass when the p95 of a save is under 2 seconds and the trigger share is under the cap. Keep the printed table with the release
+notes. The result of a run is recorded here when it is made.
