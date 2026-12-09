@@ -1,4 +1,4 @@
-# AI answer streaming (OpenAI-compatible SSE)
+# AI answer streaming (provider-compatible SSE)
 
 Spec note for PR #1784, extracted from the diff against its base branch (`spec/ai-foundation`). It states what the PR contains and adds no scope.
 
@@ -6,7 +6,7 @@ Spec note for PR #1784, extracted from the diff against its base branch (`spec/a
 No separate spec document covers this slice; this note is its spec.
 
 ## Summary
-- Title: AI answer streaming (OpenAI-compatible SSE)
+- Title: AI answer streaming (provider-compatible SSE)
 - Base branch: `spec/ai-foundation`
 - Size: 6 files changed, 72 insertions(+), 11 deletions(-)
 - Class: Behavior-changing: touches apps/api
