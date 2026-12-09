@@ -64,6 +64,8 @@ import { InsightsController } from './insights/insights.controller';
 import { InsightsService } from './insights/insights.service';
 import { StageTimesController } from './insights/stage-times.controller';
 import { StageTimesService } from './insights/stage-times.service';
+import { ScheduleRiskController } from './schedule-risk/schedule-risk.controller';
+import { ScheduleRiskService } from './schedule-risk/schedule-risk.service';
 import { KnowledgeController } from './knowledge/knowledge.controller';
 import { KnowledgeService } from './knowledge/knowledge.service';
 import { NotificationsController } from './notifications/notifications.controller';
@@ -417,6 +419,7 @@ GuestAccessController,
       DashboardTabActivitiesController, // 0.15.1220 (own line)
       DashboardSiteComplexityController, // 0.15.4682 (own line)
       StageTimesController, // 0.15.482 (own line)
+      ScheduleRiskController, // 0.15.8601 (own line)
       KnowledgeController, // 0.15.8603 (own line)
       ProgressRagController, // 0.15.432 (own line)
       ChangeLogController, // 0.15.433 (own line)
@@ -502,6 +505,7 @@ GuestAccessService,
       DashboardTabActivitiesService, // 0.15.1220 (own line)
       DashboardSiteComplexityService, // 0.15.4682 (own line)
       StageTimesService, // 0.15.482 (own line)
+      ScheduleRiskService, // 0.15.8601 (own line)
       KnowledgeService, // 0.15.8603 (own line)
       ProgressRagService, // 0.15.432 (own line)
       ChangeLogService, // 0.15.433 (own line)
