@@ -60,3 +60,6 @@ Additive migrations only; no permission widened; a report never shows more than 
 - It needs the contractors view (the library hides it otherwise). The as-of stamp is the time of the read, so a sent or scheduled copy keeps the figures as they were (step 4a snapshot).
 - Region, period and company options do not apply. The row limit of Settings > Reports applies.
 - This branch carries the K5 engine commits of #651 so it can build on it; after #651 merges they drop out of the diff.
+
+## Drill-down (R5, contract 0.15.605, no migration)
+`ReportRun.register` (optional) names the register the rows come from. Each row already carries `id`; in the table view the first cell links to `/registers/{register}/records/{id}`. The ranking report has no register, so it has no links. The record page applies its own grants, so nothing is widened.
