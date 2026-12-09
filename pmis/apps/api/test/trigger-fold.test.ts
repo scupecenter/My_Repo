@@ -39,6 +39,7 @@ describe('register_records trigger fold (1369)', () => {
     expect(p4b[0]!.def).toContain(`'procurement'`);
     expect(p4b[0]!.def).toContain(`'contractors'`);
     expect(await src('p4b_contractors_on_approved')).toContain('Procurement approved: HLC execution data can be entered');
+    expect(await src('p4b_contractors_on_approved')).toContain('5131 (F6): the first approved procurement record of a site'); // the F6 ready-notify of the other procurement-linked registers, folded the same way (no new trigger)
   });
 
   it('keeps the hosts as definer functions, with the owner they had', async () => {
