@@ -186,3 +186,5 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON warehouse_item_suppliers, warehouse_r
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON gate_passed_events FROM sham_app, pmis_app;  -- 8108 / 9156: stored gate-passed events are written only by gate_passed_scan (owner sham_definer); reads stay row-scoped to the site's region (RLS)
 REVOKE ALL ON marketplace_releases, marketplace_requests FROM sham_app, pmis_app;  -- 9401/9402: only through the marketplace doors
 REVOKE ALL ON goals, goal_key_results, goal_links, record_pages FROM sham_app, pmis_app;  -- 4245: goals, their key results and links, and record pages only through the goal_* / record_page definer functions (owner pmis_definer)
+REVOKE EXECUTE ON FUNCTION media_notify_tick(), media_notify_new_photo(), media_notify_export_ready() FROM PUBLIC, sham_app, pmis_app;  -- 9503: explicit, not left on the PostgreSQL default; the door rule in media_notify_tick is the gate, the two trigger functions are not callable as functions
+GRANT EXECUTE ON FUNCTION media_notify_tick() TO sham_app, pmis_app;  -- 9503: the notification_policy job calls the tick through the signed job context

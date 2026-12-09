@@ -2,7 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { randomUUID } from 'node:crypto';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { superDb, startApp } from './helpers';
+import { beginAs, superDb, startApp } from './helpers';
 import { G } from './reg-helpers';
 import { Actor, actor, makeSite, plainAdmin } from './wf-helpers';
 
@@ -51,6 +51,9 @@ afterAll(async () => {
   await app.close();
 });
 
+// media_notify_tick runs only under the signed job context (9503 door rule), as the notification_policy job does.
+const tickJob = async () => { await db.query('BEGIN'); try { await beginAs(db, null, { via: 'job', jobName: 'notification_policy' }); return await db.query('SELECT media_notify_tick() AS n'); } finally { await db.query('COMMIT'); } };
+
 describe('media notices', () => {
   it('settings: defaults on, bounds checked, a write that leaves the keys out keeps them', async () => {
     const s = (await admin.api.call('get', '/media/settings')).body;
@@ -84,17 +87,17 @@ describe('media notices', () => {
   it('photo slots below the minimum: one notice per site and person inside the repeat window', async () => {
     await db.query(`DELETE FROM notifications WHERE kind = 'system' AND title = $1`, [`Photos below the minimum at ${ids.code}`]);
     await db.query(`UPDATE document_files SET withdrawn_at = now() WHERE slot_id = $1`, [ids.slot]);
-    const first = (await db.query('SELECT media_notify_tick() AS n')).rows[0].n as number;
+    const first = (await tickJob()).rows[0].n as number;
     const rows = (await db.query(`SELECT user_id, link FROM notifications WHERE kind = 'system' AND title = $1`, [`Photos below the minimum at ${ids.code}`])).rows;
     expect(first).toBeGreaterThanOrEqual(rows.length);
     for (const r of rows) expect(r.link).toBe(`/library/media?q=${ids.code}`);
-    const again = (await db.query('SELECT media_notify_tick() AS n')).rows[0].n as number;
+    const again = (await tickJob()).rows[0].n as number;
     const rows2 = (await db.query(`SELECT 1 FROM notifications WHERE kind = 'system' AND title = $1`, [`Photos below the minimum at ${ids.code}`])).rows;
     expect(rows2.length).toBe(rows.length);
     expect(again).toBeGreaterThanOrEqual(0);
     await setNotify({ notify_min_photos: false });
     await db.query(`DELETE FROM notifications WHERE kind = 'system' AND title = $1`, [`Photos below the minimum at ${ids.code}`]);
-    expect((await db.query('SELECT media_notify_tick() AS n')).rows[0].n).toBe(0);
+    expect((await tickJob()).rows[0].n).toBe(0);
     await setNotify({ notify_min_photos: true });
   });
 
