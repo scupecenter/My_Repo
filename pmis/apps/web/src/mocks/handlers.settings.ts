@@ -786,6 +786,8 @@ const mpaRelView = (r: MpaRel) => { const why = mpaCompat(r); return { ...r, com
 const mpaMe = () => uid(viewer()?.employee_id ?? '9999');
 const mpaExpire = () => { const now = Date.now(); for (const r of mpaReqs) if (r.status === 'open' && Date.parse(r.expires_at) < now) { r.status = 'expired'; r.decided_at = new Date().toISOString(); r.row_version += 1; } };
 
+const savedAiAnswers: { id: string; title: string; question: string; answer: string; sources: { entity: string; id: string; display: string }[]; ai_call_id: string | null; created_at: string }[] = [];
+
 export const settingsHandlers = [
   http.get(`${B}/import-header-aliases`, ({ request }) => {
     const g = guard(); if (g) return g;
@@ -1768,6 +1770,28 @@ export const settingsHandlers = [
     const rec = { id: `a1000000-0000-4000-8000-${String(aiCalls().length + 1).padStart(12, '0')}`, feature: 'ask', provider: c.provider, model: c.providers[c.provider].default_model || 'mock-model', status: 'ok', error_code: null, request_bytes: b.question.length, response_bytes: text.length, created_at: now, finished_at: now, user: null, prompt_text: null, response_text: c.keep_text ? text : null };
     aiCalls().push(rec);
     return HttpResponse.json({ id: rec.id, text, sources });
+  }),
+  // ------------------------------------------------------------------ 0.15.9589: saved AI answers (owner only; the AI mode must be read_write)
+  http.post(`${B}/ai/answers`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (aiConfig().access !== 'read_write') return problem(403, 'action_forbidden', 'AI write access is off.');
+    const b = (await request.json()) as { title?: string; question?: string; answer?: string; sources?: { entity: string; id: string; display: string }[]; ai_call_id?: string | null };
+    if (!b.title?.trim() || !b.question?.trim() || !b.answer?.trim()) return problem(422, 'validation_failed', 'The request is not valid.');
+    const row = { id: `b2000000-0000-4000-8000-${String(savedAiAnswers.length + 1).padStart(12, '0')}`, title: b.title.trim(), question: b.question.trim(), answer: b.answer, sources: b.sources ?? [], ai_call_id: b.ai_call_id ?? null, created_at: new Date().toISOString() };
+    savedAiAnswers.unshift(row);
+    return HttpResponse.json(row);
+  }),
+  http.get(`${B}/ai/answers`, () => {
+    const g = guard(); if (g) return g;
+    if (aiConfig().access !== 'read_write') return problem(403, 'action_forbidden', 'AI write access is off.');
+    return HttpResponse.json({ total: savedAiAnswers.length, items: savedAiAnswers });
+  }),
+  http.delete(`${B}/ai/answers/:id`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const i = savedAiAnswers.findIndex((x) => x.id === params.id);
+    if (i < 0) return problem(404, 'not_found', 'The resource does not exist or is not visible to you.');
+    savedAiAnswers.splice(i, 1);
+    return new HttpResponse(null, { status: 204 });
   }),
   // ------------------------------------------------------------------ 0.15.595: resource capacity planning (settings and the weekly plan). The mock plan puts 2 tasks per effort entry in week 2 of region 1.
   http.get(`${B}/settings/capacity-plan`, () => { const g = guard(); if (g) return g; const j = { ...capacityPlan(), can_edit: isAdmin() }; return HttpResponse.json(j, tag(j.version)); }),

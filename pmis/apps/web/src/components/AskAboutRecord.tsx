@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { useAiAsk, useAiState, type AiAnswer, type AiRecordKind } from '@/api/ai';
+import { API_BASE } from '@/api/client';
+import { useAiAsk, useAiSaveAnswer, useAiState, type AiAnswer, type AiRecordKind, type AiSavedAnswer } from '@/api/ai';
 import { useToast } from '@/components/Toast';
 
 /**
@@ -18,6 +19,8 @@ export function AskAboutRecordButton({ kind, id, testid }: { kind: AiRecordKind;
   const [question, setQuestion] = useState('');
   const [answer, setAnswer] = useState<AiAnswer | null>(null);
   const run = useAiAsk();
+  const save = useAiSaveAnswer();
+  const [saved, setSaved] = useState<AiSavedAnswer | null>(null);
   const tid = testid ?? `ai-ask-${kind}`;
   if (!state.data?.enabled || !state.data.features?.ask) return null;
   return (
@@ -32,10 +35,10 @@ export function AskAboutRecordButton({ kind, id, testid }: { kind: AiRecordKind;
           <div className="flex gap-2">
             <button className="btn" data-testid={`${tid}-run`} disabled={!question.trim() || run.isPending}
               onClick={() => run.mutate({ question: question.trim(), records: [{ kind, id }] }, {
-                onSuccess: setAnswer,
+                onSuccess: (a) => { setAnswer(a); setSaved(null); },
                 onError: (e) => toast(e.problem.detail ?? e.problem.title, 'error'),
               })}>{t('ai.ask.run')}</button>
-            <button className="btn" data-testid={`${tid}-close`} onClick={() => { setOpen(false); setAnswer(null); }}>{t('ai.ask.close')}</button>
+            <button className="btn" data-testid={`${tid}-close`} onClick={() => { setOpen(false); setAnswer(null); setSaved(null); }}>{t('ai.ask.close')}</button>
           </div>
           {answer && (
             <div className="space-y-2" data-testid={`${tid}-answer`}>
@@ -48,6 +51,20 @@ export function AskAboutRecordButton({ kind, id, testid }: { kind: AiRecordKind;
                     : <span key={`${s.entity}-${s.id}`} className="text-xs" data-testid={`${tid}-source-${i}`}>{s.display}</span>
                 ))}
               </div>
+              {state.data.access === 'read_write' && !saved && (
+                <button className="btn" data-testid={`${tid}-save`} disabled={save.isPending}
+                  onClick={() => save.mutate({ title: question.trim().slice(0, 200), question: question.trim(), answer: answer.text, sources: answer.sources, ai_call_id: answer.id }, {
+                    onSuccess: (r) => { setSaved(r); toast(t('ai.ask.saved'), 'success'); },
+                    onError: (e) => toast(e.problem.detail ?? e.problem.title, 'error'),
+                  })}>{t('ai.ask.save')}</button>
+              )}
+              {saved && (
+                <div className="flex flex-wrap gap-2" data-testid={`${tid}-saved`}>
+                  <span className="text-xs text-mute">{t('ai.ask.saved')}</span>
+                  <a className="text-xs underline" data-testid={`${tid}-export-md`} href={`${API_BASE}/ai/answers/${saved.id}/export?format=md`}>{t('ai.ask.export_md')}</a>
+                  <a className="text-xs underline" data-testid={`${tid}-export-csv`} href={`${API_BASE}/ai/answers/${saved.id}/export?format=csv`}>{t('ai.ask.export_csv')}</a>
+                </div>
+              )}
             </div>
           )}
         </>
