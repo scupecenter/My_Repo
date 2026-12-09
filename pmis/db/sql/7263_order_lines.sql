@@ -96,6 +96,7 @@ END $$;
 
 -- Row security and rights (as 1629): the table is read and written only through the definer functions.
 ALTER TABLE public.order_lines ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.order_lines FORCE ROW LEVEL SECURITY;
 CREATE POLICY rls_definer ON public.order_lines FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.order_lines TO pmis_definer;
 
