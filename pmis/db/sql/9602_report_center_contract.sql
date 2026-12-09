@@ -1,0 +1,5 @@
+-- 9602_report_center_contract (route-sweep contract sync, PR #920)
+-- Mirror: apps/api/prisma/migrations/9602_report_center_contract/migration.sql (kept byte-identical).
+-- Contract sync only: documents GET /reports/library, POST /reports/{key}/run and
+-- POST /reports/{key}/pdf (P8 Report Center) in contracts/openapi.yaml
+-- (contract 0.15.9602). No DDL, no data change, no grant.
