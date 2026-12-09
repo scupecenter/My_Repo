@@ -19,3 +19,19 @@ BEGIN
     EXECUTE def;
   END IF;
 END $$;
+
+-- The CI race this branch hit (PR #3472, notification-policy-applied.test.ts:113 'expected 2 to be 1'): the API suites share one database and
+-- notification-personal.test.ts also calls notif_policy_tick. Two ticks that run at the same moment both pass the NOT EXISTS dedupe and insert the
+-- same reminder twice. Serialise the tick (044/045 pattern): the second tick waits for the first to commit and then sees its rows.
+DO $$
+DECLARE def text;
+  anchor text := E'BEGIN\n  IF enabled THEN';
+  locked text := E'BEGIN\n  PERFORM pg_advisory_xact_lock(hashtext(''pmis.notif_policy_tick''));\n  IF enabled THEN';
+BEGIN
+  def := pg_get_functiondef('public.notif_policy_tick(timestamptz)'::regprocedure);
+  IF position('pmis.notif_policy_tick' IN def) = 0 THEN
+    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'notif_policy_tick: the tick anchor was not found'; END IF;
+    def := replace(def, anchor, locked);
+    EXECUTE def;
+  END IF;
+END $$;
