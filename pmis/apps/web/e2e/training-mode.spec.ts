@@ -5,7 +5,7 @@ import { login, stepUp } from './helpers';
 for (const c of [{ locale: 'en', w: 1280 }, { locale: 'ar', w: 1280 }, { locale: 'en', w: 390 }] as const) {
   test(`training mode banner follows the setting (${c.locale}, ${c.w}px)`, async ({ page }) => {
     await page.setViewportSize({ width: c.w, height: 800 });
-    await page.addInitScript((l) => { if (!localStorage.getItem('pmis.locale')) localStorage.setItem('pmis.locale', l); }, c.locale);
+    await page.addInitScript((l) => { if (!localStorage.getItem('sham.locale')) localStorage.setItem('sham.locale', l); }, c.locale);
     await login(page, 'pm');
     await page.goto('/admin/settings/data/training');
     await page.getByTestId('training-on').check();
@@ -18,6 +18,8 @@ for (const c of [{ locale: 'en', w: 1280 }, { locale: 'ar', w: 1280 }, { locale:
     await expect(page.getByTestId('toast').first()).toBeVisible();
     await expect(page.getByTestId('training-banner')).toBeVisible();
     await expect(page.getByTestId('training-banner')).toContainText(c.locale === 'ar' ? 'جلسة تدريب' : 'Training session');
+    await expect(page.getByTestId('training-pill')).toBeVisible();
+    await expect(page.getByTestId('training-banner-off')).toBeVisible();
     await page.screenshot({ path: `test-results/training-mode-${c.locale}-${c.w}.png` });
   });
 }
