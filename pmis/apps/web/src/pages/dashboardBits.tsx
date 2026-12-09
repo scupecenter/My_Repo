@@ -1,10 +1,8 @@
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { CardStamp } from "./dashboardStamp";
 import { fmtNum, fmtPct, na } from "@/lib/dashFormat";
-import { fmtDateTime } from "@/lib/time";
-import { useExtra } from "@/lib/uiExtras";
 
 
 /**
@@ -57,8 +55,6 @@ export function Card({
   aside,
   className = "",
   basisNote,
-  stampQuery,
-  stampAt,
 }: {
   title: string;
   testid: string;
@@ -72,10 +68,6 @@ export function Card({
   /** The last update of a query the card owns itself (DB-5); wins over `stampQuery`. */
   stampAt?: number | null;
 }) {
-  const { t, i18n } = useTranslation();
-  const stamps = useContext(StampCtx);
-  const stampsOn = useExtra("dash_card_stamps");
-  const at = stampAt ?? (stampQuery ? stamps[stampQuery] : undefined);
   return (
     <section
       className={`card p-4 ${className}`}
@@ -91,11 +83,6 @@ export function Card({
           {basisNote}
         </p>
       )}
-      {stampsOn && at ? (
-        <p className="-mt-2 mb-2 text-xs text-mute" data-testid={`${testid}-stamp`}>
-          {t("dash.refresh.updated", { at: fmtDateTime(new Date(at).toISOString(), i18n.language) })}
-        </p>
-      ) : null}
       {children}
       <CardStamp testid={testid} />
     </section>

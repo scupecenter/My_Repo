@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { loadPref, savePref } from "@/lib/localPref";
 import { fmtDateTime } from "@/lib/time";
+import { useExtra } from "@/lib/uiExtras";
 import { isLiveDashboardKey } from "./dashboardRefresh";
 
 /**
@@ -39,9 +40,10 @@ export function useCardStamp(): boolean {
 export function CardStamp({ testid }: { testid: string }) {
   const { t, i18n } = useTranslation();
   const on = useCardStamp();
+  const extraOn = useExtra("dash_card_stamps");
   const src = stampSource(testid);
   const at = useFamilyUpdatedAt(src.family);
-  if (!on || !at) return null;
+  if (!on || !extraOn || !at) return null;
   return (
     <p className="mt-2 text-xs text-mute print:hidden" data-testid={`${testid}-stamp`}>
       {t("dash.refresh.stamp", { at: fmtDateTime(new Date(at).toISOString(), i18n.language), src: t(src.label) })}
