@@ -1,0 +1,4 @@
+EN: Ten contract paths that no route serves now say so, as the contract already does for `/generated-forms`: the five Entra OIDC auth paths (Q625: the M365 sign-in is not on the server yet), `/client-errors` and `/settings` (mock-phase entries), `/me/notification-preferences` (superseded by `/me/notification-prefs`, 0.15.531) and the two `/form-templates` paths (superseded by the Library form templates, 0.15.712). Notes only, no code change.
+
+AR:
+عشرة مسارات في العقد لا يخدمها أي مسار فعلي تقول ذلك الآن، كما يفعل العقد مع `/generated-forms`: مسارات الدخول الخمسة لـ Entra OIDC (Q625: دخول M365 ليس على الخادم بعد)، و`/client-errors` و`/settings` (بقايا مرحلة النموذج)، و`/me/notification-preferences` (حل محلها `/me/notification-prefs`، 0.15.531) ومسارا `/form-templates` (حلت محلهما قوالب نماذج المكتبة، 0.15.712). ملاحظات فقط دون تغيير في الكود.
