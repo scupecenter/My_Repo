@@ -3,12 +3,14 @@ import { ChevronDown, ChevronRight, ChevronUp, ChevronsDownUp, ChevronsUpDown, P
 import { useMemo, useRef, useState, type ReactNode, type RefObject, type KeyboardEvent as KE, type PointerEvent as PE } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, NavLink, useLocation } from 'react-router-dom';
+import { useMe } from '@/api/hooks';
 import { useNavLayout } from '@/api/settings';
 import { ICONS, ICON_PROPS } from '@/lib/icons';
 import { loadPref, savePref } from '@/lib/localPref';
 import { headingIcon, headingName, keysOf, NO_PAGE_GROUPS, resolveLayout, type NavHead, type NavSub } from '@/lib/navLayout';
 import { applySidebarOverlay, sanitizeUiNav, type UiNav } from '@/lib/sidebarPrefs';
 import { SITE_MASTER_SUBMENUS } from '@/lib/siteMasterMenus';
+import { matches as settingsMatches, settingsIndex } from '@/pages/settings/SettingsSearch';
 import { NavLayoutEditor } from './NavLayoutEditor';
 import { SidebarRecords } from './SidebarRecords';
 import type { NavItem } from './navItems';
@@ -169,6 +171,9 @@ export function SidebarBody({ items, compact, unread, alerts = 0, counts = {}, a
   );
 
   const needle = q.trim().toLowerCase();
+  const me = useMe(true);
+  // SL-1: the menu filter also finds Settings sections (same index and word matching as the Settings search box; admin-only sections only for system administrators).
+  const settingsHits = needle.length >= 2 ? settingsIndex(t, i18n.language, !!me.data?.is_system_admin).filter((h) => settingsMatches(needle, h.haystack)).slice(0, 6) : [];
   const matches = needle ? items.filter((i) => !hiddenSet.has(i.key) && label(i).toLowerCase().includes(needle)) : [];
   const favItems = favs.map(byKey).filter((x): x is NavItem => !!x);
   // dedupe by path: a screen reachable under two keys (or a stale doubled key in storage) shows once
@@ -260,7 +265,17 @@ export function SidebarBody({ items, compact, unread, alerts = 0, counts = {}, a
         {needle ? (
           <div data-testid="nav-results">
             {matches.map((n) => row(n, { testid: `nav-${n.key}`, extra: pin(n) }))}
-            {!matches.length && <p className="p-2 text-sm text-mute" data-testid="nav-no-match">{t('nav.no_match')}</p>}
+            {!matches.length && !settingsHits.length && <p className="p-2 text-sm text-mute" data-testid="nav-no-match">{t('nav.no_match')}</p>}
+            {settingsHits.length > 0 && (
+              <div className="mt-2" data-testid="nav-settings-hits">
+                <div className="px-2 py-1 text-xs font-semibold text-mute">{t('palette.settings')}</div>
+                {settingsHits.map((h) => (
+                  <Link key={h.to} to={h.to} onClick={onNavigate} data-testid={`nav-settings-${h.tab}${h.section ? `-${h.section}` : ''}`} className="block rounded-md px-2 py-1.5 text-sm hover:bg-hover">
+                    {h.section ? `${t(`settings.tab_${h.tab}`)} > ${t(`settings.section_${h.tab}_${h.section}`)}` : t(`settings.tab_${h.tab}`)}
+                  </Link>
+                ))}
+              </div>
+            )}
           </div>
         ) : (
           <>

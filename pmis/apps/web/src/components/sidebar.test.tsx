@@ -203,6 +203,14 @@ describe('Sidebar tree (N1-N12)', () => {
     expect(screen.getByTestId('nav-no-match')).toBeInTheDocument();
   });
 
+  it('the menu filter also finds Settings sections (SL-1)', async () => {
+    const u = userEvent.setup();
+    app();
+    await screen.findByTestId('nav-warehouse');
+    await u.type(screen.getByTestId('nav-search'), 'settings');
+    expect((await screen.findByTestId('nav-settings-hits')).querySelectorAll('a').length).toBeGreaterThan(0);
+  });
+
   it('the breadcrumb names the page once when its group carries the same name', async () => {
     app('/sites');
     await screen.findByTestId('page-sites');
