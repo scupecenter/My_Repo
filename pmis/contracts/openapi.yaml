@@ -23,6 +23,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.3925 (2026-12-03): U-06, one jobs list (migration 3925, mirror `db/sql/3925_jobs_overview.sql`). Additive. `GET /me/jobs`: background jobs in one list with one status set (queued, running, done, failed, cancelled, expired): the caller's exports, import batch jobs and Master import apply jobs; with `scope=all` and the log-read right (System Admin or admin.system_log view) also everyone's, scheduled job runs, log integrity runs and data reset requests (id, status and times only). `scope=all` without that right returns own jobs only. Read only. No other operation changes.
     - 0.15.3030 (2026-12-02): ENG-24, the unified notifications module (migration 3030, mirror `db/sql/3030_unified_notifications.sql`). Additive and off by default. `GET /settings/notifications-module` and `PUT /settings/notifications-module` read and change the `notifications.module` switch (System Admin only, a reason, a step-up and If-Match; audited, `notifications_module_update`). While OFF every notification path behaves exactly as before; while ON every in-app write goes through the shared engine (`notify_emit` / `notify_one`: kind check, loud log and delivery for an unknown kind, the unchanged per-user gate, quiet hours and digests). No endpoint is removed or narrowed.
     - 0.15.2200 (2026-12-02): M5, the Mail section (migration 2200, mirror `db/sql/2200_mail_section.sql`). Additive. New tag `mailbox` with the per-employee company mailbox (`/mailbox/*`: module switch, own account, on-demand sync, messages, send, sync log, shared inboxes), gated by the `mail.module` setting (off by default) and the `mail.self` key; the send honours the mail policy of 0364. See the Versions list.
     - 0.15.2770 (2026-12-02): N-136, the weather overlay (migration 2770, mirror `db/sql/2770_weather_overlay.sql`). Additive. The setting `weather.config` (off by default) with `GET`/`PUT /settings/weather`, and `GET /weather/forecast` (cached days per site, only sites the caller can see). One new table `site_weather` (cache, no direct grant). Free sources only: Open-Meteo and MET Norway.
@@ -19213,6 +19214,27 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /me/jobs:
+    get:
+      tags: [me]
+      operationId: listMyJobs
+      summary: Background jobs in one list (0.15.3925)
+      description: |
+        0.15.3925. Newest first, one status set (`queued`, `running`, `done`, `failed`, `cancelled`, `expired`). Default: the caller's own export, import batch and Master
+        import apply jobs. `scope=all` adds everyone's jobs, scheduled job runs, log integrity runs and data reset requests (id, status and times only) for a caller
+        with the log-read right (System Admin or admin.system_log view); for anyone else it is ignored. `kind` is a comma list that narrows the result.
+      parameters:
+      - {name: kind, in: query, required: false, schema: {type: string}, description: 'Comma list of job kinds, for example `zip_export,master_export`.'}
+      - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200}}
+      - {name: scope, in: query, required: false, schema: {type: string, enum: [mine, all]}}
+      responses:
+        '200':
+          description: The jobs.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MyJobs'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/job-registry:
     get:
       tags: [settings]
@@ -30685,7 +30707,7 @@ components:
           $ref: '#/components/schemas/ExportView'
         job_id: { type: string, description: 'The `master_export` job (`GET /jobs/{job_id}`).' }
         created_at: { type: string, format: date-time }
-        status: { type: string, enum: [queued, running, done, failed, expired] }
+        status: { type: string, enum: [queued, running, done, failed, cancelled, expired] }
         regions: { type: array, items: { $ref: '#/components/schemas/RegionId' } }
         as_of: { type: string, format: date }
         row_count: { type: [integer, 'null'], description: 'Site rows written on the Master sheet (all data rows when the file has no Master sheet); null until the job is done.' }
@@ -38852,6 +38874,26 @@ components:
         is_active: { type: boolean }
         updated_at: { type: [string, 'null'], format: date-time }
         updated_by_name: { type: [string, 'null'] }
+    MyJobs:
+      description: '0.15.3925. The caller''s own background jobs.'
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/MyJob' } }
+    MyJob:
+      type: object
+      required: [kind, id, status, progress, created_at, finished_at, expires_at, error, label, owner_id]
+      properties:
+        kind: { type: string, description: 'zip_export, audit_export, security_export, master_export, media_export, export, import_submit, import_decide, master_import_apply, job_run, log_integrity, data_reset.' }
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [queued, running, done, failed, cancelled, expired] }
+        progress: { type: number }
+        created_at: { type: string, format: date-time }
+        finished_at: { type: [string, 'null'], format: date-time }
+        expires_at: { type: [string, 'null'], format: date-time }
+        error: { type: [string, 'null'] }
+        label: { type: [string, 'null'], description: 'The job name (job_run) or the log (log_integrity).' }
+        owner_id: { type: [string, 'null'], format: uuid }
     JobRegistry:
       description: '0.15.1097. The scheduler registry door.'
       type: object
