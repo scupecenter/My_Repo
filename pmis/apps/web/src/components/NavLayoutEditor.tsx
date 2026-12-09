@@ -4,11 +4,13 @@ import {
 } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { FolderPlus, GripVertical, ListPlus, Pencil, RotateCcw, Trash2 } from 'lucide-react';
+import { Eye, EyeOff, FolderPlus, GripVertical, ListPlus, Pencil, RotateCcw, Trash2 } from 'lucide-react';
 import type { TFunction } from 'i18next';
 import { createContext, useContext, useLayoutEffect, useRef, useState, type KeyboardEvent as KE, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSetNavLayout } from '@/api/settings';
+import { useSaveUiFeatures, useUiFeaturesSetting } from '@/api/uiFeatures';
+import { isHideable } from '@/lib/sidebarPrefs';
 import type { NavLayoutSetting } from '@/api/types';
 import { ICONS, ICON_PROPS, type Concept } from '@/lib/icons';
 import { useUnsavedGuard } from '@/lib/unsavedGuard';
@@ -41,6 +43,14 @@ export function NavLayoutEditor({ setting, onDone }: { setting: NavLayoutSetting
   const set = useSetNavLayout();
   const [initial] = useState<Layout>(() => resolveLayout(setting?.layout ?? null));
   const [draft, setDraft] = useState<Layout>(initial);
+  // Hidden for everyone (the organization default, ui.features section `menu`): visibility only, the rights filter still decides who may open a screen.
+  const uiQ = useUiFeaturesSetting();
+  const saveUi = useSaveUiFeatures();
+  const orgHidden = uiQ.data?.sections.menu?.hidden ?? [];
+  const [hiddenDraft, setHiddenDraft] = useState<string[] | null>(null);
+  const hidden = new Set(hiddenDraft ?? orgHidden);
+  const hiddenDirty = hiddenDraft !== null && JSON.stringify([...hiddenDraft].sort()) !== JSON.stringify([...orgHidden].sort());
+  const toggleHide = (k: string) => { const s = new Set(hidden); if (s.has(k)) s.delete(k); else if (isHideable(k)) s.add(k); setHiddenDraft([...s]); };
   const [picked, setPicked] = useState<{ ref: Ref; before: Layout } | null>(null);
   const [live, setLive] = useState('');
   const [form, setForm] = useState<HeadingForm | null>(null);
@@ -60,13 +70,25 @@ export function NavLayoutEditor({ setting, onDone }: { setting: NavLayoutSetting
     if (!p) return null;
     return { index: p.index, count: p.count, where: p.container ? t('navEdit.in_heading', { heading: headingName(p.container, lang) }) : t('navEdit.top_level') };
   };
-  const dirty = !sameLayout(draft, initial);
+  const layoutDirty = !sameLayout(draft, initial);
+  const dirty = layoutDirty || hiddenDirty;
+  /** Saves what changed: the layout (or its reset) and the hidden list, each with the reason and its own If-Match. */
+  const persist = async (mode: 'save' | 'reset', reason: string) => {
+    if (!setting) return;
+    if (mode === 'reset') {
+      if (!setting.is_default) await set.mutateAsync({ version: setting.version, layout: null, reason });
+      if (orgHidden.length && uiQ.data) await saveUi.mutateAsync({ sections: { menu: { hidden: [] } }, reason, version: uiQ.data.version });
+      return;
+    }
+    if (layoutDirty) await set.mutateAsync({ version: setting.version, layout: draft, reason });
+    if (hiddenDirty && uiQ.data) await saveUi.mutateAsync({ sections: { menu: { hidden: hiddenDraft ?? [] } }, reason, version: uiQ.data.version });
+  };
   // Decision 11: an edited menu layout that was not saved is asked about before the user leaves (Save asks for the reason, as the Save button does)
   useUnsavedGuard({
     scope: 'settings', dirty: dirty && !!setting, needsReason: true, label: t('navEdit.title'),
     onSave: (reason) => new Promise<boolean>((res) => {
       if (!setting) { res(false); return; }
-      set.mutate({ version: setting.version, layout: draft, reason }, { onSuccess: () => { toast(t('navEdit.saved')); res(true); }, onError: () => res(false) });
+      persist('save', reason).then(() => { toast(t('navEdit.saved')); res(true); }, () => res(false));
     }),
   });
 
@@ -131,7 +153,7 @@ export function NavLayoutEditor({ setting, onDone }: { setting: NavLayoutSetting
   };
 
   const ctx: EditCtxT = {
-    draft, lang, t, total, itemLabel, setForm, del,
+    draft, lang, t, total, itemLabel, setForm, del, hidden, toggleHide,
     handle: (ref, label, sortable) => (
       <button type="button" {...sortable.attributes} {...sortable.listeners} onKeyDown={onHandleKey(ref)}
         ref={(el) => { sortable.setActivatorNodeRef(el); if (el) handles.current.set(ref, el); else handles.current.delete(ref); }}
@@ -150,11 +172,12 @@ export function NavLayoutEditor({ setting, onDone }: { setting: NavLayoutSetting
       <div className="space-y-2 px-3 pb-2">
         <p className="text-sm font-bold">{t('navEdit.title')}</p>
         <p id="nav-edit-help" className="text-xs text-mute" data-testid="nav-edit-help">{t('navEdit.help')}</p>
+        <p className="text-xs text-mute" data-testid="nav-edit-hide-note">{t('navEdit.hide_note')}</p>
         <div className="flex flex-wrap gap-1">
           <button type="button" className="btn btn-sm" data-testid="nav-edit-add-main" disabled={draft.headings.length >= MAX_MAIN || total >= MAX_HEADINGS} onClick={() => setForm({ mode: 'main' })}>
             <FolderPlus size={14} aria-hidden />{t('navEdit.add_main')}
           </button>
-          <button type="button" className="btn btn-sm" data-testid="nav-edit-reset" disabled={!!setting?.is_default || !setting} onClick={() => setConfirm('reset')}>
+          <button type="button" className="btn btn-sm" data-testid="nav-edit-reset" disabled={!setting || (!!setting.is_default && orgHidden.length === 0)} onClick={() => setConfirm('reset')}>
             <RotateCcw size={14} aria-hidden />{t('navEdit.reset')}
           </button>
         </div>
@@ -192,10 +215,8 @@ export function NavLayoutEditor({ setting, onDone }: { setting: NavLayoutSetting
       )}
       {confirm && setting && (
         <FormDialog open testid="nav-edit-confirm" title={t(confirm === 'save' ? 'navEdit.save_title' : 'navEdit.reset_title')} onClose={() => setConfirm(null)}
-          busy={set.isPending} error={set.isError ? errText(set.error, t) : null} submitLabel={t(confirm === 'save' ? 'navEdit.save' : 'navEdit.reset')}
-          onSubmit={(reason) => set.mutate({ version: setting.version, layout: confirm === 'save' ? draft : null, reason }, {
-            onSuccess: () => { toast(t(confirm === 'save' ? 'navEdit.saved' : 'navEdit.reset_done')); setConfirm(null); onDone(); },
-          })}>
+          busy={set.isPending || saveUi.isPending} error={set.isError ? errText(set.error, t) : saveUi.isError ? errText(saveUi.error, t) : null} submitLabel={t(confirm === 'save' ? 'navEdit.save' : 'navEdit.reset')}
+          onSubmit={(reason) => { persist(confirm, reason).then(() => { toast(t(confirm === 'save' ? 'navEdit.saved' : 'navEdit.reset_done')); setConfirm(null); onDone(); }, () => undefined); }}>
           <p className="text-sm text-mute">{t(confirm === 'save' ? 'navEdit.save_note' : 'navEdit.reset_note')}</p>
         </FormDialog>
       )}
@@ -238,6 +259,7 @@ type Sortable = ReturnType<typeof useSortable>;
 type Grip = Pick<Sortable, 'attributes' | 'listeners' | 'setActivatorNodeRef'>;
 interface EditCtxT {
   draft: Layout; lang: string; t: TFunction; total: number; itemLabel: (k: string) => string;
+  hidden: Set<string>; toggleHide: (k: string) => void;
   setForm: (f: HeadingForm) => void; del: (h: NavHead | NavSub) => void; handle: (ref: Ref, label: string, g: Grip) => ReactNode;
 }
 const EditCtx = createContext<EditCtxT | null>(null);
@@ -249,8 +271,9 @@ const iconBtn = (testid: string, label: string, onClick: () => void, icon: React
 );
 
 function Item({ k }: { k: string }) {
-  const { handle, itemLabel } = useEdit();
+  const { handle, itemLabel, hidden, toggleHide, t } = useEdit();
   const ref = itemRef(k);
+  const off = hidden.has(k);
   const { setNodeRef, transform, transition, isDragging, attributes, listeners, setActivatorNodeRef } = useSortable({ id: ref });
   const grip: Grip = { attributes, listeners, setActivatorNodeRef };
   const n = NAV_SIDE.find((x) => x.key === k)!;
@@ -259,7 +282,8 @@ function Item({ k }: { k: string }) {
     <li ref={setNodeRef} style={moving(transform, transition)} data-testid={`nav-edit-item-${k}`} className={`flex items-center gap-2 rounded-md px-1 py-1 text-sm ${isDragging ? 'bg-hover opacity-60' : ''}`}>
       {handle(ref, itemLabel(k), grip)}
       <Icon {...ICON_PROPS} className="shrink-0" />
-      <span className="truncate">{itemLabel(k)}</span>
+      <span className={`flex-1 truncate ${off ? 'text-faint line-through' : ''}`}>{itemLabel(k)}</span>
+      {isHideable(k) && iconBtn(`nav-edit-hide-${k}`, `${t(off ? 'navEdit.show_all' : 'navEdit.hide_all')}: ${itemLabel(k)}`, () => toggleHide(k), off ? <EyeOff size={14} aria-hidden /> : <Eye size={14} aria-hidden />)}
     </li>
   );
 }

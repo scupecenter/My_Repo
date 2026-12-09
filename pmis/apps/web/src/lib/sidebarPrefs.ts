@@ -45,6 +45,11 @@ export function sanitizeUiNav(raw: unknown): UiNav {
 const isSub = (c: string | NavSub): c is NavSub => typeof c === 'object' && c !== null;
 
 /** The permitted screens minus the ones the person hid (the screens the menu shows), for the search box and the group pages. */
+/** The personal sidebar with the screens an admin hid for everyone added to its hidden list (the organization default; `dashboard` can never be hidden). */
+export const withOrgHidden = (prefs: UiNav, orgHidden: readonly string[] | undefined): UiNav => {
+  const extra = (orgHidden ?? []).filter(isHideable);
+  return extra.length ? { ...prefs, hidden: [...new Set([...(prefs.hidden ?? []), ...extra])] } : prefs;
+};
 export const withoutHidden = <T extends { key: string }>(items: T[], prefs: UiNav | null | undefined): T[] => {
   const h = new Set(sanitizeUiNav(prefs ?? {}).hidden ?? []);
   return items.filter((i) => !h.has(i.key));
