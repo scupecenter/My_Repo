@@ -419,7 +419,7 @@ describe('without SMTP the service records what it would have sent', () => {
 
 describe('the typed record context (0.15.4285, links and relations gap 27)', () => {
   const enqueue = (source: Record<string, unknown>) => db.query(
-    `SELECT public.mail_enqueue_internal('notice', 'gap27-' || gen_random_uuid()::text || '@example.test', NULL, 's', 't', 'b',
+    `SELECT public.mail_enqueue_internal('notice', 'gap27-' || gen_random_uuid()::text || '@example.test', NULL, 's', 'b',
        'gap27-' || gen_random_uuid()::text, false, $1::jsonb) AS id`, [JSON.stringify(source)]);
   const ctx = async (id: string) =>
     (await db.query('SELECT register_key, record_id, task_id FROM mail_outbox WHERE id = $1', [id])).rows[0];
