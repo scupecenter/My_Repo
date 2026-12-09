@@ -65,7 +65,9 @@ CREATE INDEX IF NOT EXISTS ai_calls_user_day_idx ON ai_calls (user_id, created_a
 CREATE INDEX IF NOT EXISTS ai_calls_day_idx ON ai_calls (created_at DESC);
 
 ALTER TABLE ai_provider ENABLE ROW LEVEL SECURITY;
+ALTER TABLE ai_provider FORCE ROW LEVEL SECURITY;
 ALTER TABLE ai_calls ENABLE ROW LEVEL SECURITY;
+ALTER TABLE ai_calls FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'ai_provider' AND policyname = 'ai_provider_door') THEN
     CREATE POLICY ai_provider_door ON ai_provider FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
