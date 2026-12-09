@@ -39,7 +39,7 @@ CREATE INDEX sub_tasks_owner_idx ON public.sub_tasks (owner_user_id) WHERE owner
 
 ALTER TABLE public.sub_tasks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.sub_tasks FORCE ROW LEVEL SECURITY;
-CREATE POLICY rls_select ON public.sub_tasks FOR SELECT USING (public.app_region_check(region_id));
+CREATE POLICY sub_tasks_definer ON public.sub_tasks TO pmis_definer USING (true) WITH CHECK (true);
 CREATE TRIGGER a_wf_backstop BEFORE INSERT OR UPDATE OR DELETE ON public.sub_tasks FOR EACH ROW EXECUTE FUNCTION public.wf_backstop();
 
 -- The shared check: the parent exists and the caller can see it (and, for a write, holds the entry level). Answers {region, module}.
@@ -220,7 +220,6 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION public.sub_tasks_json(text, uuid), public.sub_task_save(text, uuid, uuid, integer, jsonb) TO pmis_app;
     REVOKE ALL ON FUNCTION public.sub_task_ctx(text, uuid, boolean) FROM pmis_app;
-    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.sub_tasks FROM pmis_app;
-    GRANT SELECT ON public.sub_tasks TO pmis_app;
+    REVOKE ALL ON public.sub_tasks FROM pmis_app;
   END IF;
 END $$;
