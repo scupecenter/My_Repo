@@ -128,3 +128,8 @@ BEGIN
 END $$;
 
 GRANT SELECT, UPDATE ON public.order_lines TO pmis_reset_owner;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'order_lines' AND policyname = 'order_lines_reset') THEN
+    CREATE POLICY order_lines_reset ON public.order_lines FOR ALL TO pmis_reset_owner USING (true) WITH CHECK (true);
+  END IF;
+END $$;
