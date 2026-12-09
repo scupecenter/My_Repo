@@ -491,3 +491,107 @@ describe("C10 (0.15.9583): a task field can carry a condition rule", () => {
     expect(plainRow!.applies).toBeUndefined();
   });
 });
+
+describe("C11 (0.15.9584): admin-defined rollup fields", () => {
+  const R = "C11 rollup field test";
+  const rCode = `c11_${TAG}`;
+  let rollupId = "";
+  let version = 0;
+  let siteId = "";
+
+  beforeAll(async () => {
+    siteId = (
+      await db.query(`SELECT id::text AS id FROM sites ORDER BY site_code LIMIT 1`)
+    ).rows[0].id as string;
+  });
+
+  it("creates a rollup field and lists it", async () => {
+    const res = await admin.api.call("post", "/rollup-fields", {
+      code: rCode,
+      label_en: "CW tasks of the site",
+      source: "tasks",
+      filter: { is_yes: "site.scope_cw" },
+      reason: R,
+    });
+    expect(res.status).toBe(201);
+    expect(res.body.code).toBe(rCode);
+    expect(res.body.source).toBe("tasks");
+    expect(res.body.filter).toEqual({ is_yes: "site.scope_cw" });
+    rollupId = res.body.id;
+    version = res.body.version;
+    const list = await admin.api.call("get", "/rollup-fields");
+    expect(list.status).toBe(200);
+    expect(list.body.items.some((r: { id: string }) => r.id === rollupId)).toBe(true);
+    const one = await admin.api.call("get", `/rollup-fields/${rollupId}`);
+    expect(one.status).toBe(200);
+    expect(one.body.label_en).toBe("CW tasks of the site");
+  });
+
+  it("refuses a bad code and a create without a reason or rights", async () => {
+    const bad = await admin.api.call("post", "/rollup-fields", {
+      code: "Bad Code",
+      label_en: "Bad",
+      source: "tasks",
+      reason: R,
+    });
+    expect(bad.status).toBe(422);
+    const noRights = await plain.api.call("post", "/rollup-fields", {
+      code: `c11p_${TAG}`,
+      label_en: "Plain",
+      source: "snags",
+      reason: R,
+    });
+    expect([401, 403]).toContain(noRights.status);
+  });
+
+  it("edits labels and active with If-Match, never the code or the source", async () => {
+    const upd = await admin.api.call(
+      "patch",
+      `/rollup-fields/${rollupId}`,
+      { label_en: "CW tasks (rollup)", is_active: false, reason: R },
+      { "If-Match": `"${version}"` },
+    );
+    expect(upd.status).toBe(200);
+    expect(upd.body.label_en).toBe("CW tasks (rollup)");
+    expect(upd.body.is_active).toBe(false);
+    version = upd.body.version;
+    const stale = await admin.api.call(
+      "patch",
+      `/rollup-fields/${rollupId}`,
+      { label_en: "stale", reason: R },
+      { "If-Match": `"${version - 1}"` },
+    );
+    expect(stale.status).toBe(412);
+    const codeChange = await admin.api.call(
+      "patch",
+      `/rollup-fields/${rollupId}`,
+      { code: "other", reason: R },
+      { "If-Match": `"${version}"` },
+    );
+    expect(codeChange.status).toBe(422);
+  });
+
+  it("computes the values of the active fields of a site at read", async () => {
+    await admin.api.call(
+      "patch",
+      `/rollup-fields/${rollupId}`,
+      { is_active: true, reason: R },
+      { "If-Match": `"${version}"` },
+    );
+    const vals = await admin.api.call("get", `/sites/${siteId}/rollup-fields`);
+    expect(vals.status).toBe(200);
+    const row = (vals.body.items ?? vals.body.values ?? []).find(
+      (v: { code: string }) => v.code === rCode,
+    );
+    expect(row).toBeDefined();
+    expect(Number.isInteger(row.value)).toBe(true);
+  });
+
+  it("404 on an unknown rollup id", async () => {
+    const res = await admin.api.call(
+      "get",
+      "/rollup-fields/00000000-0000-4000-8000-000000000000",
+    );
+    expect(res.status).toBe(404);
+  });
+});

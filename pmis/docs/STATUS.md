@@ -3607,3 +3607,4 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | s13m | Done | #684 merged, #686 merged |
 | s13o | Done | #689 merged |
 | s13p | Done | #792 merged |
+| fr5-7 | In review | #3779 open (features-review batch 5 PR 6/7 admin-settings half: C9 deactivate a list value with usage preview and redirect (migration 9582), C10 task-field condition rule (migration 9583), C11 admin-defined rollup fields (migration 9584)) |
