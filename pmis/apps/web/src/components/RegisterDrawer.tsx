@@ -35,7 +35,7 @@ import { AcquisitionSiteLocation } from './AcquisitionSiteLocation';
 import { SiteTaskField } from './SiteTaskField';
 import { SiteGateField } from './SiteGateField';
 import { useRegisterLinks, useRegisterSaveWarnings } from '@/api/p4c';
-import { IssueRiskSelect, RiskIssues, DismantleOrderSelect, DismantleRnSelect, HlcPurchaseRequests, OrderReceipts, RecordLinkSelect, SupplierSelect } from './P4cPanels';
+import { IssueRiskSelect, RiskIssues, DismantleOrderSelect, DismantleRnSelect, HlcPurchaseRequests, OrderReceipts, RecordLinkSelect, SupplierSelect, WarehouseOrderSelect, AdvanceSelect, LinkedDerivedPreview } from './P4cPanels';
 import { useRecordSlots } from '@/api/documents';
 import { Holders } from './HolderChip';
 import { AdvanceChildren, Balance, ExtendBooking, MembersEditor, ReadinessBadge, reservedMessage, TopUp, VehiclePicker } from './AssignmentPanels';
@@ -46,6 +46,8 @@ import { RecordTemplateBar } from './RecordTemplateBar';
 import { RejectDialog } from './RejectDialog';
 import { useToast } from './Toast';
 
+/** C3-02: the register and its field that name the Procurement order; the picker shows the order (PO / WO No.) and its contractor, and the record reads the contractor from the order. */
+export const ORDER_PICKER_FIELD = { warehouse: 'procurement_order_id', issues: 'procurement_order_id', quality: 'procurement_order_id', change_control: 'procurement_order_id', car_dispatcher: 'procurement_record_id', financial_advances: 'procurement_record_id', invoices: 'procurement_record_id' } as const;
 export const STATE_TONE: Record<string, string> = { entry: 'bg-lockBg text-lockInk', in_review: 'bg-waitBg text-waitInk', in_approval: 'bg-openBg text-openInk', approved: 'bg-doneBg text-doneInk', voided: 'bg-lateBg text-lateInk' };
 /** 0.15.240: the intake-triage states of a record of a triage-enabled register (Issue Log, Change Control). */
 export const TRIAGE_TONE: Record<string, string> = { pending: 'bg-waitBg text-waitInk', deferred: 'bg-waitBg text-waitInk', accepted: 'bg-doneBg text-doneInk', rejected: 'bg-lateBg text-lateInk', merged: 'bg-lockBg text-lockInk' };
@@ -96,6 +98,26 @@ function Warnings({ record, labelOf }: { record: RegisterRecord; labelOf: (code:
           return <li key={`${w.code}-${i}`} data-testid={`reg-warning-${w.code}`}>{t(`regWarnings.${w.code}`, { field: labelOf(field), other, count: (w as { count?: number }).count, defaultValue: w.message ?? w.code })}</li>;
         })}
       </ul>
+    </section>
+  );
+}
+
+/** C3-03: the values the server derives for this record from another register (derive_values() on read), read-only. */
+function DerivedValues({ record }: { record: RegisterRecord }) {
+  const { t } = useTranslation();
+  const entries = Object.entries(record.derived ?? {}).map(([k, v]) => {
+    if (typeof v === 'string' || typeof v === 'number') return { k, v: String(v) };
+    if (v && typeof v === 'object' && typeof (v as { name?: unknown }).name === 'string') return { k, v: (v as { name: string }).name };
+    return null;
+  }).filter((x): x is { k: string; v: string } => !!x && x.v !== '');
+  if (!entries.length) return null;
+  return (
+    <section className="rounded-md bg-card2 p-3 text-sm" data-testid="reg-derived" aria-label={t('registers.derived_title')}>
+      <div className="mb-1 font-semibold">{t('registers.derived_title')}</div>
+      <ul className="list-disc ps-5">
+        {entries.map((e) => <li key={e.k} data-testid={`reg-derived-${e.k}`}><span className="text-mute">{t(`registers.derived_${e.k}`, { defaultValue: e.k })}: </span><span className="font-semibold">{e.v}</span></li>)}
+      </ul>
+      <p className="text-xs text-mute">{t('registers.derived_note')}</p>
     </section>
   );
 }
@@ -392,6 +414,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
         {record && key === 'hlc' && <HlcPurchaseRequest record={record} />}
         {record && key === 'hlc' && <HlcPurchaseRequests record={record} />}
         {record && <Warnings record={record} labelOf={labelOf} />}
+        {record && <DerivedValues record={record} />}
         {record && triageState && (
           <section className={`rounded-md p-3 text-sm ${triageWaiting ? 'bg-waitBg text-waitInk' : 'bg-card2'}`} data-testid="reg-triage" aria-label={t('registers.triage_title')}>
             <div className="mb-1 flex flex-wrap items-center gap-2 font-semibold">
@@ -467,6 +490,8 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
                 {s.fields.filter((f) => !(rk === 'warehouse' && f.code === 'procurement_order_id' && (!rtype || rtype === 'adj')) && !(rk === 'gecol' && f.code === 'contractor') && !(rk === 'procurement' && f.code === 'members') && !(rk === 'financial_advances' && f.code === 'balance')).map((f) => {
                   const iss = issues[f.code];
                   const show = iss && (tried || server[f.code] || dirty);
+                  // C3-03: the register a link field points at, for the derived-values preview below the picker
+                  const linkTarget = (f.code === 'procurement_order_id' || f.code === 'procurement_record_id') ? 'procurement' : declaredLinks?.find((l) => l.field === f.code)?.target_register;
                   return (
                     <div key={f.code} className={(f.type === 'text' && f.code === 'remark') || ['child_list', 'multi_user', 'multi_site'].includes(f.type) ? 'col-span-2' : ''}>
                       <div className="flex items-center gap-1"><label htmlFor={`reg-field-${f.code}`} className="text-sm text-mute">{fieldLabel(f, lang)}{f.required && <RequiredMark />}</label>
@@ -489,12 +514,17 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
                         ? <SiteGateField id={`reg-field-${f.code}`} siteId={site?.id} value={data[f.code]} onChange={(v) => set(f.code, v)} disabled={!editable} invalid={!!show} />
                         : key === 'invoices' && f.code === 'supplier_party_id'
                         ? <SupplierSelect value={data[f.code]} onChange={(v) => set(f.code, v)} editable={editable} invalid={!!show} />
+                        : key === 'financial_advances' && f.code === 'advance_id'
+                        ? <AdvanceSelect siteId={site?.id} value={data[f.code]} onChange={(v) => set(f.code, v)} editable={editable} invalid={!!show} />
+                        : (key in ORDER_PICKER_FIELD) && f.code === ORDER_PICKER_FIELD[key as keyof typeof ORDER_PICKER_FIELD]
+                        ? <WarehouseOrderSelect registerKey={key as keyof typeof ORDER_PICKER_FIELD} field={f.code} siteId={site?.id} value={data[f.code]} onChange={(v) => set(f.code, v)} editable={editable} invalid={!!show} />
                         : key !== 'hlc' && declaredLinks?.some((l) => l.field === f.code)
                         ? <RecordLinkSelect registerKey={key} field={f.code} siteId={site?.id} value={data[f.code]} onChange={(v) => set(f.code, v)} editable={editable} invalid={!!show} targetLabel={declaredLinks.find((l) => l.field === f.code)?.target_register || declaredLinks.find((l) => l.field === f.code)?.target_source || undefined} hint={linkHint(data, f.code)} />
                         : editable && !(key === 'dismantle' && f.code === 'closing_rn_ref' && data.closing_rn_id) ? <FieldInput field={f} value={data[f.code]} onChange={(v) => set(f.code, v)} invalid={!!show} ctx={ctx} />
                         : f.type === 'child_list' ? <FieldInput field={f} value={data[f.code]} onChange={() => undefined} disabled ctx={ctx} />
                         : <div className="font-semibold whitespace-pre-line" data-testid={`reg-view-${f.code}`}>{showValue(f, data[f.code], lang, t, ctx)}</div>}
                       {editable && (f as { warn_duplicates?: boolean }).warn_duplicates && <DuplicateNumberNote registerKey={key} field={f.code} value={data[f.code]} entityId={record?.entity_id} />}
+                      {editable && linkTarget && <LinkedDerivedPreview registerKey={key} linkField={f.code} targetRegister={linkTarget} value={data[f.code]} />}
                       {f.code === 'has_expiry' && data.has_expiry === false && <span className="chip mt-1 bg-doneBg text-doneInk" data-testid="reg-permanent">{t('registers.permanent')}</span>}
                       {show && <p id={`reg-field-${f.code}-error`} role="alert" data-testid={`reg-error-${f.code}`} className="text-sm text-lateInk">{issueText(t, fieldLabel(f, lang), iss, labelOf)}</p>}
                     </div>
@@ -569,6 +599,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
             <ChangeDiff entityType="register_record" entityId={record.entity_id} />
           </section>
         )}
+
       </div>
       <footer className="space-y-2 border-t border-line p-4">
         {editable && (!record || act('submit')) && (finalSelf || skipTo) && <p className="text-sm text-waitInk" data-testid="reg-skip-note">{finalSelf ? t('drawer.self_approval_note') : t('drawer.skip_note', { level: skipTo })}</p>}
