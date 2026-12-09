@@ -52,6 +52,8 @@ export type TaskDetailDto = TaskSummaryDto & {
   overrides: OverrideDto[];
   /** Migration 0088: the caller may override a date of this task (a System Admin; the task is not N/A or skipped). */
   can_override: boolean;
+  /** FT-12 (0.15.4255): the caller may mark or unmark this task as a milestone (the sites edit right in the task's region). */
+  can_mark_milestone: boolean;
 };
 
 @Injectable()
@@ -105,7 +107,13 @@ export class TaskDetailService {
       historical_load: await this.historicalLoad(row),
       overrides: await this.overrides(row.id),
       can_override: !['na', 'skipped'].includes(row.state) && (await this.isAdmin(auth)),
+      can_mark_milestone: await this.canMarkMilestone(row.id),
     };
+  }
+
+  private async canMarkMilestone(taskId: string): Promise<boolean> {
+    const r = await this.db.tx.$queryRaw<{ ok: boolean }[]>(Prisma.sql`SELECT task_milestone_can_edit(${taskId}::uuid) AS ok`);
+    return r[0]?.ok === true;
   }
 
   private async overrides(taskId: string): Promise<OverrideDto[]> {

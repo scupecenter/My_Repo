@@ -937,6 +937,8 @@ model TaskInstance {
   admin_override           Boolean          @default(false)
   has_override_flag_in_kpi Boolean          @default(false)
   due_date                 DateTime?        @db.Date
+  /** FT-12 (0.15.4255): a user-defined milestone on this task instance — a key date the user marks. Not the workflow milestone task and not one of the computed site-workflow milestones MS1–MS10. */
+  is_milestone             Boolean          @default(false)
   sla_start_date           DateTime?        @db.Date // the start event date of the SLA clock (migration 0017)
   sla_target_date          DateTime?        @db.Date // start + SLA min (green until here)
   sla_end_date             DateTime?        @db.Date // the end event, kept when the task is approved
@@ -3062,6 +3064,8 @@ model RegisterRecord {
   site_id               String?   @db.Uuid
   region_id             Int?
   is_global             Boolean   @default(false)
+  /** FT-12 (0.15.4255): a user-defined milestone on the logical record; set on every version of the entity so it survives a new version. */
+  is_milestone          Boolean   @default(false)
   state                 String    @default("entry")
   current_level         Int       @default(1)
   levels_required       Int       @default(3)
