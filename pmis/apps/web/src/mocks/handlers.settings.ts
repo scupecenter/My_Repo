@@ -124,6 +124,9 @@ const isAdmin = () => viewer()?.key === 'pm';
 const targetPolicy: { manual_override: boolean; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
   { manual_override: false, version: 1, updated_at: null, updated_by: null };
 const targetPolicyView = () => ({ ...targetPolicy, can_edit: isAdmin() });
+const rslTolerance: { tolerance_db: number; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
+  { tolerance_db: 3, version: 1, updated_at: null, updated_by: null };
+const rslToleranceView = () => ({ ...rslTolerance, default_db: 3, can_edit: isAdmin() });
 type FieldFormsBody = { code: string; name_en: string; name_ar: string; enabled: boolean; signature: boolean; fields: { key: string; label_en: string; label_ar: string; type: string; required: boolean; options: string[] }[] }[];
 const formKindOk = (f: FieldFormsBody[number]): boolean => /^[a-z0-9_]{2,30}$/.test(f.code) && !!f.name_en?.trim() && typeof f.enabled === 'boolean' && typeof f.signature === 'boolean' && Array.isArray(f.fields) && f.fields.length <= 30
   && new Set(f.fields.map((x) => x.key)).size === f.fields.length
@@ -589,6 +592,7 @@ const DASH_CATALOGUE = {
     { code: 'ops_quality', label_en: 'Quality: open snags and NCR, closure age, first-time acceptance', label_ar: 'الجودة: الـSnag والـNCR المفتوحة وعمر الإغلاق والقبول من أول مرة' },
     { code: 'ops_approvals', label_en: 'Pending approvals: waiting review or approval, ages per role', label_ar: 'الموافقات المعلقة: بانتظار المراجعة أو الاعتماد، الأعمار حسب الدور' },
     { code: 'activity_calendar', label_en: 'Activity heat calendar: deliveries, approvals and issues per day', label_ar: 'تقويم النشاط الحراري: التسليمات والموافقات والقضايا يوميًا' },
+    { code: 'rsl_tolerance', label_en: 'MW links outside the RSL tolerance', label_ar: 'وصلات الميكروويف خارج حد RSL' },
     { code: 'hub_cards', label_en: 'Hub tiles: open work, stock, quality, safety, test pass rate, contractors, finance', label_ar: 'بطاقات المراكز: العمل المفتوح والمخزون والجودة والسلامة ونسبة نجاح الاختبار والمقاولون والمالية' },
     { code: 'kpi_disciplines', label_en: 'KPI tiles per discipline: design, procurement, civil, TE, handover, power and fiber', label_ar: 'مؤشرات لكل تخصص: التصميم والمشتريات والمدني والتركيبات والتسليم والكهرباء والألياف' },
     { code: 'ops_phase', label_en: 'Phase scope: sites per project phase, progress and derived targets', label_ar: 'نطاق المراحل: المواقع لكل مرحلة والتقدم والمستهدفات المشتقة' },
@@ -939,6 +943,26 @@ export const settingsHandlers = [
     return HttpResponse.json({ record_id: x.last_record_id, register_key: x.register_key, next_due: x.next_due }, { status: 201 });
   }),
   // ------------------------------------------------------------------ dashboard settings (F20, contract 0.15.24)
+  // ------------------------------------------------------------------ 0.15.9526: the MW RSL tolerance of the dashboard (default 3 dB)
+  http.get(`${B}/settings/dashboard-rsl-tolerance`, () => { const g = guard(); if (g) return g; const j = rslToleranceView(); return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/dashboard-rsl-tolerance`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ tolerance_db?: unknown; reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['tolerance_db', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    const x = b.tolerance_db;
+    if (typeof x !== 'number' || x < 0.1 || x > 20 || Math.abs(x * 10 - Math.round(x * 10)) > 1e-9) errs.push({ path: '/tolerance_db', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, rslTolerance.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    if (rslTolerance.tolerance_db === x) return problem(409, 'invalid_transition', 'This is already the RSL tolerance.');
+    const v = viewer()!;
+    Object.assign(rslTolerance, { tolerance_db: x as number, version: rslTolerance.version + 1, updated_at: new Date().toISOString(),
+      updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
+    const j = rslToleranceView();
+    return HttpResponse.json(j, tag(j.version));
+  }),
   // ------------------------------------------------------------------ 0.15.367: the target policy (manual override of the typed dashboard targets, off by default)
   http.get(`${B}/settings/dashboard-target-policy`, () => { const g = guard(); if (g) return g; const j = targetPolicyView(); return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/dashboard-target-policy`, async ({ request }) => {

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api, ApiError, downloadFile, type RequestOptions } from './client';
-import type { NotificationsModule, LoginPageInput, CapacityPlan, CapacityPlanSettings, OpsLimits, TrainingMode, PasskeyItem, PasskeySetting, MyPasskeys, AlertRuleInput, AlertRuleSaved, AlertRulesResponse, IssueStoppedRowList, IssueTaskMapItem, IssueTaskMapList, ActiveSession, ActOnBehalfRequest, DownloadLocks, UiAsset, UiPublicIdentity, Calendar, CalendarConfirmation, MailNotificationKinds, ImportsSettings, ContractorPerformanceReport, ContractorPerformanceThresholds, DashboardFinanceReaders, ContractorPerformanceSettings, NavLayoutSetting, UiIdentity, UiBrand, LoginPage, SecurityLocks, SupportAccessSetting, GuestAccessSetting, Guest, Delegation, LoginPagePublic, NavLayoutT, ContractorRules, ContractorRulesInput, GecolHlcCounts, ContractorsCompletenessReport, TeamScopeMismatchReport, DeletedUser, PurgedUser, DlpSettings, DlpVersion, DlpVersionInput, Holiday, HolidayChangeResult, HolidayInput, HolidayPatch, HolidaySummary, IdleTaskAlertSetting, Job, LogIntegrity, LogRetention, LogRetentionInput, NewDeviceCodeSetting, DashboardTargetPolicy, AlertRuleRun, ApiToken, ApiTokenSetting, WarehouseLots, CalendarEngine,
+import type { NotificationsModule, LoginPageInput, CapacityPlan, CapacityPlanSettings, OpsLimits, TrainingMode, PasskeyItem, PasskeySetting, MyPasskeys, AlertRuleInput, AlertRuleSaved, AlertRulesResponse, IssueStoppedRowList, IssueTaskMapItem, IssueTaskMapList, ActiveSession, ActOnBehalfRequest, DownloadLocks, UiAsset, UiPublicIdentity, Calendar, CalendarConfirmation, MailNotificationKinds, ImportsSettings, ContractorPerformanceReport, ContractorPerformanceThresholds, DashboardFinanceReaders, ContractorPerformanceSettings, NavLayoutSetting, UiIdentity, UiBrand, LoginPage, SecurityLocks, SupportAccessSetting, GuestAccessSetting, Guest, Delegation, LoginPagePublic, NavLayoutT, ContractorRules, ContractorRulesInput, GecolHlcCounts, ContractorsCompletenessReport, TeamScopeMismatchReport, DeletedUser, PurgedUser, DlpSettings, DlpVersion, DlpVersionInput, Holiday, HolidayChangeResult, HolidayInput, HolidayPatch, HolidaySummary, IdleTaskAlertSetting, Job, LogIntegrity, LogRetention, LogRetentionInput, NewDeviceCodeSetting, DashboardTargetPolicy, DashboardRslTolerance, AlertRuleRun, ApiToken, ApiTokenSetting, WarehouseLots, CalendarEngine,
   NotificationPolicy, NotificationPolicyInput, NotificationTypeDef, Page, ReassignmentAlert, SecurityLogEntry, SessionRevokeResult, SlaPublishPreview, SlaRuleSet, SlaRuleSetPublishResult, SlaRuleSetSummary, SlaTaskRule, StaffCard, StaffVisibility, StructuralFreeze,
   TaskDefinition, TeamScopeMatch, TeamScopeMatchInput, TransitionResultT, User, UserDetail, WeekendDaysResult, WeightSet, WeightSetCode, WeightSetInput, WeightSetPreview, WeightSetPublishResult, WorkflowVersion, WorkflowVersionSummary,
   AccessExplanation, AccessReview, ViewLogSettings, ViewLog,
@@ -781,6 +781,15 @@ export const useSetDashboardTargetPolicy = () => {
   return useMutation<DashboardTargetPolicy, ApiError, { version: number; manual_override: boolean; reason: string }>({
     mutationFn: ({ version, ...body }) => api.put('/settings/dashboard-target-policy', { version, body }),
     onSettled: () => refresh(qc, 'dash-target-policy', 'dashboard'),
+  });
+};
+/** 0.15.9526 (migration 9526): the MW RSL tolerance of the dashboard, in dB (default 3). */
+export const useDashboardRslTolerance = () => useQuery({ queryKey: ['dash-rsl-tolerance'], queryFn: () => api.get<DashboardRslTolerance>('/settings/dashboard-rsl-tolerance') });
+export const useSetDashboardRslTolerance = () => {
+  const qc = useQueryClient();
+  return useMutation<DashboardRslTolerance, ApiError, { version: number; tolerance_db: number; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/dashboard-rsl-tolerance', { version, body }),
+    onSettled: () => refresh(qc, 'dash-rsl-tolerance', 'dashboard'),
   });
 };
 /** 0.15.345 (migration 0432): how a record that is in an upload file twice is treated (imports.duplicate_rows). Read by everyone; changed by a System Admin or an all-regions delegate of settings, with a reason. */

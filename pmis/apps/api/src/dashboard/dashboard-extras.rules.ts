@@ -180,3 +180,43 @@ export function roundDays(days: number | null): number | null {
   if (days === null || !Number.isFinite(days)) return null;
   return Math.round(days * 10) / 10;
 }
+
+/** The bins of the MW RSL deviation histogram (SC-33), in dB.  */
+export const RSL_BINS: readonly { code: string; min: number | null; max: number | null }[] = [
+  { code: "lt_m9", min: null, max: -9 },
+  { code: "m9_m6", min: -9, max: -6 },
+  { code: "m6_m3", min: -6, max: -3 },
+  { code: "m3_m1", min: -3, max: -1 },
+  { code: "pm1", min: -1, max: 1 },
+  { code: "p1_p3", min: 1, max: 3 },
+  { code: "p3_p6", min: 3, max: 6 },
+  { code: "p6_p9", min: 6, max: 9 },
+  { code: "gt_p9", min: 9, max: null },
+];
+
+/** A raw RSL deviation (site master column CZ) as a number, or null when it is empty, not numeric or not below 40 dB in size (the spec keeps |x| < 40 only). */
+export function rslValue(raw: string | null | undefined): number | null {
+  if (raw === null || raw === undefined || String(raw).trim() === "") return null;
+  const n = Number(String(raw).trim());
+  return Number.isFinite(n) && Math.abs(n) < 40 ? n : null;
+}
+
+/** The bin code of a deviation: -1 to 1 is the middle bin, each outer bin includes its edge nearer to zero. */
+export function rslBin(x: number): string {
+  if (x >= -1 && x <= 1) return "pm1";
+  if (x < 0) return x < -9 ? "lt_m9" : x < -6 ? "m9_m6" : x < -3 ? "m6_m3" : "m3_m1";
+  return x <= 3 ? "p1_p3" : x <= 6 ? "p3_p6" : x <= 9 ? "p6_p9" : "gt_p9";
+}
+
+/** The card figures: the links counted, the links more than the tolerance away from zero, and the histogram. */
+export function rslSummary(values: (string | null)[], toleranceDb: number) {
+  const nums = values.map(rslValue).filter((x): x is number => x !== null);
+  const counts: Record<string, number> = Object.fromEntries(RSL_BINS.map((b) => [b.code, 0]));
+  for (const x of nums) counts[rslBin(x)] += 1;
+  return {
+    tolerance_db: toleranceDb,
+    links_total: nums.length,
+    outside_tolerance: nums.filter((x) => Math.abs(x) > toleranceDb).length,
+    bins: RSL_BINS.map((b) => ({ code: b.code, min_db: b.min, max_db: b.max, count: counts[b.code] })),
+  };
+}
