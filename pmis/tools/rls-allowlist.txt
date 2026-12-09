@@ -81,3 +81,4 @@ api_tokens # personal API token hashes; REVOKE ALL from PUBLIC, definer and rese
 inbound_sources # inbound integrations config; REVOKE ALL from PUBLIC, definer functions only (4084_inbound_integrations)
 inbound_keys # inbound integration keys; definer functions only (4084_inbound_integrations)
 inbound_requests # inbound request log; definer functions only (4084_inbound_integrations)
+user_state # GRANT SELECT to pmis_app ACCEPTED by master ruling (2026-12-09): RLS-gated select, each session reads only its own rows (rls_select: app_is_seeding() or user_id = app_actor()); writes go through the definer doors only (4811_user_state)
