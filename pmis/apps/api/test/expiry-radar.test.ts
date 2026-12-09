@@ -1,8 +1,10 @@
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { makeUser, superDb } from './helpers';
+import { makeUser, superDb, beginAs } from './helpers';
 import { regCell } from './reg-helpers';
 import { addAssignment, makeSite, newRole } from './wf-helpers';
+// The radar runs only under the signed job context (9502 door rule), as the background job does.
+const radarJob = async (c: PgClient, text: string) => { await c.query('BEGIN'); try { await beginAs(c, null, { via: 'job', jobName: 'expiry_radar' }); return await c.query(text); } finally { await c.query('COMMIT'); } };
 
 /**
  * Migration 0360 (A3): expiry_radar_notify(). In-app notice to the Matrix holders of a register when a date that ends something is within a lead time of the
@@ -53,7 +55,7 @@ describe('expiry_radar_notify', () => {
     await permit({ valid_to: await day(5) }, { state: 'entry', current: false }); // not approved
     await permit({ valid_to: await day(5) }, { state: 'approved', current: false }); // an older version
 
-    const n = (await db.query('SELECT expiry_radar_notify() AS n')).rows[0].n as number;
+    const n = (await radarJob(db, 'SELECT expiry_radar_notify() AS n')).rows[0].n as number;
     expect(n).toBeGreaterThanOrEqual(2);
     const mine = await notices(holder.id);
     expect(mine).toHaveLength(1);
@@ -64,12 +66,12 @@ describe('expiry_radar_notify', () => {
     expect(await notices(outsider.id)).toEqual([]);
 
     // safe to repeat: the same step is not noticed twice
-    await db.query('SELECT expiry_radar_notify()');
+    await radarJob(db, 'SELECT expiry_radar_notify()');
     expect(await notices(holder.id)).toHaveLength(1);
 
     // the date moves closer: the 7-day step is a new notice
     await db.query(`UPDATE register_records SET data = jsonb_set(data, '{valid_to}', to_jsonb($2::text)) WHERE id = $1`, [in10, await day(6)]);
-    await db.query('SELECT expiry_radar_notify()');
+    await radarJob(db, 'SELECT expiry_radar_notify()');
     const after = await notices(holder.id);
     expect(after).toHaveLength(2);
     expect(after.some((x) => x.title.includes('Expiry in 7 days or less'))).toBe(true);
@@ -87,16 +89,16 @@ describe('expiry_radar_notify', () => {
     expect(await today()).toMatch(/^\d{4}-\d{2}-\d{2}$/);
 
     // 20 days left and the default steps are 30, 14, 7: the 30-day notice
-    await db.query('SELECT expiry_radar_notify()');
+    await radarJob(db, 'SELECT expiry_radar_notify()');
     expect((await notices(holder.id)).map((x) => x.title)).toEqual([expect.stringContaining('Expiry in 30 days or less')]);
 
     // lead times are data: with only a 10-day step the 20-day record is quiet; off means off
     await db.query(`UPDATE settings SET value = jsonb_set(value, '{registers,acquisition,lead_days}', '[10]'::jsonb) WHERE key = 'expiry.radar'`);
     await db.query(`DELETE FROM notifications WHERE kind = 'expiry_radar' AND user_id = $1`, [holder.id]);
-    await db.query('SELECT expiry_radar_notify()');
+    await radarJob(db, 'SELECT expiry_radar_notify()');
     expect(await notices(holder.id)).toEqual([]);
     await db.query(`UPDATE settings SET value = jsonb_set(jsonb_set(value, '{registers,acquisition,lead_days}', '[30]'::jsonb), '{enabled}', 'false'::jsonb) WHERE key = 'expiry.radar'`);
-    await db.query('SELECT expiry_radar_notify()');
+    await radarJob(db, 'SELECT expiry_radar_notify()');
     expect(await notices(holder.id)).toEqual([]);
     expect((await db.query(`SELECT data ->> 'lease_expiry_date' AS d FROM register_records WHERE id = $1`, [lease])).rows[0].d).toBe(await day(20));
   });
@@ -137,14 +139,14 @@ describe('expiry radar added sources (1450)', () => {
       const link = `/registers/${src.reg}/records/${rec}`;
 
       await db.query(`UPDATE settings SET value = jsonb_set(value, '{enabled}', 'true'::jsonb) WHERE key = 'expiry.radar'`);
-      await db.query('SELECT expiry_radar_notify()');
+      await radarJob(db, 'SELECT expiry_radar_notify()');
       expect(await count(link)).toBe(0); // the source is off
 
       await db.query(`UPDATE settings SET value = jsonb_set(value, ARRAY['registers', $1::text, 'enabled'], 'true'::jsonb) WHERE key = 'expiry.radar'`, [key]);
-      await db.query('SELECT expiry_radar_notify()');
+      await radarJob(db, 'SELECT expiry_radar_notify()');
       const first = await count(link);
       expect(first).toBeGreaterThanOrEqual(1);
-      await db.query('SELECT expiry_radar_notify()');
+      await radarJob(db, 'SELECT expiry_radar_notify()');
       expect(await count(link)).toBe(first); // once per step
     });
   }
