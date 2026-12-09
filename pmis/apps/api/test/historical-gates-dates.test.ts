@@ -341,4 +341,39 @@ describe('0127: gates the site moved past are open, milestones with no date take
     }
     expect((await tasks(stuck.id)).MS3!.id).toBe(ms3);
   });
+
+  it('(h) a stop work in force is never lifted by the historical rule (0128): G5 stays blocked at the load and no override is written; the gate opens once the stop work is lifted, and a new stop work holds even the opened gate', async () => {
+    const sw = await build('HGS', [...throughPreCw,
+      ['B8', 'approved', '2026-02-01'], ['B9', 'approved', '2026-02-02'], ['B10', 'approved', '2026-02-05'], ['B11', 'approved', '2026-02-06'], ['MS3', 'locked'],
+      ['B13', 'locked'], ['C1', 'na'], ['C2', 'na'], ['C3', 'na'], ['C4', 'na'], ['MS4', 'locked'],
+      ['D1', 'locked'], ['D2', 'locked'], ['D3', 'locked'], ['D4', 'locked'], ['D4b', 'locked'], ['D5', 'locked'], ['D6', 'locked'], ['MS5', 'locked']]);
+    await db.query(`UPDATE task_instances t SET lock_reason = 'gate_closed:G3' FROM task_definitions td WHERE td.id = t.task_def_id AND td.code = 'MS3' AND t.site_id = $1`, [sw.id]);
+    // a stop work in force on PTW - TE (the stop-work condition of G5 and G7; G3 holds CW) before the load
+    await db.query(`INSERT INTO permit_records (site_id, region_id, permit_type, status, has_expiry, stop_work) VALUES ($1, $2, 'PTW - TE', 'Approved', false, true)`, [sw.id, R]);
+    await load(admin, await masterFile([{ A: 1, B: sw.code, BV: day('2026-03-01'), CC: day('2026-03-10'), CJ: day('2026-03-20'), CS: day('2026-03-25') }]));
+
+    // G3 (PTW - CW) is not touched by the TE stop work: it opens on the evidence of B8, as without it
+    expect(await gate(sw.id, 'G3')).toMatchObject({ status: 'open', gate_date: '2026-01-16' });
+    expect((await overrides(sw.id, 'historical_gate_open')).filter((o) => o.after.gate === 'G3')).toHaveLength(1);
+    // G5 stays blocked by the stop work: the settle step skips it (0128) and no override is written
+    const g5 = async () => (await q<{ status: string; reasons: { kind: string }[] }>(db, 'SELECT status, reasons FROM gate_eval($1, $2)', [sw.id, 'G5']))[0]!;
+    expect((await g5()).status).toBe('blocked');
+    expect((await g5()).reasons.map((r) => r.kind)).toContain('stop_work');
+    expect((await overrides(sw.id, 'historical_gate_open')).filter((o) => o.after.gate === 'G5')).toHaveLength(0);
+    expect((await tasks(sw.id)).MS5!.state).toBe('locked');
+
+    // the stop work is lifted: the next catch-up opens the gate on the same evidence (D2)
+    await db.query(`UPDATE permit_records SET stop_lifted_date = '2026-03-16' WHERE site_id = $1 AND stop_lifted_date IS NULL`, [sw.id]);
+    await catchUp();
+    expect(await gate(sw.id, 'G5')).toMatchObject({ status: 'open' });
+    const ov5 = (await overrides(sw.id, 'historical_gate_open')).find((o) => o.after.gate === 'G5')!;
+    expect(ov5.after).toMatchObject({ evidence_task: 'D2', evidence_date: '2026-03-10' });
+
+    // a stop work in force holds even a gate the rule already opened: gate_eval keeps it blocked while the override stands
+    await db.query(`INSERT INTO permit_records (site_id, region_id, permit_type, status, has_expiry, stop_work) VALUES ($1, $2, 'PTW - TE', 'Approved', false, true)`, [sw.id, R]);
+    expect((await g5()).status).toBe('blocked');
+    expect((await g5()).reasons.map((r) => r.kind)).toContain('stop_work');
+    await db.query(`UPDATE permit_records SET stop_lifted_date = '2026-03-17' WHERE site_id = $1 AND stop_lifted_date IS NULL`, [sw.id]);
+    expect(await gate(sw.id, 'G5')).toMatchObject({ status: 'open' });
+  });
 });
