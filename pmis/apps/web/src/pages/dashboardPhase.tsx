@@ -1,3 +1,4 @@
+import { NoAccess } from "./dashboardNoAccess";
 import { useTranslation } from "react-i18next";
 import type { DashboardOps } from "@/api/dashboard";
 import { Bar, Card, pct } from "./dashboardBits";
@@ -21,7 +22,9 @@ export function OpsPhaseCard({ ops }: { ops: Ops }) {
   return (
     <Card title={t("dash.phase.title")} testid="dash-ops-phase" className="print:break-inside-avoid">
       <p className="mb-3 text-sm text-mute">{t("dash.phase.hint")}</p>
-      {!p.available || !p.total || !p.phases ? (
+      {!p.available ? (
+        <NoAccess testid="dash-phase-no-access" reason={t("dash.phase.unavailable")} />
+      ) : !p.total || !p.phases ? (
         <p className="text-mute" data-testid="dash-phase-unavailable">{t("dash.phase.unavailable")}</p>
       ) : (
         <>

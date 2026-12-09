@@ -3,6 +3,7 @@ import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { renderApp, signIn } from '@/test/utils';
 import { Dashboard } from './Dashboard';
+import { OpsPhaseCard } from './dashboardPhase';
 import { DashboardSettings } from './settings/DashboardSettings';
 
 vi.mock('@/components/EChart', () => ({ EChart: ({ label, testid }: { label: string; testid?: string }) => <div role="img" aria-label={label} data-testid={testid} /> }));
@@ -39,4 +40,15 @@ describe('Settings > Dashboard: manual targets are an exception (0.15.367)', () 
     expect(screen.queryByTestId('dsettings-monthly-on-air')).not.toBeInTheDocument();
     expect(screen.getByTestId('dsettings-policy-toggle')).toBeInTheDocument();
   }, 30_000);
+});
+
+describe('DB-N: phase scope card without access', () => {
+  it('shows the one no-access line when the server withholds the scope, and keeps the data line for an empty scope', async () => {
+    await signIn('pm');
+    const a = renderApp(<OpsPhaseCard ops={{ phase_scope: { available: false } } as never} />);
+    expect(await screen.findByTestId('dash-phase-no-access')).toHaveTextContent('No access to this.');
+    a.unmount();
+    renderApp(<OpsPhaseCard ops={{ phase_scope: { available: true, total: null, phases: null } } as never} />);
+    expect(await screen.findByTestId('dash-phase-unavailable')).toBeInTheDocument();
+  });
 });
