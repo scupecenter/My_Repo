@@ -2,9 +2,21 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { q } from './calc-helpers';
-import { startApp, superDb } from './helpers';
+import { beginAs, startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
 import { actor, makeSite, plainAdmin } from './wf-helpers';
+
+/** The door (9505) refuses a bare session: this reads under the signed job context, in a transaction that is rolled back. */
+const qj = async <T = Record<string, unknown>>(db: PgClient, text: string, params: unknown[] = []): Promise<T[]> => {
+  await db.query('BEGIN');
+  try {
+    await beginAs(db, null, { via: 'job', jobName: 'test_door' });
+    return (await db.query(text, params)).rows as T[];
+  } finally {
+    await db.query('ROLLBACK');
+  }
+};
+
 
 /** Migration 1629 (data intake DI-3): staging and the review queue. Accepting writes an alias and the decision only; there is no automatic acceptance. */
 let app: NestExpressApplication;
@@ -52,7 +64,7 @@ describe('data intake review queue', () => {
     expect(one.body).toMatchObject({ accepted: 1, rejected: 0, conflicts: 0, failed: [] });
     const row = (await q<{ status: string; target_id: string; decided_by: string }>(db, `SELECT status, target_id, decided_by FROM intake_staged WHERE id = $1`, [byValue(writtenSame).id]))[0]!;
     expect(row).toMatchObject({ status: 'accepted', target_id: site.id });
-    expect((await q<{ r: { status: string; target_id: string } }>(db, `SELECT entity_alias_resolve('site', $1) AS r`, [writtenSame]))[0]!.r).toMatchObject({ status: 'mapped', target_id: site.id });
+    expect((await qj<{ r: { status: string; target_id: string } }>(db, `SELECT entity_alias_resolve('site', $1) AS r`, [writtenSame]))[0]!.r).toMatchObject({ status: 'mapped', target_id: site.id });
 
     // DI-4: the accepted name is kept as a learned alias; saved again by a person it is manual
     const learned = await admin.api.call('get', '/import-aliases?kind=site');
@@ -85,7 +97,7 @@ describe('data intake review queue', () => {
     const id = (await q<{ id: string }>(db, `SELECT id FROM intake_staged WHERE batch = 'conflict' AND value = $1`, [written]))[0]!.id;
     const r = await admin.api.call('post', '/import-intake/decide', { action: 'accept', ids: [id], reason: 'try the other record' });
     expect(r.body).toMatchObject({ accepted: 0, conflicts: 1 });
-    expect((await q<{ r: { target_id: string } }>(db, `SELECT entity_alias_resolve('site', $1) AS r`, [written]))[0]!.r.target_id).toBe(a.id);
+    expect((await qj<{ r: { target_id: string } }>(db, `SELECT entity_alias_resolve('site', $1) AS r`, [written]))[0]!.r.target_id).toBe(a.id);
 
     const viewer = await actor(app, db, { grants: G('templates', 'view'), regions: null, modules: null });
     expect((await viewer.api.call('get', '/import-intake')).status).toBe(403);

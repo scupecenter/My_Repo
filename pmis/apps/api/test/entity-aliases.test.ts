@@ -2,9 +2,21 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { q } from './calc-helpers';
-import { startApp, superDb } from './helpers';
+import { beginAs, startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
 import { actor, makeSite, plainAdmin } from './wf-helpers';
+
+/** The door (9505) refuses a bare session: this reads under the signed job context, in a transaction that is rolled back. */
+const qj = async <T = Record<string, unknown>>(db: PgClient, text: string, params: unknown[] = []): Promise<T[]> => {
+  await db.query('BEGIN');
+  try {
+    await beginAs(db, null, { via: 'job', jobName: 'test_door' });
+    return (await db.query(text, params)).rows as T[];
+  } finally {
+    await db.query('ROLLBACK');
+  }
+};
+
 
 /** Migration 0930 (data intake DI-1): one normaliser and one alias table for the names that mean a site, a contractor or a person. */
 let app: NestExpressApplication;
@@ -48,9 +60,9 @@ describe('entity aliases on /import-aliases', () => {
     expect(saved.body).toMatchObject({ kind: 'site', alias: await norm(written), target: site.code, status: 'mapped', is_active: true });
 
     const spelled = written.replace('الأمل', 'الامل').toUpperCase();
-    const hit = (await q<{ r: { status: string; target_id: string } }>(db, `SELECT entity_alias_resolve('site', $1) AS r`, [spelled]))[0]!.r;
+    const hit = (await qj<{ r: { status: string; target_id: string } }>(db, `SELECT entity_alias_resolve('site', $1) AS r`, [spelled]))[0]!.r;
     expect(hit).toMatchObject({ status: 'mapped', target_id: site.id });
-    expect((await q<{ r: { status: string } }>(db, `SELECT entity_alias_resolve('contractor', $1) AS r`, [spelled]))[0]!.r.status).toBe('unknown');
+    expect((await qj<{ r: { status: string } }>(db, `SELECT entity_alias_resolve('contractor', $1) AS r`, [spelled]))[0]!.r.status).toBe('unknown');
 
     const c = await admin.api.call('put', '/import-aliases', { kind: 'contractor', alias: `${party} Co.`, target: party, reason: 'the long name' });
     expect(c.body).toMatchObject({ kind: 'contractor', target: party, target_name: party });
@@ -62,7 +74,7 @@ describe('entity aliases on /import-aliases', () => {
 
     // switched off, never deleted
     await admin.api.call('put', '/import-aliases', { kind: 'site', alias: written, target: site.code, is_active: false, reason: 'no longer used' });
-    expect((await q<{ r: { status: string } }>(db, `SELECT entity_alias_resolve('site', $1) AS r`, [written]))[0]!.r.status).toBe('unknown');
+    expect((await qj<{ r: { status: string } }>(db, `SELECT entity_alias_resolve('site', $1) AS r`, [written]))[0]!.r.status).toBe('unknown');
     expect(await q(db, `SELECT 1 FROM entity_aliases WHERE kind = 'site' AND alias = $1 AND NOT is_active`, [saved.body.alias])).toHaveLength(1);
     expect(await q(db, `SELECT 1 FROM audit_log WHERE action = 'import_alias.save' AND entity_id = $1`, [saved.body.alias])).toHaveLength(2);
 
