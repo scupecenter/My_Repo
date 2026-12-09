@@ -716,8 +716,7 @@ export function Warehouse() {
             className={`px-3 py-2 text-sm ${tab === k ? 'border-b-2 border-accent font-semibold' : 'text-mute'}`}>{t(`wh.tab_${k}`)}</button>
         ))}
       </div>
-      {tab === 'inspect' && <WhInspectionQueue />}{tab === 'receive' && <div className="space-y-4"><WhAsnPanel /><WhDiscrepancyPanel /><WhReceiptForm /><WhReceiptImport /></div>}{tab === 'items' && <Items />}{tab === 'movements' && <Movements />}{tab === 'stock' && <Stock />}{tab === 'flow' && <MaterialsFlowTab />}{tab === 'reorder' && <ReorderLimits />}{tab === 'rma' && <SupplierReturns />}{tab === 'dispatch' && <Dispatch />}{tab === 'gate' && <GateLog />}{tab === 'demand' && <Demand />}{tab === 'gaps' && <Gaps />}
-      {tab === 'items' && <Items />}{tab === 'movements' && <Movements movementId={movementId} />}{tab === 'stock' && <Stock />}{tab === 'flow' && <MaterialsFlowTab />}{tab === 'reorder' && <ReorderLimits />}{tab === 'rma' && <SupplierReturns />}{tab === 'dispatch' && <Dispatch />}{tab === 'gate' && <GateLog />}{tab === 'demand' && <Demand />}{tab === 'gaps' && <Gaps />}
+      {tab === 'inspect' && <WhInspectionQueue />}{tab === 'receive' && <div className="space-y-4"><WhAsnPanel /><WhDiscrepancyPanel /><WhReceiptForm /><WhReceiptImport /></div>}{tab === 'items' && <Items />}{tab === 'movements' && <Movements movementId={movementId} />}{tab === 'stock' && <Stock />}{tab === 'flow' && <MaterialsFlowTab />}{tab === 'reorder' && <ReorderLimits />}{tab === 'rma' && <SupplierReturns />}{tab === 'dispatch' && <Dispatch />}{tab === 'gate' && <GateLog />}{tab === 'demand' && <Demand />}{tab === 'gaps' && <Gaps />}
     </div>
   );
 }

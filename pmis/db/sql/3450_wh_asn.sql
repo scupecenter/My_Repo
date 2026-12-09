@@ -49,12 +49,15 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN REVOKE ALL ON wh_asn_lines FROM pmis_app; END IF;
 END $$;
 
+-- The setting as a plain value. Actor proof: a signed-in person (state, set and variance call it for one); no session, no read.
 CREATE OR REPLACE FUNCTION wh_asn_cfg() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT jsonb_build_object(
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN jsonb_build_object(
     'enabled', coalesce((SELECT CASE WHEN jsonb_typeof(s.value -> 'enabled') = 'boolean' THEN (s.value ->> 'enabled')::boolean END FROM public.settings s WHERE s.key = 'warehouse.asn'), false),
-    'tolerance_pct', coalesce((SELECT CASE WHEN jsonb_typeof(s.value -> 'tolerance_pct') = 'number' THEN (s.value ->> 'tolerance_pct')::numeric END FROM public.settings s WHERE s.key = 'warehouse.asn'), 0))
-$$;
+    'tolerance_pct', coalesce((SELECT CASE WHEN jsonb_typeof(s.value -> 'tolerance_pct') = 'number' THEN (s.value ->> 'tolerance_pct')::numeric END FROM public.settings s WHERE s.key = 'warehouse.asn'), 0));
+END $$;
 
 CREATE OR REPLACE FUNCTION wh_asn_state() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -137,18 +140,19 @@ BEGIN
      FROM public.wh_asn_lines a JOIN public.warehouse_items i ON i.id = a.item_id WHERE a.ship_norm = lower(btrim(coalesce(p_shipment, '')))), '[]'::jsonb);
 END $$;
 
--- Expected against received per item. Received = lines of the not cancelled receipts of that Shipment No. and of their parts (parent_receipt_id). Read only.
+-- Expected against received per item. The expected lines come through wh_asn_prefill (the closed table is not readable by the caller; the actor and region proof are there). Received = lines of the not cancelled receipts of that Shipment No. and of their parts (parent_receipt_id). Read only.
 CREATE OR REPLACE FUNCTION wh_asn_variance(p_shipment text) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path = pg_catalog, public AS $$
 DECLARE k text := lower(btrim(coalesce(p_shipment, ''))); tol numeric := (public.wh_asn_cfg() ->> 'tolerance_pct')::numeric; rows jsonb;
 BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   WITH roots AS (SELECT r.entity_id FROM public.register_records r WHERE r.register_key = 'warehouse' AND r.is_current AND r.state <> 'voided' AND lower(btrim(coalesce(r.data ->> 'shipment_no', ''))) = k),
   recs AS (SELECT entity_id FROM roots
            UNION SELECT r.entity_id FROM public.register_records r WHERE r.register_key = 'warehouse' AND r.is_current AND r.state <> 'voided'
                     AND r.data ->> 'parent_receipt_id' IN (SELECT entity_id::text FROM roots)),
   got AS (SELECT l.item_id, sum(l.qty) AS qty FROM public.wh_movements m JOIN public.wh_movement_lines l ON l.movement_id = m.id
            WHERE m.kind = 'receipt' AND m.status <> 'cancelled' AND m.entity_id IN (SELECT entity_id FROM recs) GROUP BY l.item_id),
-  exp AS (SELECT a.item_id, sum(a.qty) AS qty FROM public.wh_asn_lines a WHERE a.ship_norm = k GROUP BY a.item_id),
+  exp AS (SELECT (e ->> 'item_id')::uuid AS item_id, sum((e ->> 'qty')::numeric) AS qty FROM jsonb_array_elements(public.wh_asn_prefill(p_shipment)) e GROUP BY 1),
   j AS (SELECT coalesce(e.item_id, g.item_id) AS item_id, coalesce(e.qty, 0) AS expected, coalesce(g.qty, 0) AS received FROM exp e FULL JOIN got g ON g.item_id = e.item_id),
   s AS (SELECT j.*, j.received - j.expected AS diff,
                CASE WHEN j.expected = 0 THEN 'unexpected' WHEN j.received = 0 THEN 'not_received'
@@ -159,9 +163,66 @@ BEGIN
     'variances', (SELECT count(*) FROM jsonb_array_elements(rows) e WHERE e ->> 'status' <> 'matched'));
 END $$;
 
+-- Door hardening: the five definer functions are owned by pmis_definer and closed to PUBLIC; only pmis_app may call them (wh_asn_cfg too, because the invoker function wh_asn_variance reads it).
+-- ---------------------------------------------------------------------------------------------------------------------
+-- The data reset plan for the warehouse completeness chain (3250, 3430, 3450). Patched in place (the 3822 pattern): a table without a decision stops the reset.
+--   wh_line_packs, wh_line_inspections (children of wh_movement_lines) and wh_asn_lines (the expected lines of a shipment) are project data: they empty with the
+--   warehouse part. warehouse_item_variants (aliases of an item) is configuration like warehouse_items: KEEP.
+-- ---------------------------------------------------------------------------------------------------------------------
+DO $$
+DECLARE def text; row text; hits int;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''wh_asn_lines''' IN def) = 0 THEN
+    SELECT count(*) INTO hits FROM regexp_matches(def, '\(''wh_movement_lines''[^)]*\)', 'g');
+    IF hits <> 1 THEN RAISE EXCEPTION 'data_reset_plan: expected one wh_movement_lines row to patch, found %', hits; END IF;
+    SELECT (regexp_matches(def, '\(''wh_movement_lines''[^)]*\)'))[1] INTO row;
+    def := replace(def, row, row || $q$, ('wh_line_packs', 'delete', 'warehouse', 'ARRAY[''warehouse'']'), ('wh_line_inspections', 'delete', 'warehouse', 'ARRAY[''warehouse'']'),
+      ('wh_asn_lines', 'delete', 'warehouse', 'ARRAY[''warehouse'']')$q$);
+    EXECUTE def;
+  END IF;
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''warehouse_item_variants''' IN def) = 0 THEN
+    SELECT count(*) INTO hits FROM regexp_matches(def, '''warehouse_item_need_rules''', 'g');
+    IF hits <> 1 THEN RAISE EXCEPTION 'data_reset_plan: expected one warehouse_item_need_rules keep entry, found %', hits; END IF;
+    EXECUTE replace(def, '''warehouse_item_need_rules''', '''warehouse_item_need_rules'', ''warehouse_item_variants''');
+  END IF;
+END $$;
+
+-- The reset role reads and empties the delete tables and reads and locks the keep table (the same privileges the reset framework gives each class).
+GRANT SELECT, DELETE ON public.wh_line_packs, public.wh_line_inspections, public.wh_asn_lines TO pmis_reset_owner;
+GRANT SELECT, UPDATE ON public.warehouse_item_variants TO pmis_reset_owner;
+
+-- The delete order of data_reset_core lists every table once, children before parents: the three go before wh_movement_lines (wh_asn_lines has no parent but the
+-- items, which are kept). Patched in place on the stored function text, idempotent, like 3822.
+DO $$
+DECLARE r record; def text; marker text := '''wh_movement_lines'', ''wh_movements'','; found boolean := false;
+BEGIN
+  FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
+    def := pg_get_functiondef(r.oid);
+    IF position('''wh_asn_lines''' IN def) > 0 THEN
+      found := true;
+    ELSIF position(marker IN def) > 0 THEN
+      EXECUTE replace(def, marker, '''wh_asn_lines'', ''wh_line_inspections'', ''wh_line_packs'', ' || marker);
+      found := true;
+    END IF;
+  END LOOP;
+  IF NOT found THEN RAISE EXCEPTION 'data_reset_core: the wh_movement_lines delete-order anchor was not found'; END IF;
+END $$;
+
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['wh_asn_cfg()', 'wh_asn_state()', 'admin_set_wh_asn(jsonb, text, integer)', 'admin_save_wh_asn(text, jsonb, text)', 'wh_asn_prefill(text)'] LOOP
+    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+  END LOOP;
+  EXECUTE 'REVOKE ALL ON FUNCTION wh_asn_variance(text) FROM PUBLIC';
+END $$;
+
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT EXECUTE ON FUNCTION wh_asn_state(), admin_set_wh_asn(jsonb, text, integer), admin_save_wh_asn(text, jsonb, text), wh_asn_prefill(text), wh_asn_variance(text) TO pmis_app;
+    GRANT EXECUTE ON FUNCTION wh_asn_cfg(), wh_asn_state(), admin_set_wh_asn(jsonb, text, integer), admin_save_wh_asn(text, jsonb, text), wh_asn_prefill(text), wh_asn_variance(text) TO pmis_app;
   END IF;
 END $$;
