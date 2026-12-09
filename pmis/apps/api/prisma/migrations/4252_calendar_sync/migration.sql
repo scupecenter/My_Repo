@@ -51,6 +51,12 @@ CREATE INDEX IF NOT EXISTS calendar_task_links_task_idx ON public.calendar_task_
 
 REVOKE ALL ON public.calendar_connections, public.calendar_task_links FROM PUBLIC;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.calendar_connections, public.calendar_task_links TO pmis_definer;
+ALTER TABLE public.calendar_connections ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.calendar_connections FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.calendar_task_links ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.calendar_task_links FORCE ROW LEVEL SECURITY;
+CREATE POLICY calendar_connections_definer ON public.calendar_connections TO pmis_definer USING (true) WITH CHECK (true);
+CREATE POLICY calendar_task_links_definer ON public.calendar_task_links TO pmis_definer USING (true) WITH CHECK (true);
 
 -- The connections of the caller (tokens never returned).
 CREATE OR REPLACE FUNCTION calendar_connections_json() RETURNS jsonb
