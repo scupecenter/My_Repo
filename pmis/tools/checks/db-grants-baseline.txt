@@ -117,7 +117,6 @@ function:qc_link_backfill
 function:qc_refresh_status
 function:rcol_conversion
 function:reconcile_as_built_type_lists
-function:reg_apply
 function:reg_close_task
 function:reg_open_level
 function:reg_step
