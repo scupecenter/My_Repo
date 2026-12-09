@@ -67,11 +67,11 @@ export class MeController {
     // AI-3: only wrong links count. An address that keeps asking for links that do not exist waits longer each time (progressive, at most FEED_MISS_MAX_SECONDS);
     // a valid link from the same address (an office behind one NAT) is never counted and is refused only while that wait runs.
     const key = `feed-miss:${req.ip ?? 'unknown'}`;
-    const wait = this.limiter.progressiveWait(key, FEED_MISS_FREE, FEED_MISS_WINDOW_MS, 2, FEED_MISS_MAX_SECONDS);
+    const wait = await this.limiter.progressiveWait(key, FEED_MISS_FREE, FEED_MISS_WINDOW_MS, 2, FEED_MISS_MAX_SECONDS);
     if (wait > 0) throw problems.rateLimited(wait);
     const body = file.endsWith('.ics') ? await this.me.feedIcs(file.slice(0, -4)) : null;
     if (body === null) {
-      this.limiter.progressiveFail(key, FEED_MISS_WINDOW_MS);
+      await this.limiter.progressiveFail(key, FEED_MISS_WINDOW_MS);
       throw problems.notFound('This calendar link is not active.');
     }
     downloadHeaders(res, { contentType: 'text/calendar; charset=utf-8', cacheControl: 'private, no-store' });
