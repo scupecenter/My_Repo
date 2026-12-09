@@ -616,6 +616,7 @@ tags:
     description: Read-only Audit Log (ADR 0006). Append-only hash chain; `GET /audit-log/integrity` verifies it.
   - name: mailbox
     description: "M5 (migration 2200): the per-employee company mailbox and shared inboxes; the section sits behind the `mail.module` switch and the `mail.self` key."
+  - name: integrations
   - name: settings
     description: |
       Read access to settings, SLA rules, weight sets, calendars and task definitions. Writes in 0.2, structural freeze, DLP months, idle-task alert, notification policy (0.2.5), log retention (0.2.5), SLA rule sets and weight sets (0.2.6, draft then publish).
