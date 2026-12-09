@@ -258,9 +258,9 @@ describe('hybrid mode list', () => {
       'GET /delegations', 'POST /delegations', 'POST /delegations/:id/revoke', 'GET /sites', 'GET /sites/:id',
       'GET /sites/:id/tasks', 'GET /sites/:id/weekly-status-draft', 'GET /tasks/:id', 'PATCH /tasks/:id', 'POST /tasks/:id/start',
       'POST /tasks/:id/submit', 'POST /tasks/:id/review', 'POST /tasks/:id/approve', 'POST /tasks/:id/reject', 'POST /tasks/:id/claim',
-      'POST /tasks/:id/release', 'GET /tasks/:id/history', 'GET /tasks/:id/comments', 'POST /tasks/:id/comments', 'GET /approvals',
+      'POST /tasks/:id/release', 'GET /tasks/:id/history', 'GET /tasks/:id/comments', 'POST /tasks/:id/comments', 'GET /approvals', 'POST /approvals/bulk',
       // contract 0.4.6: the Responsibility Matrix
-      'POST /approvals/bulk', 'GET /matrix', 'PATCH /matrix', 'GET /matrix/coverage', 'GET /matrix/simulate',
+      'GET /matrix', 'PATCH /matrix', 'GET /matrix/coverage', 'GET /matrix/simulate',
       // contract 0.4.5: registers
       'GET /matrix/levels', 'GET /recycle-bin', 'PUT /recycle-bin/retention', 'POST /recycle-bin/:id/restore', 'GET /registers',
       'GET /registers/:key/duplicate-check', 'GET /registers/:key/records', 'POST /registers/:key/records', 'GET /registers/:key/records/:id', 'PATCH /registers/:key/records/:id',
@@ -310,7 +310,7 @@ describe('hybrid mode list', () => {
       'PATCH /me/preferences', 'POST /me/password', 'POST /me/email-change', 'DELETE /me/email-change', 'POST /me/two-factor/enrol/start',
       'POST /me/two-factor/enrol/confirm', 'POST /me/two-factor/disable', 'GET /email-change-requests', 'POST /email-change-requests/:id/decide', 'PUT /users/:id/two-factor/enforced',
       // contract 0.10.0: the logs core
-      'GET /audit-log', 'POST /audit-log/exports', 'GET /audit-log/exports/:id/download', 'GET /audit-log/field-changes', 'GET /audit-log/field-history',
+      'GET /audit-log', 'POST /audit-log/exports', 'GET /audit-log/exports/:id/download', 'GET /audit-log/archive', 'POST /audit-log/archive/exports', 'GET /audit-log/archive/exports/:id/download', 'GET /audit-log/field-changes', 'GET /audit-log/field-history',
       'GET /audit-log/integrity', 'GET /security-log', 'POST /security-log/exports', 'GET /security-log/exports/:id/download', 'GET /security-log/integrity',
       'GET /system-log', 'GET /sessions/active', 'POST /sessions/:id/revoke', 'POST /users/:id/sessions/revoke', 'GET /admin/sessions',
       'POST /admin/sessions/:id/end', 'GET /admin/job-runs', 'GET /admin/deployments', 'GET /admin/security-alerts', 'POST /admin/security-alerts/:id/ack',

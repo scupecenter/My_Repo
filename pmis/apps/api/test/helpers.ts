@@ -105,6 +105,13 @@ export async function superDbHrap(): Promise<PgClient> {
   return c;
 }
 
+/** Superuser connection to the audit-archive database (migration 5085; see global-setup). */
+export async function superDbAulg(): Promise<PgClient> {
+  const c = new PgClient({ connectionString: process.env.TEST_SUPER_URL_AULG });
+  await c.connect();
+  return c;
+}
+
 /** Superuser connection to the Master create-sites database (migration 0155; see global-setup). */
 export async function superDbMcs(): Promise<PgClient> {
   const c = new PgClient({ connectionString: process.env.TEST_SUPER_URL_MCS });
