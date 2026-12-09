@@ -6112,7 +6112,15 @@
     "add": "Add a link",
     "add_title": "Add a link between registers",
     "choose": "Choose",
-    "toggle_title": "Change a link"
+    "toggle_title": "Change a link",
+    "health_title": "Link health",
+    "health_hint": "For each declared link: records with a link, links that point to nothing, and records with no link yet. Open a record to fix it; nothing is changed here.",
+    "health_orphans": "{{n}} broken",
+    "health_empty": "{{n}} with no link",
+    "health_ok": "Healthy",
+    "health_fix": "Open record",
+    "health_failed": "The link health could not be loaded.",
+    "health_rows": "{{with}} of {{rows}} records have a link"
   },
   "regstate": {
     "empty": "No register states",
