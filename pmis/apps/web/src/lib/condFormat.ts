@@ -90,6 +90,21 @@ export const TONE_STYLE: Record<RuleTone, { background: string; color: string }>
   green: { background: 'var(--doneBg)', color: 'var(--doneInk)' }, blue: { background: 'var(--openBg)', color: 'var(--openInk)' }, grey: { background: 'var(--card2)', color: 'var(--mute)' },
 };
 
+/** The kind of a column whose cells are plain text: all dates (YYYY-MM-DD at the start), all numbers, or text. Used by tables that do not know the type of a column. */
+export function inferKind(texts: readonly string[]): RuleKind {
+  const vals = texts.map((x) => (x ?? '').trim()).filter((x) => x !== '' && x !== '-');
+  if (!vals.length) return 'text';
+  if (vals.every((x) => /^\d{4}-\d{2}-\d{2}/.test(x))) return 'date';
+  if (vals.every((x) => /^-?\d+(\.\d+)?%?$/.test(x))) return 'number';
+  return 'text';
+}
+/** The value a rule looks at for a plain-text cell of the given kind (a number reads as a number, a date as its text). */
+export function textValue(kind: RuleKind, text: string): unknown {
+  const t = (text ?? '').trim();
+  if (kind === 'number') { const n = Number(t.replace('%', '')); return t !== '' && Number.isFinite(n) ? n : undefined; }
+  return t === '' || t === '-' ? undefined : t;
+}
+
 /** Built-in rule of the Risks register (RG-RSK): a next review date already past shows red, until the person saves rules of their own in the Layout panel. */
 export const DEFAULT_REVIEW_RULE: FormatRule = { id: 'default-next-review', col: 'f:next_review_date', op: 'days_past', value: 0, tone: 'red', scope: 'cell' };
 /** A closed risk needs no further review, so the built-in rule leaves it alone. */
