@@ -2,7 +2,7 @@
 --   1. outbound_claim (0613, latest body 5066): claims deliveries and returns secret_enc. Only the signed outbound_send job (OutboundService.drain applies jobContext('outbound_send')).
 --   2. company_score_manual_json and 3. company_score_assign_dates (0878): the signed job, or a signed-in person with contractors view (the API requires the module first).
 --      Both move from LANGUAGE sql to plpgsql so they can raise; results unchanged. assign_dates reads audit_log with the definer's RLS bypass.
---   4. wiki_page_history (8066): the signed job, or a signed-in person with library view (WikiService.get requires the module first). LANGUAGE sql moves to plpgsql.
+--   4. wiki_page_history (8066): the signed job, or a signed-in person with sites view (the wiki reads are scoped by the Sites view regions, WikiService.visibleSites). LANGUAGE sql moves to plpgsql.
 -- Same signatures, owners and results. EXECUTE is explicit in app_grants.sql (REVOKE FROM PUBLIC, GRANT to sham_app).
 -- Mirror: db/sql/9499_definer_doors_b.sql (byte-identical to prisma/migrations/9499_definer_doors_b/migration.sql).
 
@@ -66,9 +66,9 @@ CREATE OR REPLACE FUNCTION public.wiki_page_history(p uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE regs int[];
 BEGIN
-  -- door rule (9499, tighten only): the signed job, or a signed-in person who holds library view in at least one region (the API checks the module first); a bare session is refused.
+  -- door rule (9499, tighten only): the signed job, or a signed-in person who holds sites view in at least one region (the API checks the module first); a bare session is refused.
   IF NOT (public.app_ctx_get('via') IS NOT DISTINCT FROM 'job' AND public.app_ctx_get('job_name') IS NOT NULL) THEN
-    regs := public.wf_actor_regions('library', 'view');
+    regs := public.wf_actor_regions('sites', 'view');
     IF public.app_actor() IS NULL OR (regs IS NOT NULL AND cardinality(regs) = 0) THEN
       RAISE EXCEPTION 'wiki_page_history: sign in or job context required' USING ERRCODE = 'insufficient_privilege';
     END IF;
