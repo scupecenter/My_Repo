@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { EChart, type Palette } from "@/components/EChart";
+import { EChart, labelOn, type Palette } from "@/components/EChart";
 import { Card, num } from "./dashboardBits";
 import type { components } from "@/api/schema";
 
@@ -39,7 +39,7 @@ export function SitesTreemapBody({ d }: { d: Dash }) {
           itemStyle: { borderColor: p.card, borderWidth: 1, gapWidth: 1 },
           data: regions.map((r) => ({
             name: (ar && r.region_name_ar) || r.region_name,
-            children: STATUSES.map((s) => ({ name: t(`dash.charts.status.${s}`), value: r.by_overall_status[s] ?? 0, itemStyle: { color: colour[s] } })).filter((c) => c.value > 0),
+            children: STATUSES.map((s) => ({ name: t(`dash.charts.status.${s}`), value: r.by_overall_status[s] ?? 0, itemStyle: { color: colour[s] }, label: { color: labelOn(colour[s]) } })).filter((c) => c.value > 0),
           })),
         }],
       };
@@ -85,7 +85,7 @@ export function PipelineFunnelBody({ d }: { d: Dash }) {
       tooltip: { formatter: (i: { name: string; value: number }) => `${i.name}: ${t("dash.charts.sites", { n: i.value })}` },
       series: [{
         type: "funnel", sort: "none", left: "5%", width: "90%", top: 4, bottom: 4, gap: 2, minSize: "8%",
-        label: { show: true, position: "inside", color: "#fff", formatter: "{b}: {c}" },
+        label: { show: true, position: "inside", color: labelOn(p.accent), formatter: "{b}: {c}" },
         itemStyle: { borderColor: p.card, borderWidth: 1, color: p.accent },
         data: ms.map((m) => ({ name: (ar && m.name_ar) || m.name_en, value: m.done })),
       }],

@@ -359,6 +359,7 @@ Menu numbers (N-002): the Approvals and My Work totals are read on demand throug
 
 
 **Save warnings (1626, L7).** While an order (Procurement or Dismantle) is typed, the form shows the conflicts it would meet later (`GET /registers/{key}/save-warnings`, `register_save_warnings()`): team not allowed for the scope, no active contract for the scope on the order date, an expired permit on the site. They reuse the rules of the save and the gates, are read only and never block. Spec: `docs/specs/l7-save-warnings.md`.
+**Dashboard colour cues (DB-11).** No table, no endpoint. `components/EChart.tsx` (environment key, `labelOn`), `pages/dashboardBits.tsx` (`StatusGlyph`), `lib/siteMap.ts` (marker symbol). Status tokens untouched.
 
 **Rename code (DAY1-6).** The web sends `site-master-<menu>` screen keys for saved views and the filter builder of the Site Master menus (the server maps the old `site360-` key to the new one, 0158). UI and code only, no database object changes.
 **Delegation modules (gap 34).** `module_codes` becomes `delegation_grants` rows (every action per module); `deleg_covers` already matches a module and its screens. Read back by `modulesFromGrants`.

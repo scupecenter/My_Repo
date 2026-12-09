@@ -176,6 +176,8 @@ export function buildMapOption(ms: MapMark[], ctx: MapContext): Record<string, u
   const late = col('late'), sea = col('map-sea'), mute = col('mute');
   const point = (m: MapMark, size = 7) => ({
     value: [m.site.longitude, m.site.latitude], name: m.site.site_code, site: m.site.id, tip: ctx.tip(m.site),
+    // item 11: a late site is a diamond and an on-hold site a square, so the status is not carried by colour alone (the colours are unchanged)
+    symbol: m.site.late ? 'diamond' : m.light === 'hold' ? 'rect' : 'circle',
     symbolSize: m.site.late ? size + 3 : size,
     itemStyle: { color: m.colour, borderColor: m.site.late ? late : sea, borderWidth: m.site.late ? 2 : 1 },
   });

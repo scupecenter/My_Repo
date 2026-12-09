@@ -1,3 +1,4 @@
+import { AlertTriangle, Check, Circle, Pause, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
@@ -7,6 +8,17 @@ import { fmtNum, fmtPct, na } from "@/lib/dashFormat";
  * The shared card primitives of the dashboard (extracted from Dashboard.tsx unchanged, 0.15.98), so the follow-up
  * cards (dashboardOps.tsx) use the same design system: card, progress bar, KPI tile and the percentage format.
  */
+
+/**
+ * Item 11: a small shape beside a status colour, so the status does not rest on colour alone (check = good, triangle = at risk, cross = bad, pause = on hold,
+ * dot = open or not started). Decorative: the chip already carries the status as text. The colours themselves are not changed.
+ */
+export type GlyphKind = "good" | "risk" | "bad" | "hold" | "open";
+const GLYPH = { good: Check, risk: AlertTriangle, bad: X, hold: Pause, open: Circle } as const;
+export function StatusGlyph({ kind }: { kind: GlyphKind }) {
+  const I = GLYPH[kind];
+  return <I size={12} className="me-1 inline-block shrink-0 align-[-1px]" aria-hidden="true" data-glyph={kind} />;
+}
 
 export const pct = (n: number | null | undefined, digits = 1): string =>
   n === null || n === undefined ? na() : fmtPct(n, digits);
