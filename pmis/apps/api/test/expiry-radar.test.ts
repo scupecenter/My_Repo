@@ -75,6 +75,22 @@ describe('expiry_radar_notify', () => {
     expect(after.some((x) => x.title.includes('Expiry in 7 days or less'))).toBe(true);
   });
 
+  it('a lead time of 0 notices a record whose date is today, and not one that expired yesterday (FT-45)', async () => {
+    const roleId = await newRole(db);
+    const holder = await makeUser(db, { status: 'active' });
+    await addAssignment(db, holder.id, { roleId, regions: [REGION], modules: ['permits_hse'] });
+    await regCell(db, 'permits_hse', REGION, 'entry', { user: [holder.id] });
+    await db.query(`UPDATE settings SET value = jsonb_set(jsonb_set(value, '{enabled}', 'true'::jsonb), '{registers,permits_hse,lead_days}', '[0]'::jsonb) WHERE key = 'expiry.radar'`);
+    const dueToday = await permit({ valid_to: await today() });
+    await permit({ valid_to: await day(-1) });
+    await db.query('SELECT expiry_radar_notify()');
+    const mine = await notices(holder.id);
+    expect(mine).toHaveLength(1);
+    expect(mine[0]!.title).toContain('Expiry in 0 days or less');
+    expect(mine[0]).toMatchObject({ link: `/registers/permits_hse/records/${dueToday}` });
+    expect(mine[0]!.body).toMatch(/^0 day\(s\) left/);
+  });
+
   it('follows the setting: another lead list, another register field, and off', async () => {
     const roleId = await newRole(db);
     const holder = await makeUser(db, { status: 'active' });

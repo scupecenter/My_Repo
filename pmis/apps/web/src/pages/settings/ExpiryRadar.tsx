@@ -43,7 +43,7 @@ export function ExpiryRadar() {
   const addLead = (i: number) => {
     const n = Number(draft[i]);
     const r = v.rows[i]!;
-    if (!Number.isInteger(n) || n < 1 || n > 365 || r.lead_days.includes(n) || r.lead_days.length >= MAX_LEADS) return;
+    if ((draft[i] ?? '').trim() === '' || !Number.isInteger(n) || n < 0 || n > 365 || r.lead_days.includes(n) || r.lead_days.length >= MAX_LEADS) return;
     setRow(i, { lead_days: [...r.lead_days, n].sort((a, b) => a - b) });
     setDraft({ ...draft, [i]: '' });
   };
@@ -109,7 +109,7 @@ export function ExpiryRadar() {
                 ))}
                 {r.lead_days.length < MAX_LEADS && (
                   <span className="inline-flex items-center gap-1">
-                    <input type="number" min={1} max={365} className="input w-20" aria-label={t('radar.lead_add_label')} data-testid={`radar-lead-input-${id(r, i)}`} value={draft[i] ?? ''}
+                    <input type="number" min={0} max={365} className="input w-20" aria-label={t('radar.lead_add_label')} data-testid={`radar-lead-input-${id(r, i)}`} value={draft[i] ?? ''}
                       onChange={(e) => setDraft({ ...draft, [i]: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addLead(i); } }} />
                     <Tip text={t('radar.lead_add_hint')}>
                       <button type="button" className="btn px-2" aria-label={t('radar.lead_add_hint')} data-testid={`radar-lead-add-${id(r, i)}`} onClick={() => addLead(i)}><Plus size={14} /></button>
