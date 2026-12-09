@@ -3608,3 +3608,4 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | s13o | Done | #689 merged |
 | s13p | Done | #792 merged |
 | fr5-1 | In review | #3722 open (migration 9528: typed dependency links FS/SS/FF/SF, working-day lag, planning mode; features-review batch 5 PR 1/7) |
+| b12 | In review | #3739 open (migration 9534: schedule-health BEI/lag/FS warnings and site rollup cards; stacked on #3722) |

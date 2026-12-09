@@ -1724,6 +1724,8 @@
     "5": "Friday",
     "6": "Saturday"
   },
+  "schedHealth": {"title": "Schedule health warnings", "note": "Read-only schedule-quality warnings (never official metrics): a warning shows when the baseline execution index (BEI) falls below its minimum, when the share of dependency links with a positive lag exceeds the positive lag percent, or when finish-to-start links fall below the FS share percent.", "bei_min": "BEI minimum", "late_max_pct": "Positive delay, percent", "fs_min_pct": "FS links, percent", "bei_label": "BEI", "warn_bei": "BEI {{value}} is below {{threshold}}", "warn_positive_delay": "positive delay {{value}}% is above {{threshold}}%", "warn_fs_share": "FS links {{value}}% are below {{threshold}}%", "lag_max_pct": "Positive lag, percent", "warn_lag": "positive lag {{value}}% is above {{threshold}}%", "card_enabled": "Show the schedule-health line on the dashboard"},
+  "siteRollups": {"title": "Site rollup cards", "note": "Read-only cards on the site page, computed from the site\u2019s register records: a count, a sum, average, smallest or largest of a numeric field, or a field of the newest approved record. At most 20 cards.", "key": "Key", "register": "Register", "label_en": "Name in English", "label_ar": "Name in Arabic", "kind": "Kind", "kind_count": "Count", "kind_sum": "Sum", "kind_avg": "Average", "kind_min": "Smallest", "kind_max": "Largest", "kind_latest": "Latest approved", "field": "Field code", "remove": "Remove", "add": "Add a card"},
   "settings": {
     "mode_show_advanced": "Show advanced tabs",
     "mode_hide_advanced": "Hide advanced tabs",

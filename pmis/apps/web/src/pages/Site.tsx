@@ -12,6 +12,7 @@ import { LayoutPanel } from '@/components/LayoutPanel';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
 import { SiteGantt } from '@/components/SiteGantt';
 import { SiteSummaryStrip } from '@/components/SiteSummaryStrip';
+import { SiteRollups } from '@/components/SiteRollups';
 import type { TasksExportColumnCode } from '@/api/types';
 import { ArrowLeft, CalendarRange, Layers, Printer, Table2 } from 'lucide-react';
 import { useState } from 'react';
@@ -159,6 +160,7 @@ export function Site() {
             <SiteIdentity site={s} />
             <SiteAdminEdit site={s} />
             <SiteFields site={s} />
+            <SiteRollups siteId={s.id} />
           </div>
           <EntityRelated kind="site" id={s.id} />
           <SiteWeeklyDraft siteId={s.id} />
