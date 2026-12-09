@@ -1,4 +1,9 @@
 {
+  "boqItem": {
+    "none": "No stock item",
+    "unknown": "Not a warehouse item (fix it)",
+    "hint": "Pick the primary item. The contract baseline and the reconciliation match on it."
+  },
   "bundle": {
     "title": "Settings bundle",
     "note": "Download the settings listed below as one JSON file, and load such a file back here. Before anything is written you see exactly what would change; every change then goes through the normal save of that setting, with your reason and its audit entry.",
