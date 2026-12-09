@@ -178,6 +178,7 @@ interface FieldRow {
   derived: boolean;
   options: unknown;
   in_list: boolean;
+  in_form: boolean;
   section: string | null;
   section_ar: string | null;
   list_catalogue: string | null;
@@ -327,7 +328,7 @@ export class RegistersService {
   /** The raw field rows of a register with the catalogues they read (cached for one request). */
   private async fieldRows(key: string): Promise<{ rows: FieldRow[]; cats: Map<string, CatalogueInfo> }> {
     const rows = await this.db.tx.$queryRaw<FieldRow[]>(Prisma.sql`
-      SELECT rf.register_key, rf.code, rf.label_en, rf.label_ar, rf.field_type, rf.required, rf.derived, rf.options, rf.in_list, rf.section, rs.name_ar AS section_ar, rf.list_catalogue, rf.default_value, rf.prefill_from_last, rf.warn_duplicates
+      SELECT rf.register_key, rf.code, rf.label_en, rf.label_ar, rf.field_type, rf.required, rf.derived, rf.options, rf.in_list, rf.in_form, rf.section, rs.name_ar AS section_ar, rf.list_catalogue, rf.default_value, rf.prefill_from_last, rf.warn_duplicates
       FROM register_fields rf
       LEFT JOIN register_sections rs ON rs.register_key = rf.register_key AND rs.name_en = rf.section
       WHERE rf.register_key = ${key} AND rf.is_active ORDER BY rf.sort_order, rf.code COLLATE "C"`);
@@ -368,6 +369,7 @@ export class RegistersService {
         ...(f.field_type === 'text' && (f.options as { format?: string } | null)?.format === 'scan' ? { scan: true } : {}),
         locked: lockedCols.has(f.code),
         in_list: f.in_list,
+        ...(f.in_form === false ? { in_form: false } : {}),
         is_custom: false,
         ...(f.section ? { section: f.section } : {}),
         ...(f.section_ar ? { section_ar: f.section_ar } : {}),

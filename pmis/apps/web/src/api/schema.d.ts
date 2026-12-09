@@ -12468,7 +12468,7 @@ export interface paths {
         head?: never;
         /**
          * Edit a column (rename, required, section, order, visibility, deactivate, reactivate, change of type)
-         * @description A protected column (`is_system`) accepts only `label_en`, `label_ar`, `section`, `sort_order`, `in_list`, `in_filter`, `in_template`, `in_export`; any other key is 409 `system_field`.
+         * @description A protected column (`is_system`) accepts only `label_en`, `label_ar`, `section`, `sort_order`, `in_list`, `in_filter`, `in_template`, `in_export`, `in_form`, `in_import`; any other key is 409 `system_field`.
          *     A change of `field_type` or `list_catalogue` converts the stored values: 409 `conversion_blocked` when some value fails (the answer lists them), 409 `conversion_unconfirmed`
          *     when every value converts (send `confirm_conversion` true). Turning `required` on never blocks: the answer counts the records without a value (`records_missing_value`).
          *     A type change, a change of list and a deactivation or reactivation need a step-up.
@@ -26535,6 +26535,10 @@ export interface components {
             in_filter?: boolean;
             in_template?: boolean;
             in_export?: boolean;
+            /** @description 0.15.9553 (migration 9553). The column shows in the record form (false = the form skips it). */
+            in_form?: boolean;
+            /** @description 0.15.9553 (migration 9553). The import of the register file reads the column (false = the template column is grey and locked and never read). */
+            in_import?: boolean;
             /** @description 0.15.520 (migration 0640). Other names of the column that the data upload accepts as its header (sorted, distinct). In a patch the list replaces the old one. */
             import_aliases?: string[];
             /** @description 0.15.154. Prefilled on a new record (null or absent = none). */
@@ -26603,9 +26607,11 @@ export interface components {
             in_filter?: boolean;
             in_template?: boolean;
             in_export?: boolean;
+            in_form?: boolean;
+            in_import?: boolean;
             /** @description 0.15.520 (migration 0640). Other names of the column that the data upload accepts as its header (sorted, distinct). In a patch the list replaces the old one. */
             import_aliases?: string[];
-            reason: components["schemas"]["Reason"];
+            reason?: components["schemas"]["Reason"];
         };
         RegisterColumnPatch: {
             label_en?: string;
@@ -26626,9 +26632,11 @@ export interface components {
             in_filter?: boolean;
             in_template?: boolean;
             in_export?: boolean;
+            in_form?: boolean;
+            in_import?: boolean;
             /** @description 0.15.520 (migration 0640). Other names of the column that the data upload accepts as its header (sorted, distinct). In a patch the list replaces the old one. */
             import_aliases?: string[];
-            reason: components["schemas"]["Reason"];
+            reason?: components["schemas"]["Reason"];
         };
         RegisterColumnResult: {
             code: string;
@@ -26685,6 +26693,8 @@ export interface components {
             /** @description 0.12.5. Only for `child_list`: the columns of a row, in order. */
             columns?: components["schemas"]["RegisterFieldColumn"][];
             in_list?: boolean;
+            /** @description 0.15.9553 (migration 9553). The field shows in the record form; false = the form skips it (absent = shown). */
+            in_form?: boolean;
             /** @description 0.15.154. Prefilled on a new record by the form (absent = none). */
             default_value?: unknown;
             /** @description 0.15.731 (B3). On a new record the form prefills the field from the latest record of the chosen site (absent = no); never applied by the server. */

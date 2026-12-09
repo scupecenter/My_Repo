@@ -38,15 +38,15 @@ const newList = z.object({
   code: z.string().regex(/^[A-Z][A-Za-z0-9]{1,40}$/).optional(), name_en: z.string().trim().min(2).max(200), name_ar: label.nullable().optional(),
   values: z.array(z.object({ label_en: label, label_ar: label.nullable().optional() }).strict()).min(1).max(200),
 }).strict();
-const visibility = { in_list: z.boolean().optional(), in_filter: z.boolean().optional(), in_template: z.boolean().optional(), in_export: z.boolean().optional() };
+const visibility = { in_list: z.boolean().optional(), in_filter: z.boolean().optional(), in_template: z.boolean().optional(), in_export: z.boolean().optional(), in_form: z.boolean().optional(), in_import: z.boolean().optional() };
 const fieldBase = {
   label_en: label.optional(), label_ar: label.nullable().optional(), required: z.boolean().optional(), section: z.string().trim().min(1).max(120).nullable().optional(),
   sort_order: z.number().int().min(0).max(100000).optional(), list_catalogue: z.string().min(1).max(60).nullable().optional(), formula: formula.optional(), auto_number: autoNumber.optional(), currency: z.string().regex(/^[A-Z]{3}$/).nullable().optional(), ...visibility,
   columns: z.array(z.record(z.string(), z.unknown())).min(1).max(30).optional(),
   import_aliases: z.array(label).max(20).optional(),
 };
-const createBody = z.object({ ...fieldBase, label_en: label, code, field_type: z.enum(COLUMN_TYPES), new_list: newList.optional(), reason }).strict();
-const patchBody = z.object({ field_type: z.enum(COLUMN_TYPES).optional(), is_active: z.boolean().optional(), new_list: newList.optional(), confirm_conversion: z.boolean().optional(), reason, ...fieldBase }).strict();
+const createBody = z.object({ ...fieldBase, label_en: label, code, field_type: z.enum(COLUMN_TYPES), new_list: newList.optional(), reason: reason.optional() }).strict();
+const patchBody = z.object({ field_type: z.enum(COLUMN_TYPES).optional(), is_active: z.boolean().optional(), new_list: newList.optional(), confirm_conversion: z.boolean().optional(), reason: reason.optional(), ...fieldBase }).strict();
 const defaultBody = z.object({ value: z.union([z.string().max(2000), z.number(), z.boolean(), z.array(z.string().max(200)).max(200), z.null()]), reason }).strict();
 const prefillBody = z.object({ enabled: z.boolean(), reason }).strict();
 const warnDuplicatesBody = z.object({ enabled: z.boolean(), reason }).strict();
@@ -93,8 +93,10 @@ export class RegisterColumnsService {
   }
 
   /** The list of the new column: an existing catalogue, or a new one with its values (created in the same transaction). */
-  private async resolveList(b: { list_catalogue?: string | null; new_list?: z.infer<typeof newList> }, why: string): Promise<string | null | undefined> {
+  private async resolveList(b: { list_catalogue?: string | null; new_list?: z.infer<typeof newList> }, why: string | undefined): Promise<string | null | undefined> {
     if (!b.new_list) return b.list_catalogue;
+    // 9553: the reason of a column add is optional, but a new list keeps its own reason (the list doors require one).
+    if (!why) throw problems.validation([{ path: '/reason', code: 'required', message: 'A reason is needed to create the new list.' }]);
     const nl = b.new_list;
     const lcode = nl.code ?? (slug(nl.name_en, 38) || 'List') + Math.random().toString(36).slice(2, 5).toUpperCase();
     const c = /^[A-Z]/.test(lcode) ? lcode : `L${lcode}`;
@@ -127,7 +129,7 @@ export class RegisterColumnsService {
     const patch: Json = { ...rest };
     delete patch.new_list;
     if (catalogue !== undefined) patch.list_catalogue = catalogue;
-    return this.door(Prisma.sql`SELECT admin_reg_field_save(${key}::text, ${c}::text, true, ${JSON.stringify(patch)}::jsonb, ${why}::text, NULL::int, false) AS r`);
+    return this.door(Prisma.sql`SELECT admin_reg_field_save(${key}::text, ${c}::text, true, ${JSON.stringify(patch)}::jsonb, ${why ?? null}::text, NULL::int, false) AS r`);
   }
 
   /** A type change, a change of list, a deactivation and a reactivation need a fresh step-up; the database decides the rest (protected columns, conversion). */
@@ -140,7 +142,7 @@ export class RegisterColumnsService {
     const catalogue = await this.resolveList(b, why);
     const patch: Json = { ...rest };
     if (catalogue !== undefined) patch.list_catalogue = catalogue;
-    return this.door(Prisma.sql`SELECT admin_reg_field_save(${key}::text, ${field}::text, false, ${JSON.stringify(patch)}::jsonb, ${why}::text, ${version}::int, ${confirm ?? false}::boolean) AS r`);
+    return this.door(Prisma.sql`SELECT admin_reg_field_save(${key}::text, ${field}::text, false, ${JSON.stringify(patch)}::jsonb, ${why ?? null}::text, ${version}::int, ${confirm ?? false}::boolean) AS r`);
   }
 
   /** 0.15.103: the default value of a column (null clears it), prefilled on a new record by the form. */
