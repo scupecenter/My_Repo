@@ -11,7 +11,7 @@ import { PipelineFunnelBody, SitesTreemapBody } from "./dashboardCharts";
 import { PIPE_STYLES, PipelineFlow, PipelineList, effectivePipeStyle, isPhoneWidth, type PipeStyle } from "./dashboardPipelineStyles";
 import { Check, ChevronDown, Download, Link2, MonitorPlay, PencilLine, Printer, RotateCcw, Share2 } from "lucide-react";
 import { loadPref, savePref } from "@/lib/localPref";
-import { DASH_DENSITIES, DASH_NUMBER_SIZES, useDashPrefs, type DashDensity, type DashNumberSize } from "@/lib/dashPrefs";
+import { DASH_DENSITIES, DASH_NUMBER_SIZES, DASH_TV_SECONDS, DASH_TV_ZOOMS, nextRotationTab, useDashPrefs, type DashDensity, type DashNumberSize, type DashTvZoom } from "@/lib/dashPrefs";
 import { LayoutPanel } from "@/components/LayoutPanel";
 import { useDownloadGate } from '@/lib/downloadGate';
 import { useDashPrintSettings } from "@/api/dashPrint";
@@ -746,6 +746,19 @@ export function Dashboard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cmpAll.remember, userId]);
   useApplyDefaultFilter({ on: defFilter.enabled, user: userId, sp, apply: (f) => setParam({ ...f }) });
+  // DB-P3: TV mode with rotation on (off by default): the wall screen moves through the tabs the reader can open, every few seconds. A tab without a view is skipped.
+  const tvOn = sp.get("tv") === "1";
+  const rotation = tvOn && dashPrefs.tv_rotate ? DASH_TABS.filter((k) => tabsAllowed.includes(k) && (k === "pmo" || !d || (d.filters.views ?? []).some((v) => v.code === tabView(k)))) : [];
+  const rotationKey = rotation.join(",");
+  useEffect(() => {
+    if (rotation.length < 2) return;
+    const id = window.setInterval(() => {
+      const n = nextRotationTab(rotation, tab);
+      if (n) setParam({ tab: n });
+    }, dashPrefs.tv_rotate_seconds * 1000);
+    return () => window.clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rotationKey, tab, dashPrefs.tv_rotate_seconds]);
   const selectTab = (next: DashTab) => {
     writeRemembered(userId, next);
     setParam({ tab: next });
@@ -1363,6 +1376,21 @@ export function Dashboard() {
                   </select>
                   <span className="mt-1 block text-mute">{t("dashView.number_size_hint")}</span>
                 </label>
+                <fieldset className="space-y-2 rounded-md border border-line p-2" data-testid="dash-view-tv">
+                  <legend className="px-1 font-semibold">{t('dashView.tv')}</legend>
+                  <label className="block" htmlFor="dash-view-tvzoom">{t('dashView.tv_zoom')}
+                    <select id="dash-view-tvzoom" className="input mt-1 w-full" data-testid="dash-view-tvzoom" value={dashPrefs.tv_zoom} onChange={(e) => setDashPrefs({ tv_zoom: e.target.value as DashTvZoom })}>
+                      {(Object.keys(DASH_TV_ZOOMS) as DashTvZoom[]).map((z) => <option key={z} value={z}>{t(`dashView.size_${z}`)}</option>)}
+                    </select>
+                  </label>
+                  <label className="flex items-center gap-2"><input type="checkbox" data-testid="dash-view-tvrotate" checked={dashPrefs.tv_rotate} onChange={(e) => setDashPrefs({ tv_rotate: e.target.checked })} />{t('dashView.tv_rotate')}</label>
+                  <label className="block" htmlFor="dash-view-tvsec">{t('dashView.tv_seconds')}
+                    <select id="dash-view-tvsec" className="input mt-1 w-full" data-testid="dash-view-tvsec" disabled={!dashPrefs.tv_rotate} value={dashPrefs.tv_rotate_seconds} onChange={(e) => setDashPrefs({ tv_rotate_seconds: Number(e.target.value) })}>
+                      {DASH_TV_SECONDS.map((n) => <option key={n} value={n}>{t('dashView.tv_n_seconds', { n })}</option>)}
+                    </select>
+                  </label>
+                  <p className="text-xs text-mute">{t('dashView.tv_hint')}</p>
+                </fieldset>
                 <p className="text-xs text-mute">{t("dashView.saved_here")}</p>
               </>
             ),

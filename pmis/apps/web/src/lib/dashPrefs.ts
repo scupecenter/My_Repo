@@ -12,17 +12,28 @@ export type DashDensity = (typeof DASH_DENSITIES)[number];
 export const DASH_NUMBER_SIZES = ['standard', 'large', 'xlarge'] as const;
 export type DashNumberSize = (typeof DASH_NUMBER_SIZES)[number];
 
-export type DashPrefs = { density: DashDensity; number_size: DashNumberSize };
-export const DASH_PREF_DEFAULTS: DashPrefs = { density: 'comfortable', number_size: 'standard' };
+/** DB-P3: TV mode (/dashboard?tv=1). The text zoom of the wall screen, and the optional rotation through the tabs (off by default). */
+export const DASH_TV_ZOOMS = { standard: 1.2, large: 1.4, xlarge: 1.6 } as const;
+export type DashTvZoom = keyof typeof DASH_TV_ZOOMS;
+export const DASH_TV_SECONDS = [15, 30, 60, 120] as const;
+
+export type DashPrefs = { density: DashDensity; number_size: DashNumberSize; tv_zoom: DashTvZoom; tv_rotate: boolean; tv_rotate_seconds: number };
+export const DASH_PREF_DEFAULTS: DashPrefs = { density: 'comfortable', number_size: 'standard', tv_zoom: 'standard', tv_rotate: false, tv_rotate_seconds: 30 };
 const KEY = 'dash.prefs';
 const listeners = new Set<() => void>();
 let cache: { raw: string | null; value: DashPrefs } | null = null;
+
+/** The tab after `current` in the rotation (wraps; a current tab that left the list starts again at the first). */
+export const nextRotationTab = <T extends string>(list: readonly T[], current: T): T | undefined => list.length ? list[(list.indexOf(current) + 1) % list.length] : undefined;
 
 export function sanitizeDashPrefs(raw: unknown): DashPrefs {
   const r = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
   return {
     density: (DASH_DENSITIES as readonly unknown[]).includes(r.density) ? (r.density as DashDensity) : DASH_PREF_DEFAULTS.density,
     number_size: (DASH_NUMBER_SIZES as readonly unknown[]).includes(r.number_size) ? (r.number_size as DashNumberSize) : DASH_PREF_DEFAULTS.number_size,
+    tv_zoom: typeof r.tv_zoom === 'string' && r.tv_zoom in DASH_TV_ZOOMS ? (r.tv_zoom as DashTvZoom) : DASH_PREF_DEFAULTS.tv_zoom,
+    tv_rotate: r.tv_rotate === true,
+    tv_rotate_seconds: (DASH_TV_SECONDS as readonly unknown[]).includes(r.tv_rotate_seconds) ? (r.tv_rotate_seconds as number) : DASH_PREF_DEFAULTS.tv_rotate_seconds,
   };
 }
 
