@@ -1,0 +1,1 @@
+- Workflow editor (G-C13; web only): the task form shows a read-only card "Registers feeding this task" (the active task source rules of the task) with a link to Settings > Registers > Columns. No API, migration or right change.
