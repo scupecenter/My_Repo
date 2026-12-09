@@ -6623,6 +6623,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reports/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The report deliveries, newest first
+         * @description 0.15.9603. Each delivery carries the report key, the params, `as_of`, the row count, the note, who sent it and when, and its recipients with the
+         *     per-recipient `status` and `error`. Query `limit`, 1 to 200, default 50.
+         */
+        get: operations["listReportDeliveries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/deliveries/{delivery_id}/snapshot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The saved run of one delivery
+         * @description 0.15.9603. 404 `not_found` for an unknown id. The snapshot saved by `POST /reports/{key}/send`, the same shape as the answer of
+         *     `POST /reports/{key}/run`.
+         */
+        get: operations["getReportDeliverySnapshot"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/{key}/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a ready report to system users (snapshot saved, mail queued)
+         * @description 0.15.9603. 404 `not_found` for an unknown key. The body is the run body of `POST /reports/{key}/run` plus `recipients` (1 to 20 system users; 422
+         *     `validation_failed` otherwise) and an optional `note` of at most 500 characters. Saves a snapshot of the run, logs each recipient and queues a text
+         *     mail with a link and no data. The register read rules of the run apply unchanged.
+         */
+        post: operations["sendReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reports/contractor-performance": {
         parameters: {
             query?: never;
@@ -43547,6 +43611,98 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listReportDeliveries: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The deliveries. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getReportDeliverySnapshot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                delivery_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The snapshot. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    sendReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    region_id?: number;
+                    from?: string;
+                    to?: string;
+                    /** Format: uuid */
+                    company_id?: string;
+                    /** @enum {string} */
+                    group_by?: "state" | "region" | "record_type" | "site_code";
+                    recipients: string[];
+                    note?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Queued. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getContractorPerformance: {

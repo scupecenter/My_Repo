@@ -1,0 +1,5 @@
+-- 9603_report_send_contract (route-sweep contract sync, PR #3260, replaces #2861)
+-- Mirror: apps/api/prisma/migrations/9603_report_send_contract/migration.sql (kept byte-identical).
+-- Contract sync only: documents POST /reports/{key}/send, GET /reports/deliveries and
+-- GET /reports/deliveries/{delivery_id}/snapshot (P8 step 4a) in contracts/openapi.yaml
+-- (contract 0.15.9603). No DDL, no data change, no grant.

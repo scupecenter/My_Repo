@@ -4,6 +4,7 @@ info:
   version: 0.15.156
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9603 (2026-12-09): sending a ready report to system users (P8 step 4a, on top of the Report Center of 0.15.9602 / PR #920; rebuilt on current main, replaces PR #2861; contract-sync migration 9603, mirror `db/sql/9603_report_send_contract.sql`; no table, no data change of its own). Additive. `POST /reports/{key}/send` (`sendReport`): saves a snapshot of the run (same body as the run plus `recipients`, 1 to 20 system users, and an optional `note` of at most 500 characters; 422 `validation_failed` otherwise; 404 `not_found` for an unknown key), logs each recipient and queues a text mail with a link and no data; 201 with the delivery `id`, `as_of` and the recipient count. `GET /reports/deliveries` (`listReportDeliveries`; query `limit`, 1 to 200, default 50): the deliveries, newest first, each with its recipients and per-recipient `status` and `error`. `GET /reports/deliveries/{delivery_id}/snapshot` (`getReportDeliverySnapshot`; 404 `not_found` for an unknown id): the saved run of one delivery, the same shape as `POST /reports/{key}/run`. The register read rules of the run apply unchanged.
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
     - 0.15.4819 (2026-12-03): U-09 first slice and fold step 1 (migrations 4814 and 4819, mirrors `db/sql/4814_locks_one_view.sql`, `db/sql/4819_register_locks_mirror.sql`). Additive, database only: view `locks_open`, functions `lock_set`, `lock_parity`, kind `register_record` in `entity_locks`. No route or key.
     - 0.15.2785 (2026-12-03, SETTINGS-GAP A): the System values screen (migration 2785, mirror `db/sql/2785_system_values_timing.sql`). Additive. `GET`/`PUT /settings/system-values/{group}` edit keys of the settings table that the database already read and no screen edited. Group `timing`: `invitations.expiry_hours` (1 to 720), `drafts.retention_days` (1 to 365), `dashboard.snapshot_catchup_days` (1 to 31), `mail.retry_minutes` (1 to 10 steps of 1 to 1440 minutes). Same limits the readers clamp to. `admin.settings` (read: view; write: edit for all regions), reason, If-Match, audit `system_values_update`. Functions `system_values_catalogue`, `system_values_json`, `admin_save_system_values`. No table, permission key or role.
@@ -10570,6 +10571,77 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /reports/deliveries:
+    get:
+      tags: [registers]
+      operationId: listReportDeliveries
+      summary: The report deliveries, newest first
+      description: |
+        0.15.9603. Each delivery carries the report key, the params, `as_of`, the row count, the note, who sent it and when, and its recipients with the
+        per-recipient `status` and `error`. Query `limit`, 1 to 200, default 50.
+      parameters:
+      - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+      responses:
+        '200':
+          description: The deliveries.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /reports/deliveries/{delivery_id}/snapshot:
+    get:
+      tags: [registers]
+      operationId: getReportDeliverySnapshot
+      summary: The saved run of one delivery
+      description: |
+        0.15.9603. 404 `not_found` for an unknown id. The snapshot saved by `POST /reports/{key}/send`, the same shape as the answer of
+        `POST /reports/{key}/run`.
+      parameters:
+      - {name: delivery_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The snapshot.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /reports/{key}/send:
+    post:
+      tags: [registers]
+      operationId: sendReport
+      summary: Send a ready report to system users (snapshot saved, mail queued)
+      description: |
+        0.15.9603. 404 `not_found` for an unknown key. The body is the run body of `POST /reports/{key}/run` plus `recipients` (1 to 20 system users; 422
+        `validation_failed` otherwise) and an optional `note` of at most 500 characters. Saves a snapshot of the run, logs each recipient and queues a text
+        mail with a link and no data. The register read rules of the run apply unchanged.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [recipients]
+              properties:
+                region_id: {type: integer, minimum: 1, maximum: 99}
+                from: {type: string, pattern: '^\d{4}-\d{2}-\d{2}$'}
+                to: {type: string, pattern: '^\d{4}-\d{2}-\d{2}$'}
+                company_id: {type: string, format: uuid}
+                group_by: {type: string, enum: [state, region, record_type, site_code]}
+                recipients: {type: array, minItems: 1, maxItems: 20, items: {type: string, format: uuid}}
+                note: {type: string, maxLength: 500}
+              additionalProperties: false
+      responses:
+        '201':
+          description: Queued.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /reports/contractor-performance:
     get:
       tags: [registers]
