@@ -51,6 +51,10 @@ function StudioBody({ v, liveNo, versions }: { v: WorkflowVersion; liveNo: numbe
   const canEdit = v.can_edit === true;
   const edit = canEdit && isDraft;
   const struct = edit && !frozen;
+  // GAP-2: inserting a new task is allowed on a published version too (B8), so the open-sites option of the insert can be reached at all:
+  // the Studio used to offer task inserts on drafts only, where the option is a no-op (open_sites is 0 on a draft). Milestones and gates
+  // stay draft-only (struct), and the structural freeze still blocks the add menu, as it does today.
+  const insertTask = canEdit && !frozen;
   const why = !canEdit ? t('wfe.readonly') : !isDraft ? t('wfe.draft_only_why') : frozen ? t('wfe.frozen_why', { date: until ?? '' }) : null;
   const W = useWrites(v.version, etag);
   const { askReason, node } = useAsk();
@@ -60,7 +64,7 @@ function StudioBody({ v, liveNo, versions }: { v: WorkflowVersion; liveNo: numbe
   const totals = useWeightTotals(v.version).data?.items ?? [];
   const create = useCreateDraft();
   const busy = Object.values(W).some((m) => m.isPending);
-  const can: Can = { edit, struct, why, busy };
+  const can: Can = { edit, struct, insertTask, why, busy };
 
   const [sel, setSel] = useState<StudioSel>(null);
   const [view, setView] = useState<View>('form');
@@ -116,7 +120,7 @@ function StudioBody({ v, liveNo, versions }: { v: WorkflowVersion; liveNo: numbe
             <Popover.Trigger asChild><button type="button" className="btn min-h-11" data-testid="studio-add-menu" aria-haspopup="menu" disabled={!isDraft && !canEdit}><Plus size={14} aria-hidden />{t('studio.add_new')}</button></Popover.Trigger>
             <Popover.Portal>
               <Popover.Content align="start" sideOffset={6} role="menu" aria-label={t('studio.add_new')} className="card z-[60] w-64 p-1 shadow-lg" data-testid="studio-add-menu-list">
-                <button type="button" role="menuitem" className={menuItem} data-testid="studio-menu-task" disabled={!struct} title={!struct ? why ?? undefined : undefined} onClick={() => startAdd('task')}>{t('studio.menu_task')}</button>
+                <button type="button" role="menuitem" className={menuItem} data-testid="studio-menu-task" disabled={!insertTask} title={!insertTask ? why ?? undefined : undefined} onClick={() => startAdd('task')}>{t('studio.menu_task')}</button>
                 <button type="button" role="menuitem" className={menuItem} data-testid="studio-menu-milestone" disabled={!struct} title={!struct ? why ?? undefined : undefined} onClick={() => startAdd('milestone')}>{t('studio.new_milestone')}</button>
                 <button type="button" role="menuitem" className={menuItem} data-testid="studio-menu-gate" disabled={!struct} title={!struct ? why ?? undefined : undefined} onClick={() => startAdd('gate')}>{t('studio.new_gate')}</button>
                 <button type="button" role="menuitem" className={menuItem} data-testid="studio-menu-column" disabled={!canEdit} title={!canEdit ? t('studio.columns.readonly') : undefined} onClick={() => startAdd('column')}>{t('studio.menu_column')}</button>
@@ -141,7 +145,7 @@ function StudioBody({ v, liveNo, versions }: { v: WorkflowVersion; liveNo: numbe
         </div>
         <div className={asList && step === 'tree' ? 'hidden' : step === 'tree' ? '' : 'hidden md:block'}>
           <button type="button" className="btn mb-2 min-h-11 w-full" data-testid="studio-show-lists" onClick={() => { setAsList(true); setStep('tree'); setView('form'); }}>{t('studioLists.back_to_lists')}</button>
-          <StudioTree s={struc} version={v.version} isDraft={isDraft} query={query} expanded={open} onToggle={toggle} sel={sel} edited={edited} nm={nm} onSelect={(x) => { select(x); setAsList(false); }} onAddTask={(m) => startAdd('task', m)} canAdd={struct} why={why} />
+          <StudioTree s={struc} version={v.version} isDraft={isDraft} query={query} expanded={open} onToggle={toggle} sel={sel} edited={edited} nm={nm} onSelect={(x) => { select(x); setAsList(false); }} onAddTask={(m) => startAdd('task', m)} canAdd={insertTask} why={why} />
         </div>
         <main className={`${step === 'detail' ? '' : 'hidden'} min-w-0 space-y-3 md:block`} aria-label={t('studio.title')} data-testid="studio-centre">
           <button type="button" className="btn min-h-11 md:hidden" data-testid="studio-back" onClick={() => setStep('tree')}><ArrowLeft size={14} aria-hidden className="rtl:rotate-180" />{t('wfe.back')}</button>
