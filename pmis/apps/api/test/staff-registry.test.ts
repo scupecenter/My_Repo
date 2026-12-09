@@ -14,13 +14,13 @@ import { Actor, actor, groupWith, newRole, plainAdmin } from './wf-helpers';
  * settings back to the default (everyone sees email and phone) at the end. All people and numbers are synthetic.
  * The migration seeds nothing (Q611): the suite loads the synthetic draft db/seed/staff-registry.draft.csv itself, as the superuser.
  */
-const PMIS = join(__dirname, '..', '..', '..');
+const SHAM = join(__dirname, '..', '..', '..');
 const DRAFT_COLUMNS = ['employee_id', 'name_en', 'name_ar', 'email', 'phone', 'position', 'team', 'main_role', 'region', 'status', 'notes'] as const;
 type DraftRow = Record<(typeof DRAFT_COLUMNS)[number], string>;
 
 /** The draft CSV (one header line, commas, a field may be quoted). */
 function draftRows(): DraftRow[] {
-  const lines = readFileSync(join(PMIS, 'db', 'seed', 'staff-registry.draft.csv'), 'utf8').split(/\r?\n/).filter((l) => l.trim());
+  const lines = readFileSync(join(SHAM, 'db', 'seed', 'staff-registry.draft.csv'), 'utf8').split(/\r?\n/).filter((l) => l.trim());
   return lines.slice(1).map((line) => {
     const cells = [...line.matchAll(/(?:^|,)(?:"([^"]*)"|([^,]*))/g)].map((m) => m[1] ?? m[2] ?? '');
     return Object.fromEntries(DRAFT_COLUMNS.map((c, i) => [c, cells[i] ?? ''])) as DraftRow;
@@ -125,7 +125,7 @@ describe('GET /staff-registry/{employee_id}: the hover card', () => {
     expect((await card(plain, row.id)).body).toMatchObject({ employee_id: row.id, status: 'inactive' });
     const sql = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '0142_staff_registry_api', 'migration.sql'), 'utf8');
     expect(sql).not.toMatch(/INSERT INTO staff_registry\s*\(/);
-    expect(readFileSync(join(PMIS, 'db', 'sql', '141_staff_registry_api.sql'), 'utf8')).toBe(sql);
+    expect(readFileSync(join(SHAM, 'db', 'sql', '141_staff_registry_api.sql'), 'utf8')).toBe(sql);
     expect(draftRows()).toHaveLength(25);
     const seeded = await db.query(`SELECT count(*)::int AS n FROM staff_registry WHERE employee_id < '2000' AND email LIKE '%@example.com'`);
     expect(seeded.rows[0].n).toBe(25);
