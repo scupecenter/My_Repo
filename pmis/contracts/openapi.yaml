@@ -543,6 +543,7 @@ info:
 
     - 0.15.4967 (2026-12-01): test-only diagnostic of the dashboard export time (no migration, no path, no schema change). Additive and informational; the label is a history entry only.
     - 0.15.826 (2026-11-28): the company document expiry rule of the Automation centre (automation item 1; migration 0824, mirror `db/sql/823_company_doc_expiry_alert.sql`). Additive. A new alert kind `company_doc_expiry` (params `type_code`, `days`) in `AlertRule.kind`, `AlertRuleInput.kind` and the catalogue of `GET /settings/alert-rules`. No new path.
+    - 0.15.1532 (2026-12-02): contract payment installments and end reminders (R13 and R14; migration 1532, mirror `db/sql/1532_contract_payment_end_reminders.sql`). Additive and off by default from Settings. Group membership gains an end date: `PUT /groups/{id}/members/{user}/end` (`setGroupMemberEnd`, through the guarded new function of migration 1532, one documented EXECUTE grant). Contract payment installments every 6 or 12 months and reminders before delegations, roles and group memberships end. No new table grant to the application role.
     ## Changes since 0.1
     - **Auth**: `GET /auth/login` accepts `identifier` (email, 4-digit employee ID or E.164 phone) and answers 302 the same way whether or not it matches; rate limited (ADR 0002 §9b). Local password sign-in stays deferred and is not in the contract.
     - **Staff registry** (`staff-registry`): search, hover card with visibility applied, create, update, deactivate, reactivate, template import, field-visibility settings.
