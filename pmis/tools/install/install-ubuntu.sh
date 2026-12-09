@@ -1091,7 +1091,7 @@ SMOKE_URL="https://127.0.0.1"; [[ $HTTPS_PORT == 443 ]] || SMOKE_URL="https://12
 # With the account created in this run, the signed-in screens are checked too (the password stays in this process only).
 if (( NEED_ADMIN )); then export SMOKE_IDENTIFIER="$ADMIN_EMAIL" SMOKE_PASSWORD="$ADMIN_PASSWORD"; fi
 unset ADMIN_PASSWORD
-bash "$SCRIPT_DIR/smoke-test.sh" "$SMOKE_URL" || warn "The smoke test reported problems (above). Check: journalctl -u gsdn-pmis-api -n 100; then run: bash $SCRIPT_DIR/smoke-test.sh"
+bash "$SCRIPT_DIR/smoke-test.sh" "$SMOKE_URL" || warn "The smoke test reported problems (above). Check: journalctl -u sham-api -n 100; then run: bash $SCRIPT_DIR/smoke-test.sh"
 
 unset SMOKE_IDENTIFIER SMOKE_PASSWORD
 
