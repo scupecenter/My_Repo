@@ -38,7 +38,7 @@ beforeAll(async () => {
   app = await startApp();
   db = await superDb();
   admin = await plainAdmin(app, db);
-  user = await actor(app, db, { level: "entry", grants: [], regions: [] });
+  user = await actor(app, db, { level: "entry", grants: [], regions: [5] });
   await db.query(`DELETE FROM notifications WHERE user_id = $1`, [user.user.id]);
 }, 120_000);
 
