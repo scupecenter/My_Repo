@@ -126,6 +126,7 @@ CREATE TABLE IF NOT EXISTS public.site_access_secrets (
   rotated_at timestamptz
 );
 ALTER TABLE public.site_access_secrets ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.site_access_secrets FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON public.site_access_secrets FROM PUBLIC;
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
