@@ -1,4 +1,4 @@
-# Extra 6: merge duplicate companies (Telecom Site Delivery Workspace)
+# Extra 6: merge duplicate companies (Sham PMIS)
 
 Settings > Data > Imports > "Merge duplicate companies" (System Admin only). Migration 1901, contract 0.15.1901. The sites part is 0823 (`extra-6-merge-sites.md`); this is the companies part, on the same approved pattern.
 
