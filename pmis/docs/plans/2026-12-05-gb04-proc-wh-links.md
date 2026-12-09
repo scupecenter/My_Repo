@@ -1,6 +1,6 @@
 # G-B04 (1 of 3): entry-time validation for the procurement/warehouse links
 
-Date: 2026-12-05. Owner: Muse. Review: registers best-practice review 2026-12-05, §2.7 (G-B04).
+Date: 2026-12-05. Review: registers best-practice review 2026-12-05, §2.7 (G-B04).
 
 ## Problem
 
