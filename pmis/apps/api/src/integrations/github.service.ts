@@ -17,7 +17,8 @@ type Json = Record<string, unknown>;
 const reason = z.string().trim().min(3).max(500);
 const saveRepoBody = z.object({
   full_name: z.string().trim().min(3).max(200),
-  webhook_secret: z.string().min(16).max(200),
+  /** Required for a new repository; left out for an existing one it keeps the stored secret (PROP-GITHUB-REGION-SETTINGS, 9397). */
+  webhook_secret: z.string().min(16).max(200).optional(),
   active: z.boolean().optional(),
   region_id: z.number().int().positive().nullable().optional(),
   reason,
@@ -93,14 +94,16 @@ export class GithubService {
     return { items: rows[0]?.r ?? [] };
   }
 
-  /** POST /settings/integrations/github/repos: creates or updates a repository (the secret is stored encrypted). */
+  /** POST /settings/integrations/github/repos: creates or updates a repository (the secret is stored encrypted; omitted on an update it stays as it is). */
   async saveRepo(raw: unknown): Promise<Json> {
     // Admin first, before validation: a non-admin gets 403 whatever the body holds (the door re-checks in the database).
     await this.access.requireAdmin('admin.settings', 'edit');
     const b = parse(saveRepoBody, raw);
     const fullName = b.full_name.trim().toLowerCase();
-    const enc = encryptSecret(this.encKey(), fullName, Buffer.from(b.webhook_secret, 'utf8'));
-    const payload: Json = { full_name: fullName, webhook_secret_enc: enc, active: b.active ?? true };
+    const payload: Json = { full_name: fullName };
+    if (b.active !== undefined) payload.active = b.active;
+    // no secret in the body: the door keeps an existing repository's secret and refuses a new repository without one
+    if (b.webhook_secret !== undefined) payload.webhook_secret_enc = encryptSecret(this.encKey(), fullName, Buffer.from(b.webhook_secret, 'utf8'));
     if (b.region_id !== undefined) payload.region_id = b.region_id;
     return this.door(Prisma.sql`SELECT github_repo_save(${JSON.stringify(payload)}::jsonb, ${b.reason}::text) AS r`);
   }

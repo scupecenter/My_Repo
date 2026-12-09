@@ -389,6 +389,20 @@ const secPagesView = () => ({
   ],
   updated_at: secPages.updated_at, updated_by: secPagesBy, version: secPages.version, can_edit: isAdmin(),
 });
+/** 0.15.901 (migration 0901): the inbound-mail door (off by default) and its review drafts, in memory. */
+interface EmailInDraftMock { id: string; received_at: string; message_id: string | null; from: string; to: string; subject: string; body: string; spf: string | null; dkim: string | null;
+  status: 'pending' | 'converted' | 'discarded'; review: { at: string; by: { id: string; display_name: string; employee_id: string | null } | null; note: string; record_id: string | null } | null }
+const emailIn: { enabled: boolean; token: string; allowlist: string[]; require_auth_results: boolean; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
+  { enabled: false, token: '', allowlist: [], require_auth_results: true, version: 1, updated_at: null, updated_by: null };
+const emailInView = () => ({ enabled: emailIn.enabled, has_token: emailIn.token !== '', allowlist: emailIn.allowlist, require_auth_results: emailIn.require_auth_results,
+  updated_at: emailIn.updated_at, updated_by: emailIn.updated_by, version: emailIn.version, can_edit: isAdmin() });
+const emailInDrafts: EmailInDraftMock[] = [
+  { id: uid('e1'), received_at: '2026-11-28T09:15:00.000Z', message_id: '<m1@gw>', from: 'site.agent@example.com', to: 'inbound@workspace.example.com',
+    subject: 'Pump station access blocked', body: 'The access road to the pump station is closed since Tuesday. The crew cannot reach the site.', spf: 'pass', dkim: 'pass', status: 'pending', review: null },
+  { id: uid('e2'), received_at: '2026-11-27T14:02:00.000Z', message_id: '<m2@gw>', from: 'unknown@elsewhere.example', to: 'inbound@workspace.example.com',
+    subject: 'Old note', body: 'An old note, already handled.', spf: 'pass', dkim: 'pass', status: 'discarded',
+    review: { at: '2026-11-27T15:00:00.000Z', by: { id: uid('9999'), display_name: 'Admin', employee_id: '9999' }, note: 'Handled outside the workspace.', record_id: null } },
+];
 /** 0.15.193: the download lock categories (templates, uploaded files, generated documents), in memory, all off by default. */
 export const dlocks: { templates: boolean; uploaded_files: boolean; generated_documents: boolean; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
   { templates: false, uploaded_files: false, generated_documents: false, version: 1, updated_at: null, updated_by: null };
@@ -648,6 +662,10 @@ const bandsView = () => ({ ...bandsState });
 /** Outbound notifications (contract 0.15.475): the switch is OFF by default, no destination, version 0 until the first save. */
 type ObDest = { id: string; kind: 'webhook' | 'email' | 'chat'; label: string; target: string; has_secret: boolean; events: string[]; registers: string[]; active: boolean; archived_at: string | null; updated_at: string; queued: number; dead: number };
 let obState = { version: 0, enabled: false, destinations: [] as ObDest[] };
+/** FT-14 + PROP-GITHUB-REGION-SETTINGS: the GitHub repositories (the secret is write-only; it is never listed). Module state, so tests do not assume an empty list. */
+interface GhRepo { id: string; full_name: string; active: boolean; region_id: number | null; created_at: string; updated_at: string; version: number; links: number; secret_set: boolean }
+let ghRepos: GhRepo[] = [];
+const ghView = (r: GhRepo) => { const { secret_set: _s, ...v } = r; return v; };
 const obView = () => ({ enabled: obState.enabled, locked: false, version: obState.version, event_kinds: ['task_assigned', 'task_rejected', 'reassigned', 'assignment_request', 'followed_change', 'site_draft_assigned', 'site_draft_approved', 'site_draft_returned', 'absence_alert', 'import_batch', 'record_created', 'record_status_changed', 'record_approved', 'record_deleted', 'approval_due', 'sla_escalation', 'record_rejected', 'gate_passed', 'record_cancelled', 'sla_not_started', 'sla_missing_attachment', 'sla_near_max', 'sla_exceeded', 'sla_record_breach', 'sla_record_warning', 'sla_record_overdue', 'sla_task_warning', 'sla_task_overdue', 'due_date', 'expiry_radar', 'team_safety_cert', 'alert_rule', 'snag_raised', 'snag_closed', 'risk_raised', 'risk_changed'], register_keys: ['issues', 'risks', 'permits'], destinations: obState.destinations });
 
 /** Goals (contract 0.15.160): the list in memory; the progress is a fixed demo count against each goal. */
@@ -1060,6 +1078,41 @@ export const settingsHandlers = [
     return HttpResponse.json(obView());
   }),
   http.get(`${B}/settings/integrations/outbound/deliveries`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: [] }); }),
+  // ------------------------------------------------------------------ GitHub repositories (FT-14, PROP-GITHUB-REGION-SETTINGS)
+  http.get(`${B}/settings/integrations/github/repos`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: ghRepos.map(ghView) }); }),
+  http.post(`${B}/settings/integrations/github/repos`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as { full_name?: string; webhook_secret?: string; active?: boolean; region_id?: number | null; reason?: string };
+    const name = (b.full_name ?? '').trim().toLowerCase();
+    const cur = ghRepos.find((r) => r.full_name === name);
+    const errs: { path: string; code: string }[] = [];
+    if (!/^[a-z0-9_.-]+\/[a-z0-9_.-]+$/.test(name)) errs.push({ path: '/full_name', code: 'invalid' });
+    if (b.webhook_secret !== undefined && b.webhook_secret.length < 16) errs.push({ path: '/webhook_secret', code: 'invalid' });
+    if (!cur && b.webhook_secret === undefined) errs.push({ path: '/webhook_secret', code: 'invalid' });
+    if (b.region_id != null && (b.region_id < 1 || b.region_id > 7)) errs.push({ path: '/region_id', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    const now = new Date().toISOString();
+    if (cur) {
+      // an existing repository: no secret in the body keeps the stored one
+      const next = { ...cur, active: b.active ?? cur.active, region_id: b.region_id === undefined ? cur.region_id : b.region_id, secret_set: cur.secret_set || b.webhook_secret !== undefined, updated_at: now, version: cur.version + 1 };
+      ghRepos = ghRepos.map((r) => (r.id === cur.id ? next : r));
+      return HttpResponse.json(ghView(next), { status: 201 });
+    }
+    const made: GhRepo = { id: `a0000000-0000-4000-8000-${String(ghRepos.length + 1).padStart(12, '0')}`, full_name: name, active: b.active ?? true, region_id: b.region_id ?? null, created_at: now, updated_at: now, version: 1, links: 0, secret_set: true };
+    ghRepos = [...ghRepos, made];
+    return HttpResponse.json(ghView(made), { status: 201 });
+  }),
+  http.delete(`${B}/settings/integrations/github/repos/:id`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as { reason?: string };
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    const cur = ghRepos.find((r) => r.id === params.id);
+    if (!cur) return problem(404, 'not_found', 'Not found');
+    if (cur.links > 0) return problem(409, 'conflict', 'The repository still has PR links. Remove the links first.');
+    ghRepos = ghRepos.filter((r) => r.id !== cur.id);
+    return HttpResponse.json({ deleted: true, id: cur.id });
+  }),
   // ------------------------------------------------------------------ curve source (contract 0.15.1190)
   http.get(`${B}/settings/dashboard/curve-source`, () => { const g = guard(); if (g) return g; return HttpResponse.json(csView(), tag(csState.version)); }),
   http.put(`${B}/settings/dashboard/curve-source`, async ({ request }) => {
@@ -1813,6 +1866,52 @@ export const settingsHandlers = [
       updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
     const j = locksView();
     return HttpResponse.json(j, tag(j.version));
+  }),
+
+  // ------------------------------------------------------------------ 0.15.901 (migration 0901): inbound mail staged as review drafts (off by default)
+  http.get(`${B}/settings/email-in-settings`, () => { const g = needAdmin(); if (g) return g; const j = emailInView(); return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/email-in-settings`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ enabled?: unknown; token?: unknown; allowlist?: unknown; require_auth_results?: unknown; reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['enabled', 'token', 'allowlist', 'require_auth_results', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
+    if (b.token !== null && typeof b.token !== 'string') errs.push({ path: '/token', code: 'invalid' });
+    if (!Array.isArray(b.allowlist) || b.allowlist.some((x) => typeof x !== 'string' || !(/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x.trim().toLowerCase()) || /^@[^@\s]+\.[^@\s]+$/.test(x.trim().toLowerCase())))) errs.push({ path: '/allowlist', code: 'invalid' });
+    if (typeof b.require_auth_results !== 'boolean') errs.push({ path: '/require_auth_results', code: 'required' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, emailIn.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    const token = b.token === null || b.token === undefined ? emailIn.token : (b.token as string).trim();
+    if (b.enabled && token.length < 16) return fields({ path: '/token', code: 'invalid' });
+    const list = [...new Set((b.allowlist as string[]).map((x) => x.trim().toLowerCase()).filter(Boolean))].sort();
+    if (emailIn.enabled === b.enabled && emailIn.token === token && JSON.stringify(emailIn.allowlist) === JSON.stringify(list) && emailIn.require_auth_results === b.require_auth_results)
+      return problem(409, 'invalid_transition', 'This is already the inbound-mail setting in force.');
+    const v = viewer()!;
+    Object.assign(emailIn, { enabled: b.enabled, token, allowlist: list, require_auth_results: b.require_auth_results, version: emailIn.version + 1,
+      updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
+    const j = emailInView();
+    return HttpResponse.json(j, tag(j.version));
+  }),
+  http.get(`${B}/settings/email-in-drafts`, ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const st = new URL(request.url).searchParams.get('status');
+    if (st !== null && !['pending', 'converted', 'discarded'].includes(st)) return fields({ path: '/status', code: 'invalid' });
+    const items = emailInDrafts.filter((d) => st === null || d.status === st);
+    return HttpResponse.json({ pending_count: emailInDrafts.filter((d) => d.status === 'pending').length, items });
+  }),
+  http.post(`${B}/settings/email-in-drafts/:id/review`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ action?: unknown; note?: string; record_id?: unknown }>(request);
+    const d = emailInDrafts.find((x) => x.id === params.id);
+    if (!d) return problem(404, 'not_found', 'No inbound-mail draft with this id.');
+    if (b.action !== 'converted' && b.action !== 'discarded') return fields({ path: '/action', code: 'invalid' });
+    if ((b.note ?? '').trim().length < 3) return fields({ path: '/note', code: 'required' });
+    if (d.status !== 'pending') return problem(409, 'invalid_transition', 'This draft is already reviewed.');
+    const v = viewer()!;
+    Object.assign(d, { status: b.action, review: { at: new Date().toISOString(), by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id }, note: (b.note ?? '').trim(), record_id: b.action === 'converted' ? (b.record_id as string | null ?? null) : null } });
+    return HttpResponse.json({ id: d.id, status: d.status });
   }),
 
   // ------------------------------------------------------------------ 0.15.193: download lock categories (all off by default)
