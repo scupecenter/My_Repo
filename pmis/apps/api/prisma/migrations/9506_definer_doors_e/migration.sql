@@ -135,7 +135,7 @@ CREATE OR REPLACE FUNCTION intake_quota_wait(p_form uuid, p_sender text)
 AS $$
 DECLARE f public.intake_forms%ROWTYPE; n int; oldest timestamptz;
 BEGIN
-  -- grant-gate (9506): intentionally public. The anonymous public intake flow (IntakeService, no signed-in person and no job context) asks this before accepting a submission; it only counts submissions per form and sender hash and returns a wait in seconds, so there is no caller to check. Do not add a door here.
+  -- grant-gate: intentionally public (9506). The anonymous public intake flow (IntakeService, no signed-in person and no job context) asks this before accepting a submission; it only counts submissions per form and sender hash and returns a wait in seconds, so there is no caller to check. Do not add a door here.
   SELECT * INTO f FROM public.intake_forms WHERE id = p_form;
   IF f.id IS NULL THEN RETURN 0; END IF;
   SELECT count(*), min(created_at) INTO n, oldest FROM public.intake_submissions WHERE form_id = p_form AND created_at > now() - interval '1 hour';
