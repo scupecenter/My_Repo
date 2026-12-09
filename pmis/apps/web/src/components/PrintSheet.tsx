@@ -3,6 +3,7 @@ import { Printer } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { useDownloadGate } from '@/lib/downloadGate';
+import { fmtWhen } from '@/lib/format';
 import { useProductNameText } from '@/lib/useProductName';
 
 /**
@@ -15,7 +16,7 @@ export function PrintSheet({ title, filters, orientation = 'portrait', children,
   const { t, i18n } = useTranslation();
   const product = useProductNameText();
   const me = useMe(true).data?.user;
-  const when = new Date().toLocaleString(i18n.language === 'ar' ? 'ar' : 'en-GB');
+  const when = fmtWhen(new Date(), i18n.language, { time: true });
   return (
     <section className="print-sheet" data-orientation={orientation} data-testid={testId}>
       <header className="print-only print-head" data-testid={`${testId}-head`}>

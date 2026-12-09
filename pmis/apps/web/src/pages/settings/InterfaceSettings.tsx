@@ -136,6 +136,26 @@ export function InterfaceSettings() {
         </div>
         <FieldErr errs={errs} path="/sections/unsaved_guard" />
       </section>
+      <section className="card space-y-3 p-4" data-testid="ui-format">
+        <div>
+          <h2 className="font-bold">{t('ui.format_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.format_note')}</p>
+        </div>
+        <label className="block text-sm font-semibold">{t('ui.format_digits')}
+          <select className="input mt-1 block w-56 font-normal" disabled={!can} data-testid="ui-format-digits" value={v.format.digits} onChange={(e) => set('format', { digits: e.target.value as 'latn' | 'native' })}>
+            <option value="latn">{t('ui.format_digits_latn')}</option>
+            <option value="native">{t('ui.format_digits_native')}</option>
+          </select>
+          <FieldErr errs={errs} path="/sections/format/digits" />
+        </label>
+        <label className="block text-sm font-semibold">{t('ui.format_date')}
+          <select className="input mt-1 block w-56 font-normal" disabled={!can} data-testid="ui-format-date" value={v.format.date_style} onChange={(e) => set('format', { date_style: e.target.value as 'medium' | 'short' })}>
+            <option value="medium">{t('ui.format_date_medium')}</option>
+            <option value="short">{t('ui.format_date_short')}</option>
+          </select>
+          <FieldErr errs={errs} path="/sections/format/date_style" />
+        </label>
+      </section>
       <section className="card space-y-3 p-4" data-testid="ui-derived-dates">
         <div>
           <h2 className="font-bold">{t('ui.dd_title')}</h2>

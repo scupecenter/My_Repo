@@ -8,6 +8,7 @@ import { api } from '@/api/client';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { buildWeek, carryCandidates, dayTotals, shiftWeek, weekDays, type CellState } from '@/lib/weekCycle';
+import { localeOf } from '@/lib/format';
 
 const GLYPH: Record<CellState, string> = { none: '', planned: '●', below: '▲', done: '✓' };
 const TONE: Record<CellState, string> = { none: 'text-mute', planned: 'bg-accentSoft text-accentText', below: 'bg-lateBg text-lateInk', done: 'bg-doneBg text-doneInk' };
@@ -66,7 +67,7 @@ export function WeekCycle({ date, regions, onDate }: { date: string; regions: nu
   const today = results.find((r) => r.data)?.data?.today ?? date;
   const rows = buildWeek(dates, days, regions, today);
   const [carry, setCarry] = useState<DailyPlanDay | null>(null);
-  const fmt = (d: string) => new Intl.DateTimeFormat(i18n.language.startsWith('ar') ? 'ar-LY-u-nu-latn' : 'en-GB', { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`));
+  const fmt = (d: string) => new Intl.DateTimeFormat(localeOf(i18n.language), { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`));
   const loading = results.some((r) => r.isLoading);
   return (
     <section className="card space-y-3 p-3" data-testid="week-cycle" aria-label={t('week.title')}>

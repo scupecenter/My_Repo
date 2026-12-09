@@ -6,6 +6,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { errText } from '@/components/FormDialog';
 import { EmptyState, LoadingSkeleton } from '@/components/States';
 import { FINANCE_HUB_IDS, HubGrid, HubWidget, type HubWidgetDef } from '@/components/HubWidget';
+import { fmtNumber } from '@/lib/format';
 
 function Stat({ label, value, testid, tone }: { label: string; value: ReactNode; testid: string; tone?: 'late' }) {
   return (
@@ -16,7 +17,7 @@ function Stat({ label, value, testid, tone }: { label: string; value: ReactNode;
   );
 }
 
-const fmtAmount = (n: number, lang: string) => new Intl.NumberFormat(lang === 'ar' ? 'ar-LY' : 'en-US', { maximumFractionDigits: 2 }).format(n);
+const fmtAmount = (n: number, lang: string) => fmtNumber(n, lang, { maximumFractionDigits: 2 });
 
 /** Planned against actual cost per site and per contractor (0.15.673): the actual is the Invoices register, the planned is the setting finance.budgets. */
 function BudgetCard() {
