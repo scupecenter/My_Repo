@@ -39,7 +39,7 @@
     "name": "GSDN Workspace"
   },
   "title": {
-    "product": "Telecom Site Delivery Workspace"
+    "product": "Sham PMIS"
   },
   "hint": {
     "docs_edit": "Edit this document type: its name, where it applies, mandatory or not, formats and limits. Saved as a draft until you publish.",
@@ -8423,7 +8423,7 @@
   },
   "portal": {
     "welcome": "Welcome, {{name}}",
-    "intro": "A read-only view of the data shared with you on the Telecom Site Delivery Workspace.",
+    "intro": "A read-only view of the data shared with you on Sham PMIS.",
     "until": "Your access ends on {{date}}.",
     "readonly": "Read only: nothing here can be changed, exported or downloaded.",
     "regions": "Regions shared with you",
@@ -11654,7 +11654,7 @@
   },
   "whatsNewPage": {
     "title": "What's new",
-    "note": "What changed in the Telecom Site Delivery Workspace, newest first.",
+    "note": "What changed in Sham PMIS, newest first.",
     "open": "Open the screen"
   },
   "whatsNewItems": {
@@ -11665,7 +11665,7 @@
   },
   "guide": {
     "title": "Short guide",
-    "note": "What each part of the Telecom Site Delivery Workspace is for and where to find it.",
+    "note": "What each part of Sham PMIS is for and where to find it.",
     "start": {
       "title": "Signing in",
       "text": "Sign in with your work account. The menu on the side shows only the screens your role may open. Your name at the top has your profile, appearance, this guide and the release notes."
@@ -11722,7 +11722,7 @@
     "open_issues": "Open issues",
     "missing_docs": "Missing documents",
     "none": "—",
-    "footer": "Telecom Site Delivery Workspace · Printed {{date}} · {{code}}"
+    "footer": "Sham PMIS · Printed {{date}} · {{code}}"
   },
   "reports": {
     "title": "Report builder",
