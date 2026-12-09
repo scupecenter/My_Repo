@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: GSDN Workspace API
+  title: Sham PMIS API
   version: 0.15.155
   title: Sham PMIS API
   version: 0.15.8905
