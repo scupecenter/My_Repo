@@ -8,7 +8,7 @@
 -- and nothing here changes a view, a task, a status, an owner or a date.
 -- RIGHTS. Only a view the caller can read (sv_can_read) can be subscribed; a view that stops being readable (made private again, deactivated, the module right taken away) drops out of the list
 -- and sends nothing. The view's own filters are never run for anyone else, so no row is ever disclosed. No permission key, no role, no widening.
--- TABLE. view_subscriptions: one row per person and view, row security (own rows), written only by the doors below (owner pmis_definer). Data reset: KEEP (a person's preference, next to saved_views).
+-- TABLE. view_subscriptions: one row per person and view, row security closed to every role except the definer, read and written only by the doors below (owner pmis_definer). Data reset: KEEP (a person's preference, next to saved_views).
 -- Additive and SAFE TO REPEAT.
 
 CREATE TABLE IF NOT EXISTS view_subscriptions (
@@ -26,9 +26,9 @@ CREATE INDEX IF NOT EXISTS view_subscriptions_view_idx ON view_subscriptions (vi
 ALTER TABLE view_subscriptions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE view_subscriptions FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS rls_select ON view_subscriptions;
-CREATE POLICY rls_select ON view_subscriptions FOR SELECT USING (app_is_seeding() OR user_id = app_actor());
 DROP POLICY IF EXISTS rls_seed_write ON view_subscriptions;
-CREATE POLICY rls_seed_write ON view_subscriptions FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
+DROP POLICY IF EXISTS view_subscriptions_definer ON view_subscriptions;
+CREATE POLICY view_subscriptions_definer ON view_subscriptions FOR ALL TO pmis_definer USING (true) WITH CHECK (true);   -- definer only: no other role reads or writes the table
 GRANT SELECT, INSERT, UPDATE, DELETE ON view_subscriptions TO pmis_definer;
 
 CREATE OR REPLACE FUNCTION public.vs_dto(p_sub uuid) RETURNS jsonb
