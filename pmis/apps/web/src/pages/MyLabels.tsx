@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/PageHeader';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -54,10 +55,7 @@ export function MyLabels() {
   const shown = (labels.data ?? []).filter((l) => !only || l.id === only);
   return (
     <section className="space-y-4" data-testid="page-my-labels">
-      <div>
-        <h2 className="text-lg font-bold">{t('labels.page_title')}</h2>
-        <p className="text-mute">{t('labels.personal')}</p>
-      </div>
+      <PageHeader title={t('labels.page_title')} subtitle={t('labels.personal')} />
       <div className="flex items-center gap-1">
         <input className="input min-w-0 flex-1 py-1 text-sm" maxLength={40} value={name} placeholder={t('labels.new_name')} aria-label={t('labels.new_name')} data-testid="labels-manage-new-name"
           onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} />

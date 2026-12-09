@@ -1,6 +1,6 @@
+import { PageHeader } from '@/components/PageHeader';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
-import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
 import { ContractorsReports, type CompanySection } from './ContractorsReports';
 import { CompaniesOnboarding } from './CompaniesOnboarding';
 import { RegisterPage } from './Register';
@@ -22,10 +22,7 @@ export function Companies() {
   const go = (k: CompanyTab) => setSp(k === 'list' ? {} : { tab: k }, { replace: true });
   return (
     <div className="space-y-4" data-testid="page-companies">
-      <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-2xl font-bold">{t('companies.title')}</h1>
-        <span className="ms-auto"><ScreenSettingsLink screen="register_contractors" /></span>
-      </div>
+      <PageHeader title={t('companies.title')} settings="register_contractors" />
       <div role="tablist" aria-label={t('companies.tabs')} className="flex flex-wrap gap-1 border-b border-line" data-testid="companies-tabs">
         {TABS.map((k) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} title={t(`companies.tab_${k}_hint`)} data-testid={`companies-tab-${k}`}
