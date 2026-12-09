@@ -126,10 +126,10 @@ describe('legacy Master import: identification, preview and the comparison repor
     const d = await diffsOf(admin.api, run.id);
     const one = (col: string, code = f.site.code) => d.find((x) => x.master_col === col && x.site_code === code);
     // a typed task column that differs: applicable through the batch flow
-    expect(one('AO')).toMatchObject({ kind: 'diff', reason: 'value_differs', applicable: true, master_value: '2026-02-03', pmis_value: null, source_ref: 'Master!5', field: 'B4:actual_date' });
+    expect(one('AO')).toMatchObject({ kind: 'diff', reason: 'value_differs', applicable: true, master_value: '2026-02-03', sham_value: null, source_ref: 'Master!5', field: 'B4:actual_date' });
     expect(one('AM')).toMatchObject({ kind: 'diff', reason: 'value_differs', master_value: 'Eng Legacy' });
     // a calculated column is compared with the cached Master value, never applied
-    expect(one('V')).toMatchObject({ kind: 'diff', reason: 'calculated', applicable: false, master_value: '2026-01-05', pmis_value: '2026-01-02' });
+    expect(one('V')).toMatchObject({ kind: 'diff', reason: 'calculated', applicable: false, master_value: '2026-01-05', sham_value: '2026-01-02' });
     // the region goes through the alias table (Q10): "WM Area" is the site's region; an unknown value is an exception
     expect(one('E')).toBeUndefined();
     expect(one('E', f.other.code)).toMatchObject({ kind: 'exception', reason: 'region_alias_unknown', master_value: 'Nowhere Area' });
