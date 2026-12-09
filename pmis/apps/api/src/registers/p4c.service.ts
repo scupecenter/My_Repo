@@ -93,6 +93,12 @@ export class P4cService {
     return this.registers.call<{ nodes: unknown[]; edges: unknown[] }>(auth, Prisma.sql`SELECT site_relations_map(${siteId}::uuid) AS r`);
   }
 
+  /** GET /registers/company-relations/{party_id} (L8): the relations map of a company, drawn over the records that name it (party, own Companies record, declared links to the Companies register). Read only; the database applies the register view and the region rule. */
+  async companyRelations(auth: AuthContext, partyId: string): Promise<{ nodes: unknown[]; edges: unknown[] }> {
+    if (!uuidSchema.safeParse(partyId).success) throw problems.validation([{ path: '/party_id', code: 'invalid', message: 'party_id is a uuid.' }]);
+    return this.registers.call<{ nodes: unknown[]; edges: unknown[] }>(auth, Prisma.sql`SELECT company_relations_map(${partyId}::uuid) AS r`);
+  }
+
   /** GET /registers/{key}/links (D60): the declared links of the register (field, target register, check on or off). Needs the register view. */
   async registerLinks(auth: AuthContext, key: string): Promise<{ items: unknown[] }> {
     if (!/^[a-z][a-z0-9_]{0,40}$/.test(key)) throw problems.validation([{ path: '/key', code: 'invalid', message: 'A register key.' }]);

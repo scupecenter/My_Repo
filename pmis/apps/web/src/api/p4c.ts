@@ -159,6 +159,10 @@ export type SiteRelations = { nodes: { register_key: string; name_en: string; na
 export const useSiteRelations = (siteId: string, enabled = true) =>
   useQuery({ queryKey: ['site-relations', siteId], enabled, queryFn: () => api.get<SiteRelations>(`/registers/site-relations/${siteId}`) });
 
+/** L8 (0.15.9538): GET /registers/company-relations/{party_id}: the relations map of a company, over the records that name it. */
+export const useCompanyRelations = (partyId: string, enabled = true) =>
+  useQuery({ queryKey: ['company-relations', partyId], enabled, queryFn: () => api.get<SiteRelations>(`/registers/company-relations/${partyId}`) });
+
 /** D60 phase 3: GET /registers/site-linked/{site_id}: the records of a site per register with the records they point to. */
 export type SiteLinkedItem = { entity_id: string; record_id?: string; record_type?: string; state?: string; title?: string; links: { field: string; target_register: string; entity_id: string; label: string; state?: string }[] };
 export type SiteLinkedRegister = { register_key: string; name_en: string; name_ar?: string | null; count: number; linked: boolean; items: SiteLinkedItem[] };

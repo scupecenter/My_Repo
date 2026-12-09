@@ -763,6 +763,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/registers/quality/order-options'],
   ['get', '/registers/financial_advances/advance-options'],
   ['get', '/registers/site-relations/:site_id'],
+  ['get', '/registers/company-relations/:party_id'],
   ['get', '/registers/site-linked/:site_id'],
   ['get', '/registers/links/orphans'],
   ['get', '/registers/:key/links'],

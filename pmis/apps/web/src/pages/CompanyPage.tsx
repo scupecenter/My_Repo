@@ -5,8 +5,9 @@ import { useContractorCompanies, useRegisterDefs, useRegisterEntityVersions } fr
 import { useContractorPerformance } from '@/api/settings';
 import { Chip, pctText } from './ContractorPerformance';
 import { CompanyRecordsBody } from './CompanyRecords';
+import { CompanyRelationsMap } from '@/components/CompanyRelationsMap';
 
-const TABS = ['overview', 'performance', 'record', 'records', 'status'] as const;
+const TABS = ['overview', 'performance', 'record', 'records', 'status', 'relations'] as const;
 type Tab = (typeof TABS)[number];
 
 /**
@@ -73,6 +74,7 @@ export function CompanyPage() {
       )}
       {tab === 'records' && <CompanyRecordsBody id={id} />}
       {tab === 'status' && <CompanyStatusBody id={id} />}
+      {tab === 'relations' && <CompanyRelationsMap partyId={id} />}
       {tab === 'record' && (
         <section className="card space-y-2 p-4" data-testid="company-record">
           <p className="text-sm">{t('company.record_note')}</p>
