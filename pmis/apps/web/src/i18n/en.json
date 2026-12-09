@@ -1725,6 +1725,7 @@
     "6": "Saturday"
   },
   "settings": {
+    "section_data_masking": "Masked fields",
     "mode_show_advanced": "Show advanced tabs",
     "mode_hide_advanced": "Hide advanced tabs",
     "mode_locked": "Your administrator locked personal choices, so the mode was not changed.",
@@ -8656,13 +8657,13 @@
     "scope_as_built": "As-built"
   },
   "bifeed": {
+    "daily_calls": "Daily call budget per owner",
+    "daily_calls_note": "0 means no budget. Counts that owner's reads of the feed over the UTC day; a spent budget refuses reads until midnight UTC.",
     "title": "BI feed",
     "note": "The BI feed lets a BI tool (Power BI, Tableau, Metabase, Superset, Grafana, Looker Studio, Excel) read the report library as paged JSON, under a named owner account, with a personal API token that carries only the scope reports:bi_read. Off by default. Every read is audited, and the feed writes nothing.",
     "enable": "Switch the BI feed on",
     "enable_note": "While off, every call to the feed is refused. While on, only the named owner accounts reach it.",
     "row_cap": "Row cap per page",
-    "daily_calls": "Daily call budget per owner",
-    "daily_calls_note": "0 means no budget. Counts that owner's reads of the feed over the UTC day; a spent budget refuses reads until midnight UTC.",
     "owners": "Owner accounts",
     "owners_note": "Only these accounts read the feed, and a token with the scope reports:bi_read can be made only by one of them while the feed is on.",
     "save": "Save the BI feed setting",
@@ -12652,5 +12653,20 @@
     "smtpTlsNone": "None",
     "smtpUsername": "SMTP username (optional: the mailbox user is used)",
     "smtpSecret": "SMTP password (optional: the mailbox password is used)"
+  },
+  "masking": {
+    "title": "Masked fields",
+    "note": "Fields on this list never leave the system through the channel their scope names: the AI context (ai), the BI feed (feed) or both. Masked means the field is omitted, not replaced by a placeholder. The known sensitive fields ship on this list.",
+    "empty": "Nothing is masked.",
+    "field_ph": "field_code",
+    "note_ph": "Why it is masked (optional)",
+    "scope_ai": "AI",
+    "scope_feed": "BI feed",
+    "scope_both": "Both",
+    "add": "Add a field",
+    "remove": "Remove",
+    "save": "Save the masking list",
+    "invalid": "Every field needs a unique code of lower case letters, digits and underscores, and a scope.",
+    "confirm_set": "Save the masking list with {count} field(s)?"
   }
 }
