@@ -1,6 +1,6 @@
 # AH-06: warehouse received against contract quantities as project-weight factors (Settings side)
 
-Decision (gsdn-data-model-decisions, project weights): the warehouse factors of the project weights are the received quantities against the contract quantities (BTS sectors, P2P microwave, CPE), linked to the stores.
+Decision (data model decisions, project weights): the warehouse factors of the project weights are the received quantities against the contract quantities (BTS sectors, P2P microwave, CPE), linked to the stores.
 
 ## Found on main (reused, not rebuilt)
 - Migrations 543 / 589 (PR #458): measure-rule method `warehouse` (`{"method":"warehouse","warehouse":<progress code>,"central":true}`); `dash_build_items` computes posted receipts over the contract quantity of the active warehouse items with that `progress_item_code`; `weight_set_errors` checks the code at publish; the draft Project Status set v2 wires BTS, PTP, CPE, Battery, Cabinet, Router and Core server.
