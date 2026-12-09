@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './client';
-import type { BlockedBy, Comment, CommentThreadSettings, Follow, Notification, Page, RegionHealthBoard, StateDurationsReport, StatusHealth, StatusUpdate, StatusUpdateInput, TaskTimeInState, TimeInStateReport, Workload } from './types';
+import type { BlockedBy, Comment, CommentThreadSettings, TaskOptions, Follow, Notification, Page, RegionHealthBoard, StateDurationsReport, StatusHealth, StatusUpdate, StatusUpdateInput, TaskTimeInState, TimeInStateReport, Workload } from './types';
 
 /** Hooks of the phase 4b features X1 to X7 (contract 0.4.10 and 0.7.1). The server decides what a caller may see; nothing here widens it. */
 
@@ -67,6 +67,23 @@ export function useSetCommentThreadSettings() {
   return useMutation<CommentThreadSettings, ApiError, { version: number; enabled: boolean; notify_parent_author: boolean; reason: string }>({
     mutationFn: ({ version, ...body }) => api.put('/settings/comment-threads', { version, body }),
     onSettled: () => void qc.invalidateQueries({ queryKey: ['comment-thread-settings'] }),
+  });
+}
+/** 5157 (AUD-WF-03, AUD-WF-07): Settings > Workflow > Task options. Both off by default. */
+export const useTaskOptions = () => useQuery({ queryKey: ['task-options'], queryFn: () => api.get<TaskOptions>('/settings/task-options'), staleTime: 60_000 });
+export function useSetTaskOptions() {
+  const qc = useQueryClient();
+  return useMutation<TaskOptions, ApiError, { version: number; d6_start_from_te_mos: boolean; comment_edit_minutes: number; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/task-options', { version, body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['task-options'] }),
+  });
+}
+/** 5157 (AUD-WF-07): the author changes the text of a comment inside the edit window. */
+export function useEditComment(queryKey: unknown[]) {
+  const qc = useQueryClient();
+  return useMutation<Comment, ApiError, { commentId: string; body: string }>({
+    mutationFn: ({ commentId, body }) => api.patch<Comment>(`/comments/${commentId}`, { body: { body } }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey }),
   });
 }
 export function useCommentResolved(queryKey: unknown[]) {
