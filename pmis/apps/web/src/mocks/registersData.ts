@@ -314,20 +314,6 @@ export const trainingRecords: RegisterDefinition = {
     F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
   ],
 };
-// G-8 (migration 1133): Training & Competency.
-export const trainingRecords: RegisterDefinition = {
-  register_key: 'training_records', name_en: 'Training & Competency', name_ar: 'التدريب والكفاءة', module_key: 'training_records', site_scoped: false, multiple_per_site: true, approval_levels: 2,
-  fields: [
-    F('person', 'Person', 'الشخص', 'user', 'Person', { required: true, in_list: true }),
-    F('training_type', 'Training Type', 'نوع التدريب', 'list', 'Training', { required: true, in_list: true, options: ['Induction', 'Height', 'Electrical', 'FirstAid', 'Rigging', 'Driving', 'Other'] }),
-    F('issued_date', 'Issued', 'تاريخ الإصدار', 'date', 'Training', { in_list: true }),
-    F('expiry_date', 'Expires', 'تاريخ الانتهاء', 'date', 'Training', { in_list: true }),
-    F('certificate_no', 'Certificate No.', 'رقم الشهادة', 'text', 'Training'),
-    F('provider', 'Provider', 'الجهة المانحة', 'text', 'Training'),
-    F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
-  ],
-};
-// Owner approval 2026-11-26 (migration 0183): Incidents & Security, one register for safety incidents, near-misses and security events.
 export const incidents: RegisterDefinition = {
   register_key: 'incidents', name_en: 'Incidents & Security', name_ar: 'الحوادث والأمن', module_key: 'incidents', site_scoped: true, multiple_per_site: true, approval_levels: 2,
   fields: [
