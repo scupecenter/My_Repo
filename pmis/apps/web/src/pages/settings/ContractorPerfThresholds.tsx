@@ -1,3 +1,4 @@
+import { PageBarSlot, useInSettingsShell } from './SettingsShell';
 import { useState } from 'react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useTranslation } from 'react-i18next';
@@ -20,6 +21,8 @@ const whole = (v: string, max: number) => v.trim() !== '' && Number.isInteger(Nu
 
 /** Settings, Registers, Contractors: the thresholds of the contractor performance view (contract 0.15.89); read only unless the caller can edit. */
 export function ContractorPerfThresholds() {
+  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the card keeps its own buttons
+  const inShell = useInSettingsShell();
   const { t } = useTranslation();
   const toast = useToast();
   const q = useContractorPerfThresholds(), set = useSetContractorPerfThresholds();
@@ -56,7 +59,7 @@ export function ContractorPerfThresholds() {
           {errs[`/thresholds/${k}`] && <p role="alert" className="text-xs text-lateInk">{t(`fieldError.${errs[`/thresholds/${k}`]}`, { defaultValue: errs[`/thresholds/${k}`] })}</p>}
         </fieldset>
       ))}
-      {!ro && <button className="btn btn-accent" data-testid="cperf-save" disabled={bad || !f} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+      {!ro && (inShell ? <PageBarSlot id="cperf" dirty={f !== null} saveDisabled={bad} saveTestId="cperf-save" onSave={() => setOpen(true)} onDiscard={() => setF(null)} /> : <button className="btn btn-accent" data-testid="cperf-save" disabled={bad || !f} onClick={() => setOpen(true)}>{t('common.save')}</button>)}
       <UnsavedGuard scope="settings" dirty={!!f} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: q.data.version, body: { reason, thresholds: body() } }, { onSuccess: () => res(true), onError: () => res(false) }))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="cperf-dialog" title={t('contractorPerf.thresholds_title')} busy={set.isPending}

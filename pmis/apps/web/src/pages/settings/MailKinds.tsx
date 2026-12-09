@@ -1,3 +1,4 @@
+import { PageBarSlot, useInSettingsShell } from './SettingsShell';
 import { AlertTriangle, MailCheck } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useState } from 'react';
@@ -14,6 +15,8 @@ import { QueryFallback } from '@/components/States';
  * the code writes, with the six go-live kinds (a person is asked to act) marked as recommended. Security alerts are mailed by their own rule and are not offered.
  */
 export function MailKinds() {
+  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the card keeps its own buttons
+  const inShell = useInSettingsShell();
   const { t } = useTranslation();
   const toast = useToast();
   const q = useMailKinds(), set = useSetMailKinds();
@@ -57,7 +60,7 @@ export function MailKinds() {
         ))}
       </ul>
       {Object.keys(errs).filter((p) => p.startsWith('/kinds')).map((p) => <p key={p} role="alert" className="text-xs text-lateInk" data-testid={`err${p.replace(/\//g, '-')}`}>{t(`fieldError.${errs[p]}`, { defaultValue: errs[p] })}</p>)}
-      <button className="btn btn-accent" data-testid="mail-kinds-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
+      {inShell ? <PageBarSlot id="mail-kinds" dirty={dirty} saveDisabled={false} saveTestId="mail-kinds-save" onSave={() => setOpen(true)} onDiscard={() => setDraft(null)} /> : <button className="btn btn-accent" data-testid="mail-kinds-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
       <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, kinds: sel, reason }, { onSuccess: () => res(true), onError: () => res(false) }))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="mail-kinds-dialog" title={t('mailKinds.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}

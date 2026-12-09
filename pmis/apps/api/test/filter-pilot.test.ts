@@ -7,7 +7,7 @@ import { actor, plainAdmin } from "./wf-helpers";
 import type { Actor } from "./wf-helpers";
 
 /**
- * The + Filter pilot: Users, Assignments, Warehouse movements. Each screen checks the same right as its own list (the filter never shows more than the
+ * The + Filter: Users, Assignments, Warehouse movements. Each screen checks the same right as its own list (the filter never shows more than the
  * list does), and a tree only narrows the rows.
  */
 const TAG = randomBytes(3).toString("hex");
@@ -27,7 +27,7 @@ afterAll(async () => {
   await db.end();
 });
 
-describe("filter pilot", () => {
+describe("filter builder", () => {
   it("offers the fields of Users, Assignments and Warehouse movements only to who can open the list", async () => {
     const nobody = await actor(app, db, { regions: null, grants: [] });
     for (const screen of ["users", "assignments", "warehouse-movements"]) {
