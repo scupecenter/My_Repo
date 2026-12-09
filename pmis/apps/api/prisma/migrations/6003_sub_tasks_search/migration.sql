@@ -3,7 +3,9 @@
 -- This function is the search door, SECURITY DEFINER like sub_tasks_json/sub_task_save, with exactly the
 -- visibility rule the service used: read follows the parent - task parents by the Site Register view right
 -- and region, record parents by the record's register module view right and region; a removed sub-task never
--- matches. The answer is the hit rows as jsonb (id, title, subtitle, region_id, href, total), or NULL when
+-- matches. The record parent's link resolves its latest not-voided version, as sub_task_ctx resolves the parent: a
+-- record still in entry has no approved version in force yet (is_current stays false), and its sub-tasks still match.
+-- The answer is the hit rows as jsonb (id, title, subtitle, region_id, href, total), or NULL when
 -- the caller may see no sub-task at all (the group is then left out, never a 403).
 CREATE OR REPLACE FUNCTION public.sub_tasks_search_json(p_pattern text, p_limit integer) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
@@ -30,7 +32,10 @@ BEGIN
     UNION ALL
     SELECT m.id, m.title, rd.name_en AS subtitle, m.region_id,
       '/registers/' || rr.register_key || '?record=' || rr.id::text AS href
-    FROM m JOIN public.register_records rr ON rr.entity_id = m.record_entity_id AND rr.is_current AND rr.voided_at IS NULL
+    FROM m JOIN LATERAL (
+      SELECT rr.id, rr.register_key FROM public.register_records rr
+      WHERE rr.entity_id = m.record_entity_id AND rr.voided_at IS NULL
+      ORDER BY rr.is_current DESC, rr.version_no DESC LIMIT 1) rr ON true
       JOIN public.register_definitions rd ON rd.register_key = rr.register_key
     WHERE m.parent_kind = 'record'
   ), counted AS (
