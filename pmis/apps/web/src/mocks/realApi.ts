@@ -1184,6 +1184,10 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/companies/import'],
   ['get', '/companies/:id/onboarding'],
   ['put', '/companies/:id/onboarding/:item'],
+  // Jira sync (apps/api: jira-sync): status, issues and the manual run.
+  ['get', '/integrations/jira/status'],
+  ['get', '/integrations/jira/issues'],
+  ['post', '/integrations/jira/run'],
   // Contract 0.15.1702 (migration 1701; apps/api: bi-feed): the BI feed datasets and its setting (Report Center, BI feed).
   ['get', '/bi/datasets'],
   ['get', '/bi/datasets/:x'],
