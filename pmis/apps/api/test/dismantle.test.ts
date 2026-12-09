@@ -55,6 +55,7 @@ describe("enable and list", () => {
       "closing_rn_ref",
       "closing_rn_id",
       "closed",
+      "warehouse_record_id",
     ]);
     expect(
       d.fields.find((f: { code: string }) => f.code === "rfd_date"),
