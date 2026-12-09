@@ -435,7 +435,11 @@ export class MasterImportService {
           await this.locks.openRunSites(auth, id, `Upload policy ask authorized uploader, accepted by the applier, Master import run ${id}: ${body.reason}`.slice(0, 2000));
         } catch (e) {
           if (e instanceof ProblemException && e.getStatus() === 403) {
-            throw problems.forbidden('action_forbidden', 'Only an authorized uploader (the unlock right of the site regions) can accept this upload. Ask one to apply this file.');
+            // 9555: a caller without the unlock right cannot accept the upload. Instead of failing, the file is held: an
+            // import_held_uploads row carries the run and the refusal report (the locked sites) until an authorized uploader
+            // accepts (the upload goes ahead) or rejects it, or the requester withdraws it. The API answers held.
+            const held = await this.db.tx.$queryRaw<{ id: string }[]>`INSERT INTO import_held_uploads (run_id, requested_by) VALUES (${id}::uuid, ${auth.user.id}::uuid) RETURNING id`;
+            return { held: true, held_id: held[0]!.id, run_id: id, locked_sites: locked.map((l) => l.site_code), version: run.version };
           }
           throw e;
         }
@@ -584,4 +588,32 @@ export class MasterImportService {
     void auth;
     return { buffer, name: `master-comparison_${String(run.id).slice(0, 8)}_${new Date().toISOString().slice(0, 10)}.xlsx` };
   }
+  // 9555: the held uploads of the ask_authorized_uploader policy. The definer doors check the sides again: the list shows
+  // held rows to a decider (mi_can_use) and everyone's own requests; decide is decider-only; withdraw is requester-only.
+  async heldList(auth: AuthContext): Promise<Record<string, unknown>[]> {
+    const rows = await this.db.tx.$queryRaw<{ import_held_uploads_json: unknown }[]>`SELECT import_held_uploads_json()`;
+    return (rows[0]?.import_held_uploads_json ?? []) as Record<string, unknown>[];
+  }
+
+  async heldDecide(auth: AuthContext, id: string, raw: unknown): Promise<Record<string, unknown>> {
+    const body = parse(z.object({ action: z.enum(['accept', 'reject']), reason: z.string().trim().min(3).max(2000), note: z.string().trim().min(1).max(2000).optional() }), raw);
+    const rows = await this.db.tx.$queryRaw<{ import_held_decide: unknown }[]>`SELECT import_held_decide(${id}::uuid, ${body.action}, ${body.reason}, ${body.note ?? null})`;
+    if (body.action === 'accept') {
+      // The accept applies the held run under the rules of accept_incomplete: the decider opens the run's locked sites
+      // through the same door as the applier would have, then the run applies. The unlock right is checked again there.
+      const runId = (rows[0]?.import_held_decide as { run_id: string }).run_id;
+      const run = await this.getRun(auth, runId);
+      await this.locks.openRunSites(auth, runId, `Held upload ${id} accepted, Master import run ${runId}: ${body.reason}`.slice(0, 2000));
+      const applied = await this.apply(auth, runId, undefined, { mode: 'submit', reason: body.reason, accept_locked_sites: false });
+      return { decision: rows[0]?.import_held_decide, applied };
+    }
+    return { decision: rows[0]?.import_held_decide };
+  }
+
+  async heldWithdraw(auth: AuthContext, id: string, raw: unknown): Promise<Record<string, unknown>> {
+    const body = parse(z.object({ reason: z.string().trim().min(3).max(2000) }), raw);
+    const rows = await this.db.tx.$queryRaw<{ import_held_withdraw: unknown }[]>`SELECT import_held_withdraw(${id}::uuid, ${body.reason})`;
+    return { decision: rows[0]?.import_held_withdraw };
+  }
+
 }
