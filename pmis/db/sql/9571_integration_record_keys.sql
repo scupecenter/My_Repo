@@ -58,6 +58,7 @@ $$;
 CREATE OR REPLACE FUNCTION public.integration_record_ref_put(p_record uuid, p_register text, p_link uuid, p_ref text) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
+  -- grant-gate: internal. Writes one record-ref mapping; only the ingest doors (9573) call it.
   IF p_ref IS NULL OR char_length(p_ref) NOT BETWEEN 1 AND 200 THEN RETURN; END IF;
   INSERT INTO public.integration_record_refs (record_id, register_key, link_id, external_ref)
   VALUES (p_record, p_register, p_link, p_ref)
@@ -83,6 +84,7 @@ END $$;
 -- and the record badge of PR-B reads it through the API after the API's own register-rights check.
 CREATE OR REPLACE FUNCTION public.integration_provenance_write(p_record uuid, p_field text, p_source text, p_request uuid) RETURNS void
 LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  -- grant-gate: internal. Writes one provenance row; only the ingest doors (9573) call it.
   INSERT INTO public.integration_field_provenance (record_id, field_code, source, request_id)
   VALUES (p_record, p_field, left(p_source, 120), p_request)
   ON CONFLICT (record_id, field_code) DO UPDATE SET source = EXCLUDED.source, request_id = EXCLUDED.request_id, at = now()

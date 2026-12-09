@@ -49,6 +49,10 @@ CREATE OR REPLACE FUNCTION public.integration_outbound_fanout(p_outbox_id bigint
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE o public.integration_outbox%ROWTYPE; l public.integration_links%ROWTYPE; sub record; did uuid; n int := 0; ev text;
 BEGIN
+  -- signed job context (the 9485/4296 shape): the integration_fanout job is the only caller.
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'integration_fanout' THEN
+    RAISE EXCEPTION 'permission denied: integration_outbound_fanout runs only as the signed integration_fanout job' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   SELECT * INTO o FROM public.integration_outbox WHERE id = p_outbox_id;
   IF NOT FOUND THEN RETURN 0; END IF;
   ev := CASE o.op WHEN 'link_changed' THEN 'register_link_changed' ELSE 'register_record_changed' END;
@@ -72,6 +76,10 @@ END $$;
 CREATE OR REPLACE FUNCTION public.integration_outbound_claim(p_limit integer) RETURNS TABLE (id uuid, link_id uuid, target text, secret_enc text, payload jsonb, attempts integer, retry jsonb)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
+  -- signed job context (the 9485/4296 shape): the integration_send job is the only caller.
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'integration_send' THEN
+    RAISE EXCEPTION 'permission denied: integration_outbound_claim runs only as the signed integration_send job' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   RETURN QUERY
   WITH due AS (
     SELECT v.id FROM public.integration_deliveries v
