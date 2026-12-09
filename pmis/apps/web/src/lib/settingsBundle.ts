@@ -48,7 +48,7 @@ export const BUNDLE_ENTRIES: readonly BundleEntry[] = [
   { key: 'documents-qc', get: '/settings/documents-qc', put: '/settings/documents-qc', route: '/admin/settings/documents/types', pick: ['new_version_inherit', 'exif_tolerance_hours'] },
 ];
 
-export const BUNDLE_FORMAT = 'gsdn-settings-bundle';
+export const BUNDLE_FORMAT = 'sham-settings-bundle';
 
 export interface BundleFile {
   format: typeof BUNDLE_FORMAT;

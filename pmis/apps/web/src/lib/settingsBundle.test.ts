@@ -44,7 +44,7 @@ describe('buildBundle / parseBundle', () => {
   });
 
   it('reports unknown setting keys and never carries them', () => {
-    const parsed = parseBundle(JSON.stringify({ format: 'gsdn-settings-bundle', settings: { 'training-mode': { on: true }, 'ops-limits': { values: {} } } }));
+    const parsed = parseBundle(JSON.stringify({ format: 'sham-settings-bundle', settings: { 'training-mode': { on: true }, 'ops-limits': { values: {} } } }));
     expect(parsed.ok).toBe(true);
     if (parsed.ok) {
       expect(parsed.unknownKeys).toEqual(['ops-limits']);
