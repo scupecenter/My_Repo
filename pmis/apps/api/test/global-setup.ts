@@ -28,7 +28,7 @@ export const BOOTSTRAP_ADMIN = {
 export const TEST_CONTEXT_KEY = '5a1ec0de5e55105c0de7e57a11c0de5e55105c0de7e57a11c0de5e55105c0de7';
 
 const API_ROOT = resolve(__dirname, '..');
-const REPO_PMIS = resolve(API_ROOT, '..', '..');
+const REPO_SHAM = resolve(API_ROOT, '..', '..');
 
 async function buildDatabaseOnce(adminUrl: string, dbName: string, appPassword: string, withLibrary = false): Promise<{ appUrl: string; superUrl: string }> {
   if (!/^[a-z][a-z0-9_]{2,40}$/.test(dbName)) throw new Error('TEST_DB_NAME must be a simple lower-case identifier');
@@ -61,8 +61,8 @@ async function buildDatabaseOnce(adminUrl: string, dbName: string, appPassword: 
         throw new Error(`migration ${d} failed: ${(e as Error).message}`);
       }
     }
-    await db.query(readFileSync(join(REPO_PMIS, 'db', 'sql', 'app_grants.sql'), 'utf8'));
-    // The 7 regions are seed data (CLAUDE.md). Migration 0013 seeds them; this insert keeps the suites working on a database built without it.
+    await db.query(readFileSync(join(REPO_SHAM, 'db', 'sql', 'app_grants.sql'), 'utf8'));
+    // The 7 regions are seed data (owner-answers-2026-11-04.md). Migration 0013 seeds them; this insert keeps the suites working on a database built without it.
     await db.query(`INSERT INTO regions (id, code, name_en) VALUES (1,'TRIPOLI','Tripoli'),(2,'MIDDLE','Middle'),(3,'WM','WM'),(4,'ZAWIA','Zawia'),
       (5,'BENGHAZI','Benghazi'),(6,'GM','GM'),(7,'SEBHA','Sebha') ON CONFLICT (id) DO NOTHING`);
 
@@ -237,6 +237,12 @@ export default async function setup(): Promise<() => Promise<void>> {
   const hmmDb = await buildDatabase(adminUrl, hmm, appPassword);
   process.env.TEST_DATABASE_URL_HMM = hmmDb.appUrl;
   process.env.TEST_SUPER_URL_HMM = hmmDb.superUrl;
+  // The shared calendar engine database (migration 3150, ENG-28): the suite switches the setting calendar.engine and adds a holiday to the default calendar,
+  // which every other suite reads, so it shares no database.
+  const cale = `${dbName}_cale`;
+  const caleDb = await buildDatabase(adminUrl, cale, appPassword);
+  process.env.TEST_DATABASE_URL_CALE = caleDb.appUrl;
+  process.env.TEST_SUPER_URL_CALE = caleDb.superUrl;
   // The gate moved-past / no-microwave database (migration 0134): the suite runs the one-time backfill, which reads every active site of its database, and
   // reads the gates, the milestones and the overrides of its sites, so it shares no database.
   const gmp = `${dbName}_gmp`;
@@ -327,6 +333,13 @@ export default async function setup(): Promise<() => Promise<void>> {
   const mcsDb = await buildDatabase(adminUrl, mcs, appPassword);
   process.env.TEST_DATABASE_URL_MCS = mcsDb.appUrl;
   process.env.TEST_SUPER_URL_MCS = mcsDb.superUrl;
+  // The rate-limiter database (migration 1380): the suite keeps its windows in rate_limit_events and resets the store around every test, and the
+  // reset door (rl_reset) is an unfiltered DELETE, so any suite sharing its database wipes its windows mid-assertion and it wipes theirs
+  // (the rate-limiter-db reds of 2026-12-08; nine suites call the reset on the shared database). It shares no database.
+  const rl = `${dbName}_rl`;
+  const rlDb = await buildDatabase(adminUrl, rl, appPassword);
+  process.env.TEST_DATABASE_URL_RL = rlDb.appUrl;
+  process.env.TEST_SUPER_URL_RL = rlDb.superUrl;
   process.env.TEST_DATABASE_URL = main.appUrl;
   process.env.TEST_SUPER_URL = main.superUrl;
   process.env.TEST_DATABASE_URL_SOLO = one.appUrl;
@@ -388,6 +401,7 @@ export default async function setup(): Promise<() => Promise<void>> {
     await a.query(`DROP DATABASE IF EXISTS ${f20k} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${drst} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${mcs} WITH (FORCE)`);
+    await a.query(`DROP DATABASE IF EXISTS ${rl} WITH (FORCE)`);
     await a.end();
   };
 }

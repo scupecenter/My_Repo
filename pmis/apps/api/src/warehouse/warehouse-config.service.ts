@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../generated/prisma/client";
 import { z } from "zod";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
@@ -67,12 +67,15 @@ const limitPut = z
     reason,
   })
   .strict();
+const itemSupplierPut = z.object({ state: z.enum(["listed", "preferred", "removed"]), reason }).strict();
 const RMA_STATUSES = ["sent", "replaced", "credited", "rejected", "closed"];
 const rmaCreate = z
   .object({
     item_id: uuidSchema,
     qty: z.number().gt(0).max(999_999_999),
-    supplier: z.string().trim().min(1).max(200),
+    // 1517: the supplier text may be left empty when a supplier party is chosen (it is then filled from the party name)
+    supplier: z.string().trim().max(200).optional(),
+    supplier_party_id: uuidSchema.nullable().optional(),
     reason,
     movement_id: uuidSchema.nullable().optional(),
     sent_on: z
@@ -80,7 +83,8 @@ const rmaCreate = z
       .regex(/^\d{4}-\d{2}-\d{2}$/)
       .optional(),
   })
-  .strict();
+  .strict()
+  .refine((v) => (v.supplier ?? "") !== "" || !!v.supplier_party_id, { path: ["supplier"], message: "The supplier is required." });
 const rmaStatus = z
   .object({
     status: z.enum(["replaced", "credited", "rejected", "closed"]),
@@ -98,6 +102,10 @@ const NEED_STATUSES = [
  * Migration 0053 (work package P7: Q105, Q106, Q107, D6): the numbering service (`/number-sequences`), the TE dispatch view of each site (the Q65 date and
  * the need-based Workspace status, side by side), the region WL vendors (Setting tblRegionVendor, D58) and the list of the owner data still missing.
  */
+const pacPut = z
+  .object({ qty_source: z.enum(["as_built", "net"]), reason })
+  .strict();
+
 @Injectable()
 export class WarehouseConfigService {
   constructor(
@@ -193,6 +201,27 @@ export class WarehouseConfigService {
     );
   }
 
+  // ------------------------------------------------------------------ suppliers per item (contract 0.15.1541)
+  /** The suppliers of an item, the preferred one first. Needs the warehouse view. */
+  async listItemSuppliers(rawItem: string): Promise<{ items: unknown[] }> {
+    await this.access.requireRegions("warehouse", "view");
+    if (!uuidSchema.safeParse(rawItem).success) throw problems.notFound("Unknown item.");
+    const rows = await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
+      SELECT s.supplier_party_id::text AS supplier_party_id, e.name AS supplier, s.is_preferred, e.is_active
+      FROM warehouse_item_suppliers s JOIN external_parties e ON e.id = s.supplier_party_id
+      WHERE s.item_id = ${rawItem}::uuid ORDER BY s.is_preferred DESC, e.name`);
+    return { items: rows };
+  }
+
+  /** List, prefer or remove one supplier of an item: System Admin or a delegate of warehouse.items.edit for all regions, a reason, audited. */
+  async putItemSupplier(rawItem: string, rawParty: string, raw: unknown): Promise<unknown> {
+    await this.access.requireAdmin("warehouse_items", "edit");
+    if (!uuidSchema.safeParse(rawItem).success) throw problems.notFound("Unknown item.");
+    if (!uuidSchema.safeParse(rawParty).success) throw problems.notFound("Unknown supplier.");
+    const b = parse(itemSupplierPut, raw);
+    return this.call(Prisma.sql`SELECT admin_save_item_supplier(${rawItem}::uuid, ${rawParty}::uuid, ${b.state}::text, ${b.reason}::text) AS r`);
+  }
+
   // ------------------------------------------------------------------ reorder limits (contract 0.15.342)
   /** Items with a reorder limit, with the available stock; `below_reorder` is true when the stock is at or under the level. Needs the warehouse view. */
   async listReorderLimits(
@@ -237,7 +266,7 @@ export class WarehouseConfigService {
         { path: "/status", code: "invalid", message: "sent, replaced, credited, rejected or closed." },
       ]);
     const rows = await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
-      SELECT r.id::text AS id, r.rma_no, r.item_id::text AS item_id, i.item_code, i.name AS item_name, r.qty::float8 AS qty, r.supplier, r.status, r.reason,
+      SELECT r.id::text AS id, r.rma_no, r.item_id::text AS item_id, i.item_code, i.name AS item_name, r.qty::float8 AS qty, r.supplier, r.supplier_party_id::text AS supplier_party_id, r.status, r.reason,
         r.movement_id::text AS movement_id, r.sent_on::text AS sent_on, r.resolved_on::text AS resolved_on, r.resolution_note, r.version, r.created_at
       FROM wh_rma r JOIN warehouse_items i ON i.id = r.item_id
       ${status ? Prisma.sql`WHERE r.status = ${status}` : Prisma.empty}
@@ -245,11 +274,40 @@ export class WarehouseConfigService {
     return { items: rows };
   }
 
+  /** 1517 (WH-11): the active supplier parties for the picker of the RMA form. */
+  async rmaSuppliers(auth: AuthContext): Promise<{ items: { id: string; name: string }[] }> {
+    await this.access.requireModuleView(auth, "warehouse");
+    const rows = await this.db.tx.$queryRaw<{ id: string; name: string }[]>(
+      Prisma.sql`SELECT id::text AS id, name FROM external_parties WHERE type = 'supplier' AND is_active ORDER BY name LIMIT 500`,
+    );
+    return { items: rows };
+  }
+
+  /**
+   * 1517 (WH-11): the draft of a supplier return from the latest "returned to supplier" quarantine exit of the item (the movement and the quantity of its
+   * line) and the supplier of the latest earlier return of that item. Only a suggestion the form fills; nothing is written.
+   */
+  async rmaPrefill(auth: AuthContext, q: Query): Promise<unknown> {
+    await this.access.requireRegions("warehouse", "view");
+    const item = oneParam(q, "item_id");
+    if (!item || !uuidSchema.safeParse(item).success)
+      throw problems.validation([{ path: "/item_id", code: "invalid", message: "item_id is a UUID." }]);
+    const ex = await this.db.tx.$queryRaw<{ movement_id: string; qty: number; at: string }[]>(Prisma.sql`
+      SELECT m.id::text AS movement_id, l.qty::float8 AS qty, m.created_at::text AS at
+      FROM wh_movements m JOIN wh_movement_lines l ON l.movement_id = m.id
+      WHERE m.kind = 'quarantine_exit' AND m.exit_kind = 'returned_to_supplier' AND l.item_id = ${item}::uuid AND m.status <> 'cancelled'
+        AND NOT EXISTS (SELECT 1 FROM wh_rma r WHERE r.movement_id = m.id)
+      ORDER BY m.created_at DESC LIMIT 1`);
+    const sup = await this.db.tx.$queryRaw<{ supplier: string; supplier_party_id: string | null }[]>(Prisma.sql`
+      SELECT r.supplier, r.supplier_party_id::text AS supplier_party_id FROM wh_rma r WHERE r.item_id = ${item}::uuid ORDER BY r.created_at DESC LIMIT 1`);
+    return { movement: ex[0] ?? null, supplier: sup[0]?.supplier ?? null, supplier_party_id: sup[0]?.supplier_party_id ?? null };
+  }
+
   async createRma(auth: AuthContext, raw: unknown): Promise<unknown> {
     await this.access.requireRegions("warehouse", "view");
     const b = parse(rmaCreate, raw);
     return this.call(
-      Prisma.sql`SELECT wh_rma_create(${b.item_id}::uuid, ${b.qty}::numeric, ${b.supplier}::text, ${b.reason}::text, ${b.movement_id ?? null}::uuid, ${b.sent_on ?? null}::date) AS r`,
+      Prisma.sql`SELECT wh_rma_create(${b.item_id}::uuid, ${b.qty}::numeric, ${b.supplier ?? ''}::text, ${b.reason}::text, ${b.movement_id ?? null}::uuid, ${b.sent_on ?? null}::date, ${b.supplier_party_id ?? null}::uuid) AS r`,
     );
   }
 
@@ -369,5 +427,21 @@ export class WarehouseConfigService {
         "The site does not exist or is not visible to you.",
       );
     return rows[0].d;
+  }
+
+  // ------------------------------------------------------------------ CW PAC quantity source (RG-ASB, migration 2912)
+  /** Where the CW PAC form takes its quantities: as_built (default) or net, with its version. */
+  async getPacSettings(auth: AuthContext): Promise<Record<string, unknown>> {
+    await this.access.requireModuleView(auth, "warehouse");
+    return this.call(Prisma.sql`SELECT pac_qty_source_json() AS r`);
+  }
+
+  async putPacSettings(ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown> & { version: number }> {
+    const version = ifMatch === undefined || ifMatch.trim() === "" ? null : parseIfMatch(ifMatch);
+    await this.access.requireAdmin("warehouse_items", "edit");
+    const b = parse(pacPut, raw);
+    return this.call(
+      Prisma.sql`SELECT admin_save_pac_qty_source(${b.qty_source}::text, ${b.reason}::text, ${version}::int) AS r`,
+    );
   }
 }

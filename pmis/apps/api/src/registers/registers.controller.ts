@@ -3,12 +3,13 @@ import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
+import { IdempotencyService } from '../common/idempotency.service';
 import { RegisterTransition, RegistersService } from './registers.service';
 
 /** The register framework: Procurement, GECOL, HLC and Permits & HSE through the generic contract paths (tag registers). */
 @Controller('registers')
 export class RegistersController {
-  constructor(private readonly registers: RegistersService) {}
+  constructor(private readonly registers: RegistersService, private readonly idem: IdempotencyService) {}
 
   private tag(res: Response, r: Record<string, unknown>): Record<string, unknown> {
     res.setHeader('ETag', etagHeader(r.version as number));
@@ -37,8 +38,9 @@ export class RegistersController {
 
   @Post(':key/records')
   @HttpCode(201)
-  async create(@Auth() auth: AuthContext, @Param('key') key: string, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
-    return this.tag(res, await this.registers.create(auth, key, body));
+  async create(@Auth() auth: AuthContext, @Param('key') key: string, @Headers('idempotency-key') idemKey: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    // SUP-51: a replay with the same key returns the first answer instead of creating a second record.
+    return this.tag(res, await this.idem.run(auth.user.id, 'createRegisterRecord', idemKey, { key, body: body ?? null }, () => this.registers.create(auth, key, body)));
   }
 
   @Get(':key/records/:id')
@@ -182,7 +184,8 @@ export class RegistersController {
 
   @Post(':key/records/:id/comments')
   @HttpCode(201)
-  addComment(@Auth() auth: AuthContext, @Param('key') key: string, @Param('id') id: string, @Body() body: unknown) {
-    return this.registers.addComment(auth, key, id, body);
+  addComment(@Auth() auth: AuthContext, @Param('key') key: string, @Param('id') id: string, @Body() body: unknown, @Headers('idempotency-key') idemKey: string | undefined) {
+    // 1406 (idempotency audit): a queued note replayed after a lost answer is stored once.
+    return this.idem.run(auth.user.id, `addRecordComment:${key}:${id}`, idemKey, body ?? null, () => this.registers.addComment(auth, key, id, body));
   }
 }

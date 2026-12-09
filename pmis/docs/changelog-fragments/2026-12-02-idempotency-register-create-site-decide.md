@@ -1,0 +1,1 @@
+Register create (`POST /registers/{key}/records`) and the L2 decision on a site draft (`POST /site-drafts/{id}/decide`) now take the Idempotency-Key header, so a double click returns the first answer and does the work once. The web client sends a fresh key on both. Coverage list updated.

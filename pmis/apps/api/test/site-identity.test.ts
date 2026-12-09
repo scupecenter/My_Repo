@@ -234,7 +234,7 @@ describe('Q473: region and cluster are for a System Admin', () => {
     const res = await propose(adminA, site.id, { region_id: TO, cluster_code: `new-${newCluster}` }, 'wrong region in the Master');
     expect(res.status).toBe(201);
     expect(res.body.items).toHaveLength(1);
-    expect(res.body.items[0]).toMatchObject({ field: 'region', old_value: `GM / OLD-${oldCluster}`, new_value: `Benghazi / NEW-${newCluster}` });
+    expect(res.body.items[0]).toMatchObject({ field: 'region', old_value: `Region 6 / OLD-${oldCluster}`, new_value: `Region 5 / NEW-${newCluster}` });
     const rec = await record(adminA, res.body.items[0].record_id);
     expect(rec.data).toMatchObject({ field_item: 'site.region', change_type: 'Data Correction' });
     expect((await siteRow(site.id)).region_id).toBe(R);                                         // the approved value stays until L2 decides
@@ -267,7 +267,7 @@ describe('Q473: region and cluster are for a System Admin', () => {
     await regCell(db, 'change_control', TO, 'approve', { user: [adminB.user.id] });
     const res = await propose(adminA, site.id, { region_id: TO });
     expect(res.status).toBe(201);
-    expect(res.body.items[0].new_value).toMatch(/^Benghazi \/ GLB-/);
+    expect(res.body.items[0].new_value).toMatch(/^Region 5 \/ GLB-/);
     const rec = await record(adminA, res.body.items[0].record_id);
     await approveFlex(t, rec.id, rec.version);
     expect(await siteRow(site.id)).toMatchObject({ region_id: TO, cluster_id: g });
