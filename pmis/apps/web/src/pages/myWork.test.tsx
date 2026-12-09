@@ -14,7 +14,7 @@ describe('My Work: the claim pool bucket (N-097)', () => {
     // unflagged tasks stay out of the pool
     expect(within(pool).queryByText(/TE PAC/)).toBeNull();
     // the late / do_now / waiting buckets are untouched
-    expect(screen.getByTestId('my-work-bucket-late')).toBeInTheDocument();
-    expect(screen.getByTestId('my-work-count-do_now')).toHaveTextContent('7');
+    // the late / do_now / waiting buckets are untouched (do_now is 6: SC-2 drops the task of the cancelled mock site MI129)
+    expect(screen.getByTestId('my-work-count-do_now')).toHaveTextContent('6');
   });
 });

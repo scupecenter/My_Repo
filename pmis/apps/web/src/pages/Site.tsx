@@ -22,6 +22,7 @@ import { SiteQrButton } from '@/components/SiteQr';
 import { FollowButton } from '@/components/FollowButton';
 import { SiteSheet } from '@/components/SiteSheet';
 import { SiteAdminEdit } from '@/components/SiteAdminEdit';
+import { SiteChangeCode } from '@/components/SiteChangeCode';
 import { SiteFields } from '@/components/SiteFields';
 import { SiteIdentity } from '@/components/SiteIdentity';
 import { SitePendingChanges } from '@/components/SitePendingChanges';
@@ -158,6 +159,7 @@ export function Site() {
           <div className="mt-3 grid items-start gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr))] [&>section]:mt-0" data-testid="site-header-row">
             <SiteIdentity site={s} />
             <SiteAdminEdit site={s} />
+            <SiteChangeCode site={s} />
             <SiteFields site={s} />
           </div>
           <EntityRelated kind="site" id={s.id} />
