@@ -1,3 +1,4 @@
+import { ChooserSelect } from '@/components/ui';
 import { Lock, Unlock } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -40,10 +41,8 @@ export function EntityColumnLocks({ kind, options, testid }: { kind: EntityColum
     <section className="my-3 rounded border border-line p-3" data-testid={testid} aria-label={t('entity_locks.columns_title')}>
       <h3 className="mb-2 text-sm font-semibold">{t('entity_locks.columns_title')}</h3>
       <div className="flex flex-wrap items-center gap-2">
-        <select className="input max-w-64" aria-label={t('entity_locks.column_select')} data-testid={`${testid}-select`} value={pick} onChange={(e) => setPick(e.target.value)}>
-          <option value="">{t('entity_locks.column_select')}</option>
-          {options.filter((o) => !open.some((c) => c.field === o.code)).map((o) => <option key={o.code} value={o.code}>{o.label}</option>)}
-        </select>
+        <ChooserSelect testid={`${testid}-select`} label={t('entity_locks.column_select')} width="w-64" value={pick}
+          options={[{ value: '', label: t('entity_locks.column_select') }, ...options.filter((o) => !open.some((c) => c.field === o.code)).map((o) => ({ value: o.code, label: o.label }))]} onChange={setPick} />
         <button className="btn" data-testid={`${testid}-lock`} disabled={!pick} onClick={() => { setErr(null); setDlg({ field: pick, locked: true }); }}><Lock size={14} /> {t('entity_locks.lock_column')}</button>
       </div>
       <ul className="mt-2 space-y-1 text-sm">

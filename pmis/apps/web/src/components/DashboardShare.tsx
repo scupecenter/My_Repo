@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams, useSearchParams } from 'react-router-dom';
+import { ChooserSelect } from '@/components/ui';
 import { Check, Copy, Link2, Share2, Trash2 } from 'lucide-react';
 import { useCreateShareLink, useResolveShareLink, useRevokeShareLink, useShareLinks, type DashboardShareLink } from '@/api/dashboardShares';
 import { Dashboard } from '@/pages/Dashboard';
@@ -52,11 +53,9 @@ export function ShareDashboardButton({ sp, inMenu = false }: { sp: URLSearchPara
                 <label className="block text-sm font-semibold" htmlFor="dsh-label">{t('dashshare.label')}
                   <input id="dsh-label" data-testid="dashshare-label" className="input mt-1 w-full" maxLength={120} value={label} onChange={(e) => setLabel(e.target.value)} placeholder={t('dashshare.label_ph')} />
                 </label>
-                <label className="block text-sm font-semibold" htmlFor="dsh-days">{t('dashshare.days')}
-                  <select id="dsh-days" data-testid="dashshare-days" className="input mt-1 w-full" value={days} onChange={(e) => setDays(Number(e.target.value))}>
-                    {[7, 30, 90, 365].map((d) => <option key={d} value={d}>{t('dashshare.days_n', { n: d })}</option>)}
-                  </select>
-                </label>
+                <div className="block text-sm font-semibold">{t('dashshare.days')}
+                  <div className="mt-1"><ChooserSelect testid="dashshare-days" label={t('dashshare.days')} value={String(days)} options={[7, 30, 90, 365].map((d) => ({ value: String(d), label: t('dashshare.days_n', { n: d }) }))} onChange={(v) => setDays(Number(v))} /></div>
+                </div>
                 <label className="block text-sm font-semibold" htmlFor="dsh-reason">{t('dashshare.reason')}
                   <input id="dsh-reason" data-testid="dashshare-reason" className="input mt-1 w-full" maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
                 </label>

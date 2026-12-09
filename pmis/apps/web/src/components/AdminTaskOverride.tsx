@@ -1,3 +1,4 @@
+import { ChooserSelect } from '@/components/ui';
 import { ShieldAlert, Undo2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -46,9 +47,7 @@ export function AdminTaskOverride({ task }: { task: TaskDetail }) {
         <div className="space-y-2" data-testid="admin-override-form">
           <div className="grid gap-2 sm:grid-cols-2">
             <label className="flex flex-col gap-1"><span className="text-mute">{t('adminOverride.which')}</span>
-              <select className="input" data-testid="admin-override-field" value={field} onChange={(e) => pick(e.target.value as DateField)}>
-                {OVERRIDE_DATE_FIELDS.map((f) => <option key={f} value={f}>{t(`adminOverride.field.${f}`)}</option>)}
-              </select></label>
+              <ChooserSelect testid="admin-override-field" label={t('adminOverride.which')} value={field} options={OVERRIDE_DATE_FIELDS.map((f) => ({ value: f, label: t(`adminOverride.field.${f}`) }))} onChange={(v) => pick(v as DateField)} /></label>
             <label className="flex flex-col gap-1"><span className="text-mute">{t('adminOverride.new_date')}</span>
               <DateInput className="input mono" data-testid="admin-override-date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
           </div>

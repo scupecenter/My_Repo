@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
+import { pickChoice } from '@/test/chooser';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router-dom';
@@ -218,7 +219,7 @@ describe('Delay periods P2 (Q182, Q184)', () => {
     const box = await screen.findByTestId(`delayp-decide-${id}`);
     expect(within(box).getByTestId('delayp-approve')).toBeDisabled(); // the contractor must be named (Q184)
     expect(within(box).getByTestId('delayp-reject')).toBeDisabled();  // a rejection needs a note
-    await u.selectOptions(within(box).getByTestId('delayp-decide-party'), 'Sahara Civil Works');
+    await pickChoice('delayp-decide-party', '00000000-0000-4000-8000-0000000000c2', box);
     await u.click(within(box).getByTestId('delayp-approve'));
     expect(await screen.findByText('The period was approved.')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByTestId(`delayp-status-${id}`)).toHaveTextContent('Approved'));
