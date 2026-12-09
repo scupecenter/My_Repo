@@ -93,7 +93,7 @@ describe('the Master import apply in the background (Reconciliation)', () => {
   it('shows the run progress while its batches are sent, polls, then says what was sent', async () => {
     await signIn('pm');
     const run = {
-      id: 'run-big', file_name: 'GSDN_Site_Master.xlsx', file_sha256: 'c3'.repeat(32), file_size: 1000, status: 'applied', structure: { identified: true, columns_expected: 187, columns_found: 187 },
+      id: 'run-big', file_name: 'PMIS_Site_Master.xlsx', file_sha256: 'c3'.repeat(32), file_size: 1000, status: 'applied', structure: { identified: true, columns_expected: 187, columns_found: 187 },
       summary: { rows: 300, sites_matched: 300, applicable: 300 }, created_by: { id: '1', display_name: 'Project Manager', employee_id: '1001' }, created_at: T0, applied_by: null, applied_at: T0,
       apply_reason: 'Initial load', apply_mode: 'submit', group_id: null, outcome: null, has_file: true, version: 2,
     };
