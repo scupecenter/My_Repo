@@ -6,6 +6,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { QueryFallback } from '@/components/States';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 
 const MIN = 10;
 const MAX = 500;
@@ -93,6 +94,12 @@ function MatchSettings() {
     </label>
   );
   const list = names.split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 50);
+  type MatchRow = { value: string; decision: string; candidates: { label: string; score: number; reason: string }[]; i?: number };
+  const matchCols: StdCol<MatchRow>[] = [
+    { id: 'name', label: t('importsSettings.match_col_name'), w: 240, cell: (x) => x.value, text: (x) => x.value },
+    { id: 'decision', label: t('importsSettings.match_col_decision'), w: 160, cell: (x) => t(`importsSettings.match_decision_${x.decision}`), text: (x) => t(`importsSettings.match_decision_${x.decision}`) },
+    { id: 'best', label: t('importsSettings.match_col_best'), w: 420, multi: true, cell: (x) => (x.candidates.length ? x.candidates.map((c) => `${c.label} (${c.score}, ${t(`importsSettings.match_reason_${c.reason}`)})`).join('; ') : '—'), text: (x) => (x.candidates.length ? x.candidates.map((c) => `${c.label} (${c.score})`).join('; ') : '') },
+  ];
   return (
     <section className="card space-y-3 p-4" data-testid="page-match-settings">
       <h2 className="font-bold">{t('importsSettings.match_title')}</h2>
@@ -120,18 +127,9 @@ function MatchSettings() {
         </div>
         {test.isError && <p role="alert" className="text-sm text-lateInk" data-testid="match-test-error">{errText(test.error, t)}</p>}
         {test.data && (
-          <table className="w-full text-sm" data-testid="match-results">
-            <thead className="bg-card2 text-mute"><tr>{['name', 'decision', 'best'].map((c) => <th key={c} className="p-2 text-start">{t(`importsSettings.match_col_${c}`)}</th>)}</tr></thead>
-            <tbody>
-              {test.data.results.map((x, i) => (
-                <tr key={`${i}-${x.value}`} className="border-t border-line" data-testid={`match-row-${i}`} data-decision={x.decision}>
-                  <td className="p-2">{x.value}</td>
-                  <td className="p-2">{t(`importsSettings.match_decision_${x.decision}`)}</td>
-                  <td className="p-2">{x.candidates.length ? x.candidates.map((c) => `${c.label} (${c.score}, ${t(`importsSettings.match_reason_${c.reason}`)})`).join('; ') : '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <StandardTable screen="imports-match" testid="match-results" noun="items" cols={matchCols}
+            rows={test.data.results.map((x, i) => ({ ...x, i }))} rowId={(x) => `${x.i}-${x.value}`} rowTestId={(x) => `match-row-${x.i}`}
+            rowAttrs={(x) => ({ 'data-decision': x.decision })} export={false} />
         )}
       </div>
     </section>
