@@ -10,7 +10,7 @@ for (const locale of ['en', 'ar'] as const) {
     test('login errors are generic, then login -> My Work -> approve with step-up by password', async ({ page }) => {
       await page.goto('/login');
       await expect(page.locator('html')).toHaveAttribute('dir', locale === 'ar' ? 'rtl' : 'ltr');
-      await expect(page.getByTestId('login-m365')).toHaveCount(0); // Microsoft 365 is hidden by default
+      await expect(page.getByTestId('login-m365')).toHaveCount(0); // company sign-in is hidden by default
 
       // An unknown ID and a wrong password give the very same message.
       await page.getByTestId('login-identifier').fill('9999');
