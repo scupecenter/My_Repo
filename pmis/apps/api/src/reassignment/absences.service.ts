@@ -103,6 +103,16 @@ export class AbsencesService {
     }));
   }
 
+  /** TRG-PROP-5 (migration 4120): the absence warnings of a proposed assignment. Advisory only; an absence the caller may not read stays invisible. */
+  async assignmentWarning(_auth: AuthContext, q: Record<string, unknown>): Promise<{ enabled: boolean; warnings: unknown[] }> {
+    const user = oneParam(q, 'user_id');
+    const from = oneParam(q, 'from_date');
+    const to = oneParam(q, 'to_date');
+    return this.call<{ enabled: boolean; warnings: unknown[] }>(
+      Prisma.sql`SELECT absence_assignment_warnings(${user ?? null}::uuid, ${from ?? null}::date, ${to ?? null}::date) AS r`,
+    );
+  }
+
   async list(_auth: AuthContext, q: Record<string, unknown>): Promise<{ items: AbsenceDto[]; page: { limit: number; next_cursor: string | null } }> {
     const limit = parseLimit(oneParam(q, 'limit'));
     const cursor = decodeTypedCursor(oneParam(q, 'cursor'), ['date', 'uuid']);

@@ -1090,6 +1090,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/daily-plan'],
   ['put', '/settings/daily-plan'],
   ['get', '/absences'],
+  ['get', '/absences/assignment-warning'],
   ['post', '/absences'],
   ['get', '/absences/:id'],
   ['patch', '/absences/:id'],

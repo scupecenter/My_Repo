@@ -25,6 +25,12 @@ export class AbsencesController {
     return a;
   }
 
+  /** TRG-PROP-5 (migration 4120): advisory absence warnings when assigning a task, a daily plan row or a booking. Never blocks. */
+  @Get('assignment-warning')
+  assignmentWarning(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.svc.assignmentWarning(auth, q);
+  }
+
   @Get(':id')
   async get(@Auth() auth: AuthContext, @Param('id') id: string, @Res({ passthrough: true }) res: Response): Promise<AbsenceDto> {
     const a = await this.svc.get(auth, id);
