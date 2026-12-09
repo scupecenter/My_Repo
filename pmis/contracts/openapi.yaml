@@ -4,6 +4,7 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.3240 (2026-12-02): warehouse inbound chain P1 (migration 3240, mirror `db/sql/3240_wh_inbound_shipment.sql`). Additive. A receipt (PL / OPEN) carries optional `shipment_no`, `invoice_no`, `bol_awb_no`, `ship_date` and `parent_receipt_id` (a part of a split shipment names its parent receipt; one level) and the derived `inbound_status` (`complete` / `incomplete`). New `GET/PUT /warehouse/inbound/settings` (`getWhInboundSettings`, `setWhInboundSettings`, setting `warehouse.inbound`, on by default) and `GET /warehouse/inbound/report` (`getWhInboundReport`, the receipts that miss a required field). No new table, permission key, role or wider grant.
     - 0.15.6021 (2026-12-04): item 29, recurrence of and the carry-over of open meeting actions (migration 6021, mirror `db/sql/6021_recurrence_carry_over.sql`; spec `docs/spec/recurrence-and-carry-over.md`). Additive. (1) `RegisterRecord.recurrence_of` (`id`, `state`; absent when empty): the previous occurrence of a recurring record, set by the schedule job (`pm_schedule_mark_generated`) when it opens the next one; read under the caller's own visibility. New column `register_records.recurrence_of_entity_id`. (2) The setting `meetings.carry_over` (`enabled`, default false) with `GET`/`PUT /settings/meeting-carry-over` (`admin.settings`, reason, If-Match, audit `meeting_carry_over_update`). (3) `GET /registers/meetings/records/{record_id}/carry-state` and `POST /registers/meetings/records/{record_id}/carry-actions`: the open rows of the child list `action_items_list` (status in the ActionStatus group `open`) of the previous meeting of the same title and region are copied into this meeting while it is in entry, through the register's own save (edit right, region, lock and field rules of a normal edit), once per source row, up to the list limit. New child column `carried_from` on `action_items_list` (text, `<entity id>#<row number>`). The POST needs the database EXECUTE of `meeting_carry_actions`, which is a separate step; until it is given the answer is 403 `action_forbidden`.
     - 0.15.8857 (2026-12-07): the UI design list and the delay-party list (migration 8857, mirror `db/sql/8857_sham_brand_delay_party.sql`). Non-additive. `UiBrand` is `current`, `sham`, `executive`, `field`, `obsidian`, `sahara` (users.ui_brand, `ui.identity` default_brand, `PATCH /me/profile`) and `DelayParty` is `gecol`, `hlc`, `client`, `contractor`, `external`, `sham` (`POST /tasks/{task_id}/delay-periods`). The design changes the sidebar, the accent, the page background, lines and type size only, never the status colours. A delay period is attributed to its party; the value is checked by `delay_period_propose`.
     - 0.15.9152 (2026-12-07): P-18, settings inheritance system > global > project > user (migration 9152, mirror `db/sql/9152_settings_inheritance.sql`). Additive. New table `settings_scoped` (one row per key and scope owner; scopes `system`, `project`, `user`, `device`; the `global` layer stays the `settings` table itself, so every existing reader and writer is unchanged). New `GET /settings/resolved` (`getResolvedSetting`, `admin.settings` view): the effective value of one key for the caller, with the scope it won at (user, then device, then project, then global, then system; a device override beats the project default but never the user's own choice). New `GET /settings/scoped` (`listScopedSettings`, `admin.settings` view): the rows of one list (admin, user, device or multi-project). New `PUT /settings/scoped` (`saveScopedSetting`) and `DELETE /settings/scoped` (`deleteScopedSetting`, both `admin.settings` edit, reason, audited `scoped_setting_update` / `scoped_setting_delete`); the global layer is not writable here — it stays owned by the existing per-setting doors. No permission, role or grant change; the new table, grants and functions are listed in the pull request for the owner.
@@ -68,8 +69,7 @@ info:
     - 0.15.4990 (2026-12-04): the table text alignment option takes a third value, `end` (migration 4990, mirror `db/sql/4990_table_align_end.sql`; plan `docs/plans/2026-12-04-table-align-end.md`). Additive. `TableDisplay.align` (GET/PUT `/settings/table-display`) and the `display.align` of a saved view accept `start`, `center` or `end`; a stored value reads as before. The option moves the data rows and the column headers together. `admin_set_table_display` is changed in place; no table, no route, no permission change.
     - 0.15.1502 (2026-11-29): Offline register entry in Field mode (migration 1502, mirror `db/sql/1502_field_registers.sql`). Additive. `ui.features` gains the section `field_registers` {keys} (default none). No endpoint change, no permission change: a queued entry is sent through the normal register record endpoints.
     - 0.15.1625 (2026-12-01): suggested links on save (L2; migration 1625, mirror `db/sql/1625_link_suggest.sql`). Additive, read only. New `GET /registers/{key}/link-suggest/{field}?site_id=&hint=` (`getRegisterLinkSuggest`): up to 3 records to propose for an empty declared link field, from the same candidates and under the same rights as the picker (`link-options`); ranked exact text of `hint` (a number typed in the record), contains, same site, most recent, each with its `reason`. Nothing is saved; the web form fills the field on one click. No table, grant, role or permission change.
-    - 0.15.3700 (2026-12-02): R-3 5a, the supplier invoice of a warehouse receipt is a declared link (migration 3700, mirror `db/sql/3700_r3w_warehouse_invoice_link.sql`; stacked on 0.15.5081). Additive; no table, no grant, no permission change, no new route. New receipt field `invoice_record_id` (declared link to the Invoices register, `enforce` false until the orphan check passes; errors `invoice_not_found`, `invalid`, `receipt_only`, `invoice_link_required`). While a receipt names an invoice, `invoice_no` is read from it. New register rule `warehouse.invoice_link_required` in Settings > Register rules (default off).
-    - 0.15.5081 (2026-12-02): warehouse inbound chain P1 (migration 3240, mirror `db/sql/3240_wh_inbound_shipment.sql`). Additive. A receipt (PL / OPEN) carries optional `shipment_no`, `invoice_no`, `bol_awb_no`, `ship_date` and `parent_receipt_id` (a part of a split shipment names its parent receipt; one level) and the derived `inbound_status` (`complete` / `incomplete`). New `GET/PUT /warehouse/inbound/settings` (`getWhInboundSettings`, `setWhInboundSettings`, setting `warehouse.inbound`, on by default) and `GET /warehouse/inbound/report` (`getWhInboundReport`, the receipts that miss a required field). No new table, permission key, role or wider grant.
+    - 0.15.3700 (2026-12-02): R-3 5a, the supplier invoice of a warehouse receipt is a declared link (migration 3700, mirror `db/sql/3700_r3w_warehouse_invoice_link.sql`; stacked on 0.15.3240). Additive; no table, no grant, no permission change, no new route. New receipt field `invoice_record_id` (declared link to the Invoices register, `enforce` false until the orphan check passes; errors `invoice_not_found`, `invalid`, `receipt_only`, `invoice_link_required`). While a receipt names an invoice, `invoice_no` is read from it. New register rule `warehouse.invoice_link_required` in Settings > Register rules (default off).
     - 0.15.1626 (2026-12-01): early conflict warning before save (L7; migration 1626, mirror `db/sql/1626_save_warnings.sql`). Additive, read only. New `GET /registers/{key}/save-warnings?site_id=&data=` (`getRegisterSaveWarnings`): the conflicts a draft record would meet later, as warnings, never a block: `team_scope` (the team specialization is not allowed for the scope, Settings team / scope match), `no_contract` (no active contract of the company covers the scope on the order date), `permit_expired` (the site has permits of a type that ended and none valid today). Needs the register view; the permit warning follows the permit register region view. Nothing is saved. No table, grant, role or permission change.
     - 0.15.1065 (2026-11-29): GR-7, finance controls over the existing registers (migration 1065, mirror `db/sql/1065_finance_controls.sql`). Additive: `GET /finance-hub/controls` (3-way match per order beyond a tolerance, duplicate invoices by supplier and invoice number, custody per person) and in the finance_hub section of ui.features the widget `controls` and `match_tolerance_pct`. Derived and read only; no table, no permission change; approval limits by amount are not included. Payment block: `finance_hub.block_payment` (default false, Settings > Screens > Finance hub). When on, `POST`/`PATCH /registers/invoices/...` that leave `invoice_state` = Paid are refused (422, code `payment_blocked` on `/data/invoice_state`) while the 3-way match flags the order the invoice bills; the check runs in the API after the save and the request rolls back. No trigger, no stored flag, no permission change; bulk import is not covered.
     - 0.15.1478 (2026-12-01): the log of one alert rule and a dry run (migration 1478, mirror `db/sql/1478_rule_dry_run.sql`). Additive, read only for the data. New `GET /settings/alert-rules/{id}/dry-run` (`getAlertRuleDryRun`): System Admin; evaluates the rule as the daily run would today inside a sub-transaction that is always rolled back (also when the rule is switched off) and returns `would_fire`, `notifications` and up to 50 `targets`; nothing is sent and no journal row stays. New `GET /settings/alert-rules/{id}/log` (`getAlertRuleLog`): System Admin; the last 50 runs and firings of the rule. No table, no grant, role or permission change.
@@ -6423,6 +6423,68 @@ paths:
         '428': { $ref: '#/components/responses/PreconditionRequired' }
 
   # ------------------------------------------------------------------ workflow (ADR 0010)
+  /warehouse/inbound/report:
+    get:
+      tags: [warehouse]
+      operationId: getWhInboundReport
+      summary: Receipts that miss a required shipment field (0.15.3240)
+      description: Needs the warehouse module view; row-level security limits the rows to the caller's regions. Current receipts (PL, OPEN) that are not voided, newest first. Read only.
+      x-db-path: wh_inbound_report
+      parameters:
+      - {name: site_id, in: query, schema: {type: string, format: uuid}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 500}}
+      responses:
+        '200':
+          description: The report.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhInboundReport'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/inbound/settings:
+    get:
+      tags: [warehouse]
+      operationId: getWhInboundSettings
+      summary: The inbound shipment setting (0.15.3240)
+      description: Every signed-in user may read it. `enabled` is true by default (all shipment fields are optional); `required` lists the fields that count for `complete`.
+      x-db-path: wh_inbound_state
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhInboundState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [warehouse]
+      operationId: setWhInboundSettings
+      summary: Set the inbound shipment setting (reason, step-up, If-Match, audited) (0.15.3240)
+      description: A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Unknown keys and unknown field codes are refused.
+      x-step-up: true
+      x-db-path: admin_set_wh_inbound
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WhInboundInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhInboundState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /workflow/versions:
     get:
       tags: [workflow]
@@ -22531,68 +22593,6 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-  /warehouse/inbound/settings:
-    get:
-      tags: [warehouse]
-      operationId: getWhInboundSettings
-      summary: The inbound shipment setting (0.15.5081)
-      description: Every signed-in user may read it. `enabled` is true by default (all shipment fields are optional); `required` lists the fields that count for `complete`.
-      x-db-path: wh_inbound_state
-      responses:
-        '200':
-          description: The setting.
-          headers:
-            ETag: {$ref: '#/components/headers/ETag'}
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/WhInboundState'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-    put:
-      tags: [warehouse]
-      operationId: setWhInboundSettings
-      summary: Set the inbound shipment setting (reason, step-up, If-Match, audited) (0.15.5081)
-      description: A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Unknown keys and unknown field codes are refused.
-      x-step-up: true
-      x-db-path: admin_set_wh_inbound
-      parameters:
-      - {$ref: '#/components/parameters/IfMatch'}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/WhInboundInput'}
-      responses:
-        '200':
-          description: Saved.
-          headers:
-            ETag: {$ref: '#/components/headers/ETag'}
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/WhInboundState'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '412': {$ref: '#/components/responses/PreconditionFailed'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-        '428': {$ref: '#/components/responses/PreconditionRequired'}
-  /warehouse/inbound/report:
-    get:
-      tags: [warehouse]
-      operationId: getWhInboundReport
-      summary: Receipts that miss a required shipment field (0.15.5081)
-      description: Needs the warehouse module view; row-level security limits the rows to the caller's regions. Current receipts (PL, OPEN) that are not voided, newest first. Read only.
-      x-db-path: wh_inbound_report
-      parameters:
-      - {name: site_id, in: query, schema: {type: string, format: uuid}}
-      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 500}}
-      responses:
-        '200':
-          description: The report.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/WhInboundReport'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
   /warehouse/config-gaps:
     get:
       tags: [warehouse]
@@ -28743,53 +28743,6 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
-    WhInboundInput:
-      type: object
-      required: [enabled, required, reason]
-      additionalProperties: false
-      properties:
-        enabled: { type: boolean }
-        required: { type: array, maxItems: 4, items: { type: string, enum: [shipment_no, invoice_no, bol_awb_no, ship_date] } }
-        reason: { type: string, minLength: 3, maxLength: 1000 }
-    WhInboundState:
-      type: object
-      description: '0.15.5081. Setting `warehouse.inbound` (migration 3240). `enabled` is true by default.'
-      required: [enabled, required, fields, version, can_edit]
-      properties:
-        enabled: { type: boolean }
-        required: { type: array, items: { type: string } }
-        fields: { type: array, items: { type: string } }
-        updated_at: { type: [string, 'null'], format: date-time }
-        updated_by: { type: [object, 'null'] }
-        version: { type: integer }
-        can_edit: { type: boolean }
-    WhInboundReport:
-      type: object
-      description: '0.15.5081. Receipts that miss a required shipment field.'
-      required: [enabled, required, total, incomplete, items]
-      properties:
-        enabled: { type: boolean }
-        required: { type: array, items: { type: string } }
-        total: { type: integer }
-        incomplete: { type: integer }
-        items:
-          type: array
-          items:
-            type: object
-            required: [entity_id, record_id, record_type, state, missing]
-            properties:
-              entity_id: { type: string, format: uuid }
-              record_id: { type: string, format: uuid }
-              record_type: { type: string }
-              state: { type: string }
-              site_id: { type: string, format: uuid }
-              doc_no: { type: string }
-              doc_date: { type: string }
-              shipment_no: { type: string }
-              invoice_no: { type: string }
-              bol_awb_no: { type: string }
-              parent_receipt_id: { type: string, format: uuid }
-              missing: { type: array, items: { type: string } }
     MailModule:
       type: object
       required: [enabled, version, updated_at, updated_by]
@@ -29152,6 +29105,53 @@ components:
         name: {type: string, minLength: 1, maxLength: 60}
         record_type: {type: [string, 'null']}
         data: {type: object, maxProperties: 200, additionalProperties: {$ref: '#/components/schemas/RecordTemplateValue'}}
+    WhInboundInput:
+      type: object
+      required: [enabled, required, reason]
+      additionalProperties: false
+      properties:
+        enabled: { type: boolean }
+        required: { type: array, maxItems: 4, items: { type: string, enum: [shipment_no, invoice_no, bol_awb_no, ship_date] } }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    WhInboundReport:
+      type: object
+      description: '0.15.3240. Receipts that miss a required shipment field.'
+      required: [enabled, required, total, incomplete, items]
+      properties:
+        enabled: { type: boolean }
+        required: { type: array, items: { type: string } }
+        total: { type: integer }
+        incomplete: { type: integer }
+        items:
+          type: array
+          items:
+            type: object
+            required: [entity_id, record_id, record_type, state, missing]
+            properties:
+              entity_id: { type: string, format: uuid }
+              record_id: { type: string, format: uuid }
+              record_type: { type: string }
+              state: { type: string }
+              site_id: { type: string, format: uuid }
+              doc_no: { type: string }
+              doc_date: { type: string }
+              shipment_no: { type: string }
+              invoice_no: { type: string }
+              bol_awb_no: { type: string }
+              parent_receipt_id: { type: string, format: uuid }
+              missing: { type: array, items: { type: string } }
+    WhInboundState:
+      type: object
+      description: '0.15.3240. Setting `warehouse.inbound` (migration 3240). `enabled` is true by default.'
+      required: [enabled, required, fields, version, can_edit]
+      properties:
+        enabled: { type: boolean }
+        required: { type: array, items: { type: string } }
+        fields: { type: array, items: { type: string } }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { type: [object, 'null'] }
+        version: { type: integer }
+        can_edit: { type: boolean }
     WikiBlock:
       type: object
       description: One block of the shared rich-doc editor (headings, paragraph, quote, list, checklist).
