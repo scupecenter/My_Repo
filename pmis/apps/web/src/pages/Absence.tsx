@@ -12,6 +12,7 @@ import { PersonTag } from '@/components/PersonTag';
 import { useToast } from '@/components/Toast';
 import { canReassign } from '@/lib/x';
 import { DateInput } from '@/components/DateInput';
+import { QueryFallback } from '@/components/States';
 
 // 0.15.849 (B-025): the kinds come from the fixed-code list AbsenceKind (Settings > Registers > Lists); this row is the fallback until it loads.
 const KINDS_FALLBACK = ['annual', 'sick', 'emergency', 'other'];
@@ -82,6 +83,7 @@ function AlertList({ cause }: { cause: 'absent' | 'idle' | 'holder_deactivated' 
             {(['keep', 'reassign', 'act_on_behalf'] as const).map((d) => <button key={d} className="btn" data-testid={`alert-${d}-${a.task.id}`} onClick={() => setAct({ alert: a, decision: d })}>{t(`cover.decision_${d}`)}</button>)}
           </li>
         ))}
+        {!q.data && <li className="py-2"><QueryFallback queries={[q]} testid={`alerts-loading-${cause}`} /></li>}
         {q.isSuccess && !items.length && <li className="py-3 text-mute" data-testid={`alerts-empty-${cause}`}>{t('cover.none')}</li>}
       </ul>
       {act && (act.decision === 'act_on_behalf' ? <ActDialog alert={act.alert} onClose={() => setAct(null)} /> : <CoverDialog {...act} onClose={() => setAct(null)} />)}
@@ -134,6 +136,7 @@ export function Absence() {
                 <button className="btn" aria-label={t('common.remove')} data-testid={`absence-delete-${a.user.employee_id}`} onClick={() => del.mutate(a, { onError: (e) => toast(errText(e, t), 'err') })}><Trash2 size={14} /></button>
               </li>
             ))}
+            {!list.data && <li className="py-2"><QueryFallback queries={[list]} testid="absence-loading" /></li>}
             {list.isSuccess && !(list.data ?? []).length && <li className="py-3 text-mute">{t('absence.none')}</li>}
           </ul>
         </section>
