@@ -64,6 +64,7 @@ DECLARE
   leads integer[]; today date := public.cal_today(); n integer := 0; k integer;
   old_regions text := coalesce(current_setting('app.region_ids', true), '');
 BEGIN
+  -- grant-gate: definer-only door. due_date_alerts is called only by notif_policy_tick (the nightly alerts job); no invoker path.
   IF coalesce((cfg ->> 'enabled')::boolean, false) IS NOT TRUE THEN RETURN 0; END IF;
   IF extract(hour FROM p_now AT TIME ZONE current_setting('TimeZone')) < 7 THEN RETURN 0; END IF;
   SELECT coalesce(array_agg(v::integer), ARRAY[7, 3, 1, 0]) INTO leads FROM jsonb_array_elements_text(coalesce(cfg -> 'lead_days', '[7,3,1,0]'::jsonb)) v;
@@ -115,7 +116,6 @@ END $$;
 DO $$
 BEGIN
   EXECUTE 'ALTER FUNCTION due_date_alerts(timestamptz) OWNER TO pmis_definer';
-  -- grant-gate: definer-only door. due_date_alerts is called only by notif_policy_tick (the nightly alerts job); no invoker path.
   EXECUTE 'REVOKE ALL ON FUNCTION due_date_alerts(timestamptz) FROM PUBLIC';
   EXECUTE 'GRANT EXECUTE ON FUNCTION due_date_alerts(timestamptz) TO pmis_definer';
 END $$;

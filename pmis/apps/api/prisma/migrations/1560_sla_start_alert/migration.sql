@@ -88,6 +88,7 @@ DECLARE
   pct integer := coalesce((cfg ->> 'start_after_pct')::integer, 50);
   n integer := 0; m integer := 0;
 BEGIN
+  -- grant-gate: definer-only door. sla_start_alerts is called only by notif_policy_tick (the nightly alerts job); no invoker path.
   IF coalesce((cfg ->> 'start_alert')::boolean, false) IS NOT TRUE THEN RETURN 0; END IF;
   IF coalesce((cfg ->> 'to_assignee')::boolean, true) THEN
     INSERT INTO public.notifications (user_id, channel, kind, title, body, task_id, link)
@@ -115,7 +116,6 @@ BEGIN
 END $$;
 
 DO $$
-  -- grant-gate: definer-only door. sla_start_alerts is called only by notif_policy_tick (the nightly alerts job); no invoker path.
 DECLARE f text;
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);

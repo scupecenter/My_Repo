@@ -18,6 +18,7 @@ DECLARE
   old_regions text := coalesce(current_setting('app.region_ids', true), '');
   r record; miss text[]; n integer := 0; k integer;
 BEGIN
+  -- grant-gate: definer-only door. sla_missing_attachment_alerts is called only by notif_policy_tick (the nightly alerts job); no invoker path.
   IF coalesce((cfg ->> 'missing_attachment')::boolean, false) IS NOT TRUE THEN RETURN 0; END IF;
   PERFORM set_config('app.region_ids', '*', true);
   FOR r IN
@@ -53,7 +54,6 @@ END $$;
 DO $$
 BEGIN
   EXECUTE 'ALTER FUNCTION sla_missing_attachment_alerts(timestamptz) OWNER TO pmis_definer';
-  -- grant-gate: definer-only door. sla_missing_attachment_alerts is called only by notif_policy_tick (the nightly alerts job); no invoker path.
   EXECUTE 'REVOKE ALL ON FUNCTION sla_missing_attachment_alerts(timestamptz) FROM PUBLIC';
   EXECUTE 'GRANT EXECUTE ON FUNCTION sla_missing_attachment_alerts(timestamptz) TO pmis_definer';
 END $$;

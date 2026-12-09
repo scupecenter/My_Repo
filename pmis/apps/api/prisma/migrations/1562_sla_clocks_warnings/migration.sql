@@ -22,6 +22,7 @@ DECLARE
   esc_days integer := coalesce((cfg ->> 'overdue_after_days')::integer, 1);
   c jsonb; k integer; n integer := 0; today date := public.cal_today();
 BEGIN
+  -- grant-gate: definer-only door. sla_clock_alerts is called only by notif_policy_tick (the nightly alerts job); no invoker path.
   -- S2 and R10 for records
   FOR c IN SELECT x FROM jsonb_array_elements(CASE WHEN jsonb_typeof(cfg -> 'clocks') = 'array' THEN cfg -> 'clocks' ELSE '[]'::jsonb END) x LOOP
     CONTINUE WHEN coalesce((c ->> 'enabled')::boolean, true) IS NOT TRUE;
@@ -95,7 +96,6 @@ END $$;
 DO $$
 BEGIN
   EXECUTE 'ALTER FUNCTION sla_clock_alerts(timestamptz) OWNER TO pmis_definer';
-  -- grant-gate: definer-only door. sla_clock_alerts is called only by notif_policy_tick (the nightly alerts job); no invoker path.
   EXECUTE 'REVOKE ALL ON FUNCTION sla_clock_alerts(timestamptz) FROM PUBLIC';
   EXECUTE 'GRANT EXECUTE ON FUNCTION sla_clock_alerts(timestamptz) TO pmis_definer';
 END $$;
