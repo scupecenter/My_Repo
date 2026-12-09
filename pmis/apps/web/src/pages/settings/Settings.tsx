@@ -41,6 +41,7 @@ import { RecycleBinScreen } from './RecycleBin';
 import { ExportSchedulesScreen } from './ExportSchedules';
 import { MatrixCoverageScreen } from './MatrixCoverage';
 import { MatrixSimulateScreen } from './MatrixSimulate';
+import { ApprovalEngineSettingsCard } from './ApprovalEngineSettings';
 import { ApprovalLevelsScreen } from './ApprovalLevels';
 import { AdvancedOpsScreen } from './AdvancedOps';
 import { GecolHlcCounts } from './GecolHlcCounts';
@@ -381,6 +382,7 @@ export function SettingsRoutes() {
           <Route path="board" element={<KanbanWip />} />
           <Route path="coverage" element={<MatrixCoverageScreen />} />
           <Route path="simulate" element={<MatrixSimulateScreen />} />
+          <Route path="levels" element={<><ApprovalLevelsScreen /><ApprovalEngineSettingsCard /></>} />
           <Route path="levels" element={<ApprovalLevelsScreen />} />
           <Route path="advanced-ops" element={<AdvancedOpsScreen />} />
         </Route>

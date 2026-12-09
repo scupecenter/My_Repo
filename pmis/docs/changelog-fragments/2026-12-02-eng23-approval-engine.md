@@ -1,0 +1,1 @@
+ENG-23: Shared approval engine. Settings > Workflow > Approval levels keeps one record of every approval decision and names the levels of each approval area. OFF by default; no approval rule or permission changes. Migration 3000, contract 0.15.3000.

@@ -742,6 +742,13 @@ const biView = () => ({ ...BI(), owners: BI().owner_ids.map((id) => { const s = 
 
 // N-062 (0833): the switch of comment replies and field comments (on by default); handlers.sites.ts and handlers.x.ts read it through commentThreadsOn()
 // N-062 (0833): the switch of comment replies and field comments (on by default), kept in commentThreads.ts for the comment handlers
+/** ENG-23 approval engine (contract 0.15.3000): the setting approvals.engine, OFF by default, the named stages and an empty record. */
+const AE_AREAS = [['workflow_task', 'workflow_steps', 'action', 'level', 'Workflow tasks', 'مهام سير العمل'], ['register_record', 'register_records', 'state', 'level', 'Register records', 'سجلات السجلات'],
+  ['snag', 'snags', 'status', 'level', 'Snags', 'الملاحظات'], ['site_draft', 'site_drafts', 'status', 'single', 'Site drafts', 'مسودات المواقع'],
+  ['admin_override', 'admin_overrides', 'kind', 'bypass', 'Direct and historical approval', 'الاعتماد المباشر والتاريخي']] as const;
+let aeState = { version: 0, enabled: false, stages: [] as { area: string; register_key: string | null; seq: number; name_en: string; name_ar: string; rule: 'any_one' | 'all_members'; is_active: boolean }[], updated_at: null as string | null, updated_by: null as null };
+const aeView = () => ({ ...aeState, areas: AE_AREAS.map(([key, table, state_col, kind, name_en, name_ar]) => ({ key, table, state_col, kind, name_en, name_ar })), can_edit: isAdmin() });
+
 
 /** 0.15.5073 (FT-32 PART 2): the App Marketplace approval workflow and the release records. State persists across tests of one file; the seeded rows belong to other people. */
 type MpaReq = { id: string; card_key: string; action: string; release_id: string | null; requested_by: string; requester_name: string; note: string | null; status: string; created_at: string; expires_at: string; decided_by: string | null; decider_name: string | null; decided_at: string | null; decision_reason: string | null; applied_by: string | null; applier_name: string | null; applied_at: string | null; row_version: number };
@@ -776,6 +783,22 @@ const mpaMe = () => uid(viewer()?.employee_id ?? '9999');
 const mpaExpire = () => { const now = Date.now(); for (const r of mpaReqs) if (r.status === 'open' && Date.parse(r.expires_at) < now) { r.status = 'expired'; r.decided_at = new Date().toISOString(); r.row_version += 1; } };
 
 export const settingsHandlers = [
+  // ------------------------------------------------------------------ approval engine (contract 0.15.3000, ENG-23)
+  http.get(`${B}/approval-engine`, () => { const g = guard(); if (g) return g; return HttpResponse.json(aeView(), tag(aeState.version)); }),
+  http.put(`${B}/approval-engine`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, aeState.version); if (p) return p;
+    const b = (await request.json()) as { enabled?: boolean; stages?: typeof aeState.stages; reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'invalid' });
+    if (!Array.isArray(b.stages)) errs.push({ path: '/stages', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    aeState = { ...aeState, version: aeState.version + 1, enabled: b.enabled!, stages: b.stages! };
+    return HttpResponse.json(aeView(), tag(aeState.version));
+  }),
+  http.get(`${B}/approval-engine/decisions`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ enabled: aeState.enabled, items: [] }); }),
   http.get(`${B}/import-header-aliases`, ({ request }) => {
     const g = guard(); if (g) return g;
     const reg = new URL(request.url).searchParams.get('register');
