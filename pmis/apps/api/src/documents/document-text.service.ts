@@ -6,7 +6,7 @@ import { parseIfMatch } from '../common/etag';
 import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { SyslogService } from '../auth/syslog.service';
-import { DbService } from '../db/db.service';
+import { DbService, Tx } from '../db/db.service';
 import { applyContext, jobContext } from '../logs/context';
 import { JobRunsService } from '../logs/job-runs.service';
 import { RegistersService } from '../registers/registers.service';
@@ -78,6 +78,14 @@ export class DocumentTextService implements OnApplicationBootstrap, OnModuleDest
     }
   }
 
+  /** The OCR doors (9428) run only in a signed job context: one short transaction per call, with via = job and the job name. */
+  private asJob<T>(name: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
+    return this.db.client.$transaction(async (tx) => {
+      await this.runs.context(tx, name);
+      return fn(tx);
+    });
+  }
+
   /**
    * OCR pass (the second half of N-090, migration 0892): when the System Admin switch documents.ocr_enabled is on, the
    * clean-scan image files whose text row is unsupported or empty, and the clean-scan PDF files without a text layer
@@ -133,7 +141,7 @@ export class DocumentTextService implements OnApplicationBootstrap, OnModuleDest
           res = { status: 'empty', text: '' };
           failed++;
         }
-        await this.db.client.$executeRaw(Prisma.sql`SELECT document_ocr_put(${r.file_id}::uuid, ${res.status}::text, ${res.text}::text)`);
+        await this.asJob('document_text', (tx) => tx.$executeRaw(Prisma.sql`SELECT document_ocr_put(${r.file_id}::uuid, ${res.status}::text, ${res.text}::text)`));
         if (res.status === 'done') done++;
       }
     } finally {
