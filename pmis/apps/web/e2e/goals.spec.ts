@@ -20,9 +20,9 @@ for (const c of CASES) {
     await page.getByTestId('goal-add').click();
     await page.getByTestId('goal-name-en-goal').fill(c.name);
     await page.getByTestId('goal-target-goal').fill('5');
-    await page.getByTestId('goals-save').click();
-    await page.getByTestId('goals-save-dialog-reason').fill('Quarter plan');
-    await page.getByTestId('goals-save-dialog-submit').click();
+    await page.getByTestId('settings-save-bar-save').click(); // the page Save sits in the save bar: first click opens the review with the reason
+    await page.getByTestId('settings-save-bar-reason').fill('Quarter plan');
+    await page.getByTestId('settings-save-bar-save').click();
     await expect(page.getByTestId('goals-version')).toContainText('1');
     await page.getByTestId('page-goals-settings').screenshot({ path: `test-results/goals-settings-${c.locale}.png` });
 

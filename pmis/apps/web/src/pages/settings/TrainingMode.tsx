@@ -1,3 +1,4 @@
+import { SwitchRow } from '@/components/SwitchRow';
 import { GraduationCap } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -34,10 +35,7 @@ export function TrainingModeSettings() {
         <h2 className="flex items-center gap-2 font-bold"><GraduationCap size={16} aria-hidden />{t('training.title')}</h2>
         <p className="text-sm text-mute">{t('training.note')}</p>
       </div>
-      <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" className="mt-1" data-testid="training-on" disabled={ro} checked={v.on} onChange={(e) => patch({ on: e.target.checked })} />
-        <span><span className="font-semibold">{t('training.on')}</span><span className="block text-xs text-mute">{t('training.on_note')}</span></span>
-      </label>
+      <SwitchRow label={t('training.on')} hint={t('training.on_note')} checked={v.on} disabled={ro} testid="training-on" onChange={(on) => patch({ on: on })} />
       <div className="grid gap-3 sm:grid-cols-2">
         <div><label className="block text-sm font-semibold" htmlFor="tm-en">{t('training.text_en')}</label>
           <input id="tm-en" dir="ltr" maxLength={200} className="input mt-1 w-full" data-testid="training-text-en" disabled={ro} value={v.text_en} onChange={(e) => patch({ text_en: e.target.value })} /></div>
@@ -50,7 +48,7 @@ export function TrainingModeSettings() {
       </p>
       {ro
         ? <p className="text-sm text-mute" data-testid="training-readonly">{t('training.readonly')}</p>
-        : <button className="btn btn-accent" data-testid="training-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+        : <button className="btn btn-accent" data-testid="training-save" data-sui-save="" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
       <UnsavedGuard scope="settings" dirty={dirty && !ro} needsReason label={t('training.title')}
         onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, ...clean(v), reason }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />
       {open && (

@@ -12,9 +12,9 @@ for (const c of [{ locale: 'en', w: 1280 }, { locale: 'ar', w: 1280 }, { locale:
     await page.getByTestId('lp-show_help').uncheck();
     await page.getByTestId('lp-welcome-title-en').fill('Welcome back');
     await page.getByTestId('lp-welcome-title-ar').fill('أهلاً بعودتك');
-    await page.getByTestId('lp-save').click();
-    await page.getByTestId('lp-dialog-reason').fill('Login card display');
-    await page.getByTestId('lp-dialog-submit').click();
+    await page.getByTestId('settings-save-bar-save').click(); // the page Save sits in the save bar: first click opens the review with the reason
+    await page.getByTestId('settings-save-bar-reason').fill('Login card display');
+    await page.getByTestId('settings-save-bar-save').click();
     await stepUp(page);
     await expect(page.getByTestId('toast').first()).toBeVisible();
     // the signed-out card, reached in-app (the mock keeps its state until a reload)
