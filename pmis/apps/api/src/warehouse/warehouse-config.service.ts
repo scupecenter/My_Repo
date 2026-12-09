@@ -38,6 +38,8 @@ const seqCreate = z
     key: z.string().regex(/^[A-Z0-9][A-Z0-9-]{1,40}$/),
     form_kind: z.enum(FORM_KINDS).nullable().optional(),
     record_type: z.enum(RECORD_TYPES).nullable().optional(),
+    register_key: z.string().regex(/^[a-z][a-z_]{1,30}$/).nullable().optional(),
+    number_field: z.string().regex(/^[a-z][a-z0-9_]{0,40}$/).optional(),
     region_id: z.number().int().min(1).nullable().optional(),
     reason,
   })

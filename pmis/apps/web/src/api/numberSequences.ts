@@ -7,6 +7,14 @@ export const useNumberSequences = () =>
   useQuery({ queryKey: ['number-sequences'], queryFn: () => api.get<{ items: NumberSequence[] }>('/number-sequences').then((r) => r.items) });
 
 export type SequencePatch = { pattern?: string; reset?: 'never' | 'yearly'; next_value?: number; region_code?: string | null; is_active?: boolean };
+export type SequenceCreate = { key: string; register_key: string; number_field: string; pattern: string; reset?: 'never' | 'yearly'; region_code?: string | null; next_value?: number; reason: string };
+export function useCreateNumberSequence() {
+  const qc = useQueryClient();
+  return useMutation<NumberSequence, ApiError, SequenceCreate>({
+    mutationFn: ({ key, ...body }) => api.post<NumberSequence>('/number-sequences', { body: { key, ...body } }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['number-sequences'] }); },
+  });
+}
 export function useSaveNumberSequence() {
   const qc = useQueryClient();
   return useMutation<NumberSequence, ApiError, { key: string; version: number; patch: SequencePatch; reason: string }>({
