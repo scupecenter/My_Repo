@@ -1,7 +1,7 @@
--- 1411_grid_groups: row grouping on the register grid (XL-7 batch g2, migration 1411): the switch is Settings > Screens > Tables
+-- 9525_grid_groups: row grouping on the register grid (XL-7 batch g2, migration 9525): the switch is Settings > Screens > Tables
 -- (ui.features, section grid_groups: enabled; default OFF). Display only. ui_features_seed() and ui_features_validate(jsonb) are patched IN PLACE and
 -- idempotently (same mechanism as 1373); no owner, revoke or grant statement is needed or issued. Additive; no table or permission change.
--- Mirror: apps/api/prisma/migrations/1411_grid_groups/migration.sql (kept byte-identical).
+-- Mirror: apps/api/prisma/migrations/9525_grid_groups/migration.sql (kept byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
 
@@ -45,4 +45,4 @@ END $$;
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('grid_groups_applied', 'workflow', NULL,
         jsonb_build_object('ui_features', 'section grid_groups added to ui.features'),
-        'Row grouping on the register grid (XL-7 g2, migration 1411): the switch is in Settings > Screens > Tables, default off. Display only. (migration 1411, contract 0.15.1413).');
+        'Row grouping on the register grid (XL-7 g2, migration 9525): the switch is in Settings > Screens > Tables, default off. Display only. (migration 9525, contract 0.15.9525).');

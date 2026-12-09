@@ -9,7 +9,7 @@ Extracted from the diff against `feat/register-groups-g1-r`. It adds no scope. S
 4. Land through the final review only, in stacked order where the base is another branch (`feat/register-groups-g1-r`).
 
 ## Rollback
-Revert the PR. The migration 1411_grid_groups.sql is forward-only; a follow-up migration is needed to undo it.
+Revert the PR. The migration 9525_grid_groups.sql is forward-only; a follow-up migration is needed to undo it.
 
 ## Status
 Draft PR. This note does not merge anything.

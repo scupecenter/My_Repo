@@ -33,7 +33,7 @@ export const UI_FEATURES_SEED: UiFeatures = {
   my_day: { enabled: true, change_days: 3 },
   // 0.15.1373 (grid Excel features, batch 1): the register grid menus; filter and totals take effect with their batches.
   grid_menus: { sort: true, filter: true, totals: true },
-  // 0.15.1413 (XL-7 g2, migration 1411): row grouping on the register grid; off until switched on in Settings.
+  // 0.15.9525 (XL-7 g2, migration 9525): row grouping on the register grid; off until switched on in Settings.
   grid_groups: { enabled: false },
   field_first: { tab_bar: false, pull_refresh: false, one_hand: false },
   // 0.15.849 (B-025): refresh intervals, the recent-records count and the timeline colour row (were constants in the code).

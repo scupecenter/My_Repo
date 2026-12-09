@@ -10,7 +10,7 @@ No separate spec document covers this slice; this note is its spec.
 - Base branch: `feat/register-groups-g1-r`
 - Size: 21 files changed, 590 insertions(+), 4 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
-- Migration: 1411_grid_groups.sql
+- Migration: 9525_grid_groups.sql
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 
@@ -48,14 +48,14 @@ No separate spec document covers this slice; this note is its spec.
 - draws a header where a group starts and hides the rows of a folded group (`apps/web/src/lib/registerGroups.test.ts`)
 - two levels: a sub header where the second value changes; folding the parent hides the children (`apps/web/src/lib/registerGroups.test.ts`)
 - shows the groups the loaded rows have not reached as folded headers while more pages wait (`apps/web/src/lib/registerGroups.test.ts`)
-- Settings > Screens > Tables > Register row grouping (0.15.1413) (`apps/web/src/pages/settings/GridGroupsSettings.test.tsx`)
+- Settings > Screens > Tables > Register row grouping (0.15.9525) (`apps/web/src/pages/settings/GridGroupsSettings.test.tsx`)
 - is off by default; the admin turns it on with a reason (`apps/web/src/pages/settings/GridGroupsSettings.test.tsx`)
 - is read only for a user who cannot edit display defaults (`apps/web/src/pages/settings/GridGroupsSettings.test.tsx`)
 
 ## Files
 Code:
 - `HANDOVER.md`
-- `apps/api/prisma/migrations/1411_grid_groups/migration.sql`
+- `apps/api/prisma/migrations/9525_grid_groups/migration.sql`
 - `apps/web/src/api/schema.d.ts`
 - `apps/web/src/api/uiFeatures.ts`
 - `apps/web/src/api/uiGridGroups.ts`
@@ -68,7 +68,7 @@ Code:
 - `apps/web/src/pages/settings/GridGroupsSettings.tsx`
 - `apps/web/src/pages/settings/Settings.tsx`
 - `contracts/openapi.yaml`
-- `db/sql/1411_grid_groups.sql`
+- `db/sql/9525_grid_groups.sql`
 Tests:
 - `apps/web/e2e/register-grid-groups.spec.ts`
 - `apps/web/src/lib/registerGroups.test.ts`
