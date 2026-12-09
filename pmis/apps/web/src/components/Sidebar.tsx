@@ -16,7 +16,7 @@ import type { NavItem } from './navItems';
 export const SIDEBAR_MIN = 200;
 export const SIDEBAR_MAX = 400;
 export const SIDEBAR_DEFAULT = 240;
-const K = { collapsed: 'pmis.nav.collapsed', sites: 'pmis.nav.sites_open', favs: 'pmis.nav.favs', recent: 'pmis.nav.recent' };
+const K = { collapsed: 'sham.nav.collapsed', sites: 'sham.nav.sites_open', favs: 'sham.nav.favs', recent: 'sham.nav.recent' };
 const RECENT_MAX = 5;
 
 /** Stored list of strings, tolerant of anything else that may sit in localStorage. */
@@ -202,7 +202,7 @@ export function SidebarBody({ items, compact, unread, alerts = 0, counts = {}, a
   const renderHeading = (h: NavHead | NavSub, sub: boolean): ReactNode => {
     const visible = keysOf(h).filter((k) => byKey(k));
     if (!visible.length) return null;
-    // "Site Master" is a top-level group with no page of its own: its first child is "Site 360°" (the register), then the six sub-menus (Ahmed's decision, 2026-11-27).
+    // "Site Master" is a top-level group with no page of its own: its first child is "Site 360°" (the register), then the six sub-menus.
     // A heading with one screen and nothing else is still drawn as that single row (Dashboard has its own first row above and is not in any heading).
     const siteGroup = !sub && NO_PAGE_GROUPS.includes(h.id);
     const solo = !sub && h.children.length === 1 && h.id === 'home';

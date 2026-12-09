@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { mapDbError } from '../common/db-errors';
 import { problems } from '../common/problem';
@@ -8,7 +8,7 @@ import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 
 export const LABEL_COLOURS = ['red', 'orange', 'amber', 'green', 'teal', 'blue', 'purple', 'pink', 'grey'] as const;
-const KIND = z.enum(['site', 'register_record']);
+const KIND = z.enum(['site', 'register_record', 'task', 'document']);
 const createSchema = z.object({ name: z.string().trim().min(1).max(40), colour: z.enum(LABEL_COLOURS) }).strict();
 const patchSchema = z.object({ name: z.string().trim().min(1).max(40).optional(), colour: z.enum(LABEL_COLOURS).optional() }).strict().refine((v) => Object.keys(v).length > 0, 'send at least one field');
 const assignSchema = z.object({ kind: KIND, ref_id: uuidSchema, context: z.string().regex(/^[a-z][a-z0-9_-]{0,80}$/).optional() }).strict();

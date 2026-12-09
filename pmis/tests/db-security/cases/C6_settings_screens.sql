@@ -226,11 +226,11 @@ SELECT admin_save_mail_kinds('["task_assigned"]'::jsonb, 'No verified step-up', 
 -- @end
 
 -- @case SCR-27
--- @title Control: the System Admin reads the setting with its catalogue (33 kinds since migration 0149 added daily_plan_reminder after 0143 added mfa_exemption and assignment_request and 0140 added absence_alert and reassigned, 6 recommended, no reserved kind) and the ETag
+-- @title Control: the System Admin reads the setting with its catalogue (49 kinds in all, the count after later migrations; 33 since migration 0149 added daily_plan_reminder after 0143 added mfa_exemption and assignment_request and 0140 added absence_alert and reassigned, 6 recommended, no reserved kind) and the ETag
 -- @category settings-screens
 -- @actor ADMIN
 -- @region *
--- @expect output 33|6|0|true
+-- @expect output 49|6|0|true
 SELECT jsonb_array_length(j -> 'catalogue') || '|'
   || (SELECT count(*) FROM jsonb_array_elements(j -> 'catalogue') c WHERE (c ->> 'recommended')::boolean) || '|'
   || (SELECT count(*) FROM jsonb_array_elements(j -> 'catalogue') c WHERE c ->> 'kind' ~ '^(security_|integrity_|audit_integrity|break_glass|retention_)') || '|'
@@ -326,7 +326,7 @@ SELECT cal_confirmation_json() ->> 'can_edit';
 -- @end
 
 -- @case SCR-92
--- @title Every function of migration 0072 is SECURITY DEFINER with a fixed search path, owned by pmis_definer, closed to PUBLIC; the application role has the four entry points only
+-- @title Every function of migration 0072 is SECURITY DEFINER with a fixed search path, owned by sham_definer, closed to PUBLIC; the application role has the four entry points only
 -- @category settings-screens
 -- @actor ALICE
 -- @region 1
@@ -335,9 +335,9 @@ SELECT count(*) FROM pg_proc p
 WHERE p.pronamespace = 'public'::regnamespace
   AND p.proname IN ('settings_etag', 'cal_confirmation_json', 'admin_set_calendar_confirmation', 'mail_kind_catalogue', 'mail_kind_reserved', 'mail_kinds_json',
                     'admin_save_mail_kinds', 'p4a_feed_rf', 'ss_holds_reassign', 'ss_notify_region_move', 'si_apply_identity')
-  AND NOT (p.prosecdef AND pg_get_userbyid(p.proowner) = 'pmis_definer' AND p.proconfig @> ARRAY['search_path=pg_catalog, public, pg_temp']
+  AND NOT (p.prosecdef AND pg_get_userbyid(p.proowner) = 'sham_definer' AND p.proconfig @> ARRAY['search_path=pg_catalog, public, pg_temp']
            AND NOT has_function_privilege('public', p.oid, 'EXECUTE')
-           AND (has_function_privilege('pmis_app', p.oid, 'EXECUTE')
+           AND (has_function_privilege('sham_app', p.oid, 'EXECUTE')
                 = (p.proname IN ('cal_confirmation_json', 'admin_set_calendar_confirmation', 'mail_kinds_json', 'admin_save_mail_kinds'))));
 -- @end
 

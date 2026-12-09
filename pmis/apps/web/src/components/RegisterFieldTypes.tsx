@@ -143,6 +143,12 @@ function Cell({ col, value, onChange, id, ctx, lang }: { col: RegisterFieldColum
     case 'task': return typeof value === 'string' && ctx?.refs?.tasks?.[value]
       ? <span className="mono" data-testid={id}>{ctx.refs.tasks[value]}</span>
       : <input aria-label={aria} data-testid={id} className="input mono" placeholder={t('fieldTypes.task_hint')} value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} />;
+    case 'issue': return typeof value === 'string' && ctx?.refs?.issues?.[value]
+      ? <span data-testid={id}>{ctx.refs.issues[value]}</span>
+      : <input aria-label={aria} data-testid={id} className="input mono" placeholder={t('fieldTypes.issue_hint')} value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} />;
+    case 'risk': return typeof value === 'string' && ctx?.refs?.risks?.[value]
+      ? <span className="mono" data-testid={id}>{ctx.refs.risks[value]}</span>
+      : <input aria-label={aria} data-testid={id} className="input mono" placeholder={t('fieldTypes.risk_hint')} value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} />;
     default: return <input aria-label={aria} data-testid={id} className="input" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} />;
   }
 }
@@ -183,6 +189,8 @@ export function showCell(c: RegisterFieldColumn, v: unknown, lang: string, t: Re
   if (c.type === 'yes_no') return v ? t('common.yes') : t('common.no');
   if (c.type === 'user' && typeof v === 'string') return ctx?.refs?.users?.[v]?.display_name ?? v;
   if (c.type === 'task' && typeof v === 'string') return ctx?.refs?.tasks?.[v] ?? v;
+  if (c.type === 'issue' && typeof v === 'string') return ctx?.refs?.issues?.[v] ?? v;
+  if (c.type === 'risk' && typeof v === 'string') return ctx?.refs?.risks?.[v] ?? v;
   if (c.type === 'list') { const o = c.options?.find((x) => x.value === v); return o ? label(lang, o) : String(v); }
   return String(v);
 }

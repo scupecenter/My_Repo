@@ -9,6 +9,42 @@ import { PermissionsService, ProfileDto } from './permissions.service';
 export class PermissionsController {
   constructor(private readonly permissions: PermissionsService) {}
 
+  @Post('access-requests')
+  @HttpCode(201)
+  requestAccess(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.permissions.requestAccess(auth, body);
+  }
+
+  @Get('access-requests')
+  listRequests(@Auth() auth: AuthContext, @Query() query: Record<string, unknown>) {
+    return this.permissions.listRequests(auth, query);
+  }
+
+  @Get('access-requests/texts')
+  async getTexts(@Res({ passthrough: true }) res: Response) {
+    const r = await this.permissions.getTexts();
+    res.setHeader('ETag', etagHeader(Number(r.version)));
+    return r;
+  }
+
+  @Put('access-requests/texts')
+  async putTexts(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.permissions.putTexts(ifMatch, body);
+    res.setHeader('ETag', etagHeader(Number(r.version)));
+    return r;
+  }
+
+  @Post('access-requests/:id/decision')
+  @HttpCode(204)
+  async decideRequest(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown): Promise<void> {
+    await this.permissions.decideRequest(auth, id, body);
+  }
+
+  @Get('permissions/unopenable-modules')
+  unopenable(@Auth() auth: AuthContext) {
+    return this.permissions.unopenableModules(auth);
+  }
+
   @Get('permissions/catalogue')
   catalogue() {
     return this.permissions.catalogue();

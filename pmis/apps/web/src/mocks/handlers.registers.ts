@@ -236,6 +236,15 @@ export const registerHandlers = [
     }) });
   }),
 
+  // B2: how many other current records of the register hold the typed PR / PO number (warn only)
+  http.get(`${B}/registers/:key/duplicate-check`, ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const flagged = defOf(params.key as string)?.fields.some((f) => f.code === new URL(request.url).searchParams.get('field') && (f as { warn_duplicates?: boolean }).warn_duplicates);
+    if (!flagged) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/field', code: 'invalid' }] });
+    const u = new URL(request.url).searchParams, field = u.get('field') ?? '', value = (u.get('value') ?? '').trim().toLowerCase(), self = u.get('entity_id');
+    const hits = R().records.filter((r) => r.register_key === params.key && isLatest(r) && r.state !== 'voided' && r.entity_id !== self && String((r.data as Record<string, unknown>)[field] ?? '').trim().toLowerCase() === value);
+    return HttpResponse.json({ field, count: hits.length, sites: [...new Set(hits.map((r) => (r.site_index === null ? undefined : siteMeta(r.site_index).code)).filter((c): c is string => !!c))].slice(0, 5) });
+  }),
   http.get(`${B}/registers/:key/records`, ({ params, request }) => {
     const g = guard(); if (g) return g;
     const def = defOf(params.key as string);
@@ -500,6 +509,19 @@ export const registerHandlers = [
     advances: { open_count: 3, overdue_count: 1, open_amount: 12500, currency: 'LYD' },
     invoices: { open_count: 4, by_state: { Received: 2, UnderReview: 1, Approved: 1, Disputed: 0 }, aging: { first: 2, second: 1, third: 1 }, overdue_count: 1 },
   })),
+  http.get(`${B}/finance-hub/controls`, () => HttpResponse.json({
+    tolerance_pct: 5, grace_days: 30, currency: 'LYD',
+    match: { orders_checked: 0, flagged: 0, rows: [], truncated: false }, duplicates: { groups: 0, rows: [], truncated: false }, custody: { people: 0, rows: [] },
+  })),
+  http.get(`${B}/finance-hub/budget`, () => HttpResponse.json({
+    available: true, currency: 'LYD',
+    lines: [
+      { scope: 'site', ref: '00000000-0000-4000-8000-000000000a01', label: 'TRP-001 Tripoli Central', note: null, planned: 100000, actual: 82500, paid: 40000, open: 42500, variance: 17500, used_pct: 82.5, invoices: 4, over: false, progress_pct: 60, ev: 60000, cpi: 0.73, eac: 136986.3, vac: -36986.3 },
+      { scope: 'party', ref: '00000000-0000-4000-8000-000000000b01', label: 'Al Noor Contracting', note: null, planned: 50000, actual: 61000, paid: 61000, open: 0, variance: -11000, used_pct: 122, invoices: 3, over: true, progress_pct: null, ev: null, cpi: null, eac: null, vac: null },
+    ],
+    totals: { site: { planned: 100000, actual: 82500, paid: 40000 }, party: { planned: 50000, actual: 61000, paid: 61000 } },
+  })),
+  http.get(`${B}/import-batches/limits`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ max_bytes: 5 * 1024 * 1024, max_rows: 2000 }); }),
   http.get(`${B}/import-batches`, ({ request }) => {
     const g = guard(); if (g) return g;
     const u = new URL(request.url).searchParams;
@@ -564,15 +586,15 @@ export const registerHandlers = [
       if (bigRows) {
         // 0.15.3: a big file is staged in the background: 202 `parsing` with the progress; each read of the upload stages 100 more rows, then it answers its parts
         const up: MockUpload = { id: gid, file_name: f.name, parts, rows_total: Number(bigRows[1]), rows_done: 0, created_at: new Date().toISOString(), warnings: [
-          { code: 'column_not_owned', sheet: 'Master', column: 'Milestone / PRE-CW Completion Date', count: 3, message: 'The column "Milestone / PRE-CW Completion Date" is calculated by GSDN Workspace: 3 value(s) ignored.' }] };
+          { code: 'column_not_owned', sheet: 'Master', column: 'Milestone / PRE-CW Completion Date', count: 3, message: 'The column "Milestone / PRE-CW Completion Date" is calculated by Sham PMIS: 3 value(s) ignored.' }] };
         UPLOADS.set(gid, up);
         return HttpResponse.json(uploadDto(up), { status: 202, headers: { ETag: '"0"' } });
       }
       for (const p of [...parts].reverse()) R().batches.unshift(p);
       save();
       const warnings = [
-        { code: 'column_not_owned', sheet: 'Master', column: 'Milestone / PRE-CW Completion Date', count: 3, message: 'The column "Milestone / PRE-CW Completion Date" is calculated by GSDN Workspace: 3 value(s) ignored.' },
-        { code: 'extra_column', sheet: 'Master', column: 'My own notes', message: 'The column "My own notes" is not owned by GSDN Workspace: it is ignored.' },
+        { code: 'column_not_owned', sheet: 'Master', column: 'Milestone / PRE-CW Completion Date', count: 3, message: 'The column "Milestone / PRE-CW Completion Date" is calculated by Sham PMIS: 3 value(s) ignored.' },
+        { code: 'extra_column', sheet: 'Master', column: 'My own notes', message: 'The column "My own notes" is not owned by Sham PMIS: it is ignored.' },
         ...(text.includes('skipgecol') ? [] : []),
       ];
       return HttpResponse.json({ ...toBatch(parts[0]!), parts: parts.map(toBatch), warnings }, { status: 202, headers: { ETag: `"${parts[0]!.version}"` } });
@@ -679,6 +701,19 @@ export const registerHandlers = [
     }
     b.status = 'sent'; b.version += 1; save();
     return HttpResponse.json({ ...toBatch(b), outcome }, { headers: { ETag: `"${b.version}"` } });
+  }),
+  http.post(`${B}/import-batches/:id/undo`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const b = R().batches.find((x) => x.id === params.id);
+    if (!b) return problem(404, 'not_found', 'Batch not found');
+    const bad = batchMatch(request, b); if (bad) return bad;
+    const body = (await request.json()) as { reason?: string };
+    const v = viewer()!, me = v.employee_id ?? '9999';
+    if (b.uploaded_by !== me && v.key !== 'pm') return problem(403, 'not_eligible_holder', 'Only the person who uploaded the file or a System Admin can undo it.');
+    if (b.status !== 'applied') return problem(409, 'invalid_transition', `Only an applied batch can be undone (it is ${b.status}).`);
+    if ((body.reason?.trim().length ?? 0) < 3) return problem(422, 'validation_failed', 'A reason is required.', { errors: [{ path: '/reason', code: 'required' }] });
+    b.status = 'undone'; b.version += 1; save();
+    return HttpResponse.json({ ...toBatch(b), outcome: { voided: 0, corrected: 0, held: [] } }, { headers: { ETag: `"${b.version}"` } });
   }),
   http.post(`${B}/import-batches/:id/decisions`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
