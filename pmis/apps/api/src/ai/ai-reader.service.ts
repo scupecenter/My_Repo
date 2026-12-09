@@ -31,6 +31,30 @@ export interface AiRecordView {
   fields: AiRecordField[];
 }
 
+export interface AiRecordListItem {
+  id: string;
+  display: string;
+}
+
+export interface AiRecordList {
+  kind: AiRecordKind;
+  items: AiRecordListItem[];
+  total: number;
+  next_cursor: number | null;
+  max_records: number;
+}
+
+export interface AiRecordOpenResult {
+  records: AiRecordView[];
+  max_records: number;
+}
+
+export interface AiRecordAggregate {
+  kind: AiRecordKind;
+  total: number;
+  max_records: number;
+}
+
 interface GateRow {
   access: string;
   can: boolean;
@@ -58,17 +82,75 @@ export class AiReaderService {
 
   /** Reads one record of the given kind as the caller. A hidden or missing record is a 404. */
   async readRecord(kind: AiRecordKind, id: string): Promise<AiRecordView> {
-    if (!z.string().uuid().safeParse(id).success) throw problems.notFound();
+    const view = await this.tryReadRecord(kind, id);
+    if (!view) throw problems.notFound();
+    return view;
+  }
+
+  /** The same read without the 404: a hidden or missing record is null, so a batch never reveals which ids exist. */
+  private async tryReadRecord(kind: AiRecordKind, id: string): Promise<AiRecordView | null> {
+    if (!z.string().uuid().safeParse(id).success) return null;
     await this.gate();
     const masked = await this.maskedAiFields();
-    const view =
-      kind === "register-record" ? await this.readRegisterRecord(id, masked)
+    return kind === "register-record" ? await this.readRegisterRecord(id, masked)
       : kind === "task" ? await this.readTask(id, masked)
       : kind === "document" ? await this.readDocument(id, masked)
       : kind === "company" ? await this.readCompany(id, masked)
       : await this.readWarehouseItem(id, masked);
-    if (!view) throw problems.notFound();
-    return view;
+  }
+
+  /** The per-call cap, read from Settings on every call (ai.reader, migration 9587): a change takes effect without a deploy. */
+  private async maxRecords(): Promise<number> {
+    const rows = await this.db.tx.$queryRaw<{ r: number | null }[]>(Prisma.sql`SELECT ai_reader_max_records() AS r`);
+    const r = rows[0]?.r;
+    if (!r) throw problems.forbidden("action_forbidden", "The AI record cap is not configured.");
+    return r;
+  }
+
+  /** Lists record ids and display lines of one kind as the caller, page by page (offset cursor, stable order). */
+  async listRecords(kind: AiRecordKind, q: string | undefined, cursor: number, limit: number | undefined): Promise<AiRecordList> {
+    await this.gate();
+    const cap = await this.maxRecords();
+    const take = Math.max(1, Math.min(limit ?? cap, cap));
+    const skip = Math.max(0, cursor);
+    const pat = q && q.trim() ? `%${q.trim().replace(/[%_\\]/g, (c) => "\\" + c)}%` : null;
+    const { items, total } =
+      kind === "register-record" ? await this.listRegisterRecords(pat, take, skip)
+      : kind === "task" ? await this.listTasks(pat, take, skip)
+      : kind === "document" ? await this.listDocuments(pat, take, skip)
+      : kind === "company" ? await this.listCompanies(pat, take, skip)
+      : await this.listWarehouseItems(pat, take, skip);
+    const next = skip + items.length < total ? skip + items.length : null;
+    return { kind, items, total, next_cursor: next, max_records: cap };
+  }
+
+  /** Opens several records at once (at most the cap): hidden or missing ids are silently omitted, never revealed. */
+  async openRecords(items: { kind: AiRecordKind; id: string }[]): Promise<AiRecordOpenResult> {
+    await this.gate();
+    const cap = await this.maxRecords();
+    if (items.length > cap) {
+      throw problems.validation([{ path: "/items", code: "too_long", message: `At most ${cap} records per call.` }], `One call opens at most ${cap} records.`);
+    }
+    const records: AiRecordView[] = [];
+    for (const it of items) {
+      const view = await this.tryReadRecord(it.kind, it.id);
+      if (view) records.push(view);
+    }
+    return { records, max_records: cap };
+  }
+
+  /** Counts the records of one kind the caller may see (an optional text filter narrows the count). */
+  async aggregateRecords(kind: AiRecordKind, q: string | undefined): Promise<AiRecordAggregate> {
+    await this.gate();
+    const cap = await this.maxRecords();
+    const pat = q && q.trim() ? `%${q.trim().replace(/[%_\\]/g, (c) => "\\" + c)}%` : null;
+    const total =
+      kind === "register-record" ? await this.countRegisterRecords(pat)
+      : kind === "task" ? await this.countTasks(pat)
+      : kind === "document" ? await this.countDocuments(pat)
+      : kind === "company" ? await this.countCompanies(pat)
+      : await this.countWarehouseItems(pat);
+    return { kind, total, max_records: cap };
   }
 
   /** Fixed columns become fields only while their code is not masked; a masked code never appears. */
@@ -228,4 +310,101 @@ export class AiReaderService {
     ];
     return { kind: "warehouse-item", id: r.id, display: `${r.item_code} ${r.name}`, fields };
   }
+
+  private async listRegisterRecords(pat: string | null, take: number, skip: number): Promise<{ items: { id: string; display: string }[]; total: number }> {
+    const items = await this.db.tx.$queryRaw<{ id: string; display: string }[]>(Prisma.sql`
+      SELECT r.id::text AS id, (r.register_key || ' v' || r.version_no) AS display
+      FROM register_records r
+      WHERE (${pat}::text IS NULL OR r.register_key ILIKE ${pat} OR coalesce(r.record_type, '') ILIKE ${pat})
+      ORDER BY r.register_key, r.id
+      LIMIT ${take} OFFSET ${skip}`);
+    return { items, total: await this.countRegisterRecords(pat) };
+  }
+
+  private async countRegisterRecords(pat: string | null): Promise<number> {
+    const rows = await this.db.tx.$queryRaw<{ n: bigint }[]>(Prisma.sql`
+      SELECT count(*) AS n FROM register_records r
+      WHERE (${pat}::text IS NULL OR r.register_key ILIKE ${pat} OR coalesce(r.record_type, '') ILIKE ${pat})`);
+    return Number(rows[0]?.n ?? 0);
+  }
+
+  private async listTasks(pat: string | null, take: number, skip: number): Promise<{ items: { id: string; display: string }[]; total: number }> {
+    const items = await this.db.tx.$queryRaw<{ id: string; display: string }[]>(Prisma.sql`
+      SELECT t.id::text AS id, (d.name_en || ' (' || s.site_code || ')') AS display
+      FROM task_instances t
+      JOIN task_definitions d ON d.id = t.task_def_id
+      JOIN sites s ON s.id = t.site_id
+      WHERE (${pat}::text IS NULL OR d.name_en ILIKE ${pat} OR d.name_ar ILIKE ${pat} OR s.site_code ILIKE ${pat})
+      ORDER BY d.name_en, t.id
+      LIMIT ${take} OFFSET ${skip}`);
+    return { items, total: await this.countTasks(pat) };
+  }
+
+  private async countTasks(pat: string | null): Promise<number> {
+    const rows = await this.db.tx.$queryRaw<{ n: bigint }[]>(Prisma.sql`
+      SELECT count(*) AS n FROM task_instances t
+      JOIN task_definitions d ON d.id = t.task_def_id
+      JOIN sites s ON s.id = t.site_id
+      WHERE (${pat}::text IS NULL OR d.name_en ILIKE ${pat} OR d.name_ar ILIKE ${pat} OR s.site_code ILIKE ${pat})`);
+    return Number(rows[0]?.n ?? 0);
+  }
+
+  private async listDocuments(pat: string | null, take: number, skip: number): Promise<{ items: { id: string; display: string }[]; total: number }> {
+    const items = await this.db.tx.$queryRaw<{ id: string; display: string }[]>(Prisma.sql`
+      SELECT f.id::text AS id, f.original_name AS display
+      FROM document_files f
+      JOIN document_slots sl ON sl.id = f.slot_id
+      JOIN document_types dt ON dt.id = sl.doc_type_id
+      WHERE f.is_current AND f.withdrawn_at IS NULL
+        AND (${pat}::text IS NULL OR f.original_name ILIKE ${pat} OR dt.name_en ILIKE ${pat} OR dt.code ILIKE ${pat})
+      ORDER BY f.original_name, f.id
+      LIMIT ${take} OFFSET ${skip}`);
+    return { items, total: await this.countDocuments(pat) };
+  }
+
+  private async countDocuments(pat: string | null): Promise<number> {
+    const rows = await this.db.tx.$queryRaw<{ n: bigint }[]>(Prisma.sql`
+      SELECT count(*) AS n
+      FROM document_files f
+      JOIN document_slots sl ON sl.id = f.slot_id
+      JOIN document_types dt ON dt.id = sl.doc_type_id
+      WHERE f.is_current AND f.withdrawn_at IS NULL
+        AND (${pat}::text IS NULL OR f.original_name ILIKE ${pat} OR dt.name_en ILIKE ${pat} OR dt.code ILIKE ${pat})`);
+    return Number(rows[0]?.n ?? 0);
+  }
+
+  private async listCompanies(pat: string | null, take: number, skip: number): Promise<{ items: { id: string; display: string }[]; total: number }> {
+    const items = await this.db.tx.$queryRaw<{ id: string; display: string }[]>(Prisma.sql`
+      SELECT p.id::text AS id, p.name AS display
+      FROM external_parties p
+      WHERE (${pat}::text IS NULL OR p.name ILIKE ${pat} OR coalesce(p.contract_ref, '') ILIKE ${pat})
+      ORDER BY p.name, p.id
+      LIMIT ${take} OFFSET ${skip}`);
+    return { items, total: await this.countCompanies(pat) };
+  }
+
+  private async countCompanies(pat: string | null): Promise<number> {
+    const rows = await this.db.tx.$queryRaw<{ n: bigint }[]>(Prisma.sql`
+      SELECT count(*) AS n FROM external_parties p
+      WHERE (${pat}::text IS NULL OR p.name ILIKE ${pat} OR coalesce(p.contract_ref, '') ILIKE ${pat})`);
+    return Number(rows[0]?.n ?? 0);
+  }
+
+  private async listWarehouseItems(pat: string | null, take: number, skip: number): Promise<{ items: { id: string; display: string }[]; total: number }> {
+    const items = await this.db.tx.$queryRaw<{ id: string; display: string }[]>(Prisma.sql`
+      SELECT i.id::text AS id, (i.item_code || ' ' || i.name) AS display
+      FROM warehouse_items i
+      WHERE (${pat}::text IS NULL OR i.item_code ILIKE ${pat} OR i.name ILIKE ${pat})
+      ORDER BY i.item_code, i.id
+      LIMIT ${take} OFFSET ${skip}`);
+    return { items, total: await this.countWarehouseItems(pat) };
+  }
+
+  private async countWarehouseItems(pat: string | null): Promise<number> {
+    const rows = await this.db.tx.$queryRaw<{ n: bigint }[]>(Prisma.sql`
+      SELECT count(*) AS n FROM warehouse_items i
+      WHERE (${pat}::text IS NULL OR i.item_code ILIKE ${pat} OR i.name ILIKE ${pat})`);
+    return Number(rows[0]?.n ?? 0);
+  }
+
 }

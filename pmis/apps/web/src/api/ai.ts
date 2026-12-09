@@ -60,3 +60,18 @@ export const useAiRecord = (kind: AiRecordKind | null, id: string | null) => use
   enabled: !!kind && !!id,
   queryFn: () => api.get<AiRecordView>(`/ai/records/${kind}/${id}`),
 });
+
+/** Contract 0.15.9587: the multi-record path over the AI record reader - list one kind page by page, open several records at once, count one kind; every call is capped by the record cap kept in Settings (ai.reader.max_records). */
+export interface AiRecordListItem { id: string; display: string }
+export interface AiRecordList { kind: AiRecordKind; items: AiRecordListItem[]; total: number; next_cursor: number | null; max_records: number }
+export interface AiRecordOpenResult { records: AiRecordView[]; max_records: number }
+export interface AiRecordAggregate { kind: AiRecordKind; total: number; max_records: number }
+export const useAiRecordList = () => useMutation<AiRecordList, ApiError, { kind: AiRecordKind; q?: string; cursor?: number; limit?: number }>({
+  mutationFn: (body) => api.post('/ai/records/list', { body }),
+});
+export const useAiRecordOpen = () => useMutation<AiRecordOpenResult, ApiError, { items: { kind: AiRecordKind; id: string }[] }>({
+  mutationFn: (body) => api.post('/ai/records/open', { body }),
+});
+export const useAiRecordAggregate = () => useMutation<AiRecordAggregate, ApiError, { kind: AiRecordKind; q?: string }>({
+  mutationFn: (body) => api.post('/ai/records/aggregate', { body }),
+});

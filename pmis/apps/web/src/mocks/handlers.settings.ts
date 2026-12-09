@@ -16,7 +16,7 @@ import { APPEARANCE_OPTIONS } from '../lib/appearance';
 import { guard, page, problem, stepUp } from './handlers';
 import { byId, staffRef, uid } from './ids';
 import { STAFF } from './staff';
-import { SITE_COUNT, mapItem, siteIndex, siteMeta } from './sites';
+import { SITE_COUNT, mapItem, siteIdOf, siteIndex, siteMeta } from './sites';
 import type { TableDisplaySetting } from '@/api/display';
 import { UI_FEATURES_SEED, type UiFeaturesSetting } from '@/api/uiFeatures';
 import { CALENDAR_CODES, CATALOGUE, COMPLETENESS, MAIL_KIND_CATALOGUE, MISMATCH, initCfg, GATES, MILESTONES, OPEN_TASKS, SCENARIOS, START_EVENT_CODES, TASK_DEFS, type SlaSetRec, type WeightRec } from './settingsData';
@@ -1712,6 +1712,43 @@ export const settingsHandlers = [
     if (i < 0 || i >= SITE_COUNT) return problem(404, 'not_found', 'The resource does not exist or is not visible to you.');
     const m = siteMeta(i);
     return HttpResponse.json({ kind, id, display: `${m.code} ${m.name}`, fields: [{ code: 'site_code', value: m.code }, { code: 'name', value: m.name }, { code: 'status', value: m.status }] });
+  }),
+
+  // ------------------------------------------------------------------ POST /ai/records/list|open|aggregate (0.15.9587: the multi-record path over the reader, capped per call from Settings)
+  http.post(`${B}/ai/records/list`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const c = aiConfig();
+    if (c.access === 'off') return problem(403, 'action_forbidden', 'AI access is off.');
+    const b = (await request.json()) as { kind: string; q?: string; cursor?: number; limit?: number };
+    const cap = 20;
+    const all = Array.from({ length: SITE_COUNT }, (_, i) => ({ id: siteIdOf(i), display: `${siteMeta(i).code} ${siteMeta(i).name}` }))
+      .filter((x) => !b.q || x.display.toLowerCase().includes(b.q.toLowerCase()));
+    const take = Math.max(1, Math.min(b.limit ?? cap, cap));
+    const skip = Math.max(0, b.cursor ?? 0);
+    const items = all.slice(skip, skip + take);
+    return HttpResponse.json({ kind: b.kind, items, total: all.length, next_cursor: skip + items.length < all.length ? skip + items.length : null, max_records: cap });
+  }),
+  http.post(`${B}/ai/records/open`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const c = aiConfig();
+    if (c.access === 'off') return problem(403, 'action_forbidden', 'AI access is off.');
+    const b = (await request.json()) as { items: { kind: string; id: string }[] };
+    const cap = 20;
+    if (b.items.length > cap) return problem(422, 'validation_failed', `One call opens at most ${cap} records.`);
+    const records = b.items
+      .filter((it) => siteIndex(it.id) >= 0 && siteIndex(it.id) < SITE_COUNT)
+      .map((it) => { const m = siteMeta(siteIndex(it.id)); return { kind: it.kind, id: it.id, display: `${m.code} ${m.name}`, fields: [{ code: 'site_code', value: m.code }, { code: 'name', value: m.name }] }; });
+    return HttpResponse.json({ records, max_records: cap });
+  }),
+  http.post(`${B}/ai/records/aggregate`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const c = aiConfig();
+    if (c.access === 'off') return problem(403, 'action_forbidden', 'AI access is off.');
+    const b = (await request.json()) as { kind: string; q?: string };
+    const cap = 20;
+    const all = Array.from({ length: SITE_COUNT }, (_, i) => `${siteMeta(i).code} ${siteMeta(i).name}`)
+      .filter((x) => !b.q || x.toLowerCase().includes(b.q.toLowerCase()));
+    return HttpResponse.json({ kind: b.kind, total: all.length, max_records: cap });
   }),
   // ------------------------------------------------------------------ 0.15.595: resource capacity planning (settings and the weekly plan). The mock plan puts 2 tasks per effort entry in week 2 of region 1.
   http.get(`${B}/settings/capacity-plan`, () => { const g = guard(); if (g) return g; const j = { ...capacityPlan(), can_edit: isAdmin() }; return HttpResponse.json(j, tag(j.version)); }),

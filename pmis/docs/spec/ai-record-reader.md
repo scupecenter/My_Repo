@@ -1,4 +1,4 @@
-# AI record reader (BUILD-AI-01 lane B, contract 0.15.9586)
+# AI record reader (BUILD-AI-01 lanes B+C, contracts 0.15.9586 and 0.15.9587)
 
 Status: built in this PR. One read path from the AI features to the workspace records, off unless the mode is not off and the caller holds the `ai` view right.
 
@@ -9,7 +9,7 @@ Status: built in this PR. One read path from the AI features to the workspace re
 - **Row security is the only gate.** Every read runs in the request transaction as the caller. No definer function and no bypass reads the row. A record the caller may not see answers 404 `not_found`, the same shape and detail as an id that does not exist, so the answer never reveals whether a hidden record exists.
 - **Masked fields never leave.** Field codes listed in `privacy.masked_fields` (scope ai or both, migration 1843) are omitted from the answer - masked means omitted, never a placeholder. This applies to fixed columns and to keys of the record's data or custom JSON alike.
 - **The AI door applies.** The endpoint needs the `ai` view right and a mode that is not off (the kill switch closes every AI surface). It is a read only: it writes nothing and starts no model call, so no `ai_calls` row; the audit row comes with the feature call that uses the reader.
-- **One path, five kinds.** The multi-record path (lane C) and the free-form ask (lane D) build on this reader; no feature reads a record its own way.
+- **One path, five kinds.** The multi-record path (lane C, below) and the free-form ask (lane D) build on this reader; no feature reads a record its own way.
 
 ## Field codes per kind
 - register-record: register_key, record_type, state, version_no, site_code, region, source, updated_at, plus one field per key of the record `data`.
@@ -20,3 +20,13 @@ Status: built in this PR. One read path from the AI features to the workspace re
 
 ## Tests
 `apps/api/test/ai-reader.test.ts`: allow and deny per kind (a row outside the caller's regions answers 404, the same shape as a missing id), the ai-right and mode-off refusals, and masked-field omission and restore.
+
+## The multi-record path (lane C, contract 0.15.9587)
+Three endpoints over the same reader - the same gate, the same masking, the same non-revelation:
+
+- `POST /ai/records/list` `{ kind, q?, cursor?, limit? }` lists the ids and display labels of one kind as the caller, page by page. `q` is a text filter on the display columns. The page is at most the record cap in force; the answer is `{ kind, items, total, next_cursor, max_records }` and `next_cursor` (an offset) is null at the end. The total only ever covers records the caller may see.
+- `POST /ai/records/open` `{ items: [{ kind, id }] }` reads several records at once, at most the cap. More ids than the cap is 422 naming the cap. A hidden or missing id is silently omitted from the answer, so a batch never reveals whether a hidden record exists.
+- `POST /ai/records/aggregate` `{ kind, q? }` counts the records of one kind the caller may see, optionally narrowed by the same text filter: `{ kind, total, max_records }`.
+
+### The record cap
+The most records one call may touch is `ai.reader.max_records` (migration 9587, seeded 20, a guarded settings key). No default cap exists anywhere in code: the endpoints read the cap on every call through `ai_reader_max_records()`, so a change takes effect on the next call without a deploy. A System Admin changes it through `admin_set_ai_reader(max_records, reason, If-Match version)` - audited `ai_reader_update`, same door shape as the masking list (1843). `ai_reader_state()` is the read side for the admin screen.
