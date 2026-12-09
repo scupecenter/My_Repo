@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useConnectCalendarSync, useDisconnectCalendarSync, useMyCalendarSync, type CalProvider } from '@/api/calendarSync';
 
 /**
- * Profile > Sync my calendar (N-087, contract 0.15.1620). Connect my own Google or Outlook calendar: my dated tasks are copied to a calendar the app makes ("GSDN My Work"), and my own
+ * Profile > Sync my calendar (N-087, contract 0.15.1620). Connect my own Google or Outlook calendar: my dated tasks are copied to a calendar the app makes ("Sham My Work"), and my own
  * events show read only in My Work calendar. Hidden until an admin turns the sync on. I can disconnect at any time.
  */
 export function CalendarSyncSection() {

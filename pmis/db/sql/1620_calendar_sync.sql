@@ -83,9 +83,7 @@ DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     REVOKE ALL ON calendar_sync_apps, calendar_sync_accounts, calendar_sync_links, calendar_external_events FROM pmis_app;
-    -- Own rows only (policy), and never the token column.
-    GRANT SELECT (id, user_id, provider, label, status, connected_at, last_sync_at, last_error) ON calendar_sync_accounts TO pmis_app;
-    GRANT SELECT (account_id, user_id, external_id, title, starts_on, ends_on, gone_at) ON calendar_external_events TO pmis_app;
+    -- Definer-only: no table privilege for the app role (app_grants.sql repeats the REVOKE on every deploy); the API reads through the calendar_sync functions.
   END IF;
 END $$;
 
