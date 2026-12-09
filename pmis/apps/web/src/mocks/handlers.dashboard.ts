@@ -54,12 +54,12 @@ type Plan = { id: string; item_code: string; version: number; points: ManualPlan
 type MineTab = { order: string[]; hidden: string[]; half?: string[]; sections?: Record<string, string>; version: number };
 type Tpl = { id: string; name: string; layouts: Record<string, { order: string[]; hidden: string[] }>; created_at: string };
 type CheckItem = { id: string; position: number; label: string; done: boolean; done_by: { id: string; display_name: string } | null; done_at: string | null };
-type State = { checklists: Record<string, CheckItem[]>; values: Value[]; plans: Plan[]; periods: Record<string, DelayPeriod[]>; variant: PipelineVariant; mine: Record<string, Record<string, MineTab>>; tpls: Record<string, Tpl[]> };
+type State = { checklists: Record<string, CheckItem[]>; values: Value[]; plans: Plan[]; periods: Record<string, DelayPeriod[]>; variant: PipelineVariant; mine: Record<string, Record<string, MineTab>>; tpls: Record<string, Tpl[]>; notes: Record<string, Record<string, { text: string; at: string }>> };
 const states = new WeakMap<Db, State>();
 const S = (): State => {
   const d = db();
   let s = states.get(d);
-  if (!s) { s = { checklists: {}, values: [], plans: [], periods: {}, variant: 'A', mine: {}, tpls: {} }; states.set(d, s); }
+  if (!s) { s = { checklists: {}, values: [], plans: [], periods: {}, variant: 'A', mine: {}, tpls: {}, notes: {} }; states.set(d, s); }
   return s;
 };
 
@@ -113,6 +113,7 @@ const me = () => { const v = viewer(); return { id: v?.key ?? 'user', display_na
 const who = (): string => viewer()?.key ?? 'anon';
 const mineOf = (): Record<string, MineTab> => (S().mine[who()] ??= {});
 const tplsOf = (): Tpl[] => (S().tpls[who()] ??= []);
+const notesOf = () => (S().notes[who()] ??= {});
 const dupCards = (o: string[], h: string[]) => new Set([...o, ...h]).size !== o.length + h.length;
 const widgetHandlers = [
   http.get(`${B}/me/dashboard-layout`, () => { const g = guard(); if (g) return g; if (!canUse()) return problem(403, 'forbidden', 'No access'); return HttpResponse.json({ tabs: mineOf() }); }),
@@ -134,6 +135,30 @@ const widgetHandlers = [
     if (!canUse()) return problem(403, 'forbidden', 'No access');
     delete mineOf()[String(params.tab)];
     return HttpResponse.json({ tab: String(params.tab), reset: true });
+  }),
+  http.get(`${B}/me/dashboard-card-notes`, () => { const g = guard(); if (g) return g; if (!canUse()) return problem(403, 'forbidden', 'No access'); return HttpResponse.json({ notes: notesOf() }); }),
+  http.post(`${B}/me/dashboard-card-notes/import`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!canUse()) return problem(403, 'forbidden', 'No access');
+    const b = (await request.json()) as { notes: Record<string, { text: string; at?: string }> };
+    let imported = 0; let skipped = 0;
+    for (const [card, n] of Object.entries(b.notes ?? {})) {
+      const text = (n.text ?? '').trim();
+      if (!text || notesOf()[card]) { skipped++; continue; }
+      notesOf()[card] = { text: text.slice(0, 500), at: n.at ?? new Date().toISOString() }; imported++;
+    }
+    return HttpResponse.json({ imported, skipped, notes: notesOf() });
+  }),
+  http.put(`${B}/me/dashboard-card-notes/:card`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    if (!canUse()) return problem(403, 'forbidden', 'No access');
+    const card = String(params.card);
+    const text = (((await request.json()) as { text: string }).text ?? '').trim();
+    if (text.length > 500) return fields('/text', 'too_long');
+    if (!text) { delete notesOf()[card]; return HttpResponse.json({ card, text: null, at: null }); }
+    const at = new Date().toISOString();
+    notesOf()[card] = { text, at };
+    return HttpResponse.json({ card, text, at });
   }),
   http.get(`${B}/me/dashboard-templates`, () => { const g = guard(); if (g) return g; if (!canUse()) return problem(403, 'forbidden', 'No access'); return HttpResponse.json({ items: tplsOf() }); }),
   http.post(`${B}/me/dashboard-templates`, async ({ request }) => {

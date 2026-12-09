@@ -11,6 +11,7 @@ export type UserDashboardTemplateLayouts = S["UserDashboardTemplateLayouts"];
 export type WidgetTab = "pmo" | "cw" | "te";
 
 const LAYOUT_KEY = ["my-dashboard-layout"] as const;
+const NOTES_KEY = ["my-dashboard-card-notes"] as const;
 const TPL_KEY = ["my-dashboard-templates"] as const;
 
 export const useMyDashboardLayouts = () =>
@@ -51,6 +52,39 @@ export function useMyDashboardWidgetOps() {
     deleteTemplate: useMutation<unknown, ApiError, string>({
       mutationFn: (id) => api.del(`/me/dashboard-templates/${id}`),
       onSettled: templates,
+    }),
+  };
+}
+
+/** UX-13 phase 1 (contract 0.15.1400): the caller's own notes on Dashboard cards, by card code. */
+export interface CardNoteRow { text: string; at: string }
+export const useMyCardNotes = (enabled = true) =>
+  useQuery({
+    queryKey: NOTES_KEY,
+    enabled,
+    staleTime: 60_000,
+    queryFn: async () => (await api.get<{ notes: Record<string, CardNoteRow> }>("/me/dashboard-card-notes")).notes,
+  });
+
+export function useCardNoteOps() {
+  const qc = useQueryClient();
+  const put = (notes: Record<string, CardNoteRow>) => qc.setQueryData(NOTES_KEY, notes);
+  return {
+    /** An empty text removes the note. */
+    save: useMutation({
+      mutationFn: (v: { card: string; text: string }) =>
+        api.put<{ card: string; text: string | null; at: string | null }>(`/me/dashboard-card-notes/${encodeURIComponent(v.card)}`, { body: { text: v.text } }),
+      onSuccess: (r) => {
+        const cur = { ...(qc.getQueryData<Record<string, CardNoteRow>>(NOTES_KEY) ?? {}) };
+        if (r.text && r.at) cur[r.card] = { text: r.text, at: r.at }; else delete cur[r.card];
+        put(cur);
+      },
+    }),
+    /** The one-time, idempotent move of the browser notes; a server note is never overwritten. */
+    importNotes: useMutation({
+      mutationFn: (notes: Record<string, CardNoteRow>) =>
+        api.post<{ imported: number; skipped: number; notes: Record<string, CardNoteRow> }>("/me/dashboard-card-notes/import", { body: { notes } }),
+      onSuccess: (r) => put(r.notes),
     }),
   };
 }

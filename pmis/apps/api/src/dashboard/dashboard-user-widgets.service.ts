@@ -6,6 +6,8 @@ import { mapDbError } from "../common/db-errors";
 import { parse } from "../common/zod";
 import { DbService } from "../db/db.service";
 import {
+  cardNoteSchema,
+  cardNotesImportSchema,
   layoutSaveSchema,
   tabSchema,
   templateSaveSchema,
@@ -75,6 +77,30 @@ export class DashboardUserWidgetsService {
     const t = parse(tabSchema, tab);
     return this.run<{ tab: string; reset: boolean }>(
       Prisma.sql`SELECT dash_my_layout_reset(${t}::text) AS r`,
+    );
+  }
+
+  /** GET /me/dashboard-card-notes: the caller's notes by card (UX-13, 0.15.1400). */
+  async cardNotes(auth: AuthContext) {
+    await this.access.requireModuleView(auth, "dashboard");
+    return { notes: await this.run<Record<string, { text: string; at: string }>>(Prisma.sql`SELECT dash_my_card_notes() AS r`) };
+  }
+
+  /** PUT /me/dashboard-card-notes/{card}: save one note; an empty text removes it. */
+  async saveCardNote(auth: AuthContext, card: string, raw: unknown) {
+    await this.access.requireModuleView(auth, "dashboard");
+    const b = parse(cardNoteSchema, raw);
+    return this.run<{ card: string; text: string | null; at: string | null }>(
+      Prisma.sql`SELECT dash_my_card_note_save(${card}::text, ${b.text}::text) AS r`,
+    );
+  }
+
+  /** POST /me/dashboard-card-notes/import: the one-time, idempotent move of the notes kept in the browser. */
+  async importCardNotes(auth: AuthContext, raw: unknown) {
+    await this.access.requireModuleView(auth, "dashboard");
+    const b = parse(cardNotesImportSchema, raw);
+    return this.run<{ imported: number; skipped: number; notes: Record<string, { text: string; at: string }> }>(
+      Prisma.sql`SELECT dash_my_card_notes_import(${JSON.stringify(b.notes)}::jsonb) AS r`,
     );
   }
 

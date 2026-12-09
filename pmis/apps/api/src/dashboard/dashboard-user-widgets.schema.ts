@@ -27,3 +27,11 @@ export const templateSaveSchema = z
       .strict(),
   })
   .strict();
+
+/** UX-13 phase 1 (0.15.1400): a note on a Dashboard card, 1 to 500 characters (an empty text removes it). The database checks the card and the length again. */
+export const cardNoteSchema = z.object({ text: z.string().trim().max(500) }).strict();
+/** The one-time move of the notes kept in the browser: {card: {text, at}}. At most 200; the database skips what it cannot take and never overwrites a server note. */
+export const cardNotesImportSchema = z
+  .object({ notes: z.record(code, z.object({ text: z.string().max(2000), at: z.string().max(40).optional() }).passthrough()) })
+  .strict()
+  .refine((v) => Object.keys(v.notes).length <= 200, "at most 200 notes");
