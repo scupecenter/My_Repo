@@ -1,11 +1,11 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Api, loggedIn, makeUser, startApp, superDb, TestUser } from './helpers';
+import { loggedIn, makeUser, startApp, superDb } from './helpers';
 import { actor } from './wf-helpers';
 
-// 2121 (owner decision 2026-12-03): any site viewer reads the minutes of the meetings of a site they can view, and every
-// site-level read writes one audit_log row. The RLS of 2120 is unchanged: the ordinary reads stay participant-only and the
+// 8063 (owner decision 2026-12-03): any site viewer reads the minutes of the meetings of a site they can view, and every
+// site-level read writes one audit_log row. The RLS of 8059 is unchanged: the ordinary reads stay participant-only and the
 // site-level reads go through the audited doors only.
 
 let app: NestExpressApplication;
@@ -45,7 +45,7 @@ async function siteWithMeeting() {
   return { a, b, aApi, siteId, mid };
 }
 
-describe('the site-level minutes read (2121)', () => {
+describe('the site-level minutes read (8063)', () => {
   it('a site viewer who does not attend lists the meetings of the site and reads the minutes; both reads are audited', async () => {
     await meetingsOn();
     const { siteId, mid, b } = await siteWithMeeting();

@@ -6,6 +6,9 @@
 export interface WhereUsed { en: string; ar: string; to?: string }
 
 export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
+  'connect/messaging': { en: 'Open messaging on the Connect screen: who can start a thread, the attachment types and sizes, mentions and voice notes.', ar: 'المراسلة المفتوحة في شاشة التواصل: من يبدأ محادثة وأنواع المرفقات وأحجامها والإشارات والرسائل الصوتية.', to: '/connect/chat' },
+  'connect/channels': { en: 'The channels of the Connect screen: how many people a channel holds, who creates one and who joins.', ar: 'قنوات شاشة التواصل: عدد الأعضاء في القناة ومن ينشئها ومن ينضم إليها.', to: '/connect/chat' },
+  'connect/meetings': { en: 'The Meetings screen: invitations, answers, who edits the minutes and the site minutes carried to the next meeting.', ar: 'شاشة الاجتماعات: الدعوات والردود ومن يحرر المحضر ومحاضر المواقع المنقولة للاجتماع التالي.', to: '/connect/meetings' },
   'mail/mailbox': { en: 'The personal company mailbox on the Mail screen: its address, provider and sync state.', ar: 'البريد الشخصي للموظف في شاشة البريد: العنوان والمزود وحالة المزامنة.', to: '/mail' },
   'mail/module': { en: 'The switch that turns the whole Mail section on or off for everyone.', ar: 'مفتاح تشغيل قسم البريد بالكامل أو إيقافه للجميع.' },
   'mail/shared': { en: 'The shared inboxes of the Mail section and the members who work on each.', ar: 'صناديق البريد المشتركة في قسم البريد والأعضاء الذين يعملون على كل منها.' },
@@ -86,6 +89,7 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'security/viewlog': { en: 'Who looked at which record and when: the log behind "who viewed this".', ar: 'من اطلع على أي سجل ومتى: السجل الذي تقوم عليه خاصية "من اطلع على هذا".' },
   'security/pages': { en: 'Which people and roles may open the pages of the security settings.', ar: 'من هم الأشخاص والأدوار الذين يستطيعون فتح صفحات إعدادات الأمان.' },
   'security/tokens': { en: 'Whether people may make personal read-only API tokens, how long they last and how many each person may hold.', ar: 'هل يستطيع الناس إنشاء رموز API شخصية للقراءة فقط، ومدة صلاحيتها، وعدد الرموز المسموح لكل شخص.' },
+  'security/emailin': { en: 'Turns incoming email into review drafts, with the allowed senders and the gateway token.', ar: 'تحويل البريد الوارد إلى مسودات للمراجعة، مع المرسلين المسموح بهم ورمز البوابة.' },
   'security/guests': { en: 'Whether guest access is on: limited outside accounts that end on a date.', ar: 'هل الوصول للضيوف مفعّل: حسابات خارجية محدودة تنتهي في تاريخ محدد.' },
   'screens/marketplace-approvals': { en: 'Requests to install, remove, suspend, resume or roll back a marketplace part, with who asked, who approved and who applied; the release records with their security scan and compatibility check. System administrators only.', ar: 'طلبات تثبيت أو إزالة أو تعليق أو استئناف أو تراجع عن جزء من سوق الإضافات، ومن طلب ومن وافق ومن نفّذ؛ وسجلات الإصدارات مع فحصها الأمني وفحص التوافق. لمديري النظام فقط.' },
   'screens/dashboard': { en: 'The dashboard: targets, KPI colours, the cards of each tab and their order, health bands, custom metrics.', ar: 'لوحة المعلومات: المستهدفات وألوان المؤشرات وبطاقات كل تبويب وترتيبها وحدود الصحة والمؤشرات المخصصة.', to: '/dashboard' },
