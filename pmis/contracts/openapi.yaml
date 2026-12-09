@@ -73,6 +73,7 @@ info:
     - 0.15.1478 (2026-12-01): the log of one alert rule and a dry run (migration 1478, mirror `db/sql/1478_rule_dry_run.sql`). Additive, read only for the data. New `GET /settings/alert-rules/{id}/dry-run` (`getAlertRuleDryRun`): System Admin; evaluates the rule as the daily run would today inside a sub-transaction that is always rolled back (also when the rule is switched off) and returns `would_fire`, `notifications` and up to 50 `targets`; nothing is sent and no journal row stays. New `GET /settings/alert-rules/{id}/log` (`getAlertRuleLog`): System Admin; the last 50 runs and firings of the rule. No table, no grant, role or permission change.
     - 0.15.1477 (2026-12-01): consistency alert for register links (migration 1477, mirror `db/sql/1477_link_conflict_alert.sql`). Additive, notifications only. New alert rule kind `link_conflict` {register_key?, field_code?, min_rows 1..100000}: once a week, for every declared register link with at least `min_rows` approved current rows whose linked record in the target register is still open (neither approved nor voided), a notification to the audience of the rule; `AlertRuleInput.kind` and `AlertRule.kind` gain `link_conflict`, `GET /settings/alert-rules` lists the kind and a template. No record is changed. No grant, role or permission change.
 
+    - 0.15.1530 (2026-12-01): item 13 (feed from radar), the personal calendar feed reads the expiry radar list (migration 1530, mirror `db/sql/1530_calendar_feed_radar.sql`). Additive. The calendar_feed section gains the switch expiry_radar (off). Own rows only. No new table, endpoint or grant.
     - 0.15.1601 (2026-12-01): R7 add-on (migration 1601, mirror `db/sql/1601_outbound_more_kinds_2.sql`). Additive. A webhook or email destination may also list the notification kinds team_safety_cert, alert_rule, snag_raised, snag_closed, risk_raised, risk_changed. Nothing is sent until a destination lists one. No other operation changes.
     - 0.15.1575 (2026-12-01): R7 outbound event kinds (migration 1575, mirror `db/sql/1575_outbound_more_kinds.sql`). Additive. A webhook or email destination may also list the notification kinds sla_not_started, sla_missing_attachment, sla_escalation, sla_near_max, sla_exceeded, sla_record_breach, sla_record_warning, sla_record_overdue, sla_task_warning, sla_task_overdue, due_date, expiry_radar. Nothing is sent until a destination lists one. No other operation changes.
     - 0.15.1541 (2026-12-01): suppliers per warehouse item (WH-10; migration 1541, mirror `db/sql/1541_wh_item_suppliers.sql`). Additive. `GET /warehouse/items/{item_id}/suppliers` (preferred first) and `PUT /warehouse/items/{item_id}/suppliers/{party_id}` (`state` listed, preferred or removed; System Admin or a delegate of warehouse.items.edit for all regions, a reason, audited; at most one preferred per item). New schema `WarehouseItemSupplier`. New admin function `admin_save_item_supplier` (same door and role as the reorder limit).
@@ -985,6 +986,34 @@ paths:
                 properties:
                   enabled: { type: boolean }
                   removed: { type: integer }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /me/calendar-timeline:
+    get:
+      tags: [notifications]
+      operationId: getMyCalendarTimeline
+      summary: The caller's own dated lines for the My Work timeline
+      description: 'Migration 1530 (item 13, WH-13). The same dated lines the personal calendar feed carries (planned dates, permit expiries and the kinds Settings turned on), read in the app with no secret link. Own rows only; reading it is not a feed read. No write.'
+      responses:
+        '200':
+          description: The lines, oldest date first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [uid, kind, date, site_code, title, code]
+                      properties:
+                        uid: { type: string }
+                        kind: { type: string }
+                        date: { type: string, description: 'YYYY-MM-DD' }
+                        site_code: { type: string }
+                        title: { type: string }
+                        code: { type: string }
         '401': {$ref: '#/components/responses/Unauthorized'}
   /me/calendar-feed/{file}:
     get:
@@ -35427,6 +35456,7 @@ components:
         field_trip: { type: boolean }
         vehicle_due: { type: boolean }
         pm_due: { type: boolean }
+        expiry_radar: { type: boolean }
     UiDashPrint:
       type: object
       description: '0.15.1076: DB-P15: the filter written on printed dashboards and cards and a one-card CSV export (Settings > Screens > Dashboard).'
