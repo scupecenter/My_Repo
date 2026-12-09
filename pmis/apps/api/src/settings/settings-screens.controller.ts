@@ -10,6 +10,11 @@ import { SettingsScreensService } from './settings-screens.service';
 export class SettingsScreensController {
   constructor(private readonly screens: SettingsScreensService) {}
 
+  @Get('alerts-last-changed')
+  alertsLastChanged() {
+    return this.screens.alertsLastChanged();
+  }
+
   @Get('dlp')
   dlp() {
     return this.screens.dlp();
