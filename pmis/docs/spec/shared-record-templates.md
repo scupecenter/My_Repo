@@ -1,6 +1,6 @@
 # feat(registers): shared record templates managed by an administrator (ENG-9b, 1457, 0.15.1457)
 
-Status: BUILT locally, draft PR. Product: Telecom Site Delivery Workspace.
+Status: BUILT locally, draft PR. Product: Sham PMIS.
 
 What it adds
 - Table `shared_record_templates` (register, name, optional record type, plain values up to 20 KB, active flag, saved by). RLS: a row is readable only by a person who can read that register (`sv_module_ok('register-<key>', actor)`: System Admin, or the view right of the register's module), written only by the two routines.
