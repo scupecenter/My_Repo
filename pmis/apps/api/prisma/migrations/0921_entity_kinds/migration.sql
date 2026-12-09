@@ -32,7 +32,7 @@ CREATE TABLE entity_kinds (
 );
 COMMENT ON TABLE entity_kinds IS '0921 (FR-1): the kinds of record that links, watches, labels and the related panel point at. Seeded by migration; labels, active flag and order are edited in Settings > System > Entity kinds through admin_save_entity_kind.';
 -- Review audit batch 6: row-level security on, like every other table (tools/check-rls.mjs). entity_kinds is a global catalogue with no site data:
--- the app role reads it (the related-record readers run as the caller), nothing else changes. The owner pmis_definer is not subject to the policies and does the writes
+-- the app role reads it (the related-record readers run as the caller), nothing else changes. The writes run as pmis_definer, whose BYPASSRLS attribute (not ownership) exempts them from the policies
 -- (admin_save_entity_kind, 5111); the data reset (app_is_seeding()) may write it. No grant is added.
 ALTER TABLE entity_kinds ENABLE ROW LEVEL SECURITY;
 ALTER TABLE entity_kinds FORCE ROW LEVEL SECURITY;
