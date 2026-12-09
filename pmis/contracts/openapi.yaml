@@ -23,6 +23,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.4011 (2026-12-04): the report windows join the operational limits (migration 4011, mirror `db/sql/4011_ops_limits_report_windows.sql`). Additive. `OpsLimitItem.key` gains `curve.default_weeks` (12), `weekly_pack.scurve_weeks` (26) and `weekly_pack.top_risks` (10); `OpsLimitItem.unit` gains `weeks`. The progress-curve request ceiling stays in code (a compute guard). No other operation changes.
     - 0.15.3030 (2026-12-02): ENG-24, the unified notifications module (migration 3030, mirror `db/sql/3030_unified_notifications.sql`). Additive and off by default. `GET /settings/notifications-module` and `PUT /settings/notifications-module` read and change the `notifications.module` switch (System Admin only, a reason, a step-up and If-Match; audited, `notifications_module_update`). While OFF every notification path behaves exactly as before; while ON every in-app write goes through the shared engine (`notify_emit` / `notify_one`: kind check, loud log and delivery for an unknown kind, the unchanged per-user gate, quiet hours and digests). No endpoint is removed or narrowed.
     - 0.15.2200 (2026-12-02): M5, the Mail section (migration 2200, mirror `db/sql/2200_mail_section.sql`). Additive. New tag `mailbox` with the per-employee company mailbox (`/mailbox/*`: module switch, own account, on-demand sync, messages, send, sync log, shared inboxes), gated by the `mail.module` setting (off by default) and the `mail.self` key; the send honours the mail policy of 0364. See the Versions list.
     - 0.15.2770 (2026-12-02): N-136, the weather overlay (migration 2770, mirror `db/sql/2770_weather_overlay.sql`). Additive. The setting `weather.config` (off by default) with `GET`/`PUT /settings/weather`, and `GET /weather/forecast` (cached days per site, only sites the caller can see). One new table `site_weather` (cache, no direct grant). Free sources only: Open-Meteo and MET Norway.
@@ -38718,9 +38719,9 @@ components:
       description: '0.15.312. One operational limit.'
       required: [key, group, unit, default, min, max, value, is_default]
       properties:
-        key: { type: string, enum: [session.idle_hours, session.absolute_hours, stepup.seconds, assignments.max_rows, import.max_rows, master_import.max_rows, register_import.max_rows, prefill.max_rows, prefill.max_sites, export.max_rows, idempotency.max_entries, idempotency.retention_hours, login.ip_attempts, login.ip_window_seconds, login.ip_base_seconds, login.ip_max_seconds, login.identifier_attempts, media.thumbnails_per_minute] }
+        key: { type: string, enum: [session.idle_hours, session.absolute_hours, stepup.seconds, assignments.max_rows, import.max_rows, master_import.max_rows, register_import.max_rows, prefill.max_rows, prefill.max_sites, export.max_rows, idempotency.max_entries, idempotency.retention_hours, login.ip_attempts, login.ip_window_seconds, login.ip_base_seconds, login.ip_max_seconds, login.identifier_attempts, media.thumbnails_per_minute, curve.default_weeks, weekly_pack.scurve_weeks, weekly_pack.top_risks] }
         group: { type: string, enum: [sessions, rows, exports, media] }
-        unit: { type: string, enum: [hours, seconds, rows, sites, entries, attempts, per_minute] }
+        unit: { type: string, enum: [hours, seconds, rows, sites, entries, attempts, per_minute, weeks] }
         default: { type: integer }
         min: { type: integer }
         max: { type: integer }
