@@ -307,7 +307,7 @@ describe('the five registers with no Master columns (contract 0.15.310)', () => 
     expect(e).toMatchObject({ status: 'done', row_count: 1 });
   });
 
-  // 0.15.9527: the view export of a grouped register grid, with a header row, a subtotal row per group and a grand total (off unless asked)
+  // 0.15.6222: the view export of a grouped register grid, with a header row, a subtotal row per group and a grand total (off unless asked)
   it('writes group header, subtotal and grand total rows when the view export asks for subtotals, and leaves the sheet as it was otherwise', async () => {
     const t = await team(app, db, 'gecol', 'gecol', 7);
     const A = `Alpha ${TAG}`, B = `Beta ${TAG}`;

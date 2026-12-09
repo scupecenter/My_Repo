@@ -20709,11 +20709,11 @@ export interface components {
             columns: components["schemas"]["ExportColumnCode"][];
             /** @description Sort expression of the list endpoint. */
             sort?: string;
-            /** @description 0.15.9527. Register parts only: the grouping of the grid (one or two column codes). With `subtotals` the sheet gets a header row with the count per group, a subtotal row after each group and a grand total; the rows are sorted by the group columns first. 422 for a part that is not a register or a column that cannot be grouped. */
+            /** @description 0.15.6222. Register parts only: the grouping of the grid (one or two column codes). With `subtotals` the sheet gets a header row with the count per group, a subtotal row after each group and a grand total; the rows are sorted by the group columns first. 422 for a part that is not a register or a column that cannot be grouped. */
             group?: string[];
-            /** @description 0.15.9527. Needs `group`. Off when omitted. */
+            /** @description 0.15.6222. Needs `group`. Off when omitted. */
             subtotals?: boolean;
-            /** @description 0.15.9527. `month` groups the date columns of `group` by calendar month (`YYYY-MM`), as `bucket` of the groups endpoint. */
+            /** @description 0.15.6222. `month` groups the date columns of `group` by calendar month (`YYYY-MM`), as `bucket` of the groups endpoint. */
             bucket?: "month";
         };
         /** @description The export applied the same field-level rules as the read paths (custom fields and restricted staff fields the caller cannot read are omitted or nulled; System Admin is the only exception). */
@@ -58018,7 +58018,7 @@ export interface operations {
                 then?: string;
                 /** @description A comma list of up to 20 active number fields to subtotal per group (422 at `/cols` otherwise). */
                 cols?: string;
-                /** @description 0.15.9525. `month` groups every date field of `by` and `then` by calendar month (`YYYY-MM`) instead of by day; other columns are unchanged. 422 at `/bucket` for any other value. */
+                /** @description 0.15.6221. `month` groups every date field of `by` and `then` by calendar month (`YYYY-MM`) instead of by day; other columns are unchanged. 422 at `/bucket` for any other value. */
                 bucket?: "month";
                 /** @description 0.15.31 (F3): a `FilterTree` as one JSON string (at most 8000 characters), compiled on the server against the whitelist of this list. 422 `validation_failed` with `unknown_field` (also for a field hidden from the caller by a field rule), `invalid_operator`, `invalid_value`, `too_deep` or `too_many`. The caller's regions and row security still apply. */
                 filter?: components["parameters"]["FilterTree"];

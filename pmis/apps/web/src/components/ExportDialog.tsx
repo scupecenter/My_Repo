@@ -88,7 +88,7 @@ export function ExportDialog({ open, onClose }: { open: boolean; onClose: () => 
 }
 
 /** The one "export current view" run, shared by the view button, the record-tools ExportMenu and the template menu (FINAL-U3). */
-/** 0.15.9527: a grouped register grid exports a header row per group, a subtotal row after it and a grand total (off unless the person turns it on). */
+/** 0.15.6222: a grouped register grid exports a header row per group, a subtotal row after it and a grand total (off unless the person turns it on). */
 export type ExportGrouping = { group: string[]; subtotals: true; bucket?: 'month'; sort?: string };
 export function useViewExport(source: ExportPartKey, filters: Record<string, unknown>, columns: string[], sort?: string, grouping?: ExportGrouping) {
   const { t } = useTranslation();

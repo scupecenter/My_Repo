@@ -35,7 +35,7 @@ const viewSchema = z.object({
   filters: z.record(z.string(), z.unknown()),
   columns: z.array(z.string().regex(CODE)).min(1).max(400),
   sort: z.string().max(100).optional(),
-  /** 0.15.9527 (register view exports): the row grouping of the grid (1 or 2 column codes) and, with `subtotals`, a header row per group, a subtotal row after it and a grand total */
+  /** 0.15.6222 (register view exports): the row grouping of the grid (1 or 2 column codes) and, with `subtotals`, a header row per group, a subtotal row after it and a grand total */
   group: z.array(z.string().regex(/^[a-z0-9_]{1,60}$/)).min(1).max(2).optional(),
   subtotals: z.boolean().optional(),
   bucket: z.literal('month').optional(),
@@ -896,7 +896,7 @@ export class MasterExportService {
     let n = layout.first_data_row;
     let no = 1;
     let filters: Record<string, unknown> = view ? view.filters : {};
-    // 0.15.9527: with group + subtotals the rows come sorted by the group columns, a header row opens each group, a subtotal row closes it and a grand total ends the sheet
+    // 0.15.6222: with group + subtotals the rows come sorted by the group columns, a header row opens each group, a subtotal row closes it and a grand total ends the sheet
     const group = view?.subtotals && view.group?.length ? view.group : null;
     if (group) {
       const own = (view?.sort ?? '').split(',').map((x) => x.trim()).filter((x) => x && !group.includes(x.split('.')[0]!));
