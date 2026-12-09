@@ -150,6 +150,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/registers/:key/records/:id/versions'],
   ['post', '/registers/:key/records/:id/versions'],
   ['post', '/registers/:key/records/:id/triage'],
+  // m124 (migration 9524; apps/api: registers): copy one record to other sites.
+  ['post', '/registers/:key/records/:id/copy-to-sites'],
   // Contract 0.7.0: approved-template entry for the registers (apps/api: templates; migration 0037). The Site Register stream templates and TPL-MASTER (migration 0051, contract 0.11.3) use the same paths: no endpoint was added.
   ['get', '/templates'],
   ['get', '/templates/:id/changes'],
@@ -580,6 +582,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/imports/merge'],
   ['put', '/settings/imports/merge'],
   ['get', '/settings/site-merge/log'],
+  // m124 (migration 9524; apps/api: settings): the most sites one Copy to sites request may name.
+  ['get', '/settings/registers/copy'],
+  ['put', '/settings/registers/copy'],
   ['get', '/settings/template-change-notice'],
   ['put', '/settings/template-change-notice'],
   // Contract 0.15.1 (migration 0081; apps/api: settings): the shared layout of the side menu.

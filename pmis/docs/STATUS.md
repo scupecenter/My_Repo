@@ -3607,3 +3607,5 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | s13m | Done | #684 merged, #686 merged |
 | s13o | Done | #689 merged |
 | s13p | Done | #792 merged |
+
+Note (2026-12-09, m124): the copy-to-sites limit, API and UI are rebuilt on current main as one change with one migration (9524, mirror db/sql/9524_registers_copy_to_sites.sql); the earlier 1415 and 1416 drafts are replaced and were never applied.
