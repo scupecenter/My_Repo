@@ -610,7 +610,7 @@ describe('the direct database paths refuse the flag and the mark unless the waiv
     ]) {
       await db.query('BEGIN');
       try {
-        await db.query('SET LOCAL ROLE pmis_app');
+        await db.query('SET LOCAL ROLE sham_app');
         await beginAs(db, t.admin.user.id, { stepupUntil: new Date(Date.now() + 300_000) });
         await expect(db.query(sql)).rejects.toThrow(/written only by hw_waiver_set/);
       } finally {
