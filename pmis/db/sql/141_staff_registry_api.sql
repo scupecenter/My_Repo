@@ -2,7 +2,7 @@
 -- contract 0.15.56). Mirror: db/sql/141_staff_registry_api.sql (kept byte-identical).
 --
 -- WHAT THIS ADDS. Until now the registry lived only in the contract and the web mocks: no table, no function (open question Q155). This migration adds
---   1. staff_registry: one row per Aljeel employee (employee ID of 4 digits, name EN/AR, email, phone, position, team, main role, home region, status, notes,
+--   1. staff_registry: one row per Sham employee (employee ID of 4 digits, name EN/AR, email, phone, position, team, main role, home region, status, notes,
 --      the fields hidden for this one employee, version). Never hard-deleted (a trigger refuses DELETE and TRUNCATE); unique employee ID, email (case-blind)
 --      and phone. The home region is for display only: it does not limit who sees the row (spec staff-registry section 1), so the table has no region RLS.
 --   2. The field-visibility settings of email and phone: staff_registry_visibility_state (one row: version, who, when), staff_registry_visibility_fields
