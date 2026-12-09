@@ -6,9 +6,9 @@
 -- WHAT THIS ADDS (exact names).
 --   1. Table message_reactions (message_id, user_id, emoji, created_at), primary key (message_id, user_id, emoji), message_id references messages ON DELETE CASCADE.
 --      Row-level security, FORCE: a person sees the reactions of the messages they can read (the policy reads messages, which has its own policy).
---   2. Functions message_react(uuid, text) and message_unreact(uuid, text): the only write doors, SECURITY DEFINER owned by pmis_definer, EXECUTE to pmis_app.
+--   2. Functions message_reactions_of(uuid[]) (the only read door), message_react(uuid, text) and message_unreact(uuid, text) (the only write doors), all SECURITY DEFINER owned by pmis_definer, EXECUTE to pmis_app.
 --      They refuse (not_found) unless the caller is a participant of the message's thread, so the existence of a message is not revealed to a stranger.
---   No new permission key, no role change, no setting key. No direct app read: the SELECT policy is definer-only, and the app reads reactions through the message payload.
+--   No new permission key, no role change, no setting key. No direct app read: the SELECT policy is definer-only, and the app reads reactions through message_reactions_of.
 -- Announcements get no reaction: a recipient already answers with agree or disagree (announcement_responses) and has no page to react on.
 
 CREATE TABLE public.message_reactions (
@@ -51,18 +51,25 @@ BEGIN
   DELETE FROM public.message_reactions WHERE message_id = p_message AND user_id = actor AND emoji = p_emoji;
 END $$;
 
+CREATE OR REPLACE FUNCTION public.message_reactions_of(p_ids uuid[]) RETURNS TABLE (message_id uuid, emoji text, user_id uuid)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT r.message_id, r.emoji, r.user_id
+  FROM public.message_reactions r JOIN public.messages m ON m.id = r.message_id
+  WHERE r.message_id = ANY(p_ids) AND public.app_actor() IS NOT NULL AND public.msg_is_participant(m.thread_id)
+$$;
+
 GRANT SELECT, INSERT, DELETE ON public.message_reactions TO pmis_definer;
 
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['message_react_check(uuid,text)', 'message_react(uuid,text)', 'message_unreact(uuid,text)'] LOOP
+  FOREACH f IN ARRAY ARRAY['message_react_check(uuid,text)', 'message_react(uuid,text)', 'message_unreact(uuid,text)', 'message_reactions_of(uuid[])'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT EXECUTE ON FUNCTION public.message_react(uuid, text), public.message_unreact(uuid, text) TO pmis_app;
+    GRANT EXECUTE ON FUNCTION public.message_react(uuid, text), public.message_unreact(uuid, text), public.message_reactions_of(uuid[]) TO pmis_app;
     REVOKE ALL ON FUNCTION public.message_react_check(uuid, text) FROM pmis_app;
     REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.message_reactions FROM pmis_app;
   END IF;
