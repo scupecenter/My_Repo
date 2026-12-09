@@ -17,6 +17,15 @@ export type GecolOrderCfg = typeof GECOL_ORDER_SEED;
 /** The mock store keeps the setting beside the other settings (a store saved before 0.12.11 starts from the seed). */
 export const gecolCfg = (): GecolOrderCfg => ((db().cfg as { gecolOrder?: GecolOrderCfg }).gecolOrder ??= { ...GECOL_ORDER_SEED, chains: GECOL_ORDER_SEED.chains.map((c) => [...c]) });
 
+/** G-C6 setting as the mock keeps it (seed of migration 4206: off, a draft order of the HLC dates). */
+export const HLC_ORDER_SEED = {
+  enabled: false,
+  chains: [['hlc_approval_date', 'link_received_date', 'installation_date', 'tx_link_tested_date', 'in_service_date']],
+  version: 1,
+};
+export type HlcOrderCfg = typeof HLC_ORDER_SEED;
+export const hlcCfg = (): HlcOrderCfg => ((db().cfg as { hlcOrder?: HlcOrderCfg }).hlcOrder ??= { ...HLC_ORDER_SEED, chains: HLC_ORDER_SEED.chains.map((c) => [...c]) });
+
 export const cancelled = (r: MockRecord | undefined) => /^\s*cancel/i.test(String(r?.data.order_status ?? ''));
 const versions = (all: MockRecord[], entity: string) => all.filter((x) => x.entity_id === entity).sort((a, b) => b.version_no - a.version_no);
 const currentOf = (all: MockRecord[], entity: string) => versions(all, entity).find((x) => x.state === 'approved');
@@ -57,6 +66,16 @@ export function p4cWarnings(r: MockRecord, all: MockRecord[], gecol: GecolOrderC
     if (v.required > 1 && !v.complete) w.push({ path: '/data/hlc_approval_date', code: 'hlc_prs_incomplete' });
     if (v.required > 1 && !v.linked_explicitly) w.push({ path: '/data/pr_no', code: 'hlc_prs_not_linked' });
     if (d.pr_exception === true && !v.complete) w.push({ path: '/data/pr_exception', code: 'pr_exception_used' });
+    const hc = hlcCfg();
+    if (hc.enabled) for (const chain of hc.chains) {
+      let prev: string | undefined, prevCode: string | undefined;
+      for (const c of chain) {
+        const x = typeof d[c] === 'string' ? (d[c] as string) : undefined;
+        if (!x) continue;
+        if (prev && x < prev) w.push({ path: `/data/${c}`, code: 'hlc_order', related_path: `/data/${prevCode}` });
+        else { prev = x; prevCode = c; }
+      }
+    }
   } else if (r.register_key === 'gecol' && gecol.enabled) {
     for (const chain of gecol.chains) {
       let prev: string | undefined, prevCode: string | undefined;
