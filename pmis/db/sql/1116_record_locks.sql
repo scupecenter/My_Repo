@@ -46,6 +46,11 @@ CREATE TABLE record_locks (
 );
 CREATE UNIQUE INDEX record_locks_open_idx ON record_locks (target_kind, target_id) WHERE unlocked_at IS NULL;
 CREATE INDEX record_locks_target_idx ON record_locks (target_kind, target_id, locked_at);
+-- Row security on and forced; the table is reached only through the definer functions (the 1406 pattern).
+ALTER TABLE public.record_locks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.record_locks FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS record_locks_definer ON public.record_locks;
+CREATE POLICY record_locks_definer ON public.record_locks TO pmis_definer USING (true) WITH CHECK (true);
 REVOKE ALL ON record_locks FROM PUBLIC;
 GRANT SELECT, INSERT, UPDATE ON record_locks TO pmis_definer;
 GRANT SELECT, INSERT, UPDATE ON settings TO pmis_definer;

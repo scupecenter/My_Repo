@@ -24,6 +24,11 @@ CREATE TABLE record_column_locks (
   CONSTRAINT record_column_locks_unlock_pair CHECK ((unlocked_at IS NULL) = (unlocked_by IS NULL))
 );
 CREATE UNIQUE INDEX record_column_locks_open_idx ON record_column_locks (target_kind, column_name) WHERE unlocked_at IS NULL;
+-- Row security on and forced; the table is reached only through the definer functions (the 1406 pattern).
+ALTER TABLE public.record_column_locks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.record_column_locks FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS record_column_locks_definer ON public.record_column_locks;
+CREATE POLICY record_column_locks_definer ON public.record_column_locks TO pmis_definer USING (true) WITH CHECK (true);
 REVOKE ALL ON record_column_locks FROM PUBLIC;
 GRANT SELECT, INSERT, UPDATE ON record_column_locks TO pmis_definer;
 DO $$ BEGIN
