@@ -39,7 +39,7 @@ The seam, three concrete adapters, rule storage, register-save hooks, Settings A
 | create_task | see below | decision |
 
 Every adapter runs as the signed-in saving user with no extra rights: it can only do what the same rule type can already do today. Rules never change permissions, roles or
-approval states (CLAUDE.md rule), and the builder offers no such action.
+approval states (a standing house rule), and the builder offers no such action.
 
 ### create_task
 
