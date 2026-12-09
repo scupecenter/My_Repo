@@ -205,7 +205,7 @@ function RunDetail({ id }: { id: string }) {
     { id: 'column', label: t('mi.col_column'), w: 130, cell: (d) => <span className="mono">{d.master_col ?? '—'}</span>, text: (d) => (d.master_col ?? '') },
     { id: 'field', label: t('mi.col_field'), w: 160, cell: (d) => (d.header ?? d.field ?? '—'), text: (d) => (d.header ?? d.field ?? '—') },
     { id: 'master', label: t('mi.col_master'), w: 140, cell: (d) => (d.master_value ?? '—'), text: (d) => (d.master_value ?? '—') },
-    { id: 'pmis', label: t('mi.col_pmis'), w: 140, cell: (d) => (d.pmis_value ?? '—'), text: (d) => (d.pmis_value ?? '—') },
+    { id: 'pmis', label: t('mi.col_pmis'), w: 140, cell: (d) => (d.sham_value ?? '—'), text: (d) => (d.sham_value ?? '—') },
     { id: 'kind', label: t('mi.col_kind'), w: 110, cell: (d) => <span className={`chip ${KIND_TONE[d.kind] ?? ''}`}>{t(`mi.kind_${d.kind}`)}</span>, text: (d) => t(`mi.kind_${d.kind}`) },
     { id: 'reason', label: t('mi.col_reason'), w: 220, multi: true, cell: (d) => <span className="text-mute">{t(`mi.reason_${d.reason}`, { defaultValue: d.reason })}
       {d.reason === 'site_not_in_pmis' && <span className="block text-xs" data-testid="mi-diff-create-hint">{t('mi.reason_site_not_in_pmis_hint')}</span>}</span>, text: (d) => t(`mi.reason_${d.reason}`, { defaultValue: d.reason }) },
