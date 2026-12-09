@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GSDN Workspace: apply the database migrations. One place for the Ubuntu installer and the Docker migrate step.
+# Sham PMIS: apply the database migrations. One place for the Ubuntu installer and the Docker migrate step.
 #   . lib-migrate.sh; pmis_apply_migrations
 # The caller defines: psql_su (superuser psql, quiet, one value per line, stops on error), DB_NAME, MIGRATIONS_DIR and LEGACY_LAST.
 # Sets APPLIED (count) and APPLIED_NAMES (array). Prints one line per migration applied.

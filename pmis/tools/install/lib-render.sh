@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GSDN Workspace installer: render a file from infra/templates. Source it: . lib-render.sh
+# Sham PMIS installer: render a file from infra/templates. Source it: . lib-render.sh
 #   render_template <template> <destination> NAME=value ...     (destination - writes to standard output)
 # Every @@NAME@@ in the template is replaced by the value given for NAME. The result is written only when every placeholder was given a value:
 # an unknown or missing name stops the install with a message, and the destination is left as it was. Text between the markers is never

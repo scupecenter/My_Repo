@@ -14,7 +14,7 @@ HTTP_PORT=${HTTP_PORT:-80}
 if [[ $HTTPS_PORT == 443 ]]; then APP_URL_PORT=''; else APP_URL_PORT=":$HTTPS_PORT"; fi
 umask 077
 cat > "$ENV_FILE" <<EOT
-# GSDN Workspace (Docker). Written by setup.sh. Keep this file private; back it up with the data volumes.
+# Sham PMIS (Docker). Written by setup.sh. Keep this file private; back it up with the data volumes.
 SERVER_NAME=$SERVER_NAME
 HTTPS_PORT=$HTTPS_PORT
 HTTP_PORT=$HTTP_PORT
