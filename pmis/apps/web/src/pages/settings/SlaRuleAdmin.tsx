@@ -168,7 +168,7 @@ export function SlaBulkAdmin() {
         },
       });
     } catch (e) {
-      throw new Error(errText(e, t));
+      throw new Error(errText(e, t), { cause: e });
     }
     setMsg(t("sla_admin.inline_saved", { task: r.task_code }));
     await qc.invalidateQueries({ queryKey: ["sla-admin-rules"] });
@@ -264,6 +264,12 @@ export function SlaBulkAdmin() {
             </tr>
           </thead>
           <tbody>
+            {rules.isLoading && (
+              <tr><td colSpan={12} className="p-3 text-center text-sm text-mute" role="status" data-testid="sla-admin-loading">{t("common.loading")}</td></tr>
+            )}
+            {rules.isSuccess && !rows.length && (
+              <tr><td colSpan={12} className="p-3 text-center text-sm text-mute" data-testid="sla-admin-empty">{t("sla_admin.none")}</td></tr>
+            )}
             {rows.map((r) => (
               <tr
                 key={r.task_code}
