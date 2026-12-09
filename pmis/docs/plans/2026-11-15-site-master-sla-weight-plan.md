@@ -11,7 +11,7 @@ Every view below reads and writes the same records (site register, workflow step
 
 Every Site Master list and register gets the same toolbar: Grid (Excel-like) / Vertical (current) toggle, multi Site ID paste search, multi-value filters (same set as the dashboard: region, sub region, phase, batch, scenario, delivery model, contractor, owner, status, milestone), lock/unlock, download, template upload, add column, saved views.
 
-## F14 SLA and project weight inside the workflow editor (branch from claude/wf-gaps)
+## F14 SLA and project weight inside the workflow editor (branch from agent/wf-gaps)
 
 - Creating or editing a task, gate or milestone in the three-column editor shows an SLA section: none / working days / calendar days, duration, start event (previous task done, gate passed, date column, record created), warning threshold %, breach owner and escalation role, pause on "waiting for client". Edit and delete follow the delete rule (hard delete if unused, else deactivate with a reason).
 - Same section: "Counts in project weight" yes/no, weight value, weight group (CW, TE, HOTO...), and a live check that the weights of the group still total 100%.
@@ -50,7 +50,7 @@ CHANGELOG 146, contract 0.15.21, migration 0101 (section metadata).
 - Car Dispatcher and Financial Advances can be placed in the workflow with dependencies on tasks and milestones; this uses the #134/F14 editor (register steps), no new engine.
 - CHANGELOG 147, contract 0.15.22.
 
-## F17 Dropdown lists (branch from claude/register-columns-admin, #132)
+## F17 Dropdown lists (branch from agent/register-columns-admin, #132)
 
 - List admin: create, rename, edit values, reorder, colour, deactivate a value with a reason (hard delete only if unused), import values from Excel.
 - Value types: text, date, number, person (staff registry), site, contractor/vendor.
