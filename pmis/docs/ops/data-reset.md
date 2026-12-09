@@ -375,6 +375,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | task_definitions | KEEP | Task definitions. |
 | task_predecessors | KEEP | Task dependencies. |
 | phase_gate_rules | KEEP | Gates and their conditions. |
+| report_deliveries | KEEP | Report Center delivery log (migration 1839): who sent which report, when, with the saved snapshot. Evidence, never deleted by a reset. |
+| report_delivery_recipients | KEEP | The recipients of each Report Center delivery (migration 1839): evidence of who was sent what; kept with the log. |
+| report_schedules | KEEP | Report Center schedules (migration 1847): configuration of what is sent to whom and when; kept like other settings. |
 | scenario_task_rules | KEEP | Scenario applicability rules. |
 | scenario_rule_state | KEEP | Version counter of those rules. |
 | sla_rules | KEEP | SLA rules. |
