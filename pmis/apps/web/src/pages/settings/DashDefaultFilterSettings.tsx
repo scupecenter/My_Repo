@@ -4,6 +4,7 @@ import { useMe } from '@/api/hooks';
 import { DASH_DEFAULT_FILTER_SEED, type UiDashDefaultFilter } from '@/api/dashDefaultFilter';
 import { UI_FEATURES_SEED, useSaveUiFeatures, useUiFeaturesSetting } from '@/api/uiFeatures';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { QueryFallback } from '@/components/States';
 import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
@@ -22,7 +23,7 @@ export function DashDefaultFilterSettings() {
   const can = canEditDisplayDefaults(me);
   const errs = fieldErrors(save.error);
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="ddf-error">{errText(q.error, t)}</p>;
-  if (!q.data) return <p className="text-mute">{t('common.loading')}</p>;
+  if (!q.data) return <QueryFallback queries={[q]} testid="ddf-loading" />;
   const saved = q.data.sections as unknown as { dash_default_filter?: Partial<UiDashDefaultFilter> };
   const v: UiDashDefaultFilter = f ?? { ...DASH_DEFAULT_FILTER_SEED, ...saved.dash_default_filter };
   return (
