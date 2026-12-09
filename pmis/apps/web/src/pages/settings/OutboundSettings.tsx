@@ -11,6 +11,7 @@ import {
 import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 type Dlg =
   | { t: "enabled"; value: boolean }
@@ -209,11 +210,11 @@ export function OutboundSettings() {
             </label>
             <label className="block text-sm">
               {t("outbound.label")}
-              <input className="input mt-1 w-full" data-testid="outbound-label" value={label} maxLength={120} onChange={(e) => setLabel(e.target.value)} />
+              <PlainInput type="text" code="outbound-label" value={label} onChange={(nv) => setLabel(nv)} extra={{ className: "input mt-1 w-full", testid: "outbound-label", maxLength: 120 }} />
             </label>
             <label className="block text-sm">
               {kind === "webhook" ? t("outbound.url") : kind === "chat" ? t("outbound.chat_url") : t("outbound.address")}
-              <input className="input mt-1 w-full" dir="ltr" data-testid="outbound-target" value={target} maxLength={500} onChange={(e) => setTarget(e.target.value)} />
+              <PlainInput type="text" code="outbound-target" value={target} onChange={(nv) => setTarget(nv)} extra={{ className: "input mt-1 w-full", dir: "ltr", testid: "outbound-target", maxLength: 500 }} />
               {kind === "chat" && <span className="text-xs text-mute">{dlg.dest ? t("outbound.chat_keep") : t("outbound.chat_hint")}</span>}
             </label>
             {kind === "webhook" && (
@@ -228,7 +229,7 @@ export function OutboundSettings() {
               <div className="mt-1 grid grid-cols-1 gap-1 sm:grid-cols-2">
                 {s.event_kinds.filter((e) => CHAT_EVENTS.includes(e) === (kind === "chat")).map((e) => (
                   <label key={e} className="flex items-center gap-2 text-xs">
-                    <input type="checkbox" data-testid={`outbound-event-${e}`} checked={events.includes(e)} onChange={() => toggle(e)} />
+                    <PlainInput type="yes_no" code="field" value={(events.includes(e)) ? 'true' : ''} onChange={() => toggle(e)} extra={{ testid: `outbound-event-${e}` }} />
                     {t(`outbound.event_${e}`)}
                   </label>
                 ))}
@@ -241,7 +242,7 @@ export function OutboundSettings() {
                 <div className="mt-1 grid grid-cols-2 gap-1 sm:grid-cols-3">
                   {s.register_keys.map((k) => (
                     <label key={k} className="flex items-center gap-2 text-xs">
-                      <input type="checkbox" data-testid={`outbound-register-${k}`} checked={registers.includes(k)} onChange={() => toggleReg(k)} />
+                      <PlainInput type="yes_no" code="field" value={(registers.includes(k)) ? 'true' : ''} onChange={() => toggleReg(k)} extra={{ testid: `outbound-register-${k}` }} />
                       <span dir="ltr">{k}</span>
                     </label>
                   ))}
@@ -249,7 +250,7 @@ export function OutboundSettings() {
               </div>
             )}
             <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" data-testid="outbound-active" checked={active} onChange={(e) => setActive(e.target.checked)} />
+              <PlainInput type="yes_no" code="outbound-active" value={(active) ? 'true' : ''} onChange={(nv) => setActive((nv === 'true'))} extra={{ testid: "outbound-active" }} />
               {t("outbound.active")}
             </label>
           </div>

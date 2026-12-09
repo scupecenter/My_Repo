@@ -28,6 +28,7 @@ import { SlaBulkAdmin } from "./SlaRuleAdmin";
 import { QueryFallback } from "@/components/States";
 import { DateInput } from '@/components/DateInput';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const SCENARIOS: DeliveryScenario[] = [
   "new_build",
@@ -178,12 +179,7 @@ function PublishDialog({
       <span className="text-xs text-mute">{t("slaSet.tz_note")}</span>
       <FieldErr errs={errs} path="/effective_date" />
       <label className="flex items-center gap-2 text-sm font-semibold">
-        <input
-          type="checkbox"
-          data-testid="sla-publish-apply"
-          checked={apply}
-          onChange={(e) => setApply(e.target.checked)}
-        />
+        <PlainInput type="yes_no" code="sla-publish-apply" value={(apply) ? 'true' : ''} onChange={(nv) => setApply((nv === 'true'))} extra={{ testid: "sla-publish-apply" }} />
         {t("slaSet.apply")}
       </label>
       <p
@@ -352,36 +348,10 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                 >
                   <td className="mono p-2">{r.task_code}</td>
                   <td className="p-2">
-                    <input
-                      type="number"
-                      min={0}
-                      max={365}
-                      className="input w-20"
-                      aria-invalid={rowBad}
-                      aria-label={`${r.task_code} ${t("slaSet.col_min")}`}
-                      data-testid={`sla-min-${r.task_code}`}
-                      disabled={!draft}
-                      value={r.min_working_days}
-                      onChange={(e) =>
-                        upd(r, { min_working_days: Number(e.target.value) })
-                      }
-                    />
+                    <PlainInput type="number" code="field" value={String((r.min_working_days) ?? '')} onChange={(nv) => upd(r, { min_working_days: Number(nv) })} disabled={!draft} extra={{ min: 0, max: 365, className: "input w-20", 'aria-invalid': rowBad, 'aria-label': `${r.task_code} ${t("slaSet.col_min")}`, testid: `sla-min-${r.task_code}` }} />
                   </td>
                   <td className="p-2">
-                    <input
-                      type="number"
-                      min={0}
-                      max={365}
-                      className="input w-20"
-                      aria-invalid={rowBad}
-                      aria-label={`${r.task_code} ${t("slaSet.col_max")}`}
-                      data-testid={`sla-max-${r.task_code}`}
-                      disabled={!draft}
-                      value={r.max_working_days}
-                      onChange={(e) =>
-                        upd(r, { max_working_days: Number(e.target.value) })
-                      }
-                    />
+                    <PlainInput type="number" code="field" value={String((r.max_working_days) ?? '')} onChange={(nv) => upd(r, { max_working_days: Number(nv) })} disabled={!draft} extra={{ min: 0, max: 365, className: "input w-20", 'aria-invalid': rowBad, 'aria-label': `${r.task_code} ${t("slaSet.col_max")}`, testid: `sla-max-${r.task_code}` }} />
                     {rowBad && (
                       <p
                         role="alert"
@@ -458,14 +428,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                   </td>
                   <td className="p-2">
                     <label className="flex items-center gap-1 text-xs">
-                      <input
-                        type="checkbox"
-                        data-testid={`sla-pending-${r.task_code}`}
-                        aria-label={`${r.task_code} ${t("sla.pending_confirmation")}`}
-                        disabled={!draft}
-                        checked={!!r.pending_confirmation}
-                        onChange={(e) => upd(r, { pending_confirmation: e.target.checked })}
-                      />
+                      <PlainInput type="yes_no" code="field" value={(r.pending_confirmation) ? 'true' : ''} onChange={(nv) => upd(r, { pending_confirmation: (nv === 'true') })} disabled={!draft} extra={{ testid: `sla-pending-${r.task_code}`, 'aria-label': `${r.task_code} ${t("sla.pending_confirmation")}` }} />
                       {r.pending_confirmation && <span className="chip bg-waitBg text-waitInk" data-testid={`sla-pending-badge-${r.task_code}`}>{t("sla.pending_confirmation")}</span>}
                     </label>
                   </td>
@@ -536,37 +499,12 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                                   </option>
                                 ))}
                               </select>
-                              <input
-                                type="number"
-                                min={0}
-                                max={365}
-                                className="input w-20"
-                                aria-label={t("slaSet.col_min")}
-                                data-testid={`sla-ovr-min-${r.task_code}-${j}`}
-                                disabled={!draft}
-                                value={o.min_working_days}
-                                onChange={(e) =>
-                                  updOv(r, j, {
-                                    min_working_days: Number(e.target.value),
-                                  })
-                                }
-                              />
-                              <input
-                                type="number"
-                                min={0}
-                                max={365}
-                                className="input w-20"
-                                aria-label={t("slaSet.col_max")}
-                                aria-invalid={oBad}
-                                data-testid={`sla-ovr-max-${r.task_code}-${j}`}
-                                disabled={!draft}
-                                value={o.max_working_days}
-                                onChange={(e) =>
-                                  updOv(r, j, {
-                                    max_working_days: Number(e.target.value),
-                                  })
-                                }
-                              />
+                              <PlainInput type="number" code="field" value={String((o.min_working_days) ?? '')} onChange={(nv) => updOv(r, j, {
+                                    min_working_days: Number(nv),
+                                  })} disabled={!draft} extra={{ min: 0, max: 365, className: "input w-20", 'aria-label': t("slaSet.col_min"), testid: `sla-ovr-min-${r.task_code}-${j}` }} />
+                              <PlainInput type="number" code="field" value={String((o.max_working_days) ?? '')} onChange={(nv) => updOv(r, j, {
+                                    max_working_days: Number(nv),
+                                  })} disabled={!draft} extra={{ min: 0, max: 365, className: "input w-20", 'aria-label': t("slaSet.col_max"), 'aria-invalid': oBad, testid: `sla-ovr-max-${r.task_code}-${j}` }} />
                               {draft && (
                                 <button
                                   className="btn"

@@ -6,6 +6,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { fieldErrors } from '@/lib/fields';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
  * Settings > SLA > Scope flags (LS-6, 0.15.1093): the workflow scope flags a scenario rule can read. The engine flags keep their
@@ -37,10 +38,10 @@ export function ScopeFlags() {
             {list.map((x) => (
               <tr key={x.code} data-testid={`sf-row-${x.code}`} className={x.is_active ? '' : 'opacity-60'}>
                 <td className="mono">{x.code}{x.is_system && <span className="ms-1 text-xs text-mute">{t('scopeFlags.engine')}</span>}</td>
-                <td><input className="input" disabled={!can} data-testid={`sf-en-${x.code}`} value={x.label_en} onChange={(e) => set(x.code, { label_en: e.target.value })} /></td>
-                <td><input className="input" dir="rtl" disabled={!can} data-testid={`sf-ar-${x.code}`} value={x.label_ar ?? ''} onChange={(e) => set(x.code, { label_ar: e.target.value })} /></td>
+                <td><PlainInput type="text" code="field" value={x.label_en} onChange={(nv) => set(x.code, { label_en: nv })} disabled={!can} extra={{ className: "input", testid: `sf-en-${x.code}` }} /></td>
+                <td><PlainInput type="text" code="field" value={x.label_ar ?? ''} onChange={(nv) => set(x.code, { label_ar: nv })} disabled={!can} extra={{ className: "input", dir: "rtl", testid: `sf-ar-${x.code}` }} /></td>
                 <td className="text-xs">{x.is_system ? t(`scopeFlags.sysdef.${x.code}`, { defaultValue: x.expr_cols.join(', ') || '-' }) : x.expr_cols.map((c) => t(`scopeFlags.cols.${c}`, { defaultValue: c })).join(', ')}</td>
-                <td>{x.is_system ? null : <input type="checkbox" disabled={!can} data-testid={`sf-active-${x.code}`} checked={x.is_active} onChange={(e) => set(x.code, { is_active: e.target.checked })} />}</td>
+                <td>{x.is_system ? null : <PlainInput type="yes_no" code="field" value={(x.is_active) ? 'true' : ''} onChange={(nv) => set(x.code, { is_active: (nv === 'true') })} disabled={!can} extra={{ testid: `sf-active-${x.code}` }} />}</td>
               </tr>
             ))}
           </tbody>
@@ -49,15 +50,14 @@ export function ScopeFlags() {
       <fieldset className="space-y-2 rounded border border-line p-3">
         <legend className="px-1 text-sm font-semibold">{t('scopeFlags.add')}</legend>
         <div className="flex flex-wrap items-center gap-2">
-          <input className="input w-44" placeholder="code" disabled={!can} data-testid="sf-new-code" value={n.code} onChange={(e) => setN({ ...n, code: e.target.value })} />
-          <input className="input" placeholder="Label EN" disabled={!can} data-testid="sf-new-en" value={n.label_en} onChange={(e) => setN({ ...n, label_en: e.target.value })} />
-          <input className="input" dir="rtl" placeholder="التسمية" disabled={!can} data-testid="sf-new-ar" value={n.label_ar} onChange={(e) => setN({ ...n, label_ar: e.target.value })} />
+          <PlainInput type="text" code="sf-new-code" value={n.code} onChange={(nv) => setN({ ...n, code: nv })} disabled={!can} extra={{ className: "input w-44", placeholder: "code", testid: "sf-new-code" }} />
+          <PlainInput type="text" code="sf-new-en" value={n.label_en} onChange={(nv) => setN({ ...n, label_en: nv })} disabled={!can} extra={{ className: "input", placeholder: "Label EN", testid: "sf-new-en" }} />
+          <PlainInput type="text" code="sf-new-ar" value={n.label_ar} onChange={(nv) => setN({ ...n, label_ar: nv })} disabled={!can} extra={{ className: "input", dir: "rtl", placeholder: "التسمية", testid: "sf-new-ar" }} />
         </div>
         <div className="flex flex-wrap gap-3">
           {q.data.site_columns.map((c) => (
             <label key={c} className="flex items-center gap-1 text-sm">
-              <input type="checkbox" disabled={!can} data-testid={`sf-new-col-${c}`} checked={n.cols.includes(c)}
-                onChange={(e) => setN({ ...n, cols: e.target.checked ? [...n.cols, c] : n.cols.filter((x) => x !== c) })} />{t(`scopeFlags.cols.${c}`, { defaultValue: c })}
+              <PlainInput type="yes_no" code="field" value={(n.cols.includes(c)) ? 'true' : ''} onChange={(nv) => setN({ ...n, cols: (nv === 'true') ? [...n.cols, c] : n.cols.filter((x) => x !== c) })} disabled={!can} extra={{ testid: `sf-new-col-${c}` }} />{t(`scopeFlags.cols.${c}`, { defaultValue: c })}
             </label>
           ))}
         </div>

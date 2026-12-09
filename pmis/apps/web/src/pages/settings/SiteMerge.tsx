@@ -4,6 +4,7 @@ import { lookupSiteCodes, useSiteMerge, useSiteMergePreview, type SiteMergeChoic
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
  * Settings > Data > Merge duplicate sites (extra item 6, migration 0823). Pick the Site ID that stays and the duplicate; the preview shows what moves, what stays on the hidden
@@ -37,8 +38,8 @@ export function SiteMerge() {
       <h2 className="font-bold">{t('siteMerge.title')}</h2>
       <p className="text-sm text-mute">{t('siteMerge.note')}</p>
       <div className="flex flex-wrap items-end gap-2">
-        <label className="text-sm font-semibold">{t('siteMerge.keep')}<input className="input mt-1 font-normal" data-testid="sm-keep" value={codes.keep} onChange={(e) => setCodes({ ...codes, keep: e.target.value })} /></label>
-        <label className="text-sm font-semibold">{t('siteMerge.duplicate')}<input className="input mt-1 font-normal" data-testid="sm-dup" value={codes.duplicate} onChange={(e) => setCodes({ ...codes, duplicate: e.target.value })} /></label>
+        <label className="text-sm font-semibold">{t('siteMerge.keep')}<PlainInput type="text" code="sm-keep" value={codes.keep} onChange={(nv) => setCodes({ ...codes, keep: nv })} extra={{ className: "input mt-1 font-normal", testid: "sm-keep" }} /></label>
+        <label className="text-sm font-semibold">{t('siteMerge.duplicate')}<PlainInput type="text" code="sm-dup" value={codes.duplicate} onChange={(nv) => setCodes({ ...codes, duplicate: nv })} extra={{ className: "input mt-1 font-normal", testid: "sm-dup" }} /></label>
         <button className="btn" data-testid="sm-find" disabled={!codes.keep.trim() || !codes.duplicate.trim()} onClick={() => { void find(); }}>{t('siteMerge.preview')}</button>
       </div>
       {missing.length > 0 && <p role="alert" className="text-xs text-lateInk" data-testid="sm-missing">{t('siteMerge.not_found', { ids: missing.join(', ') })}</p>}

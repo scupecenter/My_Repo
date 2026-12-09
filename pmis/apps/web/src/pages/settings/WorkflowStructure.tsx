@@ -5,6 +5,7 @@ import { useMigrateSites, usePreviewMigration, useRevertMigration, useSiteMigrat
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /** Decisions 2026-11-13 (maximum flexibility): the structure of a draft (milestones, gates, their conditions), the migration of open sites and its revert. */
 
@@ -55,8 +56,8 @@ export function MigrationDialog({ version, versions, phrase, onClose }: { versio
             </tr>))}</tbody>
         </table>
       ))}
-      <label className="block text-sm font-semibold">{t('wfe.type_to_confirm', { text: `v${version}` })}<input className="input mt-1 font-normal" dir="ltr" data-testid="wfe-mig-confirm" value={typed} onChange={(e) => setTyped(e.target.value)} /></label>
-      {phrase && <label className="block text-sm font-semibold">{t('wfe.type_to_confirm', { text: phrase })}<input className="input mt-1 font-normal" dir="ltr" value={master} onChange={(e) => setMaster(e.target.value)} /></label>}
+      <label className="block text-sm font-semibold">{t('wfe.type_to_confirm', { text: `v${version}` })}<PlainInput type="text" code="wfe-mig-confirm" value={typed} onChange={(nv) => setTyped(nv)} extra={{ className: "input mt-1 font-normal", dir: "ltr", testid: "wfe-mig-confirm" }} /></label>
+      {phrase && <label className="block text-sm font-semibold">{t('wfe.type_to_confirm', { text: phrase })}<PlainInput type="text" code="field" value={master} onChange={(nv) => setMaster(nv)} extra={{ className: "input mt-1 font-normal", dir: "ltr" }} /></label>}
     </FormDialog>
   );
 }

@@ -7,6 +7,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
  * Settings, Security, Pages (N-050, migration 0893, contract 0.15.893): the security settings pages open for a System Admin and a
@@ -47,7 +48,7 @@ export function SecurityPages() {
       <div className="space-y-2">
         {cur.roles.map((r) => (
           <label key={r.id} className="flex items-center gap-2 text-sm">
-            <input type="checkbox" data-testid={`secpages-role-${r.code}`} checked={v.includes(r.id)} disabled={ro} onChange={(e) => toggle(r.id, e.target.checked)} />
+            <PlainInput type="yes_no" code="field" value={(v.includes(r.id)) ? 'true' : ''} onChange={(nv) => toggle(r.id, (nv === 'true'))} disabled={ro} extra={{ testid: `secpages-role-${r.code}` }} />
             <span className="font-semibold">{ar && r.name_ar ? r.name_ar : r.name_en}</span>
             <span className="text-xs text-mute">{r.code}</span>
           </label>

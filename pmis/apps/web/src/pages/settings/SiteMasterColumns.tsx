@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { SITE_MASTER_MOVABLE_MENUS, useSetSiteMasterColumnSections, useSiteMasterSections } from '@/api/siteMaster';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
  * Settings > Workflow > Columns (W3, 2026-11-24; before: the SiteMaster tab). Contract 0.15.21, F15: the admin chooses the Site Master menus of each Master column.
@@ -105,7 +106,7 @@ export function SiteMasterColumns() {
         <fieldset className="space-y-1">
           {SITE_MASTER_MOVABLE_MENUS.map((key) => (
             <label key={key} className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={pick.includes(key)} onChange={() => toggle(key)} data-testid={`siteMasterCols-menu-${key}`} />
+              <PlainInput type="yes_no" code="field" value={(pick.includes(key)) ? 'true' : ''} onChange={() => toggle(key)} extra={{ testid: `siteMasterCols-menu-${key}` }} />
               {name(key)}
             </label>
           ))}

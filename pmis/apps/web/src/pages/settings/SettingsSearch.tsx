@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { useMe } from "@/api/hooks";
 import { WHERE_USED } from "./settingsWhereUsed";
 import { SETTINGS_TABS } from "./Settings";
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 export interface SettingsHit { tab: string; section: string | null; to: string; haystack: string }
 
@@ -43,22 +44,12 @@ export function SettingsSearch() {
   return (
     <div className="relative my-2 max-w-xl" data-testid="settings-search">
       <label className="sr-only" htmlFor="settings-search-input">{t("settingsSearch.label")}</label>
-      <input
-        id="settings-search-input"
-        type="search"
-        className="input w-full"
-        placeholder={t("settingsSearch.placeholder")}
-        title={t("settingsSearch.hint")}
-        data-testid="settings-search-input"
-        value={q}
-        onChange={(e) => { setQ(e.target.value); setActive(0); }}
-        onKeyDown={(e) => {
+      <PlainInput type="search" code="settings-search-input" value={q} onChange={(nv) => { setQ(nv); setActive(0); }} extra={{ id: "settings-search-input", className: "input w-full", placeholder: t("settingsSearch.placeholder"), title: t("settingsSearch.hint"), testid: "settings-search-input", onKeyDown: (e) => {
           if (e.key === "Escape") setQ("");
           else if (e.key === "ArrowDown") { e.preventDefault(); setActive((a) => Math.min(a + 1, hits.length - 1)); }
           else if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
           else if (e.key === "Enter" && hits[active]) { document.querySelector<HTMLAnchorElement>(`[data-testid="settings-search-hit-${active}"]`)?.click(); }
-        }}
-      />
+        } }} />
       {q.trim() !== "" && (
         <ul className="card absolute z-20 mt-1 max-h-80 w-full overflow-auto p-1 text-sm" role="listbox" data-testid="settings-search-results">
           {hits.length === 0 && <li className="p-2 text-mute" data-testid="settings-search-none">{t("settingsSearch.none")}</li>}
