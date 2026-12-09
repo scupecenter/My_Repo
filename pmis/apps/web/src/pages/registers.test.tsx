@@ -231,7 +231,7 @@ describe('Template entry', () => {
     // the reasons per cell (the column header, then a plain sentence) and the diff per cell
     // the rows render a tick after the counts on a slow runner: wait for the reason, then check the cell
     await waitFor(() => expect(screen.getByTestId('batch-reason-7')).toHaveTextContent('Site ID: Unknown site, or a site outside your regions.'), { timeout: 4000 });
-    expect(await screen.findByTestId('batch-reason-7')).toHaveTextContent('Site ID: Unknown site, or a site outside your regions.');
+    expect(await screen.findByTestId('batch-reason-7', {}, { timeout: 4000 })).toHaveTextContent('Site ID: Unknown site, or a site outside your regions.');
     expect(screen.getByTestId('batch-cell-error-7-site_code')).toBeInTheDocument();
     expect(screen.getByTestId('batch-diff-old-4-order_status')).toHaveTextContent('Open');
     expect(screen.getByTestId('batch-diff-new-4-order_status')).toHaveTextContent('Issued');
