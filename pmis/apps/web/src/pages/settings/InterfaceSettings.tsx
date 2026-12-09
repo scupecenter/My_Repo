@@ -136,6 +136,19 @@ export function InterfaceSettings() {
         </div>
         <FieldErr errs={errs} path="/sections/unsaved_guard" />
       </section>
+      <section className="card space-y-3 p-4" data-testid="ui-tree-grid">
+        <div>
+          <h2 className="font-bold">{t('ui.tree_grid_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.tree_grid_note')}</p>
+        </div>
+        <label className="block text-sm font-semibold">{t('ui.tree_grid_expand')}
+          <select className="input mt-1 w-auto font-normal" disabled={!can} data-testid="ui-tree-grid-expand" value={v.tree_grid?.expand ?? 'regions'} onChange={(e) => set('tree_grid', { ...v.tree_grid, expand: e.target.value as 'none' | 'regions' })}>
+            {(['regions', 'none'] as const).map((w) => <option key={w} value={w}>{t(`ui.tree_grid_e_${w}`)}</option>)}
+          </select>
+        </label>
+        <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can} data-testid="ui-tree-grid-tasks" checked={v.tree_grid?.tasks !== false} onChange={(e) => set('tree_grid', { ...v.tree_grid, tasks: e.target.checked })} />{t('ui.tree_grid_tasks')}</label>
+        <FieldErr errs={errs} path="/sections/tree_grid" />
+      </section>
       <section className="card space-y-3 p-4" data-testid="ui-derived-dates">
         <div>
           <h2 className="font-bold">{t('ui.dd_title')}</h2>
