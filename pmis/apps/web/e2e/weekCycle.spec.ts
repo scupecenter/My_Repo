@@ -4,7 +4,7 @@ import { login } from './helpers';
 // Weekly cycle plan (PM item 10): the Week tab of My Work > Daily Plan shows the seven days, and the carry-over adds the rows below target to the next working day.
 for (const c of [{ locale: 'en', theme: 'light' }, { locale: 'ar', theme: 'dark' }] as const) {
   test(`week cycle: grid and carry-over (${c.locale}/${c.theme})`, async ({ page }) => {
-    await page.addInitScript(([l, t]) => { localStorage.setItem('pmis.locale', l); localStorage.setItem('pmis.theme', t); }, [c.locale, c.theme]);
+    await page.addInitScript(([l, t]) => { localStorage.setItem('sham.locale', l); localStorage.setItem('sham.theme', t); }, [c.locale, c.theme]);
     await login(page, 'pm');
     await page.getByTestId('nav-daily_plan').click();
     await expect(page.getByTestId('page-daily-plan')).toBeVisible();
