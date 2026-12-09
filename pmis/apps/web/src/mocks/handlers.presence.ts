@@ -8,7 +8,7 @@ import { guard, problem } from './handlers';
 const B = API_BASE;
 type Row = { user: string; name: string; employee_id: string | null; kind: string; entity: string; started: number; seen: number };
 // localStorage-backed, so the state survives the full page loads of the dev-server visual check (each vitest file has its own storage).
-const LS = 'pmis.mock.presence';
+const LS = 'sham.mock.presence';
 const S = (): Row[] => {
   try { return JSON.parse(globalThis.localStorage?.getItem(LS) ?? '[]') as Row[]; } catch { return []; }
 };
