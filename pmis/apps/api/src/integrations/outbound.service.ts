@@ -15,9 +15,9 @@ import { DbService } from "../db/db.service";
 import { applyContext, jobContext } from "../logs/context";
 import { JobRunsService } from "../logs/job-runs.service";
 import { outboundArchiveSchema, outboundDestinationSchema, outboundEnabledPutSchema } from "./outbound.schema";
+import { limit } from '../ops/ops-limits';
 
 const EVERY_MS = 30_000;
-const TIMEOUT_MS = 10_000;
 
 /** The four bytes of a dotted IPv4 address, or null when the text is not one. */
 function parseIpv4(addr: string): [number, number, number, number] | null {
@@ -423,6 +423,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
       const status = await requestPinnedHttps(resolved.target, {
         method: "POST",
         headers: { "content-type": "application/json", "x-sham-timestamp": ts, "x-sham-signature": signature, "x-gsdn-timestamp": ts, "x-gsdn-signature": signature },
+        timeoutMs: limit('outbound.timeout_seconds') * 1000,
         body,
       });
       return status >= 200 && status < 300 ? { ok: true, http: status, error: null } : { ok: false, http: status, error: `HTTP ${status}` };
@@ -442,6 +443,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     const title = String((d.payload as { title?: unknown } | null)?.title ?? "").slice(0, 300);
     const status = await requestPinnedHttps(resolved.target, {
       method: "POST",
+      timeoutMs: limit('outbound.timeout_seconds') * 1000,
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ text: title }),
     });
