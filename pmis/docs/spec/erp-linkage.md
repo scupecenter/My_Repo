@@ -9,7 +9,7 @@ Non-goals: no ERP-specific code in core (per-ERP shape lives in connector templa
 
 ## Placement and screens (owner decision 2026-12-09)
 Two homes, one internal key `integration`, i18n namespace `integration.*` (English and Arabic from the first screen):
-- A STANDALONE MAIN MENU entry, label **ERP Integration**, routes `/integration/<screen>`, holding the operations and monitoring screens: **Links** (the list of ERP links, each with a status, opening the Link editor), **Runs**, **Journal**, **Dead letter**, **Conflicts**, **Reconciliation**, **Health**, **Graph** (the relation graph). Visible to who may see the Integration settings (admin gate below); read-only screens stay readable under the view right.
+- A STANDALONE MAIN MENU entry, label **Integration**, routes `/integration/<screen>`, holding the operations and monitoring screens: **Links** (the list of ERP links, each with a status, opening the Link editor), **Runs**, **Journal**, **Dead letter**, **Conflicts**, **Reconciliation**, **Health**, **Graph** (the relation graph). Visible to who may see the Integration settings (admin gate below); read-only screens stay readable under the view right.
 - The SETTINGS TAB `integration` in `Settings.tsx`, routes `/settings/integration/<section>`, label **Integration**, holding the configuration: the **global settings** (the Settings matrix below), **Link policies** (the Link editor's channel, mapping, ownership, conflict, retry, dead-letter, schedule and masking settings of each link), **Templates**, **Identities**, **Ownership**. All sections adminOnly.
 Existing screens stay where they are and are linked (alerts > outbound, security > tokens, data > imports/export/schedules/bi, identity); nothing moves in this build. Internal names (tables, doors, migration names, the permission key) keep their existing forms; labels are UI naming only. A link is the unit of activation: one row joining a channel, the registers it serves, mappings, policies and a schedule; a new link is created in test mode with every switch off. The Link editor opens from the Links screen and edits through the Settings tab's doors.
 
@@ -128,7 +128,7 @@ H9. Self-service subscription API: an authenticated, scope-limited endpoint for 
 - Contract-visible changes carry Versions entries; internal doors do not.
 
 ## Features matrix
-All 61 items with their complete feature set. Screen names live in the ERP Integration menu or the Settings tab per the placement section unless marked (existing). Permission: SA = System Admin today, IA = `admin.integrations` delegate once granted. Audit: every change is reason + If-Match + audit row + settings change log; sync events add journal rows.
+All 61 items with their complete feature set. Screen names live in the Integration menu or the Settings tab per the placement section unless marked (existing). Permission: SA = System Admin today, IA = `admin.integrations` delegate once granted. Audit: every change is reason + If-Match + audit row + settings change log; sync events add journal rows.
 
 | # | Status | User-visible capability | Screen | API / door | Automation | Permission | Audit trail |
 |---|---|---|---|---|---|---|---|
@@ -311,7 +311,7 @@ Every configurable value of the section, in four scopes. Nothing is hardcoded: e
 ## The 2-PR plan (owner decision 2026-12-09; replaces the earlier 3-phase plan)
 Two PRs, separate from all other work; everything off by default, activation is the only step. Migration block reserved: 9569 through 9580, used in order.
 - **PR-A, backend + this spec**: migrations (tables, doors, jobs, outbox, settings seeds, the admin.integrations key), the engine side of all 61 items (receiver upgrades, outbound full payload and masking, automation jobs, delta/tombstones/batch, conflict engine, reconciliation, rollback, EDI template engine, attachment channel, identities auth, subscription API), contract and Versions entries, schema regen, API and unit tests. One commit per area.
-- **PR-B, the UI** (stacked on A, merges after): the ERP Integration menu with its 8 screens, the Settings tab with its sections, the mapping editor, the graph view, every settings grid of the Settings matrix, EN/AR, per-screen tests.
+- **PR-B, the UI** (stacked on A, merges after): the Integration menu with its 8 screens, the Settings tab with its sections, the mapping editor, the graph view, every settings grid of the Settings matrix, EN/AR, per-screen tests.
 Scope lines (cannot fit in 2, unchanged): certified per-ERP template packs ship later as data; inbound mTLS termination is edge configuration (A ships storage, association, expiry alerts); SOAP stays middleware-only; EDI ships engine plus data-defined templates; exactly-once beyond the idempotency window is not promised (at-least-once plus idempotent apply).
 
 ## Isolation
