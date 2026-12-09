@@ -84,7 +84,7 @@ DECLARE actor uuid := public.app_actor(); s public.document_slots%ROWTYPE; owner
 BEGIN
   IF actor IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT * INTO s FROM public.document_slots WHERE id = p_slot FOR UPDATE;
-  IF NOT FOUND OR NOT public.app_region_read(s.is_global, s.region_id) OR (s.task_id IS NULL AND s.register_entity_id IS NULL) THEN PERFORM public.wf_err('not_found'); END IF;
+  IF NOT FOUND OR NOT public.app_region_read(s.is_global, s.region_id) OR (s.task_id IS NULL AND s.register_entity_id IS NULL AND s.daily_plan_row_id IS NULL AND s.status_update_id IS NULL) THEN PERFORM public.wf_err('not_found'); END IF;
   SELECT * INTO f FROM public.document_files WHERE id = p_file AND slot_id = s.id;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'The file is not in this slot.')); END IF;
   owner_ := public.doc_slot_owner_for_write(s, actor, 'withdrawn');
