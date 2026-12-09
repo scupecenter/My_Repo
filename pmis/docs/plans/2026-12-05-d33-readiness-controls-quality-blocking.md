@@ -1,6 +1,6 @@
 # D33: Change Ready and ITP Ready, and the Quality Blocking flag
 
-D33 (GSDN_Rebuild_Decisions.md): Change Ticket ID, ITP Plan Ref, ITP Release Date and ITP Approved By are deleted from Readiness & Handover (done); Change Ready is calculated from Change Control and ITP Ready from Quality Inspections (all Hold points of the site released). The audit found the two calculations missing, and the Dashboard health factor I (migration 0039) reading a Quality `blocking` value that nothing writes.
+D33 (the rebuild decisions list): Change Ticket ID, ITP Plan Ref, ITP Release Date and ITP Approved By are deleted from Readiness & Handover (done); Change Ready is calculated from Change Control and ITP Ready from Quality Inspections (all Hold points of the site released). The audit found the two calculations missing, and the Dashboard health factor I (migration 0039) reading a Quality `blocking` value that nothing writes.
 
 ## What changes (migration 5133, mirror `db/sql/5133_readiness_controls_quality_blocking.sql`)
 - `readiness_controls(uuid[])` (SECURITY DEFINER, STABLE, executable by the app role): for readiness records the caller may read it answers `change_ready` and `itp_ready` with the counts behind them. Computed on read, nothing stored.
