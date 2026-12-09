@@ -114,6 +114,10 @@ export type PlanFreezeReport = import('./schema').components['schemas']['PlanFre
 export const usePlanFreezes = () => useQuery({ queryKey: ['plan-freezes'], queryFn: () => api.get<PlanFreezeList>('/plan-freezes') });
 export const usePlanFreezeReport = (id: string, region: string) =>
   useQuery({ queryKey: ['plan-freeze-report', id, region], enabled: !!id, queryFn: () => api.get<PlanFreezeReport>(`/plan-freezes/${id}/report`, { query: { region_id: region || undefined } }) });
+export type PlanFreezeSiteDates = import('./schema').components['schemas']['PlanFreezeSiteDates'];
+/** V-4: the baseline dates a saved (frozen) plan holds for one site, to compare a timeline against it instead of the official baseline. */
+export const usePlanFreezeSite = (freezeId: string, siteId: string) =>
+  useQuery({ queryKey: ['plan-freeze-site', freezeId, siteId], enabled: !!freezeId && !!siteId, queryFn: () => api.get<PlanFreezeSiteDates>(`/plan-freezes/${freezeId}/sites/${siteId}`) });
 export function useCreatePlanFreeze() {
   const qc = useQueryClient();
   return useMutation<{ id: string; sites: number; rows: number }, ApiError, { label: string; note?: string | null }>({
