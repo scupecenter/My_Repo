@@ -11,6 +11,7 @@ import { NoGrantsBadge } from '@/components/NoGrantsBadge';
 import { useToast } from '@/components/Toast';
 import { L1_CELL, L2_CELL, levelCode, usedLevels } from '@/lib/matrixLevels';
 
+import { LoadingSkeleton } from '@/components/States';
 type Row = MatrixT['stages'][number];
 /** Two fixed levels (owner decision 2026-11-01): L1 Data Entry is cell level 1, L2 Data Reviewer & Approver is cell level 3. Cell level 2 is a leftover of the 3-level model and is not shown. */
 const key = (code: string, level: number) => `${code}:${level}`;
@@ -125,7 +126,7 @@ function Overrides() {
         </ul>
       )}
       <FormDialog open={!!target} onClose={() => setTarget(null)} title={t('matrix.override_delete_title')} description={t('matrix.override_delete_body')} testid="matrix-override-dialog" withReason={false}
-        submitTestid="matrix-override-confirm" submitLabel={t('matrix.override_delete')} disabled={why.trim().length < 3 || del.isPending} onSubmit={confirm}>
+        busy={del.isPending} submitTestid="matrix-override-confirm" submitLabel={t('matrix.override_delete')} disabled={why.trim().length < 3 || del.isPending} onSubmit={confirm}>
         <label htmlFor="mx-del-reason" className="block text-sm font-semibold">{t('matrix.reason')}</label>
         <textarea id="mx-del-reason" data-testid="matrix-override-reason" className="input min-h-20" value={why} onChange={(e) => setWhy(e.target.value)} />
       </FormDialog>
@@ -216,7 +217,7 @@ export function MatrixPage() {
         <div className="flex-1"><h2 className="text-lg font-bold">{t('matrix.title')}</h2><p className="text-mute">{t('matrix.subtitle')}</p></div>
         <span className="text-sm text-mute" data-testid="matrix-dirty">{t('matrix.changes', { count: dirty })}</span>
         <button className="btn" disabled={!dirty} data-testid="matrix-discard" onClick={() => { setCells({}); setRefused([]); setError(''); }}>{t('matrix.discard')}</button>
-        <button className="btn btn-primary" disabled={!dirty || publish.isPending} data-testid="matrix-publish" onClick={() => setAsking(true)}>{t('matrix.publish')}</button>
+        <button className="btn btn-primary" aria-busy={publish.isPending || undefined} disabled={!dirty || publish.isPending} data-testid="matrix-publish" onClick={() => setAsking(true)}>{t('matrix.publish')}</button>
       </div>
       <NoGrantsBadge modules={coverage.data?.modules_without_grants} />
       {error && <p role="alert" data-testid="matrix-error" className="mb-3 rounded-md bg-lateBg p-3 text-lateInk">{t('matrixMore.refused')} {error}</p>}
@@ -253,11 +254,11 @@ export function MatrixPage() {
             ])}
           </tbody>
         </table>
-        {q.isLoading && <p className="p-4 text-mute">{t('common.loading')}</p>}
+        {q.isLoading && <LoadingSkeleton rows={3} />}
       </div>
       <Overrides />
       <FormDialog open={asking} onClose={() => setAsking(false)} title={t('matrix.publish_title')} description={t('matrix.publish_body')} testid="matrix-publish-dialog" withReason={false}
-        submitTestid="matrix-publish-confirm" submitLabel={t('matrix.publish')} disabled={reason.trim().length < 3 || publish.isPending} onSubmit={send}>
+        busy={publish.isPending} submitTestid="matrix-publish-confirm" submitLabel={t('matrix.publish')} disabled={reason.trim().length < 3 || publish.isPending} onSubmit={send}>
         <label htmlFor="mx-reason" className="block text-sm font-semibold">{t('matrix.reason')}</label>
         <textarea id="mx-reason" data-testid="matrix-reason" className="input min-h-20" value={reason} onChange={(e) => setReason(e.target.value)} />
       </FormDialog>

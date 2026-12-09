@@ -141,7 +141,7 @@ export function AuditLog() {
         count={<span className="text-sm text-mute" data-testid="audit-count">{t('logs.shown', { count: q.items.length })}</span>}
         tools={<>
           <LayoutPanel testid="audit-log-layout" table={tbl} /><ColumnMenu density={false} api={tbl} label={(id) => t(`logs.c_${id}`)} />
-          {admin && <button className="btn" data-testid="audit-integrity" disabled={verify.isPending} onClick={check}><ShieldCheck size={14} />{t('logs.integrity')}</button>}
+          {admin && <button className="btn" data-testid="audit-integrity" aria-busy={verify.isPending || undefined} disabled={verify.isPending} onClick={check}><ShieldCheck size={14} />{t('logs.integrity')}</button>}
           {canExport && <button className="btn" data-testid="audit-export" disabled={exporting} onClick={doExport}><Download size={14} />{t('logs.export')}</button>}
         </>} />
       {tooLarge && <div className="mb-3"><IntegrityTooLarge log="audit" onClose={() => setTooLarge(false)} /></div>}

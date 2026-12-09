@@ -70,7 +70,7 @@ export function ReconciliationPage() {
                 <label htmlFor="mi-file" className="text-sm font-semibold">{t('mi.file')}</label>
                 <input id="mi-file" type="file" accept=".xlsx" data-testid="mi-file" className="input mt-1" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setError(null); }} />
               </div>
-              <button className="btn btn-primary" data-testid="mi-upload" disabled={!file || upload.isPending} onClick={send}><FileUp size={16} />{t('mi.upload')}</button>
+              <button className="btn btn-primary" data-testid="mi-upload" aria-busy={upload.isPending || undefined} disabled={!file || upload.isPending} onClick={send}><FileUp size={16} />{t('mi.upload')}</button>
             </div>
             {error && (
               <div role="alert" data-testid="mi-upload-error" data-reason={error.reason ?? ''} className="rounded-md bg-lateBg p-3 text-sm text-lateInk">
@@ -382,7 +382,7 @@ function ApplyDialog({ run, reapply = false, onClose }: { run: MasterImportRun; 
   const toReapply = () => { setReapplyMode(true); setMode('submit'); setHist((h) => ({ ...h, on: true })); setRegisters(true); setErr(null); setAlreadyApplied(false); };
   return (
     <FormDialog open onClose={onClose} title={t(reapplyMode ? 'mi.reapply_title' : 'mi.apply_title')} description={t('mi.apply_hint', { count: num(run.summary, 'applicable') })} testid="mi-apply-dialog" withReason={false}
-      submitTestid="mi-apply-confirm" errorTestid="mi-apply-error" error={err} submitLabel={t(reapplyMode ? 'mi.reapply' : 'mi.apply')}
+      busy={apply.isPending} submitTestid="mi-apply-confirm" errorTestid="mi-apply-error" error={err} submitLabel={t(reapplyMode ? 'mi.reapply' : 'mi.apply')}
       disabled={reason.trim().length < 3 || apply.isPending || (!!offer && !historicalReady(hist)) || (reapplyMode && (!offer || !hist.on))} onSubmit={go}>
           {reapplyMode && <p role="note" className="rounded-md border border-line bg-waitBg p-2 text-xs text-lateInk" data-testid="mi-reapply-note">{t('mi.reapply_note')}</p>}
           <fieldset className="space-y-1 text-sm">
@@ -443,7 +443,7 @@ function ResolveDialog({ diff, onClose }: { diff: MasterImportDiff; onClose: () 
   const needsNote = resolution !== 'open';
   return (
     <FormDialog open onClose={onClose} title={t('mi.resolve_title', { site: diff.site_code ?? '', column: diff.master_col ?? '' })} description={t('mi.resolve_hint')} testid="mi-resolve-dialog" withReason={false}
-      submitTestid="mi-resolve-save" disabled={(needsNote && note.trim().length < 3) || resolve.isPending} error={err}
+      busy={resolve.isPending} submitTestid="mi-resolve-save" disabled={(needsNote && note.trim().length < 3) || resolve.isPending} error={err}
       onSubmit={() => resolve.mutate({ id: diff.id, resolution, note: note.trim() || undefined }, { onSuccess: onClose, onError: (e) => setErr(e.problem.detail ?? registerErrorMessage(t, e)) })}>
       <select className="input w-full" aria-label={t('mi.col_resolution')} data-testid="mi-resolution" value={resolution} onChange={(e) => setResolution(e.target.value)}>
         {RESOLUTIONS.map((k) => <option key={k} value={k}>{t(`mi.res_${k}`)}</option>)}

@@ -22,6 +22,7 @@ import { fmtDateTime } from '@/lib/time';
 import { MfaBadge, STATUS_TONE } from './Users';
 import { DateInput } from '@/components/DateInput';
 
+import { LoadingSkeleton } from '@/components/States';
 function EditDialog({ userId, rows, onClose }: { userId: string; rows: Assignment[]; onClose: () => void }) {
   const { t, i18n } = useTranslation();
   const regions = useRegions();
@@ -77,8 +78,8 @@ function MfaCard({ userId, isSelf }: { userId: string; isSelf: boolean }) {
       {m?.exempt && m.reason && <p className="text-sm">{t('mfa.reason_is', { reason: m.reason })}</p>}
       <p className="mt-1 text-xs text-mute">{t('mfa.scope_note')}</p>
       <div className="mt-2 flex gap-2">
-        <button className="btn" data-testid="mfa-set" disabled={isSelf || set.isPending} onClick={() => setOpen('set')}>{m?.exempt ? t('mfa.change') : t('mfa.exempt')}</button>
-        {m?.exempt && <button className="btn" data-testid="mfa-revoke" disabled={isSelf || set.isPending} onClick={() => setOpen('revoke')}>{t('mfa.revoke')}</button>}
+        <button className="btn" data-testid="mfa-set" aria-busy={set.isPending || undefined} disabled={isSelf || set.isPending} onClick={() => setOpen('set')}>{m?.exempt ? t('mfa.change') : t('mfa.exempt')}</button>
+        {m?.exempt && <button className="btn" data-testid="mfa-revoke" aria-busy={set.isPending || undefined} disabled={isSelf || set.isPending} onClick={() => setOpen('revoke')}>{t('mfa.revoke')}</button>}
       </div>
       {isSelf && <p className="mt-1 text-sm text-lateInk" data-testid="mfa-self-note">{t('mfa.self_note')}</p>}
       {open && (
@@ -148,7 +149,7 @@ export function UserDetailPage() {
   const ar = i18n.language === 'ar';
   if (q.isError) return <p role="alert" data-testid="user-missing">{t('errors.generic')}</p>;
   const u = q.data;
-  if (!u) return <p>{t('common.loading')}</p>;
+  if (!u) return <LoadingSkeleton rows={3} />;
   const isSysAdmin = (u.groups ?? []).some((g) => g.is_system_admins);
   const adminGroupId = groups.data?.find((g) => g.is_system_admins)?.id;
   const canEditOrg = isAdmin(me.data) || !!me.data?.effective.grants.some((g) => (g.action as string) === 'edit' && ['users', 'admin.users'].includes(g.module_key as string));

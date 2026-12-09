@@ -5,14 +5,12 @@ import { Card } from "./dashboardBits";
 import { AgingRow } from "./dashboardOps";
 import { NoAccess } from "./dashboardNoAccess";
 
+import { LoadingSkeleton } from '@/components/States';
 type Ops = DashboardOps | undefined;
 
 function Loading({ id }: { id: string }) {
-  const { t } = useTranslation();
   return (
-    <p className="text-mute" role="status" data-testid={id}>
-      {t("common.loading")}
-    </p>
+    <LoadingSkeleton rows={3} testid={id} />
   );
 }
 

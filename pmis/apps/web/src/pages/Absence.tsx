@@ -119,7 +119,7 @@ export function Absence() {
           </div>
           <label className="block text-sm font-semibold">{t('absence.note')}<input className="input mt-1 font-normal" data-testid="absence-note" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} /></label>
           {create.isError && <p role="alert" className="text-lateInk" data-testid="absence-error">{errText(create.error, t)}</p>}
-          <button className="btn btn-accent" data-testid="absence-submit" disabled={bad || create.isPending} onClick={submit}>{t('absence.save')}</button>
+          <button className="btn btn-accent" data-testid="absence-submit" aria-busy={create.isPending || undefined} disabled={bad || create.isPending} onClick={submit}>{t('absence.save')}</button>
         </section>
         <section className="card p-4">
           <h2 className="mb-2 font-bold">{t('absence.list')}</h2>

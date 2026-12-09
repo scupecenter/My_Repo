@@ -5,6 +5,7 @@ import { useDashboardSettings } from "@/api/dashboardSettings";
 import { cardPinKey } from "@/lib/pinKeys";
 import { Card } from "./dashboardBits";
 
+import { LoadingSkeleton } from '@/components/States';
 /**
  * Pinned dashboard cards (pin proposal item 6 of 2026-12-01): a star on every dashboard card pins it into the nav pins
  * (card.<code> keys in the profile's sidebar pins, the same store as the site / view / settings pins); the pinned cards are listed in this
@@ -60,7 +61,7 @@ export function PinnedCardsCard() {
   return (
     <Card title={t("dash.pins.cards_title")} testid="dash-pinned-cards" basisNote={t("dash.pins.cards_hint")}>
       {!ready ? (
-        <p className="text-mute" role="status" data-testid="dash-card-pins-loading">{t("common.loading")}</p>
+        <LoadingSkeleton rows={3} testid="dash-card-pins-loading" />
       ) : keys.length === 0 ? (
         <p className="text-sm text-mute" data-testid="dash-card-pins-empty">{t("dash.pins.cards_empty")}</p>
       ) : (

@@ -56,7 +56,7 @@ export function RecordTemplateBar({ def, record, onApply }: { def: RegisterDefin
         <>
           <input className="input w-48 py-1 text-xs" maxLength={60} value={name} placeholder={t('recTpl.name')} aria-label={t('recTpl.name')} data-testid="save-template-name"
             onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } }} />
-          <button type="button" className="btn btn-accent px-2 py-1 text-xs" data-testid="save-template-go" disabled={!name.trim() || ops.save.isPending} onClick={save}>{t('recTpl.save')}</button>
+          <button type="button" className="btn btn-accent px-2 py-1 text-xs" data-testid="save-template-go" aria-busy={ops.save.isPending || undefined} disabled={!name.trim() || ops.save.isPending} onClick={save}>{t('recTpl.save')}</button>
           <button type="button" className="btn px-2 py-1 text-xs" onClick={() => { setNaming(false); setName(''); }}>{t('common.cancel')}</button>
         </>
       )}

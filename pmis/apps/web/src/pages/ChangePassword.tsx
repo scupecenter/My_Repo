@@ -66,7 +66,7 @@ export function ChangePassword({ forced = false }: { forced?: boolean }) {
         {forced
           ? <button type="button" className="btn" data-testid="cp-signout" onClick={() => logout.mutate(undefined, { onSuccess: () => { void qc.invalidateQueries({ queryKey: ['session'] }); nav('/login'); } })}>{t('top.sign_out')}</button>
           : <button type="button" className="btn" data-testid="cp-cancel" onClick={() => nav(-1)}>{t('common.cancel')}</button>}
-        <button type="submit" className="btn btn-accent" data-testid="cp-submit" disabled={change.isPending}>{t('changePw.submit')}</button>
+        <button type="submit" className="btn btn-accent" data-testid="cp-submit" aria-busy={change.isPending || undefined} disabled={change.isPending}>{t('changePw.submit')}</button>
       </div>
     </form>
   );

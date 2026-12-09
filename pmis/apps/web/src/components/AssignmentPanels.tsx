@@ -134,8 +134,8 @@ export function AdvanceChildren({ record, onDone }: { record: RegisterRecord; on
   return (
     <div className="space-y-1 rounded-md bg-card2 p-3" data-testid="reg-advance-children">
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="btn" data-testid="reg-advance-new-expense" disabled={create.isPending} onClick={() => go('expense')}>{t('fleet.new_expense')}</button>
-        <button type="button" className="btn" data-testid="reg-advance-new-settlement" disabled={create.isPending} onClick={() => go('settlement')}>{t('fleet.new_settlement')}</button>
+        <button type="button" className="btn" data-testid="reg-advance-new-expense" aria-busy={create.isPending || undefined} disabled={create.isPending} onClick={() => go('expense')}>{t('fleet.new_expense')}</button>
+        <button type="button" className="btn" data-testid="reg-advance-new-settlement" aria-busy={create.isPending || undefined} disabled={create.isPending} onClick={() => go('settlement')}>{t('fleet.new_settlement')}</button>
       </div>
       <p className="text-sm text-mute">{t('fleet.child_hint')}</p>
       {create.isError && <p role="alert" data-testid="reg-advance-children-error" className="text-sm text-lateInk">{registerErrorMessage(t, create.error)}</p>}

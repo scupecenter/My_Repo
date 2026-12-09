@@ -42,7 +42,7 @@ export function ForgotPassword() {
               <input id="forgot-identifier" data-testid="forgot-identifier" className="input mt-1 w-full" dir="ltr" autoComplete="username" autoFocus placeholder={t('login.placeholder')} value={id} onChange={(e) => setId(e.target.value)} />
             </div>
             {err && <p role="alert" data-testid="forgot-error" className="text-lateInk">{err === 'rate' ? t('login.rate') : t('login.error')}</p>}
-            <button className="btn btn-accent w-full" data-testid="forgot-submit" type="submit" disabled={req.isPending || !id.trim()}>{req.isPending ? t('login.busy') : t('forgot.button')}</button>
+            <button className="btn btn-accent w-full" data-testid="forgot-submit" type="submit" aria-busy={req.isPending || undefined} disabled={req.isPending || !id.trim()}>{req.isPending ? t('login.busy') : t('forgot.button')}</button>
             <p className="text-xs text-faint">{t('forgot.admin_note')}</p>
           </form>
         )}
