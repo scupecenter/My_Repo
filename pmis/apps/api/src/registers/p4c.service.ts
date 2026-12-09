@@ -179,6 +179,38 @@ export class P4cService {
     return { items };
   }
 
+  /**
+   * POST /registers/risks/{entity_id}/create-issues (AUD-RG-RSK-CREATE-ISSUE, migration 5139): "Create issue" on a Materialized risk. One Issue draft per affected site that has none
+   * yet, made through the normal register save as the caller (the Issues create right, the Matrix and the required fields apply); the issue names the risk. A second press creates nothing.
+   */
+  async riskCreateIssues(auth: AuthContext, entityId: string): Promise<{ created: { entity_id: string; record_id: string; site_id: string; site_code: string }[]; existing: { site_id: string; site_code: string; entity_id: string | null }[] }> {
+    await this.access.requireRegions('risks', 'view');
+    await this.access.requireRegions('issues', 'view');
+    if (!uuidSchema.safeParse(entityId).success) throw problems.validation([{ path: '/entity_id', code: 'invalid', message: 'entity_id is a uuid.' }]);
+    const plan = await this.registers.call<{ risk: { risk_id: string | null; statement: string | null; mitigation_action: string | null; action_owner: string | null }; sites: { site_id: string; site_code: string; exists: boolean; existing_issue_entity_id: string | null }[] }>(
+      auth, Prisma.sql`SELECT risk_issue_plan(${entityId}::uuid) AS r`);
+    const created: { entity_id: string; record_id: string; site_id: string; site_code: string }[] = [];
+    const existing: { site_id: string; site_code: string; entity_id: string | null }[] = [];
+    const today = new Date().toISOString().slice(0, 10);
+    for (const s of plan.sites) {
+      if (s.exists) { existing.push({ site_id: s.site_id, site_code: s.site_code, entity_id: s.existing_issue_entity_id }); continue; }
+      const text = [plan.risk.risk_id, plan.risk.statement].filter((x) => x && x.trim() !== '').join(': ') || 'Materialized risk';
+      const made = await this.registers.create(auth, 'issues', {
+        site_id: s.site_id,
+        data: {
+          pending_issue: text.slice(0, 2000),
+          raised_date: today,
+          issue_status: 'Open',
+          risk_entity_id: entityId,
+          ...(plan.risk.mitigation_action ? { corrective_action: plan.risk.mitigation_action } : {}),
+          ...(plan.risk.action_owner ? { owner_user: plan.risk.action_owner } : {}),
+        },
+      });
+      created.push({ entity_id: made.entity_id as string, record_id: made.id as string, site_id: s.site_id, site_code: s.site_code });
+    }
+    return { created, existing };
+  }
+
   /** GET /registers/procurement/{entity_id}/receipts : the warehouse receipts against an order. */
   async orderReceipts(auth: AuthContext, entityId: string): Promise<{ items: unknown[] }> {
     await this.access.requireRegions('procurement', 'view');
