@@ -63,7 +63,10 @@ END $$;
 
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT SELECT ON projects TO pmis_app;
+    REVOKE ALL ON projects FROM pmis_app;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    REVOKE ALL ON projects FROM sham_app;
   END IF;
 END $$;
 
