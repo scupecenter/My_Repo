@@ -8,6 +8,7 @@
 # web-push@4.0.0 is MPL-2.0 (file-level copyleft); reviewed exception, used unmodified as a dependency, API only (web push, D65).
 # BlueOak-1.0.0: permissive model license (Blue Oak Council, rated same class as MIT/ISC); the glob/minimatch family moved to it (minimatch 11, @isaacs/nonrecursive-glob-match). Owner approved 2026-12-08.
 # elkjs@0.11.1 is EPL-2.0 (weak copyleft); reviewed exception: graph-layout engine of Prisma Studio's dev UI (@prisma/studio-core), used unmodified, and present in the production scan only because npm installs devOptional packages under --omit=dev.
+# BlueOak-1.0.0 (permissive, OSI-approved, MIT-like) is allowed: glob 14 (pinned by L-11) and its dependencies minimatch and @isaacs/nonrecursive-glob-match carry it, so no glob pin of the current line can avoid it.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 allow='MIT;MIT*;ISC;Apache-2.0;BSD-2-Clause;BSD-3-Clause;0BSD;Unlicense;(MIT AND Zlib);(MIT OR GPL-3.0-or-later);OFL-1.1;BlueOak-1.0.0'
