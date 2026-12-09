@@ -4,7 +4,7 @@ import type { ReactElement } from 'react';
 import { usePicker } from '@/api/sites';
 import type { RegisterField } from '@/api/types';
 import { DATE_MAX, DATE_MIN } from '@/lib/registerForms';
-import { ChildListInput, FileFieldInput, MultiSiteInput, MultiUserInput, type FieldCtx } from './RegisterFieldTypes';
+import { ChildListInput, FileFieldInput, MultiSiteInput, MultiUserInput, showTyped, type FieldCtx } from './RegisterFieldTypes';
 import { DateInput } from '@/components/DateInput';
 import { ScanButton } from './ScanButton';
 
@@ -134,5 +134,7 @@ export function FieldInput({ field, value, onChange, disabled, invalid, ctx }: {
   const id = `reg-field-${field.code}`;
   const ro = disabled || field.read_only;
   const common = { id, 'data-testid': id, disabled: ro, 'aria-invalid': invalid || undefined, 'aria-describedby': invalid ? `${id}-error` : undefined };
+  // XL-6 e4: a computed value is derived on the server (the trigger overwrites anything typed), so it never takes an input
+  if ((field.type as string) === 'computed') return <span id={id} className="font-semibold whitespace-pre-line" data-testid={`reg-view-${field.code}`}>{value === undefined || value === null || value === '' ? '—' : (showTyped(field, value, i18n.language, t, ctx) ?? String(value))}</span>;
   return fieldInputFor(field.type)({ field, value, onChange, ctx, id, ro, common, t, i18n });
 }

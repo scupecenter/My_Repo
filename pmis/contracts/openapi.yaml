@@ -4,6 +4,10 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.1373 (2026-12-01): Grid Excel features, batch 1 (spec `docs/plans/specs/grid-excel-features.md`; migration 1373, mirror `db/sql/1373_grid_menus.sql`). Additive and read-side only. `GET /registers/{register_key}/records` takes `sort`: up to 4 comma-separated `<column>.asc|desc` keys, applied before pagination, blanks always last, the final tie-break the previous fixed order (`created_at DESC, id DESC`); a sortable column is `site_code`, `state`, `record_type`, `created_at`, `updated_at` or an active single-value text, number, date or list field of the register (anything else: 422 `validation_failed` at `/sort`). With `sort` the cursor carries an offset instead of the time tuple. `UiFeatures` and `UiFeaturesPatch` gain the section `grid_menus` (`UiGridMenus`: `sort`, `filter`, `totals`; booleans, default on) - the switches of Settings > Screens > Tables; `filter` and `totals` take effect with their batches. No grant, role, permission, visibility or audit change.
+    - 0.15.1374 (2026-12-01): Grid Excel features, batch 2 (spec `docs/plans/specs/grid-excel-features.md`). Additive and read-side only. New `GET /registers/{register_key}/columns/{col}/values` (`registerColumnValues`): the distinct values of one column within the rows the register list would show the caller (the same quick filters, pasted search, filter tree, triage and visibility as the list), top 50 by count with their counts, null for the blanks and a `more` flag. The column whitelist is the sort whitelist of 0.15.1373 (422 `validation_failed` at `/col`). No migration (the `grid_menus` section of 0.15.1373 holds the switch), no grant, role, permission, visibility or audit change.
+    - 0.15.1376 (2026-12-01): Grid Excel features, batch 3 (spec `docs/plans/specs/grid-excel-features.md`). Additive and read-side only. New `GET /registers/{register_key}/records/totals` (`registerRecordTotals`): per requested number field the `{ count, sum, avg }` of its numeric cells over the rows the register list would show the caller (the same quick filters, pasted search, filter tree, triage and visibility as the list; sum and avg are null when no row qualifies). `cols` is a comma list of up to 20 active number fields of the register (422 `validation_failed` at `/cols` otherwise). No migration (the `grid_menus` section of 0.15.1373 holds the switch), no grant, role, permission, visibility or audit change.
+    - 0.15.4970 (2026-12-01): the color scales and data bars of the register grids (batch 4, decision 2026-11-28). `SavedViewColumns.rules` gains two display ops: `scale` (a two-tone gradient across the column's value range; the optional `tone2` carries the high tone and is required with `scale`) and `databar` (an in-cell bar in the rule's tone). Column visuals, not conditions: they take no `value` and their `scope` stays `cell`. Display only. No table, path, permission, role or visibility change.
     - 0.15.6021 (2026-12-04): item 29, recurrence of and the carry-over of open meeting actions (migration 6021, mirror `db/sql/6021_recurrence_carry_over.sql`; spec `docs/spec/recurrence-and-carry-over.md`). Additive. (1) `RegisterRecord.recurrence_of` (`id`, `state`; absent when empty): the previous occurrence of a recurring record, set by the schedule job (`pm_schedule_mark_generated`) when it opens the next one; read under the caller's own visibility. New column `register_records.recurrence_of_entity_id`. (2) The setting `meetings.carry_over` (`enabled`, default false) with `GET`/`PUT /settings/meeting-carry-over` (`admin.settings`, reason, If-Match, audit `meeting_carry_over_update`). (3) `GET /registers/meetings/records/{record_id}/carry-state` and `POST /registers/meetings/records/{record_id}/carry-actions`: the open rows of the child list `action_items_list` (status in the ActionStatus group `open`) of the previous meeting of the same title and region are copied into this meeting while it is in entry, through the register's own save (edit right, region, lock and field rules of a normal edit), once per source row, up to the list limit. New child column `carried_from` on `action_items_list` (text, `<entity id>#<row number>`). The POST needs the database EXECUTE of `meeting_carry_actions`, which is a separate step; until it is given the answer is 403 `action_forbidden`.
     - 0.15.8857 (2026-12-07): the UI design list and the delay-party list (migration 8857, mirror `db/sql/8857_sham_brand_delay_party.sql`). Non-additive. `UiBrand` is `current`, `sham`, `executive`, `field`, `obsidian`, `sahara` (users.ui_brand, `ui.identity` default_brand, `PATCH /me/profile`) and `DelayParty` is `gecol`, `hlc`, `client`, `contractor`, `external`, `sham` (`POST /tasks/{task_id}/delay-periods`). The design changes the sidebar, the accent, the page background, lines and type size only, never the status colours. A delay period is attributed to its party; the value is checked by `delay_period_propose`.
     - 0.15.9152 (2026-12-07): P-18, settings inheritance system > global > project > user (migration 9152, mirror `db/sql/9152_settings_inheritance.sql`). Additive. New table `settings_scoped` (one row per key and scope owner; scopes `system`, `project`, `user`, `device`; the `global` layer stays the `settings` table itself, so every existing reader and writer is unchanged). New `GET /settings/resolved` (`getResolvedSetting`, `admin.settings` view): the effective value of one key for the caller, with the scope it won at (user, then device, then project, then global, then system; a device override beats the project default but never the user's own choice). New `GET /settings/scoped` (`listScopedSettings`, `admin.settings` view): the rows of one list (admin, user, device or multi-project). New `PUT /settings/scoped` (`saveScopedSetting`) and `DELETE /settings/scoped` (`deleteScopedSetting`, both `admin.settings` edit, reason, audited `scoped_setting_update` / `scoped_setting_delete`); the global layer is not writable here — it stays owned by the existing per-setting doors. No permission, role or grant change; the new table, grants and functions are listed in the pull request for the owner.
@@ -19696,6 +19700,10 @@ paths:
         description: Default false = the latest version of each logical record.
         schema: {type: boolean}
       - $ref: '#/components/parameters/SiteSearch'
+      - name: sort
+        in: query
+        description: '0.15.1373: up to 4 comma-separated `<column>.asc|desc` keys, applied before pagination; blanks last; tie-break `created_at DESC, id DESC`. Columns: `site_code`, `state`, `record_type`, `created_at`, `updated_at` or an active single-value text, number, date or list field of the register.'
+        schema: {type: string}
       - {$ref: '#/components/parameters/Limit'}
       - {$ref: '#/components/parameters/Cursor'}
       responses:
@@ -28319,6 +28327,107 @@ paths:
         '409': {$ref: '#/components/responses/Conflict'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/{register_key}/columns/{col}/values:
+    get:
+      tags: [registers]
+      operationId: registerColumnValues
+      summary: Distinct values of one register column (0.15.1374)
+      description: 'Grid Excel b2: the values of the column header checklist, within the rows the register list would show the caller (same filters and visibility), top 50 by count. The column whitelist is the sort whitelist: `site_code`, `state`, `record_type`, `created_at`, `updated_at` or an active single-value text, number, date or list field of the register.'
+      parameters:
+      - {$ref: '#/components/parameters/RegisterKeyPath'}
+      - name: col
+        in: path
+        required: true
+        schema: {type: string}
+      - $ref: '#/components/parameters/FilterTree'
+      - name: site_id
+        in: query
+        schema: {type: string, format: uuid}
+      - name: region_id
+        in: query
+        schema: {$ref: '#/components/schemas/RegionId'}
+      - name: state
+        in: query
+        schema: {$ref: '#/components/schemas/RegisterRecordState'}
+      - name: record_type
+        in: query
+        schema: {type: string}
+      - name: triage
+        in: query
+        schema: {$ref: '#/components/schemas/TriageState'}
+      - $ref: '#/components/parameters/SiteSearch'
+      responses:
+        '200':
+          description: The values, top 50 by count; null is the blanks; `more` says a 51st value exists.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [values, more]
+                properties:
+                  values:
+                    type: array
+                    items:
+                      type: object
+                      required: [value, count]
+                      properties:
+                        value: {type: [string, 'null']}
+                        count: {type: integer}
+                  more: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /registers/{register_key}/records/totals:
+    get:
+      tags: [registers]
+      operationId: registerRecordTotals
+      summary: Totals of the numeric columns of a register (0.15.1376)
+      description: 'Grid Excel b3: for each requested number field the count, sum and average of its numeric cells, over the rows the register list would show the caller (same filters and visibility). Non-numeric cells are skipped; sum and avg are null when no row qualifies.'
+      parameters:
+      - {$ref: '#/components/parameters/RegisterKeyPath'}
+      - name: cols
+        in: query
+        required: true
+        description: A comma list of up to 20 active number fields of the register (422 `validation_failed` at `/cols` otherwise).
+        schema: {type: string}
+      - $ref: '#/components/parameters/FilterTree'
+      - name: site_id
+        in: query
+        schema: {type: string, format: uuid}
+      - name: region_id
+        in: query
+        schema: {$ref: '#/components/schemas/RegionId'}
+      - name: state
+        in: query
+        schema: {$ref: '#/components/schemas/RegisterRecordState'}
+      - name: record_type
+        in: query
+        schema: {type: string}
+      - name: triage
+        in: query
+        schema: {$ref: '#/components/schemas/TriageState'}
+      - $ref: '#/components/parameters/SiteSearch'
+      responses:
+        '200':
+          description: The totals per requested column.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [cols]
+                properties:
+                  cols:
+                    type: object
+                    additionalProperties:
+                      type: object
+                      required: [count, sum, avg]
+                      properties:
+                        count: {type: integer, description: The number of numeric (non-blank) cells.}
+                        sum: {type: [number, 'null']}
+                        avg: {type: [number, 'null']}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
 components:
   securitySchemes:
     cookieAuth:
@@ -35511,6 +35620,7 @@ components:
         triage: { $ref: '#/components/schemas/UiTriage' }
         contractor_watch: { $ref: '#/components/schemas/UiContractorWatch' }
         cpm: { $ref: '#/components/schemas/UiCpm' }
+        grid_menus: { $ref: '#/components/schemas/UiGridMenus' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
     UiFeaturesPatch:
       type: object
@@ -35543,6 +35653,7 @@ components:
         triage: { $ref: '#/components/schemas/UiTriage' }
         contractor_watch: { $ref: '#/components/schemas/UiContractorWatch' }
         cpm: { $ref: '#/components/schemas/UiCpm' }
+        grid_menus: { $ref: '#/components/schemas/UiGridMenus' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
     UiFeaturesSetting:
       type: object
@@ -42249,9 +42360,10 @@ components:
             properties:
               id: { type: string, minLength: 1, maxLength: 40 }
               col: { type: string, minLength: 1, maxLength: 100, description: 'A column id of the screen (`f:<code>` for a register field).' }
-              op: { type: string, enum: [gt, gte, lt, lte, eq, ne, contains, empty, notempty, days_past, days_ahead] }
+              op: { type: string, enum: [gt, gte, lt, lte, eq, ne, contains, empty, notempty, days_past, days_ahead, scale, databar] }
               value: { oneOf: [{ type: string, maxLength: 120 }, { type: number }], description: 'Absent for `empty` and `notempty`; the number of days for `days_past` and `days_ahead`.' }
               tone: { type: string, enum: [red, amber, green, blue, grey] }
+              tone2: { type: string, enum: [red, amber, green, blue, grey], description: '0.15.4970: the high tone of a `scale` rule (the rule`s `tone` is the low one); required with `scale`, absent otherwise. Scale and databar are column visuals, not conditions: they take no `value` and their `scope` stays `cell`.' }
               scope: { type: string, enum: [cell, row] }
     SavedViewSort:
       type: object
@@ -44385,3 +44497,12 @@ components:
               data_in: {type: object, additionalProperties: {type: array, items: {type: string}}}
               sort_order: {type: integer}
               is_active: {type: boolean}
+
+    UiGridMenus:
+      type: object
+      description: '0.15.1373 (migration 1373): the register grid menus (Settings > Screens > Tables); default on. Display only.'
+      required: [sort, filter, totals]
+      properties:
+        sort: { type: boolean, description: The column header menu with the multi-column sort. }
+        filter: { type: boolean, description: 'The value checklist of the column header menu (with its batch).' }
+        totals: { type: boolean, description: 'The opt-in totals row (with its batch).' }
