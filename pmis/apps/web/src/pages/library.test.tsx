@@ -92,7 +92,7 @@ describe('Library > Archive', () => {
     const bar = screen.getByTestId('lib-archive-toolbar');
     for (const a of ['data-has-search', 'data-has-columns', 'data-has-density', 'data-has-display', 'data-has-export']) expect(bar.hasAttribute(a), a).toBe(true);
     expect(screen.getByTestId('lib-archive-zip')).toBeInTheDocument();
-    expect(await screen.findByTestId('lib-archive-count')).toHaveTextContent('8 documents');
+    await waitFor(() => expect(screen.getByTestId('lib-archive-count')).toHaveTextContent('8 documents'));
     expect(screen.getAllByTestId('row-no').map((x) => x.textContent)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8']);
     const first = screen.getByTestId(`lib-row-site-${S0.code}`).closest('[role="row"]')!;
     expect(first.getAttribute('data-status')).toBe('approved');
