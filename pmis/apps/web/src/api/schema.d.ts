@@ -10945,6 +10945,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/procurement/{entity_id}/chain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The chain of one Procurement order (LNK-S3)
+         * @description Read only, no table. The records linked to the order, then the records linked to those, up to 3 steps, each record once, with the link between each pair
+         *     (built on the related-records reader, so the view right and the region of every register apply: a record the caller cannot read is not a node).
+         *     At most 150 records, 150 record_related reads and 6 seconds; `capped` is true when a limit stopped the walk and `capped_reason` (nodes, reads or time) names it. Needs the Procurement view right; an order the caller cannot see answers 404.
+         */
+        get: operations["getProcurementOrderChain"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/{register_key}/{entity_id}/related": {
         parameters: {
             query?: never;
@@ -27768,6 +27790,54 @@ export interface components {
             issue_status?: string;
             raised_date?: string;
             resolution_date?: string;
+        };
+        /** @description LNK-S3. The chain of one Procurement order: the linked records (up to 3 steps), each once, and the links between them. */
+        ProcurementOrderChain: {
+            root: {
+                register_key: string;
+                /** Format: uuid */
+                entity_id: string;
+            };
+            nodes: {
+                register_key: string;
+                /** Format: uuid */
+                entity_id: string;
+                /** Format: uuid */
+                record_id: string;
+                record_type: string | null;
+                state: string;
+                /** Format: uuid */
+                site_id: string | null;
+                title: string;
+                /** @description Steps from the order (0 is the order). */
+                depth: number;
+            }[];
+            edges: {
+                from: {
+                    register_key: string;
+                    /** Format: uuid */
+                    entity_id: string;
+                };
+                to: {
+                    register_key: string;
+                    /** Format: uuid */
+                    entity_id: string;
+                };
+                /** @description The link field. */
+                field: string;
+                /**
+                 * @description As in the related-records reader, seen from `from`: to = `from` names `to`; from = `to` names `from`.
+                 * @enum {string}
+                 */
+                direction: "to" | "from";
+            }[];
+            /** @description True when a limit stopped the walk: 150 records, 150 reads or 6 seconds. */
+            capped: boolean;
+            /**
+             * @description Which limit stopped the walk; null when none did.
+             * @enum {string|null}
+             */
+            capped_reason: "nodes" | "reads" | "time" | null;
         };
         /** @description 0.15.91. A warehouse receipt (PL or OPEN) against a Procurement order. */
         ProcurementOrderReceipt: {
@@ -54483,6 +54553,32 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getProcurementOrderChain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The chain. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProcurementOrderChain"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };
