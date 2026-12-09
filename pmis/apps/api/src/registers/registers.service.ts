@@ -12,6 +12,7 @@ import { ProblemException, problems } from '../common/problem';
 import { TS_TEXT, oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { acceptanceSettings, contractFill, shouldOpenSnag, snagText } from '../acceptance/acceptance-rules';
 import { acceptanceSettings, shouldOpenSnag, snagText } from '../acceptance/acceptance-rules';
 import { FilterCatalogService } from '../views/filter-catalog.service';
 import { setVia, viaSchema } from '../common/via';
@@ -960,6 +961,9 @@ export class RegistersService {
         ${body.custom ? JSON.stringify(body.custom) : null}::jsonb, ${body.external_party_id ?? null}::uuid, false)::text AS r`,
     );
     void def;
+    await this.acceptanceContractFill(auth, key, id);
+    await this.acceptanceFollowUps(auth, key, id);
+    await this.acceptanceRefresh(auth, key, id);
     const made = await this.get(auth, key, id);
     await this.paymentGuard(key, made);
     return made;
@@ -977,12 +981,84 @@ export class RegistersService {
       Prisma.sql`SELECT reg_save_record(${key}::text, ${id}::uuid, ${version}::int, NULL::uuid, NULL::text, ${body.data ? JSON.stringify(body.data) : null}::jsonb,
         ${body.custom ? JSON.stringify(body.custom) : null}::jsonb, ${body.external_party_id ?? null}::uuid, ${body.external_party_id === null}::boolean)::text AS r`,
     );
+    await this.acceptanceContractFill(auth, key, id);
+    await this.acceptanceFollowUps(auth, key, id);
+    await this.acceptanceRefresh(auth, key, id);
     const saved = await this.get(auth, key, id);
     await this.paymentGuard(key, saved);
     return saved;
     await this.acceptanceFollowUps(auth, key, id);
     await this.acceptanceRefresh(auth, key, id);
     return this.get(auth, key, id);
+  }
+
+  /**
+   * G-2 follow-up (migration 1421, Settings > Screens > Acceptance tests, off by default): a saved acceptance test with result Fail opens a QC snag through
+   * qc_raise_snag, which checks the rights of the person who saves (Quality create, region, active finder) exactly as the snag screen does; a person without them gets
+   * that refusal and the save rolls back with it. The snag id is kept in the test's `snag_record_id`, so a second save never opens a second snag. Nothing happens
+   * when the switch is off, the snag type or severity is not set, or the result is not Fail.
+   */
+  private async acceptanceFollowUps(auth: AuthContext, key: string, id: string): Promise<void> {
+    if (key !== 'acceptance_tests') return;
+    const cfg = await this.db.tx.$queryRaw<{ j: { sections?: { acceptance?: unknown } } }[]>(Prisma.sql`SELECT ui_features_json() AS j`);
+    const s = acceptanceSettings(cfg[0]?.j?.sections?.acceptance);
+    if (!s.fail_opens_snag) return;
+    const rows = await this.db.tx.$queryRaw<{ site_id: string | null; data: Record<string, unknown>; version: number }[]>(Prisma.sql`
+      SELECT site_id::text AS site_id, data, version FROM register_records WHERE id = ${id}::uuid AND register_key = 'acceptance_tests' AND app_region_read(is_global, region_id)`);
+    const r = rows[0];
+    if (!r || !r.site_id || !shouldOpenSnag(s, r.data ?? {})) return;
+    const t = snagText(r.data);
+    const sid = await this.call<string>(auth, Prisma.sql`SELECT qc_raise_snag(${r.site_id}::uuid, ${s.snag_type_id}::uuid, NULL::uuid, ${s.snag_scope}::text,
+      ${t.title}::text, ${t.description}::text, ${s.snag_severity}::text, NULL::uuid)::text AS r`);
+    await this.call<string>(auth, Prisma.sql`SELECT reg_save_record('acceptance_tests'::text, ${id}::uuid, ${r.version}::int, NULL::uuid, NULL::text,
+      ${JSON.stringify({ snag_record_id: sid })}::jsonb, NULL::jsonb, NULL::uuid, false)::text AS r`);
+  }
+
+  /**
+   * G-2 follow-up (migration 1422): after an acceptance test is created, updated or moved through approval, the site is recalculated through acc_refresh_site (checks the
+   * caller's rights, then the existing calc_refresh_site) so a task held by an acceptance gate opens at once. Only when the acceptance gate setting is on.
+   */
+  private async acceptanceRefresh(auth: AuthContext, key: string, id: string): Promise<void> {
+    if (key !== 'acceptance_tests') return;
+    const cfg = await this.db.tx.$queryRaw<{ j: { sections?: { acceptance?: unknown } } }[]>(Prisma.sql`SELECT ui_features_json() AS j`);
+    if (!acceptanceSettings(cfg[0]?.j?.sections?.acceptance).gate_requires_pass) return;
+    const rows = await this.db.tx.$queryRaw<{ site_id: string | null }[]>(Prisma.sql`SELECT site_id::text AS site_id FROM register_records WHERE id = ${id}::uuid AND register_key = 'acceptance_tests' AND app_region_read(is_global, region_id)`);
+    const site = rows[0]?.site_id;
+    if (site) await this.call<string>(auth, Prisma.sql`SELECT acc_refresh_site(${site}::uuid)::text AS r`);
+  }
+
+  /**
+   * Item 24 (migration 1585): a test linked to a contract line (contract_boq) takes the contractor of the line into its empty contractor field (never over a typed value).
+   * The line is read under the rights of the person who saves; a line they cannot see fills nothing. Written through reg_save_record like any edit, so it is audited and versioned.
+   */
+  private async acceptanceContractFill(auth: AuthContext, key: string, id: string): Promise<void> {
+    if (key !== 'acceptance_tests') return;
+    const t = await this.db.tx.$queryRaw<{ data: Record<string, unknown>; version: number }[]>(Prisma.sql`
+      SELECT data, version FROM register_records WHERE id = ${id}::uuid AND register_key = 'acceptance_tests' AND is_current`);
+    const test = t[0];
+    if (!test) return;
+    const lineId = typeof test.data?.contract_boq_record_id === 'string' ? test.data.contract_boq_record_id : '';
+    const l = /^[0-9a-f-]{36}$/i.test(lineId)
+      ? await this.db.tx.$queryRaw<{ data: Record<string, unknown> }[]>(Prisma.sql`SELECT data FROM register_records WHERE id = ${lineId}::uuid AND register_key = 'contract_boq' AND is_current`)
+      : [];
+    let fill = contractFill(test.data, l[0]?.data ?? null);
+    if (!fill.contractor_record_id && String(test.data.contractor_record_id ?? '').trim() === '') fill = { ...fill, ...(await this.snagContractorFill(test.data)) };
+    if (Object.keys(fill).length === 0) return;
+    await this.call<string>(auth, Prisma.sql`SELECT reg_save_record('acceptance_tests'::text, ${id}::uuid, ${test.version}::int, NULL::uuid, NULL::text,
+      ${JSON.stringify(fill)}::jsonb, NULL::jsonb, NULL::uuid, false)::text AS r`);
+  }
+
+  /**
+   * Item 24: when the test has no contractor and no contract line gave one, the contractor of the snag it opened (snags.responsible_party_id, a contractor or supplier company)
+   * fills the empty field. Read under the rights of the person who saves; nothing found fills nothing.
+   */
+  private async snagContractorFill(data: Record<string, unknown>): Promise<Record<string, string>> {
+    const snag = typeof data.snag_record_id === 'string' ? data.snag_record_id : '';
+    if (!/^[0-9a-f-]{36}$/i.test(snag)) return {};
+    const r = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
+      SELECT c.entity_id::text AS id FROM snags s JOIN register_records c ON c.register_key = 'contractors' AND c.is_current AND c.entity_id = s.responsible_party_id
+      WHERE s.id = ${snag}::uuid LIMIT 1`);
+    return r[0] ? { contractor_record_id: r[0].id } : {};
   }
 
   /**

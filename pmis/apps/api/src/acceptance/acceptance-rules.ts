@@ -65,3 +65,14 @@ export function passRateLevel(passed: number, total: number, amber: number, red:
   if (total < minSample) return { pct, level: 'insufficient' };
   return { pct, level: pct < red ? 'red' : pct < amber ? 'amber' : 'ok' };
 }
+
+/**
+ * Item 24 (migration 1585): an acceptance test linked to a contract line (a Contract Quantities record, contract_boq) takes the contractor of that line, only into an
+ * EMPTY field, so a value typed by hand is never replaced. Returns the fields to write (empty object when nothing is to be filled).
+ */
+export function contractFill(test: Record<string, unknown>, line: Record<string, unknown> | null): Record<string, string> {
+  if (!line || text(test.contract_boq_record_id) === '') return {};
+  const out: Record<string, string> = {};
+  if (text(test.contractor_record_id) === '' && text(line.contractor_record_id) !== '') out.contractor_record_id = text(line.contractor_record_id);
+  return out;
+}
