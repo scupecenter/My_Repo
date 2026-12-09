@@ -236,3 +236,18 @@ BEGIN
       admin_wf_register_step_remove(integer,integer,text,text), admin_wf_register_steps(integer) TO sham_app;
   END IF;
 END $$;
+
+-- data_reset_plan() is patched in place (0361 pattern), never redefined.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''workflow_register_steps''' IN def) = 0 THEN
+    IF position('''access_requests''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: access_requests anchor was not found'; END IF;
+    def := replace(def, '''access_requests''', '''access_requests'', ''workflow_register_steps'', ''wf_register_step_links''');
+  END IF;
+  EXECUTE def;
+END $$;
+
+GRANT SELECT, UPDATE ON public.workflow_register_steps TO pmis_reset_owner;
+GRANT SELECT, UPDATE ON public.wf_register_step_links TO pmis_reset_owner;
