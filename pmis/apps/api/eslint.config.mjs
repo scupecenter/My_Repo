@@ -2,7 +2,7 @@ import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['dist', 'node_modules', 'prisma'] },
+  { ignores: ['dist', 'node_modules', 'prisma', 'src/generated'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
@@ -14,9 +14,16 @@ export default tseslint.config(
         { property: '$queryRawUnsafe', message: 'Use the $queryRaw tagged template (ADR 0003).' },
         { property: '$executeRawUnsafe', message: 'Use the $executeRaw tagged template (ADR 0003).' },
       ],
+      // S-6: nothing logs to stdout directly; the Logger goes through the redaction-conscious call sites.
+      'no-console': 'error',
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/consistent-type-imports': 'off',
     },
+  },
+  {
+    // The command-line entry points: their console output IS the interface (S-6).
+    files: ['src/cli.ts', 'src/documents/storage-cli.ts'],
+    rules: { 'no-console': 'off' },
   },
   {
     files: ['test/**/*.ts'],

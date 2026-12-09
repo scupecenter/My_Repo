@@ -1,4 +1,9 @@
+import { Download } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { chartFileName, chartToPng, saveBlob } from '@/lib/chartPng';
 import { motionReduced } from '@/lib/motion';
+import { useExtra } from '@/lib/uiExtras';
+import { Tip } from './Tip';
 import { useEffect, useRef, useState } from 'react';
 import type { ChartHandle } from '@/lib/echarts';
 
@@ -27,6 +32,15 @@ function useEnvKey(): string {
   return k;
 }
 
+let canvasOk: boolean | undefined;
+/** A canvas chart needs a 2d context. A browser always has one; jsdom (the unit tests) has none, and zrender would then throw in its next animation frame, after the test ended. */
+function canPaintCanvas(): boolean {
+  if (canvasOk === undefined) {
+    try { canvasOk = !!document.createElement('canvas').getContext?.('2d'); } catch { canvasOk = false; }
+  }
+  return canvasOk;
+}
+
 /**
  * An ECharts chart (loaded on demand). `build` makes the option from the palette; it should be memoised on the data. The chart is decorative for
  * assistive technology: `label` is its text alternative, and every number it shows is also on the page as text.
@@ -38,6 +52,9 @@ export function EChart({ build, height = 220, label, testid, renderer = 'svg', o
   /** a click on a mark: ECharts' event parameters (the site map opens the site card from `data`) */
   onClick?: (params: { data?: unknown; seriesId?: string }) => void;
 }) {
+  const { t } = useTranslation();
+  const showPng = useExtra('chart_png');
+  const [pngFailed, setPngFailed] = useState(false);
   const el = useRef<HTMLDivElement>(null);
   const chart = useRef<ChartHandle | null>(null);
   const latest = useRef(build);
@@ -53,6 +70,7 @@ export function EChart({ build, height = 220, label, testid, renderer = 'svg', o
     const fonts = typeof document !== 'undefined' && document.fonts?.ready ? document.fonts.ready.catch(() => undefined) : Promise.resolve();
     void Promise.all([import('@/lib/echarts'), fonts]).then(([{ init }]) => {
       if (dead || !el.current) return;
+      if (renderer === 'canvas' && !canPaintCanvas()) return;
       const c = init(el.current, renderer);
       c.on('click', (p) => click.current?.(p as { data?: unknown; seriesId?: string }));
       chart.current = c;
@@ -70,5 +88,22 @@ export function EChart({ build, height = 220, label, testid, renderer = 'svg', o
     chart.current?.setOption(Object.assign({}, build(readPalette(), document.documentElement.dir === 'rtl'), motionReduced() ? { animation: false } : {}), true);
   }, [build, env]);
 
-  return <div ref={el} role="img" aria-label={label} data-testid={testid} style={{ height, width: '100%', direction: 'ltr' }} />;
+  const download = async () => {
+    if (!el.current) return;
+    const blob = await chartToPng(el.current, readPalette().card);
+    if (blob) { setPngFailed(false); saveBlob(blob, chartFileName(label)); } else setPngFailed(true);
+  };
+  const chartDiv = <div ref={el} role="img" aria-label={label} data-testid={testid} style={{ height: '100%', width: '100%', direction: 'ltr' }} />;
+  return (
+    <div className="group relative" style={{ height, width: '100%' }}>
+      {chartDiv}
+      {showPng && (
+        <Tip text={pngFailed ? t('chart.png_failed') : t('chart.png')}>
+          <button type="button" className="btn absolute end-1 top-1 px-1.5 py-1 opacity-60 hover:opacity-100 focus-visible:opacity-100" aria-label={t('chart.png')} data-testid={testid ? `${testid}-png` : 'chart-png'} onClick={() => void download()}>
+            <Download size={13} aria-hidden />
+          </button>
+        </Tip>
+      )}
+    </div>
+  );
 }

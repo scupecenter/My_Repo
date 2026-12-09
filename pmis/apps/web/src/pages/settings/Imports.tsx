@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useTranslation } from 'react-i18next';
-import { useImportsSettings, useImportsUploadPolicy, useSetImportsSettings, useSetImportsUploadPolicy, useSetTemplateNoticeSettings, useTemplateNoticeSettings, type ImportsUploadPolicy } from '@/api/settings';
+import { useImportsMatch, useImportsMerge, useSetImportsMerge, useSiteMergeLog, useImportsSettings, useImportsUploadPolicy, useSetImportsMatch, useSetImportsSettings, useTestImportsMatch, useSetImportsUploadPolicy, useSetTemplateNoticeSettings, useTemplateNoticeSettings, type ImportsUploadPolicy } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
@@ -21,6 +21,8 @@ export function Imports() {
     <div className="space-y-4">
       <ImportsThreshold />
       <UploadPolicy />
+      <MatchSettings />
+      <MergeSettings />
     </div>
   );
 }
@@ -61,6 +63,78 @@ function UploadPolicy() {
           <p className="text-sm text-mute" data-testid="upload-policy-confirm">{t('importsSettings.policy_confirm', { from: t(`importsSettings.policy_${cur.policy}`), to: t(`importsSettings.policy_${pick}`) })}</p>
         </FormDialog>
       )}
+    </section>
+  );
+}
+
+/**
+ * Settings, Imports / Matching (contract 0.15.931, migration 0931, DI-2): the score thresholds of the match engine for written names, and a box that tries names
+ * against it. The engine only labels (match, review, none); it links and changes nothing. Changing the thresholds: System Admin or a delegate of settings edit for
+ * all regions, with a reason (audited). The test box needs the same right as the import aliases.
+ */
+function MatchSettings() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const q = useImportsMatch(), set = useSetImportsMatch(), test = useTestImportsMatch();
+  const [draft, setDraft] = useState<{ auto: string; review: string; gap: string } | null>(null);
+  const [open, setOpen] = useState(false);
+  const [kind, setKind] = useState<'site' | 'contractor' | 'user'>('site');
+  const [names, setNames] = useState('');
+  if (!q.data) return <QueryFallback queries={[q]} testid="match-loading" />;
+  const cur = q.data;
+  const v = draft ?? { auto: String(cur.auto), review: String(cur.review), gap: String(cur.gap) };
+  const num = (s: string) => (/^[0-9]+$/.test(s.trim()) ? Number(s) : NaN);
+  const a = num(v.auto), r = num(v.review), g = num(v.gap);
+  const invalid = !(a >= 50 && a <= 100) || !(r >= 10 && r <= a) || !(g >= 0 && g <= 50);
+  const dirty = draft !== null && !invalid && (a !== cur.auto || r !== cur.review || g !== cur.gap);
+  const field = (key: 'auto' | 'review' | 'gap', min: number, max: number) => (
+    <label className="text-sm" key={key}>{t(`importsSettings.match_${key}`)}
+      <input className="input mt-1 block w-24" type="number" inputMode="numeric" min={min} max={max} step={1} dir="ltr" data-testid={`match-${key}`} value={v[key]} disabled={!cur.can_edit}
+        onChange={(e) => setDraft({ ...v, [key]: e.target.value })} />
+    </label>
+  );
+  const list = names.split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 50);
+  return (
+    <section className="card space-y-3 p-4" data-testid="page-match-settings">
+      <h2 className="font-bold">{t('importsSettings.match_title')}</h2>
+      <p className="text-sm text-mute">{t('importsSettings.match_note')}</p>
+      <div className="flex flex-wrap gap-3">{field('auto', 50, 100)}{field('review', 10, a >= 50 && a <= 100 ? a : 100)}{field('gap', 0, 50)}</div>
+      <p className="text-xs text-mute">{t('importsSettings.match_hint', { auto: cur.defaults.auto, review: cur.defaults.review, gap: cur.defaults.gap })}</p>
+      {invalid && <p role="alert" className="text-sm text-lateInk" data-testid="match-error">{t('importsSettings.match_range')}</p>}
+      {cur.can_edit
+        ? <button className="btn btn-accent" data-testid="match-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
+        : <p className="text-sm text-mute" data-testid="match-readonly">{t('importsSettings.readonly')}</p>}
+      {open && (
+        <FormDialog open onClose={() => setOpen(false)} testid="match-dialog" title={t('importsSettings.match_title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
+          onSubmit={(reason) => set.mutate({ version: cur.version, auto: a, review: r, gap: g, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })}>
+          <p className="text-sm text-mute">{t('importsSettings.match_confirm', { auto: a, review: r, gap: g })}</p>
+        </FormDialog>
+      )}
+      <div className="space-y-2 border-t border-line pt-3">
+        <h3 className="text-sm font-semibold">{t('importsSettings.match_test')}</h3>
+        <div className="flex flex-wrap items-start gap-2">
+          <select className="input" data-testid="match-kind" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
+            {(['site', 'contractor', 'user'] as const).map((k) => <option key={k} value={k}>{t(`importsSettings.match_kind_${k}`)}</option>)}
+          </select>
+          <textarea className="input min-h-20 w-72" data-testid="match-names" aria-label={t('importsSettings.match_names')} placeholder={t('importsSettings.match_names')} value={names} onChange={(e) => setNames(e.target.value)} />
+          <button className="btn" data-testid="match-run" disabled={!list.length || test.isPending} onClick={() => test.mutate({ kind, values: list })}>{t('importsSettings.match_run')}</button>
+        </div>
+        {test.isError && <p role="alert" className="text-sm text-lateInk" data-testid="match-test-error">{errText(test.error, t)}</p>}
+        {test.data && (
+          <table className="w-full text-sm" data-testid="match-results">
+            <thead className="bg-card2 text-mute"><tr>{['name', 'decision', 'best'].map((c) => <th key={c} className="p-2 text-start">{t(`importsSettings.match_col_${c}`)}</th>)}</tr></thead>
+            <tbody>
+              {test.data.results.map((x, i) => (
+                <tr key={`${i}-${x.value}`} className="border-t border-line" data-testid={`match-row-${i}`} data-decision={x.decision}>
+                  <td className="p-2">{x.value}</td>
+                  <td className="p-2">{t(`importsSettings.match_decision_${x.decision}`)}</td>
+                  <td className="p-2">{x.candidates.length ? x.candidates.map((c) => `${c.label} (${c.score}, ${t(`importsSettings.match_reason_${c.reason}`)})`).join('; ') : '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
     </section>
   );
 }
@@ -150,6 +224,50 @@ export function TemplateNoticeCard() {
           onSubmit={(reason) => set.mutate({ version: cur.version, enabled, days: n, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setOn(null); setDays(null); } })}>
           <p className="text-sm text-mute">{t('tplNoticeSettings.confirm', { state: enabled ? t('tplNoticeSettings.on') : t('tplNoticeSettings.off'), days: n })}</p>
         </FormDialog>
+      )}
+    </section>
+  );
+}
+
+/**
+ * Settings, Imports / Who may merge duplicate sites (DI-5, migration 0935, contract 0.15.935): the System Admin always may; a holder of templates edit may while this is on.
+ * No new permission: the setting only reads the existing rights. Changed by a System Admin (reason, If-Match, audited). Below it, the log of the merges.
+ */
+function MergeSettings() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const q = useImportsMerge(), set = useSetImportsMerge();
+  const [draft, setDraft] = useState<boolean | null>(null);
+  const [open, setOpen] = useState(false);
+  const log = useSiteMergeLog(!!q.data?.can_merge);
+  if (!q.data) return <QueryFallback queries={[q]} testid="merge-loading" />;
+  const cur = q.data;
+  const pick = draft ?? cur.templates_owner;
+  return (
+    <section className="card space-y-3 p-4" data-testid="page-merge-settings">
+      <h2 className="font-bold">{t('importsSettings.merge_title')}</h2>
+      <p className="text-sm text-mute">{t('importsSettings.merge_note')}</p>
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" className="mt-1" data-testid="merge-templates-owner" checked={pick} disabled={!cur.can_edit} onChange={(e) => setDraft(e.target.checked)} />
+        <span>{t('importsSettings.merge_templates_owner')}</span>
+      </label>
+      {cur.can_edit
+        ? <button className="btn btn-accent" data-testid="merge-save" disabled={pick === cur.templates_owner} onClick={() => setOpen(true)}>{t('common.save')}</button>
+        : <p className="text-sm text-mute" data-testid="merge-readonly">{t('importsSettings.readonly')}</p>}
+      {open && (
+        <FormDialog open onClose={() => setOpen(false)} testid="merge-dialog" title={t('importsSettings.merge_title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
+          onSubmit={(reason) => set.mutate({ version: cur.version, templates_owner: pick, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })}>
+          <p className="text-sm text-mute">{t(pick ? 'importsSettings.merge_confirm_on' : 'importsSettings.merge_confirm_off')}</p>
+        </FormDialog>
+      )}
+      {cur.can_merge && (
+        <div data-testid="merge-log">
+          <h3 className="text-sm font-semibold">{t('importsSettings.merge_log')}</h3>
+          {(log.data?.items ?? []).map((m) => (
+            <p key={m.duplicate_id} className="text-sm text-mute">{t('importsSettings.merge_log_row', { dup: m.duplicate_code, keep: m.keep_code, by: m.merged_by ?? '—', at: m.merged_at ? m.merged_at.slice(0, 10) : '—' })}</p>
+          ))}
+          {log.data && !log.data.items.length && <p className="text-sm text-mute">{t('importsSettings.merge_log_none')}</p>}
+        </div>
       )}
     </section>
   );
