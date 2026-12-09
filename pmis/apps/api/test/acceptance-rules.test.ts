@@ -52,3 +52,9 @@ describe('contractFill (item 24)', () => {
     expect(contractFill({ contract_boq_record_id: 'b-1' }, { contractor_record_id: '' })).toEqual({});
   });
 });
+import { ACCEPTANCE_SEED, acceptanceSettings, passRateLevel, shouldOpenSnag, snagText } from '../src/acceptance/acceptance-rules';
+
+
+
+
+

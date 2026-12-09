@@ -58,3 +58,12 @@ describe('acceptance_tests register', () => {
     await expect(db.query(`SELECT acc_refresh_site('00000000-0000-0000-0000-000000000000'::uuid)`)).rejects.toThrow(/no signed-in actor/);
   });
 });
+
+
+
+
+
+
+
+    const g = await db.query(`SELECT has_function_privilege('sham_app', 'acc_refresh_site(uuid)', 'EXECUTE') AS wrapper,
+      has_function_privilege('sham_app', 'calc_refresh_site(uuid)', 'EXECUTE') AS core,
