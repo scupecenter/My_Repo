@@ -1,0 +1,134 @@
+# R-4 per-spec completeness audit: lists
+
+Carrier for the audit lists of the open PRs (docs only, no code). Each finding becomes its own row; this file holds the lists the auditor reported (batch 2 flags 1 to 5, batch 3 mapping).
+
+## Flag 5: mirror renames, byte-identical content, rename only (81 draft PRs) - same class as R-3 X1
+- #466 (mirror 551 -> mig 550)
+- #498 (mirror 653 -> mig 652)
+- #504 (mirror 654 -> mig 653)
+- #512 (mirror 641 -> mig 640)
+- #523 (mirror 603 -> mig 602)
+- #531 (mirror 604 -> mig 603)
+- #548 (mirror 610 -> mig 609)
+- #555 (mirror 711 -> mig 710)
+- #558 (mirror 653,657 -> mig 652,656)
+- #586 (mirror 620 -> mig 619)
+- #593 (mirror 671 -> mig 670)
+- #598 (mirror 730 -> mig 729)
+- #622 (mirror 668 -> mig 667)
+- #627 (mirror 765 -> mig 764)
+- #630 (mirror 614,625,626 -> mig 613,624,625)
+- #631 (mirror 614,625,626,627 -> mig 613,624,625,626)
+- #633 (mirror 628 -> mig 627)
+- #648 (mirror 745,771 -> mig 744,770)
+- #777 (mirror 620 -> mig 619)
+- #810 (mirror 730 -> mig 729)
+- #845 (mirror 914 -> mig 913)
+- #857 (mirror 909 -> mig 908,909)
+- #945 (mirror 950 -> mig 949)
+- #950 (mirror 1440,950 -> mig 1440,949)
+- #957 (mirror 950,951,952 -> mig 949,950,951)
+- #967 (mirror 1131,1421,1422 -> mig 1130,1421,1422)
+- #968 (mirror 1132 -> mig 1131)
+- #969 (mirror 1133,1147 -> mig 1132,1146)
+- #970 (mirror 1134 -> mig 1133)
+- #971 (mirror 1135 -> mig 1134)
+- #972 (mirror 1136 -> mig 1135)
+- #974 (mirror 1138 -> mig 1137)
+- #975 (mirror 1139 -> mig 1138)
+- #976 (mirror 1140 -> mig 1139)
+- #977 (mirror 1141 -> mig 1140)
+- #978 (mirror 1142 -> mig 1141)
+- #980 (mirror 1144 -> mig 1143)
+- #1025 (mirror 953 -> mig 952)
+- #1027 (mirror 1160 -> mig 1159)
+- #1030 (mirror 1161 -> mig 1160)
+- #1034 (mirror 1162 -> mig 1161)
+- #1036 (mirror 1163 -> mig 1162)
+- #1061 (mirror 1146 -> mig 1145)
+- #1103 (mirror 1164 -> mig 1163)
+- #1120 (mirror 1502,667 -> mig 1501,666)
+- #1125 (mirror 1165 -> mig 1164)
+- #1174 (mirror 1148 -> mig 1147)
+- #1205 (mirror 1153 -> mig 1152)
+- #1238 (mirror 1167,1168 -> mig 1166,1167)
+- #1242 (mirror 1051,1052,1053,1054,1055,1056,1057,1062,830 -> mig 1051,1052,1053,1054,1055,1056,1057,1062,1237,830)
+- #1247 (mirror 1095,1134,551 -> mig 1095,1133,550)
+- #1249 (mirror 1158 -> mig 1157)
+- #1257 (mirror 1221 -> mig 1220)
+- #1261 (mirror 1051,1052,1053,1054,1055,1056,1057,1062,1065,1130,1235,1238,673,830 -> mig 1051,1052,1053,1054,1055,1056,1057,1062,1065,1130,1234,1237,672,830)
+- #1263 (mirror 1094,1111,772,855,856,857,858 -> mig 1094,1111,771,855,856,857,858)
+- #1265 (mirror 1223 -> mig 1222)
+- #1272 (mirror 1169,1170,838 -> mig 1168,1169,838)
+- #1384 (mirror 1417 -> mig 1416)
+- #1419 (mirror ? -> mig 1239)
+- #1525 (mirror 1418 -> mig 1417)
+- #1527 (mirror 1419 -> mig 1418)
+- #1549 (mirror 1447,620 -> mig 1447,619)
+- #1550 (mirror 1463,666 -> mig 1463,665)
+- #1566 (mirror 1417 -> mig 1416)
+- #1573 (mirror 1501 -> mig 1500)
+- #1592 (mirror 1450,1536,760 -> mig 1450,1536,759)
+- #1624 (mirror 1131,1421,1422,1585 -> mig 1130,1421,1422,1585)
+- #1641 (mirror 1131,1421,1422 -> mig 1130,1421,1422)
+- #1643 (mirror 1450,1536,760 -> mig 1450,1536,759)
+- #1653 (mirror 1450,1536,1604,760 -> mig 1450,1536,1604,759)
+- #1661 (mirror 1450,1590,1610,760 -> mig 1450,1590,1610,759)
+- #1766 (mirror 1131,1421,1422,1772 -> mig 1130,1421,1422,1772)
+- #1779 (mirror 1133,1147,1777 -> mig 1132,1146,1777)
+- #1789 (mirror 1169,1170,1778,838 -> mig 1168,1169,1778,838)
+- #1864 (mirror 1450,1560,1561,1562,1570,760 -> mig 1450,1560,1561,1562,1570,759)
+- #1867 (mirror 2000 -> mig 1999)
+- #1870 (mirror ? -> mig 1167)
+- #1874 (mirror 1133,1147,2001 -> mig 1132,1146,2000)
+- #1906 (mirror ? -> mig 1091,1092,560,775)
+- #1927 (mirror 1133,1147,2001 -> mig 1132,1146,2001)
+- #1970 (mirror 3621 -> mig 3620)
+
+## Flag 4: MAIN still has 4 mirror problems + stale repair PR (verified on main 18:31)
+- 0561 vs mirror 560: CONTENT DIFFERS - the migration carries a 17-line data-reset patch the mirror lacks. Worst instance so far: regenerate the mirror from the migration.
+- 0776 vs mirror 775: only the self-referential header comment differs; rename + fix the comment line.
+- 1092_party_type_map_settings vs mirror 1092_party_type_map: mirror name missing "_settings".
+- 1093_scope_flags_settings vs 1093_scope_flags: same name gap.
+- Today's dfe4845c4 fixed only the 4 oldest. Open PR #1906 ("repair four migration mirrors 0561, 0776, 1092, 1093") targets exactly these but its current head carries only a README conflict-marker fix - the repair is not in the branch. Fix: rebase/repair #1906 or fold the four fixes into the next mirror commit on main. UPDATE 18:27: the 4 main-side mirror repairs are carried in #1976, head b14f3c155 (per main).
+
+## Flag 3: migration without mirror (1)
+- #1626 (WH-22 lock icon): migration with no db/sql mirror at all. Fix: add the mirror, same number. UPDATE 18:27: #1626 mirrors pushed, head 715757681 (per main).
+
+## Flag 2: feat/fix PRs without any test (10)
+- #847 feat(release): changelog fragments, VERSION, release notes script [X-4; agent-01M8K9TTDRBBV7FZD
+- #874 feat(docker): Docker Compose option reusing the installer libraries (P10) [P-08, P-10; agent-01
+- #1084 feat(web): settings gear on Users, Assignments and log pages [X-13; agent-01M8M0GZJAD5GMHB2HRRA
+- #1110 feat(web): PageHeader batch 4 (unification decision 4) [FINAL-U4c; not recorded]
+- #1329 fix(web): Automation Centre audit link opens the audit log, not a dead link [SUP-31; Pkg B]
+- #1330 fix(web): S-curve card link opens the weight sets screen, not an empty Settings  [SUP-32; Pkg B
+- #1339 fix(api): data-quality checks limit rows in SQL, not after fetching all of them [SUP-33; Pkg B]
+- #1341 fix(web): give the user and warehouse item inputs an accessible name [SUP-34; Pkg B]
+- #1342 fix(web): show a loading skeleton, not a blank page, while the session and menu  [SUP-36; resea
+- #1739 feat(db): BI feed base, off by default (m208, step 1 of 6) [FINAL-T3, m208; agent-01M8FCCJAEYBV
+
+- #690 docs: P7(b) specs page and the review backlog plan [m007; not recorded]
+- #1405 docs(K7b): design for the automatic month-end company score freeze (draft, no co [m159e, m167; 
+- #1406 TA-5: cell history popover in tables (spec) [R3-37; UI features]
+- #1415 docs(C-02): draft scope for cleanup, phases 2 and 3 (read-only inventory) [C-02; dropped-items]
+- #1416 docs(C-04): draft scope for naming sweep and rename (read-only inventory) [C-04; dashboard buil
+- #1417 docs(C-05): draft scope for tool-file move (read-only inventory) [C-05; not recorded]
+- #1418 P-11: deploy-readiness docs sweep [P-11; Registers]
+- #1423 L-A1 spec: related-records panel batch 2 - remaining placements (spec only) [L-A1; Pkg D]
+- #1424 L-Tree spec: Library side-tree File Explorer view (spec only) [LI-EXPLORER; not recorded]
+- #1439 Spec: Who is working (presence on registers) [PRES-1, PRES-2; UI features]
+- #1454 N-063: notification delivery foundation, spec [N-063; second build]
+- #1468 docs(m005): draft spec for upload policy valid_rows_only and row indicator [m005; Builder 3]
+- #1469 docs(m177): draft spec for Report Center and PDF load test [m177; Builder 3]
+- #1470 docs(FR-4): draft spec for the state model with a kind column in Lists [FR-4; Registers]
+- #1475 docs(m166): draft spec for reports to company contacts [m166; Data entry]
+- #1484 Spec: calculated columns, extending the existing computed columns (XL-6) [XL-6; Unified Layout]
+- #1515 docs(registers): spec for row grouping with subtotals on the register grid (XL-7 [XL-7; Unified
+- #1532 Spec: site task Gantt with dependencies and critical path (ENG-11) [ENG-11; Unified Layout]
+- #1571 Spec: recurrence-of relation and meeting action carry-over (spec only) [WH-29; Data entry]
+- #1587 Spec: Plan row to Work link (work type, tasks per row, carry-over) [PW-1; progress-calc]
+- #1601 docs(spec): WH-10 missing surfaces (pick list, stores, vendor, reservation, fiel [WH-10; agent-
+- #1614 WH-23: OCR follow-ups spec (spec only) [WH-23; Data entry]
+- #1838 Docs: spec for registers widening by config (re-write of #484) [SUP-81; dropped-items]
+- #1907 Spec: recurrence-of relation and carry-over of meeting actions [SUP-87; agent-01M8FCCJAEYBV0H1R
+- #1947 feat(jobs): one shared scheduler engine (ENG-25), audit first [ENG-25; Pkg C]
