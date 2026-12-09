@@ -347,7 +347,7 @@ describe('phase 2: structural edit of a draft, publish with the default settings
     return { milestones: ms, gates: gs, task_moves: [{ task_code: moved, stage_code: 'ZM1' }], reason: REASON, ...over };
   };
 
-  it('has no structural freeze by default (the pilot is complete, owner decision 2026-11-13)', async () => {
+  it('has no structural freeze by default (owner decision 2026-11-13)', async () => {
     const r = await db.query(`SELECT value, wf_freeze_state() ->> 'active' AS active FROM settings WHERE key = 'workflow.structural_freeze'`);
     expect(r.rows[0].value).toBeNull();
     expect(r.rows[0].active).toBe('false');

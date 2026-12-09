@@ -1,5 +1,7 @@
 # Daily Plan template and import (hardening layer 3b)
 
+Status (checked against main 2026-12-04): appears built, 6 of 6 identifiers and paths it names exist in the code.
+
 Contract 0.15.407, migration 0564 (mirror `db/sql/563_daily_plan_template.sql`).
 
 ## Choices recorded (owner choices relayed 2026-11-27 21:33)

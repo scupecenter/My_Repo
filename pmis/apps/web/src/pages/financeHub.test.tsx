@@ -10,7 +10,7 @@ import { FinanceHubPage } from './FinanceHub';
 const Routed = () => (<Routes><Route path="/finance-hub" element={<FinanceHubPage />} /></Routes>);
 const full = {
   advances: { open_count: 3, overdue_count: 1, open_amount: 12500, currency: 'LYD' },
-  invoices: { open_count: 4, by_state: { Received: 2, UnderReview: 1, Approved: 1, Disputed: 0 }, aging: { first: 2, second: 1, third: 1 }, overdue_count: 2 },
+  invoices: { open_count: 4, by_state: { Received: 2, UnderReview: 1, Approved: 1, Disputed: 0 }, aging: [{ upto: 30, count: 2 }, { upto: 60, count: 1 }, { upto: null, count: 1 }], overdue_count: 2 },
 };
 const useSummary = (body: object) => server.use(http.get(`${API_BASE}/finance-hub/summary`, () => HttpResponse.json(body)));
 const useOutstanding = (body: object) => server.use(http.get(`${API_BASE}/finance-hub/outstanding`, () => HttpResponse.json(body)));
@@ -25,7 +25,7 @@ describe('Finance hub landing', () => {
     expect(screen.getByTestId('fh-adv-amount')).toHaveTextContent('12,500');
     expect(screen.getByTestId('fh-inv-open')).toHaveTextContent('4');
     expect(screen.getByTestId('fh-inv-state-Received')).toHaveTextContent('2');
-    expect(screen.getByTestId('fh-inv-age-second')).toHaveTextContent('1');
+    expect(screen.getByTestId('fh-inv-age-1')).toHaveTextContent('1');
     expect(screen.getByTestId('fh-link-adv-open')).toHaveAttribute('href', '/registers/financial_advances?record_type=advance');
     expect(screen.getByTestId('fh-link-inv')).toHaveAttribute('href', '/registers/invoices');
     expect(screen.getByTestId('fh-tpl-adv')).toBeInTheDocument();
@@ -125,6 +125,11 @@ describe('Finance hub landing', () => {
     expect(screen.getByTestId(`fh-budget-var-site-${site}`).className).not.toContain('text-lateInk');
     expect(screen.getByTestId(`fh-budget-var-party-${party}`)).toHaveTextContent('-11,000');
     expect(screen.getByTestId(`fh-budget-var-party-${party}`).className).toContain('text-lateInk');
+    // Earned Value: a site line computes CPI and EAC (red when CPI < 1 or EAC above plan); a contractor line has none
+    expect(screen.getByTestId(`fh-budget-cpi-site-${site}`)).toHaveTextContent('0.73');
+    expect(screen.getByTestId(`fh-budget-cpi-site-${site}`).className).toContain('text-lateInk');
+    expect(screen.getByTestId(`fh-budget-eac-site-${site}`)).toHaveTextContent('136,986.3');
+    expect(screen.getByTestId(`fh-budget-cpi-party-${party}`)).toHaveTextContent('—');
   });
 
   it('leaves the budget card out when the report has no lines', async () => {

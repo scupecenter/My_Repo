@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, ApiError } from '@/api/client';
 import { Button } from '@/components/ui';
+import { DraftRegion } from '@/components/DraftRegion';
 
 export function EmployeeId() {
   const { t } = useTranslation();
@@ -24,7 +25,8 @@ export function EmployeeId() {
   };
   return (
     <div className="grid min-h-screen place-items-center p-4">
-      <form onSubmit={(e) => void submit(e)} className="card w-[min(420px,100%)] space-y-3 p-6" data-testid="employee-id-form">
+      <DraftRegion id="employee-id" scope="pages" className="w-[min(420px,100%)]">
+      <form onSubmit={(e) => void submit(e)} className="card space-y-3 p-6" data-testid="employee-id-form">
         <h1 className="text-xl font-bold">{t('employeeId.title')}</h1>
         <p className="text-mute">{t('employeeId.body')}</p>
         <label htmlFor="eid" className="block text-sm font-semibold">{t('employeeId.label')}</label>
@@ -32,6 +34,7 @@ export function EmployeeId() {
         {err && <p role="alert" data-testid="employee-id-error" className="text-lateInk">{err}</p>}
         <Button type="submit" className="btn-accent w-full" data-testid="employee-id-submit">{t('employeeId.submit')}</Button>
       </form>
+      </DraftRegion>
     </div>
   );
 }

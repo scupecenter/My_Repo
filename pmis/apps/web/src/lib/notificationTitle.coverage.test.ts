@@ -48,7 +48,7 @@ const CALLER_SUPPLIED = new Set([
 describe('every fixed server notification title has a translation', () => {
   const unmapped: string[] = []; const dynamic = new Set<string>(); let checked = 0;
   for (const dir of readdirSync(MIG).sort()) {
-    let s = ''; try { s = readFileSync(join(MIG, dir, 'migration.sql'), 'utf8'); } catch { continue; }
+    let s: string; try { s = readFileSync(join(MIG, dir, 'migration.sql'), 'utf8'); } catch { continue; }
     for (const m of s.matchAll(helper)) {
       const args = split(bodyFrom(s, (m.index ?? 0) + m[0].length));
       const l = args.length > 2 ? lits(args[2]) : [];
@@ -56,7 +56,7 @@ describe('every fixed server notification title has a translation', () => {
     }
     for (const m of s.matchAll(insert)) {
       const cols = m[1].split(',').map((c) => c.trim()); const ti = cols.indexOf('title'); if (ti < 0) continue;
-      let b = '';
+      let b: string;
       if (/^VALUES/i.test(m[2])) b = bodyFrom(s, (m.index ?? 0) + m[0].length);
       else { const rest = s.slice((m.index ?? 0) + m[0].length); const e = rest.search(/\sFROM\s|;/); b = e < 0 ? '' : rest.slice(0, e); }
       const expr = split(b)[ti]; if (!expr) continue;
