@@ -41,6 +41,7 @@ CREATE TABLE public.erp_items (
 ALTER TABLE public.erp_items OWNER TO pmis_definer;
 REVOKE ALL ON public.erp_items FROM PUBLIC;
 ALTER TABLE public.erp_items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.erp_items FORCE ROW LEVEL SECURITY;
 
 /** Reads: the mirrored items, by code (admin.settings view). */
 CREATE FUNCTION public.erp_items_json() RETURNS jsonb
