@@ -78,7 +78,7 @@ export function MailDelivery() {
         {FILTERS.map((f) => <QuickFilter key={f} on={filter === f} onClick={() => setFilter(f)} testid={`mail-filter-${f || 'all'}`}>{t(`mail.s_${f || 'all'}`)}</QuickFilter>)}
       </div>
       {box.isError ? <ErrorState onRetry={() => void box.refetch()} /> : box.isLoading ? <LoadingSkeleton /> : (
-        <StandardTable<MailOutboxItem> screen="mail-outbox-log" testid="mail" cols={mailCols} rows={box.items} rowId={(m) => String(m.id)} rowTestId={(m) => `mail-row-${m.id}`}
+        <StandardTable<MailOutboxItem> screen="mail-outbox-log" testid="mail" headTestId={(id) => `mail-th-${id}`} cols={mailCols} rows={box.items} rowId={(m) => String(m.id)} rowTestId={(m) => `mail-row-${m.id}`}
           empty={t('logs.empty')} exportName="mail-outbox" noun="items" hasMore={box.hasNextPage} onMore={() => void box.fetchNextPage()} />
       )}
       {target && (
