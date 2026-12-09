@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { monthGrid, type DayItem } from '@/lib/monthGrid';
 
+const TONES = ['bg-openBg text-openInk', 'bg-waitBg text-waitInk', 'bg-doneBg text-doneInk', 'bg-lockBg text-lockInk'];
 export type CalView = 'month' | 'week' | 'day' | 'agenda';
 const VIEWS: CalView[] = ['month', 'week', 'day', 'agenda'];
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -41,12 +42,12 @@ export function CalendarGrid({ testid, items, onOpen, head, onMove }: {
   const title = view === 'week' ? `${weekDays[0]} – ${weekDays[6]}` : view === 'day' ? anchor.toLocaleDateString(lang, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : monthTitle;
   const drag = (date: string) => onMove ? {
     onDragOver: (e: React.DragEvent) => e.preventDefault(),
-    onDrop: (e: React.DragEvent) => { e.preventDefault(); const id = e.dataTransfer.getData('text/plain'); const it = dated.find((x) => x.id === id); if (it && it.date !== date) onMove(id, date); },
+    onDrop: (e: React.DragEvent) => { e.preventDefault(); const id = e.dataTransfer.getData('text/plain'); const it = dated.find((x) => x.id === id); if (it && it.movable !== false && it.date !== date) onMove(id, date); },
   } : {};
   const chip = (i: DayItem, full = false) => (
-    <button key={i.id} type="button" onClick={() => onOpen(i.id)} title={i.label} draggable={!!onMove}
-      onDragStart={onMove ? (e) => e.dataTransfer.setData('text/plain', i.id) : undefined}
-      className={`mt-0.5 block w-full rounded px-1 text-start ${full ? '' : 'truncate'} ${i.late ? 'bg-lateBg text-lateInk' : 'bg-openBg text-openInk'}`} data-testid={`${testid}-item`}>{i.label}</button>
+    <button key={i.id} type="button" onClick={() => onOpen(i.id)} title={i.label} draggable={!!onMove && i.movable !== false}
+      onDragStart={onMove && i.movable !== false ? (e) => e.dataTransfer.setData('text/plain', i.id) : undefined}
+      className={`mt-0.5 block w-full rounded px-1 text-start ${full ? '' : 'truncate'} ${i.late ? 'bg-lateBg text-lateInk' : (TONES[(i.tone ?? 0) % TONES.length] ?? TONES[0])}`} data-testid={`${testid}-item`}>{i.label}</button>
   );
   const cell = (date: string, dim: boolean, max: number | null) => {
     const its = byDay(date);

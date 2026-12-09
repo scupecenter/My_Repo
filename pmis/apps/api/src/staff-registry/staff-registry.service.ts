@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
@@ -57,7 +57,7 @@ const patchBody = z
 
 /**
  * Staff registry (B13; migration 0142, contract 0.15.56): the hover card for any signed-in employee, the field-visibility settings of email and phone, and the
- * edit of a row (including hiding a field for one employee). The database decides everything (people_* doors, owner pmis_definer): who may administer (System
+ * edit of a row (including hiding a field for one employee). The database decides everything (people_* doors, owner sham_definer): who may administer (System
  * Admin or an all-regions holder of users.edit), the visibility of each field for the caller, the version, the uniqueness and the audit row. Nothing here logs
  * a phone or an email.
  */
@@ -82,10 +82,12 @@ export class StaffRegistryService {
     return new ProblemException(404, 'not_found', { detail: 'This employee ID is not in the staff registry.' });
   }
 
-  /** GET /staff-registry/{employee_id} */
-  card(employeeId: string): Promise<Json> {
+  /** GET /staff-registry/{employee_id}. N-092 (0899): a served card is a 'staff' who-viewed row when that type is on. */
+  async card(employeeId: string): Promise<Json> {
     if (!EMPLOYEE_ID.test(employeeId)) throw StaffRegistryService.notFound();
-    return this.one(Prisma.sql`SELECT people_staff_card(${employeeId}::text) AS r`);
+    const r = await this.one(Prisma.sql`SELECT people_staff_card(${employeeId}::text) AS r`);
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT log_record_view('staff'::text, ${employeeId}::text, NULL::uuid, NULL::int)`);
+    return r;
   }
 
   /** GET /staff-registry/visibility */
