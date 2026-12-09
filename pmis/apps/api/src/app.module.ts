@@ -222,6 +222,8 @@ import { EmailInController } from './security/email-in.controller';
 import { EmailInService } from './security/email-in.service';
 import { SigninBlockController } from './settings/signin-block.controller';
 import { SigninBlockService } from './settings/signin-block.service';
+import { MaintenanceWindowController } from './ops/maintenance-window.controller';
+import { MaintenanceWindowService } from './ops/maintenance-window.service';
 import { SecurityLocksController } from './security/security-locks.controller';
 import { SecurityPagesController } from './security/security-pages.controller';
 import { SecurityPagesService } from './security/security-pages.service';
@@ -404,6 +406,7 @@ GuestAccessController,
       PartialCreditController, // 0.15.269 progress standards
       EmailInController, // email-in (own line)
       SigninBlockController, // sign-in block (own line)
+      MaintenanceWindowController, // 0.15.894 (own line: N-108 maintenance window banner)
       DashboardFinanceController, // 0.15.206 (own line: the restricted financial summary)
       IssuesTrendController, // 0.15.869 (own line)
       TaskChecklistController, // 0.15.887 (own line)
@@ -491,6 +494,7 @@ GuestAccessService,
       PartialCreditService, // 0.15.269 progress standards
       EmailInService, // email-in (own line)
       SigninBlockService, // sign-in block (own line)
+      MaintenanceWindowService, // 0.15.894 (own line)
       TaskChecklistService, // 0.15.887 (own line)
       TimeService, // 0.15.1452 (own line)
       MediaExportService, // media export (own line)
