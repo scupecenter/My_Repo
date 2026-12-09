@@ -22,6 +22,7 @@ const EXACT: Record<string, string> = {
   "A task is ready to start": "t_a_task_is_ready_to_start",
   "A followed site changed": "t_a_followed_site_changed",
   "A followed record changed": "t_a_followed_record_changed",
+  "A linked record needs your attention": "t_a_linked_record_needs_your_attention",
   "A snag waits for photos of the fix": "t_a_snag_waits_for_photos_of_the_fix",
   "Photos of a snag fix wait for your approval": "t_photos_of_a_snag_fix_wait_for_your_approval",
   "A snag you fixed was approved and closed": "t_a_snag_you_fixed_was_approved_and_closed",

@@ -19,6 +19,17 @@ export class LinkTriggersController {
     return this.svc.save(null, body);
   }
 
+  @Post('settings/link-triggers/rules')
+  @HttpCode(200)
+  createRule(@Body() body: unknown) {
+    return this.svc.saveRule(null, body);
+  }
+
+  @Put('settings/link-triggers/rules/:id')
+  updateRule(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.saveRule(id, body);
+  }
+
   @Put('settings/link-triggers/:id')
   update(@Param('id') id: string, @Body() body: unknown) {
     return this.svc.save(id, body);
