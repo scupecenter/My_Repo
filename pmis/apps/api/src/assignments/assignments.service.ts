@@ -26,13 +26,13 @@ const TEAMS = ['cw', 'te', 'both', 'none'] as const;
 /** Rows (users x roles) one request may create. The whole request is one transaction with a savepoint per row. */
 
 const reason = z.string().trim().min(3).max(1000);
-const regionId = z.number().int().min(1).max(7);
+const regionId = z.number().int().min(1).max(99);
 const instant = z.string().datetime({ offset: true });
 
 const patchShape = {
   permission_level: z.enum(LEVELS).optional(),
   team: z.enum(TEAMS).optional(),
-  region_ids: z.union([z.literal('all'), z.array(regionId).min(1).max(7)]).optional(),
+  region_ids: z.union([z.literal('all'), z.array(regionId).min(1).max(99)]).optional(),
   module_keys: z.union([z.literal('all'), z.array(z.string().min(1).max(60)).min(1).max(100)]).optional(),
   profile_ids: z.array(z.guid()).min(1).max(50).optional(),
   valid_from: instant.optional(),

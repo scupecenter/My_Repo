@@ -146,8 +146,8 @@ export class UsersService {
     const regionRaw = one(q, 'region_id');
     let regionId: number | undefined;
     if (regionRaw !== undefined) {
-      regionId = /^[1-7]$/.test(regionRaw) ? Number(regionRaw) : NaN;
-      if (Number.isNaN(regionId)) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'Region is 1 to 7.' }]);
+      regionId = /^([1-9]|[1-9][0-9])$/.test(regionRaw) ? Number(regionRaw) : NaN;
+      if (Number.isNaN(regionId)) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'Region is 1 to 99.' }]);
     }
     const adv = await this.filters.fromQuery('users', q); // the + Filter tree of the screen users (the module view grant is checked above)
     const { rows, total } = await this.repo.list(

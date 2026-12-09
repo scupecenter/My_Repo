@@ -46,7 +46,7 @@ function withRegisterFields(grid: SiteTasks, site: number): SiteTasks {
 const scopeCache = new Map<string, number>();
 
 export const siteHandlers = [
-  http.get(`${B}/regions`, () => (viewer() ? HttpResponse.json({ items: REGIONS.map(([en, ar], i) => ({ id: i + 1, code: en, name_en: en, name_ar: ar, visible: true })) }) : problem(401, 'unauthenticated', 'Sign in required'))),
+  http.get(`${B}/regions`, () => (viewer() ? HttpResponse.json({ items: REGIONS.map(([en, ar], i) => ({ id: i + 1, code: en, name_en: en, name_ar: ar, visible: true, site_count: 0 })) }) : problem(401, 'unauthenticated', 'Sign in required'))),
 
   http.get(`${B}/sites`, ({ request }) => {
     const g = guard(); if (g) return g;

@@ -184,6 +184,22 @@ const cellValue = (c: SheetCell | undefined): string | number | boolean | null =
 };
 
 /** The sheet names the maps read (the reader inflates only those parts). */
+/**
+ * DI-15: the written column names of Settings are added to the file's own list (`master_header` takes `a|b`). The file's own names stay first, so an alias
+ * never changes what a file already read; a column with no master header (a constant) takes none.
+ */
+export function withHeaderAliases(maps: RegisterMap[], aliases: { register: string; template_header: string; label: string }[]): RegisterMap[] {
+  if (aliases.length === 0) return maps;
+  return maps.map((m) => ({
+    ...m,
+    columns: m.columns.map((c) => {
+      if (!c.master_header) return c;
+      const extra = aliases.filter((a) => a.register === m.register && normHeader(a.template_header) === normHeader(c.template_header)).map((a) => a.label.replace(/\|/g, ' '));
+      return extra.length ? { ...c, master_header: [c.master_header, ...extra].join('|') } : c;
+    }),
+  }));
+}
+
 export const registerSheetNames = (maps: RegisterMap[]): string[] => [...new Set(maps.map((m) => m.master_sheet))];
 
 /**
