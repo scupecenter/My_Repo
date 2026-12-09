@@ -1,3 +1,4 @@
+import { diffLeaves, type Change } from '@/lib/changeDiff';
 import type { Problem } from './types';
 
 export const API_BASE: string = import.meta.env.VITE_API_BASE_URL ?? '/api/v1';
@@ -17,7 +18,7 @@ export interface RequestOptions {
   /** Resource version; sent as `If-Match: "<version>"`. */
   version?: number;
   idempotencyKey?: string;
-  /** Extra request headers, for example `X-PMIS-Live: 1` on timer-driven polling. */
+  /** Extra request headers, for example `X-Sham-Live: 1` on timer-driven polling. */
   headers?: Record<string, string>;
   signal?: AbortSignal;
   /** Called with the response headers of a successful call (for example to read the ETag). */
@@ -37,6 +38,11 @@ export const setCsrfToken = (t: string) => { csrf = t; };
 /** Called on any 403 `password_change_required`; the app shows the change-password screen. */
 export const setPasswordChangeHandler = (h: (() => void) | null) => { passwordChangeHandler = h; };
 export const setStepUpHandler = (h: StepUpHandler | null) => { stepUpHandler = h; };
+
+/** Settings change preview: resolves true to go on with the save, false = the person went back. Not set = no preview (tests, public pages). */
+export type ChangePreviewHandler = (preview: { path: string; changes: Change[] }) => Promise<boolean>;
+let changePreviewHandler: ChangePreviewHandler | null = null;
+export const setChangePreviewHandler = (h: ChangePreviewHandler | null) => { changePreviewHandler = h; };
 
 // IDs from the URL or the server are interpolated into paths: refuse anything that could walk to another endpoint.
 const SAFE_SEGMENT = /^[A-Za-z0-9_~-][A-Za-z0-9._~-]*$/;
@@ -68,6 +74,15 @@ async function toProblem(res: Response): Promise<Problem> {
 }
 
 export async function request<T>(method: string, path: string, opts: RequestOptions = {}, retried = false): Promise<T> {
+  // Settings change preview: a save of a setting first shows what changes (the saved value against the new one) and waits for the person to confirm.
+  if (method === 'PUT' && !retried && changePreviewHandler && path.startsWith('/settings/') && opts.body && typeof opts.body === 'object') {
+    let before: unknown;
+    try { before = await request<unknown>('GET', path); } catch { before = undefined; }
+    const changes = before === undefined ? [] : diffLeaves(before, opts.body);
+    if (changes.length && !(await changePreviewHandler({ path, changes }))) {
+      throw new ApiError(499, { type: 'about:blank', title: 'Not saved', status: 499, code: 'cancelled' } as unknown as Problem);
+    }
+  }
   const headers: Record<string, string> = { Accept: 'application/json' };
   const isForm = typeof FormData !== 'undefined' && opts.body instanceof FormData; // browser sets the multipart boundary
   if (opts.body !== undefined && !isForm) headers['Content-Type'] = 'application/json';

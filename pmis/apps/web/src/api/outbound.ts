@@ -4,11 +4,13 @@ import { api, ApiError } from "./client";
 /** 0.15.475 (D8): outbound notifications to a webhook or an email address. Off by default; Settings > Alerts > Outbound. */
 export interface OutboundDestination {
   id: string;
-  kind: "webhook" | "email";
+  kind: "webhook" | "email" | "chat";
   label: string;
   target: string;
   has_secret: boolean;
   events: string[];
+  /** Registers a record event applies to; empty means every register. */
+  registers: string[];
   active: boolean;
   archived_at: string | null;
   updated_at: string;
@@ -20,6 +22,7 @@ export interface OutboundOverview {
   locked: boolean;
   version: number;
   event_kinds: string[];
+  register_keys: string[];
   destinations: OutboundDestination[];
 }
 export interface OutboundDelivery {
@@ -35,11 +38,12 @@ export interface OutboundDelivery {
   sent_at: string | null;
 }
 export interface OutboundDestinationInput {
-  kind: "webhook" | "email";
+  kind: "webhook" | "email" | "chat";
   label: string;
   target: string;
   secret?: string;
   events: string[];
+  registers: string[];
   active: boolean;
   reason: string;
 }

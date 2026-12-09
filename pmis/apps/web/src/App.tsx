@@ -3,23 +3,27 @@ import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { setPasswordChangeHandler } from '@/api/client';
-import { useSession } from '@/api/hooks';
+import { useMe, useSession } from '@/api/hooks';
 import type { Session } from '@/api/types';
 import { AnnouncementPopup } from '@/components/AnnouncementPopup';
 import { Shell } from '@/components/Shell';
 import { safeNext } from '@/lib/nextPath';
 import { Home } from '@/components/Home';
+import { Portal, guestAssignment } from '@/pages/Portal';
 import { PeopleAdminLayout } from '@/components/PeopleAdmin';
 import { Approvals } from '@/pages/Approvals';
 import { Field } from '@/pages/Field';
 import { Inbox } from '@/pages/Inbox';
+import { LinkProposals } from '@/pages/LinkProposals';
 import { StatusUpdates } from '@/pages/StatusUpdates';
-import { CompanyRecords } from '@/pages/CompanyRecords';
 import { Workload } from '@/pages/Workload';
+import { Capacity } from '@/pages/Capacity';
 import { Dashboard } from '@/pages/Dashboard';
+import { SharedDashboard } from '@/components/DashboardShare';
 import { ManualItems } from '@/pages/ManualItems';
 import { ChangePassword } from '@/pages/ChangePassword';
 import { InviteAccept } from '@/pages/InviteAccept';
+import { PublicIntake } from '@/pages/PublicIntake';
 import { EmployeeId } from '@/pages/EmployeeId';
 import { Login, USE_MOCKS } from '@/pages/Login';
 import { ForgotPassword } from '@/pages/ForgotPassword';
@@ -28,11 +32,13 @@ import { MockM365, MockStepUp, StepUpDone } from '@/pages/MockM365';
 import { MatrixPage } from '@/pages/Matrix';
 import { MyWork } from '@/pages/MyWork';
 import { DailyPlan } from '@/pages/DailyPlan';
+import { Mail } from '@/pages/mail/MailPage';
+import { Timesheet } from '@/pages/Timesheet';
 import { RegisterPage, RegisterRecordPage } from '@/pages/Register';
 import { Companies } from '@/pages/Companies';
+import { CompanyPage } from '@/pages/CompanyPage';
 import { RegisterBatch } from '@/pages/RegisterBatch';
 import { DataHubPage } from '@/pages/DataHub';
-import { ReportCenter } from '@/pages/ReportCenter';
 import { ReportBuilderPage } from '@/pages/ReportBuilder';
 import { FinanceHubPage } from '@/pages/FinanceHub';
 import { CustomRegistersHub } from './pages/CustomRegistersHub';
@@ -41,6 +47,7 @@ import { LibraryForms } from '@/pages/library/Forms';
 import { LibraryTemplates } from '@/pages/library/Templates';
 import { ArchiveList, LibraryArchive } from '@/pages/library/Archive';
 import { LibraryMedia } from '@/pages/library/Media';
+import { LibraryKnowledge } from '@/pages/library/Knowledge';
 import { ReconciliationPage } from '@/pages/Reconciliation';
 import { AsBuiltItems } from '@/pages/AsBuiltItems';
 import { MenuGroup } from './pages/MenuGroup';
@@ -64,6 +71,7 @@ import { Pending } from '@/pages/Pending';
 import { Profile } from '@/pages/Profile';
 import { WhatsNew } from '@/pages/WhatsNew';
 import { Guide } from '@/pages/Guide';
+import { Wiki } from '@/pages/Wiki';
 import { SecurityLog } from '@/pages/SecurityLog';
 import { ActivityReport } from '@/pages/logs/ActivityReport';
 import { AuditLog } from '@/pages/logs/AuditLog';
@@ -116,6 +124,26 @@ function gated(session: Session) {
   if (session.must_change_password) return <ChangePassword forced />;
   if (session.needs_employee_id) return <EmployeeId />;
   if (session.status === 'pending_assignment') return <Pending session={session} />;
+  return <GuestOrStaff />;
+}
+
+/** A guest account sees only the calm read-only portal (spec `docs/spec/client-readonly-portal.md`); the staff shell never renders for it. */
+function GuestOrStaff() {
+  const me = useMe(true);
+  if (me.isLoading || !me.data) return null;
+  if (guestAssignment(me.data)) {
+    return (
+      <Routes>
+        <Route path="portal" element={<Portal me={me.data} />} />
+        <Route path="change-password" element={<ChangePassword />} />
+        <Route path="*" element={<Navigate to="/portal" replace />} />
+      </Routes>
+    );
+  }
+  return staffRoutes();
+}
+
+function staffRoutes() {
   return (
     <Routes>
       <Route element={<Shell />}>
@@ -124,17 +152,24 @@ function gated(session: Session) {
         <Route path="profile" element={<Profile />} />
         <Route path="whats-new" element={<WhatsNew />} />
         <Route path="guide" element={<Guide />} />
+        <Route path="wiki" element={<Wiki />} />
+        <Route path="wiki/:id" element={<Wiki />} />
         <Route path="my-work" element={<MyWork />} />
         <Route path="my-work/daily-plan" element={<DailyPlan />} />
+        <Route path="mail" element={<Mail />} />
+        <Route path="my-work/timesheet" element={<Timesheet />} />
         <Route path="approvals" element={<Approvals />} />
         <Route path="inbox" element={<Inbox />} />
+        <Route path="link-proposals" element={<LinkProposals />} />
         <Route path="field" element={<Field />} />
         <Route path="workload" element={<Workload />} />
+        <Route path="capacity" element={<Capacity />} />
         <Route path="companies" element={<Companies />} />
-        <Route path="companies/:id" element={<CompanyRecords />} />
+        <Route path="companies/:id" element={<CompanyPage />} />
         <Route path="reports/contractors" element={<Navigate to="/companies?tab=ranking" replace />} />
         <Route path="status-updates" element={<StatusUpdates />} />
         <Route path="dashboard" element={<Dashboard />} />
+        <Route path="dashboard/shared/:token" element={<SharedDashboard />} />
         <Route path="dashboard/manual-items" element={<ManualItems />} />
         <Route path="sites" element={<Sites />} />
         <Route path="sites/new" element={<NewSite />} />
@@ -148,7 +183,6 @@ function gated(session: Session) {
         <Route path="registers/:key/batches/:batchId" element={<RegisterBatch />} />
         <Route path="data-hub" element={<DataHubPage />} />
         <Route path="reports" element={<ReportBuilderPage />} />
-        <Route path="reports/center" element={<ReportCenter />} />
         <Route path="finance-hub" element={<FinanceHubPage />} />
         <Route path="custom-registers" element={<CustomRegistersHub />} />
         <Route path="templates" element={<TemplatesPage />} />
@@ -158,6 +192,7 @@ function gated(session: Session) {
         <Route path="library/templates" element={<LibraryTemplates />} />
         <Route path="library/archive" element={<LibraryArchive />} />
         <Route path="library/media" element={<LibraryMedia />} />
+        <Route path="library/knowledge" element={<LibraryKnowledge />} />
         <Route path="library/archive/:docCode" element={<ArchiveList />} />
         <Route path="templates/batches/:batchId" element={<RegisterBatch />} />
         <Route path="templates/master-import" element={<ReconciliationPage />} />
@@ -213,6 +248,7 @@ export function App() {
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/invite/:token" element={<InviteAccept />} />
+      <Route path="/intake/:token" element={<PublicIntake />} />
       <Route path="/step-up-done" element={<StepUpDone />} />
       {USE_MOCKS && <Route path="/mock-m365" element={<MockM365 />} />}
       {USE_MOCKS && <Route path="/mock-m365/step-up" element={<MockStepUp />} />}

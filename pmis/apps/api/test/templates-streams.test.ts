@@ -165,7 +165,7 @@ describe('catalogue and download', () => {
     const row = [...Array(ws.rowCount).keys()].map((i) => i + 1).find((n) => ws.getRow(n).getCell(1).value === t.site.code)!;
     const cell = (header: string): ExcelJS.CellValue => ws.getRow(row).getCell(h.indexOf(header) + 1).value;
     expect(cell('Site Name')).toBe(`Site ${t.site.code}`);
-    expect(cell('Region')).toBe('Sebha');
+    expect(cell('Region')).toBe('Region 7');
     expect(cell('Delivery Scenario')).toBe('New Build');
     expect(cell('B4 CW Survey Planned')).toEqual(day('2026-02-01'));
     expect(cell('B4 CW Survey Actual')).toEqual(day('2026-02-02'));
@@ -432,23 +432,23 @@ describe('upload: the xlsx guard of every template', () => {
     expect((await uploadFile(t.entry.api, dl.buffer, 'filled.csv')).body).toMatchObject({ reason: 'not_xlsx' });
     expect((await uploadFile(t.entry.api, Buffer.from('PK not really a zip'), 'filled.xlsx')).body).toMatchObject({ reason: 'not_xlsx' });
     expect((await logRows('macros_not_allowed'))[0]).toMatchObject({ source: 'template-check', user_id: t.entry.user.id });
-    process.env.PMIS_IMPORT_MAX_BYTES = '4096';
+    process.env.SHAM_IMPORT_MAX_BYTES = '4096';
     try {
       const big = await uploadFile(t.entry.api, Buffer.alloc(9000, 1), 'big.xlsx');
       expect(big.status).toBe(413);
       expect(big.body).toMatchObject({ reason: 'size_or_rows_exceeded' });
     } finally {
-      delete process.env.PMIS_IMPORT_MAX_BYTES;
+      delete process.env.SHAM_IMPORT_MAX_BYTES;
     }
     const two = await fillTemplate(dl.buffer, [
       { 'Site ID': t.site.code, 'B4 CW Survey Actual': day('2026-01-10') },
       { 'Site ID': t2.site.code, 'B4 CW Survey Actual': day('2026-01-11') },
     ]);
-    process.env.PMIS_IMPORT_MAX_ROWS = '1';
+    process.env.SHAM_IMPORT_MAX_ROWS = '1';
     try {
       expect((await uploadFile(t.entry.api, two)).body).toMatchObject({ reason: 'size_or_rows_exceeded' });
     } finally {
-      delete process.env.PMIS_IMPORT_MAX_ROWS;
+      delete process.env.SHAM_IMPORT_MAX_ROWS;
     }
     // a formula is a cell error of its row; the other row goes on
     const mixed = await fillTemplate(dl.buffer, [

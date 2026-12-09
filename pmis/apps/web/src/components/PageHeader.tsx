@@ -1,5 +1,5 @@
 import * as Popover from '@radix-ui/react-popover';
-import { Ellipsis } from 'lucide-react';
+import { CircleHelp, Ellipsis } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -9,11 +9,34 @@ import { ICONS } from '@/lib/icons';
 import { ScreenSettingsLink, useScreenSettings } from './ScreenSettingsLink';
 import { Tip } from './Tip';
 
+/**
+ * "What is this page" bubble (N-116): a small ? beside the page title opens three short lines made from the title: what the page is, how to find
+ * things on it, and where its settings are (or the hover-hint tip when the page has no settings gear). A page may pass its own lines (`help`, up to
+ * three) instead. Nothing is stored or sent.
+ */
+export function PageHelp({ title, hasSettings, lines }: { title: string; hasSettings: boolean; lines?: string[] }) {
+  const { t } = useTranslation();
+  const shown = lines?.length ? lines.slice(0, 3) : [t('pagehelp.what', { title }), t('pagehelp.find'), t(hasSettings ? 'pagehelp.settings' : 'pagehelp.hover')];
+  return (
+    <Popover.Root>
+      <Popover.Trigger asChild>
+        <button type="button" className="rounded-md p-1 text-faint hover:bg-hover" data-testid="page-help" aria-label={t('pagehelp.label')}><CircleHelp size={16} aria-hidden /></button>
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content align="start" sideOffset={6} className="card z-50 w-72 space-y-1 p-3 text-sm shadow-lg" data-testid="page-help-panel">
+          <p className="font-semibold">{t('pagehelp.title', { title })}</p>
+          {shown.map((l, i) => <p key={i} className="text-mute" data-testid={`page-help-line-${i + 1}`}>{l}</p>)}
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+}
+
 /** Page header (plan T1): title + context chip, optional subtitle, then the page's own tabs go below it. */
-export function PageHeader({ title, subtitle, context, testid, settings }: { title: string; subtitle?: string; context?: ReactNode; testid?: string; settings?: ScreenKey }) {
+export function PageHeader({ title, subtitle, context, testid, settings, help }: { title: string; subtitle?: string; context?: ReactNode; testid?: string; settings?: ScreenKey; help?: string[] }) {
   return (
     <header className="mb-3" data-testid={testid}>
-      <div className="flex flex-wrap items-center gap-2"><h1 className="text-2xl font-bold">{title}</h1>{context}{settings && <span className="ms-auto flex items-center gap-2"><ScreenSettingsLink screen={settings} /></span>}</div>
+      <div className="flex flex-wrap items-center gap-2"><h1 className="text-2xl font-bold">{title}</h1><PageHelp title={title} hasSettings={!!settings} lines={help} />{context}{settings && <span className="ms-auto flex items-center gap-2"><ScreenSettingsLink screen={settings} /></span>}</div>
       {subtitle && <p className="text-mute">{subtitle}</p>}
     </header>
   );

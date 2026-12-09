@@ -1,14 +1,22 @@
-import { FileDown, StickyNote } from 'lucide-react';
+import { FileDown, FileSpreadsheet, StickyNote } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getNote, NOTE_MAX, setNote } from '@/lib/cardNotes';
+import { cardToCsv, saveText } from '@/lib/dashPrint';
 
 const CARD = 'section[data-testid^="dash-"], div.card[data-testid^="dash-"], section.card[data-testid]';
 const PRINT_ATTR = 'data-print-card';
 
 /** Prints one card alone (the browser's Print dialog has Save as PDF), with the card's note under it when there is one. */
-export function printCard(card: HTMLElement, note: string | null): void {
+export function printCard(card: HTMLElement, note: string | null, filterText?: string): void {
   let extra: HTMLElement | null = null;
+  let head: HTMLElement | null = null;
+  if (filterText) {
+    head = document.createElement('p');
+    head.setAttribute('data-print-filter', '1');
+    head.textContent = filterText;
+    card.prepend(head);
+  }
   if (note) {
     extra = document.createElement('p');
     extra.setAttribute('data-print-note', '1');
@@ -21,6 +29,7 @@ export function printCard(card: HTMLElement, note: string | null): void {
     card.removeAttribute(PRINT_ATTR);
     document.documentElement.removeAttribute('data-printing-card');
     extra?.remove();
+    head?.remove();
     window.removeEventListener('afterprint', done);
   };
   window.addEventListener('afterprint', done);
@@ -31,7 +40,7 @@ export function printCard(card: HTMLElement, note: string | null): void {
  * Per-card tools of the Dashboard (N-088): hover or focus a card and two small buttons appear on the card's top edge (half outside, so they never cover a button inside the card), a note (kept in this browser)
  * and a one-card PDF. One host serves every card of the page, found by their test id, so a new card gets the tools without code.
  */
-export function CardToolsHost({ userId }: { userId: string }) {
+export function CardToolsHost({ userId, filterText, csv = false }: { userId: string; /** DB-P15: the filter, written above a printed card */ filterText?: string; /** DB-P15: offer the one-card CSV */ csv?: boolean }) {
   const { t } = useTranslation();
   const [card, setCard] = useState<HTMLElement | null>(null);
   const [rect, setRect] = useState<DOMRect | null>(null);
@@ -70,9 +79,15 @@ export function CardToolsHost({ userId }: { userId: string }) {
           onClick={() => { setText(note?.text ?? ''); setEditing((v) => !v); }}>
           <StickyNote size={14} className={note ? 'text-accentText' : undefined} />
         </button>
-        <button type="button" className="btn min-h-8 min-w-8 bg-card px-1 shadow" data-testid="card-pdf-btn" title={t('dash.card_tools.pdf')} aria-label={t('dash.card_tools.pdf')} onClick={() => printCard(card, note?.text ?? null)}>
+        <button type="button" className="btn min-h-8 min-w-8 bg-card px-1 shadow" data-testid="card-pdf-btn" title={t('dash.card_tools.pdf')} aria-label={t('dash.card_tools.pdf')} onClick={() => printCard(card, note?.text ?? null, filterText)}>
           <FileDown size={14} />
         </button>
+        {csv && card.querySelector('table') && (
+          <button type="button" className="btn min-h-8 min-w-8 bg-card px-1 shadow" data-testid="card-csv-btn" title={t('dash.card_tools.csv')} aria-label={t('dash.card_tools.csv')}
+            onClick={() => { const text = cardToCsv(card); if (text) saveText(`${id}.csv`, text); }}>
+            <FileSpreadsheet size={14} />
+          </button>
+        )}
       </div>
       {editing && (
         <div className="card mt-1 w-64 space-y-1 p-2 shadow" data-testid="card-note-panel">

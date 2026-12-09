@@ -23,7 +23,7 @@ function seeds(): SiteSeed[] {
   return [
     { id: '7d1a0000-0000-4000-8000-000000000001', code: 'TR101', name: 'Tripoli Port (synthetic)', region: 1, auto: base('TR101', 1, 'Libyana Towers (synthetic)', 'North Build Co (synthetic)', 'Demo User 06'),
       planned: ['B5 CW start', 'CW (PO-1001)'], actual: ['B5 CW start'] },
-    { id: '7d1a0000-0000-4000-8000-000000000002', code: 'TR102', name: 'Souq Al Juma (synthetic)', region: 1, auto: base('TR102', 1, 'Aljeel (synthetic)', 'North Build Co (synthetic)', 'Demo User 02'),
+    { id: '7d1a0000-0000-4000-8000-000000000002', code: 'TR102', name: 'Souq Al Juma (synthetic)', region: 1, auto: base('TR102', 1, 'Sham (synthetic)', 'North Build Co (synthetic)', 'Demo User 02'),
       planned: ['B9 MOS'], actual: [] },
     { id: '7d1a0000-0000-4000-8000-000000000003', code: 'BG009', name: 'Benghazi Centre (synthetic)', region: 5, auto: { ...base('BG009', 5, 'Al Madar (synthetic)', 'East Works (synthetic)', 'Demo User 03'), access_valid: 'No' },
       planned: ['D2 TE installation'], actual: ['D2 TE installation'] },
@@ -36,12 +36,14 @@ let cfg: DailyPlanSettings = {
   columns: { progress: [...OWNER_COLUMNS.progress], tomorrow: [...OWNER_COLUMNS.tomorrow] }, default_region_scope: 'mine', auto_lock_time: null, reminder_hour: null, version: 0,
   known_columns: ['no', 'site_code', 'site_name', 'tower_owner', 'owner_id', 'latitude', 'longitude', 'region', 'site_type', 'sow', 'contractor', 'aat_se', 'access_valid', 'planned_work', 'actual_work', 'reason', 'remark'],
   default_columns: { progress: [...OWNER_COLUMNS.progress], tomorrow: [...OWNER_COLUMNS.tomorrow] },
+  discipline_view: { enabled: true },
+  request_gate: { procurement: true, access: true },
 };
 /** Test hook: back to the seed. */
 export function resetDailyPlanMock(): void {
   plans.clear();
   triages.clear();
-  cfg = { ...cfg, columns: { progress: [...OWNER_COLUMNS.progress], tomorrow: [...OWNER_COLUMNS.tomorrow] }, default_region_scope: 'mine', auto_lock_time: null, reminder_hour: null, version: 0 };
+  cfg = { ...cfg, columns: { progress: [...OWNER_COLUMNS.progress], tomorrow: [...OWNER_COLUMNS.tomorrow] }, default_region_scope: 'mine', auto_lock_time: null, reminder_hour: null, version: 0, request_gate: { procurement: true, access: true }, discipline_view: { enabled: true } };
 }
 
 const key = (date: string, region: number) => `${date}|${region}`;
@@ -252,7 +254,7 @@ export const dailyPlanHandlers = [
     if (b.reminder_hour !== null && !(Number.isInteger(b.reminder_hour) && b.reminder_hour! >= 0 && b.reminder_hour! <= 23)) errs.push({ path: '/reminder_hour', code: 'out_of_range' });
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
-    cfg = { ...cfg, columns: b.columns!, default_region_scope: b.default_region_scope === 'all' ? 'all' : 'mine', auto_lock_time: b.auto_lock_time ?? null, reminder_hour: b.reminder_hour ?? null, version: cfg.version + 1 };
+    cfg = { ...cfg, columns: b.columns!, default_region_scope: b.default_region_scope === 'all' ? 'all' : 'mine', auto_lock_time: b.auto_lock_time ?? null, reminder_hour: b.reminder_hour ?? null, request_gate: { procurement: b.request_gate?.procurement ?? cfg.request_gate?.procurement ?? true, access: b.request_gate?.access ?? cfg.request_gate?.access ?? true }, version: cfg.version + 1 };
     return HttpResponse.json(cfg, { headers: { ETag: `"${cfg.version}"` } });
   }),
 ];

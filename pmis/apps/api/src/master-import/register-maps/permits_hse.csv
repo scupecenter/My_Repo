@@ -1,6 +1,6 @@
 template_header,master_header,master_column,transform,personal,notes
 Site ID,Site ID,B,site_id,,key
-Type,Type,D,,,
+Permit type,Type,D,,,Master header unchanged; the template title is Permit type (N-029)
 Applied / Requested,Applied / Requested,G,,,
 Status,Status,H,,,
 Has expiry date,Validity,L,open_ended_no,,Open-ended becomes No; any other value is copied as found

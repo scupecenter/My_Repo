@@ -35,6 +35,7 @@ export function RowActions() {
       }
       if (k !== 'j' && k !== 'k') {
         if (!getExtra('peek_keys')) return;
+        if (e.key === '/') { const box = Array.from(document.querySelectorAll<HTMLInputElement>('input[data-table-search]')).find((i) => i.offsetParent !== null || i.getClientRects().length > 0) ?? document.querySelector<HTMLInputElement>('input[data-table-search]'); if (box) { e.preventDefault(); box.focus(); box.select(); } return; }
         const rk = rowKeyOf(e);
         const cur = rowFrom(document.activeElement);
         if (rk === 'n') { const c = newControl(); if (c) { e.preventDefault(); c.click(); } return; }
@@ -47,7 +48,7 @@ export function RowActions() {
       }
       setPeek(null);
       const here = rowFrom(document.activeElement);
-      const any = document.querySelector<HTMLElement>('.gx-row');
+      const any = document.querySelector<HTMLElement>('.gx-row,[data-kbrow]');
       const next = here ? stepRow(rowsOf(here), here, k === 'j' ? 1 : -1) : any ? stepRow(rowsOf(any), null, k === 'j' ? 1 : -1) : null;
       if (!next) return;
       e.preventDefault();
