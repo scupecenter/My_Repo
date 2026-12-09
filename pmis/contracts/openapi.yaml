@@ -4,6 +4,7 @@ info:
   version: 0.15.8603
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.8106 (2026-12-09): R3, the due-date escalation settings screen contract sync (migration 8106, mirror `db/sql/8106_due_date_escalation.sql`). Additive; documents what the server already answers: `GET`/`PUT /settings/due-date-escalation` (System Admin or a delegate of admin.settings; reason and If-Match on the write; ETag carries the version) edit the setting `due_dates.escalation` {enabled (default false), overdue_days, escalate_after_days, quiet_start, quiet_end, channels {in_app, email, push}}; external channels stay off, in-app only is written and the notification preferences decide further delivery. No table, grant or permission change.
     - 0.15.8603 (2026-12-06, FT2-16): the knowledge base (migration 8603, mirror `db/sql/8603_knowledge_values.sql`). Additive, read only, no table: the Lessons Learned register read as a library. `GET /knowledge/lessons?q=&category=&site_id=&offset=&limit=` answers the lessons (title, category, what happened, the lesson, recommendation, where applied, site, link to the record) with a count per category. Needs `view` on the module `lessons_learned` and shows only its regions (plus global records). New System values group `knowledge` (`page_size` 5 to 50, `only_approved`). No grant, role or permission change.
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
     - 0.15.4819 (2026-12-03): U-09 first slice and fold step 1 (migrations 4814 and 4819, mirrors `db/sql/4814_locks_one_view.sql`, `db/sql/4819_register_locks_mirror.sql`). Additive, database only: view `locks_open`, functions `lock_set`, `lock_parity`, kind `register_record` in `entity_locks`. No route or key.
@@ -11650,6 +11651,84 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/NotificationsModule'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/due-date-escalation:
+    get:
+      tags: [settings]
+      operationId: getDueDateEscalation
+      summary: The due-date overdue reminders and escalation ladder (R3, migration 8106)
+      description: '0.15.8106. System Admin or a delegate of admin.settings. The setting `due_dates.escalation`: `enabled` (default false), `overdue_days`, `escalate_after_days`, `quiet_start` and `quiet_end` (hours), `channels` {in_app, email, push}. ETag carries the version.'
+      responses:
+        '200':
+          description: The escalation settings.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enabled, overdue_days, escalate_after_days, quiet_start, quiet_end, channels, version]
+                properties:
+                  enabled: {type: boolean}
+                  overdue_days: {type: array, items: {type: integer}}
+                  escalate_after_days: {type: integer}
+                  quiet_start: {type: integer}
+                  quiet_end: {type: integer}
+                  channels:
+                    type: object
+                    required: [in_app, email, push]
+                    properties:
+                      in_app: {type: boolean}
+                      email: {type: boolean}
+                      push: {type: boolean}
+                  version: {type: integer}
+                  updated_at: {type: string, format: date-time}
+                  updated_by: { oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}] }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setDueDateEscalation
+      summary: Save the due-date escalation settings (R3, migration 8106)
+      description: '0.15.8106. System Admin or a delegate of admin.settings. A reason and `If-Match` (the version) are required; the change is audited.'
+      parameters:
+        - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                enabled: {type: boolean}
+                overdue_days: {type: array, items: {type: integer}}
+                escalate_after_days: {type: integer}
+                quiet_start: {type: integer}
+                quiet_end: {type: integer}
+                channels:
+                  type: object
+                  properties:
+                    in_app: {type: boolean}
+                    email: {type: boolean}
+                    push: {type: boolean}
+                reason: {type: string, minLength: 3, maxLength: 2000}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [version]
+                properties:
+                  version: {type: integer}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
