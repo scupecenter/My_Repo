@@ -37,9 +37,14 @@ $$;
 -- The contract quantity of a warehouse item and where it comes from.
 CREATE OR REPLACE FUNCTION wh_contract_qty(p_item uuid) RETURNS TABLE (qty numeric, source text)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE own numeric; f int[]; total numeric; n integer;
+DECLARE own numeric; f int[]; total numeric; n integer; wh int[];
 BEGIN
-  SELECT i.contract_qty INTO own FROM public.warehouse_items i WHERE i.id = p_item;
+  -- grant-gate: a signed-in actor, and the typed quantity only to a caller who may view the Warehouse (the BOQ branch below keeps its own contract_boq region check).
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  wh := public.wf_actor_regions('warehouse', 'view');
+  IF wh IS NULL OR cardinality(wh) > 0 THEN
+    SELECT i.contract_qty INTO own FROM public.warehouse_items i WHERE i.id = p_item;
+  END IF;
   IF (public.contract_baseline_cfg() ->> 'boq_wins') = 'true' THEN
     f := public.wf_actor_regions('contract_boq', 'view');
     IF f IS NULL OR cardinality(f) > 0 THEN
