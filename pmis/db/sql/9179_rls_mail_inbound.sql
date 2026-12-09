@@ -5,9 +5,9 @@
 -- app_grants.sql re-runs a blanket GRANT on every deploy, so one missed REVOKE would open them to pmis_app.
 --
 -- WHAT THIS CHANGES. Nothing a person can do changes.
---   1. Row-level security is enabled (not forced) with no policy for pmis_app: whatever grant it holds, it sees and
---      writes no row. The BYPASSRLS door owners are unaffected.
---   2. REVOKE ALL on the tables from pmis_app is repeated here and stays in app_grants.sql.
+--   1. Row-level security is enabled and forced, with one definer-only policy (FOR ALL TO pmis_definer) and none for pmis_app:
+--      whatever grant it holds, it sees and writes no row. The BYPASSRLS door owners are unaffected.
+--   2. REVOKE ALL on the tables from sham_app and pmis_app is repeated here and stays in app_grants.sql.
 -- Additive and safe to repeat. Mirror: db/sql/9179_rls_mail_inbound.sql (kept identical to prisma/migrations/9179_rls_mail_inbound/migration.sql).
 
 DO $$
@@ -15,6 +15,12 @@ DECLARE t text;
 BEGIN
   FOREACH t IN ARRAY ARRAY['mail_inbound_addresses', 'mail_inbound_messages', 'mail_inbound_attachments'] LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
+    EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
+    EXECUTE format('DROP POLICY IF EXISTS %I ON public.%I', t || '_definer', t);
+    EXECUTE format('CREATE POLICY %I ON public.%I FOR ALL TO pmis_definer USING (true) WITH CHECK (true)', t || '_definer', t);
     EXECUTE format('REVOKE ALL ON public.%I FROM pmis_app', t);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+      EXECUTE format('REVOKE ALL ON public.%I FROM sham_app', t);
+    END IF;
   END LOOP;
 END $$;
