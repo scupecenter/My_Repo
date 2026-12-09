@@ -583,6 +583,7 @@
     "contract_boq": "Contract Quantities (BOQ)",
     "warranty_dlp": "Warranty / DLP Tracker",
     "tenders": "Bids & Tenders",
+    "rate_cards": "Rate Cards",
     "acceptance_tests": "Acceptance Tests & Commissioning",
     "incidents": "Incidents & Security",
     "mail": "Mail"
