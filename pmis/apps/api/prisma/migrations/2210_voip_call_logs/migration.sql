@@ -245,7 +245,14 @@ BEGIN
 END $$;
 
 -- 4. grants: the door convention, nothing wider
-GRANT SELECT ON call_logs TO pmis_app;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    REVOKE ALL ON call_logs FROM pmis_app;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    REVOKE ALL ON call_logs FROM sham_app;
+  END IF;
+END $$;
 DO $$
 DECLARE f text;
 BEGIN
