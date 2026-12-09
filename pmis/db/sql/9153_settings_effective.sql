@@ -75,14 +75,16 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   SELECT CASE WHEN (i ->> 'found')::boolean THEN i -> 'value' ELSE p_default END FROM (SELECT public.settings_effective_info(p_key, p_project, p_device) AS i) s
 $$;
 
--- Door rule: the value is only answered inside a verified session. Proof, any one of: a signed-in actor (app_actor()), a signed job
--- context (app_ctx_via() = 'job'), any other signed API context (the public pages and the sign-in path run with a signed context and no actor),
--- or a migrator session (app_ctx_legacy(), migrations and tests). A bare pmis_app connection with no signed context gets insufficient_privilege.
+-- Door rule: the scoped layers are only answered inside a verified session. Proof, any one of: a signed-in actor (app_actor()), a signed
+-- job context (app_ctx_via() = 'job'), any other signed API context (the public pages and the sign-in path run with a signed context and no
+-- actor), or a migrator session (app_ctx_legacy(), migrations and tests). A bare application connection with no signed context (the session
+-- guard's load, the ops-limits refresh, a direct service call) gets exactly the global row: it could read the settings table directly before
+-- this migration and keeps that right, and a user, device, project or system value never leaks into a context-less read.
 CREATE OR REPLACE FUNCTION settings_effective(p_key text, p_default jsonb DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
   IF public.app_actor() IS NULL AND public.app_ctx_via() IS DISTINCT FROM 'job' AND public.app_ctx() IS NULL AND NOT public.app_ctx_legacy() THEN
-    RAISE EXCEPTION 'settings_effective: a verified session context is required' USING ERRCODE = 'insufficient_privilege';
+    RETURN coalesce((SELECT s.value FROM public.settings s WHERE s.key = p_key), p_default);
   END IF;
   RETURN public.settings_effective_at(p_key, p_default, NULL, NULL);
 END

@@ -5,6 +5,7 @@
  * What it proves:
  *   - the migration and its mirror are identical, and the lock list names the security-guarding keys;
  *   - settings_effective returns exactly the global row when no scoped value exists, and the default when no layer holds the key;
+ *   - a bare connection with no verified session gets exactly the global row (what it could read before), never a scoped layer;
  *   - with an explicit project and device (trusted code): device beats project beats global beats system; the system layer only fills a gap;
  *   - a user or device row for a locked key is refused (any writer), a system or project row for the same key is accepted, and the
  *     locked key ignores nothing it should read: the project layer still answers, the device layer never does;
@@ -40,13 +41,13 @@ describe('settings effective reader (P-18 wiring)', () => {
   const eff = async (ctx: { device?: string; project?: string }, key = KEY) =>
     (await db.query(`SELECT settings_effective_at($1, '"dflt"'::jsonb, $2, $3) AS v, settings_effective_info($1, $2, $3) AS i`, [key, ctx.project ?? null, ctx.device ?? null])).rows[0];
 
-  it('the door rule: settings_effective answers only inside a verified session (actor, signed job, signed context or migrator)', () => {
+  it('the door rule: without a verified session (actor, signed job, signed context or migrator) the reader answers exactly the global row', () => {
     const fn = mig.slice(mig.indexOf('CREATE OR REPLACE FUNCTION settings_effective(p_key text'));
     expect(fn).toContain('app_actor() IS NULL');
     expect(fn).toContain("app_ctx_via() IS DISTINCT FROM 'job'");
     expect(fn).toContain('app_ctx() IS NULL');
     expect(fn).toContain('NOT public.app_ctx_legacy()');
-    expect(fn).toContain("USING ERRCODE = 'insufficient_privilege'");
+    expect(fn).toContain('FROM public.settings');
   });
 
   it('the migration and its mirror are identical; the lock list names the security-guarding keys', async () => {
@@ -90,11 +91,18 @@ describe('settings effective reader (P-18 wiring)', () => {
     expect((await eff({ device: 'dev-w2' }, LOCKED)).i).toMatchObject({ value: true, scope: 'system', locked: true });
   });
 
-  it('an unsigned pmis_app session without an actor is refused', async () => {
+  it('an unsigned pmis_app session without an actor gets exactly the global row, never a scoped layer', async () => {
     const app = new PgClient({ connectionString: process.env.TEST_DATABASE_URL }); // connects as pmis_app, no signed context
     await app.connect();
     try {
-      await expect(app.query(`SELECT settings_effective($1, '"dflt"'::jsonb) AS v`, [KEY])).rejects.toMatchObject({ code: '42501' });
+      await db.query(`INSERT INTO settings (key, value, updated_at) VALUES ($1, '"glob"'::jsonb, now()) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [KEY]);
+      await db.query(`INSERT INTO settings_scoped (key, scope, value) VALUES ($1, 'system', '"sys-only"'::jsonb) ON CONFLICT DO NOTHING`, [KEY]);
+      // the same answer as reading the settings table directly (pmis_app keeps SELECT on it): the global row, else the default
+      expect((await app.query(`SELECT settings_effective($1, '"dflt"'::jsonb) AS v`, [KEY])).rows[0].v).toBe('glob');
+      expect((await app.query(`SELECT settings_effective($1, '"dflt"'::jsonb) AS v`, ['p18w.never.set'])).rows[0].v).toBe('dflt');
+      // a scoped value never leaks into a context-less read, even where no global row holds the key
+      await db.query(`DELETE FROM settings WHERE key = $1`, [KEY]);
+      expect((await app.query(`SELECT settings_effective($1, '"dflt"'::jsonb) AS v`, [KEY])).rows[0].v).toBe('dflt');
     } finally {
       await app.end();
     }
