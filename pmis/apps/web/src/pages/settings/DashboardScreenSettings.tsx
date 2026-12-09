@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { UI_FEATURES_SEED, useSaveUiFeatures, useUiFeaturesSetting } from '@/api/uiFeatures';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { QueryFallback } from '@/components/States';
 import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { atDefaults, clearDashBrowserKeys, dashBrowserKeys, DASH_SECTION_SEEDS, previewLine, resetSections } from '@/lib/dashScreen';
@@ -22,7 +23,7 @@ export function DashboardScreenSettings() {
   const [rev, setRev] = useState(0);
   const can = canEditDisplayDefaults(me);
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="dsc-error">{errText(q.error, t)}</p>;
-  if (!q.data) return <p className="text-mute">{t('common.loading')}</p>;
+  if (!q.data) return <QueryFallback queries={[q]} testid="dsc-loading" />;
   const secs = q.data.sections as unknown as Record<string, unknown>;
   const pv = previewLine(secs, t('dash.na_short'));
   const defaults = atDefaults(secs);
