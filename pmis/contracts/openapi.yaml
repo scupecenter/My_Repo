@@ -297,6 +297,7 @@ info:
     - 0.15.1365 (2026-12-01): the default card width and section headings of each dashboard tab in Settings > Dashboard (DB-R; migration 1365, mirror `db/sql/1365_dash_default_widths.sql`). `DashboardTabLayout` gains optional `half` and `sections`. Additive: a tab without them behaves as before.
     - 0.15.1239 (2026-11-30): the team safety certificates join the dashboard alerts strip (FINAL-D3 follow-up; migration 1239, mirror `db/sql/1239_dash_strip_team_certs.sql`). Additive, read only. `AlertsStrip.team_certs` (`{expired, soon, lead_days}` or null): active contractor teams whose safety certificate expired or ends within `contractor_rules.safety_cert_lead_days`, for a caller who may view the Contractors register (limited to the regions of that register for a regional caller), null otherwise. One definer function `dash_strip_team_certs()` wraps the read (external_teams is definer-only); no table, setting, grant or permission change besides EXECUTE on that function.
     - 0.15.1239 (2026-11-30): the team safety certificates join the dashboard alerts strip (FINAL-D3 follow-up; migration 1239, mirror `db/sql/1238_dash_strip_team_certs.sql`). Additive, read only. `AlertsStrip.team_certs` (`{expired, soon, lead_days}` or null): active contractor teams whose safety certificate expired or ends within `contractor_rules.safety_cert_lead_days`, for a caller who may view the Contractors register (limited to the regions of that register for a regional caller), null otherwise. One definer function `dash_strip_team_certs()` wraps the read (external_teams is definer-only); no table, setting, grant or permission change besides EXECUTE on that function.
+    - 0.15.1463 (2026-12-04): capacity by person (ENG-16; migration 1463, mirror `db/sql/1463_capacity_by_person.sql`). Additive, off by default. New `GET /capacity/people` (the weekly hours of each person against the effort of the open tasks they hold). The `capacity.plan` setting gains `by_person` (`enabled`, `hours_per_day`, `default_weekly_hours`) and `people` (`user_id`, `weekly_hours`). `GET /reports/workload` items and `no_holder` gain `days` and `unestimated` (open tasks weighted by the capacity plan effort entries).
     - 0.15.1070 (2026-11-30): the dashboard alerts strip (FINAL-D3). Additive, no migration, read only. `GET /dashboard/alerts-strip` (`getDashboardAlertsStrip`, schema `AlertsStrip`): one strip over what the system already watches. `expiries`: for each register of the setting `expiry.radar` (Settings, Expiry radar), the approved current records whose date has passed or falls within the longest lead time, limited to the regions the caller may view in that register. `failed_jobs` (failed job runs of the last 24 hours) and `link_health` (declared register links with dangling rows) are filled for a System Admin and null for anyone else. No new table or setting; no grant, role or permission change.
     - 0.15.805 (2026-11-28): dashboard item 11, map pin clustering and colour legend at low zoom on the tile map. No API change (browser only); the contract is unchanged.
     - 0.15.802 (2026-11-28): two dashboard cards, `sites_treemap` (sites by region and status) and `pipeline_funnel` (sites per milestone), added to the card catalogue of Settings, Screens, Dashboard (migration 0802, mirror `db/sql/801_dash_treemap_funnel.sql`). Additive; no endpoint or schema change, they read the numbers of `GET /dashboard`.
@@ -14789,6 +14790,27 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /capacity/people:
+    get:
+      tags: [insights]
+      operationId: getCapacityPeople
+      summary: The weekly hours of each person against the effort of the open tasks they hold (ENG-16)
+      description: 'Capacity = weekly hours of the person (own entry, else the default) x utilization. Demand = open tasks the person has claimed (open, entry, in review, in approval; not N/A) by planned date, else due date (late ones count in the first week), times the effort of the task definition in hours. Unclaimed tasks are one separate row, never split over people. Empty with `enabled` false while `by_person.enabled` is off. Needs `view` on `sites` and `reports`, region scoped; a region-limited caller sees only people who hold tasks in those regions. No permission change.'
+      x-db-path: task_instances
+      parameters:
+      - name: region_id
+        in: query
+        required: false
+        schema: { $ref: '#/components/schemas/RegionId' }
+      responses:
+        '200':
+          description: The plan by person.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CapacityPeople'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/login-page:
     get:
       tags: [settings]
@@ -25474,8 +25496,8 @@ paths:
     get:
       tags: [insights]
       operationId: getWorkload
-      summary: Open and late tasks per holder (0.4.10, X5)
-      description: A claimed task counts for its claimant, an unclaimed one for everyone who could act on its level. Late = the SLA is past its maximum. A level nobody can hold is counted under `no_holder`. Needs `view` on `reports` and `sites`, limited to the regions both cover. Reassign with `POST /tasks/reassign` (B12b).
+      summary: Open and late tasks per holder (0.4.10, X5; effort weight 0.15.1463)
+      description: A claimed task counts for its claimant, an unclaimed one for everyone who could act on its level. Late = the SLA is past its maximum. A level nobody can hold is counted under `no_holder`. Needs `view` on `reports` and `sites`, limited to the regions both cover. Reassign with `POST /tasks/reassign` (B12b). 0.15.1463 adds `days` and `unestimated`, the open tasks weighted by the effort entries of the `capacity.plan` setting (0666), read through its door, with no permission change.
       parameters:
       - {name: region_id, in: query, schema: {type: integer, minimum: 1, maximum: 99}}
       - {name: stage_code, in: query, schema: {type: string}}
@@ -38621,7 +38643,7 @@ components:
     CapacityPlanSettings:
       type: object
       description: '0.15.595. Setting `capacity.plan` (migration 0666).'
-      required: [skills, crews, efforts, days_per_week, utilization_pct, horizon_weeks, version, can_edit]
+      required: [skills, crews, efforts, days_per_week, utilization_pct, horizon_weeks, by_person, people, version, can_edit]
       properties:
         skills: { type: array, maxItems: 30, items: { $ref: '#/components/schemas/CapacitySkill' } }
         crews: { type: array, maxItems: 200, items: { $ref: '#/components/schemas/CapacityCrew' } }
@@ -38629,6 +38651,8 @@ components:
         days_per_week: { type: integer, minimum: 1, maximum: 7 }
         utilization_pct: { type: integer, minimum: 10, maximum: 100 }
         horizon_weeks: { type: integer, minimum: 1, maximum: 26 }
+        by_person: { $ref: '#/components/schemas/CapacityByPerson' }
+        people: { type: array, maxItems: 500, items: { $ref: '#/components/schemas/CapacityPerson' } }
         updated_at: { type: [string, 'null'], format: date-time }
         updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
         version: { type: integer, description: The ETag value. }
@@ -38645,6 +38669,8 @@ components:
             days_per_week: { type: integer, minimum: 1, maximum: 7 }
             utilization_pct: { type: integer, minimum: 10, maximum: 100 }
             horizon_weeks: { type: integer, minimum: 1, maximum: 26 }
+            by_person: { $ref: '#/components/schemas/CapacityByPerson' }
+            people: { type: array, maxItems: 500, items: { $ref: '#/components/schemas/CapacityPerson' } }
     CapacityCell:
       type: object
       required: [capacity_days, demand_days, load_pct, status]
@@ -38682,6 +38708,56 @@ components:
                     name_en: { type: string }
                     name_ar: { type: string }
                     cells: { type: array, items: { $ref: '#/components/schemas/CapacityCell' } }
+    CapacityByPerson:
+      type: object
+      additionalProperties: false
+      description: 'ENG-16. The by-person view of /capacity. Off by default. Efforts stay in person-days; hours = person_days x hours_per_day.'
+      required: [enabled, hours_per_day, default_weekly_hours]
+      properties:
+        enabled: { type: boolean, default: false }
+        hours_per_day: { type: number, minimum: 1, maximum: 24, default: 8 }
+        default_weekly_hours: { type: number, minimum: 1, maximum: 168, default: 40 }
+    CapacityPerson:
+      type: object
+      additionalProperties: false
+      required: [user_id, weekly_hours]
+      properties:
+        user_id: { type: string, format: uuid }
+        weekly_hours: { type: number, minimum: 0, maximum: 168, description: The weekly hours of a person who differs from the default. }
+    CapacityHoursCell:
+      type: object
+      required: [capacity_hours, demand_hours, load_pct, status]
+      properties:
+        capacity_hours: { type: number }
+        demand_hours: { type: number }
+        load_pct: { type: [integer, 'null'], description: 'Null when the person has no capacity.' }
+        status: { type: string, enum: [none, ok, tight, over] }
+    CapacityPeople:
+      type: object
+      required: [enabled, weeks, people, unassigned, undated_tasks]
+      properties:
+        enabled: { type: boolean, description: 'False while by_person.enabled is off; the other fields are then empty.' }
+        weeks: { type: array, items: { type: string, format: date }, description: The Monday of each week. }
+        undated_tasks: { type: integer }
+        unassigned:
+          type: object
+          description: Open tasks nobody has claimed. Their hours are not split over the people who could take them.
+          required: [unestimated, demand_hours]
+          properties:
+            unestimated: { type: array, items: { type: integer } }
+            demand_hours: { type: array, items: { type: number } }
+        people:
+          type: array
+          items:
+            type: object
+            required: [person, weekly_hours, configured, off_matrix, unestimated, cells]
+            properties:
+              person: { $ref: '#/components/schemas/UserRef' }
+              weekly_hours: { type: number }
+              configured: { type: boolean, description: 'True when the person has an own entry; false when the default applies.' }
+              off_matrix: { type: boolean, description: 'True when the person is named in no Responsibility Matrix cell (directly, by a current role assignment or through a group). A warning only.' }
+              unestimated: { type: array, items: { type: integer }, description: 'Per week: claimed tasks with no effort entry.' }
+              cells: { type: array, items: { $ref: '#/components/schemas/CapacityHoursCell' } }
     LoginPage:
       type: object
       description: '0.15.97. Settings, Screens, Login page (setting `ui.login_page`, migration 0197).'
@@ -43451,7 +43527,7 @@ components:
           type: array
           items:
             type: object
-            required: [holder, team, open, late, by_level]
+            required: [holder, team, open, late, by_level, days, unestimated]
             properties:
               holder: {$ref: '#/components/schemas/UserRef'}
               team: {type: string, enum: [cw, te, both, none]}
@@ -43463,12 +43539,16 @@ components:
                   entry: {type: integer}
                   review: {type: integer}
                   approve: {type: integer}
+              days: {type: number, description: '0.15.1463. Sum of the person-days of the holder’s open tasks that have an effort entry in the capacity.plan setting (0666), one decimal; a task with several effort entries sums them. Zero when no task has an entry.'}
+              unestimated: {type: integer, description: '0.15.1463. Open tasks of the holder with no effort entry in capacity.plan: they carry no days until one is added.'}
         no_holder:
           type: object
-          required: [open, late]
+          required: [open, late, days, unestimated]
           properties:
             open: {type: integer}
             late: {type: integer}
+            days: {type: number, description: '0.15.1463. As items.days, for the tasks no one can hold.'}
+            unestimated: {type: integer, description: '0.15.1463. As items.unestimated, for the tasks no one can hold.'}
     BlockedBy:
       type: object
       required: [task_id, state, blocked, items]
