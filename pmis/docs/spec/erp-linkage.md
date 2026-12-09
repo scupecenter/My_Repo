@@ -1,14 +1,14 @@
-# ERP linkage (the Integrations section)
+# ERP linkage (the Integration section)
 
 Status: approved for build, in phases (see "Phases"). Every capability is SWITCHED OFF by default. When a System Admin activates a link, it works end to end with nothing missing except the activation itself, against any ERP.
 
 ## What it is
-One standalone tab in Administration > Settings named **Integrations**: the complete place to connect the system to any ERP, in both directions, with master-data ownership, stable external identifiers, two-way field and value mapping, conflict rules, retries, a sync journal, scheduling, reconciliation, health and rollback. It reuses the machinery that already works: the inbound receiver (migration 4084), the outbound webhook service (0612), personal API tokens (0890) and the BI feed (1701), master import and export, register links (0409/0410/0713), link fills (0772), link triggers (0629), the entity-related reader, alert rules, the settings hub (search, change log, bundle) and region RLS.
+One standalone tab in Administration > Settings named **Integration**: the complete place to connect the system to any ERP, in both directions, with master-data ownership, stable external identifiers, two-way field and value mapping, conflict rules, retries, a sync journal, scheduling, reconciliation, health and rollback. It reuses the machinery that already works: the inbound receiver (migration 4084), the outbound webhook service (0612), personal API tokens (0890) and the BI feed (1701), master import and export, register links (0409/0410/0713), link fills (0772), link triggers (0629), the entity-related reader, alert rules, the settings hub (search, change log, bundle) and region RLS.
 
 Non-goals: no ERP-specific code in core (per-ERP shape lives in connector templates, which are data); no SOAP adapter in core (middleware); no change to any behavior while every switch is off.
 
 ## The tab and its screens
-New tab `integrations` in `Settings.tsx`, all sections adminOnly. Sections: **Links** (the list of ERP links, each with a status), **Link editor** (one link: channel, mapping, ownership, policies, schedule), **Identities**, **Ownership**, **Conflicts**, **Journal**, **Dead letter**, **Runs**, **Reconciliation**, **Health**, **Templates**. Existing screens stay where they are and are linked (alerts > outbound, security > tokens, data > imports/export/schedules/bi, identity); nothing moves in this build.
+New tab `integration` in `Settings.tsx`, routes `/settings/integration/<section>`, labels and screen text under the i18n namespace `integration.*` (English and Arabic from the first screen); all sections adminOnly. The tab's display name is Integration (singular). Internal names (tables, doors, migration names, the permission key) keep their existing forms; the singular is the UI naming only. Sections: **Links** (the list of ERP links, each with a status), **Link editor** (one link: channel, mapping, ownership, policies, schedule), **Identities**, **Ownership**, **Conflicts**, **Journal**, **Dead letter**, **Runs**, **Reconciliation**, **Health**, **Templates**. Existing screens stay where they are and are linked (alerts > outbound, security > tokens, data > imports/export/schedules/bi, identity); nothing moves in this build.
 
 A **link** is the unit of activation: one row joining a channel (REST receiver, webhook, file, email), one or more registers, mappings, policies and a schedule. A new link is created in test mode with every switch off.
 
@@ -127,7 +127,7 @@ H9. Self-service subscription API: an authenticated, scope-limited endpoint for 
 - Contract-visible changes carry Versions entries; internal doors do not.
 
 ## Features matrix
-All 61 items with their complete feature set. Screen names are sections of the Integrations tab unless marked (existing). Permission: SA = System Admin today, IA = `integrations.admin` delegate after Phase 3. Audit: every change is reason + If-Match + audit row + settings change log; sync events add journal rows.
+All 61 items with their complete feature set. Screen names are sections of the Integration tab unless marked (existing). Permission: SA = System Admin today, IA = `integrations.admin` delegate after Phase 3. Audit: every change is reason + If-Match + audit row + settings change log; sync events add journal rows.
 
 | # | Status | User-visible capability | Screen | API / door | Automation | Permission | Audit trail |
 |---|---|---|---|---|---|---|---|
@@ -313,4 +313,4 @@ Every configurable value of the section, in four scopes. Nothing is hardcoded: e
 3. Identities + permission key (design reported first), journal, dead letter, runs/scheduling, delta/tombstones/batch, reconciliation, health + alerting, masking, connector templates, rollback (28, 26, 10, 27, 13-15, 34, 37, 38, 32, 41, 35).
 
 ## Isolation
-The build is one removable stack per phase: a module folder under `apps/api/src/integrations`, its migrations, and the tab's screens under `apps/web/src/pages/settings/integrations`. Existing services (inbound, outbound, tokens, BI feed, links) gain additive columns and doors only; when every switch is off their behavior is byte-identical to today.
+The build is one removable stack per phase: a module folder under `apps/api/src/integrations`, its migrations, and the tab's screens under `apps/web/src/pages/settings/integration`. Existing services (inbound, outbound, tokens, BI feed, links) gain additive columns and doors only; when every switch is off their behavior is byte-identical to today.
