@@ -1,4 +1,5 @@
 import { EvidenceDot, type EvidenceDotData } from "./EvidenceDot";
+import { fmtNum } from '@/lib/format';
 import { Fragment, useEffect, useRef, useState, type ClipboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import type { SiteMasterMenuItem } from "@/api/siteMaster";
@@ -901,9 +902,7 @@ export function SiteMasterGrid({
                   {t("siteMaster.selection", {
                     count: selCells,
                     numbers: selNumbers,
-                    sum: selSum.toLocaleString(ar ? "ar" : "en", {
-                      maximumFractionDigits: 2,
-                    }),
+                    sum: fmtNum(selSum, ar ? "ar" : "en", { maximumFractionDigits: 2 }),
                   })}
                   {rangeEdit && rect.r1 > rect.r0 ? (
                     <button
