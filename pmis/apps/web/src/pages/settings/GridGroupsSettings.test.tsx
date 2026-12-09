@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { App } from '@/App';
 import { renderApp, signIn } from '@/test/utils';
 
-describe('Settings > Screens > Tables > Register row grouping (0.15.1413)', () => {
+describe('Settings > Screens > Tables > Register row grouping (0.15.9525)', () => {
   it('is off by default; the admin turns it on with a reason', async () => {
     await signIn('pm');
     renderApp(<App />, { route: '/admin/settings/screens/tables' });
