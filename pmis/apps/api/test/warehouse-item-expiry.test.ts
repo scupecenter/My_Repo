@@ -2,9 +2,11 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 import { randomBytes } from "node:crypto";
 import type { Client as PgClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { makeUser, startApp, superDb } from "./helpers";
+import { makeUser, startApp, superDb, beginAs } from "./helpers";
 import { regCell } from "./reg-helpers";
 import { Actor, addAssignment, newRole, plainAdmin } from "./wf-helpers";
+// The radar runs only under the signed job context (9502 door rule), as the background job does.
+const radarJob = async (c: PgClient, text: string) => { await c.query('BEGIN'); try { await beginAs(c, null, { via: 'job', jobName: 'expiry_radar' }); return await c.query(text); } finally { await c.query('COMMIT'); } };
 
 /**
  * Migration 1367 (FINAL-T4): warehouse_items.expiry_date and its entry in the expiry radar (0360). The item writer takes and audits the date; the radar notices the
@@ -70,7 +72,7 @@ describe("warehouse item expiry date (1367)", () => {
     await mk(`RAD-${U}-E`, 10, false);
     await mk(`RAD-${U}-F`, -3);
 
-    await db.query("SELECT expiry_radar_notify()");
+    await radarJob(db, "SELECT expiry_radar_notify()");
     const first = await notices(holder.id);
     const mine = first.filter((x) => x.title.includes(`RAD-${U}-`));
     expect(mine.map((x) => x.title).sort()).toEqual([
@@ -81,10 +83,10 @@ describe("warehouse item expiry date (1367)", () => {
     expect(await notices(other.id)).toEqual([]);
 
     // once per item, date and step; a date that changed is a new notice
-    await db.query("SELECT expiry_radar_notify()");
+    await radarJob(db, "SELECT expiry_radar_notify()");
     expect((await notices(holder.id)).filter((x) => x.title.includes(`RAD-${U}-`))).toHaveLength(2);
     await db.query(`UPDATE warehouse_items SET expiry_date = cal_today() + 12 WHERE id = $1`, [a]);
-    await db.query("SELECT expiry_radar_notify()");
+    await radarJob(db, "SELECT expiry_radar_notify()");
     expect((await notices(holder.id)).filter((x) => x.title.includes(`Expiry in 14 days or less: Warehouse item RAD-${U}-A`))).toHaveLength(1);
 
     // the radar changes no item

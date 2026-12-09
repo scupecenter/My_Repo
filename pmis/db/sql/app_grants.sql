@@ -186,3 +186,5 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON warehouse_item_suppliers, warehouse_r
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON gate_passed_events FROM sham_app, pmis_app;  -- 8108 / 9156: stored gate-passed events are written only by gate_passed_scan (owner sham_definer); reads stay row-scoped to the site's region (RLS)
 REVOKE ALL ON marketplace_releases, marketplace_requests FROM sham_app, pmis_app;  -- 9401/9402: only through the marketplace doors
 REVOKE ALL ON goals, goal_key_results, goal_links, record_pages FROM sham_app, pmis_app;  -- 4245: goals, their key results and links, and record pages only through the goal_* / record_page definer functions (owner pmis_definer)
+REVOKE EXECUTE ON FUNCTION ent_lock_list(text), expiry_radar_notify(date) FROM PUBLIC, sham_app, pmis_app;  -- 9502: explicit, not left on the PostgreSQL default; the door rule in the function bodies is the gate
+GRANT EXECUTE ON FUNCTION ent_lock_list(text), expiry_radar_notify(date) TO sham_app, pmis_app;  -- 9502: the API calls the lock list as a signed-in person and the radar as the signed expiry_radar job
