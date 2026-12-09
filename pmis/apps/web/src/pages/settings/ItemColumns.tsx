@@ -22,7 +22,7 @@ export function ItemColumns() {
   const saveName = async (c: ItemColumn, body: Record<string, unknown>) => {
     if (inReason.trim().length < 3) throw new Error(t('itemcols.inline_need_reason'));
     try { await save.mutateAsync({ col: c, body: { ...body, reason: inReason.trim() } as never }); }
-    catch (e) { throw new Error(e instanceof Error ? e.message : t('errors.generic')); }
+    catch (e) { throw new Error(e instanceof Error ? e.message : t('errors.generic'), { cause: e }); }
   };
   const forbidden = q.error instanceof ApiError && q.error.status === 403;
   const cols = q.data ?? [];
