@@ -451,6 +451,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | team_scope_match_scopes | KEEP | Team scope rules. |
 | data_reset_marker | KEEP | The marker of a running reset (migration 0146): empty outside the reset's own transaction. |
 | settings_scoped | KEEP | Scoped settings (system, project, user, device), migration 9152: configuration, kept by a reset. |
+| report_schedules | KEEP | Report Center schedules (1847): configuration; a removed schedule is hidden (removed_at), never deleted. |
+| report_designs | KEEP | Saved report designs of the Report Center (1870): configuration. |
 
 ### Master data of companies, between users, preferences (KEEP)
 
@@ -502,6 +504,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | status_updates | KEEP | Weekly status updates by region or team (append-only by design, never removed); see Open. |
 | data_reset_requests | KEEP | The requests of the Settings reset (migration 0146): who asked, who approved, who ran, the backup, the result. Evidence, never deleted. |
 | data_reset_request_files | KEEP | The files of each Settings reset and where they went (moved, missing, refused). Evidence, never deleted. |
+| report_deliveries | KEEP | The Report Center delivery log (1839): a snapshot of each sent report with its as-of time. Evidence, never deleted. |
+| report_delivery_recipients | KEEP | The recipients of each delivery (1839); the row follows its report_deliveries row. |
 
 ### MIXED
 
