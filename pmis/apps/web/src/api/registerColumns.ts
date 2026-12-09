@@ -81,6 +81,14 @@ export function useSetColumnPrefill(key: string) {
   });
 }
 
+/** 5100 (SUP-81): the starting width of a column in the register grid (60 to 600 px, null = screen default); display only, a person's own resize wins. */
+export function useSetColumnWidth(key: string) {
+  const settle = useSettle(key);
+  return useMutation<{ code: string; version: number; width_px: number | null }, ApiError, { code: string; version?: number; width_px: number | null; reason: string }>({
+    mutationFn: ({ code, version, width_px, reason }) => api.put(`/registers/${key}/fields/${code}/width`, { version, body: { width_px, reason } }), onSettled: settle,
+  });
+}
+
 /** 8005 (C3-19): the warn_duplicates flag of a text column; the form and the record warn when another current record of the register holds the same value (warn only). */
 export function useSetColumnWarnDuplicates(key: string) {
   const settle = useSettle(key);
