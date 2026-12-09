@@ -126,7 +126,7 @@ export function StatusUpdates() {
   const weeks = [...new Set(items.map((i) => i.week_start))];
   return (
     <div data-testid="page-status-updates">
-      <PageHeader title={t('weekly.title')} subtitle={t('weekly.subtitle')} />
+      <PageHeader title={t('weekly.title')} subtitle={t('weekly.subtitle')} settings="status_updates" />
       <RegionHealthBoard />
       <Toolbar
         filters={<>

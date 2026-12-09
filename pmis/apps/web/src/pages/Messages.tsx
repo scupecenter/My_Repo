@@ -1,3 +1,4 @@
+import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
 import { ArrowLeft, Send, SquarePen } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useEffect, useState } from 'react';
@@ -145,7 +146,8 @@ export function Messages() {
   return (
     <div data-testid="page-messages">
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <h1 className="me-auto text-2xl font-bold">{t('nav.messages')}</h1>
+        <h1 className="text-2xl font-bold">{t('nav.messages')}</h1>
+        <span className="me-auto"><ScreenSettingsLink screen="messages" /></span>
         <button className="btn btn-accent" data-testid="messages-new" onClick={() => setComposing(true)}><SquarePen size={16} />{t('messages.new')}</button>
       </div>
       <div className="card grid min-h-[calc(100dvh-9rem)] overflow-hidden md:grid-cols-[22rem_1fr]">

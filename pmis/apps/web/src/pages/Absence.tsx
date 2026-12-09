@@ -1,3 +1,4 @@
+import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
 import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -105,7 +106,7 @@ export function Absence() {
   });
   return (
     <div data-testid="page-absence" className="space-y-4">
-      <div><h1 className="text-2xl font-bold">{t('absence.title')}</h1><p className="text-mute">{t('absence.subtitle')}</p></div>
+      <div><div className="flex flex-wrap items-center gap-2"><h1 className="text-2xl font-bold">{t('absence.title')}</h1><span className="ms-auto"><ScreenSettingsLink screen="absence" /></span></div><p className="text-mute">{t('absence.subtitle')}</p></div>
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="card space-y-3 p-4" data-testid="absence-form">
           <h2 className="font-bold">{t('absence.record')}</h2>

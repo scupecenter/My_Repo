@@ -7,7 +7,8 @@ import en from '@/i18n/en.json';
 import { SETTINGS_TABS } from '@/pages/settings/Settings';
 import { Sites } from '@/pages/Sites';
 import { Approvals } from '@/pages/Approvals';
-import { SCREEN_SETTINGS, canOpenScreenSettings, screenSettingsLabelKey, screenSettingsPath, type ScreenKey } from '@/lib/screenSettings';
+import { NAV } from '@/components/navItems';
+import { NAV_SCREEN, SCREEN_SETTINGS, canOpenScreenSettings, screenSettingsLabelKey, screenSettingsPath, type ScreenKey } from '@/lib/screenSettings';
 import { renderApp, signIn } from '@/test/utils';
 
 const keys = Object.keys(SCREEN_SETTINGS) as ScreenKey[];
@@ -27,6 +28,17 @@ describe('settings gear: central map', () => {
     expect(typeof dig(en, label)).toBe('string');
     expect(typeof dig(ar, label)).toBe('string');
     expect(screenSettingsPath(k)).toMatch(/^\/admin\/settings\//);
+  });
+
+  it('gives every NAV key a gear row or lists it as gearless on purpose', () => {
+    const gearless = ['admin.settings', 'data_reset', 'recycle_bin', 'announcements'];
+    for (const n of NAV) {
+      expect(n.key in NAV_SCREEN, n.key).toBe(true);
+      const row = NAV_SCREEN[n.key];
+      if (row === null) expect(gearless, n.key).toContain(n.key);
+      else expect(row in SCREEN_SETTINGS, n.key).toBe(true);
+    }
+    expect(Object.keys(NAV_SCREEN).filter((k) => !NAV.some((n) => n.key === k))).toEqual([]);
   });
 
   it('points the moved settings at their new Settings sections', () => {
@@ -73,4 +85,18 @@ describe('settings gear: on screens', () => {
     const gear = await screen.findByTestId('screen-settings-link');
     expect(gear.getAttribute('aria-label')).toBe(`${ar.screenSettings.title}: ${ar.settings.section_workflow_editor}`);
   });
+});
+
+describe('settings review item 12: the gear is on every NAV screen that has a row (not only in the map)', () => {
+  it.each([
+    ['/workload', 'workload', () => import('@/pages/Workload').then((m) => <m.Workload />)],
+    ['/status-updates', 'status_updates', () => import('@/pages/StatusUpdates').then((m) => <m.StatusUpdates />)],
+    ['/messages', 'messages', () => import('@/pages/Messages').then((m) => <m.Messages />)],
+    ['/absence', 'absence', () => import('@/pages/Absence').then((m) => <m.Absence />)],
+  ])('%s shows the gear of %s', async (route, screen_, load) => {
+    await signIn('pm');
+    const ui = await load();
+    renderApp(<Routes><Route path={route} element={ui} /></Routes>, { route });
+    expect((await screen.findByTestId('screen-settings-link', {}, { timeout: 10_000 })).getAttribute('data-screen')).toBe(screen_);
+  }, 30_000);
 });
