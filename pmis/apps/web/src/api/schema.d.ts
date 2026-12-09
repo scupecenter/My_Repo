@@ -26028,6 +26028,16 @@ export interface components {
             /** @description 0.15.863. The map link of the route planner: empty (the built-in default) or an https address with {points}. Optional in a stored section. */
             route_link_url?: string;
         };
+        /** @description 0.15.925 (migration 7241). Print and save as PDF of a register record or list view: the paper orientation of each, the printed-by line and a foot note per language. */
+        UiPrint: {
+            /** @enum {string} */
+            orientation_views: "landscape" | "portrait";
+            /** @enum {string} */
+            orientation_records: "landscape" | "portrait";
+            show_printed_by: boolean;
+            footer_note_en: string;
+            footer_note_ar: string;
+        };
         /** @description 0.15.262. The unsaved-changes guard: the master switch and one switch per area. */
         UiUnsavedGuard: {
             enabled: boolean;
@@ -26069,6 +26079,7 @@ export interface components {
             contractor_watch: components["schemas"]["UiContractorWatch"];
             cpm: components["schemas"]["UiCpm"];
             field_first: components["schemas"]["UiFieldFirst"];
+            print: components["schemas"]["UiPrint"];
         };
         UiFeaturesPatch: {
             avatars?: components["schemas"]["UiAvatars"];
@@ -26099,6 +26110,7 @@ export interface components {
             contractor_watch?: components["schemas"]["UiContractorWatch"];
             cpm?: components["schemas"]["UiCpm"];
             field_first?: components["schemas"]["UiFieldFirst"];
+            print?: components["schemas"]["UiPrint"];
         };
         UiFeaturesSetting: {
             sections: components["schemas"]["UiFeatures"];

@@ -123,6 +123,32 @@ export function InterfaceSettings() {
         </label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!can || v.panel.mode !== 'side_panel'} data-testid="ui-panel-tabs" checked={v.panel.show_tabs} onChange={(e) => set('panel', { show_tabs: e.target.checked })} />{t('ui.panel_tabs')}</label>
       </section>
+      <section className="card space-y-3 p-4" data-testid="ui-print">
+        <div>
+          <h2 className="font-bold">{t('ui.print_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.print_note')}</p>
+        </div>
+        <div className="flex flex-wrap gap-4">
+          {(['orientation_views', 'orientation_records'] as const).map((k) => (
+            <label key={k} className="block text-sm font-semibold">{t(`ui.print_${k}`)}
+              <select className="input mt-1 w-auto font-normal" disabled={!can} data-testid={`ui-print-${k}`} value={v.print[k]} onChange={(e) => set('print', { [k]: e.target.value as 'landscape' | 'portrait' })}>
+                <option value="landscape">{t('ui.print_landscape')}</option>
+                <option value="portrait">{t('ui.print_portrait')}</option>
+              </select>
+              <FieldErr errs={errs} path={`/sections/print/${k}`} />
+            </label>
+          ))}
+        </div>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!can} data-testid="ui-print-printed-by" checked={v.print.show_printed_by} onChange={(e) => set('print', { show_printed_by: e.target.checked })} />{t('ui.print_printed_by')}</label>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {(['footer_note_en', 'footer_note_ar'] as const).map((k) => (
+            <label key={k} className="block text-sm font-semibold">{t(`ui.print_${k}`)}
+              <input className="input mt-1 w-full font-normal" maxLength={200} dir={k === 'footer_note_ar' ? 'rtl' : 'ltr'} disabled={!can} data-testid={`ui-print-${k}`} value={v.print[k]} onChange={(e) => set('print', { [k]: e.target.value })} />
+              <FieldErr errs={errs} path={`/sections/print/${k}`} />
+            </label>
+          ))}
+        </div>
+      </section>
       <section className="card space-y-3 p-4" data-testid="ui-guard">
         <div>
           <h2 className="font-bold">{t('ui.guard_title')}</h2>

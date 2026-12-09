@@ -1,4 +1,4 @@
-import { FileDown, FileSpreadsheet, FileUp } from 'lucide-react';
+import { FileDown, FileSpreadsheet, FileUp, Printer } from 'lucide-react';
 import { useDownloadGate } from '@/lib/downloadGate';
 import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -8,6 +8,7 @@ import { isAdmin } from '@/lib/perm';
 import { downloadTemplate, useBatches, useTemplates } from '@/api/registers';
 import { batchPath, type ImportBatch, type Template } from '@/api/types';
 import { PageHeader } from '@/components/PageHeader';
+import { usePrintAction } from '@/components/PrintAction';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { WhatChangedButton } from '@/components/TemplateChanges';
 import { ExportLog } from '@/components/ExportLog';
@@ -54,10 +55,12 @@ export function TemplatesPage() {
   const items: ImportBatch[] = batches.data?.items ?? [];
   const tplName = (id: string) => { const x = templates.data?.find((y) => y.template_id === id); return x ? nameOf(x) : id; };
 
+  const printer = usePrintAction();
   return (
     <div data-testid="page-templates">
       <PageHeader title={t('tpl.title')} subtitle={t('tpl.subtitle')} settings="templates" context={
         <span className="ms-auto flex flex-wrap gap-1">
+          <button type="button" className="btn" data-testid="tpl-print" disabled={printer.locked} title={printer.locked ? printer.note : t('print.hint')} onClick={() => printer.run(t('tpl.title'), undefined)}><Printer size={16} aria-hidden />{t('print.button')}</button>
           <Link className="btn px-2 py-1 text-xs" to="/admin/settings/data/mapping" data-testid="tpl-mapping-link">{t('tmap.title')}</Link>
           {isAdmin(me.data) && <Link className="btn px-2 py-1 text-xs" to="/templates/master-import" data-testid="tpl-master-import-link">{t('mi.title')}</Link>}
         </span>} />
