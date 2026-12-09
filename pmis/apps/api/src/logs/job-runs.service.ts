@@ -100,7 +100,8 @@ export class JobRunsService implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   evaluateAlerts(): Promise<number | null> {
-    return this.run('security_alerts', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT sec_alerts_evaluate() AS n`)[0]?.n ?? 0));
+    // 9540 (LG-05): the same run raises the alert `admin_override` for each admin override a person made in the last 6 hours (once per audit row)
+    return this.run('security_alerts', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT sec_alerts_evaluate() + admin_override_alert_scan() AS n`)[0]?.n ?? 0));
   }
 
   /** Q462 (migration 0073): the historical-load waiver closes itself 30 days after it was opened (audited). The effective state never waits for this job. */
