@@ -19,6 +19,7 @@ import { Departments } from '@/pages/Departments';
 import { IdBadge } from '@/components/PersonTag';
 import { type EmailChangeRequestAdmin, type PhoneChangeRequestAdmin, useDecideEmailChange, useDecidePhoneChange, useEmailChangeRequests, usePhoneChangeRequests } from '@/api/profile';
 import { fmtDateTime } from '@/lib/time';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { UnifiedFilter } from '@/components/UnifiedFilter';
 import { decodeFilter, encodeFilter } from '@/api/views';
 
@@ -217,11 +218,28 @@ export function Users() {
   const items = users.data?.items ?? [];
   const chosen = Object.values(sel);
   const toggle = (u: User) => setSel((s) => { const n = { ...s }; if (n[u.id]) delete n[u.id]; else n[u.id] = u; return n; });
+  const uid = (u: User) => u.employee_id ?? u.id;
+  const cols: StdCol<User>[] = [
+    { id: 'select', label: '', w: 44, min: 44, max: 44, pinned: true, action: true, cell: (u) => <input type="checkbox" aria-label={t('users.select', { name: u.display_name })} data-testid={`user-select-${uid(u)}`} checked={!!sel[u.id]} onChange={() => toggle(u)} />, text: () => '' },
+    { id: 'name', label: t('users.name'), w: 220, min: 120, cell: (u) => <span className="inline-flex items-baseline gap-1">{u.display_name}{u.employee_id && <IdBadge employeeId={u.employee_id} />}</span>, text: (u) => `${u.display_name} ${u.employee_id ?? ''}` },
+    { id: 'email', label: t('users.email'), w: 240, min: 120, cell: (u) => <span className="text-mute" dir="ltr">{u.email}</span>, text: (u) => u.email ?? '' },
+    { id: 'department', label: t('users.department'), w: 160, min: 90, cell: (u) => <span data-testid={`user-dept-${uid(u)}`}>{u.department ? (ar && u.department.name_ar) || u.department.name_en : <span className="text-mute">—</span>}</span>, text: (u) => (u.department ? (ar && u.department.name_ar) || u.department.name_en : '') },
+    { id: 'status', label: t('users.status'), w: 140, min: 90, cell: (u) => <span className={`chip ${STATUS_TONE[u.status]}`} data-testid={`user-status-${uid(u)}`}>{t(`userStatus.${u.status}`)}</span>, text: (u) => t(`userStatus.${u.status}`) },
+    { id: 'flags', label: t('users.flags'), w: 200, min: 90, multi: true, cell: (u) => <span className="inline-flex flex-wrap gap-1"><LocalBadges user={u} /><TwoFactorBadge user={u} /><MfaBadge user={u} /></span>, text: () => '', action: true },
+    { id: 'actions', label: '', w: 360, min: 200, multi: true, action: true, text: () => '', cell: (u) => (
+      <span className="inline-flex flex-wrap gap-1">
+        <Link className="btn" data-testid={`user-open-${uid(u)}`} to={`/admin/users/${u.id}`}>{t('users.open')}</Link>
+        {(u.status === 'suspended' || u.status === 'disabled')
+          ? <button className="btn" data-testid={`user-reactivate-${uid(u)}`} onClick={() => setAct({ kind: 'reactivate', user: u })}><RotateCcw size={14} />{t('users.reactivate')}</button>
+          : <button className="btn" data-testid={`user-deactivate-${uid(u)}`} disabled={u.id === me.data?.user.id} title={u.id === me.data?.user.id ? t('errors.self_beneficiary') : undefined} onClick={() => setAct({ kind: 'deactivate', user: u })}><UserX size={14} />{t('users.deactivate')}</button>}
+        <button className="btn" data-testid={`user-delete-${uid(u)}`} disabled={u.id === me.data?.user.id} title={u.id === me.data?.user.id ? t('errors.self_beneficiary') : undefined} onClick={() => setAct({ kind: 'delete', user: u })}><Trash2 size={14} />{t('users.delete')}</button>
+      </span>) },
+  ];
   return (
     <div data-testid="page-users">
       {online ? <OnlineNow embedded /> : listView === 'invitations' ? <InvitationsTab /> : listView === 'email_changes' ? <EmailChangesTab /> : listView === 'phone_changes' ? <PhoneChangesTab /> : listView === 'departments' ? <Departments /> : <>
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <input className="input max-w-64" data-testid="users-search" aria-label={t('users.search')} placeholder={t('users.search')} value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} />
+      {deleted ? <>
+        <div className="mb-3 flex flex-wrap items-center gap-2">
         <select className="input w-auto" data-testid="users-filter-status" aria-label={t('users.status')} value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}>
           <option value="">{t('users.all_statuses')}</option>
           {['active', 'pending_assignment', 'suspended', 'disabled'].map((s) => <option key={s} value={s}>{t(`userStatus.${s}`)}</option>)}
@@ -232,38 +250,34 @@ export function Users() {
           {(roles.data ?? []).map((r) => <option key={r.id} value={r.id}>{r.name_en}</option>)}
         </select>
         <UnifiedFilter screen="users" value={decodeFilter(adv)} onChange={(tree) => setAdv(encodeFilter(tree))} onClearAll={() => setAdv('')} />
-        <span className="flex-1" />
-        {!deleted && <span className="text-sm text-mute" data-testid="users-count">{t('users.count', { count: items.length })}</span>}
+          <span className="flex-1" />
         {canCreate && <button className="btn" data-testid="users-invite" onClick={() => setInviting(true)}><Mail size={16} />{t('invite.open')}</button>}
         {canCreate && <button className="btn" data-testid="users-new" onClick={() => setCreating(true)}><UserRoundPlus size={16} />{t('newUser.open')}</button>}
         <button className="btn btn-accent" data-testid="users-assign" onClick={() => setDlg(true)}><UserPlus size={16} />{chosen.length ? t('users.assign_selected', { count: chosen.length }) : t('users.assign')}</button>
-      </div>
-      {deleted ? <DeletedTab /> : <div className="card overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="border-b border-line bg-card2 text-start text-mute"><tr>
-            <th className="w-10 p-2" /><th className="p-2 text-start">{t('users.name')}</th><th className="p-2 text-start">{t('users.email')}</th><th className="p-2 text-start">{t('users.department')}</th><th className="p-2 text-start">{t('users.status')}</th><th className="p-2 text-start">{t('users.flags')}</th><th className="p-2" />
-          </tr></thead>
-          <tbody data-testid="users-list">
-            {items.map((u) => (
-              <tr key={u.id} className="border-b border-line hover:bg-hover" data-testid={`user-row-${u.employee_id ?? u.id}`}>
-                <td className="p-2"><input type="checkbox" aria-label={t('users.select', { name: u.display_name })} data-testid={`user-select-${u.employee_id ?? u.id}`} checked={!!sel[u.id]} onChange={() => toggle(u)} /></td>
-                <td className="p-2"><span className="inline-flex items-baseline gap-1">{u.display_name}{u.employee_id && <IdBadge employeeId={u.employee_id} />}</span></td>
-                <td className="p-2 text-mute" dir="ltr">{u.email}</td>
-                <td className="p-2" data-testid={`user-dept-${u.employee_id ?? u.id}`}>{u.department ? (ar && u.department.name_ar) || u.department.name_en : <span className="text-mute">—</span>}</td>
-                <td className="p-2"><span className={`chip ${STATUS_TONE[u.status]}`} data-testid={`user-status-${u.employee_id ?? u.id}`}>{t(`userStatus.${u.status}`)}</span></td>
-                <td className="p-2"><span className="inline-flex flex-wrap gap-1"><LocalBadges user={u} /><TwoFactorBadge user={u} /><MfaBadge user={u} /></span></td>
-                <td className="p-2 text-end"><span className="inline-flex gap-1">
-                  <Link className="btn" data-testid={`user-open-${u.employee_id ?? u.id}`} to={`/admin/users/${u.id}`}>{t('users.open')}</Link>
-                  {(u.status === 'suspended' || u.status === 'disabled')
-                    ? <button className="btn" data-testid={`user-reactivate-${u.employee_id ?? u.id}`} onClick={() => setAct({ kind: 'reactivate', user: u })}><RotateCcw size={14} />{t('users.reactivate')}</button>
-                    : <button className="btn" data-testid={`user-deactivate-${u.employee_id ?? u.id}`} disabled={u.id === me.data?.user.id} title={u.id === me.data?.user.id ? t('errors.self_beneficiary') : undefined} onClick={() => setAct({ kind: 'deactivate', user: u })}><UserX size={14} />{t('users.deactivate')}</button>}
-                  <button className="btn" data-testid={`user-delete-${u.employee_id ?? u.id}`} disabled={u.id === me.data?.user.id} title={u.id === me.data?.user.id ? t('errors.self_beneficiary') : undefined} onClick={() => setAct({ kind: 'delete', user: u })}><Trash2 size={14} />{t('users.delete')}</button></span></td>
-              </tr>
-            ))}
-            {users.isSuccess && !items.length && <tr><td colSpan={7} className="p-6 text-center text-mute" data-testid="users-empty">{t('users.empty')}</td></tr>}
-          </tbody>
-        </table>
-      </div>}
+        </div>
+        <DeletedTab />
+      </> : (
+        <StandardTable<User> screen="users" testid="users-list" noun="items" cols={cols} rows={items} rowId={(u) => u.id} rowTestId={(u) => `user-row-${u.employee_id ?? u.id}`}
+          loading={users.isLoading} error={users.isError} onRetry={() => void users.refetch()} empty={t('users.empty')} exportName="users"
+          query={f.q} onQuery={(v) => setF({ ...f, q: v })} searchTestId="users-search"
+          extra={<>
+        <select className="input w-auto" data-testid="users-filter-status" aria-label={t('users.status')} value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}>
+          <option value="">{t('users.all_statuses')}</option>
+          {['active', 'pending_assignment', 'suspended', 'disabled'].map((s) => <option key={s} value={s}>{t(`userStatus.${s}`)}</option>)}
+          <option value="deleted">{t('users.tab_deleted')}</option>
+        </select>
+        <select className="input w-auto" data-testid="users-filter-role" aria-label={t('users.role')} value={f.role_id} onChange={(e) => setF({ ...f, role_id: e.target.value })}>
+          <option value="">{t('users.all_roles')}</option>
+          {(roles.data ?? []).map((r) => <option key={r.id} value={r.id}>{r.name_en}</option>)}
+        </select>
+        <UnifiedFilter screen="users" value={decodeFilter(adv)} onChange={(tree) => setAdv(encodeFilter(tree))} onClearAll={() => setAdv('')} />
+          </>}
+          primary={<>
+        {canCreate && <button className="btn" data-testid="users-invite" onClick={() => setInviting(true)}><Mail size={16} />{t('invite.open')}</button>}
+        {canCreate && <button className="btn" data-testid="users-new" onClick={() => setCreating(true)}><UserRoundPlus size={16} />{t('newUser.open')}</button>}
+        <button className="btn btn-accent" data-testid="users-assign" onClick={() => setDlg(true)}><UserPlus size={16} />{chosen.length ? t('users.assign_selected', { count: chosen.length }) : t('users.assign')}</button>
+          </>} />
+      )}
       </>}
       {act && <ActDialog act={act} onClose={() => setAct(null)} />}
       {inviting && <InviteDialog onClose={() => setInviting(false)} />}
