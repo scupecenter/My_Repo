@@ -313,7 +313,7 @@ describe('Settings, data reset', () => {
     await waitFor(() => expect(screen.getByTestId('dr-request-narrow')).toHaveTextContent('Region 1'));
   });
 
-  it('dangling links (0.15.540): the preview counts records outside the scope that point at records inside it, never blocks, and one click adds the part (EN and AR)', async () => {
+  it('dangling links (0.15.641): the preview counts records outside the scope that point at records inside it, never blocks, and one click adds the part (EN and AR)', async () => {
     await signIn('pm'); await stepUpDone();
     const u = userEvent.setup();
     page();
