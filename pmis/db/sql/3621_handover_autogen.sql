@@ -158,6 +158,8 @@ CREATE OR REPLACE FUNCTION handover_autogen_one(p_template uuid, p_site uuid, p_
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE t public.library_form_templates%ROWTYPE; s public.sites%ROWTYPE; gid uuid := gen_random_uuid(); num text; ctx jsonb; fk text; mv uuid; n integer; pac jsonb; dlp date; gen_by uuid;
 BEGIN
+  -- grant-gate: signed job context. The handover auto-generation job is the only caller: app_ctx() (signed, set by app_begin) must name job_name handover_autogen.
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'handover_autogen' THEN RAISE EXCEPTION '%: runs only as the handover_autogen background job', 'handover_autogen_one' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT * INTO t FROM public.library_form_templates WHERE id = p_template AND status = 'approved';
   IF NOT FOUND THEN RETURN jsonb_build_object('skipped', 'template_not_approved'); END IF;
   SELECT * INTO s FROM public.sites WHERE id = p_site;
@@ -197,6 +199,8 @@ END $$;
 CREATE OR REPLACE FUNCTION handover_autogen_attach(p_id uuid, p_html text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
+  -- grant-gate: signed job context. The handover auto-generation job is the only caller: app_ctx() (signed, set by app_begin) must name job_name handover_autogen.
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'handover_autogen' THEN RAISE EXCEPTION '%: runs only as the handover_autogen background job', 'handover_autogen_attach' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF p_html IS NULL OR octet_length(p_html) > 8000000 THEN RAISE EXCEPTION 'handover: the rendered document is too large'; END IF;
   UPDATE public.library_generated_docs SET html = p_html, sha256 = encode(sha256(convert_to(p_html, 'UTF8')), 'hex')
   WHERE id = p_id AND html IS NULL AND origin = 'auto' AND created_txid = txid_current();
