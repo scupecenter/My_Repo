@@ -8,7 +8,7 @@ The custom field definitions (table `field_definitions`, list values in `field_l
 types with a full audited API (contract 0.15.264 read, 0.15.267 the `admin_save_field` write door). In the browser an
 admin could manage only two of them: site fields through the Site Master columns, and register fields through the
 register columns. Fields of **tasks, milestones and gates** could not be listed, added, edited or deactivated without
-SQL, so in practice the feature did not exist for them (benchmark: Jira/Monday let an admin add a custom field to any
+SQL, so in practice the feature did not exist for them (benchmark: other tracker tools let an admin add a custom field to any
 record type from Settings).
 
 ## What is built
