@@ -2,6 +2,9 @@
 -- Additive. No table, column, row or function is removed or renamed; no new permission key, role or access is added.
 --   1. Row security is FORCED on both tables (it was only enabled): it now binds the table owner too. The one policy of each table is for
 --      pmis_definer (the doors); every other role, the application role included, has no policy and so sees and changes no row. Deny by default.
+--      The same FORCE is applied to the other Report Center tables (report_deliveries and report_delivery_recipients of 1839,
+--      report_schedules of 1847, report_designs of 1870): each is owned by pmis_definer with a definer door policy, so FORCE changes
+--      no read or write path; it binds the owner too.
 --   2. Nothing is granted to PUBLIC or to the application role on either table; the doors (SECURITY DEFINER functions) are the only way in.
 --      The doors stay as they are: share create, list and revoke are the maker's (an admin reads all); the switches are System Admin only.
 --   3. Every contact row written or changed (queued, skipped, failed) is audited with its status before and after (the share rows are
@@ -10,6 +13,10 @@ SELECT set_config('app.region_ids', '*', true);
 
 ALTER TABLE public.report_delivery_contacts FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.report_shares FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.report_deliveries FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.report_delivery_recipients FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.report_schedules FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.report_designs FORCE ROW LEVEL SECURITY;
 
 REVOKE ALL ON public.report_delivery_contacts, public.report_shares FROM PUBLIC;
 DO $$
