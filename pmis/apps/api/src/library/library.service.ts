@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
@@ -13,7 +13,8 @@ import { DbService } from '../db/db.service';
 import { DocumentsService, SITE_DOCS } from '../documents/documents.service';
 import { FilterCatalogService } from '../views/filter-catalog.service';
 import { TaskViewService, type UserRefDto } from '../workflow/task-view.service';
-import { formData, renderForm } from './render';
+import { formData, qrTextFor, renderForm } from './render';
+import { APP_CONFIG, AppConfig } from '../config/config';
 import { checkTemplate, sanitizeHtml } from './sanitize';
 
 export const ARCHIVE_SCREEN = 'library-archive';
@@ -141,6 +142,7 @@ const dateOnly = (v: string | Date | null): string | null => (v === null ? null 
 export class LibraryMenuService {
   constructor(
     private readonly db: DbService,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly access: AccessService,
     private readonly docs: DocumentsService,
     private readonly filters: FilterCatalogService,
@@ -215,7 +217,7 @@ export class LibraryMenuService {
     const b = parse(generateBody, raw);
     const g = await this.one<{ id: string; data: Record<string, unknown>; html: string; bindings: Record<string, string> }>(
       Prisma.sql`SELECT lib_generate(${id}::uuid, ${b.site_id}::uuid, ${b.remarks ?? null}::text) AS j`);
-    const out = renderForm(g.html, formData(g.data, g.bindings));
+    const out = renderForm(g.html, formData(g.data, g.bindings, qrTextFor((g.data.doc as Record<string, unknown> | undefined)?.ref_no, this.config.appBaseUrl)));
     const doc = await this.one<Record<string, unknown>>(Prisma.sql`SELECT lib_generated_attach(${g.id}::uuid, ${sanitizeHtml(out.html).html}::text) AS j`);
     const asb = await this.one<string[]>(Prisma.sql`SELECT lib_cw_pac_asb_warnings(${id}::uuid, ${b.site_id}::uuid) AS j`);
     return { ...doc, warnings: [...out.missing, ...asb] };
