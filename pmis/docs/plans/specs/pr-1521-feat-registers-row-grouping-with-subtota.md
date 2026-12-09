@@ -184,7 +184,6 @@ No separate spec document covers this slice; this note is its spec.
 ## Files
 Code:
 - `CHANGELOG.md`
-- `CLAUDE.md`
 - `HANDOVER.md`
 - `ORCHESTRATION.md`
 - `README.md`
