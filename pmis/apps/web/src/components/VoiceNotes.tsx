@@ -1,0 +1,162 @@
+import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useAddVoiceNote, useSetTranscript, useVoiceNotes, useWithdrawVoiceNote, voiceAudioUrl, type VoiceNote, type VoiceTarget } from '@/api/voice';
+import { errText, FormDialog } from './FormDialog';
+import { useToast } from './Toast';
+
+const fmt = (ms: number): string => `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, '0')}`;
+const recorderOk = (): boolean => typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== 'undefined';
+
+/**
+ * Voice notes (M-VN, setting voice.config, contract 0.15.2520) on a site, a task or a snag. Nothing shows while the switch is off and there are no notes. A person with the edit
+ * right records (the microphone, or the phone recorder when the browser cannot), listens to the take, then saves or discards it. The transcript is typed by a person; nothing is sent to any service.
+ */
+export function VoiceNotes({ targetType, targetId }: { targetType: VoiceTarget; targetId: string }) {
+  const { t } = useTranslation();
+  const q = useVoiceNotes(targetType, targetId);
+  if (!q.data) return null;
+  const d = q.data;
+  if (!d.enabled && d.items.length === 0) return null;
+  return (
+    <section className="mt-3 rounded-md border border-line p-3" data-testid={`voice-${targetType}-${targetId}`}>
+      <h3 className="text-sm font-bold">{t('voice.title')}</h3>
+      {d.enabled && d.can_add && <Recorder type={targetType} id={targetId} maxSeconds={d.max_seconds} />}
+      <ul className="mt-2 space-y-2" data-testid="voice-list">
+        {d.items.map((n) => <Note key={n.id} n={n} canEdit={d.can_add} transcriptOn={d.transcript} />)}
+        {d.items.length === 0 && <li className="text-sm text-mute" data-testid="voice-empty">{t('voice.none')}</li>}
+      </ul>
+    </section>
+  );
+}
+
+function Recorder({ type, id, maxSeconds }: { type: VoiceTarget; id: string; maxSeconds: number }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const add = useAddVoiceNote();
+  const [state, setState] = useState<'idle' | 'recording' | 'review'>('idle');
+  const [secs, setSecs] = useState(0);
+  const [take, setTake] = useState<{ blob: Blob; ms: number; url: string } | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const rec = useRef<MediaRecorder | null>(null);
+  const chunks = useRef<Blob[]>([]);
+  const started = useRef(0);
+  const timer = useRef<number | null>(null);
+  const key = useRef(crypto.randomUUID()); // one key per take: a retry after a lost answer stores it once
+  const stopTimer = () => { if (timer.current !== null) { window.clearInterval(timer.current); timer.current = null; } };
+  useEffect(() => () => { stopTimer(); rec.current?.stream.getTracks().forEach((x) => x.stop()); }, []);
+  useEffect(() => () => { if (take) URL.revokeObjectURL(take.url); }, [take]);
+
+  const start = async () => {
+    setErr(null);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const r = new MediaRecorder(stream);
+      chunks.current = [];
+      r.ondataavailable = (e) => { if (e.data.size > 0) chunks.current.push(e.data); };
+      r.onstop = () => {
+        stream.getTracks().forEach((x) => x.stop());
+        stopTimer();
+        const ms = Date.now() - started.current;
+        const blob = new Blob(chunks.current, { type: r.mimeType || 'audio/webm' });
+        key.current = crypto.randomUUID();
+        setTake({ blob, ms, url: URL.createObjectURL(blob) });
+        setState('review');
+      };
+      rec.current = r;
+      started.current = Date.now();
+      setSecs(0);
+      r.start();
+      setState('recording');
+      timer.current = window.setInterval(() => {
+        const s = Math.floor((Date.now() - started.current) / 1000);
+        setSecs(s);
+        if (s >= maxSeconds && r.state === 'recording') r.stop();
+      }, 250);
+    } catch {
+      setErr(t('voice.mic_denied'));
+    }
+  };
+  const stop = () => { if (rec.current?.state === 'recording') rec.current.stop(); };
+  const discard = () => { setTake(null); setState('idle'); setErr(null); };
+  const save = () => {
+    if (!take) return;
+    add.mutate({ type, id, blob: take.blob, duration_ms: Math.max(take.ms, 600), key: key.current }, {
+      onSuccess: () => { toast(t('voice.saved')); setTake(null); setState('idle'); },
+      onError: (e) => setErr(errText(e, t)),
+    });
+  };
+  // A browser that cannot record: the phone's own recorder through a file field. The length is read from the file.
+  const pick = (f: File | undefined) => {
+    if (!f) return;
+    const url = URL.createObjectURL(f);
+    const a = new Audio();
+    a.preload = 'metadata';
+    a.onloadedmetadata = () => {
+      const ms = Number.isFinite(a.duration) ? Math.round(a.duration * 1000) : 0;
+      if (ms < 500 || ms > maxSeconds * 1000) setErr(ms < 500 ? t('voice.unreadable') : t('voice.too_long', { n: maxSeconds }));
+      else { key.current = crypto.randomUUID(); setTake({ blob: f, ms, url }); setState('review'); setErr(null); }
+    };
+    a.onerror = () => setErr(t('voice.unreadable'));
+    a.src = url;
+  };
+
+  return (
+    <div className="mt-2 space-y-2" data-testid="voice-recorder">
+      {state === 'idle' && (recorderOk()
+        ? <button type="button" className="btn" data-testid="voice-record" onClick={() => void start()}>{t('voice.record')}</button>
+        : <label className="btn cursor-pointer text-sm" data-testid="voice-pick-label">{t('voice.record_phone')}<input type="file" accept="audio/*" capture className="sr-only" data-testid="voice-pick" onChange={(e) => pick(e.target.files?.[0])} /></label>)}
+      {state === 'recording' && (
+        <div className="flex items-center gap-3">
+          <span className="chip bg-lateBg text-lateInk" data-testid="voice-timer" aria-live="polite">{t('voice.recording')} {fmt(secs * 1000)} / {fmt(maxSeconds * 1000)}</span>
+          <button type="button" className="btn btn-accent" data-testid="voice-stop" onClick={stop}>{t('voice.stop')}</button>
+        </div>
+      )}
+      {state === 'review' && take && (
+        <div className="space-y-2" data-testid="voice-review">
+          <audio controls src={take.url} className="w-full" />
+          <div className="flex items-center gap-2 text-sm"><span>{fmt(take.ms)}</span>
+            <button type="button" className="btn btn-accent" data-testid="voice-save" disabled={add.isPending} onClick={save}>{t('voice.save')}</button>
+            <button type="button" className="btn" data-testid="voice-discard" disabled={add.isPending} onClick={discard}>{t('voice.discard')}</button>
+          </div>
+        </div>
+      )}
+      {err && <p className="text-sm text-lateInk" role="alert" data-testid="voice-error">{err}</p>}
+    </div>
+  );
+}
+
+function Note({ n, canEdit, transcriptOn }: { n: VoiceNote; canEdit: boolean; transcriptOn: boolean }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const setT = useSetTranscript();
+  const wd = useWithdrawVoiceNote();
+  const [edit, setEdit] = useState(false);
+  const [text, setText] = useState(n.transcript ?? '');
+  const [ask, setAsk] = useState(false);
+  return (
+    <li className="rounded-md bg-card2 p-2 text-sm" data-testid={`voice-note-${n.id}`}>
+      <div className="flex flex-wrap items-center gap-2 text-xs text-mute"><span>{n.author_name ?? ''}</span><span>{new Date(n.created_at).toLocaleString()}</span><span>{fmt(n.duration_ms)}</span></div>
+      <audio controls preload="none" src={voiceAudioUrl(n.id)} className="mt-1 w-full" data-testid={`voice-audio-${n.id}`} />
+      {!edit && n.transcript && <p className="mt-1 whitespace-pre-wrap" data-testid={`voice-transcript-${n.id}`}>{n.transcript}</p>}
+      {edit && (
+        <div className="mt-1 space-y-1">
+          <textarea className="input block w-full" rows={3} maxLength={4000} data-testid={`voice-transcript-input-${n.id}`} value={text} onChange={(e) => setText(e.target.value)} />
+          <div className="flex gap-2">
+            <button type="button" className="btn btn-accent" data-testid={`voice-transcript-save-${n.id}`} disabled={setT.isPending}
+              onClick={() => setT.mutate({ id: n.id, text: text.trim() === '' ? null : text }, { onSuccess: () => setEdit(false) })}>{t('common.save')}</button>
+            <button type="button" className="btn" onClick={() => { setEdit(false); setText(n.transcript ?? ''); }}>{t('common.cancel')}</button>
+          </div>
+          {setT.isError && <p className="text-lateInk" role="alert">{errText(setT.error, t)}</p>}
+        </div>
+      )}
+      <div className="mt-1 flex gap-3 text-xs">
+        {canEdit && transcriptOn && !edit && <button type="button" className="underline" data-testid={`voice-transcript-edit-${n.id}`} onClick={() => setEdit(true)}>{n.transcript ? t('voice.edit_transcript') : t('voice.add_transcript')}</button>}
+        {n.mine && <button type="button" className="underline" data-testid={`voice-withdraw-${n.id}`} onClick={() => setAsk(true)}>{t('voice.withdraw')}</button>}
+      </div>
+      {ask && (
+        <FormDialog open onClose={() => setAsk(false)} testid={`voice-withdraw-dialog-${n.id}`} title={t('voice.withdraw')} busy={wd.isPending} error={wd.isError ? errText(wd.error, t) : null}
+          onSubmit={(reason) => wd.mutate({ id: n.id, reason }, { onSuccess: () => { toast(t('voice.withdrawn')); setAsk(false); } })} />
+      )}
+    </li>
+  );
+}
