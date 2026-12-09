@@ -1,0 +1,4 @@
+-- 9600_installation_contract (route-sweep contract sync, PR #891)
+-- Mirror: apps/api/prisma/migrations/9600_installation_contract/migration.sql (kept byte-identical).
+-- Contract sync only: documents GET /settings/installation (SET-PROP-6) in
+-- contracts/openapi.yaml (contract 0.15.9600). No DDL, no data change, no grant.

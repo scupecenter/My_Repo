@@ -71,6 +71,7 @@ info:
     - 0.15.1626 (2026-12-01): early conflict warning before save (L7; migration 1626, mirror `db/sql/1626_save_warnings.sql`). Additive, read only. New `GET /registers/{key}/save-warnings?site_id=&data=` (`getRegisterSaveWarnings`): the conflicts a draft record would meet later, as warnings, never a block: `team_scope` (the team specialization is not allowed for the scope, Settings team / scope match), `no_contract` (no active contract of the company covers the scope on the order date), `permit_expired` (the site has permits of a type that ended and none valid today). Needs the register view; the permit warning follows the permit register region view. Nothing is saved. No table, grant, role or permission change.
 
     - 0.15.940 (2026-11-29): history of each setting and restore through the normal save (SL-4, migration 0940, mirror `db/sql/940_setting_history.sql`). `GET /settings/history?key=` lists the audit rows of one setting (who, when, why, the value before and after; Settings view; a key naming a secret returns none); `GET`/`PUT /settings/setting-history` are the switches (on by default; System Admin, reason, step-up, If-Match, audited `setting_history_update`). A restore is the setting's own save sent again, so nothing is widened. Additive.
+    - 0.15.9600 (2026-12-09): SET-PROP-6, the installation panel contract sync (migration 9600, mirror `db/sql/9600_installation_contract.sql`). Additive; documents what the server already answers: `GET /settings/installation` (System Admin only, read only) returns the environment-owned installation values, never secrets. No table, grant, role or permission change; the migration is a contract-sync placeholder with no DDL.
     - 0.15.1065 (2026-11-29): GR-7, finance controls over the existing registers (migration 1065, mirror `db/sql/1065_finance_controls.sql`). Additive: `GET /finance-hub/controls` (3-way match per order beyond a tolerance, duplicate invoices by supplier and invoice number, custody per person) and in the finance_hub section of ui.features the widget `controls` and `match_tolerance_pct`. Derived and read only; no table, no permission change; approval limits by amount are not included. Payment block: `finance_hub.block_payment` (default false, Settings > Screens > Finance hub). When on, `POST`/`PATCH /registers/invoices/...` that leave `invoice_state` = Paid are refused (422, code `payment_blocked` on `/data/invoice_state`) while the 3-way match flags the order the invoice bills; the check runs in the API after the save and the request rolls back. No trigger, no stored flag, no permission change; bulk import is not covered.
     - 0.15.1478 (2026-12-01): the log of one alert rule and a dry run (migration 1478, mirror `db/sql/1478_rule_dry_run.sql`). Additive, read only for the data. New `GET /settings/alert-rules/{id}/dry-run` (`getAlertRuleDryRun`): System Admin; evaluates the rule as the daily run would today inside a sub-transaction that is always rolled back (also when the rule is switched off) and returns `would_fire`, `notifications` and up to 50 `targets`; nothing is sent and no journal row stays. New `GET /settings/alert-rules/{id}/log` (`getAlertRuleLog`): System Admin; the last 50 runs and firings of the rule. No table, no grant, role or permission change.
     - 0.15.1477 (2026-12-01): consistency alert for register links (migration 1477, mirror `db/sql/1477_link_conflict_alert.sql`). Additive, notifications only. New alert rule kind `link_conflict` {register_key?, field_code?, min_rows 1..100000}: once a week, for every declared register link with at least `min_rows` approved current rows whose linked record in the target register is still open (neither approved nor voided), a notification to the audience of the rule; `AlertRuleInput.kind` and `AlertRule.kind` gain `link_conflict`, `GET /settings/alert-rules` lists the kind and a template. No record is changed. No grant, role or permission change.
@@ -18586,6 +18587,59 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/installation:
+    get:
+      tags: [settings]
+      operationId: getInstallation
+      summary: The installation values of this server, read only (SET-PROP-6)
+      description: 'SET-PROP-6 (0.15.9600). System Admin only. The instance values the environment owns: server version, node environment, host and port, database pool size, cookie Secure flag, jobs switch, app base URL, the storage driver (with endpoint, bucket and region for s3), the malware scan mode and on-failure policy, the mail integration shape (host, port, TLS, from; never the password) and whether web push is on. The environment is the only writer: no save, no reason, no audit.'
+      responses:
+        '200':
+          description: The installation values.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [server_version, node_env, host, port, db_pool_size, cookie_secure, jobs_enabled, app_base_url, storage, scan, mail, web_push]
+                properties:
+                  server_version: {type: string}
+                  node_env: {type: string}
+                  host: {type: string}
+                  port: {type: integer}
+                  db_pool_size: {type: [integer, 'null']}
+                  cookie_secure: {type: boolean}
+                  jobs_enabled: {type: boolean}
+                  app_base_url: {type: [string, 'null']}
+                  storage:
+                    type: object
+                    required: [driver]
+                    properties:
+                      driver: {type: string, enum: [s3, local]}
+                      endpoint: {type: string}
+                      bucket: {type: string}
+                      region: {type: string}
+                  scan:
+                    type: object
+                    required: [mode, on_failure]
+                    properties:
+                      mode: {type: string, enum: [off, clamd]}
+                      on_failure: {type: string, enum: [fail_closed, fail_open]}
+                  mail:
+                    type: object
+                    required: [enabled]
+                    properties:
+                      enabled: {type: boolean}
+                      host: {type: string}
+                      port: {type: integer}
+                      tls: {type: string, enum: [starttls, tls, none]}
+                      from: {type: string}
+                  web_push:
+                    type: object
+                    required: [enabled]
+                    properties:
+                      enabled: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/setting-history:
     get:
       tags: [settings]
