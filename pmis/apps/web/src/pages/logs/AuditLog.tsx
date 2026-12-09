@@ -1,6 +1,7 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { Download, ShieldCheck, X } from 'lucide-react';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { EMPTY_FILTER, exportAuditLog, useAuditLog, type AuditRow, type LogFilter } from '@/api/logs';
@@ -19,10 +20,17 @@ import { PageHeader, Toolbar } from '@/components/PageHeader';
 import { LayoutPanel } from '@/components/LayoutPanel';
 import { ColumnMenu, useTablePrefs } from '@/components/TableKit';
 import { useToast } from '@/components/Toast';
+import { auditEntityHref, auditSiteHref } from '@/lib/auditLinks';
 import { hasGrant, isAdmin } from '@/lib/perm';
 import type { ColDef } from '@/lib/tablePrefs';
 import { IntegrityCard } from '../SecurityLog';
 import { IntegrityTooLarge, isTooLarge } from '@/components/logs/IntegrityTooLarge';
+
+/** ML-03: a link when the row names its target; the click does not open the row drawer. */
+function MaybeLink({ to, testid, children }: { to: string | null; testid: string; children: React.ReactNode }) {
+  if (!to) return <>{children}</>;
+  return <Link to={to} className="underline decoration-dotted" data-testid={testid} onClick={(e) => e.stopPropagation()}>{children}</Link>;
+}
 
 const DEFS: ColDef[] = [
   { id: 'at', w: 160, min: 110, pinned: true }, { id: 'actor', w: 210, min: 120 }, { id: 'action', w: 150, min: 90 }, { id: 'entity', w: 130, min: 80 }, { id: 'site', w: 90, min: 60 }, { id: 'region', w: 100, min: 60 },
@@ -80,8 +88,8 @@ function Detail({ r, onClose, region }: { r: AuditRow; onClose: () => void; regi
           <KV id="when" k={t('logs.c_at')} v={<span dir="ltr">{stamp(r.at)}</span>} />
           <KV id="actor" k={t('logs.c_actor')} v={<Who a={r.actor} />} />
           {r.on_behalf_of && <KV id="behalf" k={t('logs.on_behalf')} v={<Who a={r.on_behalf_of} />} />}
-          <KV id="entity" k={t('logs.c_entity')} v={`${r.entity_type}${r.entity_id ? ` · ${r.entity_id}` : ''}`} />
-          <KV id="site" k={t('logs.c_site')} v={`${r.site_code ?? '—'} · ${region}`} />
+          <KV id="entity" k={t('logs.c_entity')} v={<MaybeLink to={auditEntityHref(r)} testid="ad-entity-link">{`${r.entity_type}${r.entity_id ? ` · ${r.entity_id}` : ''}`}</MaybeLink>} />
+          <KV id="site" k={t('logs.c_site')} v={<MaybeLink to={auditSiteHref(r)} testid="ad-site-link">{`${r.site_code ?? '—'} · ${region}`}</MaybeLink>} />
           {r.reason && <KV id="reason" k={t('common.reason')} v={r.reason} />}
         </section>
         <section aria-label={t('logs.d_context')}>
@@ -120,8 +128,8 @@ export function AuditLog() {
       case 'at': return <span className="mono text-xs" dir="ltr">{stamp(r.at)}</span>;
       case 'actor': return <Who a={r.actor} />;
       case 'action': return <span className="mono text-xs" dir="ltr">{r.action}</span>;
-      case 'entity': return r.entity_type;
-      case 'site': return <span className="mono">{r.site_code ?? '—'}</span>;
+      case 'entity': return <MaybeLink to={auditEntityHref(r)} testid={`audit-entity-link-${r.id}`}>{r.entity_type}</MaybeLink>;
+      case 'site': return <MaybeLink to={auditSiteHref(r)} testid={`audit-site-link-${r.id}`}><span className="mono">{r.site_code ?? '—'}</span></MaybeLink>;
       case 'region': return region(r.region_id);
       case 'via': return <ViaChip via={r.via} />;
       case 'device': return <DeviceIcon device={r.device} />;
