@@ -4,6 +4,8 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.2783 (2026-12-03): settings review item 24, the settings bundle between environments (migration 2783, mirror `db/sql/2783_settings_transfer.sql`). Additive. `GET /settings/transfer/export` downloads every setting as one JSON bundle, `POST /settings/transfer/preview` diffs a bundle without writing, `POST /settings/transfer/import` applies it (reason, explicit confirm, one audit row per key). Permission key `settings.transfer`, a System Admin acting without delegation; the sign-in, MFA and Security-tab keys are excluded. Functions `settings_transfer_excluded`, `settings_transfer_diff`, `settings_transfer_export_json`, `settings_transfer_preview_json`, `admin_import_settings`. No table or role.
+    - 0.15.2784 (2026-12-03): the settings bundle can be signed (item 24, no migration, no table). Optional environment key `SETTINGS_BUNDLE_SIGNING_KEY` (32+ characters, a separate secret from `LOG_HMAC_KEY`, never in a bundle). Set: `GET /settings/transfer/export` adds `signature` (HMAC-SHA256 over the canonical JSON of the bundle without it), `POST /settings/transfer/preview` returns `signature` (`valid`, `invalid`, `unsigned`) and `POST /settings/transfer/import` answers 422 `bundle_signature_invalid` for an unsigned or wrongly signed bundle and writes nothing. Not set: unchanged (`not_required`). Additive.
     - 0.15.6021 (2026-12-04): item 29, recurrence of and the carry-over of open meeting actions (migration 6021, mirror `db/sql/6021_recurrence_carry_over.sql`; spec `docs/spec/recurrence-and-carry-over.md`). Additive. (1) `RegisterRecord.recurrence_of` (`id`, `state`; absent when empty): the previous occurrence of a recurring record, set by the schedule job (`pm_schedule_mark_generated`) when it opens the next one; read under the caller's own visibility. New column `register_records.recurrence_of_entity_id`. (2) The setting `meetings.carry_over` (`enabled`, default false) with `GET`/`PUT /settings/meeting-carry-over` (`admin.settings`, reason, If-Match, audit `meeting_carry_over_update`). (3) `GET /registers/meetings/records/{record_id}/carry-state` and `POST /registers/meetings/records/{record_id}/carry-actions`: the open rows of the child list `action_items_list` (status in the ActionStatus group `open`) of the previous meeting of the same title and region are copied into this meeting while it is in entry, through the register's own save (edit right, region, lock and field rules of a normal edit), once per source row, up to the list limit. New child column `carried_from` on `action_items_list` (text, `<entity id>#<row number>`). The POST needs the database EXECUTE of `meeting_carry_actions`, which is a separate step; until it is given the answer is 403 `action_forbidden`.
     - 0.15.8857 (2026-12-07): the UI design list and the delay-party list (migration 8857, mirror `db/sql/8857_sham_brand_delay_party.sql`). Non-additive. `UiBrand` is `current`, `sham`, `executive`, `field`, `obsidian`, `sahara` (users.ui_brand, `ui.identity` default_brand, `PATCH /me/profile`) and `DelayParty` is `gecol`, `hlc`, `client`, `contractor`, `external`, `sham` (`POST /tasks/{task_id}/delay-periods`). The design changes the sidebar, the accent, the page background, lines and type size only, never the status colours. A delay period is attributed to its party; the value is checked by `delay_period_propose`.
     - 0.15.9152 (2026-12-07): P-18, settings inheritance system > global > project > user (migration 9152, mirror `db/sql/9152_settings_inheritance.sql`). Additive. New table `settings_scoped` (one row per key and scope owner; scopes `system`, `project`, `user`, `device`; the `global` layer stays the `settings` table itself, so every existing reader and writer is unchanged). New `GET /settings/resolved` (`getResolvedSetting`, `admin.settings` view): the effective value of one key for the caller, with the scope it won at (user, then device, then project, then global, then system; a device override beats the project default but never the user's own choice). New `GET /settings/scoped` (`listScopedSettings`, `admin.settings` view): the rows of one list (admin, user, device or multi-project). New `PUT /settings/scoped` (`saveScopedSetting`) and `DELETE /settings/scoped` (`deleteScopedSetting`, both `admin.settings` edit, reason, audited `scoped_setting_update` / `scoped_setting_delete`); the global layer is not writable here — it stays owned by the existing per-setting doors. No permission, role or grant change; the new table, grants and functions are listed in the pull request for the owner.
@@ -1765,6 +1767,70 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/transfer/export:
+    get:
+      tags: [settings]
+      operationId: getSettingsTransferExport
+      summary: The settings bundle for another environment (0.15.2783)
+      description: |
+        0.15.2783. One JSON document: `kind` (pmis-settings-bundle), `version` (1), `exported_at` and `settings` (the rows, keys ordered).
+        The sign-in, MFA and Security-tab keys (`security.*`, `require_mfa`, `login.*`, `session.*`) are never in it.
+        Permission key `settings.transfer`: a System Admin acting without delegation (403 `delegate_forbidden` otherwise).
+      responses:
+        '200':
+          description: The bundle.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SettingsBundle'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/transfer/import:
+    post:
+      tags: [settings]
+      operationId: postSettingsTransferImport
+      summary: Apply a settings bundle (reason, confirm, audited) (0.15.2783)
+      description: |
+        0.15.2783. Preview first: `confirm` true and a reason of at least 3 characters (422 `confirm_required` / `validation_failed`).
+        The changed and added keys are written inside the audited definer door, one audit row `settings_transfer_import` per key with the
+        value before and after; unchanged and excluded keys are left alone. Permission key `settings.transfer`: a System Admin acting
+        without delegation (403 `delegate_forbidden` otherwise).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SettingsTransferImportBody'}
+      responses:
+        '200':
+          description: The diff with the count of applied keys.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SettingsTransferDiff'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/transfer/preview:
+    post:
+      tags: [settings]
+      operationId: postSettingsTransferPreview
+      summary: Diff a settings bundle against this environment, nothing written (0.15.2783)
+      description: |
+        0.15.2783. Per key a status of `unchanged`, `changed`, `added` or `excluded`, with the value before and after (neither for an
+        excluded key), plus the counts. Permission key `settings.transfer`: a System Admin acting without delegation. 422
+        `validation_failed` names the path (not a bundle, a bundle version other than 1, a bad or duplicate key, more than 500 entries).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SettingsTransferPreviewBody'}
+      responses:
+        '200':
+          description: The diff.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SettingsTransferDiff'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /users/{user_id}/org:
     parameters:
       - $ref: '#/components/parameters/UserId'
@@ -28897,6 +28963,74 @@ components:
               source_field: {type: string}
               sort_order: {type: integer}
               is_active: {type: boolean}
+    SettingsBundle:
+      description: '0.15.2783. The settings bundle: every setting of the environment minus the excluded sign-in, MFA and Security-tab keys.'
+      type: object
+      required: [kind, version, exported_at, settings]
+      properties:
+        kind: { type: string, enum: [pmis-settings-bundle] }
+        version: { type: integer, enum: [1] }
+        exported_at: { type: string, format: date-time }
+        signature:
+          description: '0.15.2784. Present when the exporting environment holds SETTINGS_BUNDLE_SIGNING_KEY.'
+          type: object
+          required: [alg, value]
+          properties:
+            alg: { type: string, enum: [HMAC-SHA256] }
+            value: { type: string, pattern: '^[0-9a-f]{64}$' }
+        settings:
+          type: array
+          maxItems: 500
+          items:
+            type: object
+            required: [key, value]
+            properties:
+              key: { type: string, pattern: '^[a-z][a-z0-9_.]{1,79}$' }
+              value: { description: 'Any JSON value.' }
+    SettingsTransferDiff:
+      description: '0.15.2783. The per-key diff of a bundle against this environment; the import adds `applied`.'
+      type: object
+      required: [items, counts]
+      properties:
+        signature:
+          description: '0.15.2784. Preview only. `not_required` when this environment holds no signing key; otherwise the check of the bundle signature.'
+          type: string
+          enum: [not_required, valid, invalid, unsigned]
+        items:
+          type: array
+          items:
+            type: object
+            required: [key, status]
+            properties:
+              key: { type: string }
+              status: { type: string, enum: [unchanged, changed, added, excluded] }
+              before: { description: 'The value in force (absent for an added or excluded key).' }
+              after: { description: 'The value the bundle carries (absent for an excluded key).' }
+        counts:
+          type: object
+          required: [unchanged, changed, added, excluded]
+          properties:
+            unchanged: { type: integer }
+            changed: { type: integer }
+            added: { type: integer }
+            excluded: { type: integer }
+        applied: { type: integer, description: 'Only on the import: the keys written.' }
+    SettingsTransferImportBody:
+      description: '0.15.2783. The bundle to apply, with the reason and the explicit confirm.'
+      type: object
+      required: [bundle, reason, confirm]
+      properties:
+        bundle: { $ref: '#/components/schemas/SettingsBundle' }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+        confirm: { type: boolean }
+      additionalProperties: false
+    SettingsTransferPreviewBody:
+      description: '0.15.2783. The bundle to diff.'
+      type: object
+      required: [bundle]
+      properties:
+        bundle: { $ref: '#/components/schemas/SettingsBundle' }
+      additionalProperties: false
     StartChecklist:
       type: object
       required: [items, done, total]
