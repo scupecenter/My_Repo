@@ -7,6 +7,7 @@ import { useToast } from '@/components/Toast';
 
 /**
  * Settings > Imports > Column names (migration 1621, contract 0.15.1621). A column name written in a file and the register column it means. The register import reads the
+ * Settings > Imports > Column names (migration 1621, contract 0.15.1621). A column name written in a file and the register column it means. The register import reads the
  * file's own names first and then these, so a name added here never changes what a file already read. Same right as the other import aliases; switched off, never deleted.
  */
 export function HeaderAliases() {

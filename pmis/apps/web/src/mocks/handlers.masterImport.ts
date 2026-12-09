@@ -304,6 +304,13 @@ export const masterImportHandlers = [
     for (const r of all) counts[r.status] = (counts[r.status] ?? 0) + 1;
     return HttpResponse.json({ items: all.filter((r) => r.status === status), counts, thresholds: { auto: 90, review: 60, gap: 10 } });
   }),
+  http.get(`${B}/import-intake/duplicates`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!isAdmin()) return problem(403, 'action_forbidden', 'Action not allowed');
+    const kind = new URL(request.url).searchParams.get('kind') ?? 'site';
+    return HttpResponse.json({ kind, min_similarity: 60, pairs: kind === 'site'
+      ? [{ a_id: uid('site-1'), a_code: 'TR-0001', a_label: 'Tripoli Central', b_id: uid('site-9'), b_code: 'TR-0009', b_label: 'Tripoli  Central', why: 'same', score: 100 }] : [] });
+  }),
   http.post(`${B}/import-intake/stage`, async ({ request }) => {
     const g = guard(); if (g) return g;
     if (!isAdmin()) return problem(403, 'action_forbidden', 'Action not allowed');
@@ -317,6 +324,15 @@ export const masterImportHandlers = [
       staged++;
     }
     return HttpResponse.json({ batch: b.batch ?? 'batch', staged, already_known: 0, already_waiting: waiting, skipped: 0 });
+  }),
+  http.post(`${B}/import-intake/inbox`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!isAdmin()) return problem(403, 'action_forbidden', 'Action not allowed');
+    const dry = new URL(request.url).searchParams.get('dry') === '1';
+    if (!dry) st().intake.push({ id: uid('intake-inbox-TR-0042'), batch: 'plan.xlsx', kind: 'site', value: 'TR-0042', source: 'Sheet1 row 2', decision: 'none', top_score: null, candidates: [], preselected: false, status: 'pending',
+      target_id: null, decided_at: null, decision_note: null, created_at: now() } as IntakeRow);
+    return HttpResponse.json({ dry, batch: 'plan.xlsx', staged: dry ? [] : [{ kind: 'site', batch: 'plan.xlsx', staged: 1, already_known: 0, already_waiting: 0, skipped: 0 }],
+      tables: [{ sheet: 'Sheet1', header_row: 1, kind: 'site', column: 'Site', score: 3, names: 1, rows: 1, skipped_reason: null }, { sheet: 'Sheet1', header_row: 6, kind: null, column: null, score: 0, names: 0, rows: 3, skipped_reason: 'no_rule_matched' }] });
   }),
   http.post(`${B}/import-intake/decide`, async ({ request }) => {
     const g = guard(); if (g) return g;

@@ -195,6 +195,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/import-intake'],
   ['post', '/import-intake/stage'],
   ['post', '/import-intake/decide'],
+  ['get', '/import-intake/duplicates'],
+  ['post', '/import-intake/inbox'],
   // Contract 0.4.10 and 0.7.1, phase 4b (apps/api: notifications, follow, insights, status-updates; migrations 0031 and 0040).
   ['get', '/notifications'],
   ['post', '/notifications/read-all'],
@@ -580,6 +582,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/imports/merge'],
   ['put', '/settings/imports/merge'],
   ['get', '/settings/site-merge/log'],
+  // Contract 0.15.3996 (migration 3996): the rules of the file inbox.
+  ['get', '/settings/imports/inbox'],
+  ['put', '/settings/imports/inbox'],
   ['get', '/settings/template-change-notice'],
   ['put', '/settings/template-change-notice'],
   // Contract 0.15.1 (migration 0081; apps/api: settings): the shared layout of the side menu.
@@ -812,6 +817,10 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/search/site-ids'],
   ['get', '/settings/site-merge/preview'],
   ['post', '/settings/site-merge'],
+  // Contract 0.15.3997 (migration 3997): the merge of a duplicate contractor.
+  ['get', '/settings/contractor-merge/preview'],
+  ['post', '/settings/contractor-merge'],
+  ['get', '/settings/contractor-merge/log'],
   ['get', '/settings/gecol-order-warnings'],
   ['put', '/settings/gecol-order-warnings'],
   ['get', '/settings/derive-rules'],

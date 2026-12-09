@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useTranslation } from 'react-i18next';
-import { useImportsMatch, useImportsMerge, useSetImportsMerge, useSiteMergeLog, useImportsSettings, useImportsUploadPolicy, useSetImportsMatch, useSetImportsSettings, useTestImportsMatch, useSetImportsUploadPolicy, useSetTemplateNoticeSettings, useTemplateNoticeSettings, type ImportsUploadPolicy } from '@/api/settings';
+import { useImportsMatch, useImportsInbox, useSetImportsInbox, useImportsMerge, useSetImportsMerge, useSiteMergeLog, useImportsSettings, useImportsUploadPolicy, useSetImportsMatch, useSetImportsSettings, useTestImportsMatch, useSetImportsUploadPolicy, useSetTemplateNoticeSettings, useTemplateNoticeSettings, type ImportsUploadPolicy } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
@@ -22,6 +22,7 @@ export function Imports() {
       <UploadPolicy />
       <MatchSettings />
       <MergeSettings />
+      <InboxSettings />
     </div>
   );
 }
@@ -270,6 +271,56 @@ function MergeSettings() {
           ))}
           {log.data && !log.data.items.length && <p className="text-sm text-mute">{t('importsSettings.merge_log_none')}</p>}
         </div>
+      )}
+    </section>
+  );
+}
+
+const INBOX_KINDS = ['site', 'contractor', 'user'] as const;
+
+/**
+ * Settings, Imports / File inbox rules (DI-7, migration 3996, contract 0.15.3996): the header words that tell which kind of names a table of a spreadsheet holds, and the
+ * minimum score. The inbox only puts names in the review queue; the reviewers are the same as for the queue. Changed by a System Admin (reason, If-Match, audited).
+ */
+function InboxSettings() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const q = useImportsInbox(), set = useSetImportsInbox();
+  const [draft, setDraft] = useState<{ enabled: boolean; min: string; words: Record<string, string> } | null>(null);
+  const [open, setOpen] = useState(false);
+  if (!q.data) return <QueryFallback queries={[q]} testid="inbox-loading" />;
+  const cur = q.data;
+  const curWords = Object.fromEntries(INBOX_KINDS.map((k) => [k, cur.rules.filter((r) => r.kind === k).flatMap((r) => r.words).join(', ')]));
+  const d = draft ?? { enabled: cur.enabled, min: String(cur.min_score), words: curWords };
+  const rules = INBOX_KINDS.map((k) => ({ kind: k, words: (d.words[k] ?? '').split(/[,\n]/).map((w) => w.trim()).filter(Boolean) })).filter((r) => r.words.length);
+  const min = Number(d.min);
+  const valid = Number.isInteger(min) && min >= 1 && min <= 10 && rules.length > 0;
+  const changed = d.enabled !== cur.enabled || min !== cur.min_score || INBOX_KINDS.some((k) => d.words[k] !== curWords[k]);
+  return (
+    <section className="card space-y-3 p-4" data-testid="page-inbox-settings">
+      <h2 className="font-bold">{t('importsSettings.inbox_title')}</h2>
+      <p className="text-sm text-mute">{t('importsSettings.inbox_note')}</p>
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" className="mt-1" data-testid="inbox-enabled" checked={d.enabled} disabled={!cur.can_edit} onChange={(e) => setDraft({ ...d, enabled: e.target.checked })} />
+        <span>{t('importsSettings.inbox_enabled')}</span>
+      </label>
+      {INBOX_KINDS.map((k) => (
+        <label key={k} className="block text-sm">{t(`importsSettings.inbox_words_${k}`)}
+          <input className="input mt-1 w-full" data-testid={`inbox-words-${k}`} value={d.words[k] ?? ''} disabled={!cur.can_edit} onChange={(e) => setDraft({ ...d, words: { ...d.words, [k]: e.target.value } })} />
+        </label>
+      ))}
+      <label className="block text-sm">{t('importsSettings.inbox_min')}
+        <input className="input mt-1 w-24" type="number" min={1} max={10} data-testid="inbox-min" value={d.min} disabled={!cur.can_edit} onChange={(e) => setDraft({ ...d, min: e.target.value })} />
+      </label>
+      <p className="text-sm text-mute">{t('importsSettings.inbox_hint')}</p>
+      {cur.can_edit
+        ? <button className="btn btn-accent" data-testid="inbox-save" disabled={!changed || !valid} onClick={() => setOpen(true)}>{t('common.save')}</button>
+        : <p className="text-sm text-mute" data-testid="inbox-readonly">{t('importsSettings.readonly')}</p>}
+      {open && (
+        <FormDialog open onClose={() => setOpen(false)} testid="inbox-dialog" title={t('importsSettings.inbox_title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
+          onSubmit={(reason) => set.mutate({ version: cur.version, enabled: d.enabled, min_score: min, rules, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })}>
+          <p className="text-sm text-mute">{t('importsSettings.inbox_confirm', { n: rules.length, min })}</p>
+        </FormDialog>
       )}
     </section>
   );

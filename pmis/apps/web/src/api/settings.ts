@@ -878,6 +878,16 @@ export const useSetWarehouseLots = () => {
     mutationFn: ({ version, ...body }) => api.put('/settings/warehouse-lots', { version, body }), onSettled: () => refresh(qc, 'warehouse-lots', 'wh-lots', 'wh-stock'),
   });
 };
+/** 0.15.3996 (DI-7): the rules of the file inbox (imports.inbox). */
+export type ImportsInbox = import('./schema').components['schemas']['ImportsInbox'];
+export type ImportsInboxRule = import('./schema').components['schemas']['ImportsInboxRule'];
+export const useImportsInbox = () => useQuery({ queryKey: ['imports-inbox'], queryFn: () => api.get<ImportsInbox>('/settings/imports/inbox') });
+export const useSetImportsInbox = () => {
+  const qc = useQueryClient();
+  return useMutation<ImportsInbox, ApiError, { version: number; enabled: boolean; min_score: number; rules: ImportsInboxRule[]; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/imports/inbox', { version, body }), onSettled: () => refresh(qc, 'imports-inbox'),
+  });
+};
 
 /** 0.15.3150 (ENG-28): the switch of the shared calendar engine. The ETag of the read is the If-Match of the write. */
 export const useCalendarEngine = () => useQuery({ queryKey: ['calendar-engine'], queryFn: () => api.get<CalendarEngine>('/settings/calendar/engine') });
