@@ -537,7 +537,7 @@ export class SitesService {
     const rows = await this.db.tx.$queryRaw<(SiteRow & Record<string, unknown>)[]>(Prisma.sql`
       SELECT s.id::text AS id, s.site_code, s.name, s.name_ar, s.region_id, c.cluster_code, s.cluster_id::text AS cluster_id, s.delivery_scenario::text AS delivery_scenario,
         s.overall_status::text AS overall_status, s.current_milestone AS current_milestone_col, s.next_milestone AS next_milestone_col,
-        wd.version AS workflow_version, s.workflow_version_id::text AS workflow_id, s.owner_site_id, s.sub_region, s.latitude::float8 AS latitude,
+        wd.version AS workflow_version, s.workflow_version_id::text AS workflow_id, s.owner_site_id, s.handover_engineer_id::text AS handover_engineer_id, s.sub_region, s.latitude::float8 AS latitude,
         s.longitude::float8 AS longitude, s.address, s.site_type, s.project_phase, s.tower_owner, s.tower_type, s.tower_height_m::float8 AS tower_height_m, s.delivery_batch, s.cw_delivery_model,
         s.scope_tower_erection::text AS scope_tower_erection, s.scope_site_adaption::text AS scope_site_adaption, s.scope_gecol_power::text AS scope_gecol_power,
         s.scope_hlc_fiber::text AS scope_hlc_fiber, s.scope_te_full::text AS scope_te_full, s.scope_te_ip_router_only::text AS scope_te_ip_router_only,
@@ -569,6 +569,7 @@ export class SitesService {
     const detail: Record<string, unknown> = {
       ...item,
       owner_site_id: site.owner_site_id,
+      handover_engineer_id: site.handover_engineer_id,
       sub_region: site.sub_region,
       latitude: site.latitude,
       longitude: site.longitude,
@@ -675,6 +676,26 @@ export class SitesService {
       throw p;
     }
     return this.get(auth, id);
+  }
+
+  /** Contract 0.15.9613 (migration 9613, dismantle plan 2d): the TE lead of the site's region or a System Admin delegates HOTO to a handover engineer. The permission and the audit live in the database door. */
+  async setHandoverEngineer(auth: AuthContext, id: string, raw: unknown): Promise<Record<string, unknown>> {
+    const regions = await this.access.requireRegions('sites', 'view');
+    const body = parse(z.object({ user_id: z.string().uuid().nullable(), reason: z.string().trim().min(1, 'reason_required').max(2000) }).strict(), raw);
+    const site = await this.siteRow(regions, id);
+    if (!site) throw problems.notFound('The site does not exist or is not visible to you.');
+    await this.db.tx.$executeRaw`SAVEPOINT site_handover_engineer`;
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(Prisma.sql`SELECT site_handover_engineer_set(${id}::uuid, ${body.user_id}::uuid, ${body.reason}::text) AS r`);
+      await this.db.tx.$executeRaw`RELEASE SAVEPOINT site_handover_engineer`;
+      return rows[0]?.r ?? {};
+    } catch (e) {
+      if (e instanceof ProblemException) throw e;
+      const p = mapDbError(e);
+      if (!p) throw e;
+      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT site_handover_engineer`;
+      throw p;
+    }
   }
 
   /** GET /sites/{id}/admin-edits: the direct admin edits of the site (20 newest) and how many are in force. */

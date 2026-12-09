@@ -2813,6 +2813,26 @@ export interface paths {
         patch: operations["updateSite"];
         trace?: never;
     };
+    "/sites/{site_id}/handover-engineer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delegate the site's HOTO to a handover engineer
+         * @description 0.15.9613 (migration 9613, dismantle plan 2d). HOTO is owned by the TE Team Lead; the TE lead of the site's region (or a System Admin) delegates it to a handover engineer per site. `user_id` null clears the delegation. A reason is required (422 `reason_required`); the change is audited with before and after (`site.handover_engineer`). 403 `forbidden` for any other caller; 422 `unknown_user` when the engineer is not an active user; 404 `not_found` for an unknown site.
+         */
+        post: operations["setSiteHandoverEngineer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/sites/{site_id}/admin-edits": {
         parameters: {
             query?: never;
@@ -7840,6 +7860,30 @@ export interface paths {
          * @description 0.15.3150. A System Admin, or a delegate of `calendars` edit for all regions. Needs a reason and If-Match. Audited as `calendar_engine_update` with the value before and after.
          */
         put: operations["setCalendarEngine"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/om-team-assigned": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether the O&M team is assigned (project-wide switch)
+         * @description 0.15.9613 (migration 9613, dismantle plan 2c). The switch `views.om_team_assigned`: while false, TE FAC (D18) shows in the TE view; while true, it shows in the O&M view instead. CW DLP (B14) and CW FAC (B15) are always in the CW view. Read needs settings view.
+         */
+        get: operations["getOmTeamAssigned"];
+        /**
+         * Switch whether the O&M team is assigned
+         * @description 0.15.9613. A System Admin, or a delegate of `settings` edit for all regions. A reason is required; If-Match with the version (412 `precondition_failed`); 422 `invalid_transition` when the switch already has the sent state; audited as `om_team_assigned_switched`.
+         */
+        put: operations["setOmTeamAssigned"];
         post?: never;
         delete?: never;
         options?: never;
@@ -21559,6 +21603,8 @@ export interface components {
             /** @description 0.15.7: the caller is a System Admin. */
             can_admin_edit?: boolean;
             owner_site_id?: string | null;
+            /** @description 0.15.9613: the handover engineer the TE Team Lead delegated HOTO to for this site (dismantle plan 2d); null = the TE lead keeps HOTO. */
+            handover_engineer_id?: string | null;
             sub_region?: string | null;
             latitude?: number | null;
             longitude?: number | null;
@@ -29005,6 +29051,16 @@ export interface components {
         CalendarConfirmationInput: components["schemas"]["WithReason"] & {
             /** @description true confirms the official calendar, false withdraws the confirmation. */
             confirmed: boolean;
+        };
+        OmTeamAssigned: {
+            /** @description 0.15.9613: true once the O&M team is assigned; TE FAC (D18) then shows in the O&M view. */
+            assigned: boolean;
+            /** @description For If-Match. */
+            version: number;
+        };
+        OmTeamAssignedInput: {
+            assigned: boolean;
+            reason: string;
         };
         /** @description 0.14.2 (Q440). The setting `calendar.official_confirmed` with who set it and when. */
         CalendarConfirmation: {
@@ -39889,6 +39945,45 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    setSiteHandoverEngineer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    user_id: string | null;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The delegation after the call. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        site_id?: string;
+                        /** Format: uuid */
+                        handover_engineer_id?: string | null;
+                        changed?: boolean;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     listSiteAdminEdits: {
         parameters: {
             query?: never;
@@ -49109,6 +49204,56 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getOmTeamAssigned: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The switch. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OmTeamAssigned"];
+                };
+            };
+        };
+    };
+    setOmTeamAssigned: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OmTeamAssignedInput"];
+            };
+        };
+        responses: {
+            /** @description The switch after the call. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OmTeamAssigned"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getCalendarConfirmation: {

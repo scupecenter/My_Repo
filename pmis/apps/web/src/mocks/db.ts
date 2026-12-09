@@ -222,6 +222,8 @@ function initCapacityPlan(): CapacityState {
 }
 /** 0.15.595: the capacity planning settings (older saved mock states have none). */
 export const capacityPlan = () => (db().capacityPlan ??= initCapacityPlan());
+/** 0.15.9613: the O&M team switch (older saved mock states have none). */
+export const omTeamAssigned = () => ((db() as unknown as { omTeamAssigned?: { assigned: boolean; version: number } }).omTeamAssigned ??= { assigned: false, version: 1 });
 /** 0828: the background image slots (1 to 6) kept by the mock; the bytes stay in uiAssetBytes. */
 export const loginBgSlots = () => { const c = loginPage() as unknown as { bg_slots?: { slot: number; version: number; mime: string; enabled: boolean }[] }; return (c.bg_slots ??= []); }
 /** 0.15.97: the login page settings (older saved mock states have none). */

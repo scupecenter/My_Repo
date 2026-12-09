@@ -10,7 +10,7 @@ import type { ContractorRulesInput, Holiday, NotificationPolicyInput, SecurityLo
 import { tripoliToday } from '@/lib/today';
 import { weightIssues } from '@/lib/weights';
 import { NAV_SIDE } from '@/lib/navLayout';
-import { accountKeyOf, capacityPlan, fieldFormRows, fieldForms, CARD_KEYS, cred, db, identity, loginBgSlots, loginPage, loginPagePublic, putUiAssetBytes, save, stepUpValid, uiAssetBytesOf, viewer } from './db';
+import { accountKeyOf, capacityPlan, omTeamAssigned, fieldFormRows, fieldForms, CARD_KEYS, cred, db, identity, loginBgSlots, loginPage, loginPagePublic, putUiAssetBytes, save, stepUpValid, uiAssetBytesOf, viewer } from './db';
 import { BRANDS, isBrand } from '@/lib/brands';
 import { APPEARANCE_OPTIONS } from '../lib/appearance';
 import { guard, page, problem, stepUp } from './handlers';
@@ -1515,6 +1515,23 @@ export const settingsHandlers = [
       updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } }); save();
     const j = identityView();
     return HttpResponse.json(j, tag(j.version));
+  }),
+
+  // ------------------------------------------------------------------ 0.15.9613: the O&M team switch (views.om_team_assigned).
+  http.get(`${B}/settings/om-team-assigned`, () => { const g = guard(); if (g) return g; const j = omTeamAssigned(); return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/om-team-assigned`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ assigned?: boolean; reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['assigned', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    if (typeof b.assigned !== 'boolean') errs.push({ path: '/assigned', code: 'required' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 2000) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, omTeamAssigned().version); if (p) return p;
+    const cur = omTeamAssigned();
+    if (cur.assigned === b.assigned) return problem(409, 'invalid_transition', b.assigned ? 'The O&M team is already assigned.' : 'The O&M team is not assigned.');
+    cur.assigned = b.assigned!; cur.version += 1; save();
+    return HttpResponse.json({ ...cur }, tag(cur.version));
   }),
 
   // ------------------------------------------------------------------ 0.15.595: resource capacity planning (settings and the weekly plan). The mock plan puts 2 tasks per effort entry in week 2 of region 1.
