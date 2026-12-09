@@ -1,4 +1,4 @@
--- 9370_report_tables_force_rls: row security forced on the Report Center door tables (migrations 8621, 8622, 9340 and 8628), the
+-- 9370_report_tables_force_rls: row security forced on the Report Center door tables (migrations 8401, 8402, 8404, 8628 and 9340), the
 -- application role holds nothing on them, and a contact row written or changed is audited (RPT-16).
 -- Additive and idempotent. The five tables already have row security ON and one policy for pmis_definer (the owner of the door
 -- functions). FORCE makes the table owner obey the same policies, so only the definer functions reach the rows. report_delivery_contacts

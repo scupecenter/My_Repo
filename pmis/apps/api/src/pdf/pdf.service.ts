@@ -30,13 +30,13 @@ function printArgs(dir: string, src: string, out: string, noSandbox: string[]): 
 }
 
 /** Prints a one-line page with the binary; true only when a PDF comes out. */
-function probeBinary(bin: string): boolean {
+function probeBinary(bin: string, noSandbox: string[]): boolean {
   const dir = mkdtempSync(join(tmpdir(), 'pmis-pdfprobe-'));
   try {
     const src = join(dir, 'in.html');
     const out = join(dir, 'out.pdf');
     writeFileSync(src, '<!doctype html><html><body>probe</body></html>', 'utf8');
-    const r = spawnSync(bin, printArgs(dir, src, out, pdfChromiumNoSandbox() ? ['--no-sandbox'] : []), { timeout: PROBE_TIMEOUT_MS, killSignal: 'SIGKILL', env: { PATH: process.env.PATH ?? '', HOME: dir }, stdio: 'ignore' });
+    const r = spawnSync(bin, printArgs(dir, src, out, noSandbox), { timeout: PROBE_TIMEOUT_MS, killSignal: 'SIGKILL', env: { PATH: process.env.PATH ?? '', HOME: dir }, stdio: 'ignore' });
     if (r.error || r.status !== 0) return false;
     try { return readFileSync(out).subarray(0, 4).toString() === '%PDF'; } catch { return false; }
   } catch {
@@ -75,7 +75,7 @@ export class PdfService {
     const found = own ? (existsSync(own) ? own : null) : (CANDIDATES.find((p) => existsSync(p)) ?? null);
     if (!found) return null;
     let ok = probed.get(found);
-    if (ok === undefined) { ok = probeBinary(found); probed.set(found, ok); }
+    if (ok === undefined) { ok = probeBinary(found, this.noSandboxArgs()); probed.set(found, ok); }
     return ok ? found : null;
   }
 
