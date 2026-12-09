@@ -18,7 +18,7 @@ export class SyslogService {
   async write(level: LogLevel, message: string, context: Record<string, unknown> = {}, userId?: string, requestId?: string, source = 'api'): Promise<void> {
     try {
       const json = JSON.stringify(context);
-      // migration 0045: pmis_app cannot insert into system_log; log_system_write (owner pmis_definer) does
+      // migration 0045: sham_app cannot insert into system_log; log_system_write (owner sham_definer) does
       await this.db.tx.$executeRaw(Prisma.sql`SELECT log_system_write(${level}::text, ${source}::text, ${message}::text, ${json}::jsonb, ${userId ?? null}::uuid, ${requestId ?? null}::text)`);
     } catch (e) {
       this.log.warn(`system log write failed: ${e instanceof Error ? e.message.split('\n')[0] : 'unknown'}`);
