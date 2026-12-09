@@ -16,8 +16,7 @@ import {
 } from './calendar-providers';
 
 const EVERY_MS = 60 * 60 * 1000;
-const PROVIDERS = ['google', 'outlook'] as const;
-type Provider = (typeof PROVIDERS)[number];
+type Provider = 'google' | 'outlook';
 
 interface ConnectionTokens {
   id: string; user_id: string; provider: Provider; calendar_id: string;
