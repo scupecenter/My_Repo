@@ -8,7 +8,7 @@ import { useUiFeatures } from '@/api/uiFeatures';
  * 0.15.850 (N-076): the "My day" strip at the top of My Work (the landing page): late, due today, awaiting my approval and
  * followed sites changed, each a link to its screen. On/off and the change window are Settings > Screens > Interface (my_day).
  */
-export function MyDayStrip() {
+export function MyDayStrip({ pageLink = true }: { pageLink?: boolean } = {}) {
   const { t } = useTranslation();
   const on = useUiFeatures().my_day?.enabled !== false;
   const q = useMyDay(on);
@@ -21,6 +21,7 @@ export function MyDayStrip() {
     { icon: Eye, key: 'followed', n: d.followed_changed, to: '/inbox', tone: 'text-mute' },
   ] as const;
   return (
+    <div className="space-y-1">
     <nav className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label={t('myDay.title')} data-testid="my-day-strip">
       {items.map(({ icon: Icon, key, n, to, tone }) => (
         <Link key={key} to={to} data-testid={`my-day-${key}`} className="card flex items-center gap-2 p-3 hover:bg-hover">
@@ -30,5 +31,7 @@ export function MyDayStrip() {
         </Link>
       ))}
     </nav>
+    {pageLink && <Link to="/my-work/my-day" className="text-sm text-accentText hover:underline" data-testid="my-day-page-link">{t('myDay.page_link')}</Link>}
+    </div>
   );
 }
