@@ -93,7 +93,7 @@ describe('POST /delegations', () => {
       expect(r.status, name).toBe(422);
       expect(r.body.errors.map((e: { path: string }) => e.path), name).toContain(path);
     }
-    expect((await api.call('post', '/delegations', { ...ok, to_user_id: to.id, region_codes: [9] })).status).toBe(422);
+    expect((await api.call('post', '/delegations', { ...ok, to_user_id: to.id, region_codes: [100] })).status).toBe(422);
     expect((await api.call('post', '/delegations', { ...ok, to_user_id: to.id, reason: 'no' })).status).toBe(422);
     expect(await db.query('SELECT 1 FROM delegations WHERE from_user_id = $1', [admin.id]).then((r) => r.rowCount)).toBe(0);
   });
@@ -276,7 +276,7 @@ describe('delegated rights in use, and the last System Admin', () => {
   });
 
   it('maps the database refusal to remove the last active System Admin to 409 last_admin', async () => {
-    const { Prisma } = await import('@prisma/client');
+    const { Prisma } = await import('../src/generated/prisma/client');
     const err = new Prisma.PrismaClientKnownRequestError('Raw query failed', { code: 'P2010', clientVersion: 'test', meta: { code: '23514', message: 'at least one active System Admin must remain' } });
     const p = mapDbError(err);
     expect(p?.getStatus()).toBe(409);
