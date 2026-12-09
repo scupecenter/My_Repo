@@ -143,6 +143,9 @@ interface RecordRow {
   ball_since: Date | null;
   ball_held_wd: number | null;
   has_open: boolean;
+  /** 6021: the record this one recurs from (the previous occurrence), when the visible current version of it exists */
+  recurrence_of_id: string | null;
+  recurrence_of_state: string | null;
   locked: boolean;
   warnings: unknown[] | null;
   purchase_requests: Record<string, unknown> | null;
@@ -417,6 +420,8 @@ export class RegistersService {
         reg_warnings(r.id) AS warnings,
         CASE WHEN r.register_key = 'hlc' THEN hlc_pr_view(r.id) END AS purchase_requests,
         EXISTS (SELECT 1 FROM register_records o WHERE o.entity_id = r.entity_id AND o.state IN ('entry', 'in_review', 'in_approval')) AS has_open,
+        (SELECT ro.id::text FROM register_records ro WHERE ro.entity_id = r.recurrence_of_entity_id AND ro.is_current LIMIT 1) AS recurrence_of_id,
+        (SELECT ro.state FROM register_records ro WHERE ro.entity_id = r.recurrence_of_entity_id AND ro.is_current LIMIT 1) AS recurrence_of_state,
         EXISTS (SELECT 1 FROM entity_locks rl WHERE rl.target_kind = 'register_record' AND rl.target_id = r.id AND rl.unlocked_at IS NULL) AS locked,
         ${Prisma.raw(TS_TEXT('r.created_at'))} AS ts
       FROM register_records r
@@ -708,6 +713,7 @@ export class RegistersService {
       const dot = dc ? evidenceDot(dc) : undefined;
       if (dot) dto.docs = dot;
       if (r.task_id && r.task_code) dto.task = { id: r.task_id, task_code: r.task_code };
+      if (r.recurrence_of_id) dto.recurrence_of = { id: r.recurrence_of_id, state: r.recurrence_of_state };
       if (r.register_key === 'quality' && r.record_type === 'snag') {
         const qs = qcSnags.get(r.entity_id);
         dto.qc_snag = qs ? { id: qs.id, state: QC_STATE[qs.status] ?? qs.status, scope: qs.scope, link: 'linked' }
