@@ -67,3 +67,9 @@ describe('edit presence (0.15.246, item 17)', () => {
     expect((await ben.api.call('get', `/presence/editing?kind=task&entity_id=${TASK}`)).body.editors).toEqual([]);
   });
 });
+
+describe('presence sharing door rule (0903)', () => {
+  it('presence_cfg rejects a session-less caller even as superuser', async () => {
+    await expect(db.query('SELECT presence_cfg()')).rejects.toMatchObject({ code: '42501' });
+  });
+});

@@ -677,6 +677,12 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/security-pages-access'],
   ['get', '/settings/security-role-access'],
   ['put', '/settings/security-role-access'],
+  // Contract 0.15.903 (migration 0903; apps/api: security): opt-in shared presence (Profile; Settings, Security, Presence).
+  ['get', '/me/presence-share'],
+  ['put', '/me/presence-share'],
+  ['get', '/settings/presence-settings'],
+  ['put', '/settings/presence-settings'],
+  ['get', '/presence/online'],
   // Contract 0.15.901 (migration 0901; apps/api: security): inbound mail staged as review drafts (Settings, Security, Email-in).
   ['post', '/email-in'],
   ['get', '/settings/email-in-settings'],

@@ -4,6 +4,7 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.903 (2026-11-29): opt-in online presence, visible to specified roles only (N-103 of the security section; migration 0903, mirror `db/sql/903_presence_sharing.sql`). New `GET/PUT /me/presence-share` (`getMyPresenceShare` / `setMyPresenceShare`): the person's own opt-in (`users.presence_share`, default false; only the person, never an admin; audited `presence_share_update`). New `GET/PUT /settings/presence-settings` (`getPresenceSettings` / `setPresenceSettings`, System Admin, reason, step-up, If-Match, change-only, audited `presence_settings_update`): the guarded setting `security.presence` (disabled, no viewer roles, by default). New `GET /presence/online` (`getPresenceOnline`): the opted-in users with a live session, online/idle only (no location, no IP, no screen), for a System Admin or a holder of a listed role. New schemas `PresenceShare`, `PresenceSettings`, `PresenceSettingsInput`, `PresenceOnline`. No permission change.
     - 0.15.6021 (2026-12-04): item 29, recurrence of and the carry-over of open meeting actions (migration 6021, mirror `db/sql/6021_recurrence_carry_over.sql`; spec `docs/spec/recurrence-and-carry-over.md`). Additive. (1) `RegisterRecord.recurrence_of` (`id`, `state`; absent when empty): the previous occurrence of a recurring record, set by the schedule job (`pm_schedule_mark_generated`) when it opens the next one; read under the caller's own visibility. New column `register_records.recurrence_of_entity_id`. (2) The setting `meetings.carry_over` (`enabled`, default false) with `GET`/`PUT /settings/meeting-carry-over` (`admin.settings`, reason, If-Match, audit `meeting_carry_over_update`). (3) `GET /registers/meetings/records/{record_id}/carry-state` and `POST /registers/meetings/records/{record_id}/carry-actions`: the open rows of the child list `action_items_list` (status in the ActionStatus group `open`) of the previous meeting of the same title and region are copied into this meeting while it is in entry, through the register's own save (edit right, region, lock and field rules of a normal edit), once per source row, up to the list limit. New child column `carried_from` on `action_items_list` (text, `<entity id>#<row number>`). The POST needs the database EXECUTE of `meeting_carry_actions`, which is a separate step; until it is given the answer is 403 `action_forbidden`.
     - 0.15.8857 (2026-12-07): the UI design list and the delay-party list (migration 8857, mirror `db/sql/8857_sham_brand_delay_party.sql`). Non-additive. `UiBrand` is `current`, `sham`, `executive`, `field`, `obsidian`, `sahara` (users.ui_brand, `ui.identity` default_brand, `PATCH /me/profile`) and `DelayParty` is `gecol`, `hlc`, `client`, `contractor`, `external`, `sham` (`POST /tasks/{task_id}/delay-periods`). The design changes the sidebar, the accent, the page background, lines and type size only, never the status colours. A delay period is attributed to its party; the value is checked by `delay_period_propose`.
     - 0.15.9152 (2026-12-07): P-18, settings inheritance system > global > project > user (migration 9152, mirror `db/sql/9152_settings_inheritance.sql`). Additive. New table `settings_scoped` (one row per key and scope owner; scopes `system`, `project`, `user`, `device`; the `global` layer stays the `settings` table itself, so every existing reader and writer is unchanged). New `GET /settings/resolved` (`getResolvedSetting`, `admin.settings` view): the effective value of one key for the caller, with the scope it won at (user, then device, then project, then global, then system; a device override beats the project default but never the user's own choice). New `GET /settings/scoped` (`listScopedSettings`, `admin.settings` view): the rows of one list (admin, user, device or multi-project). New `PUT /settings/scoped` (`saveScopedSetting`) and `DELETE /settings/scoped` (`deleteScopedSetting`, both `admin.settings` edit, reason, audited `scoped_setting_update` / `scoped_setting_delete`); the global layer is not writable here — it stays owned by the existing per-setting doors. No permission, role or grant change; the new table, grants and functions are listed in the pull request for the owner.
@@ -14376,6 +14377,112 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /presence/online:
+    get:
+      tags: [settings]
+      operationId: getPresenceOnline
+      summary: The opted-in colleagues online now (listed roles only) (0.15.903)
+      description: |
+        The users who opted in and hold a live session, with online/idle status only (no location, no IP, no screen). Empty with `enabled: false`
+        while the door is off; 403 `action_forbidden` for a caller who is neither a System Admin nor holds an active assignment of a listed role.
+        N-103 (migration 0903).
+      x-db-path: presence_online
+      responses:
+        '200':
+          description: The list.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PresenceOnline'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/presence-settings:
+    get:
+      tags: [settings]
+      operationId: getPresenceSettings
+      summary: The shared-presence setting (System Admin only) (0.15.903)
+      description: |
+        The `security.presence` setting (migration 0903). Disabled by default; `visible_to_roles` empty by default.
+      x-db-path: presence_settings_state
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PresenceSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setPresenceSettings
+      summary: Set the shared-presence door and its viewer roles (System Admin, reason, step-up, If-Match, audited) (0.15.903)
+      description: |
+        System Admin only (403 `action_forbidden` otherwise). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412)
+        are required. Every `visible_to_roles` entry is the code of a role (422 `invalid` otherwise). Saving the setting already in force is
+        409 `invalid_transition`. Audited `presence_settings_update` with before and after.
+      x-step-up: true
+      x-db-path: admin_set_presence
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PresenceSettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PresenceSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /me/presence-share:
+    get:
+      tags: [me]
+      operationId: getMyPresenceShare
+      summary: My shared-presence opt-in (0.15.903)
+      description: |
+        The person's own choice (migration 0903): whether colleagues whose role is listed may see their online/idle status. `enabled` says the door is on at all.
+      x-db-path: me_presence
+      responses:
+        '200':
+          description: The choice.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PresenceShare'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [me]
+      operationId: setMyPresenceShare
+      summary: Opt in or out of shared presence (audited) (0.15.903)
+      description: |
+        Only the person themselves (never an admin). Audited `presence_share_update`. Saving the choice already in force answers the state unchanged.
+      x-db-path: me_set_presence
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [share]
+              properties:
+                share: { type: boolean }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PresenceShare'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /email-in:
     post:
       tags: [settings]
@@ -38354,6 +38461,21 @@ components:
         updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
         version: { type: integer, description: The ETag value. }
         can_edit: { type: boolean, description: A System Admin only. }
+    PresenceSettings:
+      type: object
+      description: '0.15.903. The shared-presence setting (`security.presence`, migration 0903).'
+      required: [enabled, visible_to_roles, known_roles, version, can_edit]
+      properties:
+        enabled: { type: boolean, description: 'false until a System Admin turns it on.' }
+        visible_to_roles: { type: array, items: { type: string }, description: 'Role codes whose holders see shared presence. Empty by default.' }
+        known_roles: { type: array, items: { type: object, required: [code], properties: { code: { type: string }, name_en: { type: string }, name_ar: { type: string } } }, description: The roles the setting accepts. }
+    PresenceShare:
+      type: object
+      description: '0.15.903. The own shared-presence choice (migration 0903).'
+      required: [share, enabled]
+      properties:
+        share: { type: boolean, description: 'false until the person opts in.' }
+        enabled: { type: boolean, description: 'Whether shared presence is on at all (security.presence).' }
     EmailInSettingsInput:
       allOf:
         - $ref: '#/components/schemas/WithReason'
@@ -38449,6 +38571,28 @@ components:
               site_id: { type: [string, 'null'], format: uuid }
               region_id: { type: [integer, 'null'] }
         entity_types: { type: array, items: { type: string }, description: The types currently recorded. }
+    PresenceOnline:
+      type: object
+      description: '0.15.903. The opted-in colleagues online now (migration 0903).'
+      required: [enabled, users]
+      properties:
+        enabled: { type: boolean }
+        users:
+          type: array
+          items:
+            type: object
+            required: [user, status]
+            properties:
+              user: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+              status: { type: string, enum: [online, idle] }
+    PresenceSettingsInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [enabled, visible_to_roles]
+          properties:
+            enabled: { type: boolean }
+            visible_to_roles: { type: array, items: { type: string }, maxItems: 200, description: 'Role codes.' }
     SupportAccessSetting:
       type: object
       description: '0.15.191. The support access setting (`security.support_access`, migration 0291).'
@@ -44385,3 +44529,4 @@ components:
               data_in: {type: object, additionalProperties: {type: array, items: {type: string}}}
               sort_order: {type: integer}
               is_active: {type: boolean}
+

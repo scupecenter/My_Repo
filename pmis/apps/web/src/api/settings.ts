@@ -4,6 +4,7 @@ import type { NotificationsModule, LoginPageInput, CapacityPlan, CapacityPlanSet
   NotificationPolicy, NotificationPolicyInput, NotificationTypeDef, Page, ReassignmentAlert, SecurityLogEntry, SessionRevokeResult, SlaPublishPreview, SlaRuleSet, SlaRuleSetPublishResult, SlaRuleSetSummary, SlaTaskRule, StaffCard, StaffVisibility, StructuralFreeze,
   TaskDefinition, TeamScopeMatch, TeamScopeMatchInput, TransitionResultT, User, UserDetail, WeekendDaysResult, WeightSet, WeightSetCode, WeightSetInput, WeightSetPreview, WeightSetPublishResult, WorkflowVersion, WorkflowVersionSummary,
   AccessExplanation, AccessReview, ViewLogSettings, ViewLog,
+  PresenceShare, PresenceSettings, PresenceOnline,
   EmailInSettings, EmailInDrafts,
 } from './types';
 
@@ -869,6 +870,26 @@ export const useSetReminderDays = () => {
     onSettled: () => refresh(qc, 'calendar-reminder-days'),
   });
 }; 
+/** 0.15.903 (N-103; migration 0903): opt-in online presence, visible to specified roles only. */
+export const useMyPresenceShare = () => useQuery({ queryKey: ['my-presence-share'], queryFn: () => api.get<PresenceShare>('/me/presence-share') });
+export const useSetMyPresenceShare = () => {
+  const qc = useQueryClient();
+  return useMutation<PresenceShare, ApiError, { share: boolean }>({
+    mutationFn: (body) => api.put('/me/presence-share', { body }), onSettled: () => refresh(qc, 'my-presence-share', 'presence-online'),
+  });
+};
+export const usePresenceSettings = () => useQuery({ queryKey: ['presence-settings'], queryFn: () => api.get<PresenceSettings>('/settings/presence-settings') });
+export const useSetPresenceSettings = () => {
+  const qc = useQueryClient();
+  return useMutation<PresenceSettings, ApiError, { version: number; enabled: boolean; visible_to_roles: string[]; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/presence-settings', { version, body }), onSettled: () => refresh(qc, 'presence-settings'),
+  });
+};
+export const usePresenceOnline = (enabled: boolean) => useQuery({
+  queryKey: ['presence-online'],
+  queryFn: () => api.get<PresenceOnline>('/presence/online'),
+  enabled, retry: false,
+});
 
 /** 0.15.3822 (migration 3822): the warehouse lots option (setting warehouse.lots), off by default. Read by everyone, changed by a System Admin only. */
 export const useWarehouseLots = () => useQuery({ queryKey: ['warehouse-lots'], queryFn: () => api.get<WarehouseLots>('/settings/warehouse-lots') });
