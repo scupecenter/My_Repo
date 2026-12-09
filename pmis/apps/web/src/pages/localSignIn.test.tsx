@@ -410,6 +410,7 @@ describe('hybrid mode list', () => {
       'GET /settings/schedules', 'PUT /settings/schedules', 'POST /settings/schedules/run-now', 'GET /settings/training-mode', 'PUT /settings/training-mode',
       'GET /settings/login-page/public', 'GET /settings/login-page/background/:slot', 'PUT /settings/login-page/background/:slot', 'PATCH /settings/login-page/background/:slot', 'GET /settings/signin-block',
       'PUT /settings/signin-block', 'GET /settings/signin-block/public',
+      'GET /settings/comfort-defaults', 'PUT /settings/comfort-defaults',
       // contract 0.15.595: resource capacity planning
       'GET /settings/capacity-plan', 'PUT /settings/capacity-plan', 'GET /capacity/plan',
       // contract 0.15.292: the media gallery
@@ -463,7 +464,7 @@ describe('hybrid mode list', () => {
       'GET /warehouse/item-columns', 'POST /warehouse/item-columns', 'PATCH /warehouse/item-columns/:code', 'GET /warehouse/items', 'POST /warehouse/items', 'GET /warehouse/items/:id',
       'PATCH /warehouse/items/:id', 'DELETE /warehouse/items/:id', 'GET /warehouse/stock', 'GET /warehouse/gate-log', 'POST /warehouse/gate-log', 'GET /warehouse/demand',
       'GET /warehouse/movements', 'POST /warehouse/movements', 'GET /warehouse/movements/:id', 'POST /warehouse/movements/:id/cancel', 'GET /as-built/items', 'POST /as-built/items',
-      'GET /as-built/items/:id', 'PATCH /as-built/items/:id', 'POST /tasks/:id/overrides', 'POST /overrides/:override_id/revert', 'GET /me/tasks',  'GET /me/menu-counts','GET /me/day', 'GET /me/tasks.ics',
+      'GET /as-built/items/:id', 'PATCH /as-built/items/:id', 'POST /tasks/:id/overrides', 'POST /overrides/:override_id/revert', 'GET /me/tasks', 'GET /me/menu-counts', 'GET /me/day', 'GET /me/tasks.ics',
       'GET /settings/comment-threads', 'PUT /settings/comment-threads', 'GET /exports/parts', 'POST /exports/master', 'GET /exports/master', 'GET /exports/master/:id/download',
       'GET /exports/schedules', 'PUT /exports/schedules', 'DELETE /exports/schedules/:id', 'GET /exports/unattended', 'PUT /exports/unattended', 'GET /settings/dlp',
       'POST /settings/dlp/versions', 'GET /settings/table-display', 'PUT /settings/table-display', 'GET /settings/ui-features', 'PUT /settings/ui-features',
