@@ -33091,7 +33091,7 @@ export interface components {
                     state?: string;
                 };
             }[];
-            /** @description LNK-S4. Information only, never a blocker (`blocked` and `items` ignore it). The current register records of the task's site, in registers that take part in a declared link, still in entry, review or approval, that the caller may read. At most 50, newest change first. */
+            /** @description 0.15.9649 (LNK-S4). Information only, never a blocker (`blocked` and `items` ignore it). The current register records of the task's site, in registers that take part in a declared link, still in entry, review or approval, that the caller may read. At most 50, newest change first. */
             linked_pending: {
                 register_key: string;
                 /** Format: uuid */
