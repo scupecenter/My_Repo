@@ -1,4 +1,4 @@
--- 0839_gantt_date_proposal (contract 0.15.839): move the planned date of a milestone from the Gantt, through Change Control (N-057). Mirror: db/sql/839_gantt_date_proposal.sql (byte-identical).
+-- 0839_gantt_date_proposal (contract 0.15.839): move the planned date of a milestone from the Gantt, through Change Control (N-057). Mirrored byte-identical in db/sql/0839_gantt_date_proposal.sql and the prisma migrations folder.
 --
 -- Additive. No new table, no new permission, no widening: the move is a Change Control proposal ('Baseline Re-plan'), entered by the caller as a draft through reg_save_record
 -- like site_propose_change, and it is approved by the same levels as any other change. The date of the milestone's own task changes only when the final approval comes.
