@@ -1,5 +1,6 @@
 /** The kind of a state decides its colour everywhere (one place, so a chip never differs between lists). */
 export type StateKind = 'open' | 'wait' | 'done' | 'late' | 'lock';
+export const STATE_KINDS: StateKind[] = ['open', 'wait', 'done', 'late', 'lock'];
 
 export const KIND_TONE: Record<StateKind, string> = {
   open: 'bg-openBg text-openInk',
