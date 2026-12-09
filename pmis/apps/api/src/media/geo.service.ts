@@ -6,7 +6,7 @@ import { StepUpService } from '../auth/step-up.service';
 import { SyslogService } from '../auth/syslog.service';
 import { parseIfMatch } from '../common/etag';
 import { parse } from '../common/zod';
-import { DbService } from '../db/db.service';
+import { DbService, type Tx } from '../db/db.service';
 import { AccessService } from '../access/access.service';
 import { exifWallToInstant, readExifDate } from '../documents/exif';
 import { StorageService } from '../documents/storage.service';
@@ -41,7 +41,9 @@ export class GeoService {
     private readonly syslog: SyslogService,
   ) {}
 
-  async getSettings(): Promise<GeoSettings> {
+  async getSettings(job = false): Promise<GeoSettings> {
+    // ML-06: the scheduled scan has no signed-in person; its own reader answers only inside the media_geo_scan job context (6202)
+    if (job) return (await this.db.tx.$queryRaw<{ r: GeoSettings }[]>(Prisma.sql`SELECT media_geo_job_state() AS r`))[0]!.r;
     return (await this.db.tx.$queryRaw<{ r: GeoSettings }[]>(Prisma.sql`SELECT media_geo_state() AS r`))[0]!.r;
   }
 
@@ -58,14 +60,15 @@ export class GeoService {
     return (await this.db.tx.$queryRaw<{ r: GeoStatus }[]>(Prisma.sql`SELECT media_geo_status() AS r`))[0]!.r;
   }
 
-  private async write(kind: 'document_file' | 'snag_photo', id: string, bytes: Buffer, mime: string, cfg: GeoSettings, device: { lat: number | null; lon: number | null } | null): Promise<boolean> {
+  private async write(kind: 'document_file' | 'snag_photo', id: string, bytes: Buffer, mime: string, cfg: GeoSettings, device: { lat: number | null; lon: number | null } | null, job = false): Promise<boolean> {
     const m = readMediaGeo(bytes, mime, cfg);
     const wall = m.taken_at === null && m.source === 'exif' ? readExifDate(bytes) : null;
     const meta: Record<string, unknown> = { ...m, taken_at: m.taken_at ?? (wall ? exifWallToInstant(wall).toISOString() : null) };
     if (m.lat === null && device && device.lat !== null && device.lon !== null) { meta.lat = device.lat; meta.lon = device.lon; meta.source = 'device'; }
     await this.db.tx.$executeRaw`SAVEPOINT geo_put`;
     try {
-      await this.db.tx.$executeRaw(Prisma.sql`SELECT media_geo_put(${kind}::text, ${id}::uuid, ${JSON.stringify(meta)}::jsonb)`);
+      if (job) await this.db.tx.$executeRaw(Prisma.sql`SELECT media_geo_put_job(${kind}::text, ${id}::uuid, ${JSON.stringify(meta)}::jsonb)`);
+      else await this.db.tx.$executeRaw(Prisma.sql`SELECT media_geo_put(${kind}::text, ${id}::uuid, ${JSON.stringify(meta)}::jsonb)`);
       await this.db.tx.$executeRaw`RELEASE SAVEPOINT geo_put`;
     } catch {
       await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT geo_put`;
@@ -89,29 +92,48 @@ export class GeoService {
   async scan(auth: AuthContext, limitRaw: unknown): Promise<GeoStatus & { done: number }> {
     await this.access.requireAdmin('settings', 'edit');
     const limit = typeof limitRaw === 'number' && Number.isInteger(limitRaw) ? Math.min(Math.max(limitRaw, 1), 200) : 50;
-    const cfg = await this.getSettings();
-    let done = 0;
-    if (cfg.enabled) {
-      const rows = await this.db.tx.$queryRaw<{ kind: 'document_file' | 'snag_photo'; id: string; storage_key: string; mime_type: string; size_bytes: bigint; device_lat: string | null; device_lon: string | null }[]>(
-        Prisma.sql`SELECT kind, id::text AS id, storage_key, mime_type, size_bytes, device_lat::text AS device_lat, device_lon::text AS device_lon FROM media_geo_pending(${limit}::int)`);
-      for (const r of rows) {
-        const chunks: Buffer[] = [];
-        let n = 0;
-        try {
-          for await (const c of await this.storage.store.get(r.storage_key)) {
-            const b = Buffer.isBuffer(c) ? c : Buffer.from(c as Uint8Array);
-            chunks.push(b); n += b.length;
-            if (n >= HEAD_BYTES) break;
-          }
-        } catch {
-          // the object is gone or unreadable: an empty row so the scan does not meet it again
-        }
-        const device = r.device_lat !== null && r.device_lon !== null ? { lat: Number(r.device_lat), lon: Number(r.device_lon) } : null;
-        await this.write(r.kind, r.id, Buffer.concat(chunks), r.mime_type, cfg, device);
-        done++;
-      }
-    }
+    const done = await this.scanCore(limit, false);
     await this.syslog.write('info', 'media_geo_scan', { scanned: done }, auth.user.id);
     return { ...(await this.status()), done };
+  }
+
+  /**
+   * ML-06 (migration 6202): the scheduled scan. One tick of the scheduler (job `media_geo_scan`) reads up to `limit` (default 100) files that have no row yet, oldest
+   * first, in the job's own transaction `tx`. It has no signed-in person: the job-gated database functions answer only inside that signed job context and never replace
+   * a row that exists. When the setting media.geotag is off it does nothing. Returns the number of files read and the number still waiting.
+   */
+  async scanJob(tx: Tx, limit = 100): Promise<{ done: number; pending: number }> {
+    const n = Math.min(Math.max(Math.trunc(limit), 1), 200);
+    return this.db.runIn(tx, async () => {
+      const done = await this.scanCore(n, true);
+      const pending = Number((await tx.$queryRaw<{ n: number }[]>(Prisma.sql`SELECT media_geo_scan_record(${done}::int) AS n`))[0]?.n ?? 0);
+      return { done, pending };
+    });
+  }
+
+  private async scanCore(limit: number, job: boolean): Promise<number> {
+    const cfg = await this.getSettings(job);
+    let done = 0;
+    if (!cfg.enabled) return 0;
+    const rows = await this.db.tx.$queryRaw<{ kind: 'document_file' | 'snag_photo'; id: string; storage_key: string; mime_type: string; size_bytes: bigint; device_lat: string | null; device_lon: string | null }[]>(
+      job ? Prisma.sql`SELECT kind, id::text AS id, storage_key, mime_type, size_bytes, device_lat::text AS device_lat, device_lon::text AS device_lon FROM media_geo_pending_job(${limit}::int)`
+        : Prisma.sql`SELECT kind, id::text AS id, storage_key, mime_type, size_bytes, device_lat::text AS device_lat, device_lon::text AS device_lon FROM media_geo_pending(${limit}::int)`);
+    for (const r of rows) {
+      const chunks: Buffer[] = [];
+      let n = 0;
+      try {
+        for await (const c of await this.storage.store.get(r.storage_key)) {
+          const b = Buffer.isBuffer(c) ? c : Buffer.from(c as Uint8Array);
+          chunks.push(b); n += b.length;
+          if (n >= HEAD_BYTES) break;
+        }
+      } catch {
+        // the object is gone or unreadable: an empty row so the scan does not meet it again
+      }
+      const device = r.device_lat !== null && r.device_lon !== null ? { lat: Number(r.device_lat), lon: Number(r.device_lon) } : null;
+      await this.write(r.kind, r.id, Buffer.concat(chunks), r.mime_type, cfg, device, job);
+      done++;
+    }
+    return done;
   }
 }
