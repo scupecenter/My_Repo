@@ -38,6 +38,8 @@ export interface BulkResultDto {
   failed: BulkIssue[];
 }
 
+interface InboxStandIn { task_id: string; id: string; name: string; for_name: string }
+
 interface InboxExtra {
   id: string;
   kind: string;
@@ -131,6 +133,22 @@ export class ApprovalsService {
           LEFT JOIN groups g ON g.id = e.via_group
           WHERE t.id = ANY(${ids}::uuid[])`)
       : [];
+    // E10 (batch 5, 0.15.9542): the stand-in suggestion of a waiting level. For each holder the level waits on, an active delegation to a
+    // named person that covers Sites names that person as a stand-in (at most three a task). A hint only: acting checks the rights as ever.
+    const standIns = ids.length
+      ? await this.db.tx.$queryRaw<InboxStandIn[]>(Prisma.sql`
+          SELECT DISTINCT ON (e.task_id, u.id) e.task_id::text AS task_id, u.id::text AS id, u.display_name AS name, hu.display_name AS for_name
+          FROM (SELECT t2.id AS task_id, x.user_id AS holder
+                FROM task_instances t2
+                CROSS JOIN LATERAL wf_eligible(t2.id, wf_kind(CASE WHEN t2.path_frozen_at IS NULL THEN wf_levels_live(t2.id) ELSE t2.levels_required END, t2.current_level)) x
+                WHERE t2.id = ANY(${ids}::uuid[])) e
+          JOIN delegations d ON d.from_user_id = e.holder AND d.target_kind = 'user' AND NOT d.revoked
+            AND d.valid_from <= now() AND (d.valid_to IS NULL OR d.valid_to > now())
+            AND (d.is_full OR EXISTS (SELECT 1 FROM delegation_grants dg WHERE dg.delegation_id = d.id AND dg.module_key = 'sites'))
+          JOIN users u ON u.id = d.target_user_id AND u.deleted_at IS NULL AND u.purged_at IS NULL
+          JOIN users hu ON hu.id = e.holder
+          ORDER BY e.task_id, u.id, hu.display_name`)
+      : [];
     const submitters = ids.length
       ? await this.db.tx.$queryRaw<{ task_id: string; acted_by: string }[]>(Prisma.sql`
           SELECT DISTINCT ON (w.task_id) w.task_id::text AS task_id, w.acted_by::text AS acted_by
@@ -159,6 +177,8 @@ export class ApprovalsService {
           .map((s) => ({ slot_id: s.slot_id, name: s.name, status: s.status, file_count: Number(s.file_count) })),
       };
       if (x?.via_group_id) item.via_group = { id: x.via_group_id, name: x.via_group_name ?? '', is_system_admins: x.via_group_admins === true };
+      const si = standIns.filter((r) => r.task_id === task.id).slice(0, 3);
+      if (si.length > 0) item.stand_ins = si.map((r) => ({ id: r.id, name: r.name, for_name: r.for_name }));
       const ref: UserRefDto | undefined = sub ? refs.get(sub.acted_by) : undefined;
       if (ref) item.submitted_by = ref;
       return item;

@@ -713,6 +713,8 @@
   "approvals": {
     "standin_text": "You have {{count}} approvals waiting. Going away? Name a stand-in.",
     "standin_open": "Name a stand-in",
+    "standin_title": "Suggested stand-in",
+    "standin_hint": "{{name}} can act for {{holder}}",
     "standin_dismiss": "Not today",
     "title": "Approvals",
     "subtitle": "Everything waiting for you, in one list. Approve one by one or tick several.",

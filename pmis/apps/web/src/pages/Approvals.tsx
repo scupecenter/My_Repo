@@ -162,6 +162,9 @@ export function Approvals() {
                 <button className="flex-1 text-start" data-testid={`approval-open-${i.task.id}`} onClick={() => setSel(i.task.id)}>
                   <div><b className="mono">{i.task.site_code}</b> {i.task.task_code} {i.task.name_en}</div>
                   <div className="text-sm text-mute">{t('approvals.entered_by')} {i.submitted_by?.display_name}</div>
+                  {i.stand_ins?.map((si) => (
+                    <div key={si.id} className="text-sm text-mute" data-testid={`approval-standin-${i.task.id}-${si.id}`}>{t('approvals.standin_hint', { name: si.name, holder: si.for_name })}</div>
+                  ))}
                   <div className="mt-1 flex flex-wrap items-center gap-1"><SlaOverrun task={i.task} /><BallSince task={i.task} /><StaleBadge task={i.task} /></div>
                 </button>
                 <span className={`chip ${i.level_kind === 'approve' ? 'bg-waitBg text-waitInk' : 'bg-openBg text-openInk'}`}>{t(`approvals.level_${i.level_kind}`)}</span>
@@ -192,6 +195,7 @@ function Detail({ item, onAct, onReject, busy }: { item: ApprovalItem; onAct: (i
       <dl className="grid grid-cols-2 gap-4 p-4 text-sm">
         <div><dt className="text-mute">{t('approvals.entered_by')}</dt><dd className="font-semibold">{item.submitted_by && <PersonTag name={item.submitted_by.display_name} employeeId={item.submitted_by.employee_id} />}</dd></div>
         <div><dt className="text-mute">{t('approvals.actual_date')}</dt><dd className="mono font-semibold">{tk.actual_date} <span className="font-normal text-mute">({t('approvals.plan')} {tk.planned_date})</span></dd></div>
+        {item.stand_ins && item.stand_ins.length > 0 && <div><dt className="text-mute">{t('approvals.standin_title')}</dt><dd data-testid="approval-standins">{item.stand_ins.map((si) => <div key={si.id}>{t('approvals.standin_hint', { name: si.name, holder: si.for_name })}</div>)}</dd></div>}
         <div><dt className="text-mute">{t('grid.ball')}</dt><dd data-testid="approval-holders"><Holders holders={tk.ball_in_court?.holders ?? []} /><div className="mt-1 flex flex-wrap items-center gap-1"><ExternalParty task={tk} /><BallSince task={tk} testid="approval-ball-since" /><StaleBadge task={tk} testid="approval-stale" /></div></dd></div>
         <div><dt className="text-mute">{t('approvals.sla')}</dt><dd className="font-semibold">{tk.sla?.min_wd}–{tk.sla?.max_wd} {t('approvals.wd')} <SlaOverrun task={tk} testid="approval-overrun" /></dd></div>
       </dl>
