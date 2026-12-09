@@ -8,6 +8,7 @@ import { useCurveSource, useForecastMethod, useForecastWindow, useProgressCurve,
 import { RAG_CLASS, ragTone } from "@/lib/progressRag";
 import { forecastFull, scurveSeries, VELOCITY_WINDOW, weeklyVelocity, type ForecastMethod } from "@/lib/scurve";
 import { Card, pct, signed } from "./dashboardBits";
+import { MilestoneBurn } from "./dashboardBurn";
 
 const FONT = "Cairo, system-ui, sans-serif";
 
@@ -165,6 +166,7 @@ export function OpsScurveCard({ snaps }: { snaps: { items?: ProjectStatusSnapsho
           </p>
         </>
       )}
+      <MilestoneBurn />
     </Card>
   );
 }
