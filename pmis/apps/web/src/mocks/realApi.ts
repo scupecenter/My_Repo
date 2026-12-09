@@ -1131,6 +1131,8 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/library/forms/:id/generate'],
   ['get', '/library/generated/:id/download'],
   ['post', '/library/generated/:id/void'],
+  ['get', '/library/generated/:id/signatures'],
+  ['post', '/library/generated/:id/signatures'],
   ['get', '/settings/wiki-pages'],
   ['put', '/settings/wiki-pages'],
   ['get', '/wiki'],

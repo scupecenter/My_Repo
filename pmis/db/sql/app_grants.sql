@@ -163,6 +163,8 @@ REVOKE ALL ON mail_account_secrets, mail_accounts, mail_messages, mail_message_a
 REVOKE ALL ON email_in_drafts FROM sham_app, pmis_app;  -- 0901: inbound mail drafts only through the email_in_* definer doors (email_in_receive, email_in_drafts, email_in_draft_review, admin_set_email_in; owner sham_definer); RLS has no policy, so the table reads as empty to the app role
 REVOKE ALL ON approval_quorum_policies, approval_quorum_votes, vendor_sla_rules, vendor_sla_deductions, vendor_scorecards, document_version_reviews, document_review_stamps, incident_investigations, incident_capa_actions FROM sham_app, pmis_app;  -- 9120: GAP2-06..09 doors only through the advanced-ops definer functions (approval_quorum_vote, vendor_sla_rule_save, vendor_sla_assess, vendor_scorecard_generate, vendor_scorecards_json, document_review_compare, document_review_stamp, document_review_stamps_json, incident_investigation_save, incident_capa_save, incident_investigation_close, incident_safety_indicators_json; owner pmis_definer)
 
+REVOKE ALL ON library_generated_signatures FROM sham_app, pmis_app;  -- 1168: captured signatures only through lib_sign_generated, lib_signatures_json and lib_signatures_list (owner pmis_definer); 0 direct reads in apps/api
+
 -- G15 (RL-INV-05/06, Ahmed's release 2026-12-07): the remaining direct-write tables move behind their definer doors. Class A (no RLS: the
 -- write grant was live) is the first 8 lines; class B (RLS already denies sham_app, so the grant was dead weight; defence in depth against a
 -- future policy mistake) is the rest. SELECT stays (the blanket grant). The RL-INV-05 allowlist (19 names) is unchanged. Every door named

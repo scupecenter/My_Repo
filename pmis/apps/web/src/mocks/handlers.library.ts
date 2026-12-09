@@ -22,6 +22,7 @@ const GROUPS: Record<string, { en: string; ar: string }> = { DESIGN_ACQ: { en: '
 const pad = (n: number, w = 12) => String(n).padStart(w, '0');
 const slotIdOf = (i: number, d: number) => `7c1b0000-0000-4000-8000-${pad(i * 10 + d + 1)}`;
 const taskIdOf = (i: number, d: number) => `7c1a0000-0000-4000-8000-${pad(i * 10 + d + 1)}`;
+const SIGS: Array<{ id: string; doc_id: string; signer: NonNullable<ReturnType<typeof me>>; signer_name: string; role_label: string; method: 'draw' | 'type'; image: string | null; signed_at: string }> = [];
 const me = () => { const v = viewer(); return v ? { id: `mock-${v.key}`, display_name: v.name, employee_id: v.employee_id ?? null } : null; };
 const canUse = () => { const v = viewer(); return !!v && (v.key === 'pm' || (v.nav ?? []).includes('sites')); };
 const isAdmin = () => viewer()?.key === 'pm';
@@ -136,6 +137,24 @@ export const libraryHandlers = [
     const r = S.rows.find((x) => x.generated_id === d.id);
     if (r) { r.generated_id = null; r.doc_number = null; if (r.status === 'generated') r.status = 'due'; }
     return HttpResponse.json(noHtml(d));
+  }),
+  http.get(`${B}/library/generated/:id/signatures`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    if (!S.gen.find((x) => x.id === params.id)) return problem(404, 'not_found', 'The document does not exist or is not visible to you.');
+    return HttpResponse.json({ doc_id: String(params.id), signatures: SIGS.filter((x) => x.doc_id === params.id) });
+  }),
+  http.post(`${B}/library/generated/:id/signatures`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const d = S.gen.find((x) => x.id === params.id);
+    if (!d) return problem(404, 'not_found', 'The document does not exist or is not visible to you.');
+    if (d.status === 'voided') return problem(409, 'invalid_transition', 'A voided document cannot be signed.');
+    const who = me();
+    if (!who) return problem(401, 'unauthorized', 'Sign in first.');
+    if (SIGS.some((x) => x.doc_id === d.id && x.signer.id === who.id)) return problem(409, 'invalid_transition', 'You signed this document already.');
+    const b = await request.json() as { method: 'draw' | 'type'; name: string; role: string; image?: string | null };
+    if ((b.method === 'draw') !== !!b.image) return problem(422, 'validation_failed', 'A drawn signature carries an image and a typed one does not.');
+    SIGS.push({ id: crypto.randomUUID(), doc_id: d.id, signer: who, signer_name: b.name.trim(), role_label: b.role.trim(), method: b.method, image: b.image ?? null, signed_at: NOW });
+    return HttpResponse.json({ doc_id: d.id, signatures: SIGS.filter((x) => x.doc_id === d.id) });
   }),
   http.get(`${B}/library/archive`, () => {
     const g = guard(); if (g) return g;
