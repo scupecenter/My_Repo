@@ -1,6 +1,9 @@
 # Spec: staff registry
 
-Owner: `people-registry` agent. Sources: CLAUDE.md "Staff registry" (settles B13), B3, B12b. Draft data: `db/seed/staff-registry.draft.csv` (25 synthetic rows, checked by `tools/staff-registry/check_registry.py`).
+Owner: `people-registry` agent. Sources: owner-answers-2026-11-04.md "Staff registry" (settles B13), B3, B12b. Draft data: `db/seed/staff-registry.draft.csv` (25 synthetic rows, checked by `tools/staff-registry/check_registry.py`).
+Status (checked against main 2026-12-04): built, code found: `db/sql/141_staff_registry_api.sql`.
+
+Owner: `people-registry` agent. Sources: owner-answers-2026-11-04.md "Staff registry" (settles B13), B3, B12b. Draft data: `db/seed/staff-registry.draft.csv` (25 synthetic rows, checked by `tools/staff-registry/check_registry.py`).
 
 ## 1. Fields and validation
 | Field | Rule |

@@ -210,7 +210,7 @@ function Versions({ id, onClose }: { id: string; onClose: () => void }) {
   );
 }
 
-/** Settings → Document Library (CLAUDE.md "Document Library (admin)"): every document defined as data, saved as a draft, published with its scope. */
+/** Settings → Document Library (owner-answers-2026-11-04.md "Document Library (admin)"): every document defined as data, saved as a draft, published with its scope. */
 export function DocumentLibrary() {
   const { t, i18n } = useTranslation();
   const [f, setF] = useState({ kind: '', placement_ref: '', include_inactive: false });
