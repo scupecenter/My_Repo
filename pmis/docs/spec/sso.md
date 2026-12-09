@@ -58,3 +58,14 @@ own item).
 - The callback binds the verified email to the consumed state (`oidc_state_finish`); the session proof of `auth_session_create` reads that row, so an SSO sign-in without an identifier on the form works and a mismatch never gets a session.
 - Two-factor for System Admins (S-1, `security.mfa_admins`): while it is on, a System Admin signs in with SSO only when the identity token carries a multi-factor claim (`amr` has mfa, otp, hwk or fido). Otherwise the local sign-in (with its own two-factor) is the door.
 - Session limits (S-9) apply: the session is created by the same `SessionService`. The local sign-in and the local System Admin stay available whatever the provider does.
+
+## Identity binding and consent (migration 9351)
+
+An OIDC account is bound by issuer and subject: `users.oidc_issuer` with the subject in `users.m365_object_id`. At a callback `oidc_user_upsert` takes the token's `iss`:
+1. a bound (issuer, subject) signs the account in (a legacy subject without an issuer is stamped with the issuer on its next sign-in);
+2. an existing account links by its verified email claim only when a System Admin allowed it (`PUT /settings/sso/users/{user_id}/link`, step-up, audited `oidc_link_allow`; `users.oidc_link_allowed`, spent at the link) and it is not bound to another identity; the door writes the audit row `oidc_link` itself (the callback has no signed-in actor);
+3. otherwise a new account is created only for a domain on the allowed list (audit row `oidc_provision`).
+A System Admin account is refused on every branch (it signs in locally with step-up). The state doors run only under a signed job context: `oidc_state_create` under `oidc_start`; `oidc_state_load`, `oidc_state_consume`, `oidc_state_finish` and `oidc_user_upsert` under `oidc_callback` (`inSsoDoor`, 5-minute flow proof). Tests: `sso-doors-hardening.test.ts`, `sso-callback-door.test.ts`.
+
+## Integration doors gate (migration 9417)
+`saml_assertion_seen` (4264, four arguments) already runs only under the signed `saml_callback` job context; 9417 does not redefine it. `esign_mark_sent` requires the e-signature integration on and write rights (as `esign_create`). `sync_event_mark` requires a System Admin with a step-up (as `sync_event_outbound`) and only marks a queued outbound event. The sync push is an authenticated request, not a worker, so an actor check replaces a job context there.

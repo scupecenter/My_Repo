@@ -8,7 +8,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
-import { adminApi, loggedIn, makeUser, startApp, superDb, Api } from './helpers';
+import { adminApi, delegate, loggedIn, makeAdmin, makeUser, startApp, superDb, Api } from './helpers';
 import { canonicalizeExclusive, parseXml, verifySamlResponse, withoutSignature, type XmlElement } from '../src/auth/saml-xml';
 
 /**
@@ -394,5 +394,57 @@ describe('SAML SSO (4264)', () => {
     expect(lifted.status).toBe(200);
     const ok = await request(app.getHttpServer()).post('/api/v1/auth/local/login').send({ identifier: user.email, password: user.password });
     expect(ok.status).toBe(200);
+  });
+});
+
+describe('SAML and OIDC hardening (9202)', () => {
+  it('a delegate holding admin.settings edit is refused on every SAML administration door (P-H2)', async () => {
+    const { idpId } = await setupSaml('delegate');
+    const user = await makeUser(db);
+    await delegate(db, user.id, [['admin.settings', 'edit']]);
+    const api = await loggedIn(app, user);
+    const sp = await api.call('put', '/settings/integrations/saml/sp', { entity_id: SP_ENTITY, acs_url: SP_ACS, enabled: true, reason: 'delegate try' }, { 'If-Match': '*' });
+    const idp = await api.call('put', '/settings/integrations/saml/idps/new', idpBody('delegate'), { 'If-Match': '*' });
+    const link = await api.call('put', `/settings/integrations/saml/users/${user.id}/link`, { allowed: true, reason: 'delegate try' });
+    const del = await api.call('delete', `/settings/integrations/saml/idps/${idpId}`, { reason: 'delegate try' });
+    for (const r of [sp, idp, link, del]) expect(r.status, JSON.stringify(r.body)).toBe(403);
+  });
+
+  it('a System Admin without a fresh step-up is asked for one on every SAML administration door (P-H2)', async () => {
+    const { idpId } = await setupSaml('stepup');
+    const admin = await makeAdmin(db);
+    const api = await loggedIn(app, admin);
+    const sp = await api.call('put', '/settings/integrations/saml/sp', { entity_id: SP_ENTITY, acs_url: SP_ACS, enabled: true, reason: 'stepup try' }, { 'If-Match': '*' });
+    const idp = await api.call('put', '/settings/integrations/saml/idps/new', idpBody('stepup'), { 'If-Match': '*' });
+    const link = await api.call('put', `/settings/integrations/saml/users/${admin.id}/link`, { allowed: true, reason: 'stepup try' });
+    const del = await api.call('delete', `/settings/integrations/saml/idps/${idpId}`, { reason: 'stepup try' });
+    for (const r of [sp, idp, link, del]) {
+      expect(r.status, JSON.stringify(r.body)).toBe(401);
+      expect((r.body as Record<string, unknown>).code).toBe('step_up_required');
+    }
+  });
+
+  it('an account of a System Admin never links to an identity provider (P-H2)', async () => {
+    await setupSaml('sysadmin-link');
+    const { admin: target, api } = await adminApi(app, db);
+    const res = await api.call('put', `/settings/integrations/saml/users/${target.id}/link`, { allowed: true, reason: 'saml test' });
+    expect(res.status, JSON.stringify(res.body)).toBe(403);
+    expect((res.body as Record<string, unknown>).code).toBe('action_forbidden');
+  });
+
+  it('the public provider list carries no entity id (P-L2)', async () => {
+    await setupSaml('public');
+    const providers = await request(app.getHttpServer()).get('/api/v1/auth/saml/providers');
+    expect(providers.status).toBe(200);
+    const items = providers.body.items as Record<string, unknown>[];
+    expect(items.length).toBeGreaterThan(0);
+    for (const item of items) {
+      expect(Object.keys(item).sort()).toEqual(['id', 'label']);
+    }
+  });
+
+  it('the XML parser refuses a value whose unknown entity hides behind a valid one (P-L2)', () => {
+    expect(() => parseXml('<a b="&amp;&madeup;"/>')).toThrow(/Unknown entity/);
+    expect(() => parseXml('<a b="&amp;fine">x &amp; y</a>')).not.toThrow();
   });
 });

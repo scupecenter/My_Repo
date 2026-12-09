@@ -1,7 +1,7 @@
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parseXml } from '../src/auth/saml-xml';
-import { assign, beginAs, grantProfile, makeAdmin, makeUser, superDb } from './helpers';
+import { assign, beginAs, delegate, grantProfile, makeAdmin, makeUser, superDb } from './helpers';
 
 /** 9128 (P-H2, P-L2): the SAML admin doors need a System Admin, the public list hides the entity id, a System Admin is never linked by SAML. */
 let db: PgClient;
@@ -43,6 +43,13 @@ describe('SAML door checks', () => {
     }
     const save = 'SELECT saml_idp_save(NULL::uuid,$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)';
     expect(await tryDoor(mod.id, save, IDP)).toMatch(/forbidden|System Admin/i);
+  });
+
+  it('saml_idp_save refuses an all-regions delegate of admin.settings edit who is not a System Admin (the 9202 check holds)', async () => {
+    const del = await makeUser(db);
+    await delegate(db, del.id, [['admin.settings', 'edit']]);
+    const save = 'SELECT saml_idp_save(NULL::uuid,$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)';
+    expect(await tryDoor(del.id, save, IDP)).toMatch(/Only a System Admin changes the SAML configuration/);
   });
 
   it('the public provider list carries no entity id', async () => {

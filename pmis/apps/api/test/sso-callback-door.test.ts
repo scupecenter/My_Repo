@@ -28,23 +28,23 @@ const run = async (job: string | null, sql: string, args: unknown[]): Promise<st
 };
 
 const FINISH = 'SELECT oidc_state_finish($1,$2,$3)';
-const UPSERT = 'SELECT * FROM oidc_user_upsert($1,$2,$3,$4)';
+const UPSERT = 'SELECT * FROM oidc_user_upsert($1,$2,$3,$4,$5)';
 const LINK = 'SELECT saml_link_user($1::uuid,$2,$3,$4,$5)';
 
 describe('SSO callback doors', () => {
   it('every door refuses a call outside the signed callback context', async () => {
     expect(await run(null, FINISH, [HASH, 'a@corp.example', false])).toMatch(/oidc callback context required/);
-    expect(await run(null, UPSERT, ['a@corp.example', 'A', 's1', true])).toMatch(/oidc callback context required/);
+    expect(await run(null, UPSERT, ['a@corp.example', 'A', 's1', true, 'https://idp.example'])).toMatch(/oidc callback context required/);
     expect(await run(null, LINK, [NIL, 's1', 'a@corp.example', 'A', true])).toMatch(/saml callback context required/);
   });
 
   it('the other protocol\'s job name does not open a door', async () => {
-    expect(await run('saml_callback', UPSERT, ['a@corp.example', 'A', 's1', true])).toMatch(/oidc callback context required/);
+    expect(await run('saml_callback', UPSERT, ['a@corp.example', 'A', 's1', true, 'https://idp.example'])).toMatch(/oidc callback context required/);
     expect(await run('oidc_callback', LINK, [NIL, 's1', 'a@corp.example', 'A', true])).toMatch(/saml callback context required/);
   });
 
   it('with the right context but no fresh flow proof, the upsert and the link are refused', async () => {
-    expect(await run('oidc_callback', UPSERT, ['nobody@corp.example', 'A', 's1', true])).toMatch(/no fresh sign-in attempt/);
+    expect(await run('oidc_callback', UPSERT, ['nobody@corp.example', 'A', 's1', true, 'https://idp.example'])).toMatch(/no fresh sign-in attempt/);
     expect(await run('saml_callback', LINK, [NIL, 's1', 'a@corp.example', 'A', true])).toMatch(/no fresh accepted assertion/);
   });
 
@@ -58,7 +58,7 @@ describe('SSO callback doors', () => {
           ['b'.repeat(64), 'n'.repeat(32), ageMin]);
         const f = await db.query('SELECT oidc_state_finish($1,$2,$3) AS ok', ['b'.repeat(64), 'slow@corp.example', false]);
         if (f.rows[0].ok !== true) return 'finish refused';
-        await db.query(UPSERT, ['slow@corp.example', 'S', 's1', false]);
+        await db.query(UPSERT, ['slow@corp.example', 'S', 's1', false, 'https://idp.example']);
         return 'ok';
       } catch (e) {
         return (e as Error).message;

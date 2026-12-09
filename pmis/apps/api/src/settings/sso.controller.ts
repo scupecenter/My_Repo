@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Put, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, Headers, Param, Put, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth, Public } from '../auth/decorators';
@@ -34,5 +34,10 @@ export class SsoController {
     const r = await this.svc.put(auth, ifMatch, body);
     res.setHeader('ETag', etagHeader(r.version));
     return r;
+  }
+
+  @Put('users/:user_id/link')
+  async allowLink(@Auth() auth: AuthContext, @Param('user_id') userId: string, @Body() body: unknown) {
+    return this.svc.allowLink(auth, userId, body);
   }
 }
