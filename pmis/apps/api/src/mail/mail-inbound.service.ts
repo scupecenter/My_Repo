@@ -217,8 +217,8 @@ export class MailInboundService {
   /** The database compares the token hash and answers only on a match: the hash never reaches the API process. */
   private async lookup(localPart: string, token: string | undefined): Promise<AddressRow | null> {
     if (!token) return null;
-    const r = await this.db.tx.$queryRaw<{ j: AddressRow | null }[]>(
-      Prisma.sql`SELECT mail_inbound_lookup(${localPart}::text, ${tokenHash(token)}::text) AS j`);
+    const r = await this.inDoor((tx) =>
+      tx.$queryRaw<{ j: AddressRow | null }[]>(Prisma.sql`SELECT mail_inbound_lookup(${localPart}::text, ${tokenHash(token)}::text) AS j`));
     return r[0]?.j ?? null;
   }
 
@@ -275,7 +275,7 @@ export class MailInboundService {
   }
 
   /**
-   * The claim, mark and attachment doors open only inside the signed mail_inbound job context (migration 4267, review audit batch 6): the public receive flow
+   * The lookup, claim, mark and attachment doors open only inside the signed mail_inbound job context (migration 4267, review audit batch 6): the public receive flow
    * has no signed-in caller, and the token has been checked before any of them runs. With an open transaction (the processing one, in the owner's context)
    * the job context is applied for the one call and the owner's context is put back after it; without one, a short transaction of its own commits at once.
    */

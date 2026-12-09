@@ -82,6 +82,8 @@ CREATE OR REPLACE FUNCTION mail_inbound_lookup(p_local_part text, p_token_hash t
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE a public.mail_inbound_addresses%ROWTYPE;
 BEGIN
+  -- grant-gate (review audit batch 6): like the claim, mark and attachment doors, the lookup opens only inside the signed mail_inbound job context
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'mail_inbound' THEN RAISE EXCEPTION 'mail inbound context required' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF p_token_hash IS NULL OR p_token_hash !~ '^[0-9a-f]{64}$' THEN RETURN NULL; END IF;
   SELECT * INTO a FROM public.mail_inbound_addresses WHERE lower(local_part) = lower(btrim(coalesce(p_local_part, '')));
   IF a.id IS NULL OR a.token_hash IS DISTINCT FROM p_token_hash THEN RETURN NULL; END IF;
