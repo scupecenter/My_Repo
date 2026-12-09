@@ -35,4 +35,21 @@ describe('register rules panel (0430)', () => {
     expect(screen.queryByTestId('regrules-other-invoices')).not.toBeInTheDocument();
     for (const k of ['other_title_one', 'other_title_other', 'other_note']) expect((ar.regrules as Record<string, string>)[k]).toBeTruthy();
   });
+
+  it('edits the approval levels per request kind as a map, with a reason (G-C11)', async () => {
+    await signIn('pm');
+    page();
+    const permit = await screen.findByTestId('regrule-permits_hse-levels_by_kind-access_permit');
+    expect(permit).toHaveValue(2);
+    const save = screen.getByTestId('regrule-save-permits_hse-levels_by_kind');
+    expect(save).toBeDisabled();
+    await userEvent.clear(permit);
+    await userEvent.type(permit, '1');
+    await userEvent.click(save);
+    const dlg = await screen.findByTestId('register-rules-dialog');
+    await userEvent.type(within(dlg).getByRole('textbox'), 'one level for permits');
+    await userEvent.click(within(dlg).getByRole('button', { name: /save|confirm|submit|حفظ|تأكيد/i }));
+    await waitFor(() => expect(screen.getByTestId('regrule-permits_hse-levels_by_kind-access_permit')).toHaveValue(1));
+    expect(screen.getByTestId('regrule-permits_hse-levels_by_kind-assignment_letter')).toHaveValue(1);
+  });
 });

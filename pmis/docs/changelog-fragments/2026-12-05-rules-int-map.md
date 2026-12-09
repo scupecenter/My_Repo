@@ -1,0 +1,1 @@
+- Registers (G-C11; migration 4205, contract 0.15.4993): Settings > Register rules can edit map-valued rules. First key: the approval levels per Site Request kind (`permits_hse.levels_by_kind`), strictly checked, audited, applies to new requests only.
