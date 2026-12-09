@@ -6,6 +6,7 @@ import { errText } from '@/components/FormDialog';
 import { PageHeader } from '@/components/PageHeader';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -49,6 +50,18 @@ export function Timesheet() {
     if (minutes === cell(id, day)) return;
     run(save.mutateAsync({ task_id: id, day, minutes, note: cfg.require_note ? note : undefined }));
   };
+  type TtTask = (typeof w.tasks)[number];
+  const gridCols: StdCol<TtTask>[] = [
+    { id: 'task', label: t('tt.task'), w: 220, cell: (x) => <><span className="font-semibold">{x.code}</span> {x.title}</>, text: (x) => `${x.code} ${x.title}` },
+    ...days.map((d): StdCol<TtTask> => ({
+      id: d, label: dayName(d), w: 84,
+      cell: (x) => (
+        <input type="text" inputMode="decimal" className="input w-16 text-center" disabled={locked} aria-label={`${x.code} ${dayName(d)}`} data-testid={`tt-cell-${x.code}-${d}`}
+          defaultValue={cell(x.id, d) ? String(cell(x.id, d) / 60) : ''} key={`${w.state}-${cell(x.id, d)}`} onBlur={(e) => onCell(x.id, d, e.target.value)} />
+      ),
+      text: (x) => (cell(x.id, d) ? String(cell(x.id, d) / 60) : ''),
+    })),
+  ];
   return (
     <>
       {head}
@@ -85,25 +98,9 @@ export function Timesheet() {
           </label>
         )}
         {w.tasks.length === 0 ? <EmptyState title={t('tt.no_tasks')} testid="tt-empty" /> : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm" data-testid="tt-grid">
-              <thead><tr><th scope="col" className="p-2 text-start">{t('tt.task')}</th>{days.map((d) => <th key={d} scope="col" className="p-2 text-center">{dayName(d)}</th>)}</tr></thead>
-              <tbody>
-                {w.tasks.map((x) => (
-                  <tr key={x.id} data-testid={`tt-row-${x.code}`}>
-                    <th scope="row" className="p-2 text-start font-normal"><span className="font-semibold">{x.code}</span> {x.title}</th>
-                    {days.map((d) => (
-                      <td key={d} className="p-1 text-center">
-                        <input type="text" inputMode="decimal" className="input w-16 text-center" disabled={locked} aria-label={`${x.code} ${dayName(d)}`} data-testid={`tt-cell-${x.code}-${d}`}
-                          defaultValue={cell(x.id, d) ? String(cell(x.id, d) / 60) : ''} key={`${w.state}-${cell(x.id, d)}`} onBlur={(e) => onCell(x.id, d, e.target.value)} />
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot><tr><th scope="row" className="p-2 text-start">{t('tt.day_total')}</th>{days.map((d) => <td key={d} className="p-2 text-center" data-testid={`tt-day-${d}`}>{fmtHours(dayTotal(d))}</td>)}</tr></tfoot>
-            </table>
-          </div>
+          <StandardTable screen="timesheet-week" testid="tt-grid" noun="items" cols={gridCols} rows={w.tasks}
+            rowId={(x) => x.id} rowTestId={(x) => `tt-row-${x.code}`} export={false}
+            foot={(id) => (id === 'task' ? t('tt.day_total') : <span data-testid={`tt-day-${id}`}>{fmtHours(dayTotal(id))}</span>)} />
         )}
         {err && <p role="alert" className="text-lateInk" data-testid="tt-error">{err}</p>}
         <div className="flex items-center gap-2">
