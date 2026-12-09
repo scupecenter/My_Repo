@@ -124,6 +124,14 @@ What narrowing `sites` would take: a per-site closure map (every table keyed by 
 of a kept site, and a dry run that proves no orphan is left. `GET /settings/data-reset/narrow-options?part=` lists the regions and recent import batches.
 The tests are in `tests/ops/narrow/`.
 
+#### Test or demo data (migration 4037, contract 0.15.4037)
+
+Nothing in the schema used to say what is demo data. A System Admin can now mark an import batch as test data (`import_batches.is_test`, default false, reversible):
+`POST /settings/data-reset/import-batches/{id}/test` with `is_test` and a reason of 3 or more characters, System Admin with a step-up, audited as `import_batch_mark_test`.
+In the reset screen the mark button sits next to each batch in the narrowing picker. The filter `test_data: true` (query `test_data=true`) then keeps only the records that came
+in through a marked batch (`historical_direct_batch_id` or `batch_row_id`), and combines with the other filters. Only data that arrived through a batch can be marked: records
+typed by hand carry no batch and are never test data. Marking deletes nothing and changes no access.
+
 ## Which way
 
 - **Two or more active System Admins:** Settings > Data > Data reset (below). Nothing is done on the server by hand; the backup is the nightly

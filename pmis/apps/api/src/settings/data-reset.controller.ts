@@ -27,14 +27,21 @@ export class DataResetController {
   /** Contract 0.15.71: the dry run of a chosen scope (`?parts=a,b`). */
   @Get('plan')
   plan(@Query('parts') parts: unknown, @Query() all: Record<string, unknown>): Promise<Json> {
-    const { regions, batches, from, to } = all;
-    return this.svc.plan(parts, { regions, batches, from, to });
+    const { regions, batches, from, to, test_data } = all;
+    return this.svc.plan(parts, { regions, batches, from, to, test_data });
   }
 
   /** Contract 0.15.262: the regions and recent import batches the picker offers for narrowing (`?part=gecol`). */
   @Get('narrow-options')
   narrowOptions(@Query('part') part: unknown): Promise<Json> {
     return this.svc.narrowOptions(part);
+  }
+
+  /** Contract 0.15.4037: marks or unmarks an import batch as test or demo data (`{ is_test, reason }`); System Admin with a step-up. */
+  @Post('import-batches/:id/test')
+  @HttpCode(200)
+  markBatchTest(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown): Promise<Json> {
+    return this.svc.markBatchTest(auth, id, body);
   }
 
   @Put('settings')

@@ -26,7 +26,7 @@ export function archiveReady(r: Pick<DataResetRequest, 'archive'> | null | undef
 }
 
 /** True when the filter names nothing (the whole part goes). */
-export const narrowEmpty = (n: DataResetNarrow | null | undefined) => !n || (!(n.regions?.length) && !(n.batches?.length) && !n.from && !n.to);
+export const narrowEmpty = (n: DataResetNarrow | null | undefined) => !n || (!(n.regions?.length) && !(n.batches?.length) && !n.from && !n.to && !n.test_data);
 /** The filter as the server takes it: only the keys that are set. */
 export const narrowBody = (n: DataResetNarrow | null | undefined): DataResetNarrow | undefined => {
   if (narrowEmpty(n)) return undefined;
@@ -35,6 +35,7 @@ export const narrowBody = (n: DataResetNarrow | null | undefined): DataResetNarr
   if (n?.batches?.length) o.batches = n.batches;
   if (n?.from) o.from = n.from;
   if (n?.to) o.to = n.to;
+  if (n?.test_data) o.test_data = true;
   return o;
 };
 
@@ -56,7 +57,7 @@ export const useDataResetPlan = (parts: string[] | null, enabled = true, narrow?
   useQuery({
     queryKey: ['data-reset', 'plan', parts?.join(',') ?? '*', narrow ?? null], enabled: enabled && (parts === null || parts.length > 0), retry: false, refetchOnWindowFocus: false,
     queryFn: () => api.get<DataResetPlan>('/settings/data-reset/plan', {
-      query: { parts: parts?.join(','), regions: narrow?.regions?.join(','), batches: narrow?.batches?.join(','), from: narrow?.from, to: narrow?.to },
+      query: { parts: parts?.join(','), regions: narrow?.regions?.join(','), batches: narrow?.batches?.join(','), from: narrow?.from, to: narrow?.to, test_data: narrow?.test_data ? 'true' : undefined },
     }),
   });
 
@@ -66,6 +67,15 @@ export const useDataResetNarrowOptions = (part: string | null, enabled = true) =
     queryKey: ['data-reset', 'narrow-options', part ?? '*'], enabled, retry: false, refetchOnWindowFocus: false,
     queryFn: () => api.get<DataResetNarrowOptions>('/settings/data-reset/narrow-options', { query: { part: part ?? undefined } }),
   });
+
+/** Contract 0.15.4037 (migration 4037): mark or unmark an import batch as test or demo data (System Admin, step-up, reason, audit). */
+export const useMarkBatchTest = () => {
+  const qc = useQueryClient();
+  return useMutation<unknown, ApiError, { id: string; is_test: boolean; reason: string }>({
+    mutationFn: ({ id, ...body }) => api.post(`/settings/data-reset/import-batches/${id}/test`, { body }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['data-reset'] }),
+  });
+};
 
 /** Statuses during which the screen polls (the run happens in the background on the server). */
 export const RUNNING = new Set(['running', 'files_pending']);
