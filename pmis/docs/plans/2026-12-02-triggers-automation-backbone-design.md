@@ -63,7 +63,7 @@ Recommendation: A first. It satisfies Q6 (void, reject events, notify plus open_
 - The chain view (read only, no migration) and the settings-reference check are safe now and need no table or key.
 
 ## 7. Answers to Ahmed's three questions (23:19)
-1. Is there a trigger SYSTEM in GSDN? No. There is no single named mechanism. There are 8 separate engines (section 1), each with its own table, Settings screen and audit, plus 39 hard-coded row triggers. The nearest thing to a backbone is the workflow (predecessors and gates) for tasks, and the notification policy for delivery.
+1. Is there a trigger SYSTEM in Sham PMIS? No. There is no single named mechanism. There are 8 separate engines (section 1), each with its own table, Settings screen and audit, plus 39 hard-coded row triggers. The nearest thing to a backbone is the workflow (predecessors and gates) for tasks, and the notification policy for delivery.
 2. Tools and UI that exist: Settings screens for task source rules, link fills, link triggers (with a dry-run preview), alert rules, expiry radar, notification policy, outbound destinations; the Workflow editor (095) for predecessors and gates; the job registry (list of jobs); `scripts/trigger-inventory.mjs` and `docs/ops/trigger-budget.json` (a count cap for row triggers). Missing: one screen listing all rules, a chain view, a run history for rule firings across engines.
 3. Public platforms compared (public documentation only; sources below):
 | Platform | Rule shape | Actions | Safety limits | Source |
@@ -75,7 +75,7 @@ Recommendation: A first. It satisfies Q6 (void, reject events, notify plus open_
 | Linear | public docs read: sub-issues to split work, GitHub links on pull requests and commits | not verified for rule building | not verified | linear.app/docs/parent-and-sub-issues, linear.app/docs/github (the workflow automation pages were not read; do not rely on this row) |
 | Huawei ISDP | digital field service platform: "operation process in 2 minutes", intelligent scheduling and dispatch engine, device engine | public page gives marketing claims only | not published | e.huawei.com/en/solutions/services/software-service/isdp (no public rule documentation found; cannot compare rule design) |
 What this tells us:
-- Every platform has ONE rule shape (trigger, condition, actions) and ONE place to see all rules. GSDN has the parts but not the single place.
+- Every platform has ONE rule shape (trigger, condition, actions) and ONE place to see all rules. Sham PMIS has the parts but not the single place.
 - The platforms that run unattended (Jira, ClickUp) all publish hard limits: step caps, loop detection, per-run item caps, usage caps, one concurrent scheduled run. These map to my guards in section 4 (depth 3, daily cap, idempotency key, dry run). Add: a per-rule run cap per day and a per-run item cap (for example 100 records per scheduled run), and a visible run history.
-- Procore-style workflows match what GSDN's approval levels and gates already do (approval path with conditions). The gap there is the condition on amount or field in the path, not the engine.
+- Procore-style workflows match what Sham PMIS's approval levels and gates already do (approval path with conditions). The gap there is the condition on amount or field in the path, not the engine.
 - Construction and field-service platforms (Procore, ISDP) centre on the approval path and scheduling; the open-follow-on-work pattern Ahmed wants is closest to Jira's "when transitioned, create sub-tasks" and monday's "when status changes, create item".
