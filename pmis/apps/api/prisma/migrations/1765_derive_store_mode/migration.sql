@@ -24,6 +24,15 @@ CREATE TABLE derive_events (
 COMMENT ON TABLE derive_stored IS '1765 (LH-14): stored values of the derive rules in mode store. Written only by derive_refresh().';
 COMMENT ON TABLE derive_events IS '1765 (LH-14): targets whose stored derive value needs a recompute (dirty queue).';
 
+ALTER TABLE derive_stored ENABLE ROW LEVEL SECURITY;
+ALTER TABLE derive_stored FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS derive_stored_definer ON derive_stored;
+CREATE POLICY derive_stored_definer ON derive_stored TO pmis_definer USING (true) WITH CHECK (true);
+ALTER TABLE derive_events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE derive_events FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS derive_events_definer ON derive_events;
+CREATE POLICY derive_events_definer ON derive_events TO pmis_definer USING (true) WITH CHECK (true);
+
 -- 1. The match of one rule for one target record (the logic of 0363, unchanged).
 CREATE OR REPLACE FUNCTION derive_compute(p_rule jsonb, rec public.register_records) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
