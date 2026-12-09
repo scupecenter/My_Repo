@@ -61,8 +61,8 @@ export function MediaCompare({ items, ar, onClose }: { items: [MediaItem, MediaI
   return (
     <Dialog.Root open onOpenChange={(o) => { if (!o) onClose(); }}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[70] bg-scrim/60" />
-        <Dialog.Content data-testid="media-compare-dialog" className="card fixed inset-x-0 top-[4vh] z-[70] mx-auto max-h-[92vh] w-[min(980px,96vw)] space-y-3 overflow-y-auto p-5">
+        <Dialog.Overlay className="mo-overlay fixed inset-0 z-[70] bg-scrim/60" />
+        <Dialog.Content data-testid="media-compare-dialog" className="mo-dialog card fixed inset-x-0 top-[4vh] z-[70] mx-auto max-h-[92vh] w-[min(980px,96vw)] space-y-3 overflow-y-auto p-5">
           <div className="flex items-center gap-2">
             <Dialog.Title className="flex-1 text-lg font-bold">{t('media.compare_title')}</Dialog.Title>
             <button type="button" className={`btn px-2 py-1 text-xs ${mode === 'slider' ? 'btn-accent' : ''}`} aria-pressed={mode === 'slider'} data-testid="media-compare-mode-slider" onClick={() => choose('slider')}><SlidersHorizontal size={14} aria-hidden />{t('media.compare_slider')}</button>
