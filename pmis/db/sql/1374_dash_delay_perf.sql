@@ -1,4 +1,4 @@
--- 1374_dash_delay_perf (contract 0.15.1365): the delay card of the dashboard (dash_sec_delay) stops re-running small lookups once per late day.
+-- 1374_dash_delay_perf (contract 0.15.9778): the delay card of the dashboard (dash_sec_delay) stops re-running small lookups once per late day.
 -- Mirror: db/sql/1374_dash_delay_perf.sql (kept identical).
 --
 -- In dash_sec_delay the statement builds one row per late working day of every late task (CTE dy). Three lookups were evaluated again for each of those rows:
