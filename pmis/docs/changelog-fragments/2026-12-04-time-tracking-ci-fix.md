@@ -1,0 +1,1 @@
+- إصلاح دمج في الاختبارات فوق ‏#1541‏: توقّعات أقسام ‏ui.features‏ في ‏ui-features.test.ts‏ كانت مكررة بعد الدمج (نسخة بقسم ‏time_tracking‏ ونسخة بقسم ‏field_first‏)، فجُمعتا في توقّع واحد بالقسمين معاً؛ وأُضيف مسارا المؤقّت ‏POST /time/timer/start‏ و‏POST /time/timer/stop‏ إلى قائمة الوضع الهجين المتفق عليها في ‏localSignIn.test.tsx‏. لا تغيير في كود المنتج.
