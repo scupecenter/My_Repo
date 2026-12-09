@@ -188,6 +188,5 @@ REVOKE ALL ON marketplace_releases, marketplace_requests FROM sham_app, pmis_app
 REVOKE ALL ON goals, goal_key_results, goal_links, record_pages FROM sham_app, pmis_app;  -- 4245: goals, their key results and links, and record pages only through the goal_* / record_page definer functions (owner pmis_definer)
 
 -- branch narrowing (kept from the branch on top of main, P-M1 dual form)
--- branch narrowing (kept from the branch on top of main, P-M1 dual form)
 REVOKE ALL ON ext_integration_settings, scim_identities, esign_envelopes, sync_links, sync_events, releases, release_items FROM sham_app, pmis_app;  -- 4296: external integrations/releases only through definer doors
 REVOKE ALL ON saml_sp_config, saml_idps, saml_used_assertions, oidc_states FROM sham_app, pmis_app;
