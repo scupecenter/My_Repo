@@ -1,5 +1,5 @@
 -- 4296_external_integrations_releases (FT-27 SCIM, FT-39 e-signature via integration, FT-34 ERP two-way sync,
--- FT-42 two-way Jira sync, FT-43 release management).
+-- FT-42 two-way tracker sync, FT-43 release management).
 -- Mirror: db/sql/4296_external_integrations_releases.sql (kept identical).
 --
 -- External integrations are OFF by default: ext_integration_settings has no row until a System Admin saves one in
@@ -487,7 +487,7 @@ BEGIN
   RETURN public.esign_envelope_json(row);
 END $$;
 
--- Two-way sync (FT-34 ERP, FT-42 Jira): links plus a deduplicated event log in both directions.
+-- Two-way sync (FT-34 ERP, FT-42 tracker): links plus a deduplicated event log in both directions.
 CREATE OR REPLACE FUNCTION public.sync_link_json(p public.sync_links) RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   SELECT jsonb_build_object('id', p.id, 'system', p.system, 'entity_type', p.entity_type,

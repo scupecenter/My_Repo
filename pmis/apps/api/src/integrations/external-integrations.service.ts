@@ -95,7 +95,7 @@ const PUBLIC_LIMIT = 120;
 
 /**
  * FT-27/FT-39/FT-34/FT-42/FT-43 (migration 4296): SCIM provisioning, e-signature through a configured
- * provider, two-way ERP and Jira sync, and release management. External integrations are OFF by default:
+ * provider, two-way ERP and tracker sync, and release management. External integrations are OFF by default:
  * a System Admin enables each one in Settings with its config and secret (stored encrypted, never returned).
  * SCIM and the webhooks authenticate with that secret; outbound calls only go to the admin-configured https
  * base URL after the same public-address check the outbound webhooks use.
@@ -222,7 +222,7 @@ export class ExternalIntegrationsService {
       throw problems.validation([{ path: '/config/base_url', code: 'invalid', message: 'A base URL is required to enable this integration.' }]);
     }
     if (b.enabled && kind === 'jira' && !b.config.project_key) {
-      throw problems.validation([{ path: '/config/project_key', code: 'invalid', message: 'A Jira project key is required to enable this integration.' }]);
+      throw problems.validation([{ path: '/config/project_key', code: 'invalid', message: 'A project key is required to enable this integration.' }]);
     }
     const enc = b.secret ? encryptSecret(this.encKey(), `ext:${kind}`, Buffer.from(b.secret, 'utf8')) : null;
     return this.door(Prisma.sql`SELECT ext_setting_save(${kind}::text, ${b.enabled}::boolean,
@@ -383,7 +383,7 @@ export class ExternalIntegrationsService {
     return this.doorJob(Prisma.sql`SELECT esign_callback(${JSON.stringify(body)}::jsonb) AS r`, 'esign_callback');
   }
 
-  // ---- Two-way sync (FT-34 ERP, FT-42 Jira) ----
+  // ---- Two-way sync (FT-34 ERP, FT-42 tracker) ----
   private syncKind(raw: string): 'erp' | 'jira' {
     if (raw !== 'erp' && raw !== 'jira') throw problems.notFound();
     return raw;
