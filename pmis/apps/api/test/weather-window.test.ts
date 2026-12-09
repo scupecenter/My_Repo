@@ -24,7 +24,7 @@ afterAll(async () => {
 });
 
 const codes = (res: { body: any }): string[] => (res.body.errors ?? []).map((e: { path: string; code: string }) => `${e.path}:${e.code}`).sort();
-const MAP = { enabled: false, tile_url: '', min_zoom: 0, max_zoom: 18, attribution: '', center_lat: 32.9, center_lon: 13.2, default_zoom: 6 };
+const MAP = { enabled: false, tile_url: '', min_zoom: 0, max_zoom: 18, attribution: '', center_lat: 32.9, center_lon: 13.2, default_zoom: 6, route_link_url: '' };
 const W_SEED = { weather_mode: 'off', weather_note_en: '', weather_note_ar: '' };
 const W_ON = { weather_mode: 'forecast', weather_note_en: '', weather_note_ar: '' };
 const W_MANUAL = { weather_mode: 'manual', weather_note_en: 'Heavy rain expected Thursday; the west access road floods.', weather_note_ar: 'أمطار غزيرة متوقعة الخميس؛ طريق الوصول الغربي يفيض.' };
