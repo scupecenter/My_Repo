@@ -1,0 +1,4 @@
+## 2026-12-09: سجل رفض فتح رابط المشاركة صار يُحفظ (هجرة 9511)
+**تصحيح دقة فقط.** كان `dashboard_share_refused` يُكتب ثم يُلغى مع الاستثناء، فلم تُحفظ حالات الرفض (رابط منتهٍ أو ملغى) في التدقيق أبدًا. الآن تعيد الدالة الرفض بدل رفع استثناء فيُحفظ السجل، ويعيد الـ API نفس الاستجابة 410 كما قبل. يبقى حد السجل مرة واحدة لكل رابط في الدقيقة (9509)، ولا يُعدّ الرفض فتحًا.
+
+- EN: audit accuracy fix (migration 9511, depends on 9509). `dashboard_share_refused` was written and then rolled back together with the error, so refusals (an expired or revoked link) were never kept in the audit log. `dashboard_share_resolve` now returns the refusal instead of raising, so the row is kept, and the API answers the same 410 as before. Once per link per minute (9509) still applies; a refusal is not counted as an open. Rows that were lost before 9511 are not recoverable.

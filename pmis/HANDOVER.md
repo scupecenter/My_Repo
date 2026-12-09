@@ -466,3 +466,4 @@ Planned for the end of the build, after the open work above is merged: multi-pro
 
 > **AH-32 (2026-12-05):** no third-party platform or product names in UI text, EN and AR (and the server messages the UI shows); guard test `genericNames.test.ts`. Spec `docs/specs/generic-names.md`.
 - 2026-12-09 (migration 9509, mirror db/sql/9509_dashboard_share_resolve_limits.sql): opening a dashboard share link is rate limited per address (30/min) and per link (10/min), both in Settings > Security > Limits; over the limit 429 and no audit row; dashboard_share_opened audited once per link per 5 min, dashboard_share_refused once per min.
+- 2026-12-09 (migration 9511, mirror db/sql/9511_dashboard_share_refusal_audit.sql, depends on 9509): dashboard_share_resolve returns { gone: true } instead of raising, so the dashboard_share_refused audit row survives the door savepoint rollback; same 410 response.

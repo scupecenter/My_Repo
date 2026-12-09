@@ -84,7 +84,10 @@ export class DashboardSharesService {
   async resolve(auth: AuthContext, token: string, ip: string | null = null): Promise<Json> {
     if (token.length < 20 || token.length > 64 || !/^[\w-]+$/.test(token)) throw problems.notFound();
     await this.limitOpens(auth, token, ip);
-    return this.door(Prisma.sql`SELECT dashboard_share_resolve(${token}::text) AS r`);
+    const r = await this.door(Prisma.sql`SELECT dashboard_share_resolve(${token}::text) AS r`);
+    // 9511: the door returns the refusal instead of raising, so its audit row is kept; commit the request with the same 410 as before.
+    if (r.gone === true) throw new ProblemException(410, 'gone', { detail: 'This link expired or was revoked.', commit: true });
+    return r;
   }
 
   /**

@@ -101,15 +101,23 @@ describe('dashboard share resolve limits (9509)', () => {
     expect(await audits(l.id, 'dashboard_share_opened')).toBe(2);
   });
 
-  it('a refused open (410) never counts as an open and leaves at most one refusal audit row per link per minute', async () => {
-    // The door rolls back to its savepoint on the 410 (DashboardSharesService.door), so the refusal row written inside it is not kept through the API today;
-    // the once-per-minute guard in the SQL is therefore not observable here. What is observable, and asserted: no open is counted and no second row appears.
+  it('a refused open (410) keeps its audit row (9511), once per link per minute, and never counts as an open', async () => {
     set({ [TOKEN]: 1000, [IP]: 1000 });
     const api = await person();
     const l = await link(api);
     await db.query(`UPDATE dashboard_share_links SET expires_at = now() - interval '1 hour' WHERE id = $1`, [l.id]);
-    for (let i = 0; i < 3; i++) expect((await api.call('get', `/dashboard/shared/${l.token}`)).status).toBe(410);
-    expect(await audits(l.id, 'dashboard_share_refused')).toBeLessThanOrEqual(1);
+    for (let i = 0; i < 3; i++) {
+      const r = await api.call('get', `/dashboard/shared/${l.token}`);
+      expect(r.status).toBe(410);
+      expect(r.body.code ?? r.body.type).toMatch(/gone/);
+    }
+    expect(await audits(l.id, 'dashboard_share_refused')).toBe(1);
     expect((await db.query(`SELECT open_count FROM dashboard_share_links WHERE id = $1`, [l.id])).rows[0].open_count).toBe(0);
+    await db.query(`UPDATE audit_log SET at = now() - interval '2 minutes' WHERE entity_id = $1 AND action = 'dashboard_share_refused'`, [l.id]);
+    expect((await api.call('get', `/dashboard/shared/${l.token}`)).status).toBe(410);
+    expect(await audits(l.id, 'dashboard_share_refused')).toBe(2);
+    const row = (await db.query(`SELECT after, actor_id FROM audit_log WHERE entity_id = $1 AND action = 'dashboard_share_refused' ORDER BY id DESC LIMIT 1`, [l.id])).rows[0];
+    expect(row.after.reason).toBe('expired');
+    expect(row.actor_id).not.toBeNull();
   });
 });
