@@ -12576,6 +12576,9 @@
   "noAccess": {
     "line": "No access"
   },
+  "switchBadges": {
+    "title": "Feature switches"
+  },
   "mailbox": {
     "title": "Mail",
     "off": "The Mail section is off for this company. A System Admin turns it on in Settings → Mail.",

@@ -128,6 +128,7 @@ import { OpenRecordSettings } from './OpenRecordSettings';
 import { ChangePreviewSwitch } from '@/components/ChangePreview';
 import { BiFeed } from './BiFeed';
 import { SettingsSearch, WhereUsed } from './SettingsSearch';
+import { SwitchBadges } from './SwitchBadges';
 import { SettingsBundle } from './SettingsBundle';
 
 export interface SettingsSection { key: string; adminOnly?: boolean }
@@ -278,6 +279,8 @@ function SettingsIndex() {
   const secVisible = useSecurityVisible();
   const { mode } = useSettingsMode();
   return (
+    <>
+    <SwitchBadges />
     <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="settings-index">
       {(mode === 'basic' ? SETTINGS_TABS.filter((x) => !x.advanced) : SETTINGS_TABS).filter((tab) => tab.key !== 'security' || secVisible).map((tab) => {
         const sections = tab.sections.filter((s) => !s.adminOnly || me.data?.is_system_admin);
@@ -294,6 +297,7 @@ function SettingsIndex() {
         );
       })}
     </section>
+    </>
   );
 }
 
