@@ -3,8 +3,8 @@
 -- Mirror: db/sql/1540_wh_stores.sql (kept identical).
 --   Table wh_stores (code unique, names EN/AR, region, is_active, version). RLS: read by region; written only by admin_save_store (System Admin or a delegate of
 --   warehouse_items.edit for all regions, a reason, audited, versioned). A store is never deleted, only switched off. data_reset_plan() is patched in place (KEEP).
--- GRANT BLOCK: EXECUTE on the new function admin_save_store for pmis_app only (same settings door and role as
--- admin_save_reorder_limit); table grants: SELECT/INSERT/UPDATE to pmis_definer, SELECT to pmis_app, SELECT/UPDATE to pmis_reset_owner.
+-- GRANT BLOCK: EXECUTE on the new functions admin_save_store and wh_stores_list for pmis_app only (same settings door and role as
+-- admin_save_reorder_limit); table grants: SELECT/INSERT/UPDATE to pmis_definer, nothing to pmis_app or sham_app (reads go through wh_stores_list), SELECT/UPDATE to pmis_reset_owner.
 
 CREATE TABLE wh_stores (
   id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -29,11 +29,10 @@ CREATE POLICY rls_seed_write ON wh_stores FOR ALL USING (app_is_seeding()) WITH 
 GRANT SELECT, INSERT, UPDATE ON wh_stores TO pmis_definer;
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON wh_stores FROM pmis_app;
-    GRANT SELECT ON wh_stores TO pmis_app;
+    REVOKE ALL ON wh_stores FROM pmis_app;
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
-    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON wh_stores FROM sham_app;
+    REVOKE ALL ON wh_stores FROM sham_app;
   END IF;
 END $$;
 
@@ -68,6 +67,15 @@ BEGIN
   RETURN to_jsonb(v);
 END $$;
 
+-- The stores the caller may read (RLS app_region_read stays the row gate; a signed-in actor is required). The table itself is definer-only.
+CREATE OR REPLACE FUNCTION wh_stores_list(p_all boolean DEFAULT false) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN coalesce((SELECT jsonb_agg(jsonb_build_object('id', s.id::text, 'code', s.code, 'name_en', s.name_en, 'name_ar', s.name_ar, 'region_id', s.region_id, 'is_active', s.is_active, 'version', s.version) ORDER BY s.code COLLATE "C")
+                   FROM public.wh_stores s WHERE coalesce(p_all, false) OR s.is_active), '[]'::jsonb);
+END $$;
+
 DO $$
 DECLARE def text;
 BEGIN
@@ -82,9 +90,11 @@ GRANT SELECT, UPDATE ON public.wh_stores TO pmis_reset_owner;
 
 -- GRANT BLOCK
 DO $$
-DECLARE f text := 'admin_save_store(uuid,text,text,text,integer,boolean,text,integer)';
+DECLARE f text;
 BEGIN
-  EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
-  EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f); END IF;
+  FOREACH f IN ARRAY ARRAY['admin_save_store(uuid,text,text,text,integer,boolean,text,integer)', 'wh_stores_list(boolean)'] LOOP
+    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f); END IF;
+  END LOOP;
 END $$;

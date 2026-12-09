@@ -82,6 +82,10 @@ describe("Stores (1540)", () => {
     expect((await viewer.api.call("get", "/warehouse/stores")).body.items.some((x: { id: string }) => x.id === made.body.id)).toBe(false);
     expect((await viewer.api.call("get", "/warehouse/stores?include_inactive=true")).body.items.some((x: { id: string }) => x.id === made.body.id)).toBe(true);
     expect((await admin.api.call("put", `/warehouse/stores/${made.body.id}`, { code, name_en: "Stale", region_id: 1, reason: "Stale" }, { "If-Match": '"1"' })).status).toBe(412);
+    // definer-only table: the app roles hold no privilege on it; reads go through wh_stores_list (needs a signed-in actor)
+    const priv = await db.query(`SELECT has_table_privilege('sham_app', 'wh_stores', 'SELECT') AS r, has_table_privilege('sham_app', 'wh_stores', 'INSERT') AS w`);
+    expect(priv.rows[0]).toEqual({ r: false, w: false });
+    await expect(db.query(`SELECT wh_stores_list(true)`)).rejects.toThrow(/no signed-in actor/);
   });
 });
 

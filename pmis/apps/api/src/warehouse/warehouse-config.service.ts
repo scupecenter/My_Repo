@@ -237,9 +237,8 @@ export class WarehouseConfigService {
   async listStores(auth: AuthContext, q: Query): Promise<{ items: unknown[] }> {
     await this.access.requireRegions("warehouse", "view");
     const all = oneParam(q, "include_inactive") === "true";
-    const rows = await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
-      SELECT s.id::text AS id, s.code, s.name_en, s.name_ar, s.region_id, s.is_active, s.version
-      FROM wh_stores s WHERE ${all ? Prisma.sql`true` : Prisma.sql`s.is_active`} ORDER BY s.code COLLATE "C"`);
+    const res = await this.db.tx.$queryRaw<{ r: Record<string, unknown>[] }[]>(Prisma.sql`SELECT wh_stores_list(${all}::boolean) AS r`);
+    const rows = res[0]?.r ?? [];
     return { items: rows };
   }
 
