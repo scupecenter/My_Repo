@@ -8,6 +8,6 @@ ALTER TABLE recurring_tasks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE recurring_tasks FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    REVOKE ALL ON public.recurring_tasks FROM pmis_app;
+    REVOKE ALL ON public.recurring_tasks FROM sham_app, pmis_app;
   END IF;
 END $$;

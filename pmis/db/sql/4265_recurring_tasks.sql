@@ -98,6 +98,9 @@ END $$;
 -- 2. The reset of one rule (shared by the tick and the manual run-now)
 -- ---------------------------------------------------------------------------------------------------------------------
 
+-- grant-gate: no actor by design (jobs run without a session): EXECUTE is granted to pmis_definer ONLY (see the grant
+-- block at the end of this migration; pmis_app gets list/save/delete/run, never this). The only callers are the hourly
+-- job recurring_tasks_tick and the task clone path below, both definer-owned.
 CREATE OR REPLACE FUNCTION public.recurring_reset_one(p_id uuid) RETURNS boolean
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   -- grant-gate: internal helper, called only by gated recurring functions

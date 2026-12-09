@@ -187,3 +187,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON gate_passed_events FROM sham_app, pmi
 REVOKE ALL ON marketplace_releases, marketplace_requests FROM sham_app, pmis_app;  -- 9401/9402: only through the marketplace doors
 REVOKE ALL ON recurring_tasks FROM sham_app, pmis_app;  -- 4265: recurring tasks only through recurring_* definer functions
 REVOKE ALL ON goals, goal_key_results, goal_links, record_pages FROM sham_app, pmis_app;  -- 4245: goals, their key results and links, and record pages only through the goal_* / record_page definer functions (owner pmis_definer)
+
+-- branch narrowing (kept from the branch on top of main, P-M1 dual form)
+-- branch narrowing (kept from the branch on top of main, P-M1 dual form)
+REVOKE ALL ON recurring_tasks FROM sham_app, pmis_app;  -- 4265: recurring tasks only through recurring_* definer functions
