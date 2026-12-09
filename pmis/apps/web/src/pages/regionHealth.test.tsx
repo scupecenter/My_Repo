@@ -35,6 +35,14 @@ describe('Region health (item 12)', () => {
     expect(within(card).getByTestId('dash-region-health-link')).toHaveAttribute('href', '/status-updates');
   }, 30_000);
 
+  it('the dashboard region filter narrows the card to that region (DB-B2)', async () => {
+    await signIn('pm');
+    renderApp(<Routes><Route path="/dashboard" element={<Dashboard />} /></Routes>, { route: '/dashboard?region_id=1' });
+    const card = await screen.findByTestId('dash-region-health');
+    expect(await within(card).findByTestId('dash-region-health-chip-1')).toBeInTheDocument();
+    expect(within(card).queryByTestId('dash-region-health-chip-2')).toBeNull();
+  }, 30_000);
+
   it('the card is registered in the Dashboard Settings catalogue', async () => {
     await signIn('pm');
     renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/dashboard' });
