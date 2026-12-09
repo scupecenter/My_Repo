@@ -30,6 +30,15 @@ CREATE TABLE public.rollup_field_definitions (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
+-- RLS (559 pattern): the rows are reachable only through the definer doors below. FORCE applies the policy to the table owner too.
+ALTER TABLE public.rollup_field_definitions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.rollup_field_definitions FORCE ROW LEVEL SECURITY;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'rollup_field_definitions' AND policyname = 'rollup_field_definitions_door') THEN
+    CREATE POLICY rollup_field_definitions_door ON public.rollup_field_definitions FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
+  END IF;
+END $$;
+
 -- one rollup field as the contract shows it
 CREATE OR REPLACE FUNCTION public.rollup_field_json(p_id uuid) RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
