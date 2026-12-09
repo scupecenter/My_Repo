@@ -236,6 +236,12 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/dashboard/share-links'],
   ['post', '/dashboard/share-links/:id/revoke'],
   ['get', '/dashboard/shared/:token'],
+  // FT-07 (migration 4257; apps/api: stakeholder-portals): stakeholder portals — the caller's portals, and the public reads of a portal link.
+  ['get', '/stakeholder-portals'],
+  ['post', '/stakeholder-portals'],
+  ['post', '/stakeholder-portals/:id/revoke'],
+  ['get', '/public/portals/:token'],
+  ['get', '/public/portals/:token/snapshot'],
   // Contract 0.7.2: the main dashboard, Project Status and the weight sets (apps/api: dashboard; migration 0039).
   ['get', '/dashboard'],
   ['get', '/dashboard/export'],
