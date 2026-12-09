@@ -29384,6 +29384,7 @@ components:
       properties:
         brand: {type: object, required: [logo, header_en, header_ar], additionalProperties: false, properties: {logo: {type: boolean}, header_en: {type: string}, header_ar: {type: string}}, description: 'The logo switch and header lines of Settings > Reports, as the PDF and the other files print them.'}
         key: {type: string}
+        register: {type: [string, 'null'], description: '0.15.605. The register the rows come from; a row with an id opens its record at /registers/{register}/records/{id}. Null or absent when the rows are not register records.'}
         title_en: {type: string}
         title_ar: {type: string}
         as_of: {type: string, format: date-time}
@@ -29671,73 +29672,6 @@ components:
         name: {type: string, minLength: 1, maxLength: 60}
         record_type: {type: [string, 'null']}
         data: {type: object, maxProperties: 200, additionalProperties: {$ref: '#/components/schemas/RecordTemplateValue'}}
-    ReportRun:
-      type: object
-      required: [key, title_en, title_ar, as_of, freshness, params, columns, rows, truncated, groups, totals, chart]
-      additionalProperties: false
-      properties:
-        key: {type: string}
-        register: {type: [string, 'null'], description: '0.15.605. The register the rows come from; a row with an id opens its record at /registers/{register}/records/{id}. Null or absent when the rows are not register records.'}
-        title_en: {type: string}
-        title_ar: {type: string}
-        as_of: {type: string, format: date-time}
-        freshness: {type: string, enum: [live]}
-        params:
-          type: object
-          required: [region_id, from, to, company_id, group_by]
-          additionalProperties: false
-          properties:
-            region_id: {type: [integer, 'null']}
-            from: {type: [string, 'null']}
-            to: {type: [string, 'null']}
-            company_id: {type: [string, 'null']}
-            group_by: {type: string}
-        columns:
-          type: array
-          items:
-            type: object
-            required: [code, label_en, label_ar, kind]
-            additionalProperties: false
-            properties:
-              code: {type: string}
-              label_en: {type: string}
-              label_ar: {type: string}
-              kind: {type: string, enum: [text, number, date]}
-        rows:
-          type: array
-          items: {type: object, additionalProperties: true}
-        truncated: {type: boolean}
-        groups:
-          type: array
-          items:
-            type: object
-            required: [key, label, count, sums]
-            additionalProperties: false
-            properties:
-              key: {type: string}
-              label: {type: string}
-              count: {type: integer}
-              sums: {type: object, additionalProperties: {type: number}}
-        totals:
-          type: object
-          required: [count, sums]
-          additionalProperties: false
-          properties:
-            count: {type: integer}
-            sums: {type: object, additionalProperties: {type: number}}
-        chart:
-          type: object
-          required: [type, series]
-          additionalProperties: false
-          properties:
-            type: {type: string, enum: [bar]}
-            series:
-              type: array
-              items:
-                type: object
-                required: [label, value]
-                additionalProperties: false
-                properties: {label: {type: string}, value: {type: number}}
     WikiBlock:
       type: object
       description: One block of the shared rich-doc editor (headings, paragraph, quote, list, checklist).
