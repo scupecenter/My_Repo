@@ -85,6 +85,8 @@ export interface SessionBody {
   two_factor: { enabled: boolean; recovery_codes_remaining: number; enforced: boolean };
   stepup_valid_until: Date | null;
   expires_at: Date;
+  /** 0905 (N-092, view-as): the user whose perspective this session views, read-only; null in a normal session. */
+  view_as: { user: { id: string; display_name: string; employee_id: string | null }; started_at: Date } | null;
 }
 
 /** Phones are typed in many ways; the database looks up the E.164 form only. */
@@ -131,6 +133,9 @@ export class AuthService {
       two_factor: { enabled: tf.required && tf.enrolled, recovery_codes_remaining: tf.recovery_remaining, enforced: tf.required ? await this.twoFactor.enforced(auth.user.id) : false },
       stepup_valid_until: await this.stepUp.validUntil(auth),
       expires_at: new Date(Math.min(auth.session.expiresAt.getTime(), idleEnd)),
+      view_as: auth.session.viewAs
+        ? { user: { id: auth.session.viewAs.userId, display_name: auth.session.viewAs.displayName, employee_id: auth.session.viewAs.employeeId }, started_at: auth.session.viewAs.startedAt }
+        : null,
     };
   }
 

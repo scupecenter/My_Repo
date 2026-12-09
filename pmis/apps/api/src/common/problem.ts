@@ -29,7 +29,7 @@ export type ErrorCode =
   // 0371 (0.15.266): the archive before a project data reset
   | 'archive_required' | 'archive_expired' | 'cooloff_active'
   // 2200 (0.15.75): the Mail section switch
-  | 'mail_off';
+  | 'mail_off' | 'view_as_read_only';
 
 export interface FieldError {
   path: string;

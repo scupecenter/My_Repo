@@ -141,6 +141,7 @@ export type CapacityPlan = S['CapacityPlan'];
 export type CapacityCell = S['CapacityCell'];
 export type LoginPage = S['LoginPage'];
 export type LoginPagePublic = S['LoginPagePublic'];
+export type ViewAs = S['ViewAs'];
 export type SigninBlock = S['SigninBlock'];
 export type SigninBlockPublic = S['SigninBlockPublic'];
 export type LoginPageInput = Omit<S['LoginPageInput'], never>;

@@ -1854,6 +1854,7 @@
     "section_screens_data-hub": "Data hub",
     "section_screens_finance-hub": "Finance hub",
     "section_screens_goals": "Goals",
+    "section_security_newdevice": "New-device code", "section_security_viewas": "View as",
     "section_security_newdevice": "New-device code", "section_security_signinblock": "Sign-in block",
     "section_security_tokens": "API tokens",
     "section_security_passkeys": "Passkeys",
@@ -12019,6 +12020,7 @@
     "bad_session": "The longest session cannot be shorter than the idle sign-out.",
     "in_force": "Changed"
   },
+  "viewas": {"title": "View as", "note": "See the workspace exactly as another user sees it: every list, page and figure follows that user\u2019s rights. The view is read-only: nothing can be changed, saved or sent until the view-as ends. Only a System Admin starts it, with a reason and their password; start and end are written to the audit log.", "search_label": "The user to view as", "search_placeholder": "Type a name or an employee ID", "picked": "Viewing as: {{name}}", "start": "Start the view-as", "end": "End the view-as", "current": "Viewing the workspace as {{name}} since {{when}}. Read-only.", "started": "Viewing as {{name}} now", "ended": "The view-as ended", "confirm_start": "You will see the workspace exactly as {{name}} sees it, read-only. Your password is asked again and the start is written to the audit log.", "confirm_end": "This ends the view-as; the workspace is yours again. The end is written to the audit log.", "banner": "Viewing as {{name}} (read-only)"}, "presence": {
   "sblock": {"title": "Sign-in block", "note": "Pause new sign-ins, for example while the database is moved. Only new sign-ins pause: everyone signed in keeps working, and a System Admin always signs in to switch this off. The sign-in page shows the message below. Independent of the maintenance window: an announcement never blocks, a block never announces. Only a System Admin changes this, with a reason; the change is audited.", "enabled": "Pause new sign-ins", "enabled_note": "Everyone except a System Admin sees the message instead of signing in.", "text_en": "Message on the sign-in page (English)", "text_ar": "Message on the sign-in page (Arabic)", "default": "Sign-ins are paused for maintenance", "never": "Never changed: sign-ins have never been paused.", "confirm_on": "This pauses new sign-ins for everyone except System Admins. Your password is asked again and the change is written to the audit log.", "confirm_off": "This lets everyone sign in again. Your password is asked again and the change is written to the audit log."}, "presence": {
     "editing_record_one": "{{names}} is editing this record",
     "editing_record_other": "{{names}} are editing this record",

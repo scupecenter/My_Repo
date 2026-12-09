@@ -3,6 +3,7 @@ import { threadCfg } from './commentThreads';
 // MSW handlers for phase 3b: work calendar, rules, freeze, DLP, idle days, notification policy, log retention,
 // staff visibility, security log, integrity, online now. Synthetic data; validation mirrors the contract.
 import { isSafeTileTemplate } from '@/lib/tileMap';
+import { viewAsBox } from './viewAs';
 import { sblock } from './signinBlock';
 import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
@@ -17,6 +18,7 @@ import { guard, page, problem, stepUp } from './handlers';
 import { byId, staffRef, uid } from './ids';
 import { STAFF } from './staff';
 import { mapItem, SITE_COUNT } from './sites';
+import { STAFF } from './staff';
 import type { TableDisplaySetting } from '@/api/display';
 import { UI_FEATURES_SEED, type UiFeaturesSetting } from '@/api/uiFeatures';
 import { CALENDAR_CODES, CATALOGUE, COMPLETENESS, MAIL_KIND_CATALOGUE, MISMATCH, initCfg, GATES, MILESTONES, OPEN_TASKS, SCENARIOS, START_EVENT_CODES, TASK_DEFS, type SlaSetRec, type WeightRec } from './settingsData';
@@ -1707,6 +1709,26 @@ export const settingsHandlers = [
   }),
 
   // ------------------------------------------------------------------ 0.15.190: admin lock keys (block public sharing, disable export), both off by default
+  http.post(`${B}/settings/view-as/start`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ user_id?: string; reason?: string }>(request);
+    const errs: { path: string; code: string }[] = [];
+    if (!b.user_id) errs.push({ path: '/user_id', code: 'required' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!stepUpValid()) return stepUp();
+    if (viewAsBox.current) return problem(409, 'invalid_transition', 'A view-as is already in force on this session; end it first.');
+    const t = STAFF.find((x) => x.status === 'active' && uid(x.employee_id) === b.user_id);
+    if (!t) return fields({ path: '/user_id', code: 'not_active' });
+    viewAsBox.current = { user: { id: uid(t.employee_id), display_name: t.name_en, employee_id: t.employee_id }, started_at: new Date().toISOString() };
+    return HttpResponse.json({ active: true, ...viewAsBox.current });
+  }),
+  http.post(`${B}/settings/view-as/end`, () => {
+    const g = guard(); if (g) return g;
+    if (!viewAsBox.current) return problem(409, 'invalid_transition', 'No view-as is in force.');
+    viewAsBox.current = null;
+    return HttpResponse.json({ active: false, user: null, started_at: null });
+  }),
   http.get(`${B}/settings/signin-block/public`, () => HttpResponse.json({ enabled: sblock.enabled, text_en: sblock.text_en, text_ar: sblock.text_ar })),
   http.get(`${B}/settings/signin-block`, () => { const g = needAdmin(); if (g) return g; const j = sblockView(); return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/signin-block`, async ({ request }) => {
