@@ -129,7 +129,6 @@ No separate spec document covers this slice; this note is its spec.
 ## Files
 Code:
 - `CHANGELOG.md`
-- `CLAUDE.md`
 - `HANDOVER.md`
 - `apps/api/prisma/migrations/0840_regions_in_lists/migration.sql`
 - `apps/api/prisma/migrations/0882_quality_snag_site/migration.sql`
