@@ -206,4 +206,9 @@ export class AdvancedOpsService {
     const t = to ? parse(date, to) : null;
     return this.call(Prisma.sql`SELECT incident_safety_indicators_json(${f}::date, ${t}::date) AS j`);
   }
+
+  investigation(incidentEntityId: string) {
+    const id = parse(uuid, incidentEntityId);
+    return this.call(Prisma.sql`SELECT incident_investigation_json(${id}::uuid) AS j`);
+  }
 }

@@ -25,6 +25,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/incident-investigations/capa'],
   ['post', '/incident-investigations/close'],
   ['get', '/incident-investigations/indicators'],
+  ['get', '/incident-investigations/:incident_entity_id'],
   ['post', '/auth/local/login'],
   ['post', '/auth/local/password'],
   ['post', '/auth/local/password-reset/request'],
