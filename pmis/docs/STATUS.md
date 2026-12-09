@@ -1,23 +1,30 @@
 # STATUS
 
-Generated from the master list on 2026-12-09 (14:05 EET export). One row per item: current status and the pull requests carrying it. 6269 items.
+Generated from the master list on 2026-12-09 (13:58 EET export). One row per item: current status and the pull requests carrying it. 7390 items.
 
 | Item | Status | PR |
 |---|---|---|
 | A1-18 | Carried by open PR | #2976 |
+| A1-19 | Duplicate (see canonical row) |  |
 | A11Y-FIX-2617 | Carried by open PR | #2617 open |
 | ACCESS-SCREENS-GAPS | Carried by open PR | #2611 open |
 | AGR-CHART-ENTRANCE-ANIM | Carried by open PR | #1905 #2903 #2897 open |
+| AGR-DOCS-REMOVE-PILOT | Duplicate (see canonical row) |  |
 | AGR-FROZEN-COLS-SITEHUB | Carried by open PR | #2905 open |
+| AGR-HEADER-ALIGN | Duplicate (see canonical row) | #2900 MERGED 13:28 (74030a3faf, git-verified) |
+| AGR-LINK-BEFORE-SUBMIT | Duplicate (see canonical row) | #2899 open |
+| AGR-UPLINK-NOT-READY | Duplicate (see canonical row) |  |
 | AGR-UPLOAD-POLICY-SETTING | Carried by open PR | #1486 #2911 open |
 | AH-02 | Carried by open PR | #3183 |
 | AH-06 | Carried by open PR | #3076 |
+| AH-26 | Duplicate (see canonical row) |  |
 | AH-32 | In progress | #3185 |
 | AH-45 | Carried by open PR | #3312 |
 | AH-52 | Carried by open PR | #3222 |
 | AH-55 | Carried by open PR | #3022, #3077 |
 | AH-66 | Carried by open PR | #3078 |
 | AH-68 | Carried by open PR | #3307 |
+| AH-69 | Duplicate (see canonical row) | #3311 |
 | AH-70 | Carried by open PR | #3051, #2887, #3178 |
 | AH-71 | Carried by open PR | #3040, #3041, #3042, #3044, #3045, #3046, #3062, #3063, #3065, #3066, #3068, #3091, #3099, #3101, #3103, #3104, #3106, #3107, #3111, #3122, #3165, #3177, #3188, #3294 |
 | AH-72 | Carried by open PR | #3061, #3044, #3073, #3118, #3126, #3133, #3171, #3139, #3186 |
@@ -28,6 +35,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | AH71-G-B05 | Carried by open PR | #3026, #3039, #3104 |
 | AH71-G-B06 | Carried by open PR | #3026, #3039, #3104 |
 | AH71-G-B07 | Carried by open PR | #3104 |
+| AH71-G-B08 | Duplicate (see canonical row) | #3294 (sole carrier, auditor 468) |
 | AH71-G-B09 | Carried by open PR | #2939, #3103 |
 | AH71-G-B10 | Carried by open PR | #2075, #3108, #3103 |
 | AH71-G-B11 | Carried by open PR | #3177, #3103 |
@@ -41,6 +49,9 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | AH71-G-B19 | Carried by open PR | #3044, secondary #3026-#3039 |
 | AH71-G-B20 | Carried by open PR | #3046, secondary #3026-#3039 |
 | AH71-G-B21 | Carried by open PR | #3046, secondary #3026-#3039 |
+| AH71-G-B22 | Duplicate (see canonical row) | #3294 (sole carrier, auditor 468) |
+| AH71-G-B23 | Duplicate (see canonical row) | #3040, secondary #3026-#3039 |
+| AH71-G-B24 | Duplicate (see canonical row) | #3040, secondary #3026-#3039 |
 | AH71-G-B25 | Carried by open PR | #3066, #3068 |
 | AH71-G-B26 | Carried by open PR | #3068, #3066 |
 | AH71-G-C1 | Carried by open PR | #3043 |
@@ -54,6 +65,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | AH71-G-C5 | Carried by open PR | #3049 |
 | AH71-G-C6 | Carried by open PR | #3058 |
 | AH71-G-C7 | Carried by open PR | #3047 |
+| AH71-G-C8 | Duplicate (see canonical row) |  |
 | AH71-G-C9 | Carried by open PR | #3048 |
 | AH72-I1 | Carried by open PR | #3061, #3070 |
 | AH72-I2 | Carried by open PR | #3044 |
@@ -80,18 +92,31 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | ASK-3 | Carried by open PR | #1986 |
 | ASK-4 | Carried by open PR | #1797 |
 | ASK-5 | Carried by open PR | #3249 |
+| ASSIGN-NOTES-1923 | Duplicate (see canonical row) |  |
+| ASSIGN-NOTES-1923-FULL-1 | Duplicate (see canonical row) |  |
+| ASSIGN-NOTES-1923-FULL-2 | Duplicate (see canonical row) |  |
+| ASSIGN-NOTES-1923-FULL-3 | Duplicate (see canonical row) |  |
+| ASSIGN-NOTES-1935-0 | Duplicate (see canonical row) |  |
+| ASSIGN-NOTES-1935-1 | Duplicate (see canonical row) |  |
+| ASSIGN-NOTES-2036 | Duplicate (see canonical row) |  |
+| AT-01 | Duplicate (see canonical row) | #2980 open |
+| AT-02 | Duplicate (see canonical row) | #2969 open |
 | AU-01 | Carried by open PR | #853 open |
 | AU-02 | Carried by open PR | #853 open |
 | AUD-AU-09-RETURN-CLAIMED-TASKS | Carried by open PR | #3105 open |
+| AUD-AU-11-OVERLAP-SKIP | Duplicate (see canonical row) |  |
 | AUD-DB-04 | Done | #2879 open |
 | AUD-DB-05 | Carried by open PR | #3080 open |
 | AUD-DB-06 | Carried by open PR | #2882 open |
 | AUD-DB-10 | Carried by open PR | #3083 open |
 | AUD-DISMANTLE-EXCEL-TEMPLATE | Carried by open PR | #2887 |
+| AUD-DL-10-GUARD-TEST | Duplicate (see canonical row) | #2895 open |
 | AUD-LISTS-LIBRARY-TREE | Carried by open PR | #2888 #2923 open |
 | AUD-MB-02-PHOTO-STAMP | Carried by open PR |  |
 | AUD-MB-03-GEOFENCE-RESULT | Carried by open PR | #2889, #2929, #2933 |
 | AUD-MB-04-CAMERA-SIGNATURE | Carried by open PR | #2894 |
+| AUD-MENU-HIDE-PER-USER | Duplicate (see canonical row) |  |
+| AUD-RG-ASB-D8-PAC-LINK | Duplicate (see canonical row) | none |
 | AUD-RG-CHG-APPROVAL-EFFECTS | Carried by open PR | #2909 |
 | AUD-RG-GEC-EXACTLY-ONE-ROW | Carried by open PR |  |
 | AUD-RG-HLC-D52-FIBER-ALERT | Carried by open PR | #2904 |
@@ -99,13 +124,16 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | AUD-RG-PRC-PR-TO-PO-WD | Carried by open PR | #2907 |
 | AUD-RG-QI-ITP-READY-BLOCKING | Carried by open PR | #3195 |
 | AUD-RG-RDY-CALCS | Carried by open PR | #3092 open |
+| AUD-RG-RSK-CREATE-ISSUE | Duplicate (see canonical row) | #2917 |
 | AUD-RG-RSK-LEVEL-BANDS | Carried by open PR | #3252 open (ready) |
 | AUD-RG-WH-SUMMARY-SHORTFALL | Carried by open PR | #2908 |
 | AUD-SITEMASTER-PENDING-CHIP | Carried by open PR | #2890 #2924 open |
 | AUD-SPEC-STALE-WF-MX | Carried by open PR | #3079 |
 | AUD-TI-02-GRACE-14D | Carried by open PR | #3081 open |
 | AUD-WF-03-DEFAULT-START-TE-MOS | Carried by open PR | #3082 open |
+| AUD-WF-03-LOCK-REASON-TEXT | Duplicate (see canonical row) |  |
 | AUD-WF-07-COMMENT-EDIT-15MIN | Carried by open PR | #3189 |
+| AUD-WH-MOVEMENT-SCREEN-STEP9 | Duplicate (see canonical row) | #2886 #2927 open |
 | AUD-WIDE-VIEW-VISUAL-REVIEW | Carried by open PR | #2893 #2890 open |
 | AUD-WRITETHROUGH-WORKVIEW-2E | In progress | none |
 | AUDIT-1050-1099 | Done | no PR (audit report row, per main 05:30) |
@@ -118,7 +146,10 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | AUDIT-1700-1799 | Done | no PR (audit report row, per main 05:30) |
 | AUDIT-1800-1899 | Done | no PR (audit report row, per main 05:30) |
 | AUDIT-1900-1999 | Done | no PR (audit report row, per main 05:30) |
+| AUDIT-2000-2099 | Duplicate (see canonical row) |  |
 | AUDIT-800-899 | Carried by open PR | #803 closed, #828 closed, #842 closed, #852 closed, #854 closed, #860 closed, #878 closed, #1348 open, #1577 open, #1767 open, #1840 open |
+| AUDIT-900-999 | Duplicate (see canonical row) |  |
+| AUDIT-FIX-383-799 | Duplicate (see canonical row) |  |
 | AUDIT-LOG-RETENTION | Carried by open PR | #3583 |
 | AUTO-3070-DATECOPY-STARTERS | Carried by open PR | #2075 |
 | AUTO-3070-GAPS | Carried by open PR | #3070, #3175 |
@@ -133,6 +164,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | AUTO-G10 | Carried by open PR | #3155 |
 | AUTO-G11 | Carried by open PR | #3157 |
 | AUTO-G12 | Carried by open PR | #3160 |
+| AUTO-G13 | Dropped (recorded) | none |
 | AUTO-G13-IMPORT-RECALC | Carried by open PR | #3329 open |
 | AUTO-G14 | In progress | #3297 |
 | AUTO-G15 | Carried by open PR | #3160 |
@@ -153,6 +185,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | AUTO-TRIG-BACKBONE | Carried by open PR | #1272, #2172, #1249 |
 | BACKUP-RB3113-V1 | Carried by open PR |  |
 | BACKUP-U09 | Carried by open PR |  |
+| BR-PHOTO-SETTINGS-DOORS | Duplicate (see canonical row) | (PR being opened) |
 | BR-settings-ui-confirmations | Carried by open PR | #2733 open (ready) |
 | BRN-01 | Done | branch contained (auditor), no PR |
 | BRN-02 | Done | branch contained (auditor), no PR |
@@ -172,6 +205,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | BRN-14-PR | Carried by open PR | #2644 open, #3212 |
 | BRN-15 | Carried by open PR | #2134 open (ready), #2645 (#2646 closed, contained) |
 | BRN-15A-PR | Carried by open PR | #2645 open |
+| BRN-15B-PR | Duplicate (see canonical row) | #2646 closed |
 | BRN-16 | In progress | branch contained (auditor), no PR |
 | BRN-17 | In progress | branch contained (auditor), no PR |
 | BRN-18 | Carried by open PR | #2647 open (ready), #3204 |
@@ -214,15 +248,20 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | C3-04 | Carried by open PR | #2970 open |
 | C3-05 | Carried by open PR | #2968 open |
 | C3-06 | Carried by open PR | #2973 closed; carried by #3004 (open, head 8e250f301313) |
+| C3-07 | Duplicate (see canonical row) | #2990 closed; content on main via merged #2974 (git ancestor of main) |
 | C3-16 | Carried by open PR | #2962 open |
+| C3-19 | Duplicate (see canonical row) | #2965 open |
 | CARRIED-BY-PART2 | In progress |  |
 | CC-07 | Carried by open PR |  |
+| CC07-M166 | Duplicate (see canonical row) |  |
 | CHG-01 | Done | carrier #3477 merged |
 | CHG-02 | Done | #3475 + #3476 #3477 #3478 #3493 #3498 #3499; #3479 open |
 | CHG-03 | Closed - carried, awaiting merge |  |
 | CHG-04 | In progress | #3475 |
 | CHG-05 | Done | #3478 merged |
 | CHG-06 | Done | carrier #3478 and #3479 merged |
+| CHG-07 | Duplicate (see canonical row) | #3498 merged |
+| CHG-08 | Duplicate (see canonical row) | #3499 merged |
 | CHG-09 | Done | #3496 |
 | CHG-10 | In progress |  |
 | CHG-11 | Done | carrier #3476 merged |
@@ -231,10 +270,14 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | CHG-14 | Done | #3475 open |
 | CHG-15 | Done | #3478 open |
 | CHG-16 | Done | #3479 open |
+| CHG-17 | Duplicate (see canonical row) | #3477 + #3498 open |
+| CHG-18 | Duplicate (see canonical row) | #3499 merged |
 | CHG-19 | Done | #3496 open |
 | CHG-20 | Carried by open PR | #3490 #3491 #3492 |
+| CHG-21 | Duplicate (see canonical row) | #3476 + #3493 merged |
 | CHG-22 | Carried by open PR | #3497 open |
 | CI-FLAKE-UIF | In progress | #3612 |
+| CI-PURGE-1 | Duplicate (see canonical row) |  |
 | CI-REPAIR | In progress | none |
 | CI-REQCHECK-RLS | In progress |  |
 | CI-THR-1 | In progress |  |
@@ -257,6 +300,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | CLAUDE-3580 | In progress - audit fix |  |
 | CLAUDE-B2-2508-1 | In progress - audit fix | #2508 |
 | CLAUDE-B2-2508-2 | In progress - audit fix | #2508 |
+| CLAUDE-B2-2508-3363 | Duplicate (see canonical row) |  |
 | CLAUDE-B2-2860-1 | In progress - audit fix |  |
 | CLAUDE-B2-2860-2 | In progress - audit fix |  |
 | CLAUDE-B2-2860-3 | In progress - audit fix |  |
@@ -295,6 +339,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | CODE-C3-04 | Carried by open PR | #2970 |
 | CODE-C3-05 | Carried by open PR | #2968 |
 | CODE-C3-06 | Carried by open PR | #3004 |
+| CODE-C3-07 | Duplicate (see canonical row) |  |
 | CODE-C3-19 | In progress | #2965 |
 | COLLISION-SCAN-2387 | In progress |  |
 | COMMITTEE-POLICY-MAPPING-REPORT | Carried by open PR | #3321 open |
@@ -309,15 +354,19 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | DASH-OPS-THRESHOLDS | Carried by open PR | #2482 open |
 | DATA-RESET-DELETE-UNKEPT-TBL-VALIDATE | Carried by open PR |  |
 | DAY1-1 | Carried by open PR | #2123 open (ready), #2122 open (P-2122) |
+| DAY1-10 | Duplicate (see canonical row) | none |
 | DAY1-11 | Carried by open PR |  |
+| DAY1-12 | Duplicate (see canonical row) | #2126 open (ready) |
 | DAY1-13 | Carried by open PR |  |
 | DAY1-14 | Carried by open PR | #2118 open |
 | DAY1-15 | Carried by open PR | #2155 open (ready) |
 | DAY1-16 | In progress | #2128 open (ready), #2705 open (ready) |
 | DAY1-16b | Carried by open PR | #2128 open (ready), #2705 open |
 | DAY1-17 | Done | #675 merged |
+| DAY1-18 | Duplicate (see canonical row) | none |
 | DAY1-19 | In progress | #679 merged |
 | DAY1-2 | Carried by open PR | #2117 open (ready) |
+| DAY1-20 | Duplicate (see canonical row) | #474 merged |
 | DAY1-21 | Carried by open PR | #2367 open (ready) |
 | DAY1-22 | Carried by open PR |  |
 | DAY1-23 | In progress | none |
@@ -325,6 +374,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | DAY1-25 | Done | #2113 open |
 | DAY1-26 | Carried by open PR |  |
 | DAY1-27 | Carried by open PR | #1861 open (ready) |
+| DAY1-28 | Duplicate (see canonical row) | on main f45e48e518 |
 | DAY1-29 | Done | none |
 | DAY1-3 | Carried by open PR | #2121 open (ready) |
 | DAY1-30 | Carried by open PR | #2809 open (ready) |
@@ -369,6 +419,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | DB-IDX | Carried by open PR | #1049 open |
 | DB-K | Carried by open PR | #1996 open |
 | DB-M | In progress | #1218 merged |
+| DB-M2 | Duplicate (see canonical row) | #1218 merged, #1456 merged, #1460 merged, #1465 open |
 | DB-N | Carried by open PR | #1124 open, #1217 merged |
 | DB-O | Carried by open PR | #1046 open |
 | DB-P1 | Done | #1200 merged |
@@ -389,15 +440,20 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | DB-P8 | Carried by open PR | #1047 open, #1909 open |
 | DB-P9 | Done | #1226 merged, #1230 merged |
 | DB-R | Done | #1217 merged, #1422 merged |
+| DB-SECURITY-CASES | Duplicate (see canonical row) |  |
+| DB-T | Duplicate (see canonical row) | #1244 merged, #1685 open |
 | DB-X | Done | #1208 merged |
 | DB-Y | In progress | #434 merged |
+| DE-BATCH-2 | Duplicate (see canonical row) | #1342 #1343 #1345 #1346 (window 4, per main 05:42; merge state not re-verified) |
 | DECISION-2668-VS-3359 | Done | #2668 vs #3359 |
 | DEFECT-2758-DIRTY-GUARD | Carried by open PR | #3373 open (carrier) |
 | DEFECT-3253-INBOX-COMPILE | In progress |  |
+| DEFECT-9402-EXPIRE-GATE | Duplicate (see canonical row) |  |
 | DEFECT-LOADING-POLISH-MARKERS | In progress |  |
 | DEFECT-OPENAPI-PHOTO-GEOFENCE-KEY | Carried by open PR |  |
 | DEFECT-U02-BASE-MARKERS | Carried by open PR |  |
 | DEMAND-TRUNC-FLAG | Carried by open PR | #2403 open |
+| DEP-1 | Duplicate (see canonical row) |  |
 | DI-1 | Done | #884 merged |
 | DI-10 | Carried by open PR | #876 open, #952 closed, #1666 open, #1767 open |
 | DI-11 | Carried by open PR | #964 open, #982 open |
@@ -407,6 +463,8 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | DI-15 | Carried by open PR | #2159 open (ready), #1667 merged |
 | DI-2 | Done | #885 merged |
 | DI-3 | In progress | #890 merged |
+| DI-4 | Duplicate (see canonical row) | #892 merged |
+| DI-5 | Duplicate (see canonical row) | #898 open, #917 closed, #1686 open, #1872 open, #1876 open |
 | DI-6 | Done | #888 merged |
 | DI-7 | Carried by open PR |  |
 | DI-8 | Carried by open PR | #1682 open |
@@ -416,7 +474,9 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | DOC-LIB-FINAL-DELETE | Carried by open PR | #3366 |
 | DOC-LIB-LEVEL-POINT | Carried by open PR | #3366 |
 | DOC-MERGEGATE-FRAG | Done |  |
+| DOCFAM-T | Duplicate (see canonical row) | #2157 (draft PR per main 05:06; merge not verified) |
 | DOCFAM-T-SCOPE | Carried by open PR | #2827 open (ready) |
+| DOCS-FOLLOWUP-3-FILES | Duplicate (see canonical row) | #2885 open (draft) |
 | DONE-A1-19 | Done | #2941 merged |
 | DONE-DEP-1 | Done | #373 merged |
 | DONE-DI-4 | Done | #892 merged |
@@ -454,6 +514,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | DONE-P-816 | In progress | #816 merged |
 | DONE-P-819 | In progress | #819 merged |
 | DONE-P-884 | Done | #884 merged |
+| DONE-POINTER | Duplicate (see canonical row) |  |
 | DONE-PR-1262 | Done | #1262 closed unmerged |
 | DONE-PR-1542 | In progress | #1542 merged |
 | DONE-PR-2179 | In progress | #2179 merged |
@@ -497,6 +558,10 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | DROP-F2-1112 | Carried by open PR | #1840 open |
 | DROP-F3-1772-1263 | Carried by open PR | #2771 open |
 | DROP-F5-LEFTOVERS | Carried by open PR | #2773 #2774 #2775 #2781 #2797 open |
+| DROP-ONPURPOSE-484 | Dropped (recorded) | none |
+| DROP-ONPURPOSE-541 | Dropped (recorded) | none |
+| DROP-ONPURPOSE-543 | Dropped (recorded) | none |
+| DROP-ONPURPOSE-6 | Duplicate (see canonical row) | none |
 | DROP-RESTORE-251 | Carried by open PR | #2762-#2765 #2767-#2770 open |
 | DROP-RESTORE-591 | Carried by open PR | #2767 open |
 | DROP-RESTORE-599 | Carried by open PR | #1701 open |
@@ -533,6 +598,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | ENG-21 | Carried by open PR | #1939 open |
 | ENG-22 | Carried by open PR | #1940 open |
 | ENG-23 | Carried by open PR | #1935 closed, #1948 open |
+| ENG-24 | Duplicate (see canonical row) | #1943 open |
 | ENG-25 | Carried by open PR | #1947 open |
 | ENG-26 | Carried by open PR | #1942 open |
 | ENG-27 | Carried by open PR | #1941 open |
@@ -545,30 +611,35 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | ENG-8 | In progress | #1528 merged |
 | ENG-9 | Carried by open PR |  |
 | ENG-PROPOSALS | Carried by open PR | #3007 |
-| ERP-00-OVERVIEW | In progress | #3774 (spec) |
+| ERP-00-OVERVIEW | In progress | #3774 (spec, closed; carried in #3781) |
 | ERP-01 | In progress | #3774 (spec) |
-| ERP-01-SCREENS | In progress | #3774 (spec) |
+| ERP-01-SCREENS | In progress | #3774 (spec, closed; carried in #3781) |
 | ERP-02 | In progress | #3774 (spec) |
-| ERP-02-PERMISSIONS | In progress | #3774 (spec) |
+| ERP-02-PERMISSIONS | In progress | #3774 (spec, closed; carried in #3781) |
 | ERP-03 | In progress | #3774 (spec) |
+| ERP-03-DATA | In progress | #3774 (spec, closed; carried in #3781) |
 | ERP-03-DATAMODEL | In progress | #3774 (spec) |
 | ERP-04 | In progress | #3774 (spec) |
-| ERP-04-AUTOMATION | In progress | #3774 (spec) |
+| ERP-04-AUTOMATION | In progress | #3774 (spec, closed; carried in #3781) |
 | ERP-05 | In progress | #3774 (spec) |
-| ERP-05-RULES | In progress | #3774 (spec) |
+| ERP-05-RULES | In progress | #3774 (spec, closed; carried in #3781) |
 | ERP-06 | In progress | #3774 (spec) |
 | ERP-06-TESTPLAN | In progress | #3774 (spec) |
+| ERP-06-TESTS | In progress | #3774 (spec, closed; carried in #3781) |
 | ERP-07 | In progress | #3774 (spec) |
+| ERP-07-PLAN-2PR | In progress | #3774 (spec, closed; carried in #3781) |
 | ERP-07-PRPLAN | In progress | #3774 (spec) |
 | ERP-08 | In progress | #3774 (spec) |
-| ERP-08-ISOLATION | In progress | #3774 (spec) |
+| ERP-08-ISOLATION | In progress | #3774 (spec, closed; carried in #3781) |
 | ERP-09 | In progress | #3774 (spec) |
+| ERP-09-OUT-OF-SCOPE | In progress | #3774 (spec, closed; carried in #3781) |
 | ERP-09-OUTOFSCOPE | In progress | #3774 (spec) |
 | ERP-10 | In progress | #3774 (spec) |
-| ERP-10-MENU | In progress | #3774 (spec) |
+| ERP-10-MENU | In progress | #3774 (spec, closed; carried in #3781) |
 | ERP-11 | In progress | #3774 (spec) |
+| ERP-11-CATALOGUE | In progress | #3774 (spec, closed; carried in #3781) |
 | ERP-12 | In progress | #3774 (spec) |
-| ERP-13 | In progress | #3774 (spec) |
+| ERP-13 | In progress | #3774 (spec, closed; carried in #3781) |
 | ERP-14 | In progress | #3774 (spec) |
 | ERP-15 | In progress | #3774 (spec) |
 | ERP-16 | In progress | #3774 (spec) |
@@ -591,7 +662,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | ERP-33 | In progress | #3774 (spec) |
 | ERP-34 | In progress | #3774 (spec) |
 | ERP-35 | In progress | #3774 (spec) |
-| ERP-36 | In progress | #3774 (spec) |
+| ERP-36 | In progress | #3774 (spec, closed; carried in #3781) |
 | ERP-37 | In progress | #3774 (spec) |
 | ERP-38 | In progress | #3774 (spec) |
 | ERP-39 | In progress | #3774 (spec) |
@@ -601,7 +672,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | ERP-FM-1 | In progress | #3774 (spec) |
 | ERP-FM-10 | In progress | #3774 (spec) |
 | ERP-FM-11 | In progress | #3774 (spec) |
-| ERP-FM-12 | In progress | #3774 (spec) |
+| ERP-FM-12 | In progress | #3774 (spec, closed; carried in #3781) |
 | ERP-FM-13 | In progress | #3774 (spec) |
 | ERP-FM-14 | In progress | #3774 (spec) |
 | ERP-FM-15 | In progress | #3774 (spec) |
@@ -647,7 +718,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | ERP-FM-G4 | In progress | #3774 (spec) |
 | ERP-FM-G5 | In progress | #3774 (spec) |
 | ERP-FM-G6 | In progress | #3774 (spec) |
-| ERP-FM-G7 | In progress | #3774 (spec) |
+| ERP-FM-G7 | In progress | #3774 (spec, closed; carried in #3781) |
 | ERP-FM-G8 | In progress | #3774 (spec) |
 | ERP-FM-G9 | In progress | #3774 (spec) |
 | ERP-FM-H1 | In progress | #3774 (spec) |
@@ -660,7 +731,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | ERP-FM-H8 | In progress | #3774 (spec) |
 | ERP-FM-H9 | In progress | #3774 (spec) |
 | ERP-G1 | In progress | #3774 (spec) |
-| ERP-G10 | In progress | #3774 (spec) |
+| ERP-G10 | In progress | #3774 (spec, closed; carried in #3781) |
 | ERP-G2 | In progress | #3774 (spec) |
 | ERP-G3 | In progress | #3774 (spec) |
 | ERP-G4 | In progress | #3774 (spec) |
@@ -673,11 +744,21 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | ERP-H2 | In progress | #3774 (spec) |
 | ERP-H3 | In progress | #3774 (spec) |
 | ERP-H4 | In progress | #3774 (spec) |
-| ERP-H5 | In progress | #3774 (spec) |
+| ERP-H5 | In progress | #3774 (spec, closed; carried in #3781) |
 | ERP-H6 | In progress | #3774 (spec) |
 | ERP-H7 | In progress | #3774 (spec) |
 | ERP-H8 | In progress | #3774 (spec) |
 | ERP-H9 | In progress | #3774 (spec) |
+| ERP-SET-Destination-001 | In progress | #3774 (spec, closed; carried in #3781) |
+| ERP-SET-Destination-002 | In progress | #3774 (spec, closed; carried in #3781) |
+| ERP-SET-Destination-003 | In progress | #3774 (spec, closed; carried in #3781) |
+| ERP-SET-Destination-004 | In progress | #3774 (spec, closed; carried in #3781) |
+| ERP-SET-Destination-005 | In progress | #3774 (spec, closed; carried in #3781) |
+| ERP-SET-Destination-006 | In progress | #3774 (spec, closed; carried in #3781) |
+| ERP-SET-Destination-007 | In progress | #3774 (spec, closed; carried in #3781) |
+| ERP-SET-Field-001 | In progress | #3774 (spec, closed; carried in #3781) |
+| ERP-SET-Field-002 | In progress | #3774 (spec, closed; carried in #3781) |
+| ERP-SET-Field-003 | In progress | #3774 (spec, closed; carried in #3781) |
 | ERP-SET-Global-001 | In progress | #3774 (spec) |
 | ERP-SET-Global-002 | In progress | #3774 (spec) |
 | ERP-SET-Global-003 | In progress | #3774 (spec) |
@@ -691,7 +772,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | ERP-SET-Global-011 | In progress | #3774 (spec) |
 | ERP-SET-Global-012 | In progress | #3774 (spec) |
 | ERP-SET-Global-013 | In progress | #3774 (spec) |
-| ERP-SET-Global-014 | In progress | #3774 (spec) |
+| ERP-SET-Global-014 | In progress | #3774 (spec, closed; carried in #3781) |
 | ERP-SET-Global-015 | In progress | #3774 (spec) |
 | ERP-SET-Global-016 | In progress | #3774 (spec) |
 | ERP-SET-Global-017 | In progress | #3774 (spec) |
@@ -704,35 +785,46 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | ERP-SET-Global-024 | In progress | #3774 (spec) |
 | ERP-SET-Global-025 | In progress | #3774 (spec) |
 | ERP-SET-Global-026 | In progress | #3774 (spec) |
-| ERP-SET-Global-027 | In progress | #3774 (spec) |
+| ERP-SET-Global-027 | In progress | #3774 (spec, closed; carried in #3781) |
+| ERP-SET-Identity-001 | In progress | #3774 (spec, closed; carried in #3781) |
+| ERP-SET-Identity-002 | In progress | #3774 (spec, closed; carried in #3781) |
+| ERP-SET-Identity-003 | In progress | #3774 (spec, closed; carried in #3781) |
+| ERP-SET-Links-001 | In progress | #3774 (spec, closed; carried in #3781) |
+| ERP-SET-Links-002 | In progress | #3774 (spec, closed; carried in #3781) |
+| ERP-SET-Links-003 | In progress | #3774 (spec, closed; carried in #3781) |
+| ERP-SET-Links-004 | In progress | #3774 (spec, closed; carried in #3781) |
+| ERP-SET-Links-005 | In progress | #3774 (spec, closed; carried in #3781) |
+| ERP-SET-Links-006 | In progress | #3774 (spec, closed; carried in #3781) |
+| ERP-SET-Links-007 | In progress | #3774 (spec, closed; carried in #3781) |
+| ERP-SET-Odata-001 | In progress | #3774 (spec, closed; carried in #3781) |
 | ERP-SET-Perlink-001 | In progress | #3774 (spec) |
 | ERP-SET-Perlink-002 | In progress | #3774 (spec) |
 | ERP-SET-Perlink-003 | In progress | #3774 (spec) |
 | ERP-SET-Perlink-004 | In progress | #3774 (spec) |
-| ERP-SET-Perlink-005 | In progress | #3774 (spec) |
+| ERP-SET-Perlink-005 | In progress | #3774 (spec, closed; carried in #3781) |
 | ERP-SET-Perlink-006 | In progress | #3774 (spec) |
 | ERP-SET-Perlink-007 | In progress | #3774 (spec) |
 | ERP-SET-Perlink-008 | In progress | #3774 (spec) |
-| ERP-SET-Perlink-009 | In progress | #3774 (spec) |
-| ERP-SET-Perlink-010 | In progress | #3774 (spec) |
-| ERP-SET-Perlink-011 | In progress | #3774 (spec) |
-| ERP-SET-Perlink-012 | In progress | #3774 (spec) |
-| ERP-SET-Perlink-013 | In progress | #3774 (spec) |
-| ERP-SET-Perlink-014 | In progress | #3774 (spec) |
-| ERP-SET-Perlink-015 | In progress | #3774 (spec) |
-| ERP-SET-Perlink-016 | In progress | #3774 (spec) |
-| ERP-SET-Perlink-017 | In progress | #3774 (spec) |
-| ERP-SET-Perlink-018 | In progress | #3774 (spec) |
-| ERP-SET-Perlink-019 | In progress | #3774 (spec) |
-| ERP-SET-Perlink-020 | In progress | #3774 (spec) |
-| ERP-SET-Perlink-021 | In progress | #3774 (spec) |
-| ERP-SET-Perlink-022 | In progress | #3774 (spec) |
-| ERP-SET-Perlink-023 | In progress | #3774 (spec) |
-| ERP-SET-Perlink-024 | In progress | #3774 (spec) |
-| ERP-SET-Perlink-025 | In progress | #3774 (spec) |
-| ERP-SET-Perlink-026 | In progress | #3774 (spec) |
-| ERP-SET-Perlink-027 | In progress | #3774 (spec) |
-| ERP-SET-Perlink-028 | In progress | #3774 (spec) |
+| ERP-SET-Perlink-009 | In progress | #3774 (spec, closed; carried in #3781) |
+| ERP-SET-Perlink-010 | In progress | #3774 (spec, closed; carried in #3781) |
+| ERP-SET-Perlink-011 | In progress | #3774 (spec, closed; carried in #3781) |
+| ERP-SET-Perlink-012 | In progress | #3774 (spec, closed; carried in #3781) |
+| ERP-SET-Perlink-013 | In progress | #3774 (spec, closed; carried in #3781) |
+| ERP-SET-Perlink-014 | In progress | #3774 (spec, closed; carried in #3781) |
+| ERP-SET-Perlink-015 | In progress | #3774 (spec, closed; carried in #3781) |
+| ERP-SET-Perlink-016 | In progress | #3774 (spec, closed; carried in #3781) |
+| ERP-SET-Perlink-017 | In progress | #3774 (spec, closed; carried in #3781) |
+| ERP-SET-Perlink-018 | In progress | #3774 (spec, closed; carried in #3781) |
+| ERP-SET-Perlink-019 | In progress | #3774 (spec, closed; carried in #3781) |
+| ERP-SET-Perlink-020 | In progress | #3774 (spec, closed; carried in #3781) |
+| ERP-SET-Perlink-021 | In progress | #3774 (spec, closed; carried in #3781) |
+| ERP-SET-Perlink-022 | In progress | #3774 (spec, closed; carried in #3781) |
+| ERP-SET-Perlink-023 | In progress | #3774 (spec, closed; carried in #3781) |
+| ERP-SET-Perlink-024 | In progress | #3774 (spec, closed; carried in #3781) |
+| ERP-SET-Perlink-025 | In progress | #3774 (spec, closed; carried in #3781) |
+| ERP-SET-Perlink-026 | In progress | #3774 (spec, closed; carried in #3781) |
+| ERP-SET-Perlink-027 | In progress | #3774 (spec, closed; carried in #3781) |
+| ERP-SET-Perlink-028 | In progress | #3774 (spec, closed; carried in #3781) |
 | ERP-SET-Perregis-001 | In progress | #3774 (spec) |
 | ERP-SET-Perregis-002 | In progress | #3774 (spec) |
 | ERP-SET-Perregis-003 | In progress | #3774 (spec) |
@@ -766,6 +858,19 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | ERP-SET-Persourc-016 | In progress | #3774 (spec) |
 | ERP-SET-Persourc-017 | In progress | #3774 (spec) |
 | ERP-SET-Persourc-018 | In progress | #3774 (spec) |
+| ERP-SET-Register-001 | In progress | #3774 (spec, closed; carried in #3781) |
+| ERP-SET-Register-002 | In progress | #3774 (spec, closed; carried in #3781) |
+| ERP-SET-Register-003 | In progress | #3774 (spec, closed; carried in #3781) |
+| ERP-SET-Register-004 | In progress | #3774 (spec, closed; carried in #3781) |
+| ERP-SET-Source-001 | In progress | #3774 (spec, closed; carried in #3781) |
+| ERP-SET-Source-002 | In progress | #3774 (spec, closed; carried in #3781) |
+| ERP-SET-Source-003 | In progress | #3774 (spec, closed; carried in #3781) |
+| ERP-SET-Source-004 | In progress | #3774 (spec, closed; carried in #3781) |
+| ERP-SET-Source-005 | In progress | #3774 (spec, closed; carried in #3781) |
+| ERP-SET-Source-006 | In progress | #3774 (spec, closed; carried in #3781) |
+| ERP-SET-Source-007 | In progress | #3774 (spec, closed; carried in #3781) |
+| ERP-SET-Source-008 | In progress | #3774 (spec, closed; carried in #3781) |
+| ERP-TPL-PACKS | In progress | stacked on ERP backend branch (TBD) |
 | EXC-1938-VS-2488 | In progress |  |
 | EXC-2488-DEFINER-DOORS | In progress |  |
 | EXC-3169-RECIPES-RUNNER | In progress |  |
@@ -793,11 +898,15 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | EXC-PR-3631 | In progress | #3631 |
 | EXC-STEPUP-CONTRACTOR-INBOX | In progress |  |
 | EXC-WH21-TEXT-DOORS | In progress - audit fix |  |
+| F-1 | Duplicate (see canonical row) |  |
 | F-10 | Carried by open PR |  |
 | F-11 | Carried by open PR | #2982 |
 | F-12 | Carried by open PR | #2986 |
+| F-13 | Duplicate (see canonical row) |  |
 | F-15 | Carried by open PR | #2964 + #2967 |
+| F-2 | Duplicate (see canonical row) |  |
 | F-3 | Carried by open PR | #2979 |
+| F-4 | Duplicate (see canonical row) |  |
 | F-5 | Carried by open PR | #2939 |
 | F-6 | Carried by open PR | #2984 |
 | F-7 | Carried by open PR | #2985 |
@@ -811,6 +920,8 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | F7-TESTS | Carried by open PR | #2229 open (ready) |
 | F8-1406-ALIGNMENT-CHECK | Carried by open PR | #2800 open |
 | F8-P1-1415 | Carried by open PR | #2803 open |
+| F8-P2-1416 | Duplicate (see canonical row) | #2802 open |
+| F8-P3-1838 | Duplicate (see canonical row) |  |
 | FINAL-C1 | Carried by open PR | #771 open, #1066 open |
 | FINAL-C2 | Carried by open PR | #1117 merged, #1136 merged, #1562 open |
 | FINAL-C3 | Carried by open PR | #805 open, #807 open, #930 open, #932 open, #951 open, #1067 open, #1071 open |
@@ -846,6 +957,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | FINAL-S1 | Carried by open PR | #871 open, #1203 open, #1886 open |
 | FINAL-S2 | Carried by open PR | #778 closed, #876 open, #1245 closed, #1263 closed, #1712 open, #1767 open |
 | FINAL-S3 | Carried by open PR | #1205 open, #1263 closed, #1662 merged |
+| FINAL-S3-IND-FIELD | Duplicate (see canonical row) |  |
 | FINAL-S4 | Carried by open PR | #1060 open |
 | FINAL-S5 | Carried by open PR |  |
 | FINAL-T1 | Carried by open PR | #1061 open |
@@ -914,6 +1026,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | FT-28 | Carried by open PR | #3326 |
 | FT-29 | Carried by open PR | #3326 |
 | FT-30 | Carried by open PR | #3326 |
+| FT-31 | Duplicate (see canonical row) | #3317 |
 | FT-32 | In progress | none |
 | FT-33 | In progress | none |
 | FT-34 | Carried by open PR |  |
@@ -928,22 +1041,27 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | FT-43 | Carried by open PR | #3325 |
 | FT-44 | Carried by open PR | #3320 |
 | FT-45 | Carried by open PR | (none) |
+| FT-46 | Duplicate (see canonical row) | #3470 open |
 | FT2-01 | Carried by open PR | #3385 open (carrier by title, confirm) |
 | FT2-02 | Carried by open PR | #3386 + #3388 (nav top-up) |
 | FT2-03 | Carried by open PR | #3387 + #3389 (nav top-up) |
 | FT2-04 | Carried by open PR | #3390 open (draft, carrier by title, confirm) |
 | FT2-05 | Carried by open PR | #3391 open (draft, carrier by title, confirm) |
+| FT2-06 | Duplicate (see canonical row) | #3394 open (draft, carrier by title, confirm) |
 | FT2-07 | Carried by open PR | #3396 open (draft, carrier by title, confirm) |
 | FT2-08 | Carried by open PR | #3398 open (draft, carrier by title, confirm) |
 | FT2-09 | Carried by open PR | #3399 open (draft, carrier by title, confirm) |
 | FT2-10 | Carried by open PR | #3392 open (draft, carrier by title, confirm) |
+| FT2-11 | Duplicate (see canonical row) | #3395 open (draft, carrier by title, confirm) |
 | FT2-12 | Carried by open PR | #3397 open (draft, carrier by title, confirm) |
 | FT2-13 | Carried by open PR | #3400 open (draft, carrier by title, confirm) |
 | FT2-14 | Carried by open PR | #3393 open (draft, carrier by title, confirm) |
 | FT2-15 | Carried by open PR | #3401 open (draft, carrier by title, confirm) |
+| FT2-16 | Duplicate (see canonical row) | #3403 open (draft, carrier by title, confirm) |
 | FU-117 | Carried by open PR | #877 open (ready) |
 | FU-DATA-RESET-COVERAGE | In progress |  |
 | G-1 | Done | #963 merged |
+| G-10 | Duplicate (see canonical row) | #1988 open (ready) |
 | G-11 | Carried by open PR | #1954 open |
 | G-12 | Carried by open PR | #980 open, #1143 open, #1144 open, #1984 open |
 | G-13 | Carried by open PR | #1971 open |
@@ -952,6 +1070,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | G-16 | Carried by open PR | #1973 open |
 | G-17 | Carried by open PR | #1965 open |
 | G-18 | Carried by open PR | #2230 open (ready) |
+| G-2 | Duplicate (see canonical row) | #967 open, #1766 open |
 | G-3 | Carried by open PR | #968 open |
 | G-4 | Carried by open PR | #963 merged, #987 open, #988 open |
 | G-5 | Carried by open PR | #855 open |
@@ -1017,7 +1136,9 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | GR-8 | Carried by open PR | #975 open, #1134 merged |
 | GR-9 | Carried by open PR | #976 open |
 | GRANT-INTAKE-REVOKE | In progress | none yet |
+| GRYPE-12-13 | Duplicate (see canonical row) |  |
 | HELD-F16-GRID-TOGGLE | In progress |  |
+| HELD-SNAG-1 | Duplicate (see canonical row) |  |
 | HELD-SNAG-1-R | In progress |  |
 | HELD-STANDARDTABLE-UNIF | In progress |  |
 | HIST-10 | Done | #10 merged |
@@ -1229,31 +1350,41 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | HIST-98 | Done | #98 merged |
 | HIST-99 | Done | #99 merged |
 | HOLD-1036-VIEWSUBS | Carried by open PR |  |
+| HOLD-1112-SHARES | Duplicate (see canonical row) |  |
 | HOLD-1168-RLS | Carried by open PR |  |
 | HOLD-1214 | Carried by open PR |  |
 | HOLD-1238 | Carried by open PR |  |
 | HOLD-1357 | Carried by open PR |  |
 | HOLD-1369 | Carried by open PR | #1369 open (ready) |
 | HOLD-1371 | Carried by open PR |  |
+| HOLD-1385 | Duplicate (see canonical row) |  |
 | HOLD-1409 | In progress |  |
 | HOLD-1437 | In progress |  |
+| HOLD-1511 | Duplicate (see canonical row) | #1511 closed (live 02:56) |
+| HOLD-1512 | Duplicate (see canonical row) |  |
 | HOLD-1529 | In progress |  |
+| HOLD-1530 | Duplicate (see canonical row) |  |
 | HOLD-1536 | Carried by open PR | #1536 open (ready) |
 | HOLD-1538 | Carried by open PR | #1538 open (ready) |
+| HOLD-1541 | Duplicate (see canonical row) | #1541 open (ready) |
 | HOLD-1543 | Carried by open PR |  |
 | HOLD-1545 | Carried by open PR | #1545 open (ready) |
 | HOLD-1560 | Carried by open PR | #1560 open (ready) |
+| HOLD-1569 | Duplicate (see canonical row) | #1569 open (ready) |
 | HOLD-1577 | Carried by open PR |  |
 | HOLD-1588 | Carried by open PR | #1588 open (ready) |
 | HOLD-1595 | Carried by open PR |  |
 | HOLD-1597 | Carried by open PR |  |
 | HOLD-1606 | Carried by open PR |  |
+| HOLD-1612 | Duplicate (see canonical row) | #1612 merged |
 | HOLD-1636 | Carried by open PR | #1636 open (ready) |
 | HOLD-1664 | Carried by open PR | #1664 open (ready) |
 | HOLD-1694 | Carried by open PR | #1694 open (ready) |
 | HOLD-1809 | Carried by open PR | #1809 open (ready) |
 | HOLD-1821 | Carried by open PR | #1821 open (draft) |
 | HOLD-1831 | Carried by open PR | #1831 open (ready) |
+| HOLD-1846 | Duplicate (see canonical row) | #1846 open (live data_gaps feature) |
+| HOLD-819-OCR | Duplicate (see canonical row) | #819 merged |
 | HOLD-850-VIEWAS | Carried by open PR |  |
 | HOLD-868-CODEOWNERS | Done |  |
 | HOLD-886-ENTITYFEAT | Carried by open PR | #886 open (ready) |
@@ -1261,10 +1392,17 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | HOLD-982-IMPORT | Carried by open PR | #982 open (ready) |
 | HOLD-983-ROLLUP | Carried by open PR | #983 open (ready) |
 | HOLD-AUTH-DOCS-LICENSE-MOVE | Carried by open PR | #3322 |
+| HOLD-BACKUP-NIGHTLY | Duplicate (see canonical row) |  |
+| HOLD-CI-READYTYPES | Duplicate (see canonical row) |  |
+| HOLD-CLEANUP-REPO-AB | Duplicate (see canonical row) | none |
+| HOLD-COMPLETION-CRITERION | Duplicate (see canonical row) |  |
+| HOLD-DASHBOARD-V2 | Duplicate (see canonical row) | none |
 | HOLD-DAY1-33-TESTCOL | Carried by open PR | #2180 open (ready) |
 | HOLD-EMAIL-RESET-TEST | Plan (later phase) | none |
 | HOLD-END-OF-WORK-ITEMS | Plan (later phase) |  |
+| HOLD-F01-TRANSFER | Duplicate (see canonical row) | none |
 | HOLD-FA-NEW-DRAFT-NON-L1-APPROVER | Carried by open PR |  |
+| HOLD-FINAL-DOCS | Duplicate (see canonical row) |  |
 | HOLD-FINAL-TESTS | Plan (later phase) | none |
 | HOLD-FORMAT-CONFLICT | In progress |  |
 | HOLD-FT38-GRANTS | ملغي | #3327 |
@@ -1272,6 +1410,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | HOLD-MOBILE-APP | In progress |  |
 | HOLD-MULTI-PROJECT | Carried by open PR | #1938 open (ready) |
 | HOLD-PARKED-ITEMS | In progress |  |
+| HOLD-PRIVATE-REPO-PLAN | Duplicate (see canonical row) | none |
 | HOLD-R2-12-PUBLIC-SHARE-LINKS | Carried by open PR | #2860, #2859 |
 | HOLD-REC-4-8-AS-BUILT-SERIALS | In progress | none |
 | HOLD-REC-4-8-CAR-DISPATCHER-REFS | In progress | none |
@@ -1285,6 +1424,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | HOLD-REC-4-8-RISKS-AFFECTED-SITES | In progress | none |
 | HOLD-REC-4-8-RISKS-APPETITE | In progress | none |
 | HOLD-REC-4-8-STRUCTURAL | مستبدل | none |
+| HOLD-SCRUB-REPO-APPROVAL-TEXT | Duplicate (see canonical row) |  |
 | HOLD-VISUAL-L3 | Plan (later phase) | none |
 | HOLD-WIKI-TABLES-AHMED | Done |  |
 | HOLD-ZAP | Plan (later phase) |  |
@@ -1298,6 +1438,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | INT-EXEC-PR-B | In progress | PR-A / PR-B (not yet opened) |
 | INVITE-EXPIRY-2826 | Carried by open PR | #2826 draft |
 | ITEM-NO-HARD-CAPS | In progress |  |
+| K5-COMPANY-SCORE | Duplicate (see canonical row) | on main |
 | KEYBOARD-ALT-1923 | Carried by open PR | #2637 (carrier; depends on #1923 merging first) |
 | KEYBOARD-PLAN-PIN | Carried by open PR | #2637 open |
 | L-A1 | Carried by open PR | #1423 open, #1426 open |
@@ -1320,6 +1461,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | LI-EXPLORER | Carried by open PR | #1424 open, #1431 open, #1432 open, #1437 open, #1438 open |
 | LNK-1 | Carried by open PR | #2057 open (ready) |
 | LNK-10 | Carried by open PR | #1231 open (ready) |
+| LNK-12 | Duplicate (see canonical row) |  |
 | LNK-13 | Carried by open PR | #2080 open |
 | LNK-14 | Carried by open PR | #2103 open (ready) |
 | LNK-15 | Carried by open PR | #2115 open (ready) |
@@ -1334,6 +1476,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | LNK-23 | Carried by open PR | #2059 open (ready) |
 | LNK-24 | Carried by open PR | #2064 open |
 | LNK-25 | Carried by open PR | #2074 open (ready) |
+| LNK-26 | Duplicate (see canonical row) | #2099 open (ready) |
 | LNK-27 | Carried by open PR | #2094 open (ready) |
 | LNK-28 | Carried by open PR | #2084 open (ready) |
 | LNK-28-CRIT | Carried by open PR | #2976 open |
@@ -1349,6 +1492,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | LNK-38 | Carried by open PR | #2068 open |
 | LNK-39 | Carried by open PR | #2111 open |
 | LNK-4 | Carried by open PR | #2067 open (ready) |
+| LNK-4-CRIT | Duplicate (see canonical row) |  |
 | LNK-40 | Carried by open PR | #2095 open |
 | LNK-5 | Carried by open PR | #2076 open (ready) |
 | LNK-8 | Carried by open PR | #2065 open |
@@ -1357,6 +1501,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | LNK-S1 | Carried by open PR | #2109 open |
 | LNK-S2 | Carried by open PR | #2110 open (ready) |
 | LNK-S3 | Carried by open PR | #2108 open (ready) |
+| LNK-S4 | Duplicate (see canonical row) |  |
 | LNK-S5 | Carried by open PR | #2105 open (ready) |
 | LOAD-1 | Carried by open PR | #1053 merged, #1447 open |
 | LOC-API-SETUP-VIS | Carried by open PR | #3565 |
@@ -1368,26 +1513,41 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | LOSS-1003 | مستبدل (auditor re-verification) | #1003 closed |
 | LOSS-1112 | Carried by open PR | #1112 |
 | LOSS-1120 | Done | #1120 |
+| LOSS-1164 | Duplicate (see canonical row) | #1164 closed |
+| LOSS-1407 | Duplicate (see canonical row) | #1407 closed |
 | LOSS-1467 | Carried by open PR | #1467 closed |
+| LOSS-1473 | Duplicate (see canonical row) | #1473 closed |
 | LOSS-1487 | Carried by open PR | #1487 closed |
 | LOSS-1825 | Carried by open PR | #1825 |
+| LOSS-1935 | Duplicate (see canonical row) | #1935 closed |
+| LOSS-2092 | Duplicate (see canonical row) | #2092 closed |
+| LOSS-215 | Duplicate (see canonical row) | #215 closed |
 | LOSS-2305 | Carried by open PR | #2305 |
 | LOSS-2310 | Carried by open PR | #2310 |
 | LOSS-2366 | Carried by open PR |  |
 | LOSS-2568 | Done | #2568 closed |
+| LOSS-2573 | Duplicate (see canonical row) | #2573 |
+| LOSS-2591 | Duplicate (see canonical row) | #2591 closed |
 | LOSS-2595 | Carried by open PR | #2595 closed |
 | LOSS-2765 | Carried by open PR | #2765 |
+| LOSS-2838 | Duplicate (see canonical row) | #2838 closed |
+| LOSS-2839 | Duplicate (see canonical row) | #2839 closed |
+| LOSS-2840 | Duplicate (see canonical row) | #2840 closed |
+| LOSS-2843 | Duplicate (see canonical row) | #2843 closed |
 | LOSS-286 | مستبدل (auditor re-verification) | #286 merged |
 | LOSS-2884 | مستبدل (auditor re-verification) | #2884 merged |
 | LOSS-2927 | مستبدل (auditor re-verification) | #2927 closed |
 | LOSS-2944 | In progress | #2944 |
 | LOSS-2973 | Carried by open PR | #2973 closed |
+| LOSS-2990 | Duplicate (see canonical row) | #2990 closed |
 | LOSS-315 | مستبدل (auditor re-verification) | #315 merged |
 | LOSS-3198 | Done |  |
 | LOSS-3258 | Carried by open PR | #3258 |
 | LOSS-375 | مستبدل (auditor re-verification) | #375 merged |
+| LOSS-484 | Duplicate (see canonical row) | #484 closed |
 | LOSS-6 | ملغي, Ahmed 11:47 (not related to the sy | #6 |
 | LOSS-834 | Carried by open PR | #834 closed |
+| LOSS-860 | Duplicate (see canonical row) | #860 closed |
 | LOSS-923 | Carried by open PR | #923 closed |
 | LOSS-944 | Carried by open PR | #944 closed |
 | LOSS-958 | Carried by open PR | #958 closed |
@@ -1413,6 +1573,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | MAIL-COMPOSE-ARIA | Carried by open PR | #2649 open |
 | MAPS-GOOGLE-PROVIDER | Carried by open PR |  |
 | MF-1207 | Carried by open PR | #1207 closed, #2301 open, #2351 open, #2356 closed |
+| MF-1207-HELD-TOKENS | Duplicate (see canonical row) | #2356 closed |
 | MF-1404 | Carried by open PR | #1404 closed, #2300 open |
 | MF-1417 | Carried by open PR | #2298 open (ready), #2805 open |
 | MF-1440-1442 | Carried by open PR | #1440 open, #1441 open, #1442 open, #2309 open |
@@ -1433,11 +1594,18 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | MF-UNLOCKNOTE-I18N | Carried by open PR | #1507 closed, #1509 closed, #1510 closed, #1825 open, #1831 open |
 | MIG-37-COLLISIONS | In progress | none |
 | MIG-COLLISIONS | Carried by open PR | #3310 |
+| MIG-LEFT-1931 | Duplicate (see canonical row) | #1931 open |
 | MIG-LEFT-2225 | Carried by open PR | #2225 open |
+| MIG-LEFT-791 | Duplicate (see canonical row) | #791 open |
 | ML-01 | Carried by open PR |  |
+| ML-02 | Duplicate (see canonical row) |  |
 | ML-03 | Carried by open PR | #2977 open |
 | ML-04 | Carried by open PR | #3005 open |
+| ML-04-DAILYSTEP | Duplicate (see canonical row) |  |
+| ML-04-RESTORE-VS-3000 | Duplicate (see canonical row) |  |
 | ML-05 | Carried by open PR | #3002 open |
+| ML-05-CHECK-VS-3000 | Duplicate (see canonical row) |  |
+| ML-05-COUNTERS | Duplicate (see canonical row) |  |
 | ML-06 | Carried by open PR | #2994 |
 | ML-07 | Carried by open PR | #2988 open |
 | ML-08 | Carried by open PR | #2999 |
@@ -1448,6 +1616,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | MO-5 | Carried by open PR | #1187 open, #1186 open |
 | MO-6 | Carried by open PR | #901 open, #929 open, #1878 open |
 | MOBILE-CARDS | Carried by open PR | #2397 open, #2398 open |
+| MOBILE-NONSETTINGS | Duplicate (see canonical row) | #2397 open, #2398 open |
 | MSG-1 | Carried by open PR | #1916 open (ready) |
 | MSG-1-GAP1 | Carried by open PR | #1916 open (ready), #2003 open |
 | MSG-1-GAP2 | Carried by open PR | #2011 open |
@@ -1459,6 +1628,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | MSG-1-GAP8 | Carried by open PR | #1913 open (ready) |
 | MUSE-LOCAL-9 | In progress |  |
 | N-001 | Done | #324 merged, #480 merged, #510 merged, #692 merged |
+| N-002 | Duplicate (see canonical row) | #691 open |
 | N-003 | Carried by open PR | #707 open (ready) |
 | N-004 | Done | commit 5b1b8d4dc on main (auditor) |
 | N-005 | In progress | #702 merged |
@@ -1468,7 +1638,10 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | N-009 | Done | #710 merged |
 | N-010 | Done | #698 merged |
 | N-011 | Done | #780 merged |
+| N-012 | Duplicate (see canonical row) | #806 open |
 | N-013 | Carried by open PR | #749 open |
+| N-014 | Duplicate (see canonical row) | #750 open |
+| N-015 | Duplicate (see canonical row) | #751 open |
 | N-016 | Carried by open PR | #723 open, #3205 |
 | N-017 | In progress | #754 merged |
 | N-018 | In progress | #757 merged |
@@ -1477,9 +1650,11 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | N-021 | Carried by open PR |  |
 | N-022 | Carried by open PR | #701 open, #3203 |
 | N-023 | In progress | #789 merged |
+| N-024 | Duplicate (see canonical row) | #691 open |
 | N-025 | Carried by open PR | #813 open |
 | N-026 | Done | #663 merged, #1258 merged |
 | N-027 | Done | #730 merged |
+| N-028 | Duplicate (see canonical row) | #788 open |
 | N-029 | Done | #775 merged, #1268 merged |
 | N-030 | Done | #699 merged |
 | N-031 | Done | #699 merged |
@@ -1496,21 +1671,29 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | N-042 | Done | #709 merged |
 | N-043 | Done | commit 614c24bc5 on main (auditor) |
 | N-044 | Done | #765 merged |
+| N-045 | Duplicate (see canonical row) |  |
+| N-045G | Duplicate (see canonical row) |  |
+| N-045G-CARRIER | Duplicate (see canonical row) | #2179 merged |
 | N-046 | Done | #762 merged, #763 merged |
 | N-047 | Done | #724 merged |
 | N-048 | Done | verified on main by auditor, no hash given |
 | N-049 | Done | #720 merged |
 | N-050 | Done | #820 merged |
 | N-051 | Done | #676 merged, #678 merged, #767 merged |
+| N-052 | Duplicate (see canonical row) | #759 open |
+| N-053 | Duplicate (see canonical row) | #788 open |
 | N-054 | Carried by open PR | #798 merged, #1013 open, #1774 open |
 | N-055 | Carried by open PR | #813 open |
 | N-056 | Carried by open PR | #796 open (CONTAINED), #1541 merged, #3227 open (carrier) |
+| N-057 | Duplicate (see canonical row) | #725 open, #1974 open |
 | N-057-SITE-STAGE-LINKS-HELD | Carried by open PR | #1974 open |
 | N-058 | Done | #716 merged |
+| N-059 | Duplicate (see canonical row) | #784 open |
 | N-060 | Carried by open PR | #806 open |
 | N-061 | Carried by open PR | #790 merged, #1680 open |
 | N-062 | Carried by open PR | #1182 open |
 | N-063 | Carried by open PR |  |
+| N-063-CHANNELS-REBUILD | Duplicate (see canonical row) |  |
 | N-064 | Done | #838 open |
 | N-065 | Carried by open PR | #853 open |
 | N-066 | Carried by open PR | #577 merged, #613 open, #696 merged |
@@ -1520,10 +1703,12 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | N-070 | Done | #772 merged |
 | N-071 | Done | #727 merged |
 | N-072 | Carried by open PR | #777 open |
+| N-073 | Duplicate (see canonical row) | #808 open |
 | N-074 | Done | #719 merged |
 | N-075 | Carried by open PR | #599 closed, #803 closed, #1577 open |
 | N-076 | Done | #673 merged, #782 merged |
 | N-077 | Done | #711 merged |
+| N-078 | Duplicate (see canonical row) | #761 merged |
 | N-079 | Carried by open PR | #805 open |
 | N-080 | Done | #579 merged, #729 merged |
 | N-081 | Done | #687 merged, #764 merged |
@@ -1535,12 +1720,16 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | N-087 | Carried by open PR |  |
 | N-088 | Done | #697 merged |
 | N-089 | Done | #734 merged |
+| N-090 | Duplicate (see canonical row) | #704 merged, #819 open |
 | N-091 | Done |  |
 | N-092 | Carried by open PR | #831 merged, #850 open |
 | N-093 | Done | #414 merged, #755 merged |
+| N-094 | Duplicate (see canonical row) | #791 merged |
 | N-094-SMS-CAL | Carried by open PR | #2817 open (draft) |
 | N-095 | Done | #678 merged, #705 merged, #717 merged, #732 merged, #744 merged |
 | N-096 | Carried by open PR | #708 merged, #714 open, #728 merged, #795 open, #801 open, #802 open |
+| N-097 | Duplicate (see canonical row) | #753 open, #3211 |
+| N-098 | Duplicate (see canonical row) | #735 open |
 | N-099 | Done | #731 merged |
 | N-100 | Carried by open PR | #740 merged, #781 closed, #1264 open, #1998 open |
 | N-101 | Done | #786 merged |
@@ -1558,6 +1747,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | N-115 | Done | #603 merged, #809 merged |
 | N-116 | Done | #769 merged |
 | N-117 | Done | #742 merged |
+| N-118 | Duplicate (see canonical row) | #774 open |
 | N-119 | Done | #773 merged |
 | N-120 | Carried by open PR | #770 open |
 | N-121 | Done | #746 merged |
@@ -1577,11 +1767,13 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | N-136 | Carried by open PR | #1931 open |
 | N-137 | Carried by open PR | #1929 open |
 | N-138 | Carried by open PR | #1992 open |
+| N-139 | Duplicate (see canonical row) | none |
 | N-140 | Carried by open PR | #1949 open (ready), #1981 open (ready) (B), #1986 open (ready) (C) |
 | N-141 | Carried by open PR | #1352 open |
 | N-142 | Carried by open PR | #1280 open |
 | N-143 | Carried by open PR | #876 open |
 | N-144 | Carried by open PR | #2820 open |
+| N-145 | Duplicate (see canonical row) | #846 open |
 | N-146 | Carried by open PR | #2101 open |
 | N-147 | Carried by open PR | #3346, #3386, #3387 |
 | N-148 | Carried by open PR | #2860 (leads #1684,#3219,#3346,#1994,#2311,#1698,#1707,#2799) |
@@ -1597,6 +1789,8 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | NC-3114-VALUATION | Carried by open PR |  |
 | NOTE-3490-PASSWORD-NULL | Done | #3490 |
 | NOTE-3588-FOLLOWUP | In progress |  |
+| NOTE-9336-GITLEAKS-HUNKS | Duplicate (see canonical row) |  |
+| NOTE-GH-TOKEN | Duplicate (see canonical row) |  |
 | NOTE-REVOKE-ITEMS | In progress |  |
 | OOS-INTERFACE-SETTINGS | Carried by open PR |  |
 | OOS-LOADING-POLISH | Carried by open PR |  |
@@ -1612,6 +1806,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | P-1000 | Carried by open PR | #1000 open (ready) |
 | P-1001 | Carried by open PR | #1001 open |
 | P-1002 | Audit PASS - waiting merge | #1002 open |
+| P-1003 | Duplicate (see canonical row) | #1003 open |
 | P-1004 | Carried by open PR | #1004 open (ready) |
 | P-1005 | Done | #967 open (ready) |
 | P-1006 | Carried by open PR | #1006 open (ready) |
@@ -1638,6 +1833,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | P-1031 | Carried by open PR | #1031 open (ready) |
 | P-1033 | Carried by open PR | #1033 open |
 | P-1034 | Carried by open PR |  |
+| P-1035 | Duplicate (see canonical row) | #1035 open (ready) |
 | P-1036 | Audit PASS - waiting merge |  |
 | P-1037 | Carried by open PR |  |
 | P-1038 | Carried by open PR | #1038 open (ready) |
@@ -1663,6 +1859,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | P-1062 | Audit PASS - waiting merge | #1062 open |
 | P-1063 | Carried by open PR | #1063 open |
 | P-1065 | Audit PASS - waiting merge | #1065 open |
+| P-1066 | Duplicate (see canonical row) |  |
 | P-1067 | Audit PASS - waiting merge | #1067 open |
 | P-1068 | Carried by open PR | #1068 open |
 | P-1069 | Carried by open PR | #1069 open |
@@ -1674,6 +1871,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | P-1076 | Carried by open PR | #1076 open |
 | P-1078 | Audit PASS - waiting merge | #1078 open |
 | P-1079 | Carried by open PR | #1079 open |
+| P-1080 | Duplicate (see canonical row) | #1080 merged |
 | P-1081 | Audit PASS - waiting merge | #1081 open |
 | P-1082 | Carried by open PR | #1082 open |
 | P-1083 | Carried by open PR | #1083 open (ready) |
@@ -1699,30 +1897,47 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | P-1103 | Audit PASS - waiting merge | #1103 open (ready) |
 | P-1105 | Carried by open PR | #1105 open |
 | P-1106 | Carried by open PR | #1106 open |
+| P-1108 | Duplicate (see canonical row) |  |
 | P-1109 | Carried by open PR | #1109 open |
 | P-1110 | Carried by open PR | #1110 open |
+| P-1111 | Duplicate (see canonical row) | #1066 open (ready) |
+| P-1112 | Duplicate (see canonical row) |  |
 | P-1113 | Carried by open PR | #1113 open |
 | P-1115 | Carried by open PR | #1115 open |
+| P-1116 | Duplicate (see canonical row) |  |
+| P-1118 | Duplicate (see canonical row) |  |
 | P-1119 | Carried by open PR | #1119 open |
 | P-1120 | Carried by open PR | #1100 open (ready), #1120 closed |
+| P-1121 | Duplicate (see canonical row) |  |
 | P-1122 | Carried by open PR | #1122 open |
 | P-1124 | Carried by open PR |  |
 | P-1125 | Carried by open PR | #1125 open (ready) |
+| P-1126 | Duplicate (see canonical row) |  |
 | P-1127 | Audit PASS - waiting merge | #1127 open (ready) |
 | P-1128 | Carried by open PR | #1128 open (ready) |
+| P-1129 | Duplicate (see canonical row) |  |
 | P-1130 | Carried by open PR | #1130 open |
 | P-1131 | Carried by open PR | #1131 open |
 | P-1132 | Carried by open PR | #1132 open |
 | P-1133 | Carried by open PR | #1133 open |
+| P-1135 | Duplicate (see canonical row) |  |
 | P-1137 | Carried by open PR | #1137 open |
 | P-1138 | Carried by open PR | #1138 open |
+| P-1139 | Duplicate (see canonical row) |  |
+| P-1140 | Duplicate (see canonical row) |  |
+| P-1141 | Duplicate (see canonical row) |  |
 | P-1142 | Carried by open PR | #1142 open |
+| P-1143 | Duplicate (see canonical row) |  |
 | P-1144 | Carried by open PR |  |
+| P-1145 | Duplicate (see canonical row) |  |
+| P-1146 | Duplicate (see canonical row) |  |
 | P-1147 | Carried by open PR | #1147 open |
+| P-1148 | Duplicate (see canonical row) |  |
 | P-1149 | Carried by open PR | #1149 open |
 | P-1150 | Carried by open PR | #1150 open (ready) |
 | P-1152 | Carried by open PR | #1152 open |
 | P-1154 | Carried by open PR | #1154 open |
+| P-1155 | Duplicate (see canonical row) |  |
 | P-1156 | Carried by open PR | #1156 open (ready) |
 | P-1157 | Carried by open PR | #1157 open |
 | P-1158 | Carried by open PR | #1158 open |
@@ -1739,6 +1954,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | P-1172 | Carried by open PR | #1172 open |
 | P-1173 | Carried by open PR | #1173 open |
 | P-1174 | Carried by open PR | #1174 open (ready) |
+| P-1175 | Duplicate (see canonical row) | #1175 open draft |
 | P-1176 | Carried by open PR | #1176 open |
 | P-1177 | Carried by open PR |  |
 | P-1178 | Carried by open PR | #1178 open |
@@ -1747,7 +1963,9 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | P-1182 | Carried by open PR | #1182 open (ready) |
 | P-1183 | Carried by open PR | #1183 open |
 | P-1184 | Carried by open PR | #1184 open (ready) |
+| P-1185 | Duplicate (see canonical row) | #1185 merged |
 | P-1186 | Carried by open PR | #1186 open (ready) |
+| P-1187 | Duplicate (see canonical row) |  |
 | P-1188 | Carried by open PR |  |
 | P-1189 | Carried by open PR | #1189 open (ready) |
 | P-1190 | Carried by open PR | #1190 open (ready) |
@@ -1759,8 +1977,10 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | P-1201 | Carried by open PR | #1201 open |
 | P-1202 | Carried by open PR | #1202 open (ready) |
 | P-1203 | Carried by open PR | #1203 open |
+| P-1204 | Duplicate (see canonical row) |  |
 | P-1205 | Carried by open PR | #1205 open (ready) |
 | P-1206 | Carried by open PR | #1206 open |
+| P-1209 | Duplicate (see canonical row) | #1209 |
 | P-1210 | Carried by open PR | #1210 open |
 | P-1212 | Carried by open PR | #1212 open (ready) |
 | P-1213 | Carried by open PR | #1213 open (ready) |
@@ -1778,6 +1998,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | P-1237 | Carried by open PR | #1237 open |
 | P-1238 | Audit PASS - waiting merge | #1238 open (ready) |
 | P-1242 | Carried by open PR | #1229 open (ready) |
+| P-1243 | Duplicate (see canonical row) |  |
 | P-1246 | Carried by open PR | #1246 open (ready) |
 | P-1247 | Carried by open PR | #1247 open |
 | P-1249 | Carried by open PR | #1249 open (ready) |
@@ -1810,6 +2031,8 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | P-1287 | Carried by open PR | #1287 open |
 | P-1288 | Carried by open PR | #1288 open (ready) |
 | P-1289 | Carried by open PR | #1289 open |
+| P-1290 | Duplicate (see canonical row) |  |
+| P-1291 | Duplicate (see canonical row) |  |
 | P-1292 | Carried by open PR | #1292 open (ready) |
 | P-1293 | Carried by open PR | #1293 open (ready) |
 | P-1294 | Carried by open PR | #1294 open (ready) |
@@ -1844,6 +2067,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | P-1323 | Carried by open PR | #1323 open |
 | P-1324 | Carried by open PR | #1324 open |
 | P-1325 | Carried by open PR | #1325 open (ready) |
+| P-1326 | Duplicate (see canonical row) |  |
 | P-1327 | Carried by open PR | #1327 open (ready) |
 | P-1328 | Carried by open PR | #1328 open (ready) |
 | P-1329 | Carried by open PR | #1329 open (ready) |
@@ -1858,13 +2082,17 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | P-1338 | Carried by open PR | #1338 open |
 | P-1339 | Carried by open PR | #1339 open (ready) |
 | P-1340 | Carried by open PR | #1340 open |
+| P-1341 | Duplicate (see canonical row) |  |
+| P-1342 | Duplicate (see canonical row) |  |
 | P-1343 | Carried by open PR | #1343 open |
+| P-1344 | Duplicate (see canonical row) |  |
 | P-1345 | Carried by open PR | #1345 open |
 | P-1346 | Carried by open PR | #1399 open (ready) |
 | P-1348 | Carried by open PR |  |
 | P-1352 | Carried by open PR | #1352 open |
 | P-1355 | Carried by open PR |  |
 | P-1356 | Carried by open PR | #1356 open (ready) |
+| P-1357 | Duplicate (see canonical row) | #1357 open |
 | P-1363 | Carried by open PR | #1363 open |
 | P-1364 | Carried by open PR | #1364 open |
 | P-1365 | Carried by open PR | #1365 open |
@@ -1892,6 +2120,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | P-1389 | Carried by open PR | #1300 open (ready) |
 | P-1395 | Carried by open PR | #1395 open |
 | P-1399 | Carried by open PR | #1399 open |
+| P-1401 | Duplicate (see canonical row) |  |
 | P-1405 | Carried by open PR | #1405 open (ready) |
 | P-1406 | Carried by open PR | #1406 open (ready) |
 | P-1408 | Carried by open PR | #1408 open (ready) |
@@ -1904,6 +2133,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | P-1421 | Carried by open PR | #1421 open |
 | P-1423 | Carried by open PR | #1423 open (ready) |
 | P-1424 | Carried by open PR | #1424 open (ready) |
+| P-1426 | Duplicate (see canonical row) |  |
 | P-1427 | Carried by open PR | #1427 open (ready) |
 | P-1428 | Carried by open PR | #1428 open |
 | P-1431 | Carried by open PR | #1431 open (ready) |
@@ -1911,21 +2141,33 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | P-1437 | Carried by open PR |  |
 | P-1438 | Carried by open PR | #1438 open |
 | P-1443 | Carried by open PR | #1443 open (ready) |
+| P-1447 | Duplicate (see canonical row) |  |
 | P-1452 | Carried by open PR | #1452 open (ready) |
 | P-1455 | Carried by open PR |  |
 | P-1458 | Carried by open PR | #1458 open |
 | P-1461 | Carried by open PR | #1461 open (ready) |
+| P-1465 | Duplicate (see canonical row) |  |
 | P-1468 | Carried by open PR | #1468 open (ready) |
 | P-1469 | Carried by open PR | #1469 open (ready) |
 | P-1470 | Carried by open PR | #1470 open (ready) |
+| P-1475 | Duplicate (see canonical row) |  |
+| P-1478 | Duplicate (see canonical row) |  |
+| P-1480 | Duplicate (see canonical row) |  |
 | P-1481 | Audit PASS - waiting merge |  |
 | P-1482 | Carried by open PR | #1482 open |
+| P-1484 | Duplicate (see canonical row) |  |
 | P-1485 | Carried by open PR | #1485 open (ready) |
 | P-1486 | Carried by open PR | #1486 open (ready) |
 | P-1488 | Carried by open PR | #1488 open (ready) |
 | P-1489 | Carried by open PR | #1489 open |
 | P-1490 | Carried by open PR | #1490 open (ready) |
+| P-1494 | Duplicate (see canonical row) |  |
+| P-1495 | Duplicate (see canonical row) |  |
+| P-1496 | Duplicate (see canonical row) |  |
+| P-1500 | Duplicate (see canonical row) |  |
+| P-1501 | Duplicate (see canonical row) |  |
 | P-1503 | Carried by open PR | #1503 open (ready) |
+| P-1504 | Duplicate (see canonical row) |  |
 | P-1506 | Carried by open PR | #1506 open |
 | P-1511 | Carried by open PR |  |
 | P-1512 | Audit PASS - waiting merge |  |
@@ -1950,6 +2192,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | P-1538 | Carried by open PR |  |
 | P-1539 | Carried by open PR | #1539 open (ready) |
 | P-1540 | Carried by open PR | #1540 open (ready) |
+| P-1541 | Duplicate (see canonical row) | #1541 merged |
 | P-1543 | Carried by open PR |  |
 | P-1545 | Carried by open PR |  |
 | P-1546 | Carried by open PR | #1546 open |
@@ -1972,6 +2215,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | P-1566 | Carried by open PR | #1566 open |
 | P-1567 | Carried by open PR | #1567 open |
 | P-1568 | Carried by open PR | #1568 open (ready) |
+| P-1569 | Duplicate (see canonical row) | #1569 merged 74cf5c335ee1 |
 | P-1570 | Carried by open PR | #1570 open |
 | P-1571 | Carried by open PR | #1607 open (ready) |
 | P-1573 | Carried by open PR | #1573 open (ready) |
@@ -2009,8 +2253,10 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | P-1609 | Carried by open PR | #1600 open (ready) |
 | P-1610 | Carried by open PR | #1600 open (ready) |
 | P-1611 | Carried by open PR | #1600 open (ready) |
+| P-1612 | Duplicate (see canonical row) | #1612 merged |
 | P-1613 | Carried by open PR | #1600 open (ready) |
 | P-1614 | Carried by open PR | #1600 open (ready) |
+| P-1615 | Duplicate (see canonical row) |  |
 | P-1616 | Carried by open PR | #1600 open (ready) |
 | P-1617 | Carried by open PR | #1600 open (ready) |
 | P-1618 | Carried by open PR | #1600 open (ready) |
@@ -2035,6 +2281,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | P-1637 | Carried by open PR | #1600 open (ready) |
 | P-1638 | Carried by open PR | #1600 open (ready) |
 | P-1639 | Carried by open PR | #1600 open (ready) |
+| P-1640 | Duplicate (see canonical row) |  |
 | P-1641 | Carried by open PR | #1600 open (ready) |
 | P-1642 | In progress | #1642 merged |
 | P-1643 | Carried by open PR | #1600 open (ready) |
@@ -2043,25 +2290,60 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | P-1646 | Audit PASS - waiting merge | #1600 open (ready) |
 | P-1647 | Carried by open PR | #1600 open (ready) |
 | P-1648 | Carried by open PR | #1600 open (ready) |
+| P-1649 | Duplicate (see canonical row) | #1600 open (ready) |
 | P-1650 | Audit PASS - waiting merge | #1650 open |
+| P-1651 | Duplicate (see canonical row) |  |
+| P-1652 | Duplicate (see canonical row) |  |
+| P-1653 | Duplicate (see canonical row) |  |
+| P-1654 | Duplicate (see canonical row) |  |
+| P-1655 | Duplicate (see canonical row) |  |
+| P-1656 | Duplicate (see canonical row) |  |
+| P-1657 | Duplicate (see canonical row) |  |
+| P-1658 | Duplicate (see canonical row) |  |
 | P-1659 | In progress | #1659 merged |
+| P-1660 | Duplicate (see canonical row) |  |
+| P-1661 | Duplicate (see canonical row) |  |
 | P-1662 | In progress | #1662 merged |
 | P-1663 | In progress | #1663 merged |
+| P-1664 | Duplicate (see canonical row) |  |
 | P-1665 | Carried by open PR | #1600 open, #1665 closed |
 | P-1666 | Carried by open PR |  |
+| P-1667 | Duplicate (see canonical row) | #1600 open |
 | P-1668 | Carried by open PR | #1600 open (ready) |
 | P-1669 | Carried by open PR | #1669 open |
 | P-1670 | Carried by open PR | #1670 open |
 | P-1671 | Carried by open PR | #1671 open |
 | P-1672 | Carried by open PR | #1672 open |
+| P-1673 | Duplicate (see canonical row) |  |
+| P-1674 | Duplicate (see canonical row) |  |
+| P-1675 | Duplicate (see canonical row) |  |
+| P-1676 | Duplicate (see canonical row) |  |
+| P-1678 | Duplicate (see canonical row) |  |
+| P-1680 | Duplicate (see canonical row) |  |
+| P-1681 | Duplicate (see canonical row) |  |
+| P-1682 | Duplicate (see canonical row) |  |
+| P-1683 | Duplicate (see canonical row) |  |
+| P-1684 | Duplicate (see canonical row) |  |
+| P-1685 | Duplicate (see canonical row) | #1685 merged |
+| P-1686 | Duplicate (see canonical row) |  |
+| P-1687 | Duplicate (see canonical row) |  |
+| P-1688 | Duplicate (see canonical row) |  |
+| P-1689 | Duplicate (see canonical row) |  |
+| P-1690 | Duplicate (see canonical row) |  |
 | P-1692 | Carried by open PR | #1692 open |
 | P-1693 | Carried by open PR | #1693 open (ready) |
+| P-1694 | Duplicate (see canonical row) |  |
 | P-1698 | Audit PASS - waiting merge | #1698 open |
 | P-1700 | Carried by open PR | #1700 open |
+| P-1701 | Duplicate (see canonical row) |  |
 | P-1702 | Carried by open PR | #1702 open |
+| P-1703 | Duplicate (see canonical row) |  |
+| P-1704 | Duplicate (see canonical row) |  |
+| P-1705 | Duplicate (see canonical row) |  |
 | P-1706 | Carried by open PR | #1706 open |
 | P-1707 | Carried by open PR | #1707 open |
 | P-1708 | Carried by open PR | #1708 open |
+| P-1709 | Duplicate (see canonical row) |  |
 | P-1710 | Carried by open PR | #1710 open |
 | P-1711 | Carried by open PR | #1711 open |
 | P-1712 | Carried by open PR | #1712 open |
@@ -2069,6 +2351,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | P-1714 | Audit PASS - waiting merge | #1714 open |
 | P-1715 | Audit PASS - waiting merge | #1715 open |
 | P-1716 | Audit PASS - waiting merge | #1716 open |
+| P-1717 | Duplicate (see canonical row) |  |
 | P-1718 | Carried by open PR | #1700 open, #1710 open, #1718 closed, #1767 open |
 | P-1719 | Carried by open PR | #1719 open |
 | P-1720 | Carried by open PR |  |
@@ -2078,6 +2361,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | P-1724 | Carried by open PR |  |
 | P-1725 | Carried by open PR |  |
 | P-1726 | Carried by open PR | #1726 open |
+| P-1727 | Duplicate (see canonical row) |  |
 | P-1728 | Carried by open PR | #1728 open |
 | P-1729 | Carried by open PR | #1729 open |
 | P-1730 | Carried by open PR | #1730 open |
@@ -2089,6 +2373,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | P-1736 | Audit PASS - waiting merge | #1736 open |
 | P-1737 | Carried by open PR | #1737 open |
 | P-1738 | Carried by open PR | #1738 open |
+| P-1739 | Duplicate (see canonical row) |  |
 | P-1740 | Carried by open PR | #1740 open |
 | P-1741 | Carried by open PR | #1741 open |
 | P-1742 | Carried by open PR | #1742 open |
@@ -2097,31 +2382,53 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | P-1745 | Carried by open PR |  |
 | P-1746 | Carried by open PR | #1746 open |
 | P-1747 | Carried by open PR | #1747 open |
+| P-1748 | Duplicate (see canonical row) | #1739 open (ready) |
 | P-1749 | Carried by open PR | #1749 open |
 | P-1750 | Carried by open PR | #1750 open |
+| P-1751 | Duplicate (see canonical row) |  |
 | P-1752 | Audit PASS - waiting merge | #1752 open |
 | P-1753 | Carried by open PR | #1753 open |
 | P-1754 | Carried by open PR | #1754 open |
+| P-1755 | Duplicate (see canonical row) |  |
 | P-1756 | Carried by open PR | #1756 open |
 | P-1757 | Carried by open PR |  |
+| P-1758 | Duplicate (see canonical row) |  |
 | P-1759 | Carried by open PR | #1759 open |
 | P-1760 | Carried by open PR | #1760 open |
+| P-1761 | Duplicate (see canonical row) |  |
 | P-1762 | Carried by open PR | #1762 open |
 | P-1763 | Audit PASS - waiting merge | #1763 open |
+| P-1764 | Duplicate (see canonical row) |  |
 | P-1765 | Audit PASS - waiting merge | #1765 open |
 | P-1766 | Carried by open PR | #1766 open |
 | P-1767 | Audit PASS - waiting merge |  |
+| P-1768 | Duplicate (see canonical row) |  |
 | P-1769 | Carried by open PR | #1769 open |
 | P-1770 | Audit PASS - waiting merge |  |
+| P-1771 | Duplicate (see canonical row) |  |
+| P-1772 | Duplicate (see canonical row) |  |
+| P-1773 | Duplicate (see canonical row) |  |
+| P-1774 | Duplicate (see canonical row) |  |
 | P-1775 | Carried by open PR | #1775 open |
+| P-1776 | Duplicate (see canonical row) |  |
 | P-1777 | Carried by open PR | #1777 open |
+| P-1778 | Duplicate (see canonical row) |  |
+| P-1779 | Duplicate (see canonical row) |  |
 | P-1780 | Done | #1780 open |
 | P-1781 | Carried by open PR | #1781 open |
+| P-1789 | Duplicate (see canonical row) |  |
+| P-1790 | Duplicate (see canonical row) |  |
 | P-1791 | Audit PASS - waiting merge | #1791 open |
+| P-1792 | Duplicate (see canonical row) |  |
+| P-1793 | Duplicate (see canonical row) |  |
+| P-1794 | Duplicate (see canonical row) |  |
 | P-18 | Done | #3481 merged |
 | P-1800 | Audit PASS - waiting merge | #1800 open |
+| P-1801 | Duplicate (see canonical row) |  |
+| P-1802 | Duplicate (see canonical row) |  |
 | P-1803 | Carried by open PR | #1803 open |
 | P-1804 | Carried by open PR | #1804 open |
+| P-1805 | Duplicate (see canonical row) | #1805 MERGED 12:46 EET (main head 6a015a433f, git-verified) |
 | P-1807 | Carried by open PR |  |
 | P-1808 | Carried by open PR | #1808 open |
 | P-1809 | Carried by open PR |  |
@@ -2130,15 +2437,30 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | P-1812 | Carried by open PR | #1812 open |
 | P-1813 | Carried by open PR | #1813 open |
 | P-1814 | Carried by open PR | #1814 open |
+| P-1815 | Duplicate (see canonical row) |  |
+| P-1816 | Duplicate (see canonical row) |  |
+| P-1817 | Duplicate (see canonical row) |  |
+| P-1818 | Duplicate (see canonical row) |  |
+| P-1819 | Duplicate (see canonical row) |  |
+| P-1820 | Duplicate (see canonical row) |  |
+| P-1821 | Duplicate (see canonical row) |  |
 | P-1822 | Carried by open PR | #1822 open |
+| P-1823 | Duplicate (see canonical row) |  |
+| P-1824 | Duplicate (see canonical row) |  |
+| P-1825 | Duplicate (see canonical row) |  |
 | P-1826 | Carried by open PR | #1826 open |
 | P-1827 | Audit PASS - waiting merge | #1827 open |
+| P-1828 | Duplicate (see canonical row) |  |
+| P-1829 | Duplicate (see canonical row) |  |
 | P-1830 | Carried by open PR | #1830 open |
 | P-1831 | Carried by open PR |  |
 | P-1832 | Audit PASS - waiting merge | #1832 open |
+| P-1833 | Duplicate (see canonical row) |  |
 | P-1834 | Carried by open PR | #1834 open |
+| P-1835 | Duplicate (see canonical row) |  |
 | P-1836 | Carried by open PR | #1800 open (ready) |
 | P-1837 | Carried by open PR | #1800 open (ready) |
+| P-1838 | Duplicate (see canonical row) | #1800 open (ready) |
 | P-1839 | In progress | #1800 open (ready) |
 | P-1840 | Carried by open PR |  |
 | P-1841 | In progress | #1841 open |
@@ -2160,6 +2482,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | P-1860 | In progress | #1860 open |
 | P-1861 | In progress | #1861 open |
 | P-1862 | In progress | #1862 open |
+| P-1863 | Duplicate (see canonical row) | #3368 (carrier, per main, unverified) |
 | P-1864 | In progress | #1800 open (ready) |
 | P-1865 | In progress | #3369 (carrier, per main, unverified) |
 | P-1866 | In progress | #3370 (carrier, per main, unverified) |
@@ -2193,7 +2516,9 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | P-1897 | Carried by open PR | #1800 open (ready) |
 | P-1898 | In progress | #1898 merged |
 | P-1899 | In progress | #1800 open (ready) |
+| P-1900 | Duplicate (see canonical row) | #1900 open |
 | P-1901 | In progress | #1901 open |
+| P-1906 | Duplicate (see canonical row) |  |
 | P-1907 | In progress | #1907 merged |
 | P-1908 | In progress | #1908 open (ready), #3192 |
 | P-1909 | In progress | #1909 open |
@@ -2202,8 +2527,10 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | P-1914 | In progress | #1914 open |
 | P-1915 | In progress | #1915 open |
 | P-1916 | In progress | #1916 open |
+| P-1917 | Duplicate (see canonical row) | #1917 open |
 | P-1918 | In progress | #1918 open |
 | P-1919 | Carried by open PR | #1919 open (ready) |
+| P-1920 | Duplicate (see canonical row) |  |
 | P-1921 | In progress | #1921 open |
 | P-1922 | In progress | #1922 open (ready) |
 | P-1923 | In progress | #1923 open |
@@ -2213,41 +2540,56 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | P-1934 | In progress | #1934 open (ready) |
 | P-1936 | In progress | #1936 open |
 | P-1939 | Carried by open PR | #1939 open |
+| P-1940 | Duplicate (see canonical row) |  |
 | P-1941 | In progress | #1941 open (ready) |
 | P-1942 | In progress | #1942 open (ready) |
+| P-1948 | Duplicate (see canonical row) |  |
 | P-1949 | In progress | #1949 |
+| P-1951 | Duplicate (see canonical row) |  |
+| P-1952 | Duplicate (see canonical row) |  |
 | P-1953 | In progress | #1953 open |
 | P-1954 | In progress | #1954 open |
 | P-1955 | In progress | #1955 open |
+| P-1956 | Duplicate (see canonical row) |  |
 | P-1957 | In progress | #1957 open |
 | P-1958 | In progress | #1958 open |
 | P-1959 | In progress | #1959 open |
 | P-1960 | In progress | #1960 open |
 | P-1961 | In progress | #1961 open |
+| P-1962 | Duplicate (see canonical row) |  |
+| P-1963 | Duplicate (see canonical row) |  |
 | P-1965 | In progress | #1965 open |
 | P-1966 | In progress - audit fix | #1966 open |
 | P-1967 | In progress - audit fix | #1967 open |
 | P-1968 | In progress | #1968 open |
 | P-1969 | In progress | #1969 open |
 | P-1970 | In progress - audit fix | #1970 open (ready) |
+| P-1971 | Duplicate (see canonical row) |  |
 | P-1972 | Carried by open PR | #1972 open (ready) |
+| P-1973 | Duplicate (see canonical row) |  |
+| P-1975 | Duplicate (see canonical row) |  |
 | P-1976 | In progress | #1976 open (ready) |
 | P-1977 | In progress | #1977 open (ready) |
 | P-1978 | In progress | #1978 open (ready) |
+| P-1979 | Duplicate (see canonical row) |  |
+| P-1980 | Duplicate (see canonical row) |  |
 | P-1981 | In progress | #1981 |
 | P-1982 | In progress | #1982 open |
 | P-1984 | In progress | #1984 open |
 | P-1985 | In progress | #1985 open |
 | P-1986 | In progress | #1986 open |
 | P-1987 | Carried by open PR | #1987 open (ready) |
+| P-1988 | Duplicate (see canonical row) | #1988 open (ready) |
 | P-1994 | Carried by open PR | #1994 open (ready) |
 | P-1995 | Done | #1995 merged 5f7e812ff9 |
+| P-1996 | Duplicate (see canonical row) |  |
 | P-1997 | Carried by open PR | #1997 open (ready) |
 | P-1998 | In progress | #1998 open (ready) |
 | P-1999 | In progress | #1999 open (ready) |
 | P-2000 | In progress | #2000 |
 | P-2001 | In progress | #2001 |
 | P-2003 | In progress | #2003 open |
+| P-2004 | Duplicate (see canonical row) |  |
 | P-2005 | Carried by open PR | #2005 open |
 | P-2006 | In progress | #2006 open |
 | P-2007 | Carried by open PR | #2007 open |
@@ -2258,10 +2600,13 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | P-2012 | In progress | #871 open (ready), #2012 open |
 | P-2013 | In progress | #2013 open |
 | P-2014 | In progress | #2014 open |
+| P-2024 | Duplicate (see canonical row) |  |
+| P-2025 | Duplicate (see canonical row) |  |
 | P-2027 | In progress | #2027 open (ready) |
 | P-2028 | Carried by open PR | #2028 open |
 | P-2029 | Carried by open PR | #2029 |
 | P-2030 | In progress - audit fix | #2030 open (ready) |
+| P-2031 | Duplicate (see canonical row) |  |
 | P-2032 | Carried by open PR | #2032 open (ready) |
 | P-2033 | Carried by open PR | #2033 open (ready) |
 | P-2034 | Carried by open PR | #2034 open (ready) |
@@ -2282,6 +2627,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | P-2049 | Carried by open PR | #2049 open (ready) |
 | P-2050 | Carried by open PR | #2050 open (ready) |
 | P-2051 | In progress | #2051 open (ready) |
+| P-2052 | Duplicate (see canonical row) | #2052 merged |
 | P-2053 | Carried by open PR | #2053 open (ready) |
 | P-2054 | In progress | #2054 open (ready) |
 | P-2055 | In progress | #2055 open |
@@ -2316,12 +2662,29 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | P-2084 | In progress | #2084 open (ready) |
 | P-2085 | In progress - audit fix | #2085 |
 | P-2086 | Carried by open PR | #2086 open (ready) |
+| P-2087 | Duplicate (see canonical row) | #2087 merged |
+| P-2088 | Duplicate (see canonical row) |  |
 | P-2089 | In progress | #2089 |
 | P-2090 | In progress | #2090 open (ready) |
+| P-2091 | Duplicate (see canonical row) |  |
+| P-2092 | Duplicate (see canonical row) | #2092 open (ready) |
+| P-2093 | Duplicate (see canonical row) |  |
 | P-2094 | Carried by open PR | #2094 open (ready) |
+| P-2095 | Duplicate (see canonical row) |  |
+| P-2096 | Duplicate (see canonical row) | #2096 open (ready) |
+| P-2097 | Duplicate (see canonical row) |  |
+| P-2098 | Duplicate (see canonical row) |  |
+| P-2099 | Duplicate (see canonical row) |  |
+| P-2100 | Duplicate (see canonical row) |  |
 | P-2101 | In progress | #2101 |
+| P-2102 | Duplicate (see canonical row) |  |
+| P-2103 | Duplicate (see canonical row) |  |
 | P-2104 | In progress | #2104 |
+| P-2105 | Duplicate (see canonical row) |  |
 | P-2106 | In progress | #2106 open (ready) |
+| P-2107 | Duplicate (see canonical row) |  |
+| P-2108 | Duplicate (see canonical row) |  |
+| P-2109 | Duplicate (see canonical row) |  |
 | P-2110 | In progress | #2110 open (ready) |
 | P-2111 | In progress | #2111 open (ready) |
 | P-2112 | In progress | #2112 open (ready) |
@@ -2331,12 +2694,14 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | P-2116 | In progress | #2116 |
 | P-2117 | In progress | #2117 |
 | P-2118 | Carried by open PR | #2118 open |
+| P-2119 | Duplicate (see canonical row) |  |
 | P-2120 | In progress | #2120 |
 | P-2121 | In progress | #2121 |
 | P-2122 | In progress | #2122 |
 | P-2123 | In progress | #2123 |
 | P-2124 | In progress | #2124 |
 | P-2125 | In progress | #2125 open (ready) |
+| P-2126 | Duplicate (see canonical row) | #2126 open (ready) |
 | P-2127 | In progress - audit fix | #2127 |
 | P-2128 | Done | #2128 merged |
 | P-2129 | In progress - audit fix | #2129 |
@@ -2363,64 +2728,133 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | P-2150 | In progress | #2150 open (ready) |
 | P-2151 | In progress | #2151 open (ready), ON HOLD FOR MERGE |
 | P-2152 | In progress | #2152 open (ready) (stacked on #2141) |
+| P-2153 | Duplicate (see canonical row) |  |
+| P-2154 | Duplicate (see canonical row) |  |
+| P-2155 | Duplicate (see canonical row) |  |
+| P-2156 | Duplicate (see canonical row) |  |
+| P-2157 | Duplicate (see canonical row) |  |
 | P-2158 | In progress | #1764 open (ready) |
+| P-2159 | Duplicate (see canonical row) |  |
+| P-2160 | Duplicate (see canonical row) |  |
+| P-2161 | Duplicate (see canonical row) | #2087 merged, #2161 MERGED 13:17 (f56f3ae000, git-verified) |
+| P-2162 | Duplicate (see canonical row) |  |
+| P-2163 | Duplicate (see canonical row) | #2163 open (ready) |
 | P-2164 | In progress | #1922 open (ready) |
 | P-2165 | In progress | #2165 open (ready) |
+| P-2166 | Duplicate (see canonical row) |  |
 | P-2167 | In progress | #2167 |
+| P-2168 | Duplicate (see canonical row) | #2168 open (ready) |
 | P-2169 | In progress | #2169 open |
+| P-2170 | Duplicate (see canonical row) | #2170 open (ready) |
 | P-2171 | Carried by open PR | #2171 open (ready) |
 | P-2172 | Carried by open PR | #2172 open (ready) |
 | P-2173 | Carried by open PR | #2173 open (ready) |
 | P-2174 | In progress | #2174 open (ready) |
 | P-2175 | In progress | #2175 open (ready) |
 | P-2176 | In progress | #2176 open (ready) |
+| P-2177 | Duplicate (see canonical row) | #2177 open (ready) |
 | P-25 | In progress |  |
 | P-27 | In progress |  |
 | P-382 | In progress | #382 merged |
+| P-383 | Duplicate (see canonical row) | #383 merged |
+| P-384 | Duplicate (see canonical row) | #384 merged |
+| P-385 | Duplicate (see canonical row) | #385 merged |
+| P-386 | Duplicate (see canonical row) | #386 merged |
+| P-387 | Duplicate (see canonical row) | #387 merged |
 | P-388 | In progress | #388 open, #3214 |
+| P-389 | Duplicate (see canonical row) | #389 merged |
+| P-390 | Duplicate (see canonical row) | #390 merged |
+| P-391 | Duplicate (see canonical row) | #391 merged |
+| P-393 | Duplicate (see canonical row) | #393 merged |
+| P-446 | Duplicate (see canonical row) | #446 merged |
 | P-452 | In progress | #452 open |
 | P-466 | In progress | #466 open |
 | P-498 | In progress | #498 open |
 | P-504 | In progress | #504 open |
+| P-512 | Duplicate (see canonical row) |  |
 | P-523 | In progress | #523 open |
 | P-531 | In progress | #531 open |
 | P-536 | In progress | #536 open |
 | P-539 | In progress | #539 merged |
 | P-545 | In progress | #545 open |
+| P-548 | Duplicate (see canonical row) |  |
 | P-549 | In progress | #549 merged |
+| P-551 | Duplicate (see canonical row) |  |
 | P-555 | In progress | #555 open |
 | P-558 | In progress | #558 open |
 | P-559 | In progress | #559 open (ready) |
 | P-578 | In progress | #578 open |
+| P-581 | Duplicate (see canonical row) |  |
+| P-585 | Duplicate (see canonical row) |  |
 | P-586 | In progress | #586 open (ready), #3194 |
+| P-593 | Duplicate (see canonical row) |  |
+| P-598 | Duplicate (see canonical row) | #598 merged |
+| P-610 | Duplicate (see canonical row) |  |
+| P-613 | Duplicate (see canonical row) |  |
+| P-616 | Duplicate (see canonical row) |  |
+| P-617 | Duplicate (see canonical row) |  |
+| P-619 | Duplicate (see canonical row) |  |
+| P-622 | Duplicate (see canonical row) |  |
+| P-625 | Duplicate (see canonical row) |  |
 | P-626 | In progress | #626 merged |
 | P-627 | In progress | #627 open |
+| P-630 | Duplicate (see canonical row) |  |
+| P-631 | Duplicate (see canonical row) |  |
+| P-632 | Duplicate (see canonical row) |  |
 | P-633 | In progress | #633 open |
+| P-645 | Duplicate (see canonical row) |  |
+| P-648 | Duplicate (see canonical row) | #648 open (ready) |
 | P-653 | In progress | #653 open |
+| P-671 | Duplicate (see canonical row) | #671 merged |
+| P-681 | Duplicate (see canonical row) | #681 merged |
 | P-690 | In progress | #690 open, #3197 |
+| P-691 | Duplicate (see canonical row) | #691 merged |
 | P-698 | In progress | #698 merged |
 | P-701 | In progress | #701 open, #3203 |
 | P-708 | In progress | #708 merged |
 | P-714 | In progress | #714 open |
 | P-723 | In progress | #723 open, #3205 open (duplicate) |
+| P-723-SETTINGS | Duplicate (see canonical row) | #3205 (rebuild carrier named in old text, unverified) |
+| P-725 | Duplicate (see canonical row) |  |
 | P-735 | In progress | #735 open |
+| P-738 | Duplicate (see canonical row) | #738 merged |
 | P-749 | In progress | #749 open |
+| P-750 | Duplicate (see canonical row) | #750 merged |
+| P-751 | Duplicate (see canonical row) | #751 open, #3209 |
+| P-753 | Duplicate (see canonical row) | #753 open, #3211 |
 | P-759 | In progress | #759 open |
 | P-760 | In progress | #760 open |
+| P-761 | Duplicate (see canonical row) | #761 merged |
 | P-765 | In progress | #765 merged |
 | P-766 | In progress | #766 open |
+| P-770 | Duplicate (see canonical row) |  |
+| P-771 | Duplicate (see canonical row) |  |
+| P-774 | Duplicate (see canonical row) | #774 merged |
+| P-777 | Duplicate (see canonical row) |  |
 | P-779 | In progress | #779 open |
+| P-784 | Duplicate (see canonical row) | #784 merged |
 | P-787 | In progress | #787 open |
 | P-788 | In progress | #788 open |
+| P-791 | Duplicate (see canonical row) | #791 merged |
 | P-794 | In progress | #794 open |
 | P-795 | In progress | #795 open |
 | P-797 | In progress | #797 open |
+| P-801 | Duplicate (see canonical row) |  |
 | P-802 | In progress | #802 open |
+| P-804 | Duplicate (see canonical row) |  |
 | P-805 | In progress - audit fix | #805 open |
+| P-806 | Duplicate (see canonical row) |  |
+| P-807 | Duplicate (see canonical row) |  |
 | P-808 | In progress - audit fix | #808 open |
+| P-810 | Duplicate (see canonical row) |  |
+| P-811 | Duplicate (see canonical row) | #811 merged |
+| P-813 | Duplicate (see canonical row) |  |
+| P-816 | Duplicate (see canonical row) |  |
 | P-817 | In progress | #498 open, #817 open, #912 open, #1015 open, #1188 open, #1455 open, #3215 |
+| P-819 | Duplicate (see canonical row) |  |
 | P-821 | In progress | #821 open |
 | P-822 | In progress | #822 open, #3199 |
+| P-823 | Duplicate (see canonical row) | #823 merged |
 | P-824 | In progress | #824 merged |
 | P-825 | In progress | #825 open, #3213 |
 | P-826 | In progress | #826 open |
@@ -2432,6 +2866,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | P-841 | In progress | #841 open |
 | P-843 | In progress | #843 open |
 | P-845 | In progress | #845 open |
+| P-846 | Duplicate (see canonical row) | #846 open |
 | P-847 | In progress | #847 open |
 | P-848 | In progress | #848 open |
 | P-849 | In progress | #849 open |
@@ -2439,42 +2874,76 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | P-853 | In progress - audit fix | #853 open |
 | P-855 | In progress | #855 open |
 | P-858 | Carried by open PR | #858 open (ready) |
+| P-861 | Duplicate (see canonical row) |  |
+| P-868 | Duplicate (see canonical row) |  |
+| P-872 | Duplicate (see canonical row) |  |
 | P-874 | In progress | #874 open |
+| P-875 | Duplicate (see canonical row) | #875 open |
 | P-876 | In progress | #886 open (ready) |
+| P-881 | Duplicate (see canonical row) |  |
 | P-883 | In progress | #883 open |
+| P-884 | Duplicate (see canonical row) |  |
+| P-886 | Duplicate (see canonical row) |  |
 | P-891 | In progress | #891 open (ready) |
+| P-892 | Duplicate (see canonical row) | #892 merged |
 | P-893 | In progress | #893 open |
+| P-896 | Duplicate (see canonical row) |  |
 | P-897 | In progress | #897 open |
+| P-898 | Duplicate (see canonical row) |  |
 | P-901 | In progress | #901 open (ready) |
 | P-903 | In progress | #903 open (ready) |
 | P-905 | In progress | #905 open (ready) |
 | P-906 | In progress | #906 open |
 | P-907 | In progress | #907 open (ready) |
+| P-909 | Duplicate (see canonical row) | #909 open |
 | P-910 | In progress | #910 merged |
 | P-912 | In progress | #912 open |
+| P-919 | Duplicate (see canonical row) |  |
 | P-920 | In progress | #920 open (ready) |
 | P-922 | In progress | #922 open (ready) |
 | P-925 | Audit PASS - waiting merge | #925 open |
 | P-926 | In progress | #926 open |
+| P-928 | Duplicate (see canonical row) |  |
 | P-929 | In progress | #900 open (ready) |
 | P-930 | In progress | #930 open |
+| P-932 | Duplicate (see canonical row) |  |
 | P-936 | In progress | #936 open |
 | P-938 | In progress | #938 open |
 | P-941 | In progress | #941 merged |
 | P-942 | In progress | #942 open |
+| P-943 | Duplicate (see canonical row) |  |
 | P-945 | In progress | #900 open (ready) |
+| P-946 | Duplicate (see canonical row) |  |
 | P-950 | In progress | #950 open (ready) |
 | P-952 | Carried by open PR | #952 closed, #962 open |
+| P-955 | Duplicate (see canonical row) |  |
+| P-957 | Duplicate (see canonical row) | #957 open (ready) |
+| P-959 | Duplicate (see canonical row) |  |
+| P-961 | Duplicate (see canonical row) |  |
 | P-962 | In progress | #2160 open (ready) |
 | P-964 | In progress | #964 open |
+| P-965 | Duplicate (see canonical row) |  |
+| P-966 | Duplicate (see canonical row) |  |
+| P-967 | Duplicate (see canonical row) | #967 open (ready) |
+| P-968 | Duplicate (see canonical row) |  |
 | P-969 | In progress | #969 open |
+| P-970 | Duplicate (see canonical row) |  |
+| P-971 | Duplicate (see canonical row) |  |
 | P-972 | In progress | #972 open |
+| P-974 | Duplicate (see canonical row) |  |
 | P-975 | In progress | #975 open |
 | P-976 | In progress | #976 open |
+| P-977 | Duplicate (see canonical row) |  |
+| P-978 | Duplicate (see canonical row) |  |
 | P-979 | In progress | #979 open |
+| P-980 | Duplicate (see canonical row) |  |
 | P-981 | In progress | #981 open |
 | P-982 | In progress | #982 open |
 | P-983 | In progress - audit fix | #983 open (ready) |
+| P-984 | Duplicate (see canonical row) |  |
+| P-985 | Duplicate (see canonical row) |  |
+| P-987 | Duplicate (see canonical row) |  |
+| P-988 | Duplicate (see canonical row) | #988 open |
 | P-989 | In progress | #989 open |
 | P-990 | In progress | #990 open |
 | P-991 | In progress | #991 open |
@@ -2499,11 +2968,13 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | P-M17 | In progress | #3427 |
 | P-M18 | In progress | #3418 |
 | P-M19 | In progress | #3474/#2860 |
+| P-M2 | Duplicate (see canonical row) | #3463 |
 | P-M3 | In progress | #1789 |
 | P-M4 | In progress | #3437 |
 | P-M5 | In progress | #3437 |
 | P-M6 | In progress | #3433 |
 | P-M7 | In progress | #3443 |
+| P-M8 | Duplicate (see canonical row) | #1649 |
 | P-M9 | In progress | #3440/#1916 |
 | P1263-UNBUILT | In progress | #3108 open |
 | P18-RESOLVER-WIRING | In progress | #3580 |
@@ -2523,6 +2994,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | P27-MIRROR-3136 | In progress |  |
 | PACKAGE-C-MAP | Proposal |  |
 | PACKAGE-F-MAP | Proposal |  |
+| PB-596 | Duplicate (see canonical row) | #596 (evolved on main) |
 | PEND-1825-1852 | In progress | #1825, #1852 |
 | PERMIT-EXPIRING-DAYS-SETTING | In progress | #2650 open |
 | PIN-1 | In progress | #1534 open |
@@ -2530,6 +3002,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PIN-3 | In progress | #1100 open, #1546 open |
 | PIN-4 | In progress | #1189 open |
 | PIN-5 | In progress | #876 open, #1394 closed, #1547 open, #1767 open |
+| PIN-6 | Duplicate (see canonical row) | #1548 merged |
 | PIN-7 | Carried by open PR | #1728 open (ready) |
 | PLAN-CARRIED-20261209 | Proposal |  |
 | PLAN-REPO-CLEANUP | In progress | #873 #2298 #830 #1461 #1494 #1495 |
@@ -2539,6 +3012,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PP-2 | In progress | #924 open, #928 open |
 | PR-1001 | Audit PASS - waiting merge |  |
 | PR-1002 | Audit PASS - waiting merge |  |
+| PR-1003 | Duplicate (see canonical row) |  |
 | PR-1004 | Audit PASS - waiting merge |  |
 | PR-1006 | Audit PASS - waiting merge |  |
 | PR-1007 | Audit PASS - waiting merge | #1007 |
@@ -2577,10 +3051,13 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-1058 | Audit PASS - waiting merge |  |
 | PR-1060 | Audit PASS - waiting merge |  |
 | PR-1061 | Carried by open PR |  |
+| PR-1064 | Duplicate (see canonical row) | #1064 merged |
 | PR-1065 | Audit PASS - waiting merge |  |
 | PR-1067 | Audit PASS - waiting merge |  |
 | PR-1070 | Carried by open PR |  |
+| PR-1072 | Duplicate (see canonical row) | #1072 merged |
 | PR-1078 | Audit PASS - waiting merge |  |
+| PR-1080 | Duplicate (see canonical row) |  |
 | PR-1084 | Audit PASS - waiting merge |  |
 | PR-1085 | مستبدل |  |
 | PR-1086 | Audit PASS - waiting merge |  |
@@ -2601,10 +3078,13 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-1105 | Audit PASS - waiting merge |  |
 | PR-1109 | Audit PASS - waiting merge |  |
 | PR-1113 | Carried by open PR |  |
+| PR-1114 | Duplicate (see canonical row) | #1114 merged |
 | PR-1115 | Audit PASS - waiting merge |  |
 | PR-1118 | Audit PASS - waiting merge |  |
+| PR-1120 | Duplicate (see canonical row) |  |
 | PR-1121 | Audit PASS - waiting merge |  |
 | PR-1123 | Done |  |
+| PR-1124 | Duplicate (see canonical row) |  |
 | PR-1125 | Audit PASS - waiting merge |  |
 | PR-1126 | Audit PASS - waiting merge |  |
 | PR-1127 | Audit PASS - waiting merge |  |
@@ -2616,6 +3096,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-1145 | In progress - needs audit |  |
 | PR-1148 | Audit PASS - waiting merge |  |
 | PR-1150 | Audit PASS - waiting merge |  |
+| PR-1153 | Duplicate (see canonical row) | #1153 merged |
 | PR-1155 | Audit PASS - waiting merge |  |
 | PR-1156 | Audit PASS - waiting merge |  |
 | PR-1158 | Audit PASS - waiting merge |  |
@@ -2623,15 +3104,19 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-1161 | Audit PASS - waiting merge |  |
 | PR-1163 | Audit PASS - waiting merge |  |
 | PR-1165 | Audit PASS - waiting merge |  |
+| PR-1168 | Duplicate (see canonical row) |  |
 | PR-1173 | Audit PASS - waiting merge |  |
 | PR-1174 | In progress - audit fix |  |
+| PR-1175 | Duplicate (see canonical row) |  |
 | PR-1182 | Audit PASS - waiting merge |  |
 | PR-1184 | Audit PASS - waiting merge |  |
+| PR-1185 | Duplicate (see canonical row) |  |
 | PR-1186 | Audit PASS - waiting merge |  |
 | PR-1188 | Audit PASS - waiting merge |  |
 | PR-1189 | Audit PASS - waiting merge |  |
 | PR-1190 | Audit PASS - waiting merge |  |
 | PR-1191 | Audit PASS - waiting merge |  |
+| PR-1198 | Duplicate (see canonical row) |  |
 | PR-1199 | Audit PASS - waiting merge |  |
 | PR-1201 | Audit PASS - waiting merge |  |
 | PR-1202 | Audit PASS - waiting merge |  |
@@ -2656,15 +3141,18 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-1238 | Audit PASS - waiting merge |  |
 | PR-1239 | In progress | #1239 merged |
 | PR-1241 | In progress | #1241 merged |
-| PR-1242 | Carried by open PR |  |
+| PR-1242 | Audit PASS - waiting merge |  |
 | PR-1246 | Audit PASS - waiting merge |  |
+| PR-1248 | Duplicate (see canonical row) | #1248 merged |
 | PR-1249 | Audit PASS - waiting merge |  |
 | PR-1250 | Carried by open PR |  |
 | PR-1254 | In progress | #1254 merged |
+| PR-1255 | Duplicate (see canonical row) | #1255 merged |
 | PR-1256 | Audit PASS - waiting merge |  |
 | PR-1257 | Audit PASS - waiting merge |  |
 | PR-1258 | In progress | #1258 merged |
 | PR-1261 | Audit PASS - waiting merge |  |
+| PR-1262 | Duplicate (see canonical row) | #1262 |
 | PR-1264 | Audit PASS - waiting merge |  |
 | PR-1265 | Audit PASS - waiting merge |  |
 | PR-1268 | In progress | #1268 merged |
@@ -2696,24 +3184,31 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-1354 | Audit PASS - waiting merge | #1354 |
 | PR-1355 | Carried by open PR |  |
 | PR-1356 | Audit PASS - waiting merge |  |
+| PR-1357 | Duplicate (see canonical row) |  |
 | PR-1358 | In progress | #1358 merged |
 | PR-1359 | Audit PASS - waiting merge | #1359 |
 | PR-1360 | In progress | #1360 |
 | PR-1361 | In progress | #1361 |
 | PR-1365 | Audit PASS - waiting merge |  |
 | PR-1369 | Audit PASS - waiting merge |  |
+| PR-1371 | Duplicate (see canonical row) |  |
 | PR-1375 | In progress |  |
 | PR-1380 | Audit PASS - waiting merge |  |
 | PR-1384 | Carried by open PR |  |
+| PR-1385 | Duplicate (see canonical row) |  |
 | PR-1386 | In progress |  |
 | PR-1388 | Audit PASS - waiting merge |  |
 | PR-1395 | Carried by open PR |  |
+| PR-1396 | Duplicate (see canonical row) | #1396 merged |
 | PR-1399 | Audit PASS - waiting merge |  |
 | PR-1400 | In progress | #1400 merged |
+| PR-1401 | Duplicate (see canonical row) |  |
 | PR-1405 | Audit PASS - waiting merge |  |
 | PR-1406 | Audit PASS - waiting merge |  |
 | PR-1408 | Audit PASS - waiting merge |  |
+| PR-1409 | Duplicate (see canonical row) |  |
 | PR-1412 | In progress | #1412 merged |
+| PR-1415 | Duplicate (see canonical row) | #1415 merged |
 | PR-1418 | Audit PASS - waiting merge |  |
 | PR-1419 | Audit PASS - waiting merge |  |
 | PR-1421 | Audit PASS - waiting merge |  |
@@ -2726,11 +3221,14 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-1431 | Audit PASS - waiting merge |  |
 | PR-1434 | In progress | #1434 merged |
 | PR-1435 | In progress | #1435 merged |
+| PR-1437 | Duplicate (see canonical row) |  |
 | PR-1440 | Audit PASS - waiting merge | #1440 |
 | PR-1441 | In progress | #1441 |
 | PR-1442 | In progress | #1442 |
 | PR-1443 | Audit PASS - waiting merge |  |
 | PR-1447 | Audit PASS - waiting merge |  |
+| PR-1450 | Duplicate (see canonical row) | #1450 merged |
+| PR-1451 | Duplicate (see canonical row) | #1451 merged |
 | PR-1452 | Audit PASS - waiting merge |  |
 | PR-1455 | Carried by open PR |  |
 | PR-1456 | In progress | #1456 merged |
@@ -2738,6 +3236,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-1459 | Carried by open PR |  |
 | PR-1460 | In progress | #1460 merged |
 | PR-1461 | Audit PASS - waiting merge |  |
+| PR-1465 | Duplicate (see canonical row) |  |
 | PR-1468 | Audit PASS - waiting merge |  |
 | PR-1469 | Carried by open PR |  |
 | PR-1470 | Carried by open PR |  |
@@ -2759,6 +3258,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-1498 | Carried by open PR |  |
 | PR-1501 | Carried by open PR |  |
 | PR-1503 | Carried by open PR |  |
+| PR-1511 | Duplicate (see canonical row) |  |
 | PR-1512 | In progress | #1512 open |
 | PR-1516 | Audit PASS - waiting merge |  |
 | PR-1521 | Audit PASS - waiting merge |  |
@@ -2767,6 +3267,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-1525 | Audit PASS - waiting merge |  |
 | PR-1527 | Carried by open PR |  |
 | PR-1529 | Carried by open PR |  |
+| PR-1530 | Duplicate (see canonical row) |  |
 | PR-1531 | Carried by open PR |  |
 | PR-1532 | Carried by open PR |  |
 | PR-1533 | Carried by open PR |  |
@@ -2776,6 +3277,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-1539 | Audit PASS - waiting merge |  |
 | PR-1540 | Carried by open PR |  |
 | PR-1541 | In progress |  |
+| PR-1542 | Duplicate (see canonical row) |  |
 | PR-1543 | Audit PASS - waiting merge |  |
 | PR-1545 | Carried by open PR |  |
 | PR-1547 | Carried by open PR |  |
@@ -2794,10 +3296,12 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-1563 | Audit PASS - waiting merge |  |
 | PR-1565 | Audit PASS - waiting merge |  |
 | PR-1568 | Carried by open PR |  |
+| PR-1569 | Duplicate (see canonical row) |  |
 | PR-1571 | In progress |  |
 | PR-1573 | Carried by open PR |  |
 | PR-1577 | Carried by open PR |  |
 | PR-1578 | Carried by open PR |  |
+| PR-1579 | Duplicate (see canonical row) |  |
 | PR-1580 | Carried by open PR |  |
 | PR-1581 | In progress - audit fix |  |
 | PR-1582 | Carried by open PR |  |
@@ -2806,6 +3310,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-1588 | Audit PASS - waiting merge |  |
 | PR-1589 | Audit PASS - waiting merge |  |
 | PR-1590 | Audit PASS - waiting merge |  |
+| PR-1591 | Duplicate (see canonical row) |  |
 | PR-1592 | Carried by open PR |  |
 | PR-1593 | Audit PASS - waiting merge |  |
 | PR-1594 | Audit PASS - waiting merge |  |
@@ -2816,12 +3321,14 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-160 | In progress | #160 merged |
 | PR-1600 | Audit PASS - waiting merge |  |
 | PR-1601 | Audit PASS - waiting merge |  |
+| PR-1603 | Duplicate (see canonical row) |  |
 | PR-1604 | Audit PASS - waiting merge |  |
-| PR-1605 | Carried by open PR |  |
+| PR-1605 | In progress - audit fix |  |
 | PR-1606 | Audit PASS - waiting merge |  |
 | PR-1607 | Carried by open PR |  |
 | PR-1608 | Audit PASS - waiting merge |  |
 | PR-1610 | Audit PASS - waiting merge |  |
+| PR-1612 | Duplicate (see canonical row) |  |
 | PR-1613 | Audit PASS - waiting merge |  |
 | PR-1614 | Audit PASS - waiting merge |  |
 | PR-1615 | Audit PASS - waiting merge |  |
@@ -2847,7 +3354,9 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-1656 | Audit PASS - waiting merge |  |
 | PR-1657 | Audit PASS - waiting merge |  |
 | PR-1660 | Audit PASS - waiting merge |  |
-| PR-1664 | Carried by open PR |  |
+| PR-1664 | In progress - audit fix |  |
+| PR-1666 | Duplicate (see canonical row) |  |
+| PR-1667 | Duplicate (see canonical row) | #1667 merged |
 | PR-1674 | In progress |  |
 | PR-1675 | Audit PASS - waiting merge |  |
 | PR-1676 | Audit PASS - waiting merge |  |
@@ -2856,7 +3365,10 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-1681 | Carried by open PR | #1681 |
 | PR-1683 | Audit PASS - waiting merge |  |
 | PR-1684 | Carried by open PR |  |
+| PR-1685 | Duplicate (see canonical row) |  |
+| PR-1691 | Duplicate (see canonical row) | #1691 merged |
 | PR-1693 | Audit PASS - waiting merge |  |
+| PR-1694 | Duplicate (see canonical row) |  |
 | PR-1695 | In progress | #1695 |
 | PR-1696 | In progress | #1696 |
 | PR-1697 | In progress | #1697 |
@@ -2874,6 +3386,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-1728 | Audit PASS - waiting merge |  |
 | PR-1729 | Carried by open PR |  |
 | PR-1731 | Audit PASS - waiting merge |  |
+| PR-1733 | Duplicate (see canonical row) |  |
 | PR-1735 | Audit PASS - waiting merge |  |
 | PR-1736 | Audit PASS - waiting merge |  |
 | PR-1739 | Audit PASS - waiting merge |  |
@@ -2881,14 +3394,16 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-1752 | Audit PASS - waiting merge |  |
 | PR-1753 | Audit PASS - waiting merge |  |
 | PR-1755 | Carried by open PR |  |
+| PR-1757 | Duplicate (see canonical row) |  |
 | PR-1758 | Audit PASS - waiting merge |  |
 | PR-1761 | Audit PASS - waiting merge |  |
 | PR-1764 | Carried by open PR |  |
 | PR-1766 | Audit PASS - waiting merge |  |
+| PR-1767 | Duplicate (see canonical row) |  |
 | PR-1768 | Audit PASS - waiting merge |  |
 | PR-1770 | Audit PASS - waiting merge |  |
 | PR-1772 | Audit PASS - waiting merge |  |
-| PR-1773 | Carried by open PR |  |
+| PR-1773 | In progress - audit fix |  |
 | PR-1774 | Audit PASS - waiting merge |  |
 | PR-1776 | Carried by open PR |  |
 | PR-1777 | Audit PASS - waiting merge |  |
@@ -2898,17 +3413,19 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-1785 | Audit PASS - waiting merge | #1785 |
 | PR-1786 | Audit PASS - waiting merge | #1786 |
 | PR-1787 | Audit PASS - waiting merge | #1787 |
-| PR-1788 | In progress - audit fix | #1788 |
+| PR-1788 | Audit PASS - waiting merge | #1788 |
 | PR-1789 | Audit PASS - waiting merge |  |
-| PR-1795 | In progress - audit fix | #1795 |
-| PR-1796 | In progress - audit fix | #1796 |
-| PR-1797 | In progress - audit fix | #1797 |
+| PR-1795 | Audit PASS - waiting merge | #1795 |
+| PR-1796 | Audit PASS - waiting merge | #1796 |
+| PR-1797 | Audit PASS - waiting merge | #1797 |
 | PR-1798 | Audit PASS - waiting merge | #1798 |
 | PR-1799 | Audit PASS - waiting merge | #1799 |
 | PR-1800 | In progress - needs audit |  |
 | PR-1801 | In progress - needs audit |  |
 | PR-1802 | In progress - needs audit |  |
 | PR-1804 | Audit PASS - waiting merge |  |
+| PR-1805 | Duplicate (see canonical row) |  |
+| PR-1806 | Duplicate (see canonical row) | #1806 merged |
 | PR-1807 | In progress - audit fix | #1807 |
 | PR-1809 | Carried by open PR |  |
 | PR-1811 | In progress - audit fix |  |
@@ -2939,6 +3456,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-1859 | In progress | #1859 |
 | PR-1860 | In progress | #1860 |
 | PR-1861 | Audit PASS - waiting merge |  |
+| PR-1862 | Duplicate (see canonical row) |  |
 | PR-1864 | Audit PASS - waiting merge |  |
 | PR-1867 | Audit PASS - waiting merge | #1867 |
 | PR-1869 | In progress - needs audit |  |
@@ -2952,25 +3470,31 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-1879 | Carried by open PR |  |
 | PR-1881 | Audit PASS - waiting merge | #1881 open (ready) |
 | PR-1882 | Audit PASS - waiting merge |  |
+| PR-1883 | Duplicate (see canonical row) | #1883 merged |
 | PR-1884 | Audit PASS - waiting merge |  |
 | PR-1885 | Audit PASS - waiting merge |  |
 | PR-1891 | Audit PASS - waiting merge |  |
 | PR-1899 | Audit PASS - waiting merge |  |
+| PR-1900 | Duplicate (see canonical row) | #1900 |
 | PR-1901 | Carried by open PR |  |
 | PR-1902 | Audit PASS - waiting merge | #1902 open (ready) |
+| PR-1903 | Duplicate (see canonical row) | #1903 merged |
 | PR-1904 | Audit PASS - waiting merge | #1904 |
 | PR-1905 | In progress - audit fix | #1905 |
 | PR-1906 | Audit PASS - waiting merge |  |
 | PR-1908 | Carried by open PR |  |
 | PR-1909 | Audit PASS - waiting merge |  |
 | PR-1910 | Audit PASS - waiting merge | #1910 |
+| PR-1911 | Duplicate (see canonical row) |  |
 | PR-1912 | Audit PASS - waiting merge |  |
 | PR-1913 | Audit PASS - waiting merge |  |
 | PR-1914 | Audit PASS - waiting merge |  |
 | PR-1915 | Audit PASS - waiting merge |  |
 | PR-1916 | Audit PASS - waiting merge |  |
 | PR-1917 | In progress | #1917 merged |
+| PR-1918 | Duplicate (see canonical row) |  |
 | PR-1919 | Audit PASS - waiting merge |  |
+| PR-1920 | Duplicate (see canonical row) |  |
 | PR-1921 | Audit PASS - waiting merge |  |
 | PR-1922 | Audit PASS - waiting merge |  |
 | PR-1923 | Carried by open PR |  |
@@ -2988,8 +3512,9 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-1940 | Carried by open PR |  |
 | PR-1941 | Audit PASS - waiting merge |  |
 | PR-1942 | Audit PASS - waiting merge |  |
+| PR-1943 | Duplicate (see canonical row) | #1943 open (ready) |
 | PR-1944 | Carried by open PR |  |
-| PR-1945 | Carried by open PR | #1945 open |
+| PR-1945 | In progress - needs audit | #1945 open |
 | PR-1946 | Audit PASS - waiting merge | #1946 |
 | PR-1947 | Audit PASS - waiting merge | #1947 |
 | PR-1948 | Audit PASS - waiting merge |  |
@@ -3017,6 +3542,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-1983 | Audit PASS - waiting merge | #1983 |
 | PR-1985 | In progress - audit fix |  |
 | PR-1987 | Carried by open PR |  |
+| PR-1988 | Duplicate (see canonical row) |  |
 | PR-1989 | In progress | #1989 |
 | PR-1990 | In progress | #1990 |
 | PR-1991 | In progress | #1991 |
@@ -3030,7 +3556,11 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-2000 | In progress - audit fix |  |
 | PR-2001 | In progress - audit fix |  |
 | PR-2002 | Audit PASS - waiting merge | #2002 |
+| PR-2006 | Duplicate (see canonical row) |  |
 | PR-2009 | Carried by open PR |  |
+| PR-2010 | Duplicate (see canonical row) |  |
+| PR-2011 | Duplicate (see canonical row) |  |
+| PR-2014 | Duplicate (see canonical row) |  |
 | PR-2015 | In progress | #2015 |
 | PR-2016 | Audit PASS - waiting merge | #2016 open (ready) |
 | PR-2017 | Audit PASS - waiting merge | #2017 |
@@ -3045,8 +3575,9 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-2030 | Carried by open PR |  |
 | PR-2031 | Audit PASS - waiting merge |  |
 | PR-2032 | Audit PASS - waiting merge |  |
-| PR-2033 | Audit PASS - waiting merge |  |
+| PR-2033 | In progress |  |
 | PR-2034 | Audit PASS - waiting merge |  |
+| PR-2035 | Duplicate (see canonical row) |  |
 | PR-2036 | Audit PASS - waiting merge |  |
 | PR-2037 | Audit PASS - waiting merge |  |
 | PR-2038 | Audit PASS - waiting merge |  |
@@ -3065,6 +3596,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-2051 | Carried by open PR |  |
 | PR-2053 | مستبدل |  |
 | PR-2054 | Audit PASS - waiting merge |  |
+| PR-2055 | Duplicate (see canonical row) |  |
 | PR-2056 | Audit PASS - waiting merge |  |
 | PR-2057 | Audit PASS - waiting merge |  |
 | PR-2058 | Audit PASS - waiting merge |  |
@@ -3099,7 +3631,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-2093 | Carried by open PR |  |
 | PR-2094 | Carried by open PR |  |
 | PR-2095 | Audit PASS - waiting merge |  |
-| PR-2097 | Carried by open PR |  |
+| PR-2097 | In progress - audit fix |  |
 | PR-2098 | Audit PASS - waiting merge |  |
 | PR-2099 | Audit PASS - waiting merge |  |
 | PR-2100 | Carried by open PR |  |
@@ -3125,6 +3657,9 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-2123 | Audit PASS - waiting merge |  |
 | PR-2124 | Audit PASS - waiting merge |  |
 | PR-2125 | Audit PASS - waiting merge |  |
+| PR-2127 | Duplicate (see canonical row) |  |
+| PR-2128 | Duplicate (see canonical row) | #2128 merged |
+| PR-2129 | Duplicate (see canonical row) |  |
 | PR-213 | In progress | #213 merged |
 | PR-2130 | Audit PASS - waiting merge |  |
 | PR-2131 | Audit PASS - waiting merge |  |
@@ -3134,8 +3669,10 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-2135 | Audit PASS - waiting merge |  |
 | PR-2136 | Audit PASS - waiting merge |  |
 | PR-2137 | Carried by open PR |  |
+| PR-2138 | Duplicate (see canonical row) |  |
 | PR-2139 | In progress |  |
 | PR-2140 | Audit PASS - waiting merge |  |
+| PR-2141 | Duplicate (see canonical row) |  |
 | PR-2143 | Audit PASS - waiting merge |  |
 | PR-2144 | Audit PASS - waiting merge |  |
 | PR-2145 | Carried by open PR |  |
@@ -3145,6 +3682,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-2149 | Audit PASS - waiting merge |  |
 | PR-2150 | Audit PASS - waiting merge |  |
 | PR-2151 | Carried by open PR |  |
+| PR-2152 | Duplicate (see canonical row) |  |
 | PR-2153 | Audit PASS - waiting merge |  |
 | PR-2154 | Audit PASS - waiting merge |  |
 | PR-2155 | Audit PASS - waiting merge |  |
@@ -3154,19 +3692,27 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-2159 | Carried by open PR |  |
 | PR-216 | In progress | #216 merged |
 | PR-2160 | Carried by open PR |  |
+| PR-2161 | Duplicate (see canonical row) |  |
 | PR-2162 | Audit PASS - waiting merge |  |
+| PR-2163 | Duplicate (see canonical row) |  |
 | PR-2164 | Audit PASS - waiting merge |  |
 | PR-2165 | Audit PASS - waiting merge |  |
 | PR-2166 | Audit PASS - waiting merge |  |
 | PR-2167 | Audit PASS - waiting merge |  |
+| PR-2168 | Duplicate (see canonical row) |  |
+| PR-2169 | Duplicate (see canonical row) |  |
 | PR-217 | In progress | #217 merged |
+| PR-2170 | Duplicate (see canonical row) |  |
 | PR-2171 | Carried by open PR |  |
 | PR-2172 | Audit PASS - waiting merge |  |
 | PR-2173 | Audit PASS - waiting merge |  |
 | PR-2174 | Audit PASS - waiting merge |  |
 | PR-2175 | Audit PASS - waiting merge |  |
 | PR-2176 | Audit PASS - waiting merge |  |
+| PR-2178 | Duplicate (see canonical row) | #2178 open (ready) |
+| PR-2179 | Duplicate (see canonical row) |  |
 | PR-218 | In progress | #218 merged |
+| PR-2180 | Duplicate (see canonical row) |  |
 | PR-2181 | Audit PASS - waiting merge | #2181 |
 | PR-2182 | In progress | #1006 open (ready) |
 | PR-2183 | In progress | #2183, #2504 |
@@ -3182,11 +3728,19 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-2193 | Audit PASS - waiting merge | #2193 open (ready) |
 | PR-2194 | In progress - audit fix | #2194 |
 | PR-2195 | Carried by open PR | #2195 open (ready), #3232 |
+| PR-2196 | Duplicate (see canonical row) |  |
 | PR-2197 | In progress - audit fix | #2197 |
+| PR-2198 | Duplicate (see canonical row) |  |
+| PR-2199 | Duplicate (see canonical row) |  |
 | PR-220 | In progress | #220 merged |
 | PR-2200 | Audit PASS - waiting merge | #2200 open (ready) |
+| PR-2201 | Duplicate (see canonical row) |  |
 | PR-2202 | Audit PASS - waiting merge | #2202 open (ready) |
 | PR-2203 | Audit PASS - waiting merge | #2203 open (ready) |
+| PR-2204 | Duplicate (see canonical row) |  |
+| PR-2205 | Duplicate (see canonical row) |  |
+| PR-2206 | Duplicate (see canonical row) |  |
+| PR-2207 | Duplicate (see canonical row) |  |
 | PR-2208 | In progress - audit fix | #2208 |
 | PR-2209 | In progress - audit fix | #2209 |
 | PR-221 | In progress | #221 merged |
@@ -3198,14 +3752,28 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-2215 | In progress - audit fix | #2215 |
 | PR-2216 | In progress - audit fix | #2216 |
 | PR-2217 | Audit PASS - waiting merge | #2217 open (ready) |
+| PR-2218 | Duplicate (see canonical row) |  |
 | PR-2219 | In progress - audit fix | #2219 |
 | PR-222 | In progress | #222 merged |
+| PR-2220 | Duplicate (see canonical row) |  |
+| PR-2221 | Duplicate (see canonical row) |  |
+| PR-2222 | Duplicate (see canonical row) |  |
 | PR-2223 | In progress | #2223 |
 | PR-2224 | In progress | #2224 |
 | PR-2225 | Audit PASS - waiting merge | #2225 open (ready) |
 | PR-2226 | Audit PASS - waiting merge | #2226 open (ready) |
 | PR-2227 | In progress | #2227 |
+| PR-2228 | Duplicate (see canonical row) |  |
+| PR-2229 | Duplicate (see canonical row) |  |
 | PR-223 | In progress | #223 merged |
+| PR-2230 | Duplicate (see canonical row) |  |
+| PR-2231 | Duplicate (see canonical row) |  |
+| PR-2232 | Duplicate (see canonical row) |  |
+| PR-2233 | Duplicate (see canonical row) |  |
+| PR-2234 | Duplicate (see canonical row) |  |
+| PR-2235 | Duplicate (see canonical row) |  |
+| PR-2236 | Duplicate (see canonical row) |  |
+| PR-2237 | Duplicate (see canonical row) |  |
 | PR-2238 | In progress | #2238 open (ready) |
 | PR-2239 | In progress | #2239 |
 | PR-224 | In progress | #224 merged |
@@ -3242,25 +3810,84 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-2269 | In progress | #2269 |
 | PR-227 | In progress | #227 merged |
 | PR-2270 | In progress | #2270 |
+| PR-2271 | Duplicate (see canonical row) |  |
+| PR-2272 | Duplicate (see canonical row) |  |
+| PR-2273 | Duplicate (see canonical row) |  |
+| PR-2274 | Duplicate (see canonical row) |  |
+| PR-2275 | Duplicate (see canonical row) |  |
+| PR-2276 | Duplicate (see canonical row) |  |
+| PR-2277 | Duplicate (see canonical row) |  |
+| PR-2278 | Duplicate (see canonical row) |  |
+| PR-2279 | Duplicate (see canonical row) |  |
 | PR-228 | In progress | #228 merged |
+| PR-2280 | Duplicate (see canonical row) |  |
+| PR-2281 | Duplicate (see canonical row) |  |
+| PR-2282 | Duplicate (see canonical row) |  |
+| PR-2283 | Duplicate (see canonical row) |  |
+| PR-2284 | Duplicate (see canonical row) |  |
+| PR-2285 | Duplicate (see canonical row) |  |
+| PR-2286 | Duplicate (see canonical row) |  |
+| PR-2287 | Duplicate (see canonical row) | #2287 open (ready) |
+| PR-2288 | Duplicate (see canonical row) |  |
+| PR-2289 | Duplicate (see canonical row) |  |
+| PR-2290 | Duplicate (see canonical row) |  |
+| PR-2291 | Duplicate (see canonical row) |  |
+| PR-2292 | Duplicate (see canonical row) |  |
+| PR-2293 | Duplicate (see canonical row) |  |
+| PR-2294 | Duplicate (see canonical row) |  |
+| PR-2295 | Duplicate (see canonical row) |  |
+| PR-2296 | Duplicate (see canonical row) |  |
+| PR-2297 | Duplicate (see canonical row) |  |
 | PR-2298 | Audit PASS - waiting merge | #2298 open (ready) |
 | PR-2299 | Audit PASS - waiting merge | #2299 open (ready) |
 | PR-2300 | Audit PASS - waiting merge | #2300 open (ready) |
 | PR-2301 | Audit PASS - waiting merge | #2301 open (ready) |
+| PR-2302 | Duplicate (see canonical row) |  |
 | PR-2303 | Carried by open PR | #2303 open (ready) |
 | PR-2304 | In progress | #2304 closed (duplicate of #1822) |
+| PR-2305 | Duplicate (see canonical row) |  |
+| PR-2306 | Duplicate (see canonical row) |  |
+| PR-2307 | Duplicate (see canonical row) |  |
+| PR-2308 | Duplicate (see canonical row) |  |
+| PR-2309 | Duplicate (see canonical row) |  |
 | PR-231 | In progress | #231 merged |
+| PR-2310 | Duplicate (see canonical row) | #2819 open draft |
+| PR-2311 | Duplicate (see canonical row) |  |
+| PR-2312 | Duplicate (see canonical row) |  |
 | PR-2313 | In progress | #2313 |
+| PR-2314 | Duplicate (see canonical row) |  |
+| PR-2315 | Duplicate (see canonical row) |  |
 | PR-2316 | Carried by open PR | #2316 open |
+| PR-2317 | Duplicate (see canonical row) |  |
+| PR-2318 | Duplicate (see canonical row) |  |
+| PR-2319 | Duplicate (see canonical row) |  |
 | PR-232 | In progress | #232 merged |
+| PR-2320 | Duplicate (see canonical row) |  |
+| PR-2321 | Duplicate (see canonical row) |  |
+| PR-2322 | Duplicate (see canonical row) |  |
+| PR-2323 | Duplicate (see canonical row) |  |
 | PR-2324 | In progress | #2324 |
+| PR-2325 | Duplicate (see canonical row) | #2325 open (ready) |
+| PR-2326 | Duplicate (see canonical row) |  |
+| PR-2327 | Duplicate (see canonical row) |  |
+| PR-2328 | Duplicate (see canonical row) |  |
+| PR-2329 | Duplicate (see canonical row) |  |
 | PR-233 | In progress | #233 merged |
+| PR-2330 | Duplicate (see canonical row) |  |
+| PR-2331 | Duplicate (see canonical row) |  |
 | PR-2332 | In progress | #2332 |
 | PR-2333 | In progress | #2333 |
+| PR-2334 | Duplicate (see canonical row) |  |
+| PR-2335 | Duplicate (see canonical row) |  |
+| PR-2336 | Duplicate (see canonical row) |  |
 | PR-2337 | In progress | #2337 |
 | PR-2338 | In progress | #2338 |
 | PR-2339 | In progress | #2339 |
 | PR-234 | In progress | #234 merged |
+| PR-2340 | Duplicate (see canonical row) |  |
+| PR-2341 | Duplicate (see canonical row) |  |
+| PR-2342 | Duplicate (see canonical row) |  |
+| PR-2343 | Duplicate (see canonical row) |  |
 | PR-2344 | In progress | #2344 |
 | PR-2345 | Carried by open PR | #2345 open |
 | PR-2346 | In progress | #2346 closed (duplicate of #1822) |
@@ -3268,11 +3895,16 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-2348 | In progress | #2348 |
 | PR-2349 | In progress | #2349 |
 | PR-235 | In progress | #235 merged |
+| PR-2350 | Duplicate (see canonical row) | #2350 open (ready) |
+| PR-2351 | Duplicate (see canonical row) | #2351 open (ready) |
 | PR-2352 | In progress | #2352 |
 | PR-2353 | In progress | #2353 open |
 | PR-2354 | Audit PASS - waiting merge | #2354 |
 | PR-2355 | In progress | #2355 |
 | PR-2356 | Done | #2356 |
+| PR-2357 | Duplicate (see canonical row) |  |
+| PR-2358 | Duplicate (see canonical row) | #1202 open (ready) |
+| PR-2359 | Duplicate (see canonical row) | #2314 open (ready) |
 | PR-236 | In progress | #236 merged |
 | PR-2360 | Carried by open PR | #2360, #2370, #3265 |
 | PR-2361 | In progress | #2361 merged |
@@ -3285,7 +3917,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-2368 | Audit PASS - waiting merge | #2368 open |
 | PR-2369 | Audit PASS - waiting merge | #2369 open |
 | PR-237 | In progress | #237 merged |
-| PR-2370 | Carried by open PR | #2370 |
+| PR-2370 | Audit PASS - waiting merge | #2370 |
 | PR-2371 | Carried by open PR | #2371 |
 | PR-2372 | Audit PASS - waiting merge | #2372 |
 | PR-2373 | Carried by open PR | #2373 |
@@ -3324,6 +3956,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-2404 | In progress | #2404 open |
 | PR-2405 | In progress | #2405 open |
 | PR-2406 | In progress | #2406 open |
+| PR-2407 | Duplicate (see canonical row) |  |
 | PR-2408 | In progress | #2408 open |
 | PR-2409 | In progress | #2409 open |
 | PR-241 | In progress | #241 merged |
@@ -3338,6 +3971,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-2418 | Audit PASS - waiting merge | #2418 open |
 | PR-2419 | In progress | #2419 open |
 | PR-2420 | In progress | #2420 open |
+| PR-2421 | Duplicate (see canonical row) |  |
 | PR-2422 | In progress | #2422 open |
 | PR-2423 | Audit PASS - waiting merge | #2423 open |
 | PR-2424 | In progress | #2424 open |
@@ -3381,29 +4015,54 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-2459 | In progress | #2459 open |
 | PR-246 | In progress | #246 merged |
 | PR-2460 | In progress | #2460 open |
+| PR-2461 | Duplicate (see canonical row) |  |
+| PR-2462 | Duplicate (see canonical row) |  |
 | PR-2463 | Carried by open PR | #2463 open |
+| PR-2464 | Duplicate (see canonical row) |  |
+| PR-2465 | Duplicate (see canonical row) |  |
+| PR-2466 | Duplicate (see canonical row) |  |
+| PR-2467 | Duplicate (see canonical row) |  |
 | PR-2468 | In progress | #2468 open |
+| PR-2469 | Duplicate (see canonical row) |  |
 | PR-247 | In progress | #247 merged |
 | PR-2470 | Audit PASS - waiting merge | #2470 open |
+| PR-2471 | Duplicate (see canonical row) |  |
 | PR-2472 | In progress | #2472 open |
+| PR-2473 | Duplicate (see canonical row) |  |
+| PR-2474 | Duplicate (see canonical row) | #2474 merged |
 | PR-2475 | In progress | #2475 open |
 | PR-2476 | In progress | #2476 open |
 | PR-2477 | In progress | #2477 open |
 | PR-2478 | Audit PASS - waiting merge | #2478 open (ready) |
 | PR-2479 | In progress | #2479 open |
 | PR-248 | In progress | #248 merged |
+| PR-2480 | Duplicate (see canonical row) |  |
+| PR-2481 | Duplicate (see canonical row) |  |
+| PR-2482 | Duplicate (see canonical row) |  |
 | PR-2483 | In progress | #2483 open |
 | PR-2484 | In progress | #2484 open |
 | PR-2485 | Audit PASS - waiting merge | #2485 open |
+| PR-2486 | Duplicate (see canonical row) |  |
 | PR-2487 | Audit PASS - waiting merge | #2487 open |
 | PR-2488 | In progress | #2488 open |
+| PR-2489 | Duplicate (see canonical row) |  |
 | PR-249 | In progress | #249 merged |
+| PR-2490 | Duplicate (see canonical row) |  |
 | PR-2491 | In progress | #2491 open (ready) |
+| PR-2492 | Duplicate (see canonical row) |  |
 | PR-2493 | In progress | #2493 open |
 | PR-2494 | In progress | #2494 open (ready) |
 | PR-2495 | In progress | #2495 open |
 | PR-2496 | In progress - audit fix | #2496 open |
+| PR-2497 | Duplicate (see canonical row) |  |
+| PR-2498 | Duplicate (see canonical row) |  |
+| PR-2499 | Duplicate (see canonical row) |  |
 | PR-250 | In progress | #250 merged |
+| PR-2500 | Duplicate (see canonical row) |  |
+| PR-2501 | Duplicate (see canonical row) |  |
+| PR-2502 | Duplicate (see canonical row) |  |
+| PR-2503 | Duplicate (see canonical row) |  |
+| PR-2504 | Duplicate (see canonical row) |  |
 | PR-2505 | In progress | #2505 open (ready) |
 | PR-2506 | Audit PASS - waiting merge | #2506 open (ready) |
 | PR-2507 | Carried by open PR | #2507 open |
@@ -3417,69 +4076,141 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-2515 | Carried by open PR | #2515 open (ready) |
 | PR-2516 | Carried by open PR | #2516 open (ready) |
 | PR-2517 | In progress | #2517 open (ready) |
+| PR-2518 | Duplicate (see canonical row) |  |
 | PR-2519 | In progress | #2519 open (ready) |
 | PR-252 | In progress | #252 merged |
+| PR-2520 | Duplicate (see canonical row) |  |
+| PR-2521 | Duplicate (see canonical row) |  |
 | PR-2522 | Audit PASS - waiting merge | #2522 open (ready) |
 | PR-2523 | In progress | #2523 open (ready) |
 | PR-2524 | Audit PASS - waiting merge | #2524 open (ready) |
+| PR-2525 | Duplicate (see canonical row) |  |
+| PR-2526 | Duplicate (see canonical row) |  |
 | PR-2527 | In progress | #2527 open (ready) |
+| PR-2528 | Duplicate (see canonical row) |  |
 | PR-2529 | Audit PASS - waiting merge | #2529 open (ready) |
 | PR-253 | In progress | #253 merged |
+| PR-2530 | Duplicate (see canonical row) |  |
+| PR-2531 | Duplicate (see canonical row) |  |
+| PR-2532 | Duplicate (see canonical row) |  |
 | PR-2533 | Audit PASS - waiting merge | #2533 open |
+| PR-2534 | Duplicate (see canonical row) |  |
+| PR-2535 | Duplicate (see canonical row) |  |
+| PR-2536 | Duplicate (see canonical row) |  |
+| PR-2537 | Duplicate (see canonical row) | #2537 open (ready) |
 | PR-2538 | In progress | #2538 open |
+| PR-2539 | Duplicate (see canonical row) |  |
 | PR-254 | In progress | #254 merged |
+| PR-2540 | Duplicate (see canonical row) |  |
+| PR-2541 | Duplicate (see canonical row) |  |
+| PR-2542 | Duplicate (see canonical row) |  |
+| PR-2543 | Duplicate (see canonical row) |  |
 | PR-2544 | In progress | #2544 (state unchecked) |
 | PR-2545 | Audit PASS - waiting merge | #2545 open |
 | PR-2546 | In progress | #2546 open |
 | PR-2547 | Audit PASS - waiting merge | #2547 open |
+| PR-2548 | Duplicate (see canonical row) |  |
 | PR-2549 | Audit PASS - waiting merge | #2549 open |
 | PR-255 | In progress | #255 merged |
+| PR-2550 | Duplicate (see canonical row) |  |
+| PR-2551 | Duplicate (see canonical row) |  |
 | PR-2552 | Audit PASS - waiting merge | #2552 open (ready) |
 | PR-2553 | Carried by open PR | #2553 open (ready) |
+| PR-2554 | Duplicate (see canonical row) | #2554 open (ready) |
+| PR-2555 | Duplicate (see canonical row) | #2555 open (ready) |
 | PR-2556 | Audit PASS - waiting merge | #2556 open (ready) |
 | PR-2557 | In progress | #2557 open |
 | PR-2558 | Audit PASS - waiting merge | #2558 open (ready) |
 | PR-2559 | In progress | #2559 open |
 | PR-256 | In progress | #256 merged |
 | PR-2560 | In progress | #2560 open |
+| PR-2561 | Duplicate (see canonical row) |  |
+| PR-2562 | Duplicate (see canonical row) |  |
 | PR-2563 | Carried by open PR | #2563 merged |
 | PR-2564 | Audit PASS - waiting merge | #2564 open |
+| PR-2565 | Duplicate (see canonical row) |  |
+| PR-2566 | Duplicate (see canonical row) |  |
 | PR-2567 | Carried by open PR | #2567 open |
+| PR-2568 | Duplicate (see canonical row) |  |
+| PR-2569 | Duplicate (see canonical row) |  |
 | PR-257 | In progress | #257 merged |
+| PR-2570 | Duplicate (see canonical row) |  |
+| PR-2571 | Duplicate (see canonical row) |  |
+| PR-2572 | Duplicate (see canonical row) |  |
 | PR-2573 | In progress | #2573, #3232 |
+| PR-2574 | Duplicate (see canonical row) |  |
 | PR-2575 | In progress | #2575 open |
+| PR-2576 | Duplicate (see canonical row) |  |
 | PR-2577 | Done | #2577 closed |
+| PR-2578 | Duplicate (see canonical row) |  |
+| PR-2579 | Duplicate (see canonical row) |  |
 | PR-258 | In progress | #258 merged |
 | PR-2580 | Audit PASS - waiting merge | #2580 open |
+| PR-2581 | Duplicate (see canonical row) |  |
+| PR-2582 | Duplicate (see canonical row) |  |
+| PR-2583 | Duplicate (see canonical row) |  |
 | PR-2584 | Audit PASS - waiting merge | #2584 open |
 | PR-2585 | Audit PASS - waiting merge | #2585 open |
 | PR-2586 | In progress | #2586 closed, #1971 |
 | PR-2587 | In progress - audit fix | #2587 closed, #1973 |
 | PR-2588 | Audit PASS - waiting merge | #2588 open (stacked) |
+| PR-2589 | Duplicate (see canonical row) |  |
 | PR-259 | In progress | #259 merged |
 | PR-2590 | In progress - audit fix | #2590 open |
+| PR-2591 | Duplicate (see canonical row) | #2591 closed, #1983 |
 | PR-2592 | Audit PASS - waiting merge | #2592 open (stacked) |
+| PR-2593 | Duplicate (see canonical row) | #2593 closed, #1999 |
 | PR-2594 | In progress - audit fix | #2594 open |
 | PR-2595 | In progress | #2595 closed, #2031 |
 | PR-2596 | Audit PASS - waiting merge | #2596 open |
+| PR-2597 | Duplicate (see canonical row) | #2597 closed, #2033 |
+| PR-2598 | Duplicate (see canonical row) |  |
 | PR-2599 | In progress | #2599 closed, #2039 |
 | PR-2600 | In progress - audit fix | #2600 open |
 | PR-2601 | In progress | #2601 closed, #2041 |
+| PR-2602 | Duplicate (see canonical row) |  |
+| PR-2603 | Duplicate (see canonical row) |  |
 | PR-2604 | Audit PASS - waiting merge | #2604 open (ready) |
 | PR-2605 | Audit PASS - waiting merge | #2605 open (ready) |
 | PR-2606 | Audit PASS - waiting merge | #2606 open (ready) |
+| PR-2607 | Duplicate (see canonical row) |  |
+| PR-2608 | Duplicate (see canonical row) |  |
 | PR-2609 | In progress | #2609 open |
+| PR-2610 | Duplicate (see canonical row) |  |
 | PR-2611 | Audit PASS - waiting merge | #2611 open |
+| PR-2612 | Duplicate (see canonical row) |  |
 | PR-2613 | Carried by open PR |  |
+| PR-2614 | Duplicate (see canonical row) |  |
+| PR-2615 | Duplicate (see canonical row) |  |
 | PR-2616 | Audit PASS - waiting merge | #2616 open |
+| PR-2617 | Duplicate (see canonical row) |  |
 | PR-2618 | Audit PASS - waiting merge | #2618 open |
+| PR-2619 | Duplicate (see canonical row) |  |
 | PR-262 | In progress | #262 merged |
+| PR-2620 | Duplicate (see canonical row) |  |
+| PR-2621 | Duplicate (see canonical row) |  |
+| PR-2622 | Duplicate (see canonical row) |  |
+| PR-2623 | Duplicate (see canonical row) |  |
+| PR-2624 | Duplicate (see canonical row) |  |
 | PR-2625 | Audit PASS - waiting merge | #2625 open |
+| PR-2626 | Duplicate (see canonical row) |  |
+| PR-2627 | Duplicate (see canonical row) |  |
 | PR-2628 | In progress | #2628 open (ready) |
+| PR-2629 | Duplicate (see canonical row) |  |
+| PR-2630 | Duplicate (see canonical row) |  |
+| PR-2631 | Duplicate (see canonical row) |  |
+| PR-2632 | Duplicate (see canonical row) |  |
+| PR-2633 | Duplicate (see canonical row) |  |
+| PR-2634 | Duplicate (see canonical row) |  |
+| PR-2635 | Duplicate (see canonical row) |  |
+| PR-2636 | Duplicate (see canonical row) |  |
+| PR-2637 | Duplicate (see canonical row) |  |
 | PR-2638 | Audit PASS - waiting merge | #2638 |
 | PR-2639 | Audit PASS - waiting merge | #2639 open |
 | PR-264 | In progress | #264 merged |
 | PR-2640 | Audit PASS - waiting merge | #2640 open |
+| PR-2641 | Duplicate (see canonical row) |  |
+| PR-2642 | Duplicate (see canonical row) |  |
 | PR-2643 | In progress | #2643 |
 | PR-2644 | Carried by open PR |  |
 | PR-2645 | Audit PASS - waiting merge | #2645 |
@@ -3488,33 +4219,74 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-2649 | Audit PASS - waiting merge | #2649 open |
 | PR-265 | In progress | #265 merged |
 | PR-2650 | In progress | #2650 |
+| PR-2651 | Duplicate (see canonical row) |  |
 | PR-2652 | Audit PASS - waiting merge | #2652 open |
 | PR-2653 | Carried by open PR | #2653 open |
+| PR-2654 | Duplicate (see canonical row) |  |
+| PR-2655 | Duplicate (see canonical row) |  |
+| PR-2656 | Duplicate (see canonical row) |  |
+| PR-2657 | Duplicate (see canonical row) |  |
+| PR-2658 | Duplicate (see canonical row) |  |
+| PR-2659 | Duplicate (see canonical row) |  |
 | PR-266 | In progress | #266 merged |
 | PR-2660 | In progress - needs audit | #2660 open |
+| PR-2661 | Duplicate (see canonical row) |  |
+| PR-2662 | Duplicate (see canonical row) | carrier #3206 merged |
+| PR-2663 | Duplicate (see canonical row) |  |
+| PR-2664 | Duplicate (see canonical row) |  |
+| PR-2665 | Duplicate (see canonical row) |  |
+| PR-2666 | Duplicate (see canonical row) |  |
+| PR-2667 | Duplicate (see canonical row) |  |
 | PR-2668 | Carried by open PR | #2668 open |
 | PR-2669 | In progress - needs audit | #2669 open |
+| PR-2670 | Duplicate (see canonical row) |  |
+| PR-2671 | Duplicate (see canonical row) |  |
+| PR-2672 | Duplicate (see canonical row) |  |
+| PR-2673 | Duplicate (see canonical row) |  |
 | PR-2674 | In progress | #2674 open |
 | PR-2675 | Audit PASS - waiting merge | #2675 open |
+| PR-2676 | Duplicate (see canonical row) |  |
+| PR-2677 | Duplicate (see canonical row) |  |
+| PR-2678 | Duplicate (see canonical row) |  |
+| PR-2679 | Duplicate (see canonical row) |  |
+| PR-2680 | Duplicate (see canonical row) |  |
+| PR-2681 | Duplicate (see canonical row) |  |
+| PR-2682 | Duplicate (see canonical row) |  |
 | PR-2683 | In progress | #2683 open |
 | PR-2684 | In progress | #2684 open |
+| PR-2685 | Duplicate (see canonical row) |  |
+| PR-2686 | Duplicate (see canonical row) |  |
+| PR-2687 | Duplicate (see canonical row) |  |
+| PR-2688 | Duplicate (see canonical row) |  |
 | PR-2689 | In progress | #2689 (closed, Muse reopening) |
 | PR-2690 | Audit PASS - waiting merge | #2690 open |
 | PR-2691 | Audit PASS - waiting merge | #2691, #3210 |
+| PR-2692 | Duplicate (see canonical row) |  |
+| PR-2693 | Duplicate (see canonical row) |  |
 | PR-2694 | Carried by open PR | #2694 open |
+| PR-2695 | Duplicate (see canonical row) |  |
+| PR-2696 | Duplicate (see canonical row) |  |
 | PR-2697 | In progress - audit fix | #2697 open |
 | PR-2698 | Audit PASS - waiting merge | #2698, #3229 |
+| PR-2699 | Duplicate (see canonical row) |  |
 | PR-270 | In progress | #270 merged |
 | PR-2700 | In progress | #2700 open |
+| PR-2701 | Duplicate (see canonical row) |  |
 | PR-2702 | In progress | #2702 open |
+| PR-2703 | Duplicate (see canonical row) |  |
 | PR-2704 | Audit PASS - waiting merge | #2704, #3230 |
+| PR-2705 | Duplicate (see canonical row) |  |
 | PR-2706 | In progress | #2706, #3231 |
+| PR-2707 | Duplicate (see canonical row) |  |
+| PR-2708 | Duplicate (see canonical row) |  |
 | PR-2709 | Audit PASS - waiting merge | #2709 open |
 | PR-271 | In progress | #271 merged |
 | PR-2710 | In progress | #2710 open |
 | PR-2711 | Audit PASS - waiting merge | #2711 open |
+| PR-2712 | Duplicate (see canonical row) |  |
 | PR-2713 | In progress | #2713 open |
 | PR-2714 | Audit PASS - waiting merge | #2714 open |
+| PR-2715 | Duplicate (see canonical row) |  |
 | PR-2716 | Audit PASS - waiting merge | #2716, #3233 |
 | PR-2717 | Audit PASS - waiting merge | #2717 |
 | PR-2718 | In progress | #2718 |
@@ -3523,14 +4295,22 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-2720 | Audit PASS - waiting merge | #2720 |
 | PR-2721 | In progress | #2721 |
 | PR-2722 | In progress | #2722 open |
+| PR-2723 | Duplicate (see canonical row) |  |
+| PR-2724 | Duplicate (see canonical row) |  |
 | PR-2725 | In progress | #2725 open |
 | PR-2726 | Audit PASS - waiting merge | #2726, #3236 |
+| PR-2727 | Duplicate (see canonical row) |  |
 | PR-2728 | Audit PASS - waiting merge | #2728 open |
+| PR-2729 | Duplicate (see canonical row) |  |
 | PR-273 | In progress | #273 merged |
 | PR-2730 | Audit PASS - waiting merge | #2730 open |
 | PR-2731 | Audit PASS - waiting merge | #2731, #3237 |
+| PR-2732 | Duplicate (see canonical row) |  |
 | PR-2733 | In progress | #3276 |
 | PR-2734 | In progress | #2734 open |
+| PR-2735 | Duplicate (see canonical row) |  |
+| PR-2736 | Duplicate (see canonical row) |  |
+| PR-2737 | Duplicate (see canonical row) |  |
 | PR-2738 | Audit PASS - waiting merge | #2738 open (ready), #3250 |
 | PR-2739 | In progress | #2739 merged |
 | PR-274 | In progress | #274 merged |
@@ -3547,35 +4327,70 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-275 | In progress | #275 merged |
 | PR-2750 | Audit PASS - waiting merge | #2750 |
 | PR-2751 | Audit PASS - waiting merge | #2751 |
+| PR-2752 | Duplicate (see canonical row) |  |
 | PR-2753 | Audit PASS - waiting merge | #2753 open |
 | PR-2754 | Audit PASS - waiting merge | #2754 open |
+| PR-2755 | Duplicate (see canonical row) |  |
+| PR-2756 | Duplicate (see canonical row) |  |
+| PR-2757 | Duplicate (see canonical row) |  |
+| PR-2758 | Duplicate (see canonical row) |  |
+| PR-2759 | Duplicate (see canonical row) |  |
 | PR-276 | In progress | #276 merged |
+| PR-2760 | Duplicate (see canonical row) |  |
+| PR-2761 | Duplicate (see canonical row) |  |
+| PR-2762 | Duplicate (see canonical row) |  |
 | PR-2763 | Audit PASS - waiting merge | #2763 open |
 | PR-2764 | Audit PASS - waiting merge | #2764 open |
 | PR-2765 | In progress | #2765 closed (duplicate of #2100) |
 | PR-2766 | Carried by open PR | #2766, #3239 |
 | PR-2767 | Audit PASS - waiting merge | #2767 open |
 | PR-2768 | Audit PASS - waiting merge | #2768 open |
+| PR-2769 | Duplicate (see canonical row) |  |
 | PR-277 | In progress | #277 merged |
+| PR-2770 | Duplicate (see canonical row) |  |
 | PR-2771 | Audit PASS - waiting merge | #2771 open |
 | PR-2772 | In progress | #2772 open |
+| PR-2773 | Duplicate (see canonical row) |  |
+| PR-2774 | Duplicate (see canonical row) |  |
 | PR-2775 | Audit PASS - waiting merge | #2775, #3240 |
 | PR-2776 | In progress | #2776 open |
+| PR-2777 | Duplicate (see canonical row) |  |
 | PR-2778 | In progress | #2778 open |
+| PR-2779 | Duplicate (see canonical row) |  |
 | PR-278 | In progress | #278 merged |
 | PR-2780 | Audit PASS - waiting merge | #2780 open |
 | PR-2781 | Audit PASS - waiting merge | #2781 open |
+| PR-2782 | Duplicate (see canonical row) | #2782 open |
 | PR-2783 | In progress | #2783 open |
+| PR-2784 | Duplicate (see canonical row) | #2784 open |
+| PR-2785 | Duplicate (see canonical row) | #2785 open |
+| PR-2786 | Duplicate (see canonical row) | #2786 open |
 | PR-2787 | In progress | #2787 open |
+| PR-2788 | Duplicate (see canonical row) | #2788 open |
+| PR-2789 | Duplicate (see canonical row) | #2789 open |
 | PR-279 | In progress | #279 merged |
+| PR-2790 | Duplicate (see canonical row) | #2790 open |
 | PR-2791 | In progress | #2791 open |
+| PR-2792 | Duplicate (see canonical row) | #2792 open |
+| PR-2793 | Duplicate (see canonical row) | #2793 open |
 | PR-2794 | Audit PASS - waiting merge | #2794 open |
+| PR-2795 | Duplicate (see canonical row) | #2795 open |
+| PR-2796 | Duplicate (see canonical row) | #2796 open |
 | PR-2797 | Audit PASS - waiting merge | #2797 open |
+| PR-2798 | Duplicate (see canonical row) | #2798 open |
+| PR-2799 | Duplicate (see canonical row) | #1840 open (ready) |
 | PR-280 | In progress | #280 merged |
 | PR-2800 | Audit PASS - waiting merge | #1406 open (ready), #3277 |
+| PR-2801 | Duplicate (see canonical row) | #2801 open (ready) |
+| PR-2802 | Duplicate (see canonical row) | #2802 open (ready) |
 | PR-2803 | Carried by open PR | #2803 open (ready) |
 | PR-2804 | Audit PASS - waiting merge | #2804 open (ready) |
+| PR-2805 | Duplicate (see canonical row) | #2805 open (ready) |
+| PR-2806 | Duplicate (see canonical row) | #2806 open (ready) |
+| PR-2807 | Duplicate (see canonical row) | #2807 open (ready) |
+| PR-2808 | Duplicate (see canonical row) |  |
 | PR-2809 | Audit PASS - waiting merge | #2809 |
+| PR-2810 | Duplicate (see canonical row) | #2810 open (ready) |
 | PR-2811 | Carried by open PR | #2811 open |
 | PR-2812 | Carried by open PR | #2812 open |
 | PR-2813 | Audit PASS - waiting merge | #2813 open |
@@ -3583,12 +4398,14 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-2815 | Audit PASS - waiting merge | #2815 |
 | PR-2816 | Audit PASS - waiting merge | #2816 |
 | PR-2817 | In progress | #2817 open |
+| PR-2818 | Duplicate (see canonical row) | #2818 open (draft) |
 | PR-2819 | Carried by open PR | #2819 open |
 | PR-2820 | Audit PASS - waiting merge | #2820 |
 | PR-2821 | Audit PASS - waiting merge | #2821 |
 | PR-2822 | Audit PASS - waiting merge | #2822 |
 | PR-2823 | In progress | #2823 open (ready) |
 | PR-2824 | Audit PASS - waiting merge | #2824 |
+| PR-2825 | Duplicate (see canonical row) | #2825 |
 | PR-2826 | Carried by open PR | #2826 |
 | PR-2827 | Audit PASS - waiting merge | #2827 |
 | PR-2828 | Audit PASS - waiting merge | #2828 |
@@ -3602,8 +4419,17 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-2835 | Audit PASS - waiting merge | #2835 open (ready) |
 | PR-2836 | Carried by open PR | #2836 open (ready) |
 | PR-2837 | In progress | #2837 open (ready) |
+| PR-2838 | Duplicate (see canonical row) | #2838 closed (draft); content on main per Package A (docs/repo-files-followup) |
+| PR-2839 | Duplicate (see canonical row) | #2839 closed (draft); content on main per Package A (docs/repo-files-followup) |
 | PR-284 | In progress | #284 merged |
+| PR-2840 | Duplicate (see canonical row) | #2840 closed (draft); content on main per Package A (docs/repo-files-followup) |
+| PR-2841 | Duplicate (see canonical row) | #2841 closed (draft); content on main per Package A (docs/repo-files-followup) |
+| PR-2842 | Duplicate (see canonical row) | #2842 closed (draft); content on main per Package A (docs/repo-files-followup) |
+| PR-2843 | Duplicate (see canonical row) | #2843 closed (draft); content on main per Package A (docs/repo-files-followup) |
+| PR-2844 | Duplicate (see canonical row) | #2844 closed (draft); content on main per Package A (docs/repo-files-followup) |
+| PR-2845 | Duplicate (see canonical row) | #2845 closed (draft); content on main per Package A (docs/repo-files-followup) |
 | PR-2846 | In progress | #2846 closed (draft); content on main per Package A (docs/repo-files-followup), #3243 |
+| PR-2847 | Duplicate (see canonical row) | #2847 open (draft) |
 | PR-2848 | Audit PASS - waiting merge | #2848 open (ready) |
 | PR-2849 | In progress | #2849 open |
 | PR-285 | In progress | #285 merged |
@@ -3644,9 +4470,12 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-2881 | In progress | #2881 open (ready) |
 | PR-2882 | In progress | #2882 open (ready) |
 | PR-2883 | In progress | #2883 open (ready) |
+| PR-2884 | Duplicate (see canonical row) | #2884 open (draft) |
+| PR-2885 | Duplicate (see canonical row) | #2885 open (draft) |
 | PR-2886 | Audit PASS - waiting merge | #2886 |
 | PR-2887 | Audit PASS - waiting merge | #2887 |
 | PR-2888 | Carried by open PR | #2888 |
+| PR-2889 | Duplicate (see canonical row) |  |
 | PR-289 | In progress | #289 merged |
 | PR-2890 | Carried by open PR | #2890 |
 | PR-2891 | Audit PASS - waiting merge | #2891 open |
@@ -3654,39 +4483,62 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-2893 | Audit PASS - waiting merge | #2893 open |
 | PR-2894 | In progress | #2894 |
 | PR-2895 | In progress | #2895 |
+| PR-2896 | Duplicate (see canonical row) |  |
+| PR-2897 | Duplicate (see canonical row) |  |
+| PR-2898 | Duplicate (see canonical row) |  |
 | PR-2899 | Audit PASS - waiting merge | #2899 open (ready) |
+| PR-2900 | Duplicate (see canonical row) |  |
+| PR-2901 | Duplicate (see canonical row) |  |
+| PR-2902 | Duplicate (see canonical row) |  |
 | PR-2903 | In progress | #2903 open |
 | PR-2904 | Audit PASS - waiting merge | #2904 open (ready) |
 | PR-2905 | Audit PASS - waiting merge | #2905 |
+| PR-2906 | Duplicate (see canonical row) |  |
 | PR-2907 | Audit PASS - waiting merge | #2907 open (ready) |
+| PR-2908 | Duplicate (see canonical row) | #2908 open (ready) |
 | PR-2909 | Audit PASS - waiting merge | #2909 open (ready) |
 | PR-291 | In progress | #291 merged |
+| PR-2910 | Duplicate (see canonical row) | #2910 open (ready) |
 | PR-2911 | Audit PASS - waiting merge | #2911 open |
+| PR-2912 | Duplicate (see canonical row) |  |
 | PR-2913 | Audit PASS - waiting merge | #2913 open (draft) |
 | PR-2914 | In progress | #2914 open (ready) |
 | PR-2915 | In progress - needs audit | #2915 open (ready) |
 | PR-2916 | Carried by open PR | #2916 open (ready) |
+| PR-2917 | Duplicate (see canonical row) | #2917 open (ready) |
+| PR-2918 | Duplicate (see canonical row) | #2918 closed (carried by #2936 merged) |
 | PR-2919 | Done | #2919 closed (carried by #2936 merged) |
 | PR-292 | In progress | #292 merged |
+| PR-2920 | Duplicate (see canonical row) | #2920 closed (carried by #2936 merged) |
 | PR-2921 | Done |  |
 | PR-2922 | Audit PASS - waiting merge | #2922 open (ready) |
 | PR-2923 | Audit PASS - waiting merge | #2923 open (ready) |
 | PR-2924 | Audit PASS - waiting merge | #2924 open (ready) |
+| PR-2925 | Duplicate (see canonical row) |  |
 | PR-2926 | Carried by open PR | #2926 open (ready) |
-| PR-2927 | Carried by open PR | #2927 closed; #2886 open (different implementation: NewMovementDialog, not the page) |
+| PR-2927 | Done | #2927 closed; #2886 open (different implementation: NewMovementDialog, not the page) |
 | PR-2928 | Audit PASS - waiting merge | #2928 open (ready) |
 | PR-2929 | Carried by open PR | #2929 open (ready) |
 | PR-293 | In progress | #293 merged |
 | PR-2930 | Audit PASS - waiting merge | #2930 open (ready) |
 | PR-2931 | Carried by open PR | #2931 open (ready); carrier #2892 |
 | PR-2932 | Audit PASS - waiting merge | #2932 open (ready) |
+| PR-2933 | Duplicate (see canonical row) | #2933 open (draft) |
+| PR-2934 | Duplicate (see canonical row) | #2934 open (draft) |
+| PR-2935 | Duplicate (see canonical row) | #2935 open (draft) |
+| PR-2936 | Duplicate (see canonical row) | #2936 merged |
 | PR-2937 | Audit PASS - waiting merge | #2937 draft |
 | PR-2938 | Audit PASS - waiting merge | #2938 draft |
 | PR-2939 | Audit PASS - waiting merge | #2939 open |
 | PR-294 | In progress | #294 merged |
 | PR-2940 | Audit PASS - waiting merge | #2940 open |
+| PR-2941 | Duplicate (see canonical row) |  |
+| PR-2942 | Duplicate (see canonical row) | #2942 |
+| PR-2943 | Duplicate (see canonical row) | #2943 |
 | PR-2944 | Carried by open PR | #2944 |
 | PR-2945 | In progress | #2945 |
+| PR-2946 | Duplicate (see canonical row) | #2946 merged |
+| PR-2947 | Duplicate (see canonical row) | #2947 draft |
 | PR-2948 | Audit PASS - waiting merge | #2948 draft |
 | PR-2949 | Audit PASS - waiting merge | #2949 open |
 | PR-295 | In progress | #295 merged |
@@ -3696,23 +4548,32 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-2953 | Audit PASS - waiting merge | #2953 open |
 | PR-2954 | Audit PASS - waiting merge | #2954 open |
 | PR-2955 | Carried by open PR | #2955 open |
+| PR-2956 | Duplicate (see canonical row) | #2956 |
+| PR-2957 | Duplicate (see canonical row) | #2957 open |
 | PR-2958 | Audit PASS - waiting merge | #2958 draft, #3251 |
+| PR-2959 | Duplicate (see canonical row) | #2959 open |
+| PR-2960 | Duplicate (see canonical row) | #2960 open |
 | PR-2961 | In progress | #2961 open |
 | PR-2962 | Audit PASS - waiting merge | #2962 open |
+| PR-2963 | Duplicate (see canonical row) | #2963 closed; carried by #2980 (open) |
 | PR-2964 | Audit PASS - waiting merge | #2964 open |
+| PR-2965 | Duplicate (see canonical row) | #2965 open |
 | PR-2966 | Audit PASS - waiting merge | #2966 open |
 | PR-2967 | In progress | #2967 open |
 | PR-2968 | Audit PASS - waiting merge | #2968 open |
+| PR-2969 | Duplicate (see canonical row) | #2969 open |
 | PR-297 | In progress | #297 merged |
 | PR-2970 | Audit PASS - waiting merge | #2970 open |
 | PR-2971 | Audit PASS - waiting merge | #2971 open |
 | PR-2972 | In progress - audit fix | #2972 open |
 | PR-2973 | In progress | #2973 closed; carried by #3004 (open) |
+| PR-2974 | Duplicate (see canonical row) | #2974 open |
 | PR-2975 | Audit PASS - waiting merge | #2975 open |
 | PR-2976 | Audit PASS - waiting merge | #2976 open |
 | PR-2977 | Audit PASS - waiting merge | #2977 open |
 | PR-2978 | Audit PASS - waiting merge | #2978 open |
 | PR-2979 | In progress | #2979 open |
+| PR-2980 | Duplicate (see canonical row) | #2980 open |
 | PR-2981 | In progress | #2981 closed; carried by #2984 (open) |
 | PR-2982 | Audit PASS - waiting merge | #2982 open |
 | PR-2983 | Audit PASS - waiting merge | #2983 open |
@@ -3723,6 +4584,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-2988 | Audit PASS - waiting merge | #2988 open |
 | PR-2989 | In progress | #2989 open |
 | PR-299 | In progress | #299 merged |
+| PR-2990 | Duplicate (see canonical row) | #2990 closed; content on main via merged #2974 (git ancestor of main) |
 | PR-2991 | In progress | #2991 open |
 | PR-2992 | Audit PASS - waiting merge | #2992 open |
 | PR-2993 | Audit PASS - waiting merge | #2993 open |
@@ -3730,6 +4592,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-2995 | Carried by open PR | #2995 open |
 | PR-2996 | Carried by open PR | #2996 open |
 | PR-2997 | Audit PASS - waiting merge | #2997 open |
+| PR-2998 | Duplicate (see canonical row) | #2998 open |
 | PR-2999 | Carried by open PR | #2999 open |
 | PR-300 | In progress | #300 merged |
 | PR-3000 | In progress | #3000 closed; carried by #3005 and #3002 (open) |
@@ -3744,6 +4607,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-3009 | Audit PASS - waiting merge | #3009 |
 | PR-301 | In progress | #301 merged |
 | PR-3010 | Audit PASS - waiting merge | #3010 |
+| PR-3011 | Duplicate (see canonical row) | #3011 |
 | PR-3012 | Carried by open PR | #3012 |
 | PR-3013 | Audit PASS - waiting merge | #3013 open |
 | PR-3014 | Audit PASS - waiting merge | #3014 |
@@ -3753,8 +4617,9 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-3018 | Carried by open PR | #3018 |
 | PR-3019 | Carried by open PR | #3019 open |
 | PR-302 | In progress | #302 merged |
+| PR-3020 | Duplicate (see canonical row) | #3020 |
 | PR-3021 | Carried by open PR | #3021 |
-| PR-3022 | Audit PASS - waiting merge | #3022 |
+| PR-3022 | In progress - needs audit | #3022 |
 | PR-3023 | Carried by open PR | #3023 |
 | PR-3024 | Audit PASS - waiting merge | #3024 |
 | PR-3025 | In progress - audit fix | #3025 |
@@ -3774,6 +4639,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-3038 | Audit PASS - waiting merge | #3038 |
 | PR-3039 | Audit PASS - waiting merge | #3039 |
 | PR-304 | In progress | #304 merged |
+| PR-3040 | Duplicate (see canonical row) | #3040 |
 | PR-3041 | Audit PASS - waiting merge | #3041 |
 | PR-3042 | Audit PASS - waiting merge | #3042 |
 | PR-3043 | Audit PASS - waiting merge | #3043 |
@@ -3795,6 +4661,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-3058 | Carried by open PR | #3058 |
 | PR-3059 | Audit PASS - waiting merge | #3059 |
 | PR-306 | In progress | #306 merged |
+| PR-3060 | Duplicate (see canonical row) | #3060 |
 | PR-3061 | Audit PASS - waiting merge | #3061 |
 | PR-3062 | Audit PASS - waiting merge | #3062 |
 | PR-3063 | Audit PASS - waiting merge | #3063 |
@@ -3820,6 +4687,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-3081 | Audit PASS - waiting merge | #3081 |
 | PR-3082 | Audit PASS - waiting merge | #3082 |
 | PR-3083 | In progress | #3083 |
+| PR-3084 | Duplicate (see canonical row) | #3084 |
 | PR-3085 | In progress | #3085 |
 | PR-3086 | Audit PASS - waiting merge | #3086 |
 | PR-3087 | Audit PASS - waiting merge | #3087 |
@@ -3872,6 +4740,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-3131 | Carried by open PR | #3131 |
 | PR-3132 | Audit PASS - waiting merge | #3132 |
 | PR-3133 | Audit PASS - waiting merge | #3133 |
+| PR-3134 | Duplicate (see canonical row) | #3134, #3218 |
 | PR-3135 | Audit PASS - waiting merge | #3135 |
 | PR-3136 | In progress | #3136 |
 | PR-3137 | Audit PASS - waiting merge | #3137 |
@@ -3941,9 +4810,12 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-3195 | In progress | #3195 |
 | PR-3196 | Audit PASS - waiting merge |  |
 | PR-3197 | Audit PASS - waiting merge | #3197 |
+| PR-3198 | Duplicate (see canonical row) | #3198 |
 | PR-3199 | Audit PASS - waiting merge | #3199 |
 | PR-320 | In progress | #320 merged |
 | PR-3200 | In progress - audit fix | #3200 |
+| PR-3201 | Duplicate (see canonical row) | #3201 |
+| PR-3202 | Duplicate (see canonical row) | #3202 open (duplicate-of #598) |
 | PR-3203 | Audit PASS - waiting merge | #3203 |
 | PR-3204 | Audit PASS - waiting merge | #3204 |
 | PR-3205 | Carried by open PR |  |
@@ -3979,6 +4851,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-3235 | Audit PASS - waiting merge | #3235 |
 | PR-3236 | Audit PASS - waiting merge | #3236 |
 | PR-3237 | In progress - audit fix | #3237 |
+| PR-3238 | Duplicate (see canonical row) | #3238 |
 | PR-3239 | Audit PASS - waiting merge | #3239 |
 | PR-324 | In progress | #324 merged |
 | PR-3240 | Audit PASS - waiting merge | #3240 |
@@ -3988,7 +4861,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-3244 | Audit PASS - waiting merge | #3244 open |
 | PR-3245 | Audit PASS - waiting merge | #3245 open |
 | PR-3246 | Audit PASS - waiting merge | #3246 open |
-| PR-3247 | Carried by open PR | #3247 open |
+| PR-3247 | In progress - audit fix | #3247 open |
 | PR-3248 | In progress | #3248 open |
 | PR-3249 | In progress - audit fix | #3249 |
 | PR-325 | In progress | #325 merged |
@@ -4043,6 +4916,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-3294 | Audit PASS - waiting merge | #3294 |
 | PR-3295 | Audit PASS - waiting merge | #3295 |
 | PR-3296 | In progress - audit fix | #3296 |
+| PR-3297 | Duplicate (see canonical row) | #3297 |
 | PR-3298 | Audit PASS - waiting merge | #3298 |
 | PR-3299 | In progress - audit fix | #3299 |
 | PR-330 | In progress | #330 merged |
@@ -4052,16 +4926,19 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-3303 | Audit PASS - waiting merge | #3303 |
 | PR-3304 | Audit PASS - waiting merge | #3304 |
 | PR-3305 | Audit PASS - waiting merge | #3305 |
+| PR-3306 | Duplicate (see canonical row) | #3306 |
 | PR-3307 | Audit PASS - waiting merge | #3307 |
 | PR-3308 | Audit PASS - waiting merge | #3308 |
 | PR-3309 | Audit PASS - waiting merge | #3309 |
 | PR-331 | In progress | #331 merged |
 | PR-3310 | Audit PASS - waiting merge | #3310 |
+| PR-3311 | Duplicate (see canonical row) | #3311 |
 | PR-3312 | Audit PASS - waiting merge | #3312 |
 | PR-3313 | Audit PASS - waiting merge | #3313 |
 | PR-3314 | Audit PASS - waiting merge | #3314 |
 | PR-3315 | Audit PASS - waiting merge | #3315 |
 | PR-3316 | Carried by open PR | #3316 |
+| PR-3317 | Duplicate (see canonical row) | #3317 |
 | PR-3318 | In progress | #3318 |
 | PR-3319 | Audit PASS - waiting merge | #3319 |
 | PR-3320 | Audit PASS - waiting merge | #3320 |
@@ -4072,11 +4949,13 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-3325 | In progress - audit fix | #3325 |
 | PR-3326 | Audit PASS - waiting merge |  |
 | PR-3327 | Audit PASS - waiting merge |  |
-| PR-3328 | Carried by open PR | #3328 |
+| PR-3328 | In progress - audit fix | #3328 |
 | PR-3329 | Audit PASS - waiting merge | #3329 |
 | PR-333 | In progress | #333 merged |
+| PR-3330 | Duplicate (see canonical row) | #3330 |
 | PR-3331 | In progress | #3331 |
 | PR-3332 | In progress | #3332 |
+| PR-3333 | Duplicate (see canonical row) | #3333 merged |
 | PR-3334 | Carried by open PR |  |
 | PR-3335 | Audit PASS - waiting merge | #3335 |
 | PR-3336 | In progress | #3336 open |
@@ -4084,19 +4963,26 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-3338 | Audit PASS - waiting merge | #3338 |
 | PR-3339 | Audit PASS - waiting merge | #3339 |
 | PR-3340 | Carried by open PR | #3340 |
+| PR-3341 | Duplicate (see canonical row) | #3341 open |
+| PR-3342 | Duplicate (see canonical row) | #3342 |
 | PR-3343 | Audit PASS - waiting merge |  |
 | PR-3344 | Audit PASS - waiting merge | #3344 |
 | PR-3345 | Audit PASS - waiting merge |  |
 | PR-3346 | In progress - needs audit |  |
 | PR-3347 | In progress - audit fix | #3347 |
 | PR-3348 | Audit PASS - waiting merge | #3348 open |
+| PR-3349 | Duplicate (see canonical row) | #3349 open |
 | PR-335 | In progress | #335 merged |
 | PR-3350 | Audit PASS - waiting merge | #3350 open |
+| PR-3351 | Duplicate (see canonical row) | #3351 open |
 | PR-3352 | Audit PASS - waiting merge | #3352 open |
 | PR-3353 | Audit PASS - waiting merge | #3353 open |
+| PR-3354 | Duplicate (see canonical row) | #3354 open |
 | PR-3355 | Audit PASS - waiting merge |  |
 | PR-3356 | Audit PASS - waiting merge | #3356 |
+| PR-3357 | Duplicate (see canonical row) | #3357 open |
 | PR-3358 | Audit PASS - waiting merge |  |
+| PR-3359 | Duplicate (see canonical row) | #3359 open |
 | PR-3360 | Carried by open PR | #3360 open |
 | PR-3361 | Carried by open PR |  |
 | PR-3362 | Carried by open PR | #3362 open |
@@ -4112,11 +4998,14 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-3371 | Audit PASS - waiting merge | #3371 |
 | PR-3372 | Audit PASS - waiting merge | #3372 |
 | PR-3373 | Audit PASS - waiting merge | #3373 open |
+| PR-3374 | Duplicate (see canonical row) | #3374 open |
+| PR-3375 | Duplicate (see canonical row) | #3375 open |
 | PR-3376 | Audit PASS - waiting merge |  |
 | PR-3377 | In progress - audit fix | #3377 open |
 | PR-3378 | Audit PASS - waiting merge | #3378 open |
 | PR-3379 | In progress | #3379 merged |
 | PR-3380 | In progress | #3380 open |
+| PR-3381 | Duplicate (see canonical row) | #3381 open |
 | PR-3382 | Audit PASS - waiting merge | #3382 open |
 | PR-3383 | In progress | #3383 merged |
 | PR-3384 | Audit PASS - waiting merge | #3384 open |
@@ -4130,6 +5019,8 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-3391 | Carried by open PR | #3391 open (draft) |
 | PR-3392 | In progress |  |
 | PR-3393 | Audit PASS - waiting merge | #3393 open (draft) |
+| PR-3394 | Duplicate (see canonical row) | #3394 open (draft) |
+| PR-3395 | Duplicate (see canonical row) | #3395 open (draft) |
 | PR-3396 | Audit PASS - waiting merge | #3396 open (draft) |
 | PR-3397 | Audit PASS - waiting merge | #3397 open (draft) |
 | PR-3398 | Audit PASS - waiting merge | #3398 open (draft) |
@@ -4138,8 +5029,9 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-3400 | Audit PASS - waiting merge | #3400 open (draft) |
 | PR-3401 | Audit PASS - waiting merge |  |
 | PR-3402 | Carried by open PR | #3402 open (draft) |
+| PR-3403 | Duplicate (see canonical row) | #3403 open (draft) |
 | PR-3404 | Audit PASS - waiting merge |  |
-| PR-3405 | Audit PASS - waiting merge |  |
+| PR-3405 | In progress - needs audit |  |
 | PR-3406 | Audit PASS - waiting merge |  |
 | PR-3407 | Audit PASS - waiting merge |  |
 | PR-3408 | Audit PASS - waiting merge |  |
@@ -4157,6 +5049,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-3419 | Audit PASS - waiting merge |  |
 | PR-342 | In progress | #342 merged |
 | PR-3420 | Carried by open PR |  |
+| PR-3421 | Duplicate (see canonical row) | #3421 open |
 | PR-3422 | In progress - audit fix |  |
 | PR-3423 | Audit PASS - waiting merge | #3423 open |
 | PR-3424 | Audit PASS - waiting merge | #3424 open |
@@ -4164,10 +5057,13 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-3426 | In progress | #3426 open |
 | PR-3427 | Carried by open PR |  |
 | PR-3428 | Audit PASS - waiting merge | #3428 open |
+| PR-3429 | Duplicate (see canonical row) | #3429 open |
 | PR-343 | In progress | #343 merged |
 | PR-3430 | Audit PASS - waiting merge | #3430 open (draft) |
 | PR-3431 | مستبدل (superseded by #3445), closed unm | #3431 open |
+| PR-3432 | Duplicate (see canonical row) | #3432 open |
 | PR-3433 | In progress | #3433 open |
+| PR-3434 | Duplicate (see canonical row) | #3434 open |
 | PR-3435 | In progress | #3435 open |
 | PR-3436 | In progress - audit fix | #3436 open |
 | PR-3437 | In progress | #3437 open |
@@ -4178,10 +5074,12 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-3442 | In progress | #3442 |
 | PR-3443 | In progress | #3443 |
 | PR-3444 | In progress | #3444 |
+| PR-3445 | Duplicate (see canonical row) | #3445 open |
 | PR-3446 | Audit PASS - waiting merge | #3446 open |
 | PR-3447 | In progress | #3447 open |
 | PR-3448 | In progress | #3448 open |
 | PR-3449 | Audit PASS - waiting merge | #3449 open |
+| PR-3450 | Duplicate (see canonical row) | #3450 open |
 | PR-3451 | Carried by open PR | #3451 open |
 | PR-3452 | In progress | #3452 merged |
 | PR-3453 | In progress | #3453 open |
@@ -4189,24 +5087,32 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-3455 | Audit PASS - waiting merge | #3455 open |
 | PR-3456 | In progress | #3456 open |
 | PR-3457 | Carried by open PR | #3457 open |
-| PR-3459 | Carried by open PR | #3459 open |
+| PR-3458 | Duplicate (see canonical row) | #3458 open |
+| PR-3459 | In progress - audit fix | #3459 open |
 | PR-346 | In progress | #346 merged |
 | PR-3460 | Carried by open PR | #3460 open |
 | PR-3461 | In progress - audit fix | #3461 open |
 | PR-3462 | Audit PASS - waiting merge | #3462 open |
 | PR-3463 | In progress |  |
+| PR-3464 | Duplicate (see canonical row) | #3464 merged |
 | PR-3465 | Audit PASS - waiting merge | #3465 open |
+| PR-3466 | Duplicate (see canonical row) | #3466 merged |
 | PR-3467 | Audit PASS - waiting merge | #3467 open |
 | PR-3468 | In progress | #3468 open |
 | PR-3469 | Audit PASS - waiting merge | #3469 open |
+| PR-3470 | Duplicate (see canonical row) | #3470 merged |
 | PR-3471 | Audit PASS - waiting merge |  |
 | PR-3472 | Audit PASS - waiting merge | #3472 open |
 | PR-3473 | In progress |  |
 | PR-3474 | In progress - audit fix |  |
+| PR-3475 | Duplicate (see canonical row) | #3475 merged |
+| PR-3476 | Duplicate (see canonical row) | #3476 merged |
+| PR-3477 | Duplicate (see canonical row) | #3477 merged |
 | PR-3478 | In progress | #3478 |
 | PR-3479 | In progress | #3479 merged |
 | PR-348 | In progress | #348 merged |
 | PR-3480 | Audit PASS - waiting merge | #3480 open |
+| PR-3481 | Duplicate (see canonical row) | #3481 merged |
 | PR-3482 | Audit PASS - waiting merge | #3482 open |
 | PR-3483 | Audit PASS - waiting merge |  |
 | PR-3484 | Audit PASS - waiting merge | #3484 open |
@@ -4215,10 +5121,16 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-3487 | Audit PASS - waiting merge | #3487 open |
 | PR-3488 | In progress | #3488 open |
 | PR-3489 | In progress | #3489 merged |
+| PR-3490 | Duplicate (see canonical row) | #3490 open |
 | PR-3491 | In progress - audit fix | #3491 open |
+| PR-3492 | Duplicate (see canonical row) | #3492 open |
+| PR-3493 | Duplicate (see canonical row) | #3493 merged |
 | PR-3494 | Audit PASS - waiting merge | #3494 open |
 | PR-3495 | Audit PASS - waiting merge | #3495 open |
+| PR-3496 | Duplicate (see canonical row) | #3496 merged |
 | PR-3497 | In progress |  |
+| PR-3498 | Duplicate (see canonical row) | #3498 merged |
+| PR-3499 | Duplicate (see canonical row) | #3499 merged |
 | PR-350 | In progress | #350 merged |
 | PR-3500 | In progress - audit fix | #3500 open |
 | PR-3501 | In progress | #3501 open |
@@ -4269,9 +5181,15 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-3543 | Audit PASS - waiting merge | #3543 open |
 | PR-3544 | Carried by open PR | #3544 open |
 | PR-3545 | In progress - audit fix | #3545 open |
+| PR-3546 | Duplicate (see canonical row) | #3546 merged |
 | PR-3547 | Done |  |
+| PR-3549 | Duplicate (see canonical row) | #3549 merged |
 | PR-3550 | In progress | #3550 |
 | PR-3551 | Audit PASS - waiting merge | #3551 open |
+| PR-3552 | Duplicate (see canonical row) | #3552 merged |
+| PR-3553 | Duplicate (see canonical row) | #3553 merged |
+| PR-3554 | Duplicate (see canonical row) | #3554 merged |
+| PR-3555 | Duplicate (see canonical row) | #3555 merged |
 | PR-3557 | In progress | #3557 merged |
 | PR-3558 | Audit PASS - waiting merge | #3558 |
 | PR-3559 | Carried by open PR | #3559 |
@@ -4289,14 +5207,17 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-357 | In progress | #357 merged |
 | PR-3570 | Audit PASS - waiting merge | #3570 |
 | PR-3571 | Audit PASS - waiting merge | #3571 |
+| PR-3572 | Duplicate (see canonical row) | #3572 |
 | PR-3573 | Carried by open PR | #3573 |
 | PR-3574 | Audit PASS - waiting merge | #3574 |
 | PR-3575 | Audit PASS - waiting merge | #3575 |
 | PR-3576 | Audit PASS - waiting merge | #3576 |
 | PR-3577 | Audit PASS - waiting merge | #3577 |
+| PR-3578 | Duplicate (see canonical row) | #3578 |
 | PR-3579 | Carried by open PR | #3579 |
 | PR-358 | In progress | #358 merged |
 | PR-3580 | Audit PASS - waiting merge | #3580 |
+| PR-3581 | Duplicate (see canonical row) | #3581 |
 | PR-3582 | In progress | #3582 |
 | PR-3583 | In progress - audit fix | #3583 |
 | PR-3584 | Audit PASS - waiting merge | #3584 |
@@ -4304,6 +5225,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-3586 | Carried by open PR | #3586 |
 | PR-3587 | Audit PASS - waiting merge |  |
 | PR-3588 | Audit PASS - waiting merge |  |
+| PR-3589 | Duplicate (see canonical row) |  |
 | PR-359 | In progress | #359 merged |
 | PR-3590 | In progress |  |
 | PR-3591 | Audit PASS - waiting merge |  |
@@ -4311,6 +5233,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-3593 | In progress |  |
 | PR-3594 | Audit PASS - waiting merge |  |
 | PR-3595 | Audit PASS - waiting merge |  |
+| PR-3596 | Duplicate (see canonical row) |  |
 | PR-3597 | Carried by open PR |  |
 | PR-3598 | Audit PASS - waiting merge |  |
 | PR-3599 | Audit PASS - waiting merge |  |
@@ -4318,6 +5241,8 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-3601 | In progress |  |
 | PR-3602 | Audit PASS - waiting merge |  |
 | PR-3603 | In progress |  |
+| PR-3604 | Duplicate (see canonical row) |  |
+| PR-3605 | Duplicate (see canonical row) |  |
 | PR-3606 | In progress |  |
 | PR-3607 | In progress | #3607 |
 | PR-3608 | Audit PASS - waiting merge | #3608 |
@@ -4325,6 +5250,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-361 | In progress | #361 merged |
 | PR-3610 | Audit PASS - waiting merge | #3610 |
 | PR-3611 | Audit PASS - waiting merge | #3611 |
+| PR-3612 | Duplicate (see canonical row) | #3612 |
 | PR-3613 | Audit PASS - waiting merge | #3613 |
 | PR-3614 | Audit PASS - waiting merge | #3614 |
 | PR-3615 | Audit PASS - waiting merge | #3615 |
@@ -4344,6 +5270,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-3628 | Carried by open PR | #3628 |
 | PR-3629 | In progress | #3629 |
 | PR-363 | In progress | #363 merged |
+| PR-3630 | Duplicate (see canonical row) | #3630 |
 | PR-3632 | In progress - audit fix | #3632 |
 | PR-3634 | In progress | #3634 |
 | PR-3635 | Audit PASS - waiting merge |  |
@@ -4355,21 +5282,27 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-3640 | Carried by open PR | #3640 |
 | PR-3641 | In progress | #3641 |
 | PR-3642 | In progress | #3642 |
+| PR-3643 | Duplicate (see canonical row) | #3643 |
 | PR-3644 | Audit PASS - waiting merge | #3644 |
 | PR-3645 | In progress | #3645 |
 | PR-3646 | Audit PASS - waiting merge | #3646 |
+| PR-3647 | Duplicate (see canonical row) | #3647 |
+| PR-3648 | Duplicate (see canonical row) | #3648 |
 | PR-3649 | Carried by open PR | #3649 |
+| PR-3650 | Duplicate (see canonical row) | #3650 |
 | PR-3651 | In progress | #3651 |
 | PR-3652 | Audit PASS - waiting merge | #3652 |
 | PR-3653 | Audit PASS - waiting merge | #3653 |
 | PR-3654 | Audit PASS - waiting merge | #3654 |
 | PR-3655 | Audit PASS - waiting merge | #3655 |
+| PR-3656 | Duplicate (see canonical row) | #3656 |
 | PR-3657 | In progress | #3657 |
 | PR-3658 | Audit PASS - waiting merge | #3658 |
 | PR-3659 | Audit PASS - waiting merge | #3659 |
 | PR-366 | In progress | #366 merged |
 | PR-3660 | Audit PASS - waiting merge | #3660 |
 | PR-3661 | Audit PASS - waiting merge | #3661 |
+| PR-3662 | Duplicate (see canonical row) | #3662 |
 | PR-3663 | Audit PASS - waiting merge |  |
 | PR-3664 | Audit PASS - waiting merge |  |
 | PR-3665 | Audit PASS - waiting merge |  |
@@ -4441,6 +5374,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-3727 | In progress |  |
 | PR-3728 | Audit PASS - waiting merge |  |
 | PR-3729 | Carried by open PR |  |
+| PR-373 | Duplicate (see canonical row) |  |
 | PR-3730 | Audit PASS - waiting merge |  |
 | PR-3731 | In progress - audit fix |  |
 | PR-3732 | In progress |  |
@@ -4488,7 +5422,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-3771 | In progress - needs audit |  |
 | PR-3772 | In progress - needs audit |  |
 | PR-3773 | In progress |  |
-| PR-3774 | In progress - needs audit |  |
+| PR-3774 | Done (closed, superseded) |  |
 | PR-3775 | Audit PASS - waiting merge |  |
 | PR-3776 | Audit PASS - waiting merge |  |
 | PR-3777 | Audit PASS - waiting merge |  |
@@ -4502,9 +5436,22 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-3784 | In progress - needs audit |  |
 | PR-3785 | In progress - needs audit |  |
 | PR-3786 | In progress - needs audit |  |
+| PR-3787 | In progress - needs audit |  |
+| PR-3788 | Audit PASS - waiting merge |  |
+| PR-3789 | In progress - needs audit |  |
 | PR-379 | In progress | #379 merged |
+| PR-3792 | In progress - needs audit |  |
+| PR-3793 | In progress - needs audit |  |
 | PR-380 | In progress | #380 merged |
+| PR-383 | Duplicate (see canonical row) |  |
+| PR-384 | Duplicate (see canonical row) |  |
+| PR-385 | Duplicate (see canonical row) |  |
+| PR-386 | Duplicate (see canonical row) |  |
 | PR-388 | Carried by open PR |  |
+| PR-389 | Duplicate (see canonical row) |  |
+| PR-391 | Duplicate (see canonical row) |  |
+| PR-392 | Duplicate (see canonical row) | #392 merged |
+| PR-395 | Duplicate (see canonical row) |  |
 | PR-396 | In progress | #396 merged |
 | PR-397 | In progress | #397 merged |
 | PR-399 | In progress | #399 merged |
@@ -4544,6 +5491,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-443 | In progress | #443 merged |
 | PR-444 | In progress | #444 merged |
 | PR-445 | In progress | #445 merged |
+| PR-446 | Duplicate (see canonical row) |  |
 | PR-447 | In progress | #447 merged |
 | PR-448 | In progress | #448 merged |
 | PR-450 | In progress | #450 merged |
@@ -4598,8 +5546,10 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-526 | In progress | #526 merged |
 | PR-527 | In progress | #527 merged |
 | PR-528 | In progress | #528 merged |
+| PR-529 | Duplicate (see canonical row) | #529 closed |
 | PR-530 | In progress | #530 merged |
 | PR-531 | Carried by open PR |  |
+| PR-532 | Duplicate (see canonical row) | #532 closed |
 | PR-533 | In progress | #533 merged |
 | PR-535 | In progress | #535 merged |
 | PR-536 | In progress - audit fix |  |
@@ -4628,6 +5578,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-579 | In progress | #579 merged |
 | PR-580 | In progress | #580 merged |
 | PR-581 | Carried by open PR |  |
+| PR-584 | Duplicate (see canonical row) | #584 open |
 | PR-585 | Carried by open PR |  |
 | PR-586 | In progress - audit fix |  |
 | PR-591 | Carried by open PR | #591 |
@@ -4635,6 +5586,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-593 | Audit PASS - waiting merge |  |
 | PR-594 | In progress | #594 merged |
 | PR-595 | In progress | #595 merged |
+| PR-596 | Duplicate (see canonical row) | #596 open |
 | PR-6 | ملغي (dev tooling, backup branch kept) | #6 |
 | PR-600 | In progress | #600 merged |
 | PR-601 | In progress | #601 merged |
@@ -4645,6 +5597,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-607 | In progress | #607 merged |
 | PR-609 | In progress | #609 merged |
 | PR-610 | In progress | #610 merged |
+| PR-611 | Duplicate (see canonical row) |  |
 | PR-612 | In progress | #612 merged |
 | PR-614 | In progress | #614 merged |
 | PR-616 | Audit PASS - waiting merge |  |
@@ -4655,8 +5608,9 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-633 | Audit PASS - waiting merge |  |
 | PR-638 | In progress | #638 merged |
 | PR-639 | In progress | #639 merged |
-| PR-645 | Audit PASS - waiting merge |  |
+| PR-645 | In progress - needs audit |  |
 | PR-646 | Audit PASS - waiting merge | #646 |
+| PR-648 | Duplicate (see canonical row) |  |
 | PR-649 | In progress | #649 merged |
 | PR-650 | Carried by open PR | #650 |
 | PR-652 | In progress | #652 merged |
@@ -4667,6 +5621,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-664 | In progress | #664 merged |
 | PR-669 | In progress | #669 merged |
 | PR-670 | In progress | #670 merged |
+| PR-671 | Duplicate (see canonical row) |  |
 | PR-673 | In progress | #673 merged |
 | PR-676 | In progress | #676 merged |
 | PR-678 | In progress | #678 merged |
@@ -4674,6 +5629,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-686 | In progress | #686 merged |
 | PR-687 | In progress | #687 merged |
 | PR-690 | Audit PASS - waiting merge |  |
+| PR-691 | Duplicate (see canonical row) |  |
 | PR-692 | In progress | #692 merged |
 | PR-693 | Carried by open PR |  |
 | PR-701 | Audit PASS - waiting merge |  |
@@ -4710,9 +5666,11 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-781 | In progress |  |
 | PR-782 | In progress | #782 merged |
 | PR-783 | Carried by open PR | #783 open |
+| PR-784 | Duplicate (see canonical row) |  |
 | PR-785 | In progress | #785 merged |
 | PR-787 | Audit PASS - waiting merge |  |
 | PR-788 | Carried by open PR |  |
+| PR-791 | Duplicate (see canonical row) |  |
 | PR-793 | In progress | #793 merged |
 | PR-794 | Carried by open PR |  |
 | PR-795 | Carried by open PR |  |
@@ -4731,8 +5689,10 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-813 | Audit PASS - waiting merge |  |
 | PR-815 | In progress | #815 merged |
 | PR-817 | Audit PASS - waiting merge |  |
+| PR-819 | Duplicate (see canonical row) |  |
 | PR-821 | Carried by open PR |  |
 | PR-822 | Audit PASS - waiting merge |  |
+| PR-823 | Duplicate (see canonical row) |  |
 | PR-825 | Audit PASS - waiting merge |  |
 | PR-826 | Audit PASS - waiting merge |  |
 | PR-827 | Carried by open PR |  |
@@ -4748,7 +5708,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-843 | In progress - audit fix |  |
 | PR-845 | Audit PASS - waiting merge |  |
 | PR-847 | Audit PASS - waiting merge |  |
-| PR-848 | Audit PASS - waiting merge |  |
+| PR-848 | In progress |  |
 | PR-849 | Audit PASS - waiting merge |  |
 | PR-850 | Audit PASS - waiting merge |  |
 | PR-853 | Carried by open PR |  |
@@ -4757,7 +5717,8 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-858 | Audit PASS - waiting merge |  |
 | PR-861 | In progress | #861 merged |
 | PR-866 | In progress | #866 merged |
-| PR-869 | Carried by open PR | #869 |
+| PR-868 | Duplicate (see canonical row) |  |
+| PR-869 | In progress - audit fix | #869 |
 | PR-870 | In progress | #870 merged |
 | PR-871 | Audit PASS - waiting merge | #871 open |
 | PR-872 | Carried by open PR |  |
@@ -4771,7 +5732,8 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-886 | Audit PASS - waiting merge |  |
 | PR-887 | Audit PASS - waiting merge | #887 open |
 | PR-889 | Audit PASS - waiting merge | #889 |
-| PR-891 | Carried by open PR |  |
+| PR-891 | In progress - audit fix |  |
+| PR-892 | Duplicate (see canonical row) |  |
 | PR-893 | Audit PASS - waiting merge |  |
 | PR-894 | Audit PASS - waiting merge | #894 |
 | PR-895 | Audit PASS - waiting merge | #895 open |
@@ -4797,14 +5759,18 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-924 | In progress | #924 |
 | PR-925 | Audit PASS - waiting merge |  |
 | PR-927 | Carried by open PR |  |
+| PR-929 | Duplicate (see canonical row) |  |
 | PR-931 | Audit PASS - waiting merge | #931 |
 | PR-937 | Carried by open PR | #937 |
 | PR-938 | Audit PASS - waiting merge |  |
 | PR-939 | In progress | #939 |
+| PR-941 | Duplicate (see canonical row) |  |
 | PR-942 | Audit PASS - waiting merge |  |
 | PR-945 | Carried by open PR |  |
+| PR-946 | Duplicate (see canonical row) |  |
 | PR-947 | Done |  |
 | PR-948 | Done | #948 |
+| PR-950 | Duplicate (see canonical row) |  |
 | PR-951 | Audit PASS - waiting merge | #951 |
 | PR-953 | In progress | #953 |
 | PR-954 | Carried by open PR | #954 |
@@ -4815,7 +5781,8 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-964 | Audit PASS - waiting merge |  |
 | PR-965 | Audit PASS - waiting merge |  |
 | PR-966 | Audit PASS - waiting merge |  |
-| PR-968 | Carried by open PR |  |
+| PR-967 | Duplicate (see canonical row) | #967 |
+| PR-968 | In progress - audit fix |  |
 | PR-969 | Carried by open PR |  |
 | PR-970 | Audit PASS - waiting merge |  |
 | PR-971 | Carried by open PR |  |
@@ -4829,11 +5796,13 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-979 | Audit PASS - waiting merge |  |
 | PR-980 | Carried by open PR |  |
 | PR-981 | Audit PASS - waiting merge |  |
+| PR-982 | Duplicate (see canonical row) |  |
 | PR-983 | Audit PASS - waiting merge |  |
 | PR-984 | Audit PASS - waiting merge |  |
 | PR-985 | In progress - audit fix |  |
 | PR-986 | Carried by open PR |  |
 | PR-987 | Audit PASS - waiting merge |  |
+| PR-988 | Duplicate (see canonical row) |  |
 | PR-989 | Audit PASS - waiting merge |  |
 | PR-992 | Carried by open PR |  |
 | PR-993 | Audit PASS - waiting merge |  |
@@ -5038,6 +6007,16 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PR-WH-10 | In progress |  |
 | PRES-1 | In progress | #876 open, #1439 merged, #1440 open, #1441 open, #1442 open, #1482 open, #1767 open |
 | PRES-2 | In progress | #1439 merged, #1442 open, #1482 open |
+| PRESCREEN-NOTES-2004 | Duplicate (see canonical row) |  |
+| PRESCREEN-NOTES-2005 | Duplicate (see canonical row) |  |
+| PRESCREEN-NOTES-2007 | Duplicate (see canonical row) |  |
+| PRESCREEN-NOTES-2009 | Duplicate (see canonical row) |  |
+| PRESCREEN-NOTES-2010 | Duplicate (see canonical row) |  |
+| PRESCREEN-NOTES-2011 | Duplicate (see canonical row) |  |
+| PRESCREEN-NOTES-2012 | Duplicate (see canonical row) |  |
+| PRESCREEN-NOTES-2013 | Duplicate (see canonical row) |  |
+| PRESCREEN-NOTES-2014 | Duplicate (see canonical row) |  |
+| PRESCREEN-NOTES-2036 | Duplicate (see canonical row) |  |
 | PRESERVATION-BRANCHES | In progress | #3279, #3280, #3281, #3282, #3288, #3289, #3290, #3291, #3292, #3293, #3295, #3296, #3299, #3300, #3301, #3302, #3303, #3304, #3305 |
 | PRINT-LAYOUTS | In progress | #2485 open |
 | PRLIVE-2164 | In progress | #2164 open |
@@ -5073,6 +6052,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PRROW-2673 | In progress | #2673 open |
 | PRROW-2674 | In progress | #2674 open |
 | PRROW-2675 | In progress | #2675 open |
+| PRROW-2676 | Duplicate (see canonical row) | #2676 open |
 | PRROW-2677 | In progress | #2677 open |
 | PRROW-2678 | In progress | #2678 open |
 | PRROW-2679 | In progress | #2679 open |
@@ -5085,9 +6065,11 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PRROW-2686 | In progress | #2686 open |
 | PRROW-2687 | In progress | #2687 open |
 | PRROW-2688 | In progress | #2688 open |
+| PRROW-2689 | Duplicate (see canonical row) | #2689 open |
 | PRROW-2690 | In progress | #2690 open |
 | PRROW-2691 | In progress | #2691 open, #3210 |
 | PRROW-2692 | In progress | #2692 open |
+| PRROW-2693 | Duplicate (see canonical row) | #2693 merged |
 | PRROW-2694 | In progress | #2694 open |
 | PRROW-2695 | In progress | #2695 open |
 | PRROW-2696 | In progress | #2696 open |
@@ -5104,6 +6086,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PRROW-2707 | In progress | #2707 open |
 | PRROW-2708 | In progress | #2708 open |
 | PRROW-2709 | In progress | #2709 open |
+| PRROW-2710 | Duplicate (see canonical row) | #2710 open |
 | PRROW-2711 | In progress | #2711 open |
 | PRROW-2712 | In progress | #2712 open |
 | PRROW-2713 | In progress | #2713 open |
@@ -5111,9 +6094,48 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PRROW-2715 | In progress | #2715 open |
 | PRROW-2716 | In progress | #2716 open, #3233 |
 | PRROW-2717 | In progress | #2717 open, #3234 |
+| PRROW-2718 | Duplicate (see canonical row) | #2718 open |
 | PRROW-2719 | In progress | #2719 open |
+| PRROW-2720 | Duplicate (see canonical row) | #2720 open |
+| PRROW-2721 | Duplicate (see canonical row) | #2721 open |
+| PRROW-2722 | Duplicate (see canonical row) | #2722 open |
+| PRROW-2723 | Duplicate (see canonical row) | #2723 open |
+| PRROW-2724 | Duplicate (see canonical row) | #2724 open |
+| PRROW-2726 | Duplicate (see canonical row) | #2726 open |
+| PRROW-2728 | Duplicate (see canonical row) | #2728 open |
+| PRROW-2729 | Duplicate (see canonical row) | #2729 open |
+| PRROW-2730 | Duplicate (see canonical row) | #2730 open |
+| PRROW-2731 | Duplicate (see canonical row) | #2731 open |
+| PRROW-2732 | Duplicate (see canonical row) | #2732 open |
+| PRROW-2733 | Duplicate (see canonical row) | #2733 open |
+| PRROW-2734 | Duplicate (see canonical row) | #2734 open |
+| PRROW-2735 | Duplicate (see canonical row) | #2735 open |
+| PRROW-2736 | Duplicate (see canonical row) | #2736 open |
+| PRROW-2737 | Duplicate (see canonical row) | #2737 open |
+| PRROW-2739 | Duplicate (see canonical row) | #2739 open |
+| PRROW-2740 | Duplicate (see canonical row) | #2740 open |
 | PRROW-2741 | In progress | #2741 open |
+| PRROW-2743 | Duplicate (see canonical row) | #2743 open |
+| PRROW-2744 | Duplicate (see canonical row) | #2744 open |
+| PRROW-2745 | Duplicate (see canonical row) | #2745 open |
+| PRROW-2746 | Duplicate (see canonical row) | #2746 open |
+| PRROW-2747 | Duplicate (see canonical row) | #2747 open |
+| PRROW-2748 | Duplicate (see canonical row) | #2748 open |
+| PRROW-2749 | Duplicate (see canonical row) | #2749 open |
+| PRROW-2750 | Duplicate (see canonical row) | #2750 open |
+| PRROW-2754 | Duplicate (see canonical row) | #2754 closed |
+| PRROW-2755 | Duplicate (see canonical row) | #2755 open |
+| PRROW-2756 | Duplicate (see canonical row) | #2756 open |
+| PRROW-2757 | Duplicate (see canonical row) | #2757 open |
+| PRROW-2758 | Duplicate (see canonical row) | #2758 open |
+| PRROW-2759 | Duplicate (see canonical row) | #2759 open |
+| PRROW-2760 | Duplicate (see canonical row) | #2760 closed |
+| PRROW-2761 | Duplicate (see canonical row) | #2761 open |
+| PRROW-2762 | Duplicate (see canonical row) | #2762 open |
+| PRROW-2763 | Duplicate (see canonical row) | #2763 open |
+| PRROW-2764 | Duplicate (see canonical row) | #2764 open |
 | PRROW-2765 | In progress | #2765 closed; carried by #2100 (open, mig 4383) |
+| PRROW-2766 | Duplicate (see canonical row) | #2766 open |
 | PRROW-2767 | In progress | #2767 open |
 | PRROW-2768 | In progress | #2768 open |
 | PRROW-2769 | In progress | #2769 open |
@@ -5127,7 +6149,10 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PRROW-2777 | In progress | #2777 open |
 | PRROW-2778 | In progress | #2778 open |
 | PRROW-2779 | In progress | #2779 open |
+| PRROW-2780 | Duplicate (see canonical row) | #2780 open |
+| PRROW-2781 | Duplicate (see canonical row) | #2781 open |
 | PRROW-2782 | In progress | #2782 open |
+| PRROW-2783 | Duplicate (see canonical row) | #2783 open |
 | PRROW-2784 | In progress | #2784 open |
 | PRROW-2785 | In progress | #2785 open |
 | PRROW-2786 | In progress | #2786 open |
@@ -5135,11 +6160,30 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | PRROW-2788 | In progress | #2788 open |
 | PRROW-2789 | In progress | #2789 open |
 | PRROW-2790 | In progress | #2790 open |
+| PRROW-2791 | Duplicate (see canonical row) | #2791 open |
+| PRROW-2792 | Duplicate (see canonical row) | #2792 open |
 | PRROW-2793 | In progress | #2793 open |
+| PRROW-2794 | Duplicate (see canonical row) | #2794 open |
+| PRROW-2795 | Duplicate (see canonical row) | #2795 open |
+| PRROW-2796 | Duplicate (see canonical row) | #2796 open |
+| PRROW-2797 | Duplicate (see canonical row) | #2797 open |
+| PRROW-2798 | Duplicate (see canonical row) | #2798 open |
+| PRROW-2799 | Duplicate (see canonical row) | #2799 open |
+| PRROW-2800 | Duplicate (see canonical row) | #2800 open |
+| PRROW-2801 | Duplicate (see canonical row) | #2801 open |
+| PRROW-2802 | Duplicate (see canonical row) | #2802 open |
+| PRROW-2803 | Duplicate (see canonical row) | #2803 open |
+| PRROW-2804 | Duplicate (see canonical row) | #2804 open |
+| PRROW-2805 | Duplicate (see canonical row) | #2805 open |
+| PRROW-2806 | Duplicate (see canonical row) | #2806 open |
+| PRROW-2807 | Duplicate (see canonical row) | #2807 open |
+| PRROW-2808 | Duplicate (see canonical row) | #2808 open |
 | PW-1 | In progress | #1581 open, #1587 open, #1597 open |
 | PX-07 | In progress | #2882 open (ready) |
 | Q-01 | In progress | #1090 open, #1645 open |
 | Q-02 | In progress | #1928 open |
+| Q-03 | Duplicate (see canonical row) | none |
+| Q-04 | Duplicate (see canonical row) | none |
 | Q-2847-CPE | ملغي | #2847 |
 | R-02 | In progress | #1684 open, #1687 open, #1688 open, #1689 open, #1690 open, #1697 open |
 | R-03 | In progress | #1684 open, #1687 open, #1688 open, #1689 open, #1690 open, #1694 open, #1696 open |
@@ -5165,6 +6209,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | R11-3 | In progress | #1947 open |
 | R11-4 | In progress | #1482 |
 | R11-5 | In progress | #1512 open |
+| R11-6 | Duplicate (see canonical row) | #1500 #1821 open |
 | R2-1 | In progress | #1014 open |
 | R2-10 | In progress | #876 open, #944 closed, #954 closed, #1767 open |
 | R2-11 | In progress | #1009 open, #1011 merged, #1034 open |
@@ -5174,6 +6219,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | R2-15 | In progress | #1081 open, #1819 open |
 | R2-2 | In progress | #950 open |
 | R2-3 | In progress | #440 closed, #945 open, #957 open |
+| R2-4 | Duplicate (see canonical row) | #1173 open |
 | R2-5 | In progress | #876 open, #948 closed, #958 closed, #960 closed, #962 open, #1557 open, #1767 open |
 | R2-6 | In progress | #1022 open |
 | R2-7 | In progress | #1018 open |
@@ -5227,6 +6273,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | R3-40-FR12 | Carried by open PR | #2357 |
 | R3-5 | In progress | #1129 open, #1145 open |
 | R3-5A | In progress | #2607 open |
+| R3-6 | Duplicate (see canonical row) | #1003 open, #1805 MERGED 12:46 (6a015a433f, git-verified) |
 | R3-7 | In progress | #1127 open |
 | R3-8 | In progress | #1111 open |
 | R3-8A | In progress | #2585 open |
@@ -5236,6 +6283,9 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | R3-A | In progress | #1978 open |
 | R3-B | In progress | #1969 |
 | R3-C | In progress | #1979 open |
+| R3-X2-23A | Duplicate (see canonical row) | none |
+| R9-BUILD-1423 | Duplicate (see canonical row) | #1423 open (ready) |
+| R9-BUILD-1838 | Duplicate (see canonical row) |  |
 | RC-UNCARRIED-alerts | In progress | #2799 |
 | RC-UNCARRIED-canvas | In progress | #2799 |
 | RC-UNCARRIED-designs | In progress | #2799 |
@@ -5246,6 +6296,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | RC-UNCARRIED-xlsx | In progress | #2799 |
 | REBUILD-778 | Carried by open PR | #778 closed, #1577 open, #1681 open, #1703 open, #1772 open |
 | REBUILD-803 | Carried by open PR | #803 closed, #1577 open, #1703 open, #1732 open, #1772 open, #2772 open |
+| REBUILD-BRN-15B-PR-WEB | Duplicate (see canonical row) | none |
 | REBUILD-FR2-AR-GUIDE | Carried by open PR | #1720 open, #1723 open, #1767 open, #1771 open, #1814 open, #1816 open |
 | REBUILD-P-1514-1517-AGG-FACETS-MENUS | Carried by open PR | #3367 (carrier, per main, unverified) |
 | REBUILD-P-1863-1865-1866-SERVER | Carried by open PR | #3368 #3369 #3370 (carriers, per main, unverified) |
@@ -5442,20 +6493,28 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | REC-P1-3039-FINANCIAL-ADVANCES-WRITE-OFF | In progress | #3039 |
 | REC-REGISTERS-4-8-FIELDS | In progress | #3026, #3027, #3028, #3029, #3030, #3031, #3032, #3033, #3034, #3035, #3036, #3037, #3038, #3039 |
 | REC-RELATIONS-DATARESET | In progress | #3664 |
+| REG-BAR | Duplicate (see canonical row) | #1760 open, #1762 open, #2390 open |
+| REG-CARD | Duplicate (see canonical row) | #2390 open, #2395 open |
 | REG-COLUMNS-EDITORS | In progress | #2626 open |
 | REG-EDITORS-5 | In progress | #2631 open |
 | REG-LINK-CATALOGUE-FIELDS | In progress | #2415 open |
 | REG-LOOKUP-SEARCH | In progress | #2023 open (ready), #2246 open |
 | REG-NEW-IMPACT | In progress | #2020 open (ready) |
+| REG-NEW-TRIG-CHAIM | Duplicate (see canonical row) | #2694 open (draft); #2025 open (draft) |
 | REG-NEW-TRIG-CHAIN | In progress | #2694 open (ready) |
+| REG-NEW-TRIG-CHAIN-REQUIRE-UPLOAD | Duplicate (see canonical row) | #2025 open, #2375 open |
 | REG-NEW-TRIG-Q7 | In progress | #2024 |
 | REG-NEW-TRIG-STATE | In progress | #2025 open |
 | REG-PROP-1 | In progress |  |
+| REG-PROP-10 | Duplicate (see canonical row) | #2238 open (draft) |
 | REG-PROP-2 | In progress | #2507 open (ready), #2023 open |
 | REG-PROP-3 | In progress | #2015 open |
 | REG-PROP-4 | In progress | #2017 open |
 | REG-PROP-5 | In progress | #2237 open (ready) |
 | REG-PROP-6 | In progress | #2249 open (ready) |
+| REG-PROP-7 | Duplicate (see canonical row) | #2255 open (ready) |
+| REG-PROP-8 | Duplicate (see canonical row) | #2694 open |
+| REG-PROP-9 | Duplicate (see canonical row) |  |
 | REL-1120-REGISTER-ENTRY | In progress | #2769 open |
 | REN-1 | In progress | #624 merged, #1585 open, #1592 open, #1627 open, #1661 open |
 | REN-1a | In progress | #1610 open, #1633 open |
@@ -5483,6 +6542,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | REP1-L4 | In progress | #3377 |
 | REP1-L5-L7-I1-I3-I7 | In progress | #3378 |
 | REP1-L9-L10-I8 | Done | #3383 merged |
+| REP1-M1 | Duplicate (see canonical row) | #3374 |
 | REP1-M2 | Done | #3375 merged |
 | REP1-M3 | In progress | #3682 |
 | REP1-M4 | Done | #3359 merged |
@@ -5495,6 +6555,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | REP1-P-L10 | In progress | #3362 |
 | REP1-P-L11 | Done | #3359 merged |
 | REP1-P-L12 | In progress | #1589,#3121,#1751,#1957 |
+| REP1-P-L2 | Duplicate (see canonical row) | #875 |
 | REP1-P-L3 | In progress | #853 |
 | REP1-P-L4 | In progress | #1981 |
 | REP1-P-L5 | In progress | #3093 |
@@ -5510,6 +6571,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | REP1-P-M6-P-L6 | In progress | #3126 |
 | REP1-P-M7 | In progress | #3325 |
 | REP1-V1 | In progress | #3382,#3381 |
+| REP1-V10 | Duplicate (see canonical row) | (none) |
 | REP1-V11 | In progress - audit fix | #3419 open |
 | REP1-V2 | In progress - audit fix | #3419 open |
 | REP1-V2-V11 | In progress | #3419 #3382 #3421 open ready |
@@ -5552,6 +6614,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | REPAIR-MIRROR-1 | In progress | #2232 open (ready) |
 | REPORTS-STATES-TOKENS | In progress | #2619 open |
 | RESTACK-1751-ON-3474 | In progress | #3609 open |
+| RESTACK-44 | Duplicate (see canonical row) | #2428 open |
 | RESTACK-MAIN-63 | In progress | #2427 open |
 | RESTORE-1821 | In progress | #1821 open |
 | RET-TEST-FIX-1811 | In progress | #1811 #2000 #2001 open |
@@ -5561,30 +6624,44 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | REVIEW-GECOL | Done |  |
 | REVIEW-JSON-DUP | In progress | #2532 #920 #2645 #1949 #2567 #2557 #1120 closed |
 | REVIEW-LEFT-1 | In progress | #650 closed, #2086 open |
+| REVIEW-LEFT-10 | Duplicate (see canonical row) | #392 open draft |
+| REVIEW-LEFT-11 | Duplicate (see canonical row) | #395 open draft |
 | REVIEW-LEFT-12 | In progress | #251 closed, #2091 open |
 | REVIEW-LEFT-13 | In progress | #2768 open |
+| REVIEW-LEFT-14 | Duplicate (see canonical row) | #529 (evolved on main) |
+| REVIEW-LEFT-15 | Duplicate (see canonical row) | #532 (evolved on main) |
 | REVIEW-LEFT-16 | In progress | #541 closed, #2088 open |
 | REVIEW-LEFT-17 | In progress | #543 closed, #2093 open |
+| REVIEW-LEFT-18 | Duplicate (see canonical row) | #2087, #1665 |
 | REVIEW-LEFT-19 | In progress | #440 closed, #2100 open |
 | REVIEW-LEFT-2 | In progress | #655 closed, #2086 open |
+| REVIEW-LEFT-20 | Duplicate (see canonical row) | #584 (evolved on main) |
+| REVIEW-LEFT-21 | Duplicate (see canonical row) | #596 (evolved on main) |
+| REVIEW-LEFT-22 | Duplicate (see canonical row) |  |
 | REVIEW-LEFT-23 | Done | #421 open (ready) |
+| REVIEW-LEFT-23D | Duplicate (see canonical row) |  |
 | REVIEW-LEFT-3 | In progress | #659 closed, #2086 open |
 | REVIEW-LEFT-4 | In progress | #664 open, #2086 open |
 | REVIEW-LEFT-5 | In progress | #677 closed, #2086 open |
 | REVIEW-LEFT-6 | In progress | #837 closed, #2086 open |
 | REVIEW-LEFT-7 | In progress | #484 closed, #2086 open |
 | REVIEW-LEFT-8 | In progress | #534 closed, #2086 open |
+| REVIEW-LEFT-9 | Duplicate (see canonical row) | #373 open draft |
+| REVIEW-ZERO-MISSING-170 | Duplicate (see canonical row) | open carriers pending merge |
 | RN-1 | In progress | #933 merged, #1148 open |
 | RPT-1 | In progress | none |
 | RPT-10 | In progress | none |
+| RPT-11 | Duplicate (see canonical row) | none |
 | RPT-12 | In progress | none |
 | RPT-13 | In progress | none |
 | RPT-14 | In progress | none |
 | RPT-15 | In progress | none |
 | RPT-16 | In progress | #1840 open (ready) |
 | RPT-2 | In progress | #1970 open (ready) |
+| RPT-3 | Duplicate (see canonical row) | none |
 | RPT-4 | In progress | none |
 | RPT-5 | In progress | none |
+| RPT-6 | Duplicate (see canonical row) | none |
 | RPT-7 | In progress | none |
 | RPT-8 | In progress | none |
 | RPT-9 | In progress | none |
@@ -5601,12 +6678,14 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | S-11 | In progress | #868 open, #1705 open |
 | S-12 | In progress | #869 open (ready) |
 | S-13 | Done | #660 merged, #870 merged |
+| S-13b | Dropped (recorded) | #870 merged |
 | S-13c | In progress | #870 merged, #1704 open |
 | S-2 | In progress | #860 closed, #1355 open, #1889 merged |
 | S-3 | In progress | #862 merged |
 | S-4 | In progress | #863 merged, #876 open, #1060 open, #1542 merged, #1543 open, #1714 open, #1767 open |
 | S-5 | In progress | #864 merged, #1768 open, #2092 open |
 | S-6 | In progress | #865 merged |
+| S-7 | Duplicate (see canonical row) | #819 open, #866 merged |
 | S-8 | In progress | #857 open |
 | S-9 | In progress | #858 open |
 | SC-09 | In progress | #2880 open (ready) |
@@ -5614,6 +6693,8 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | SC-13 | Done | #2879 open (ready) |
 | SC-2 | In progress | #1628 open, #1629 open, #1635 open |
 | SC-21 | In progress | #2881 open (ready) |
+| SC-26 | Duplicate (see canonical row) | #2883 open (ready) |
+| SC-27 | Duplicate (see canonical row) | #2883 open (ready) |
 | SEC-1 | Closed - carried, awaiting merge | #1434 merged, #1435 merged, #1399 mis-cite (superseded) |
 | SEC-2 | In progress | #2351 (commit 0c4400da5); #421 cite superseded |
 | SEC-2369-INSTALLER-MFA | In progress | #2369 |
@@ -5630,12 +6711,20 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | SEC-9507-VIEWS-21-INVOKER | In progress |  |
 | SEC-ASVS | In progress | #1834 open |
 | SEC-AUDIT-LOG-INSERT-CHECK | In progress |  |
+| SEC-CALENDAR-LOG | Duplicate (see canonical row) | #3375 open |
 | SEC-CODEQL | Carried by open PR | none |
 | SEC-CODEQL-EXTENDED | In progress | #3597 |
 | SEC-DEFINER-GATE-FIXED-AUDIT-NAMES-RULE | In progress | #3695 |
 | SEC-DO-BLOCK-LEGACY-11-BASELINE | Carried by open PR |  |
 | SEC-EMAIL-IN-RECEIVE-NO-CALLER-CHECK | Carried by open PR |  |
 | SEC-FIELD-AT-REST | Done | #3359 open |
+| SEC-FIX-2508 | Duplicate (see canonical row) |  |
+| SEC-FIX-2689 | Duplicate (see canonical row) |  |
+| SEC-FIX-2836-BASELINE | Duplicate (see canonical row) |  |
+| SEC-FIX-3320 | Duplicate (see canonical row) |  |
+| SEC-FIX-3405 | Duplicate (see canonical row) |  |
+| SEC-FIX-886 | Duplicate (see canonical row) |  |
+| SEC-FIX-INBOUND | Duplicate (see canonical row) |  |
 | SEC-G4-REG-DATA-FOR-DOOR | In progress |  |
 | SEC-G4-THREE-TICKS-DOORS | In progress |  |
 | SEC-GATE-2508 | In progress | #2508 |
@@ -5645,6 +6734,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | SEC-IDM-AUDIT-ADMIN-OVERRIDE-FIX | In progress |  |
 | SEC-L1 | In progress | #3568 |
 | SEC-L10 | Carried by open PR |  |
+| SEC-L11 | Duplicate (see canonical row) | #3362 |
 | SEC-L2 | Done |  |
 | SEC-L3 | Done |  |
 | SEC-L4 | Carried by open PR |  |
@@ -5677,6 +6767,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | SEC-PL-3417 | In progress | #3417 |
 | SEC-PL-3418 | In progress | #3418 |
 | SEC-PL-3422 | In progress | #3422 |
+| SEC-PL-3425 | Duplicate (see canonical row) | #3425 |
 | SEC-PL-3426 | In progress | #3426 |
 | SEC-PL-3427 | In progress | #3427 |
 | SEC-PL-3433 | In progress | #3433 |
@@ -5693,11 +6784,14 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | SEC-PL-886 | In progress | #886 |
 | SEC-PL-968 | In progress | #968 |
 | SEC-PMIS-APP-DIRECT-EXECUTE-32-CLEANUP | In progress |  |
+| SEC-SAML-IDP-GATE | Duplicate (see canonical row) |  |
 | SEC-SHARE-DOOR-REFUSAL-AUDIT-ROLLBACK | Carried by open PR |  |
 | SEC-SHARE-RESOLVE-RATE-LIMIT | In progress |  |
 | SEC-WEBHOOK-INBOUND-PULL-ADOPT | In progress | #2249 open |
+| SEC-WEBHOOK-SSRF | Duplicate (see canonical row) | #3374 open |
 | SEC-ZAP-ISOLATED | In progress |  |
 | SEQ-4267-MAIL-INBOUND | Carried by open PR |  |
+| SET-DEEP-1 | Duplicate (see canonical row) |  |
 | SET-DEEP-10 | In progress | #2236 open (ready) |
 | SET-DEEP-11 | In progress | #2983 open |
 | SET-DEEP-12 | Carried by open PR | #2027 open (ready) |
@@ -5705,6 +6799,10 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | SET-DEEP-12A-LIT-1 | Carried by open PR | #2330 open (ready) |
 | SET-DEEP-12A-LIT-2 | Carried by open PR | #2330 open (ready) |
 | SET-DEEP-13 | In progress | #2031 open |
+| SET-DEEP-14 | Duplicate (see canonical row) | #943 open (draft) |
+| SET-DEEP-15 | Duplicate (see canonical row) | #891 open (draft) |
+| SET-DEEP-16 | Duplicate (see canonical row) | none |
+| SET-DEEP-17 | Duplicate (see canonical row) | #2225 |
 | SET-DEEP-18 | Carried by open PR | #2217 open (ready) |
 | SET-DEEP-19 | Carried by open PR |  |
 | SET-DEEP-19-S0 | In progress | #1384 open |
@@ -5713,11 +6811,14 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | SET-DEEP-19-S2B | In progress | #2046 open |
 | SET-DEEP-19-S2C | In progress | #2061 open |
 | SET-DEEP-19-S3 | In progress | #2055 open |
+| SET-DEEP-2 | Duplicate (see canonical row) |  |
+| SET-DEEP-20 | Duplicate (see canonical row) |  |
 | SET-DEEP-21 | Carried by open PR | #2213 open (ready), #2823 |
 | SET-DEEP-22 | Carried by open PR | #2069 open (ready) |
 | SET-DEEP-23 | Carried by open PR | #2036 open (ready) |
 | SET-DEEP-24 | In progress | #1020 open (ready) |
 | SET-DEEP-25 | Carried by open PR | #2043 open (ready) |
+| SET-DEEP-25-FLAG-EDIT-HELD | Duplicate (see canonical row) |  |
 | SET-DEEP-26 | Carried by open PR | #2041 open (ready) |
 | SET-DEEP-27 | Carried by open PR | #2036 open (ready) |
 | SET-DEEP-28 | In progress | #891 open (ready) |
@@ -5728,6 +6829,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | SET-DEEP-7 | In progress | #2235 open (ready) |
 | SET-DEEP-8 | In progress | #2816 open (ready) |
 | SET-DEEP-9 | In progress | #2229 open (ready) |
+| SET-GAP-A | Duplicate (see canonical row) | #2421 open |
 | SET-GAP-B | In progress | #2425 open |
 | SET-GAP-C | In progress | #2429 open |
 | SET-GAP-D | In progress | #2430 open |
@@ -5758,6 +6860,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | SL-2-CALENDAR | In progress | #2458 open |
 | SL-2-CATCHUP | In progress | #887 open (ready), #2752 open (ready) |
 | SL-2-DOCLIB | In progress | #2458 open |
+| SL-2-PORT | Duplicate (see canonical row) | #2386 open, #2392 open |
 | SL-2-WEIGHTSETS | In progress | #2458 open |
 | SL-3 | In progress | #1237 open |
 | SL-4 | In progress | #891 open |
@@ -5766,6 +6869,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | SL-7 | In progress | #903 open |
 | SL-8 | In progress | #896 open |
 | SL-9 | In progress | #894 open |
+| SPECGAP-2018 | Duplicate (see canonical row) | #2018 |
 | SPECGAP-2050 | In progress | #2050 |
 | SPECGAP-2088 | In progress | #2088 |
 | SPECGAP-2090 | In progress | #2090 |
@@ -5794,6 +6898,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | SUP-27 | Done | #1270 merged |
 | SUP-28 | Done | #1326 merged |
 | SUP-29 | In progress | #1327 open |
+| SUP-3 | Duplicate (see canonical row) | #879 merged |
 | SUP-30 | In progress | #1328 open |
 | SUP-31 | In progress | #1329 open |
 | SUP-32 | In progress | #1330 open |
@@ -5811,8 +6916,10 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | SUP-43 | Done | #1351 merged |
 | SUP-44 | In progress | #1352 open |
 | SUP-45 | In progress | #860 closed, #1355 open |
+| SUP-46 | Duplicate (see canonical row) | #862 merged, #1357 open |
 | SUP-47 | In progress | #1353 open |
 | SUP-48 | In progress | #1353 open, #1354 open |
+| SUP-49 | Duplicate (see canonical row) | #1356 open |
 | SUP-5 | Done | #1397 merged |
 | SUP-50 | Done | #652 merged, #1358 merged |
 | SUP-51 | In progress | #860 closed, #1355 open, #1365 open, #1823 open |
@@ -5826,9 +6933,11 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | SUP-59 | Done | #1411 merged |
 | SUP-6 | In progress | #748 merged |
 | SUP-60 | Done | #1414 merged |
+| SUP-61 | Duplicate (see canonical row) | #1401 open |
 | SUP-62 | Done | #1413 merged |
 | SUP-63 | In progress | #1458 open |
 | SUP-64 | In progress | #1526 merged, #1902 open |
+| SUP-65 | Duplicate (see canonical row) | #1445 closed, #1446 closed |
 | SUP-66 | In progress | #1513 merged |
 | SUP-67 | In progress | #1357 open, #1543 open |
 | SUP-68 | In progress | #1642 merged |
@@ -5845,6 +6954,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | SUP-78 | In progress | #854 closed, #1348 open |
 | SUP-79 | In progress | #251 closed, #1833 open |
 | SUP-8 | Done | #736 merged |
+| SUP-80 | Duplicate (see canonical row) | #353 closed (contained), #2717 open |
 | SUP-81 | In progress | #484 closed, #1838 open, #1987 open |
 | SUP-82 | In progress | #541 closed, #1836 open |
 | SUP-83 | In progress | #543 closed, #1835 open |
@@ -5862,6 +6972,8 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | TEMPLATE-GEN-AUDIT | In progress | #2411 open |
 | TESTS-ERRPATHS | In progress | #2414 #2416 #2417 open |
 | TOUCH-TARGETS | In progress | #2410 open |
+| TRG-BENCH | Duplicate (see canonical row) | none |
+| TRG-DESIGN | Duplicate (see canonical row) |  |
 | TRG-F1 | In progress | #2939 open |
 | TRG-F10 | In progress | #2985 open |
 | TRG-F11 | In progress | #2982 open |
@@ -5885,6 +6997,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | TRG-PROP-7 | In progress | #2249 open (ready) |
 | TRG-PROP-8 | In progress | #2067 open (ready) |
 | TRG-PROP-9 | In progress | #2753 open (ready), #2065 |
+| TRG-REVIEW | Duplicate (see canonical row) | none |
 | TRIAGE-DROPPED-NOTES-1458 | In progress - audit fix |  |
 | TRUNCATED-FLAG-RMA-SUPPLIERS | In progress | #2639 open |
 | U-01 | In progress | #2054 open |
@@ -5905,6 +7018,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | U-16 | In progress | #2053 open |
 | U-17 | In progress | #2991 open |
 | U-18 | In progress | #2151 open (ready), ON HOLD FOR MERGE |
+| U-18-PR2 | Duplicate (see canonical row) | #2689 open |
 | U-19 | In progress | #2034 open |
 | U-20 | Carried by open PR | #2281 open #2291 open #2295 open #2297 open |
 | U-21 | In progress | #2050 open, #2044 open |
@@ -5928,6 +7042,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | UI-1 | Carried by open PR | #783 |
 | UI-2 | Done | #875 merged |
 | USERS-GROUPS-STATES | In progress | #2625 open |
+| UX-1 | Duplicate (see canonical row) | #895 open, #943 open |
 | UX-10 | In progress | #1390 closed, #1391 closed, #1392 closed, #1395 open, #1678 open |
 | UX-11 | In progress | #1904 open, #1673 open, #1668 open (superseded by #1673, kept open until main OKs, no closure) |
 | UX-12 | In progress | #1863 closed, #1904 open, #1674 open (near-duplicate of #1863, main is deciding) |
@@ -5944,6 +7059,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | V-1 | In progress | #1152 open, #1157 open, #1522 open |
 | V-2 | In progress | #908 open (ready) |
 | V-3 | In progress | #907 open, #1880 open, #1888 open, #1890 open |
+| V-4 | Duplicate (see canonical row) | #905 open |
 | V-5 | In progress | #1024 open |
 | V-6 | In progress | #951 open |
 | V2REM-1933-USINGTRUE | In progress | #1933 |
@@ -6077,6 +7193,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | m065 | Done | #277 merged, #486 merged, #560 merged |
 | m066 | Done | #458 merged, #461 merged, #465 merged, #478 merged |
 | m067 | Done | #465 merged, #478 merged |
+| m068 | Duplicate (see canonical row) | #434 merged, #592 merged, #594 merged |
 | m069 | Done | #265 merged, #306 merged, #311 merged |
 | m070 | In progress | #446 merged, #452 open (ready), #577 merged |
 | m071 | In progress | #585 open, #591 closed, #597 merged, #605 merged, #613 open, #1818 open, #1819 open, #1820 open |
@@ -6172,6 +7289,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | m166 | In progress | #620 merged, #665 closed, #672 closed, #876 open, #1475 open, #1487 closed, #1499 closed, #1500 open, #1767 open, #1821 open |
 | m167 | In progress | #1405 open (ready) |
 | m168 | Done | #654 merged |
+| m169 | Duplicate (see canonical row) | #625 open, #1708 open |
 | m170 | In progress | #575 merged, #625 open, #627 open, #630 open, #631 open, #1561 merged |
 | m171 | Done | #626 merged |
 | m172 | Done | #647 merged |
@@ -6183,11 +7301,13 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | m178 | In progress | #1885 open |
 | m179 | In progress | #1772 open |
 | m180 | In progress | #1772 open |
+| m181 | Duplicate (see canonical row) | #567 merged, #586 open, #778 closed |
 | m182 | In progress | #510 merged, #817 open, #3215 |
 | m183 | Done | #511 merged, #652 merged |
 | m184 | In progress | #512 open, #814 merged |
 | m185 | Done | #513 merged, #778 closed, #1679 merged |
 | m186 | Done | #514 merged, #793 merged |
+| m187 | Duplicate (see canonical row) | #515 merged, #630 open |
 | m188 | Done | #516 merged, #815 merged, #816 merged |
 | m189 | Done | #648 open, #676 merged |
 | m190 | Done | on main |
@@ -6270,6 +7390,7 @@ Generated from the master list on 2026-12-09 (14:05 EET export). One row per ite
 | s13k | In progress | #668 merged, #671 merged, #1817 open |
 | s13l | Done | #675 merged |
 | s13m | Done | #684 merged, #686 merged |
+| s13n | Duplicate (see canonical row) | #688 merged, #1995 merged |
 | s13o | Done | #689 merged |
 | s13p | Done | #792 merged |
 | s13q | In progress | #577 merged, #797 open |
