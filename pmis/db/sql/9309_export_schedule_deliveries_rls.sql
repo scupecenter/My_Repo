@@ -6,9 +6,19 @@
 
 ALTER TABLE export_schedule_deliveries ENABLE ROW LEVEL SECURITY;
 ALTER TABLE export_schedule_deliveries FORCE ROW LEVEL SECURITY;
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
+    DROP POLICY IF EXISTS rls_definer ON public.export_schedule_deliveries;
+    CREATE POLICY rls_definer ON public.export_schedule_deliveries FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
+  END IF;
+END $$;
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     REVOKE ALL ON public.export_schedule_deliveries FROM pmis_app;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+      REVOKE ALL ON public.export_schedule_deliveries FROM sham_app;
+    END IF;
   END IF;
 END $$;
 
