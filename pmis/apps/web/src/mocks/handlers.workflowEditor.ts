@@ -8,7 +8,8 @@ import { resetSiteColumnsMock } from './handlers.siteColumns';
  * Decision 4 of 2026-11-12 (migration 0090): the workflow editor. A small in-memory definition (two milestones, one gate, five tasks): version 1 published,
  * at most one draft. Only the System Admin (account `pm`) edits, with a reason and a step-up; every write checks If-Match like the server.
  */
-interface Task { task_code: string; stage_code: string; sort_order: number; name_en: string; name_ar: string | null; is_active: boolean; counts_toward_milestone: boolean; claim_pool?: boolean; is_milestone_task: boolean; has_documents: boolean; task_version: number; predecessors: string[] }
+interface LinkAttrs { dep_type: 'FS' | 'SS' | 'FF' | 'SF'; lag_working_days: number; mode: 'mandatory' | 'planning' }
+interface Task { task_code: string; stage_code: string; sort_order: number; name_en: string; name_ar: string | null; is_active: boolean; counts_toward_milestone: boolean; claim_pool?: boolean; is_milestone_task: boolean; has_documents: boolean; task_version: number; predecessors: string[]; linkAttrs?: Record<string, LinkAttrs> }
 interface Ver { lock_mode?: 'strict' | 'open'; version: number; status: 'draft' | 'published'; etag: number; reason: string | null; parent: number | null; milestones: { code: string; seq: number; name_en: string; name_ar: string | null; is_active: boolean; formula_kind: 'master'; counts_in_project_status: boolean }[]; gates: { code: string; from_milestone: string; to_milestone: string; name_en: string; name_ar: string | null; conditions: unknown[]; sla_min_wd: number | null; sla_max_wd: number | null }[]; tasks: Task[] }
 
 const t = (code: string, stage: string, n: number, en: string, ar: string, preds: string[] = []): Task => ({ task_code: code, stage_code: stage, sort_order: n * 10, name_en: en, name_ar: ar, is_active: true, counts_toward_milestone: true, is_milestone_task: false, has_documents: true, task_version: 1, predecessors: preds });
@@ -35,7 +36,8 @@ const canEdit = () => viewer()?.key === 'pm';
 const json = (v: Ver) => ({
   version: v.version, status: v.status, is_current: v.status === 'published' && v.version === Math.max(...state.filter((x) => x.status === 'published').map((x) => x.version)), light_revision: 0, lock_mode: v.lock_mode ?? 'strict', parent_version: v.parent,
   site_count: v.version === 1 ? 12 : 0, reason: v.reason, published_at: null, version_etag: v.etag, can_edit: canEdit(), can_publish: canEdit(),
-  milestones: v.milestones, gates: v.gates, placements: [...v.tasks].sort((a, b) => a.stage_code.localeCompare(b.stage_code) || a.sort_order - b.sort_order),
+  milestones: v.milestones, gates: v.gates, placements: [...v.tasks].sort((a, b) => a.stage_code.localeCompare(b.stage_code) || a.sort_order - b.sort_order)
+    .map((x) => ({ ...x, predecessor_links: x.predecessors.map((c) => ({ code: c, dep_type: 'FS', lag_working_days: 0, mode: 'mandatory', ...(x.linkAttrs?.[c] ?? {}) })) })),
   validation: { valid: true, problems: [], warnings: [], master_impact: { affected_columns: [], parallel_run_active: false, confirmation_phrase: null } },
 });
 const reply = (v: Ver, status = 200) => HttpResponse.json(json(v), { status, headers: { ETag: `"${v.etag}"` } });
@@ -309,6 +311,22 @@ export const workflowEditorHandlers = [
     if (list.some((p) => !w.v.tasks.some((k) => k.task_code === p))) return fieldErr('/predecessors', 'unknown');
     if (list.some((p) => reaches(w.v, p, x.task_code))) return fieldErr('/predecessors', 'cycle');
     x.predecessors = [...list].sort();
+    // 9528: the links that survive keep their attributes; the attributes of a removed link go with it.
+    if (x.linkAttrs) for (const c of Object.keys(x.linkAttrs)) if (!x.predecessors.includes(c)) delete x.linkAttrs[c];
+    w.v.etag += 1;
+    return reply(w.v);
+  }),
+  /** 9528 (features-review D1/D2/D4): the type, lag and mode of one existing predecessor link. */
+  http.put(`${B}/workflow/versions/:version/tasks/:task/links/:pred`, async ({ params, request }) => {
+    const b = (await request.json()) as { dep_type?: LinkAttrs['dep_type']; lag_working_days?: number; mode?: LinkAttrs['mode']; reason?: string };
+    const w = write(params, request, b); if ('r' in w) return w.r;
+    const x = w.v.tasks.find((k) => k.task_code === params.task);
+    if (!x) return problem(404, 'not_found', 'The task does not exist in this version.');
+    if (!x.predecessors.includes(String(params.pred))) return fieldErr('/predecessor', 'not_linked');
+    if (!['FS', 'SS', 'FF', 'SF'].includes(b.dep_type ?? '')) return fieldErr('/dep_type', 'invalid');
+    if (typeof b.lag_working_days !== 'number' || !Number.isInteger(b.lag_working_days) || b.lag_working_days < 0 || b.lag_working_days > 3650) return fieldErr('/lag_working_days', 'invalid');
+    if (!['mandatory', 'planning'].includes(b.mode ?? '')) return fieldErr('/mode', 'invalid');
+    x.linkAttrs = { ...(x.linkAttrs ?? {}), [String(params.pred)]: { dep_type: b.dep_type!, lag_working_days: b.lag_working_days!, mode: b.mode! } };
     w.v.etag += 1;
     return reply(w.v);
   }),

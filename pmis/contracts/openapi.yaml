@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: Sham PMIS API
-  version: 0.15.8905
+  version: 0.15.9528
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9528 (2026-12-09): typed dependency links (features-review D1, D2 and D4; migration 9528, mirror `db/sql/9528_dep_link_types.sql`). Additive. (1) A predecessor link gains `dep_type` (`FS` default, `SS`, `FF`, `SF`), `lag_working_days` (0 default, working days of the site calendar) and `mode` (`mandatory` default, `planning`); the defaults are the old behaviour, so no existing link changes. A mandatory FS link holds the opening of the successor until the predecessor is done plus the lag, a mandatory SS link until it started plus the lag; FF and SF never hold an opening and are checked at the final approval (422 `dependency_unmet`, the waiting predecessor codes in `detail.predecessors`); a planning link never holds anything (timeline data). Starting or approving a task evaluates its successors at once, and the daily tick `workflow_dependency_lag` (job_registry) opens whatever an elapsed lag still held. (2) New path `PUT /workflow/versions/{version}/tasks/{task_code}/links/{predecessor_code}` (`updateDependencyLink`; `task_definitions.edit` for all regions, reason, If-Match, step-up; audited `workflow_link_update`); replacing the predecessor list keeps the attributes of the links that survive. (3) `TaskPlacement` and `TaskDefinition` gain `predecessor_links` (items `code`, `dep_type`, `lag_working_days`, `mode`) next to the unchanged `predecessors` code list; `ErrorCode` gains `dependency_unmet`; `SlaStartEvent` accepts `READY` (the day the task itself became ready; the clock waits while the task is locked).
     - 0.15.6021 (2026-12-04): item 29, recurrence of and the carry-over of open meeting actions (migration 6021, mirror `db/sql/6021_recurrence_carry_over.sql`; spec `docs/spec/recurrence-and-carry-over.md`). Additive. (1) `RegisterRecord.recurrence_of` (`id`, `state`; absent when empty): the previous occurrence of a recurring record, set by the schedule job (`pm_schedule_mark_generated`) when it opens the next one; read under the caller's own visibility. New column `register_records.recurrence_of_entity_id`. (2) The setting `meetings.carry_over` (`enabled`, default false) with `GET`/`PUT /settings/meeting-carry-over` (`admin.settings`, reason, If-Match, audit `meeting_carry_over_update`). (3) `GET /registers/meetings/records/{record_id}/carry-state` and `POST /registers/meetings/records/{record_id}/carry-actions`: the open rows of the child list `action_items_list` (status in the ActionStatus group `open`) of the previous meeting of the same title and region are copied into this meeting while it is in entry, through the register's own save (edit right, region, lock and field rules of a normal edit), once per source row, up to the list limit. New child column `carried_from` on `action_items_list` (text, `<entity id>#<row number>`). The POST needs the database EXECUTE of `meeting_carry_actions`, which is a separate step; until it is given the answer is 403 `action_forbidden`.
     - 0.15.8857 (2026-12-07): the UI design list and the delay-party list (migration 8857, mirror `db/sql/8857_sham_brand_delay_party.sql`). Non-additive. `UiBrand` is `current`, `sham`, `executive`, `field`, `obsidian`, `sahara` (users.ui_brand, `ui.identity` default_brand, `PATCH /me/profile`) and `DelayParty` is `gecol`, `hlc`, `client`, `contractor`, `external`, `sham` (`POST /tasks/{task_id}/delay-periods`). The design changes the sidebar, the accent, the page background, lines and type size only, never the status colours. A delay period is attributed to its party; the value is checked by `delay_period_propose`.
     - 0.15.9152 (2026-12-07): P-18, settings inheritance system > global > project > user (migration 9152, mirror `db/sql/9152_settings_inheritance.sql`). Additive. New table `settings_scoped` (one row per key and scope owner; scopes `system`, `project`, `user`, `device`; the `global` layer stays the `settings` table itself, so every existing reader and writer is unchanged). New `GET /settings/resolved` (`getResolvedSetting`, `admin.settings` view): the effective value of one key for the caller, with the scope it won at (user, then device, then project, then global, then system; a device override beats the project default but never the user's own choice). New `GET /settings/scoped` (`listScopedSettings`, `admin.settings` view): the rows of one list (admin, user, device or multi-project). New `PUT /settings/scoped` (`saveScopedSetting`) and `DELETE /settings/scoped` (`deleteScopedSetting`, both `admin.settings` edit, reason, audited `scoped_setting_update` / `scoped_setting_delete`); the global layer is not writable here — it stays owned by the existing per-setting doors. No permission, role or grant change; the new table, grants and functions are listed in the pull request for the owner.
@@ -6952,6 +6953,49 @@ paths:
               required: [predecessors, reason]
               properties:
                 predecessors: { type: array, items: { type: string } }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkflowVersion' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /workflow/versions/{version}/tasks/{task_code}/links/{predecessor_code}:
+    put:
+      tags: [workflow]
+      operationId: updateDependencyLink
+      summary: Set the type, lag and mode of one existing predecessor link
+      description: |
+        Migration 9528 (features-review D1, D2 and D4). Needs `task_definitions.edit` (all regions), a reason, a step-up and If-Match; audited `workflow_link_update`.
+        The link itself is not changed, so no cycle can form. Field errors: `/predecessor` `unknown` (not a task of this version) or `not_linked` (not a predecessor of the task),
+        `/dep_type` `invalid`, `/lag_working_days` `invalid` (0 to 3650), `/mode` `invalid`; 409 `invalid_transition` when nothing changes.
+      x-step-up: true
+      x-db-path: admin_wf_link_set (app_actor_is_admin('task_definitions', 'edit'))
+      parameters:
+        - $ref: '#/components/parameters/WorkflowVersionNo'
+        - { name: task_code, in: path, required: true, schema: { type: string } }
+        - { name: predecessor_code, in: path, required: true, schema: { type: string } }
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [dep_type, lag_working_days, mode, reason]
+              properties:
+                dep_type: { type: string, enum: [FS, SS, FF, SF] }
+                lag_working_days: { type: integer, minimum: 0, maximum: 3650 }
+                mode: { type: string, enum: [mandatory, planning] }
                 reason: { $ref: '#/components/schemas/Reason' }
       responses:
         '200':
@@ -30257,6 +30301,7 @@ components:
       type: string
       enum:
         - validation_failed
+        - dependency_unmet
         - gone
         - conflict
         - unauthenticated
@@ -32460,6 +32505,15 @@ components:
         sla_max_wd: { type: [integer, 'null'] }
         master_export_column: { type: [string, 'null'] }
         custom: { $ref: '#/components/schemas/CustomValues' }
+    DependencyLink:
+      type: object
+      required: [code, dep_type, lag_working_days, mode]
+      description: '0.15.9528 (migration 9528): one predecessor link with its attributes. FS (default): the predecessor must be done before the successor opens; SS: started; FF: done before the successor finishes; SF: started before it finishes. `lag_working_days` (0 default) counts working days of the site calendar after the reference date. `mode` `planning` never holds the workflow (timeline data).'
+      properties:
+        code: { type: string, description: 'Task code of the predecessor.' }
+        dep_type: { type: string, enum: [FS, SS, FF, SF], default: FS }
+        lag_working_days: { type: integer, minimum: 0, maximum: 3650, default: 0 }
+        mode: { type: string, enum: [mandatory, planning], default: mandatory }
     TaskPlacement:
       type: object
       required: [task_code, stage_code, sort_order]
@@ -32468,6 +32522,7 @@ components:
         stage_code: { type: string, description: 'Code of the milestone this task belongs to.' }
         sort_order: { type: integer }
         predecessors: { type: array, items: { type: string } }
+        predecessor_links: { type: array, items: { $ref: '#/components/schemas/DependencyLink' }, description: '0.15.9528 (migration 9528): the full attributes of the same links as `predecessors`.' }
         counts_toward_milestone: { type: boolean }
         claim_pool: { type: boolean, description: '0.15.836 (migration 0836): this task can be picked out of the claim pool of My Work.' }
         name_en: { type: string, description: 'Decision 4 (0090): read-only copy of the task name.' }
@@ -32688,7 +32743,7 @@ components:
       type: string
       minLength: 1
       maxLength: 60
-      description: 'What the SLA is measured from, as a code of the workflow version in force: a task code, a milestone code or a gate code (D-1 TE Access uses the Site RFI milestone), or one of the reserved values `PRED` (latest date of the predecessors), `OPEN` (the day the task opens) and `DLP:<task code>:<setting key>` (the date of the task plus the DLP months of the setting `dlp.months.cw` or `dlp.months.te`) and, since 0.4.4, `DLPD:<task code>:<setting key>` (the date of the task plus the calendar days of the setting `sla.dlp_days.cw`, default 90), and, since 0.9.0, `PR:<scope>` (the earliest PR date of the approved Procurement records of that scope on the site; C-3 uses `PR:HLC`), and, since 0.12.0, `A|B` (the first of the codes whose task is not N/A on the site; D-1 uses `MS4|MS1`, Q2; a missing date waits, it never starts today). The contract has no separate catalogue; an unknown code is 422 `validation_failed` with `errors[].code` = `unknown_start_event`.'
+      description: 'What the SLA is measured from, as a code of the workflow version in force: a task code, a milestone code or a gate code (D-1 TE Access uses the Site RFI milestone), or one of the reserved values `PRED` (latest date of the predecessors), `OPEN` (the day the task opens) and `DLP:<task code>:<setting key>` (the date of the task plus the DLP months of the setting `dlp.months.cw` or `dlp.months.te`) and, since 0.4.4, `DLPD:<task code>:<setting key>` (the date of the task plus the calendar days of the setting `sla.dlp_days.cw`, default 90), and, since 0.9.0, `PR:<scope>` (the earliest PR date of the approved Procurement records of that scope on the site; C-3 uses `PR:HLC`), and, since 0.12.0, `A|B` (the first of the codes whose task is not N/A on the site; D-1 uses `MS4|MS1`, Q2; a missing date waits, it never starts today), and, since 0.15.9528, `READY` (the day the task itself became ready; the clock waits while the task is locked). The contract has no separate catalogue; an unknown code is 422 `validation_failed` with `errors[].code` = `unknown_start_event`.'
     SlaRuleOverride:
       type: object
       description: 'A different minimum and maximum for one delivery scenario, one region, or one scenario in one region. The most specific override wins (scenario and region, then region, then scenario, then the base rule).'
@@ -33076,6 +33131,7 @@ components:
         stage_code: { type: [string, 'null'], description: 'Placement in the requested workflow version.' }
         sort_order: { type: [integer, 'null'] }
         predecessors: { type: array, items: { type: string } }
+        predecessor_links: { type: array, items: { $ref: '#/components/schemas/DependencyLink' }, description: '0.15.9528 (migration 9528): the full attributes of the same links as `predecessors`.' }
         has_documents: { type: boolean }
         is_milestone_task: { type: boolean }
         counts_toward_milestone: { type: boolean }

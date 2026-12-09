@@ -170,6 +170,12 @@ export class WorkflowEditorController {
     return this.tag(res, await this.editor.setPredecessors(auth, version, task, ifMatch, body));
   }
 
+  /** Migration 9528 (features-review D1/D2/D4): the type, lag and mode of one existing predecessor link. */
+  @Put('versions/:version/tasks/:task/links/:pred')
+  async setLink(@Auth() auth: AuthContext, @Param('version', ParseIntPipe) version: number, @Param('task') task: string, @Param('pred') pred: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<Json> {
+    return this.tag(res, await this.editor.setLink(auth, version, task, pred, ifMatch, body));
+  }
+
   @Put('versions/:version/milestones/:code/task-order')
   async reorder(@Auth() auth: AuthContext, @Param('version', ParseIntPipe) version: number, @Param('code') code: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<Json> {
     return this.tag(res, await this.editor.reorder(auth, version, code, ifMatch, body));

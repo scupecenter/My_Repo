@@ -898,10 +898,13 @@ model TaskDefinition {
 
 // Predecessor links between tasks (any stage). Cycles are rejected by trigger.
 model TaskPredecessor {
-  task_def_id    String         @db.Uuid
-  predecessor_id String         @db.Uuid
-  task           TaskDefinition @relation("TaskHasPredecessors", fields: [task_def_id], references: [id], onDelete: Cascade)
-  predecessor    TaskDefinition @relation("TaskIsPredecessorOf", fields: [predecessor_id], references: [id])
+  task_def_id      String         @db.Uuid
+  predecessor_id   String         @db.Uuid
+  dep_type         String         @default("FS")
+  lag_working_days Int            @default(0)
+  mode             String         @default("mandatory")
+  task             TaskDefinition @relation("TaskHasPredecessors", fields: [task_def_id], references: [id], onDelete: Cascade)
+  predecessor      TaskDefinition @relation("TaskIsPredecessorOf", fields: [predecessor_id], references: [id])
 
   @@id([task_def_id, predecessor_id])
   @@index([predecessor_id])
