@@ -2,7 +2,7 @@
  * "Remember me" on the sign-in page. It remembers only what was typed in the ID box, on this device, for 30 days, and only when the person ticked it.
  * It never stores a password, a token or anything that signs in, and it does not touch the session, its cookie, the idle and absolute limits or two-factor.
  */
-export const REMEMBER_KEY = 'pmis.login.remember';
+export const REMEMBER_KEY = 'sham.login.remember';
 export const REMEMBER_DAYS = 30;
 const DAY_MS = 86_400_000;
 
