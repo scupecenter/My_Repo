@@ -21,6 +21,6 @@ export const weatherForecastQuerySchema = z
       .string()
       .optional()
       .transform((v) => (v ? v.split(",").map((x) => x.trim()).filter(Boolean) : []))
-      .pipe(z.array(z.string().uuid()).max(500)),
+      .pipe(z.array(z.string().uuid())),
   })
   .strict();

@@ -12,7 +12,7 @@ const saveSchema = z.object({
   register_key: KEY,
   name: z.string().trim().min(1).max(60),
   record_type: KEY.nullable().optional(),
-  data: z.record(z.string().max(100), z.union([z.string().max(2000), z.number(), z.boolean(), z.array(z.string().max(200)).max(100), z.null()])).refine((d) => Object.keys(d).length <= 200, 'At most 200 values.'),
+  data: z.record(z.string().max(100), z.union([z.string().max(2000), z.number(), z.boolean(), z.array(z.string().max(200)), z.null()])).refine((d) => Object.keys(d).length <= 200, 'At most 200 values.'),
 }).strict();
 
 export interface RecordTemplateDto { id: string; register_key: string; name: string; record_type: string | null; data: Record<string, unknown>; created_at: string }

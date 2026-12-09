@@ -20,7 +20,7 @@ const matchSchema = z.object({
 
 const mergeSchema = z.object({ reason: z.string().trim().min(3).max(1000), templates_owner: z.boolean() }).strict();
 
-const matchTestSchema = z.object({ kind: z.enum(['site', 'contractor', 'user']), values: z.array(z.string().max(200)).min(1).max(50) }).strict();
+const matchTestSchema = z.object({ kind: z.enum(['site', 'contractor', 'user']), values: z.array(z.string().max(200)).min(1) }).strict();
 
 interface MatchJson {
   auto: number;

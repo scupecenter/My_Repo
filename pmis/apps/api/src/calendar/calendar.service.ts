@@ -12,7 +12,7 @@ import { oneParam, Query } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { DATA_SHEET, TPL_SHEET } from '../templates/templates.service';
-import { importMaxRows, type UploadedFile } from '../templates/upload.interceptor';
+import { type UploadedFile } from '../templates/upload.interceptor';
 import { guardXlsx } from '../templates/xlsx-guard';
 
 /** 0145: the columns of TPL-HOLIDAYS, in order (tpl_holidays_columns). */
@@ -59,7 +59,7 @@ interface ConfirmationJson {
 const weekendSchema = z.object({
   reason,
   calendar_code: z.string().min(1).max(60).optional(),
-  weekend_days: z.array(z.number().int().min(0).max(6)).min(1).max(6),
+  weekend_days: z.array(z.number().int().min(0).max(6)).min(1),
 }).strict().refine((b) => new Set(b.weekend_days).size === b.weekend_days.length, { message: 'A day appears twice.', path: ['weekend_days'] });
 
 export interface HolidayDto {
@@ -399,7 +399,6 @@ export class CalendarService {
     for (let r = 2; r <= data.rowCount; r++) {
       const cells = HOLIDAY_KEYS.map((_, i) => text(data.getRow(r).getCell(i + 1)));
       if (cells.every((v) => v === '')) continue;
-      if (rows.length >= importMaxRows()) return reject('size_or_rows_exceeded', `At most ${importMaxRows()} holidays per file.`);
       const row: Record<string, unknown> = { line: r };
       HOLIDAY_KEYS.forEach((k, i) => { row[k] = cells[i]; });
       rows.push(row);

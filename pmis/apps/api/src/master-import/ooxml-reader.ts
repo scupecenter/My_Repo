@@ -8,6 +8,10 @@ import { strFromU8, unzipSync } from 'fflate';
  * Call guardXlsx() first: it refuses macros, embedded objects, external links and zip bombs before this reader runs.
  */
 
+/** The size of a worksheet in the .xlsx format itself (rows 1 048 576, columns 16 384): the reader has no smaller limit. */
+export const XLSX_MAX_ROW = 1_048_576;
+export const XLSX_MAX_COL = 16_384;
+
 export interface SheetCell {
   /** The value: a string, a number, a boolean, or an ISO date (yyyy-mm-dd) for a number in a date format. */
   v: string | number | boolean | null;
@@ -135,8 +139,8 @@ export class OoxmlWorkbook {
     return out;
   }
 
-  /** Reads the cells of one sheet, rows 1 to maxRow, columns 1 to maxCol. Missing sheet: null. */
-  sheet(name: string, maxRow = 6000, maxCol = 400): SheetData | null {
+  /** Reads the cells of one sheet, rows 1 to maxRow, columns 1 to maxCol (by default the whole sheet: the limits of the .xlsx format itself). Missing sheet: null. */
+  sheet(name: string, maxRow = XLSX_MAX_ROW, maxCol = XLSX_MAX_COL): SheetData | null {
     const path = this.sheetPaths.get(name);
     const part = path ? this.files[path] : undefined;
     if (!part) return null;
@@ -195,7 +199,7 @@ const text = (c: SheetCell | undefined): string | null => (c && c.v !== null && 
  * group) alone when the column has no name, as master_columns stores them. A merged sub-group cell only fills its first column: it is carried to the right
  * until the next one.
  */
-export function masterHeaders(sheet: SheetData, width = 260): { col: string; header: string }[] {
+export function masterHeaders(sheet: SheetData, width = XLSX_MAX_COL): { col: string; header: string }[] {
   const r1 = sheet.rows.get(1) ?? new Map<string, SheetCell>();
   const r2 = sheet.rows.get(2) ?? new Map<string, SheetCell>();
   const r3 = sheet.rows.get(3) ?? new Map<string, SheetCell>();

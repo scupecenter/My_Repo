@@ -14,7 +14,7 @@ import { COLUMNS_SQL } from './site-master-columns-sql';
 import { buildMenu, buildSiteMaster, SITE_MASTER_MOVABLE, type SiteMasterColumnRow, type SiteMasterMenu, type SiteMasterMenuItem, type SiteMasterSourceKind } from './site-master-sections';
 
 const setSchema = z.object({
-  sections: z.array(z.enum(SITE_MASTER_MOVABLE)).min(1).max(7),
+  sections: z.array(z.enum(SITE_MASTER_MOVABLE)).min(1),
   reason: z.string().trim().min(3).max(1000),
 }).strict();
 

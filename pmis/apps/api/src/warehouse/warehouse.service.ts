@@ -33,14 +33,14 @@ const quantityRule = z
   .strict();
 const appliesWhen = z
   .object({
-    scope: z.array(z.enum(["te_full", "router_only"])).max(2).optional(),
+    scope: z.array(z.enum(["te_full", "router_only"])).optional(),
     delivery_scenario: z
       .array(
         z.enum(["new_build", "expansion", "hot_swap", "cold_swap", "relocation"]),
       )
       .max(5)
       .optional(),
-    region_ids: z.array(z.number().int().min(1).max(9999)).max(20).optional(),
+    region_ids: z.array(z.number().int().min(1).max(9999)).optional(),
   })
   .strict();
 /** N-101 (0851): one gate pass of a posted warehouse document. */
@@ -85,7 +85,7 @@ const itemFields = {
     .regex(/^\d{4}-\d{2}-\d{2}$/)
     .nullable(),
   progress_item_code: z.string().trim().min(1).max(60).nullable(),
-  need_rules: z.array(needRule).max(50),
+  need_rules: z.array(needRule),
   code_source: z.enum(["master", "internal_provisional"]),
   is_active: z.boolean(),
 };
@@ -167,7 +167,7 @@ const line = z
     qty: z.number().refine((n) => n !== 0, "The quantity cannot be zero."),
     qty_approved: z.number().positive().nullable().optional(),
     condition: z.enum(["Good", "Faulty", "Damaged"]).nullable().optional(),
-    serials: z.array(z.string().trim().min(1).max(80)).max(5000).optional(),
+    serials: z.array(z.string().trim().min(1).max(80)).optional(),
     /** 3822: optional lots of the line (only while the warehouse lots option is on; the database refuses them otherwise). */
     lots: z
       .array(
@@ -200,7 +200,7 @@ const movementInput = z
     reason: z.string().trim().min(1).max(200).optional(),
     remark: z.string().trim().min(1).max(2000).optional(),
     procurement_order_id: z.string().trim().min(1).max(64).optional(),
-    lines: z.array(line).min(1).max(500),
+    lines: z.array(line).min(1),
   })
   .strict();
 // Q270 (migration 0067): a quarantine exit takes quarantined stock out again. repaired = back to the available stock (ADJ), written_off = gone (ADJ),
@@ -210,7 +210,7 @@ const exitLine = z
   .object({
     item_id: z.guid(),
     qty: z.number().positive(),
-    serials: z.array(z.string().trim().min(1).max(80)).max(5000).optional(),
+    serials: z.array(z.string().trim().min(1).max(80)).optional(),
   })
   .strict();
 const exitInput = z
@@ -223,7 +223,7 @@ const exitInput = z
       .regex(/^\d{4}-\d{2}-\d{2}$/)
       .optional(),
     remark: z.string().trim().min(1).max(2000).optional(),
-    lines: z.array(exitLine).min(1).max(500),
+    lines: z.array(exitLine).min(1),
   })
   .strict();
 const cancelInput = z

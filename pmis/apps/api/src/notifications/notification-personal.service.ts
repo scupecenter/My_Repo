@@ -20,7 +20,7 @@ const prefsSchema = z
         enabled: z.boolean().optional(),
         start: z.number().int().min(0).max(1439).optional(),
         end: z.number().int().min(0).max(1439).optional(),
-        days: z.array(z.number().int().min(0).max(6)).max(7).optional(),
+        days: z.array(z.number().int().min(0).max(6)).optional(),
         timezone: z.string().max(64).nullable().optional(),
       })
       .strict()

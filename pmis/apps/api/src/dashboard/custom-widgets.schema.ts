@@ -19,7 +19,7 @@ export const customWidgetSchema = z
 export const customWidgetsPutSchema = z
   .object({
     reason: z.string().trim().min(3).max(1000),
-    items: z.array(customWidgetSchema).max(30),
+    items: z.array(customWidgetSchema),
   })
   .strict();
 

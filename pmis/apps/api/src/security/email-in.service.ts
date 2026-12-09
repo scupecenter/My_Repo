@@ -14,7 +14,7 @@ const putBody = z
     enabled: z.boolean(),
     /** null keeps the token in force; a value replaces it (at least 16 characters while enabled). */
     token: z.string().max(200).nullable(),
-    allowlist: z.array(addressOrDomain).max(100),
+    allowlist: z.array(addressOrDomain),
     require_auth_results: z.boolean(),
     reason,
   })

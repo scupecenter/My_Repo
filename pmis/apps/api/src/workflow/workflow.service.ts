@@ -42,7 +42,7 @@ const rejectSchema = z
   .object({
     note: z.string().max(2000).optional(),
     via: viaSchema.optional(),
-    rejected_slots: z.array(z.object({ slot_id: z.guid(), reason: z.string().trim().min(1).max(500) }).strict()).max(100).optional(),
+    rejected_slots: z.array(z.object({ slot_id: z.guid(), reason: z.string().trim().min(1).max(500) }).strict()).optional(),
   })
   .strict();
 const patchSchema = z
@@ -67,7 +67,7 @@ const actOnBehalfSchema = z
 const commentSchema = z
   .object({
     body: z.string().trim().min(1).max(4000),
-    mention_user_ids: z.array(z.guid()).max(20).optional(),
+    mention_user_ids: z.array(z.guid()).optional(),
     /** N-062 (0833): the top level comment this one answers, and the field it is about */
     parent_id: z.guid().optional(),
     cell_key: z.string().trim().min(1).max(80).optional(),

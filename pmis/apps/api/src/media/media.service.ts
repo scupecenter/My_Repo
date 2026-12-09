@@ -30,7 +30,7 @@ import { isThumbSource, loadSharp, makeThumb, thumbKey, thumbMime, ThumbFormat }
  */
 const putBody = z.object({
   enabled: z.boolean(), snag_photos: z.boolean(), include_site_documents: z.boolean(), image_only: z.boolean(), show_withdrawn: z.boolean(),
-  document_kinds: z.array(z.string()).max(5), register_keys: z.array(z.string()).max(60), exclude_doc_codes: z.array(z.string()).max(100),
+  document_kinds: z.array(z.string()), register_keys: z.array(z.string()), exclude_doc_codes: z.array(z.string()),
   page_size: z.number().int(), export_max_mb: z.number().int().optional(),
   notify_new_photo: z.boolean().optional(), notify_min_photos: z.boolean().optional(), notify_export_ready: z.boolean().optional(),
   min_photos_after_hours: z.number().int().optional(), min_photos_repeat_days: z.number().int().optional(),

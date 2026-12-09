@@ -10,7 +10,7 @@ import { problems } from '../common/problem';
 import { SiteLocksService } from '../sites/site-locks.service';
 import { ImportService } from './import.service';
 import { TemplatesService, XLSX_MIME } from './templates.service';
-import { importMaxBytes, importMaxRows, UploadInterceptor, type UploadedFile } from './upload.interceptor';
+import { importMaxBytes, UploadInterceptor, type UploadedFile } from './upload.interceptor';
 import { downloadHeaders } from '../documents/naming';
 
 /** 0074: a batch handed to the background run (status `processing`) answers 202 Accepted; every other send or decision answers 200. */
@@ -65,10 +65,10 @@ export class ImportBatchesController {
     return this.imports.list(auth, q);
   }
 
-  /** N-038: the size and row limits a template upload is checked against, so the dialog can show them before the file is chosen. */
+  /** N-038: the size limit (bytes, for safety) a template upload is checked against, so the dialog can show it before the file is chosen. There is no row limit. */
   @Get('limits')
   limits() {
-    return { max_bytes: importMaxBytes(), max_rows: importMaxRows() };
+    return { max_bytes: importMaxBytes() };
   }
 
   @Post()

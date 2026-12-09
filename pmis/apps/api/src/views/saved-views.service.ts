@@ -22,8 +22,8 @@ export const normScreen = (s: string): string => s.replace(/^site360-/, 'site-ma
 const SCREEN = z.string().regex(/^[a-z][a-z0-9_-]{1,80}$/).transform(normScreen);
 const colId = z.string().max(100);
 const columnsSchema = z.object({
-  order: z.array(colId).max(200).optional(),
-  hidden: z.array(colId).max(200).optional(),
+  order: z.array(colId).optional(),
+  hidden: z.array(colId).optional(),
   width: z.record(colId, z.number().int().min(40).max(1000)).optional(),
   density: z.enum(['comfortable', 'normal', 'compact']).optional(),
   // W8 item 4 (0.15.68): the Display options of the view
@@ -43,17 +43,17 @@ const columnsSchema = z.object({
     value: z.union([z.string().max(120), z.number().finite()]).optional(),
     tone: z.enum(['red', 'amber', 'green', 'blue', 'grey']),
     scope: z.enum(['cell', 'row']),
-  }).strict()).max(20).optional(),
+  }).strict()).optional(),
 }).strict();
-const sortSchema = z.array(z.object({ id: colId, dir: z.enum(['asc', 'desc']) }).strict()).max(5);
+const sortSchema = z.array(z.object({ id: colId, dir: z.enum(['asc', 'desc']) }).strict());
 const filtersSchema = z.record(z.string().max(100), z.unknown()).refine((f) => Object.keys(f).length <= 50, { message: 'At most 50 filters.' });
 const audienceSchema = z.object({
   everyone: z.boolean().optional(),
-  role_ids: z.array(uuidSchema).max(100).optional(),
-  group_ids: z.array(uuidSchema).max(100).optional(),
-  user_ids: z.array(uuidSchema).max(100).optional(),
+  role_ids: z.array(uuidSchema).optional(),
+  group_ids: z.array(uuidSchema).optional(),
+  user_ids: z.array(uuidSchema).optional(),
   // F3 (0.15.31): a view shared with regions reaches the users whose own view right covers the region
-  region_ids: z.array(z.number().int().min(1).max(999)).max(100).optional(),
+  region_ids: z.array(z.number().int().min(1).max(999)).optional(),
 }).strict();
 const reason = z.string().trim().max(1000).optional();
 
@@ -72,7 +72,7 @@ const importSchema = z.object({
   items: z.array(z.object({
     local_id: z.string().min(1).max(100), name: z.string().trim().min(1).max(120), filters: filtersSchema.optional(),
     columns: columnsSchema.optional(), sort: sortSchema.optional(),
-  }).strict()).max(50),
+  }).strict()),
 }).strict();
 const draftSchema = z.object({ payload: z.record(z.string(), z.unknown()), base_version: z.number().int().min(1).nullable().optional() }).strict();
 const DRAFT_KEY = /^(task|record|form)\.[A-Za-z0-9_.-]{1,200}$/;

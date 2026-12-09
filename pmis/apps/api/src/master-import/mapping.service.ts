@@ -24,14 +24,14 @@ const change = z
     label: z.string().max(80).optional(),
     label_ar: z.string().max(80).nullable().optional(),
     field_type: z.enum(['text', 'number', 'date', 'list', 'yes_no']).optional(),
-    options: z.array(z.string().min(1).max(80)).max(50).nullable().optional(),
+    options: z.array(z.string().min(1).max(80)).nullable().optional(),
     master_col: z.string().regex(/^[A-Z]{1,3}$/).nullable().optional(),
     read_only: z.boolean().optional(),
-    scenarios: z.array(z.enum(SCENARIOS)).min(1).max(5).nullable().optional(),
+    scenarios: z.array(z.enum(SCENARIOS)).min(1).nullable().optional(),
     projection: z.enum(['earliest', 'latest']).nullable().optional(),
   })
   .strict();
-const mappingBody = z.object({ changes: z.array(change).min(1).max(200), reason: z.string().max(500), dry_run: z.boolean().default(false) }).strict();
+const mappingBody = z.object({ changes: z.array(change).min(1), reason: z.string().max(500), dry_run: z.boolean().default(false) }).strict();
 
 const headerAliasBody = z
   .object({
@@ -47,7 +47,7 @@ const headerAliasBody = z
 const stageBody = z
   .object({
     kind: z.enum(['site', 'contractor', 'user']),
-    values: z.array(z.union([z.string().max(200), z.object({ value: z.string().max(200), source: z.string().max(200).optional() }).strict()])).min(1).max(500),
+    values: z.array(z.union([z.string().max(200), z.object({ value: z.string().max(200), source: z.string().max(200).optional() }).strict()])).min(1),
     batch: z.string().trim().max(80).optional(),
   })
   .strict();
@@ -55,7 +55,7 @@ const stageBody = z
 const decideBody = z
   .object({
     action: z.enum(['accept', 'reject']),
-    ids: z.array(z.string().uuid()).min(1).max(500).optional(),
+    ids: z.array(z.string().uuid()).min(1).optional(),
     target: z.string().trim().max(120).optional(),
     batch: z.string().trim().max(80).optional(),
     reason: z.string().max(500),

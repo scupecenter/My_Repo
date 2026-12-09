@@ -30,7 +30,8 @@ export interface FreeTable {
   notes: string[];
 }
 export interface FreeLayoutLimits { maxTables: number; maxRows: number; headerLookAhead: number; maxGapRows: number }
-export const FREE_LAYOUT_LIMITS: FreeLayoutLimits = { maxTables: 20, maxRows: 5000, headerLookAhead: 3, maxGapRows: 2 };
+/** No volume limit: any number of tables per sheet and rows per table (headerLookAhead and maxGapRows are layout rules, not limits). */
+export const FREE_LAYOUT_LIMITS: FreeLayoutLimits = { maxTables: Number.POSITIVE_INFINITY, maxRows: Number.POSITIVE_INFINITY, headerLookAhead: 3, maxGapRows: 2 };
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TOTAL = /^\s*(grand\s+total|sub\s*total|total|sum|المجموع|الاجمالي|الإجمالي|إجمالي)\b/i;
@@ -152,7 +153,7 @@ export function readFreeLayout(fileName: string, buf: Buffer, limits: FreeLayout
   try {
     const names = new OoxmlWorkbook(buf, []).sheetNames;
     const wb = new OoxmlWorkbook(buf, names);
-    const sheets = names.map((name) => ({ name, tables: detectTables(wb.sheet(name, 6000 + limits.maxRows) ?? { name, rows: new Map() }, limits) }));
+    const sheets = names.map((name) => ({ name, tables: detectTables(wb.sheet(name) ?? { name, rows: new Map() }, limits) }));
     return { ok: true, sheets };
   } catch (e) {
     if (e instanceof OoxmlError) return { ok: false, reason: 'not_xlsx', detail: 'The file is not a readable .xlsx workbook.' };

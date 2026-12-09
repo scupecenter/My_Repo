@@ -12,12 +12,12 @@ import { DbService } from '../db/db.service';
 const code = z.string().regex(/^[a-z0-9_]{2,30}$/);
 const fieldDef = z.object({
   key: code, label_en: z.string().trim().min(1).max(80), label_ar: z.string().trim().max(80),
-  type: z.enum(['text', 'longtext', 'number', 'yesno', 'choice']), required: z.boolean(), options: z.array(z.string().trim().min(1).max(60)).max(20),
+  type: z.enum(['text', 'longtext', 'number', 'yesno', 'choice']), required: z.boolean(), options: z.array(z.string().trim().min(1).max(60)),
 }).strict();
 const formDef = z.object({
-  code, name_en: z.string().trim().min(1).max(80), name_ar: z.string().trim().max(80), enabled: z.boolean(), signature: z.boolean(), fields: z.array(fieldDef).max(30),
+  code, name_en: z.string().trim().min(1).max(80), name_ar: z.string().trim().max(80), enabled: z.boolean(), signature: z.boolean(), fields: z.array(fieldDef),
 }).strict();
-const putBody = z.object({ forms: z.array(formDef).max(20), reason: z.string().trim().min(3).max(1000) }).strict();
+const putBody = z.object({ forms: z.array(formDef), reason: z.string().trim().min(3).max(1000) }).strict();
 
 const uuid = z.string().uuid();
 const submitBody = z.object({

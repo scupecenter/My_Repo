@@ -16,7 +16,7 @@ const reason = z.string().trim().min(3).max(900);
 const putBody = z.object({ enabled: z.boolean(), max_days: z.number().int().min(1).max(365), max_per_user: z.number().int().min(1).max(50), reason }).strict();
 const createBody = z.object({
   name: z.string().trim().min(1).max(80),
-  scopes: z.array(z.string().regex(/^([a-z_]{1,40}:read|reports:bi_read)$/)).min(1).max(40),
+  scopes: z.array(z.string().regex(/^([a-z_]{1,40}:read|reports:bi_read)$/)).min(1),
   days: z.number().int().min(1).max(365),
   reason,
 }).strict();

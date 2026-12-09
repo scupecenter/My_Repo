@@ -16,7 +16,7 @@ const body = z.object({
   rows: z.array(z.object({
     register_key: z.string().regex(/^[a-z][a-z_]{1,30}$/), link_field: code, target_field: code, source_field: code,
     sort_order: z.number().int().min(0).max(100000).optional(), is_active: z.boolean().optional(),
-  }).strict()).max(60),
+  }).strict()),
 }).strict();
 
 /**

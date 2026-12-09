@@ -23,7 +23,7 @@ const ruleSchema = z.object({
   flag_expr: z.string().regex(FLAG_CODE).nullable().default(null),
   reason: z.string().trim().min(3).max(500),
 }).strict();
-const putSchema = z.object({ reason, rules: z.array(ruleSchema).max(500) }).strict();
+const putSchema = z.object({ reason, rules: z.array(ruleSchema) }).strict();
 const applySchema = z.object({ reason }).strict();
 const exceptionSchema = z.object({ task_code: z.string().min(1).max(40), reason, change_request_id: uuidSchema.nullable().optional() }).strict();
 const revokeSchema = z.object({ reason }).strict();
@@ -66,8 +66,8 @@ export class ScenarioService {
       reason,
       flags: z.array(z.object({
         code: z.string().regex(FLAG_CODE), label_en: z.string().trim().min(1).max(80), label_ar: z.string().trim().min(1).max(80).nullable().optional(),
-        expr_cols: z.array(z.string()).max(6).optional(), is_active: z.boolean().optional(),
-      }).strict()).max(40),
+        expr_cols: z.array(z.string()).optional(), is_active: z.boolean().optional(),
+      }).strict()),
     }).strict(), raw);
     const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
       SELECT admin_save_scope_flags(${JSON.stringify(b.flags)}::jsonb, ${b.reason}::text, ${version}::int) AS j`);

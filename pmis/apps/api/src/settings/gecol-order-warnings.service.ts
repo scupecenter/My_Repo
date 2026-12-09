@@ -11,7 +11,7 @@ const code = z.string().trim().min(1).max(60);
 const putSchema = z.object({
   reason: z.string().trim().min(3).max(1000),
   enabled: z.boolean(),
-  chains: z.array(z.array(code).min(2).max(20)).max(10),
+  chains: z.array(z.array(code).min(2)),
   billing_after: code.nullable(),
 }).strict();
 

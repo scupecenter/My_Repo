@@ -23,7 +23,7 @@ interface Row { [k: string]: unknown }
 export interface DataQualityCheckResult { check: Check; count: number; truncated: boolean; rows: Row[] }
 
 const putBody = z.object({
-  enabled: z.boolean(), checks: z.array(z.string()).max(20), required_site_fields: z.array(z.string()).max(20), max_rows: z.number().int(),
+  enabled: z.boolean(), checks: z.array(z.string()), required_site_fields: z.array(z.string()), max_rows: z.number().int(),
   reason: z.string().trim().min(3).max(1000),
 }).strict();
 

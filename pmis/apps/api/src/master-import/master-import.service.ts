@@ -144,7 +144,7 @@ export class MasterImportService {
     if (wb.sheetNames.includes(TPL_SHEET)) {
       return this.reject(auth, requestId, 'is_pmis_template', 'This file is a template issued by Sham PMIS (it has the _tpl sheet): upload it on the Templates page. The legacy path is for the real Master only.', ctx);
     }
-    const master = wb.sheet('Master', limit('master_import.max_rows') + 10);
+    const master = wb.sheet('Master');
     const headers = master ? masterHeaders(master) : [];
     const rows: { row_no: number; cells: Record<string, SheetCell> }[] = [];
     if (master) {
@@ -152,7 +152,6 @@ export class MasterImportService {
         if (n <= 3) continue;
         // a row holds data when one of its cells is typed (the formula rows of an empty Master are skipped)
         if (![...cells.values()].some((c) => !c.f && c.v !== null)) continue;
-        if (rows.length >= limit('master_import.max_rows')) return this.reject(auth, requestId, 'size_or_rows_exceeded', `The Master sheet has more than ${limit('master_import.max_rows')} rows.`, ctx);
         const out: Record<string, SheetCell> = {};
         for (const [L, c] of cells) if (c.v !== null && c.v !== '' && !c.e) out[L] = c;
         rows.push({ row_no: n, cells: out });
@@ -228,7 +227,7 @@ export class MasterImportService {
 
   /** The Project Staff block of the Setting sheet (Name, Role, Region, Status under the title "Project Staff"). */
   private staffRows(wb: OoxmlWorkbook): { row_no: number; name: string | null; role: string | null; region: string | null; status: string | null }[] {
-    const s = wb.sheet('Setting', 2000, 200);
+    const s = wb.sheet('Setting');
     if (!s) return [];
     const title = s.rows.get(1);
     let start: number | null = null;
@@ -246,7 +245,7 @@ export class MasterImportService {
       const row = { row_no: n, name: t(cells.get(L(start))), role: t(cells.get(L(start + 1))), region: t(cells.get(L(start + 2))), status: t(cells.get(L(start + 3))) };
       if (row.name || row.role) out.push(row);
     }
-    return out.sort((a, b) => a.row_no - b.row_no).slice(0, 2000);
+    return out.sort((a, b) => a.row_no - b.row_no);
   }
 
   // ------------------------------------------------------------------ reads
@@ -472,7 +471,7 @@ export class MasterImportService {
       if (e instanceof OoxmlError) throw new ProblemException(422, 'template_rejected', { detail: 'The file could not be read as a spreadsheet workbook.', extra: { reason: 'not_xlsx' } });
       throw e;
     }
-    return { file_sha256: sha, ...readRegisterSheets(wb, maps, new Map(tpl.map((t) => [t.template_id, t])), limit('register_import.max_rows')) };
+    return { file_sha256: sha, ...readRegisterSheets(wb, maps, new Map(tpl.map((t) => [t.template_id, t]))) };
   }
 
   async resolve(auth: AuthContext, id: string, raw: unknown): Promise<Record<string, unknown>> {
@@ -506,7 +505,7 @@ export class MasterImportService {
     const rows = await this.db.tx.$queryRaw<DiffRow[]>(Prisma.sql`
       SELECT d.id::text AS id, d.ord, d.sheet, d.row_no, d.source_ref, d.site_code, d.site_id::text AS site_id, d.region_id, d.master_col, d.header, d.field, d.master_value,
         d.sham_value, d.kind, d.reason, d.applicable, d.resolution, d.resolution_note, d.resolved_by::text AS resolved_by, d.resolved_at
-      FROM master_reconciliation_diffs d WHERE ${this.diffWhere(id, q)} ORDER BY d.ord LIMIT 200000`);
+      FROM master_reconciliation_diffs d WHERE ${this.diffWhere(id, q)} ORDER BY d.ord`);
     const dtos = await this.diffDtos(rows);
     const regions = new Map((await this.db.tx.$queryRaw<{ id: number; name_en: string }[]>(Prisma.sql`SELECT id, name_en FROM regions`)).map((r) => [r.id, r.name_en]));
     const wb = new ExcelJS.Workbook();

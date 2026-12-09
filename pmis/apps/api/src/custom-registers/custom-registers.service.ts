@@ -9,7 +9,6 @@ import { parseIfMatch } from '../common/etag';
 import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { limit } from '../ops/ops-limits';
 
 type Json = Record<string, unknown>;
 
@@ -108,7 +107,7 @@ export class CustomRegistersService {
   async list(): Promise<Json> {
     await this.access.requireAdmin('fields', 'edit');
     const rows = await this.read(null);
-    return { items: rows.map((r) => this.dto(r)), limit: { max: limit('registers.custom_max'), active: rows.filter((r) => r.is_active).length } };
+    return { items: rows.map((r) => this.dto(r)), limit: { max: null, active: rows.filter((r) => r.is_active).length } };
   }
 
   async get(key: string): Promise<Json> {

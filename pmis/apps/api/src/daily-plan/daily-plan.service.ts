@@ -5,7 +5,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
 import { SyslogService } from '../auth/syslog.service';
 import { DATA_SHEET, TPL_SHEET } from '../templates/templates.service';
-import { importMaxRows, type UploadedFile } from '../templates/upload.interceptor';
+import { type UploadedFile } from '../templates/upload.interceptor';
 import { guardXlsx } from '../templates/xlsx-guard';
 import { mapDbError } from '../common/db-errors';
 import { parseIfMatch } from '../common/etag';
@@ -221,7 +221,6 @@ export class DailyPlanService {
     for (let r = 2; r <= data.rowCount; r++) {
       const cells = cols.map((_, i) => text(data.getRow(r).getCell(i + 1)));
       if (cells.every((v) => v === '')) continue;
-      if (rows.length >= importMaxRows()) return reject('size_or_rows_exceeded', `At most ${importMaxRows()} rows per file.`);
       const row: J = { line: r };
       cols.forEach((c, i) => { row[c.code] = cells[i]; });
       rows.push(row);

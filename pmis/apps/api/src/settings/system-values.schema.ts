@@ -7,7 +7,7 @@ export const systemValuesPutSchema = z
     values: z
       .record(
         z.string().min(1).max(80),
-        z.union([z.number(), z.boolean(), z.array(z.union([z.number(), z.string().max(200)])).max(200)]),
+        z.union([z.number(), z.boolean(), z.array(z.union([z.number(), z.string().max(200)]))]),
       )
       .refine((v) => Object.keys(v).length >= 1 && Object.keys(v).length <= 50),
   })

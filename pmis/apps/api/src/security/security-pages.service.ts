@@ -8,7 +8,7 @@ import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 
 const putBody = z.object({
-  allowed_role_ids: z.array(z.string().uuid()).max(200),
+  allowed_role_ids: z.array(z.string().uuid()),
   reason: z.string().trim().min(3).max(1000),
 }).strict();
 

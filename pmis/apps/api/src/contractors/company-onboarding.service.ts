@@ -11,7 +11,7 @@ import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { DATA_SHEET, TPL_SHEET } from '../templates/templates.service';
-import { importMaxRows, type UploadedFile } from '../templates/upload.interceptor';
+import { type UploadedFile } from '../templates/upload.interceptor';
 import { guardXlsx } from '../templates/xlsx-guard';
 
 type Json = Record<string, unknown>;
@@ -20,12 +20,12 @@ const STATUS = z.enum(['not_started', 'in_progress', 'approved']);
 const itemsBody = z.object({
   reason: z.string().trim().min(3).max(1000),
   items: z.array(z.object({
-    code: z.string().regex(/^[a-z][a-z0-9_]{1,40}$/), label_en: text(80).min(1), label_ar: text(80).nullable().optional(), required_for: z.array(z.string().max(40)).max(20).optional(),
+    code: z.string().regex(/^[a-z][a-z0-9_]{1,40}$/), label_en: text(80).min(1), label_ar: text(80).nullable().optional(), required_for: z.array(z.string().max(40)).optional(),
     is_active: z.boolean().optional(),
-  }).strict()).max(40),
+  }).strict()),
 }).strict();
 const setBody = z.object({ status: STATUS, note: text(1000).nullable().optional() }).strict();
-const bulkBody = z.object({ party_ids: z.array(z.string()).min(1).max(200), item: z.string().regex(/^[a-z][a-z0-9_]{1,40}$/), status: STATUS, note: text(1000).nullable().optional() }).strict();
+const bulkBody = z.object({ party_ids: z.array(z.string()).min(1), item: z.string().regex(/^[a-z][a-z0-9_]{1,40}$/), status: STATUS, note: text(1000).nullable().optional() }).strict();
 
 /** The template kinds of the Companies proposal K4 and the template each one is read from. */
 export const COMPANY_TEMPLATES: Record<string, string> = {
@@ -113,7 +113,7 @@ export class CompanyOnboardingService {
   // ----------------------------------------------------------------------------------------------------------------- export rows (the filled copy)
   async exportRows(kind: string, parties: string[] | null): Promise<Record<string, unknown>[]> {
     const rows = await this.door(Prisma.sql`SELECT company_export_rows(${kind}::text, ${parties}::uuid[]) AS r`);
-    return Array.isArray(rows) ? (rows as Record<string, unknown>[]).slice(0, importMaxRows()) : [];
+    return Array.isArray(rows) ? (rows as Record<string, unknown>[]) : [];
   }
 
   // ----------------------------------------------------------------------------------------------------------------- POST /companies/import
@@ -173,7 +173,6 @@ export class CompanyOnboardingService {
     for (let r = 2; r <= data.rowCount; r++) {
       const cells = cols.map((_, i) => cellText(data.getRow(r).getCell(i + 1)));
       if (cells.every((v) => v === '')) continue;
-      if (rows.length >= importMaxRows()) return reject('size_or_rows_exceeded', `At most ${importMaxRows()} rows per file.`);
       const row: Json = { line: r };
       cols.forEach((c, i) => { row[c.code] = cells[i]; });
       rows.push(row);

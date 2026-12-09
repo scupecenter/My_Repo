@@ -15,7 +15,7 @@ const oneBody = z.object({ locked: z.boolean(), reason }).strict();
 const bulkBody = z.object({
   locked: z.boolean(),
   reason,
-  site_ids: z.array(uuidSchema).min(1).max(5000).optional(),
+  site_ids: z.array(uuidSchema).min(1).optional(),
   master_run_id: uuidSchema.optional(),
   import_batch_id: uuidSchema.optional(),
 }).strict().refine((b) => [b.site_ids, b.master_run_id, b.import_batch_id].filter((x) => x !== undefined).length === 1, {

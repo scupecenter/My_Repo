@@ -55,7 +55,7 @@ export const outboundDestinationSchema = z
     secret: z.string().min(16).max(200).optional(),
     events: z.array(z.enum(OUTBOUND_EVENT_KINDS)).min(1).max(OUTBOUND_EVENT_KINDS.length),
     /** Registers a record event applies to; empty means every register. The database checks the keys exist. */
-    registers: z.array(z.string().trim().min(1).max(80)).max(100).default([]),
+    registers: z.array(z.string().trim().min(1).max(80)).default([]),
     active: z.boolean().default(true),
   })
   .strict();
