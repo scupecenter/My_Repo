@@ -7,7 +7,8 @@
 --   1. import_held_uploads: one row per held upload (run, requester, state held/accepted/rejected/withdrawn, decider, decided_at, note). The
 --      accept applies the run under accept_incomplete rules in the API (master-import.service.ts), the reject discards it with a note, the
 --      requester can withdraw a held upload. No new role, permission key or grant: the decider is anyone who may apply a Master import today
---      (decision 4 of the spec), the requester manages only their own held uploads.
+--      (decision 4 of the spec), the requester manages only their own held uploads. Row security is enabled and forced
+--      with a definer-only policy (rls_definer, 0930/1119 pattern): every read and write goes through the doors of 2.
 --   2. Doors: import_held_uploads_json (list: deciders see every held upload, a requester sees their own in every state),
 --      import_held_decide (accept or reject, deciders only, a required reason, an audit row), import_held_withdraw (requester only, held only).
 --   3. Data reset (0152): a held upload is transient staging, cleared on a project data reset - import_held_uploads joins the reset list of
@@ -25,6 +26,13 @@ CREATE TABLE public.import_held_uploads (
 );
 CREATE INDEX import_held_uploads_state_idx ON public.import_held_uploads (state) WHERE state = 'held';
 ALTER TABLE public.import_held_uploads OWNER TO pmis_definer;
+
+-- Row security: enabled and forced. The definer-only policy (0930/1119 pattern) makes the import_held_* doors below the
+-- only way in and out; pmis_reset_owner is BYPASSRLS, so the data reset path is unaffected.
+ALTER TABLE public.import_held_uploads ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.import_held_uploads FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS rls_definer ON public.import_held_uploads;
+CREATE POLICY rls_definer ON public.import_held_uploads FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
 
 -- Who may decide a held upload: the same right that applies a Master import (the Master import module, apply action).
 CREATE OR REPLACE FUNCTION public.import_held_can_decide() RETURNS boolean
