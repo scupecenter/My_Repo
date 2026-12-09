@@ -1,55 +1,9 @@
--- 9504_definer_doors_c (tighten only): the door rule on sla_rule_in_use, sla_rule_lock_share (gate runs before the row lock), field_has_values, ps_central_items and dash_snapshot_kind_list (dashboard view), team_scope_match_json, fleet_readiness, tpl_columns, wf_weight_totals and wf_sla_weight_items.
+-- 9504_definer_doors_c (tighten only): the door rule on ps_central_items and dash_snapshot_kind_list (dashboard view), team_scope_match_json, fleet_readiness, wf_weight_totals and wf_sla_weight_items.
 -- Same signatures, owners and results; the three bodies that were LANGUAGE sql move to plpgsql so they can raise. Door: a signed-in person, the signed job or a migration (module view where the caller is a screen).
 -- EXECUTE is explicit in app_grants.sql (REVOKE FROM PUBLIC, GRANT to sham_app).
 -- Mirror: db/sql/9504_definer_doors_c.sql (byte-identical to prisma/migrations/9504_definer_doors_c/migration.sql).
 
-CREATE OR REPLACE FUNCTION sla_rule_in_use(p_rule uuid)
- RETURNS boolean
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'pg_catalog', 'public'
-AS $$
-BEGIN
-  -- door rule (9504, tighten only): a signed-in person, the signed job (via = job with a job_name) or a migration; a bare session is refused.
-  IF public.app_actor() IS NULL AND (public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS NULL) AND NOT public.app_is_seeding() THEN
-    RAISE EXCEPTION 'sla_rule_in_use: sign in or job context required' USING ERRCODE = 'insufficient_privilege';
-  END IF;
-  PERFORM 1 FROM public.sla_rules WHERE id = p_rule FOR UPDATE;
-  RETURN EXISTS (SELECT 1 FROM public.task_instances WHERE sla_rule_id = p_rule);
-END 
-$$;
-
-CREATE OR REPLACE FUNCTION sla_rule_lock_share(p_rule uuid)
- RETURNS void
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'pg_catalog', 'public'
-AS $$
-BEGIN
-  -- door rule (9504, tighten only): a signed-in person, the signed job (via = job with a job_name) or a migration; a bare session is refused.
-  IF public.app_actor() IS NULL AND (public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS NULL) AND NOT public.app_is_seeding() THEN
-    RAISE EXCEPTION 'sla_rule_lock_share: sign in or job context required' USING ERRCODE = 'insufficient_privilege';
-  END IF;
-  PERFORM 1 FROM public.sla_rules WHERE id = p_rule FOR SHARE;
-END 
-$$;
-
-CREATE OR REPLACE FUNCTION field_has_values(e "FieldEntityType", p_code text)
- RETURNS boolean
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'pg_catalog', 'public'
-AS $$
-DECLARE r boolean;
-BEGIN
-  -- door rule (9504, tighten only): a signed-in person, the signed job (via = job with a job_name) or a migration; a bare session is refused.
-  IF public.app_actor() IS NULL AND (public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS NULL) AND NOT public.app_is_seeding() THEN
-    RAISE EXCEPTION 'field_has_values: sign in or job context required' USING ERRCODE = 'insufficient_privilege';
-  END IF;
-  EXECUTE format('SELECT EXISTS (SELECT 1 FROM public.%I WHERE custom ? $1)', public.field_table(e)) INTO r USING p_code;
-  RETURN r;
-END 
-$$;
+-- NO door on sla_rule_in_use, sla_rule_lock_share, field_has_values and tpl_columns: other trigger code and definer functions call them for jobs, migrations and bare internal paths, so a door there breaks internal callers (decision relayed by main, 2026-12-10, same class as sla_resolve_start in 9505). They keep their explicit grants in app_grants.sql.
 
 CREATE OR REPLACE FUNCTION ps_central_items(p_on date)
  RETURNS TABLE(item_code text, name_en text, name_ar text, weight numeric, activity_code text, activity_name_en text, activity_name_ar text, sort integer)
@@ -145,26 +99,6 @@ BEGIN
   RETURN (
 SELECT c || jsonb_build_object('ready_date', CASE WHEN c ->> 'readiness' = 'ready_to_mobilize' THEN (SELECT ar.ready_date FROM public.assignment_readiness ar WHERE ar.procurement_entity_id = p_entity) END)
   FROM (SELECT public.fleet_readiness_calc(p_entity) AS c) x
-  );
-END
-$$;
-
-CREATE OR REPLACE FUNCTION tpl_columns(p_register text)
- RETURNS jsonb
- LANGUAGE plpgsql
- STABLE SECURITY DEFINER
- SET search_path TO 'pg_catalog', 'public'
-AS $$
-BEGIN
-  -- door rule (9504, tighten only): a signed-in person, the signed job (via = job with a job_name) or a migration; a bare session is refused.
-  IF public.app_actor() IS NULL AND (public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS NULL) AND NOT public.app_is_seeding() THEN
-    RAISE EXCEPTION 'tpl_columns: sign in or job context required' USING ERRCODE = 'insufficient_privilege';
-  END IF;
-  RETURN (
-SELECT coalesce(jsonb_agg(CASE WHEN t.e ->> 'kind' = 'field'
-      THEN t.e || jsonb_build_object('data_type', (SELECT public.rcol_eff_type(f.field_type, f.options) FROM public.register_fields f WHERE f.register_key = p_register AND f.code = t.e ->> 'code'))
-      ELSE t.e END ORDER BY t.o), '[]'::jsonb)
-  FROM jsonb_array_elements(public.tpl_columns_core(p_register)) WITH ORDINALITY AS t(e, o)
   );
 END
 $$;
