@@ -365,6 +365,11 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | mail_shared_inboxes | KEEP | Shared inboxes (2200): kept with mail_accounts. |
 | mail_shared_members | KEEP | Shared inbox membership (2200): kept with mail_accounts. |
 | mail_shared_items | KEEP | Shared mail items (2200): kept with mail_accounts. |
+| report_deliveries | KEEP | Report Center delivery log (8401): audit evidence of what was sent. |
+| report_delivery_recipients | KEEP | Recipients of each report delivery (8401): kept with report_deliveries. |
+| report_schedules | KEEP | Report Center schedules (8402): report configuration, never deleted. |
+| report_delivery_contacts | KEEP | Company-contact delivery log (8404): kept with report_deliveries. |
+| mail_attachments | KEEP | Stored mail files (8405): kept with the mail log (mail_outbox is KEEP). |
 | goals | KEEP | Goals (I-7, migration 4245): company configuration. |
 | goal_key_results | KEEP | Key results of the goals. |
 | goal_links | KEEP | Links of the goals. |
