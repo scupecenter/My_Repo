@@ -9,14 +9,14 @@ describe('language default (4581)', () => {
   });
 
   it('a browser with no choice starts in the cached appearance language', async () => {
-    localStorage.setItem('pmis.appearance', JSON.stringify({ language: 'ar' }));
+    localStorage.setItem('sham.appearance', JSON.stringify({ language: 'ar' }));
     const i18n = (await import('./index')).default;
     expect(i18n.language).toBe('ar');
   });
 
   it('an explicit choice of this browser wins over the cached appearance language', async () => {
-    localStorage.setItem('pmis.appearance', JSON.stringify({ language: 'ar' }));
-    localStorage.setItem('pmis.locale', 'en');
+    localStorage.setItem('sham.appearance', JSON.stringify({ language: 'ar' }));
+    localStorage.setItem('sham.locale', 'en');
     const i18n = (await import('./index')).default;
     expect(i18n.language).toBe('en');
   });

@@ -50,14 +50,14 @@ describe('appearance profiles (0241)', () => {
     expect(el.lang).toBe('ar');
     expect(el.dir).toBe('rtl');
     expect(el.hasAttribute('data-ui-language')).toBe(false);
-    expect(localStorage.getItem('pmis.locale')).toBe(null);
+    expect(localStorage.getItem('sham.locale')).toBe(null);
     paint({ language: 'en' });
     expect(el.lang).toBe('en');
     expect(el.dir).toBe('ltr');
   });
 
   it('4581: a language chosen in this browser always wins over the painted one', () => {
-    localStorage.setItem('pmis.locale', 'en');
+    localStorage.setItem('sham.locale', 'en');
     document.documentElement.lang = 'en';
     document.documentElement.dir = 'ltr';
     paint({ language: 'ar' });
