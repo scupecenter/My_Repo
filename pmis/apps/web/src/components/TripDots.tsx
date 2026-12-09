@@ -31,7 +31,7 @@ export function TripDots({ siteId, testid }: { siteId: string; testid?: string }
   return (
     <span className="ms-1 inline-flex items-center gap-1 align-middle" data-testid={testid ?? 'trip-dots'}>
       {blocked.length > 0 && (
-        <span className="cursor-help rounded bg-amber-100 px-1 text-[10px] font-bold text-amber-800" data-testid={`${testid ?? 'trip-dots'}-blocked`}
+        <span className="cursor-help rounded bg-amber-100 px-1 text-3xs font-bold text-amber-800" data-testid={`${testid ?? 'trip-dots'}-blocked`}
           title={blocked.map((b) => t(`trip.blocked.${b}`)).join(' ')} aria-label={blocked.map((b) => t(`trip.blocked.${b}`)).join(' ')}>!</span>
       )}
       {dots.map(([kind, d]) => {
@@ -40,7 +40,7 @@ export function TripDots({ siteId, testid }: { siteId: string; testid?: string }
           <span key={kind} className="inline-flex items-center">
             <EvidenceDot state={d.state} hint={why} testid={`${testid ?? 'trip-dots'}-${kind}`} />
             {d.state === 'red' && (
-              <button type="button" className="ms-0.5 text-[10px] font-semibold text-lateInk underline" title={t('trip.escalate_hint')}
+              <button type="button" className="ms-0.5 text-3xs font-semibold text-lateInk underline" title={t('trip.escalate_hint')}
                 aria-label={t('trip.escalate', { kind: t(`trip.dot.kind.${kind}`) })}
                 data-testid={`${testid ?? 'trip-dots'}-escalate-${kind}`}
                 onClick={() => { setEsc({ kind, d }); setNote(''); setExtra([]); }}>

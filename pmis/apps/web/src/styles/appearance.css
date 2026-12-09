@@ -17,6 +17,10 @@ html[data-ui-font-scale=large] {
   --type-1:13px; --type-2:14px; --type-3:15px; --type-4:17px; --type-5:20px; --type-6:24px; --type-7:30px;
 }
 
+/* R2-1: the Text size choice also scales every Tailwind text size (tailwind.config.js reads --fs), so it reaches all screens, not only the custom components above. */
+html[data-ui-font-scale=small] { --fs:.92; }
+html[data-ui-font-scale=large] { --fs:1.08; }
+
 /* Corners (buttons, cards, fields read --radius-*). */
 html[data-ui-radius=sharp] {
   --radius-1:2px; --radius-2:2px; --radius-3:3px; --radius-4:4px; --radius-5:4px; --radius-6:6px; --radius-7:8px; --radius-8:10px;
