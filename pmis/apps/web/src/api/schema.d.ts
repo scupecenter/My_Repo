@@ -10540,7 +10540,7 @@ export interface paths {
         };
         /**
          * The records linked to a site, company, task, snag, document or warehouse item (0.15.904)
-         * @description 0.15.904. Read only. `user`, `cluster` and `region` were added in 0.15.4080 (a region id is its number, not a uuid). Reads the foreign keys that already exist; nothing is stored. Needs the view right of the module of the record itself (404 when the caller cannot see it). Each
+         * @description 0.15.904. Read only. `user`, `cluster` and `region` were added in 0.15.4081 (a region id is its number, not a uuid). Reads the foreign keys that already exist; nothing is stored. Needs the view right of the module of the record itself (404 when the caller cannot see it). Each
          *     group is checked with the view right and the regions of its own module (register rows also by row-level security); a group the caller may not read is left out whole, with its count.
          *     `truncated` is true when the reader stopped at its row cap, so `count` is then a lower bound.
          */
