@@ -1,0 +1,26 @@
+import { describe, expect, it } from 'vitest';
+import { chatUrlProblem, isMaskedChatTarget, maskChatUrl } from '../src/integrations/outbound.service';
+import { OUTBOUND_EVENT_KINDS } from '../src/integrations/outbound.schema';
+
+/** N-094 (contract 0.15.2785): the chat destination takes Slack and Teams incoming-webhook hosts only; the list shows the host, never the path. */
+describe('chat webhook destination', () => {
+  it('accepts Slack and Teams hosts and nothing else', () => {
+    expect(chatUrlProblem('https://hooks.slack.com/services/T000/B000/XXXX')).toBeNull();
+    expect(chatUrlProblem('https://contoso.webhook.office.com/webhookb2/abc')).toBeNull();
+    expect(chatUrlProblem('https://prod-1.westus.logic.azure.com:8443/workflows/x')).not.toBeNull();
+    expect(chatUrlProblem('http://hooks.slack.com/services/x')).not.toBeNull();
+    expect(chatUrlProblem('https://evil.example.com/hooks.slack.com')).not.toBeNull();
+    expect(chatUrlProblem('https://user:pw@hooks.slack.com/x')).not.toBeNull();
+    expect(chatUrlProblem('not a url')).not.toBeNull();
+  });
+  it('masks the path and recognises the masked value', () => {
+    const m = maskChatUrl('https://hooks.slack.com/services/T000/B000/XXXX');
+    expect(m).toBe('https://hooks.slack.com/\u2026');
+    expect(m).not.toContain('XXXX');
+    expect(isMaskedChatTarget(m)).toBe(true);
+    expect(isMaskedChatTarget('https://hooks.slack.com/services/x')).toBe(false);
+  });
+  it('lists the two chat kinds among the event kinds', () => {
+    expect(OUTBOUND_EVENT_KINDS).toEqual(expect.arrayContaining(['approval_due', 'sla_escalation']));
+  });
+});

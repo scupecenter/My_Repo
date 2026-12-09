@@ -449,3 +449,4 @@ Generated from the production dependencies of `apps/api` and `apps/web` with `li
 | yargs-parser@18.1.3 | ISC |
 | yargs@15.4.1 | MIT |
 | zrender@6.1.0 | BSD-3-Clause |
+| tessdata_best_int 4.0.0 eng and ara traineddata (vendored in apps/api/assets/ocr, via @tesseract.js-data) | Apache-2.0 |
