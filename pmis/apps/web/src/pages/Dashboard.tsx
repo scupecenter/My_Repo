@@ -37,6 +37,7 @@ import {
   useDashboardOps,
   useSparklines,
   useProjectStatusByPhase,
+  useProjectStatusByRegion,
   useIssuesTrend,
   useProjectStatusSnapshots,
   type Dashboard as Dash,
@@ -682,6 +683,7 @@ export function Dashboard() {
   const sparks = useSparklines(!!d);
   const snaps = useProjectStatusSnapshots(!!d);
   const psByPhase = useProjectStatusByPhase(q, !!d);
+  const psByRegion = useProjectStatusByRegion(q, !!d);
   const [exporting, setExporting] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
   const [format, setFormat] = useState<ExportFormat>(() => (loadPref<string>("dash.exportFormat", "xlsx") === "csv" ? "csv" : "xlsx"));
@@ -2288,6 +2290,41 @@ export function Dashboard() {
                               </li>
                             ))}
                           </ul>
+                        </details>
+                      )}
+                      {/* 9543 (B11): a row per region - progress, plan, late and blocked (group_by=region); the quick filter and tree still narrow it */}
+                      {(psByRegion.data?.rows ?? []).length > 0 && (
+                        <details className="mt-2" data-testid="dash-ps-by-region">
+                          <summary
+                            className="cursor-pointer text-sm text-mute"
+                            title={t("dash.ps.by_region_hint")}
+                          >
+                            {t("dash.ps.by_region")}
+                          </summary>
+                          <div className="mt-2 overflow-x-auto">
+                            <table className="w-full text-sm" data-testid="dash-ps-region-table">
+                              <thead>
+                                <tr className="text-start text-mute">
+                                  <th className="py-1 text-start font-semibold">{t("dash.ps.col_region")}</th>
+                                  <th className="text-start font-semibold">{t("dash.ps.col_progress")}</th>
+                                  <th className="text-start font-semibold">{t("dash.ps.col_planned")}</th>
+                                  <th className="text-start font-semibold">{t("dash.ps.col_late")}</th>
+                                  <th className="text-start font-semibold">{t("dash.ps.col_blocked")}</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {(psByRegion.data?.rows ?? []).map((r) => (
+                                  <tr key={r.key} data-testid={`dash-ps-region-${r.key}`}>
+                                    <td className="py-1">{r.label}</td>
+                                    <td className="tnum">{pct(r.progress_pct)}</td>
+                                    <td className="tnum">{r.planned_pct != null ? pct(Number(r.planned_pct)) : "-"}</td>
+                                    <td className="tnum">{num(r.late_tasks ?? 0)}</td>
+                                    <td className="tnum">{num(r.blocked_tasks ?? 0)}</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
                         </details>
                       )}
                     </Card>

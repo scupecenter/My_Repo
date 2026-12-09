@@ -495,7 +495,7 @@ export const dashboardHandlers = [
     if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
     const q = new URL(request.url).searchParams;
     const by = q.get('group_by') ?? 'none';
-    if (by !== 'phase') return fields('/group_by', 'invalid');
+    if (by !== 'phase' && by !== 'region') return fields('/group_by', 'invalid');
     return HttpResponse.json({
       meta: { as_of: new Date().toISOString(), workflow_versions: [1], override_flagged_count: 0, overrides_excluded: true, weight_set: { id: 'ws-project-status-1', code: 'project_status', version: 3, effective_from: '2026-08-01', is_active: true } },
       scope: { kind: 'project' },
@@ -503,10 +503,17 @@ export const dashboardHandlers = [
       progress_pct: 45, planned_pct: 52, progress_vs_plan_index: 0.865, spi: 0.865, partial_index: null, plan_coverage_pct: 42, central_items_hidden: 0, central_line: null,
       sites_in_scope: 12,
       activities: [],
-      rows: [
-        { key: 'Phase 1', label: 'Phase 1', progress_pct: 61.4, planned_pct: 66, activities: [] },
-        { key: 'Phase 2', label: 'Phase 2', progress_pct: 23.8, planned_pct: 30, activities: [] },
-      ],
+      rows: by === 'phase'
+        ? [
+            { key: 'Phase 1', label: 'Phase 1', progress_pct: 61.4, planned_pct: 66, activities: [] },
+            { key: 'Phase 2', label: 'Phase 2', progress_pct: 23.8, planned_pct: 30, activities: [] },
+          ]
+        : [
+            // 9543 (B11): the region rows carry the late and blocked counts with the progress columns
+            { key: '5', label: 'Tripoli', progress_pct: 55.2, planned_pct: 58, late_tasks: 6, blocked_tasks: 2, activities: [] },
+            { key: '6', label: 'GM', progress_pct: 41.7, planned_pct: 49, late_tasks: 11, blocked_tasks: 5, activities: [] },
+            { key: '7', label: 'Sebha', progress_pct: 38.9, planned_pct: 47, late_tasks: 8, blocked_tasks: 3, activities: [] },
+          ],
     });
   }),
 
