@@ -80,6 +80,7 @@ CREATE OR REPLACE FUNCTION ai_retention_tick() RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE days int; n int;
 BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'ai_retention' THEN RAISE EXCEPTION 'not the ai_retention job' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: the named signed job
   days := coalesce((public.ai_cfg() ->> 'retention_days')::int, 365);
   days := greatest(7, least(3650, days));
   DELETE FROM public.ai_calls WHERE created_at < now() - make_interval(days => days);
