@@ -21,7 +21,8 @@ describe('Settings, GECOL / HLC counts', () => {
     expect(screen.getByTestId('ghc-hlc-notlinked')).toHaveTextContent('2');
     expect(screen.getByTestId('ghc-sites-gecol')).toHaveTextContent('5');
     expect(within(screen.getByTestId('ghc-procurement')).getByText('HLC')).toBeInTheDocument();
-    expect(within(screen.getByTestId('page-gecol-hlc-counts')).queryAllByRole('button')).toHaveLength(0);
+    // only the table's own toolbar (columns, export) has buttons
+    expect(within(screen.getByTestId('page-gecol-hlc-counts')).queryAllByRole('button').filter((b) => !screen.getByTestId('ghc-procurement').contains(b))).toHaveLength(0);
   });
 
   it('is in Arabic too', async () => {
