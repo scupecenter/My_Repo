@@ -7,7 +7,7 @@ let db: Client;
 let app: Client;
 beforeAll(async () => {
   db = await superDb();
-  app = new Client({ connectionString: process.env.DATABASE_URL });
+  app = new Client({ connectionString: process.env.TEST_DATABASE_URL });
   await app.connect();
 });
 afterAll(async () => {
