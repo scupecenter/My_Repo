@@ -4,6 +4,7 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9430 (2026-12-09): G-3, the Technical Queries policy screen contract sync (migration 9430, mirror `db/sql/9430_tech_queries_completion.sql`). Additive; documents what the server already answers: `GET`/`PUT /settings/tech-queries-policy` (System Admin or a delegate of admin.settings; reason and If-Match on the write; ETag carries the version) edit the setting `tech_queries.policy` {enabled (default false), review_sla_days, warn_days, block_linked_task, expiry_lead_days, open_statuses}. No table, grant or permission change.
     - 0.15.8857 (2026-12-07): the UI design list and the delay-party list (migration 8857, mirror `db/sql/8857_sham_brand_delay_party.sql`). Non-additive. `UiBrand` is `current`, `sham`, `executive`, `field`, `obsidian`, `sahara` (users.ui_brand, `ui.identity` default_brand, `PATCH /me/profile`) and `DelayParty` is `gecol`, `hlc`, `client`, `contractor`, `external`, `sham` (`POST /tasks/{task_id}/delay-periods`). The design changes the sidebar, the accent, the page background, lines and type size only, never the status colours. A delay period is attributed to its party; the value is checked by `delay_period_propose`.
     - 0.15.9152 (2026-12-07): P-18, settings inheritance system > global > project > user (migration 9152, mirror `db/sql/9152_settings_inheritance.sql`). Additive. New table `settings_scoped` (one row per key and scope owner; scopes `system`, `project`, `user`, `device`; the `global` layer stays the `settings` table itself, so every existing reader and writer is unchanged). New `GET /settings/resolved` (`getResolvedSetting`, `admin.settings` view): the effective value of one key for the caller, with the scope it won at (user, then device, then project, then global, then system; a device override beats the project default but never the user's own choice). New `GET /settings/scoped` (`listScopedSettings`, `admin.settings` view): the rows of one list (admin, user, device or multi-project). New `PUT /settings/scoped` (`saveScopedSetting`) and `DELETE /settings/scoped` (`deleteScopedSetting`, both `admin.settings` edit, reason, audited `scoped_setting_update` / `scoped_setting_delete`); the global layer is not writable here — it stays owned by the existing per-setting doors. No permission, role or grant change; the new table, grants and functions are listed in the pull request for the owner.
     - 0.15.9120 (2026-12-06, GAP2-06..09): advanced operations (migration 9120, off by default): `GET`/`PUT /settings/advanced-ops`, approval quorum, vendor SLA, document review and incident investigation routes. Contract sync for PR #3425; no behaviour change.
@@ -11915,6 +11916,73 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/NotificationsModule'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/tech-queries-policy:
+    get:
+      tags: [settings]
+      operationId: getTechQueriesPolicy
+      summary: The Technical Queries policy (G-3, migration 9430)
+      description: '0.15.9430. System Admin or a delegate of admin.settings. The setting `tech_queries.policy`: `enabled` (default false), `review_sla_days`, `warn_days`, `block_linked_task`, `expiry_lead_days`, `open_statuses`. ETag carries the version.'
+      responses:
+        '200':
+          description: The policy.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enabled, review_sla_days, warn_days, block_linked_task, expiry_lead_days, open_statuses, version]
+                properties:
+                  enabled: {type: boolean}
+                  review_sla_days: {type: integer}
+                  warn_days: {type: array, items: {type: integer}}
+                  block_linked_task: {type: boolean}
+                  expiry_lead_days: {type: array, items: {type: integer}}
+                  open_statuses: {type: array, items: {type: string}}
+                  version: {type: integer}
+                  updated_at: {type: string, format: date-time}
+                  updated_by: { oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}] }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setTechQueriesPolicy
+      summary: Save the Technical Queries policy (G-3, migration 9430)
+      description: '0.15.9430. System Admin or a delegate of admin.settings. A reason and `If-Match` (the version) are required; the change is audited.'
+      parameters:
+        - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                enabled: {type: boolean}
+                review_sla_days: {type: integer}
+                warn_days: {type: array, items: {type: integer}}
+                block_linked_task: {type: boolean}
+                expiry_lead_days: {type: array, items: {type: integer}}
+                open_statuses: {type: array, items: {type: string}}
+                reason: {type: string, minLength: 3, maxLength: 2000}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [version]
+                properties:
+                  version: {type: integer}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
