@@ -1,5 +1,6 @@
 import { Injectable, Logger, StreamableFile } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { fileLimit } from '../file-limits/file-limits';
+import { Prisma } from '../generated/prisma/client';
 import { Zip, ZipPassThrough } from 'fflate';
 import { createWriteStream, promises as fs } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -17,8 +18,8 @@ import { StorageService, newObjectKey } from '../documents/storage.service';
 import { applyContext } from '../logs/context';
 import { MediaService, type MediaRow } from './media.service';
 
-/** Largest selection of one export (the size cap in Settings > Documents > Media is the other limit). */
-export const MEDIA_EXPORT_MAX_ITEMS = 1000;
+/** The hard ceiling of one export's selection. The limit an admin sets (Settings > Data > Files and exports limits, default 1000) is checked after the parse; the size cap in Settings > Documents > Media is the other limit. */
+export const MEDIA_EXPORT_MAX_ITEMS = 5000;
 
 const body = z.object({
   items: z.array(z.object({ kind: z.enum(['document_file', 'snag_photo']), id: z.guid() }).strict()).min(1).max(MEDIA_EXPORT_MAX_ITEMS),
@@ -84,6 +85,8 @@ export class MediaExportService {
 
   async start(auth: AuthContext, raw: unknown, idemKey: string | undefined, onStarted: (fn: () => void) => void): Promise<MediaExportDto> {
     const input = parse(body, raw);
+    const maxItems = fileLimit('media_export_max_items');
+    if (input.items.length > maxItems) throw problems.validation([{ path: '/items', code: 'too_big', message: `At most ${maxItems} items in one export.` }]);
     const cfg = await this.media.config();
     if (!cfg.enabled) throw problems.notFound();
     await this.stepUp.require(auth);
@@ -212,7 +215,7 @@ export class MediaExportService {
     const j = await this.own(auth, rawId);
     if (j.status !== 'done' || !j.storage_key) throw new ProblemException(409, 'invalid_transition', { detail: `The export is ${j.status}.` });
     if (j.expires_at && j.expires_at.getTime() < Date.now()) throw new ProblemException(410, 'export_expired', { detail: 'The export has expired: start it again.' });
-    const name = `GSDN_Media_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.zip`;
+    const name = `PMIS_Media_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.zip`;
     await this.db.tx.$executeRaw(Prisma.sql`SELECT doc_audit('document_zip_download', 'media_export', ${j.id}::text, NULL, NULL,
       ${JSON.stringify({ export_id: j.id, download_name: name, file_count: j.file_count, size_bytes: j.size_bytes === null ? null : Number(j.size_bytes) })}::jsonb)`);
     return {

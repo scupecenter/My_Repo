@@ -1,6 +1,6 @@
 # Dashboard: Add-widget picker and custom metric widget
 
-Status: built in this PR (contract 0.15.594). Product: Telecom Site Delivery Workspace.
+Status: built in this PR (contract 0.15.594). Product: Sham PMIS.
 Non-AI, additive, reuse only.
 
 ## What it does
@@ -33,3 +33,7 @@ AI suggestions, new data sources outside registers, cross-register joins.
 - A new widget appears on every tab until hidden there, like any new card.
 - The card shows the number, the matching and total counts, and a bar or donut by state when chosen. If the register is off, the viewer has no access or a date field is hidden, the card says so.
 - Tests: `apps/api/test/custom-widgets.test.ts`, `apps/web/src/pages/dashboardCustomWidgets.test.tsx`.
+
+## Widget library (R2-5)
+
+Settings, Dashboard, Custom metric now offers a widget kind picker (`pages/settings/widgetLibrary.ts`): number (count, share, average days), bar and donut by state. Every kind is a measure and chart pair read by the same evaluator (`CustomWidgetsService.value()`). The filter can be filled from a saved view of the register (a copy, not a link). A new kind is one registry entry plus its label. No migration, no contract change.

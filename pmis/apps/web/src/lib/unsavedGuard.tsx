@@ -11,7 +11,7 @@ import type { PendingChange } from '@/components/SaveBar';
  * all go through the same three choices: Save and leave, Discard and leave, Stay. The switch and the per-area scopes are the setting
  * ui.features.unsaved_guard (Administration > Settings > Screens > Interface).
  */
-export type GuardScope = 'settings' | 'dialogs' | 'drawers' | 'inline' | 'composers';
+export type GuardScope = 'settings' | 'dialogs' | 'drawers' | 'inline' | 'composers' | 'pages';
 
 export interface GuardSource {
   scope: GuardScope;
