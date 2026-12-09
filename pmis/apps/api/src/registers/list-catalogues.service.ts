@@ -57,6 +57,9 @@ const cataloguePatch = z
     message: "Change at least one field.",
     path: [],
   });
+const redirectBody = z
+  .object({ to: uuidSchema, reason, apply: z.boolean().optional() })
+  .strict();
 const valueFields = {
   label_en: text(200).optional(),
   label_ar: text(200).nullable().optional(),
@@ -267,6 +270,40 @@ export class ListCataloguesService {
       Prisma.sql`SELECT admin_delete_list_value(${code}::text, ${rawId}::uuid, ${why}::text, ${version}::int)`,
     );
     return this.get(code);
+  }
+
+  /**
+   * C9: retire a value and send its open records to another value of the list (admin_redirect_list_value). Without `apply` it is a
+   * preview that writes nothing; with it the records, the deactivation and the audit row are one step.
+   */
+  async redirectValue(
+    code: string,
+    rawId: string,
+    ifMatch: string | undefined,
+    raw: unknown,
+  ): Promise<Record<string, unknown>> {
+    const version = ifMatch === undefined ? null : parseIfMatch(ifMatch);
+    await this.access.requireAdmin("fields", "edit");
+    await this.get(code);
+    if (!uuidSchema.safeParse(rawId).success)
+      throw problems.notFound("The value does not exist in this list.");
+    const { to, reason: why, apply } = parse(redirectBody, raw);
+    await this.db.tx.$executeRaw`SAVEPOINT list_call`;
+    try {
+      const rows = await this.db.tx.$queryRaw<
+        { r: Record<string, unknown> }[]
+      >(
+        Prisma.sql`SELECT admin_redirect_list_value(${code}::text, ${rawId}::uuid, ${to}::uuid, ${why}::text, ${apply === true}::boolean, ${version}::int) AS r`,
+      );
+      await this.db.tx.$executeRaw`RELEASE SAVEPOINT list_call`;
+      return rows[0]?.r ?? {};
+    } catch (e) {
+      if (e instanceof ProblemException) throw e;
+      const p = mapDbError(e);
+      if (!p) throw e;
+      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT list_call`;
+      throw p;
+    }
   }
 
   async addValue(code: string, raw: unknown): Promise<Record<string, unknown>> {

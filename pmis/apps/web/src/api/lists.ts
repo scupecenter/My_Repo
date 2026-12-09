@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './client';
-import type { LegacyConversionInput, LegacyConversionProposal, ListCatalogue, ListCatalogueInput, ListCataloguePatch, ListValueInput, ListValuePatch, RegisterRecord } from './types';
+import type { LegacyConversionInput, LegacyConversionProposal, ListCatalogue, ListCatalogueInput, ListCataloguePatch, ListValueInput, ListValuePatch, ListValueRedirectResult, RegisterRecord } from './types';
 
 /** Contract 0.12.5 (Q104): the list catalogue. Anyone signed in reads it; the System Admin or a delegate of fields edit writes it. */
 export const useListCatalogues = (includeInactive = true) =>
@@ -34,6 +34,17 @@ export const useUpdateListValue = () =>
 /** F17: a hard delete of a value that is not used (the server refuses a value in use or the default; the reason is a query parameter). */
 export const useDeleteListValue = () =>
   useListWrite<{ code: string; id: string; reason: string }>(({ code, id, reason }) => api.del(`/list-catalogues/${code}/values/${id}`, { query: { reason } }));
+
+/** C9: retire a value and send its open records to another value. `apply` false is a preview that writes nothing; the lists refresh after the real step. */
+export const useRedirectListValue = () => {
+  const qc = useQueryClient();
+  return useMutation<ListValueRedirectResult, ApiError, { code: string; id: string; version: number; to: string; reason: string; apply: boolean }>({
+    mutationFn: ({ code, id, version, to, reason, apply }) => api.post<ListValueRedirectResult>(`/list-catalogues/${code}/values/${id}/redirect`, { version, body: { to, reason, apply } }),
+    onSuccess: (r) => {
+      if (r.applied) { void qc.invalidateQueries({ queryKey: ['list-catalogues'] }); void qc.invalidateQueries({ queryKey: ['register-defs'] }); void qc.invalidateQueries({ queryKey: ['register-records'] }); }
+    },
+  });
+};
 
 /** F17 follow-up: the values of one list from the approved TPL-LISTVALUES file. Every row applies or none does (the server answers 422 with the rows). */
 export const useImportListValues = () => {
