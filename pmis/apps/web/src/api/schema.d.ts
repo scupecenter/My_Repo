@@ -25338,6 +25338,13 @@ export interface components {
         UiRecords: {
             recent_max?: number;
         };
+        /** @description 0.15.997 (migration 0997). The Site Hub: `pinned` columns (0 to 6), the `scopes` order of the scope filter, the `default_scopes` on when nobody chose (empty = all) and the Master column numbers hidden in the Hub. */
+        UiSiteHub: {
+            pinned?: number;
+            scopes?: string[];
+            default_scopes?: string[];
+            hidden_cols?: number[];
+        };
         /** @description 0.15.849 (B-025). The colour row of the timeline bars (Settings > Screens > Interface), 4 to 12 hex colours; the row repeats when a timeline has more rows than colours. */
         UiCharts: {
             tones?: string[];
@@ -25649,6 +25656,7 @@ export interface components {
             polling: components["schemas"]["UiPolling"];
             records: components["schemas"]["UiRecords"];
             charts: components["schemas"]["UiCharts"];
+            site_hub?: components["schemas"]["UiSiteHub"];
             my_day: components["schemas"]["UiMyDay"];
             triage: components["schemas"]["UiTriage"];
             contractor_watch: components["schemas"]["UiContractorWatch"];
@@ -25679,6 +25687,7 @@ export interface components {
             polling?: components["schemas"]["UiPolling"];
             records?: components["schemas"]["UiRecords"];
             charts?: components["schemas"]["UiCharts"];
+            site_hub?: components["schemas"]["UiSiteHub"];
             my_day?: components["schemas"]["UiMyDay"];
             triage?: components["schemas"]["UiTriage"];
             contractor_watch?: components["schemas"]["UiContractorWatch"];

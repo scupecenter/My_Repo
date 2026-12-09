@@ -1,0 +1,60 @@
+# feat: Site Hub, one table of full site data with a scope filter (0997)
+
+Spec note for PR #1156, extracted from the diff against its base branch (`main`). It states what the PR contains and adds no scope.
+
+## Covering spec
+No separate spec document covers this slice; this note is its spec.
+
+## Summary
+- Title: feat: Site Hub, one table of full site data with a scope filter (0997)
+- Base branch: `main`
+- Size: 19 files changed, 611 insertions(+), 9 deletions(-)
+- Class: Behavior-changing: touches apps/api, apps/web, contracts, db
+- Migration: 0997_site_hub_defaults.sql, 997_site_hub_defaults.sql
+- Contract (`contracts/openapi.yaml`): changed
+- Strings: en and ar changed
+
+## API routes added or changed
+- none
+
+## Contract paths added
+- none
+
+## Schema models added
+- none
+
+## Settings keys referenced
+- none
+
+## Strings added (key names)
+- en (13): title, hint, subtitle, scope, all, back, empty, site_hub, site_hub_hint, site_hub_pinned, site_hub_up, site_hub_down, site_hub_hidden
+- ar (13): title, hint, subtitle, scope, all, back, empty, site_hub, site_hub_hint, site_hub_pinned, site_hub_up, site_hub_down, site_hub_hidden
+
+## Tests added
+- the site_hub section (0997): pinned 0 to 6, scope keys and hidden column numbers, closed, saved on its own (`apps/api/test/ui-features.test.ts`)
+- Site Hub (0997) (`apps/web/src/components/siteHub.test.tsx`)
+- shows one table, the scope filter picks the columns in the order chosen, and none chosen shows all (`apps/web/src/components/siteHub.test.tsx`)
+- the settings editor limits pinned columns, reorders scopes and sets the default scopes (`apps/web/src/components/siteHub.test.tsx`)
+
+## Files
+Code:
+- `HANDOVER.md`
+- `README_AR.md`
+- `apps/api/prisma/migrations/0997_site_hub_defaults/migration.sql`
+- `apps/web/src/api/schema.d.ts`
+- `apps/web/src/api/uiFeatures.ts`
+- `apps/web/src/components/SiteHub.tsx`
+- `apps/web/src/components/SiteHubEditor.tsx`
+- `apps/web/src/i18n/ar.json`
+- `apps/web/src/i18n/en.json`
+- `apps/web/src/mocks/handlers.settings.ts`
+- `apps/web/src/pages/Sites.tsx`
+- `apps/web/src/pages/settings/InterfaceSettings.tsx`
+- `contracts/openapi.yaml`
+- `db/sql/0997_site_hub_defaults.sql`
+- `db/sql/997_site_hub_defaults.sql`
+Tests:
+- `apps/api/test/ui-features.test.ts`
+- `apps/web/src/components/siteHub.test.tsx`
+Docs:
+- `docs/changelog-fragments/2026-12-03-pr-1156.md`
