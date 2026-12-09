@@ -24727,6 +24727,50 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /dashboard/site-health/{site_id}:
+    parameters:
+    - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [dashboard]
+      operationId: getSiteHealth
+      summary: The health score of one site with its factors (0.15.591)
+      description: |
+        0.15.591. Needs `dashboard.view`; the site must be in the caller's dashboard regions (404 otherwise). The score, band and the
+        effective colour bands, plus one entry per factor (`tasks`, `docs`, `snags`, `delay`) with its weight, value and underlying count;
+        `excluded` is true when the factor had no data and its weight was shared by the others.
+      responses:
+        '200':
+          description: The site health detail.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [site_id, site_code, site_name, region_id, score, band, bands, factors]
+                properties:
+                  site_id: {type: string, format: uuid}
+                  site_code: {type: string}
+                  site_name: {type: string}
+                  region_id: {type: integer}
+                  score: {type: integer, minimum: 0, maximum: 100}
+                  band: {type: string, enum: [green, amber, red]}
+                  bands:
+                    type: object
+                    required: [green, amber]
+                    properties: { green: { type: integer }, amber: { type: integer } }
+                  factors:
+                    type: array
+                    items:
+                      type: object
+                      required: [code, weight, value, count, excluded]
+                      properties:
+                        code: {type: string, enum: [tasks, docs, snags, delay]}
+                        weight: {type: integer}
+                        value: {type: [number, 'null']}
+                        count: {type: integer}
+                        excluded: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /dashboard/custom-widgets/{code}:
     get:
       tags: [dashboard]
