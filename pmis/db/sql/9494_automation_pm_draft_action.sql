@@ -1,5 +1,5 @@
--- 8028_automation_pm_draft_action (contract 0.15.8028): the PM draft action of the automation builder (I-1, G-C10). Stacked on 8026 (#3175); carries #3095 (4234) for pm.schedules.
--- Mirror: db/sql/8028_automation_pm_draft_action.sql (kept identical).
+-- 9494_automation_pm_draft_action (contract 0.15.8028): the PM draft action of the automation builder (I-1, G-C10). Stacked on 8026 (#3175); carries #3095 (4234) for pm.schedules.
+-- Mirror: db/sql/9494_automation_pm_draft_action.sql (kept identical).
 --
 -- A rule gains a second action, pm_draft, next to notify. When the rule's trigger hits a record (state reached, version created, date reached, record idle), the
 -- daily job creates ONE entry draft from the named PM schedule's template (register, record type, data) for the SITE OF THAT RECORD, as the named user
@@ -84,7 +84,7 @@ BEGIN
   ELSIF ak = 'notify' THEN
     IF ap <> '{}'::jsonb THEN errs := errs || jsonb_build_object('path', '/action_params', 'code', 'invalid', 'message', 'A notify rule takes no action params.'); END IF;
   ELSE
-    -- pm_draft (8028): one entry draft from a PM schedule's template, for the site of the record the rule fired on, as the named user, through the register's own create path
+    -- pm_draft (9494): one entry draft from a PM schedule's template, for the site of the record the rule fired on, as the named user, through the register's own create path
     IF k = 'weekly_status_missing' THEN errs := errs || jsonb_build_object('path', '/trigger_kind', 'code', 'invalid', 'message', 'A PM draft needs a record trigger.'); END IF;
     IF jsonb_typeof(ap) <> 'object' OR EXISTS (SELECT 1 FROM jsonb_object_keys(ap) x WHERE x NOT IN ('schedule_id', 'create_as')) THEN
       errs := errs || jsonb_build_object('path', '/action_params', 'code', 'invalid', 'message', 'schedule_id and create_as only.');

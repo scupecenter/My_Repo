@@ -748,7 +748,7 @@ export const useUpdateAlertRule = () => {
   });
 };
 
-// ---------------------------------------------------------------- automation builder (0.15.8026, migration 8026): I-1
+// ---------------------------------------------------------------- automation builder (0.15.8026, migration 9491): I-1
 export type AutomationList = import('./schema').components['schemas']['AutomationList'];
 export type AutomationRule = import('./schema').components['schemas']['AutomationRule'];
 export type AutomationRuleInput = import('./schema').components['schemas']['AutomationRuleInput'];

@@ -155,7 +155,7 @@ describe('automation rules (8024)', () => {
   });
 });
 
-describe('automation rules: the pm_draft action (8028)', () => {
+describe('automation rules: the pm_draft action (9494)', () => {
   const draftRule = (code: string, over: Record<string, unknown> = {}): Record<string, unknown> => ({
     code, label_en: 'Draft', label_ar: 'مسودة', trigger_kind: 'state_reached', trigger_params: { state: 'approved' }, conditions: { register_key: 'warehouse' },
     action_kind: 'pm_draft', action_params: { schedule_id: 'none', create_as: '00000000-0000-4000-8000-00000000beef' }, ...over,

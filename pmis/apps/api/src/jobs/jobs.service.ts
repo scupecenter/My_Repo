@@ -31,9 +31,9 @@ export interface DailyJobResult {
   dailyDigests?: number;
   /** 0342: alert rule notifications (in-app only) written by this run */
   alertRules?: number;
-  /** 8026: automation rule notifications (in-app only) written by this run */
+  /** 9491: automation rule notifications (in-app only) written by this run */
   automationRules?: number;
-  /** 8028: entry drafts the automation rules with the pm_draft action created in this run */
+  /** 9494: entry drafts the automation rules with the pm_draft action created in this run */
   automationPmDrafts?: number;
   /** 4234 (G-C10): entry drafts the daily job created for the due PM schedules that opted into automatic creation */
   pmSchedules?: number;
@@ -346,7 +346,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
 
   /** 0342: the generic alert rules, in-app notifications only; alert_rules_run finds the targets of the day and writes one notification per
    * recipient per rule per period and target (deduped), so a second run the same day adds nothing. A failure is logged and leaves the other steps alone. */
-  /** 8026: the automation builder rules (docs/specs/i1-automation-builder.md), in their own transaction and lock; a failure leaves the other steps alone. */
+  /** 9491: the automation builder rules (docs/specs/i1-automation-builder.md), in their own transaction and lock; a failure leaves the other steps alone. */
   private async automationRules(): Promise<number> {
     const n = await this.runs.run('automation_rules', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT automation_rules_run() AS n`)[0]?.n ?? 0));
     if (n === null) {
@@ -357,7 +357,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     return n;
   }
 
-  /** 8028: the pm_draft automation rules: one entry draft per fire, as the named user, through the register's own create path. Own transaction and lock. */
+  /** 9494: the pm_draft automation rules: one entry draft per fire, as the named user, through the register's own create path. Own transaction and lock. */
   private async automationPmDrafts(): Promise<number> {
     const n = await this.runs.run('automation_pm_drafts', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT automation_pm_drafts_run() AS n`)[0]?.n ?? 0));
     if (n === null) {

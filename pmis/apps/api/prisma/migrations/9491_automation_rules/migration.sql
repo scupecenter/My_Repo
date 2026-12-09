@@ -1,5 +1,5 @@
--- 8026_automation_rules (contract 0.15.8026): the no-code automation builder, stages 1 to 3 of docs/specs/i1-automation-builder.md (I-1, G-C10).
--- Mirror: db/sql/8026_automation_rules.sql (kept identical).
+-- 9491_automation_rules (contract 0.15.8026): the no-code automation builder, stages 1 to 3 of docs/specs/i1-automation-builder.md (I-1, G-C10).
+-- Mirror: db/sql/9491_automation_rules.sql (kept identical).
 --
 -- One rule = trigger + conditions + action, a Settings row: switchable, versioned (If-Match), audited with a reason, EN/AR labels, System Admin only.
 -- The strongest action is a notification. Nothing is written into a record. The older engines stay as they are and appear in the same Settings list
@@ -388,6 +388,7 @@ INSERT INTO public.automation_rules (code, label_en, label_ar, trigger_kind, tri
 ON CONFLICT (code) DO NOTHING;
 
 DO $$
+DECLARE r text;
 BEGIN
   ALTER FUNCTION automation_rule_errs(jsonb) OWNER TO pmis_definer;
   ALTER FUNCTION automation_rules_json() OWNER TO pmis_definer;
@@ -409,11 +410,12 @@ BEGIN
   REVOKE ALL ON FUNCTION record_automations_json(uuid) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION automation_rule_errs(jsonb), automation_rules_json(), admin_automation_rule_save(jsonb, text, uuid, integer), automation_targets(uuid, date, integer),
     automation_rule_preview(uuid), automation_rule_log(uuid), automation_rules_run(date), automation_render(text, public.automation_rules, jsonb, text), record_automations_json(uuid) TO pmis_definer;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT EXECUTE ON FUNCTION automation_rules_json(), admin_automation_rule_save(jsonb, text, uuid, integer), automation_rule_preview(uuid), automation_rule_log(uuid),
-      automation_rules_run(date), record_automations_json(uuid) TO pmis_app;
-    REVOKE ALL ON public.automation_rules, public.automation_fires FROM pmis_app;  -- the app reads only through the definer functions
-  END IF;
+  FOREACH r IN ARRAY ARRAY['sham_app', 'pmis_app'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION automation_rules_json(), admin_automation_rule_save(jsonb, text, uuid, integer), automation_rule_preview(uuid), automation_rule_log(uuid), automation_rules_run(date), record_automations_json(uuid) TO %I', r);
+      EXECUTE format('REVOKE ALL ON public.automation_rules, public.automation_fires FROM %I', r);  -- the app reads only through the definer functions
+    END IF;
+  END LOOP;
 END $$;
 
 -- Data reset coverage (0152): automation_rules is configuration (KEEP), automation_fires is the firing journal (LOG), patched in place and idempotently (5067 pattern).
