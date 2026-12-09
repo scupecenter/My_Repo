@@ -335,6 +335,11 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
   IF p_owner ->> 'kind' = 'task' THEN
     PERFORM public.wf_audit(p_action, (p_owner ->> 'id')::uuid, p_before, p_after, NULL);
+  ELSIF p_owner ->> 'kind' = 'daily_plan_row' THEN
+    PERFORM public.log_audit_write('daily_plan.' || p_action, 'daily_plan', p_owner ->> 'plan_id', p_before,
+      coalesce(p_after, '{}'::jsonb) || jsonb_build_object('plan_date', p_owner ->> 'plan_date'), NULL, (p_owner ->> 'site_id')::uuid, (p_owner ->> 'region_id')::int);
+  ELSIF p_owner ->> 'kind' = 'status_update' THEN
+    PERFORM public.log_audit_write('status_update.' || p_action, 'status_update', p_owner ->> 'id', p_before, p_after, NULL, (p_owner ->> 'site_id')::uuid, (p_owner ->> 'region_id')::int);
   ELSIF p_owner ->> 'kind' = 'party' THEN
     PERFORM public.log_audit_write(p_action, 'company_document', p_owner ->> 'id', p_before, p_after, NULL);
   ELSE
