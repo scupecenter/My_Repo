@@ -228,7 +228,7 @@ export class AuthService {
       return this.db.runIn(tx, async () => {
         const tf = ok ? await this.twoFactor.state(row.user_id) : null;
         // Two-factor on: the password alone gives no session. A pending sign-in (5 minutes, single use) waits for the code or the enrolment.
-        // 0143 (ADR 0002 item 3): require_mfa on and no MFA exemption in force: a password alone gives no session (a TOTP code is GSDN Workspace's MFA)
+        // 0143 (ADR 0002 item 3): require_mfa on and no MFA exemption in force: a password alone gives no session (a TOTP code is Sham PMIS's MFA)
         if (ok && !tf?.required && (await this.mfaRequired(row.user_id))) {
           await this.syslog.write('warn', 'local_sign_in_mfa_required', { identifier_hmac: masked, ip }, row.user_id, requestId);
           return { mfaRequired: true as const };
@@ -552,7 +552,7 @@ export class AuthService {
     return { recovery_codes: codes, recovery_codes_remaining: codes.length };
   }
 
-  /** GSDN Workspace's MFA check (0143, auth_mfa_required): the setting require_mfa is on and no MFA exemption is in force for the user. */
+  /** Sham PMIS's MFA check (0143, auth_mfa_required): the setting require_mfa is on and no MFA exemption is in force for the user. */
   private async mfaRequired(userId: string): Promise<boolean> {
     const rows = await this.db.tx.$queryRaw<{ r: boolean }[]>`SELECT auth_mfa_required(${userId}::uuid) AS r`;
     return rows[0]?.r === true;
@@ -578,7 +578,7 @@ export class AuthService {
       employee_id_hmac: this.hmac.mask(employee_id), auth_method: auth.session.authMethod, reason: auth.session.authMethod === 'm365' ? 'registry_unavailable' : 'not_m365',
     }, auth.user.id);
     throw new ProblemException(409, 'invalid_transition', {
-      detail: 'The employee-ID link is part of the first Microsoft 365 sign-in, which is not available yet. An administrator sets the employee ID of a local account in Users & Roles.',
+      detail: 'The employee-ID link is part of the first company sign-in, which is not available yet. An administrator sets the employee ID of a local account in Users & Roles.',
       commit: true, // the System Log row of the refusal stays
     });
   }
