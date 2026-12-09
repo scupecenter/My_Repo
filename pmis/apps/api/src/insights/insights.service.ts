@@ -460,7 +460,7 @@ export class InsightsService {
   /**
    * N-087 team overlay: the open tasks that have a planned date, with the person each one is pinned to (the claimant), for the Sites calendar.
    * Same region rule as the workload report (Sites and Reports view). A task nobody claimed has `holder` null: it is not spread over everyone who could take it.
-   * Read only; at most 1000 rows, oldest date first.
+   * Read only; every row, oldest date first.
    */
   async teamCalendar(_auth: AuthContext, q: Record<string, unknown>) {
     const regions = await this.reportRegions();
