@@ -3,6 +3,7 @@
   "custom-registers/custom-registers.service.ts#read",
   "dashboard/dashboard-extras.service.ts#counterSources",
   "dashboard/dashboard-extras.service.ts#kpiValuesForJob",
+  "data-quality/data-quality-far-end.ts#(top level)",
   "documents/documents.service.ts#recordOwner",
   "documents/documents.service.ts#syncRecordById",
   "finance-hub/finance-controls.service.ts#custody",
