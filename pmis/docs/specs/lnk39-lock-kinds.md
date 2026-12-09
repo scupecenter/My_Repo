@@ -2,7 +2,7 @@
 
 Gap: `entity_locks` (0565, 0566) accepted four fixed kinds (wh_item, wh_movement, daily_plan, daily_plan_row). The list sat in two CHECK constraints and in three functions, so a new kind meant editing all of them.
 
-## What changes (migration 4036, contract 0.15.4036)
+## What changes (migration 4036, contract 0.15.9777)
 - `ent_lock_kinds()`: the one list (kind, label, record lock, column lock, right). Six kinds: the four above plus `register_record` and `site`.
 - The fixed CHECKs on `target_kind` become a format check. The catalogue decides what is accepted: `ent_lock_require` (record locks) and `ent_column_lock_set` (column locks, patched in place, idempotent).
 - `register_record`: the administer right of the record's register in its region (`reg_require_grant`). `site`: administer on module `sites` in the site's region.
