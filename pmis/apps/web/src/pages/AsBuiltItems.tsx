@@ -7,6 +7,7 @@ import { useMe } from '@/api/hooks';
 import type { AsBuiltItem } from '@/api/types';
 import { useAsBuiltItems, useSaveItem, useWhItems } from '@/api/warehouse';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { InlineAddRow } from '@/components/InlineAddRow';
 import { useToast } from '@/components/Toast';
 import { isAdmin } from '@/lib/perm';
 import { registerErrorMessage } from '@/lib/registerErrors';
@@ -28,6 +29,8 @@ export function AsBuiltItems() {
   const [f, setF] = useState<Form>(EMPTY);
   const [fe, setFe] = useState<Record<string, string>>({});
   const [err, setErr] = useState<string | null>(null);
+  const [a, setA] = useState<Form>(EMPTY);
+  const sa = (k: keyof Form) => (e: { target: { value: string } }) => setA((x) => ({ ...x, [k]: e.target.value }));
   const items = list.data?.items ?? [];
   const close = () => { setDlg(null); setFe({}); setErr(null); };
   const open = (d: Dlg) => {
@@ -88,6 +91,19 @@ export function AsBuiltItems() {
                   <button className="btn" data-testid={`asb-off-${x.code}`} onClick={() => open({ mode: 'off', item: x })}>{t('wh.deactivate')}</button></>}</td>
               </tr>
             ))}
+            {admin && (
+              <InlineAddRow testid="asb-add-row" colSpan={7} valid={!!a.code.trim() && !!a.name_en.trim() && !!a.unit.trim()} busy={save.isPending}
+                error={save.isError && save.variables && !save.variables.item ? (save.error instanceof ApiError ? registerErrorMessage(t, save.error) : errText(save.error, t)) : null}
+                onAdd={(reason, reset) => save.mutate({ body: { code: a.code.trim(), section: a.section, name_en: a.name_en.trim(), name_ar: a.name_ar.trim() || null, unit: a.unit.trim(), warehouse_item_code: a.warehouse_item_code.trim() || null, reason } }, { onSuccess: () => { setA(EMPTY); reset(); } })}
+                cells={[
+                  <input key="c" className="input mono w-full font-normal" data-row-add-first="" data-testid="asb-add-code" aria-label={t('wh.code')} placeholder={t('wh.code')} value={a.code} onChange={sa('code')} />,
+                  <select key="s" className="input w-full font-normal" data-testid="asb-add-section" aria-label={t('asb.section')} value={a.section} onChange={sa('section')}><option value="cw">{t('asb.cw')}</option><option value="te">{t('asb.te')}</option></select>,
+                  <span key="n" className="flex gap-1"><input className="input w-full font-normal" data-testid="asb-add-name-en" aria-label={t('wh.name_en')} placeholder={t('wh.name_en')} value={a.name_en} onChange={sa('name_en')} /><input className="input w-full font-normal" dir="rtl" data-testid="asb-add-name-ar" aria-label={t('wh.name_ar')} placeholder={t('wh.name_ar')} value={a.name_ar} onChange={sa('name_ar')} /></span>,
+                  <input key="u" className="input w-full font-normal" data-testid="asb-add-unit" aria-label={t('asb.unit')} placeholder={t('asb.unit')} value={a.unit} onChange={sa('unit')} />,
+                  <input key="l" className="input mono w-full font-normal" list="asb-wh-codes-add" data-testid="asb-add-link" aria-label={t('asb.link')} placeholder={t('asb.link')} value={a.warehouse_item_code} onChange={sa('warehouse_item_code')} />,
+                ]} />
+            )}
+            <tr hidden><td><datalist id="asb-wh-codes-add">{(wh.data?.items ?? []).map((w) => <option key={w.id} value={w.code}>{w.name_en}</option>)}</datalist></td></tr>
           </tbody>
         </table>
         {list.isSuccess && !items.length && <p className="p-6 text-center text-mute" data-testid="asb-empty">{t('wh.empty')}</p>}
