@@ -77,7 +77,7 @@ export class PdfService {
     const bin = this.binary();
     if (!bin) throw new ProblemException(503, 'internal_error', { detail: PDF_UNAVAILABLE_DETAIL });
     await this.slot();
-    const dir = await mkdtemp(join(tmpdir(), 'pmis-png-'));
+    const dir = await mkdtemp(join(tmpdir(), 'sham-png-'));
     try {
       const src = join(dir, 'in.html');
       const out = join(dir, 'out.png');
