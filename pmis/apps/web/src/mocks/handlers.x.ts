@@ -83,7 +83,7 @@ function timeInState(t: MockTask) {
 }
 
 const OPEN = new Set(['open', 'entry', 'in_review', 'in_approval']);
-// 0.15.731: the mock weights every open task at two person-days, as a capacity.plan effort entry would.
+// 0.15.1463: the mock weights every open task at two person-days, as a capacity.plan effort entry would.
 const MOCK_TASK_DAYS = 2;
 function workload(region: number | null) {
   const rows = new Map<string, { holder: UserRef; team: 'cw' | 'te' | 'both' | 'none'; open: number; late: number; days: number; unestimated: number; by_level: { entry: number; review: number; approve: number } }>();

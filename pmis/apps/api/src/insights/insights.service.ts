@@ -399,7 +399,7 @@ export class InsightsService {
       }[]
     >(Prisma.sql`
       WITH eff AS (
-        -- 0.15.731: the effort entries of the capacity.plan setting (0666), one row per task definition code
+        -- 0.15.1463: the effort entries of the capacity.plan setting (0666), one row per task definition code
         SELECT e ->> 'task_code' AS task_code, sum((e ->> 'person_days')::numeric) AS days
         FROM jsonb_array_elements(public.capacity_plan_state() -> 'efforts') e GROUP BY 1
       ), act AS (

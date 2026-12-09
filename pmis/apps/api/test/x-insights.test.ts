@@ -208,7 +208,7 @@ describe('X5 workload', () => {
     expect(lates).toEqual([...lates].sort((x: number, y: number) => y - x));
   });
 
-  it('weights the open tasks by the effort entries of the capacity plan (0.15.731)', async () => {
+  it('weights the open tasks by the effort entries of the capacity plan (0.15.1463)', async () => {
     const { h1, h2 } = await fixture();
     const plan = { skills: [{ code: 'civil', name_en: 'Civil', name_ar: 'مدني' }], crews: [], efforts: [{ task_code: 'B9', skill: 'civil', person_days: 2 }], days_per_week: 5, utilization_pct: 80, horizon_weeks: 8 };
     await db.query(`UPDATE settings SET value = $1::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'capacity.plan'`, [JSON.stringify(plan)]);
