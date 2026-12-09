@@ -212,6 +212,8 @@ import { StructuralFreezeService } from './settings/structural-freeze.service';
 import { UiAssetsController, UiIdentityController, UiPublicController } from './settings/ui-identity.controller';
 import { TrainingModeController } from './ops/training-mode.controller';
 import { TrainingModeService } from './ops/training-mode.service';
+import { DbSizesController } from './ops/db-sizes.controller';
+import { DbSizesService } from './ops/db-sizes.service';
 import { FileLimitsController } from './file-limits/file-limits.controller';
 import { FileLimitsService } from './file-limits/file-limits.service';
 import { MeetingCarryController } from './meeting-carry/meeting-carry.controller';
@@ -401,6 +403,7 @@ StartChecklistController,
 LinkTriggersController, 
 GuestAccessController,
       CapacityController,
+      DbSizesController,
       PartialCreditController, // 0.15.269 progress standards
       EmailInController, // email-in (own line)
       SigninBlockController, // sign-in block (own line)
@@ -488,6 +491,7 @@ StartChecklistService,
 LinkTriggersService, 
 GuestAccessService,
       CapacityService, HealthChecks,
+      DbSizesService,
       PartialCreditService, // 0.15.269 progress standards
       EmailInService, // email-in (own line)
       SigninBlockService, // sign-in block (own line)
