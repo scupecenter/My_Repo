@@ -2,6 +2,7 @@ import { FormDialog } from '@/components/FormDialog';
 import * as Popover from '@radix-ui/react-popover';
 import { Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { QueryError } from '@/components/States';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { useDeleteMatrixCell, useGroups, useMatrix, useMatrixCoverage, useMatrixOverrides, usePicker, usePublishMatrix, useRegions, useRoles } from '@/api/sites';
@@ -254,6 +255,7 @@ export function MatrixPage() {
           </tbody>
         </table>
         {q.isLoading && <p className="p-4 text-mute">{t('common.loading')}</p>}
+        {q.isError && <QueryError error={q.error} onRetry={() => void q.refetch()} />}
       </div>
       <Overrides />
       <FormDialog open={asking} onClose={() => setAsking(false)} title={t('matrix.publish_title')} description={t('matrix.publish_body')} testid="matrix-publish-dialog" withReason={false}
