@@ -15104,7 +15104,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The catalogue of lock kinds with the open locks per kind (0.15.4036)
+         * The catalogue of lock kinds with the open locks per kind (0.15.9777)
          * @description One list of what can be locked (`ent_lock_kinds()`), for the Settings list. Any signed-in person may read it.
          */
         get: operations["listEntityLockKinds"];
