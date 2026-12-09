@@ -368,6 +368,11 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | goals | KEEP | Goals (I-7, migration 4245): company configuration. |
 | goal_key_results | KEEP | Key results of the goals. |
 | goal_links | KEEP | Links of the goals. |
+| report_deliveries | KEEP | Report Center delivery log (1839): a record of what was sent. |
+| report_delivery_recipients | KEEP | Recipients of each report delivery (1839): kept with report_deliveries. |
+| report_delivery_contacts | KEEP | Company contacts a report notice was sent to (1871): kept with report_deliveries. |
+| report_schedules | KEEP | Report Center schedules (1847): company configuration. |
+| report_designs | KEEP | Saved report designs (1870): company configuration. |
 | workflow_streams | KEEP | Streams of a version. |
 | workflow_views | KEEP | Stream views. |
 | workflow_view_members | KEEP | Stream view members. |
