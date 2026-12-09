@@ -47,16 +47,20 @@ END $$;
 
 -- 3. Reading the setting (with the state of each rule)
 CREATE OR REPLACE FUNCTION handover_autogen_cfg() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT coalesce((SELECT value FROM public.settings WHERE key = 'handover.autogen'), '{"enabled": false, "since": null, "rules": []}'::jsonb)
-$$;
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: a signed-in person or a signed job
+  RETURN (SELECT coalesce((SELECT value FROM public.settings WHERE key = 'handover.autogen'), '{"enabled": false, "since": null, "rules": []}'::jsonb));
+END $$;
 
 -- The due items: one row per (rule, site) whose approved template has no document yet for the site, task and type. Not limited by guards (those are
 -- checked when generating).
 CREATE OR REPLACE FUNCTION handover_autogen_candidates() RETURNS TABLE (template_id uuid, site_id uuid, task_id uuid, rule_on text, rule_code text)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE cfg jsonb := public.handover_autogen_cfg(); since timestamptz; rl jsonb; t public.library_form_templates%ROWTYPE;
+DECLARE cfg jsonb; since timestamptz; rl jsonb; t public.library_form_templates%ROWTYPE;
 BEGIN
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: a signed-in person or a signed job
+  cfg := public.handover_autogen_cfg();
   IF coalesce((cfg ->> 'enabled')::boolean, false) IS NOT TRUE THEN RETURN; END IF;
   BEGIN since := nullif(cfg ->> 'since', '')::timestamptz; EXCEPTION WHEN others THEN since := NULL; END;
   IF since IS NULL THEN RETURN; END IF;
@@ -158,6 +162,7 @@ CREATE OR REPLACE FUNCTION handover_autogen_one(p_template uuid, p_site uuid, p_
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE t public.library_form_templates%ROWTYPE; s public.sites%ROWTYPE; gid uuid := gen_random_uuid(); num text; ctx jsonb; fk text; mv uuid; n integer; pac jsonb; dlp date; gen_by uuid;
 BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'handover_autogen' THEN RAISE EXCEPTION 'handover: a verified handover_autogen job context is required' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: only the hourly autogen run
   SELECT * INTO t FROM public.library_form_templates WHERE id = p_template AND status = 'approved';
   IF NOT FOUND THEN RETURN jsonb_build_object('skipped', 'template_not_approved'); END IF;
   SELECT * INTO s FROM public.sites WHERE id = p_site;
@@ -197,6 +202,7 @@ END $$;
 CREATE OR REPLACE FUNCTION handover_autogen_attach(p_id uuid, p_html text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'handover_autogen' THEN RAISE EXCEPTION 'handover: a verified handover_autogen job context is required' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: only the hourly autogen run
   IF p_html IS NULL OR octet_length(p_html) > 8000000 THEN RAISE EXCEPTION 'handover: the rendered document is too large'; END IF;
   UPDATE public.library_generated_docs SET html = p_html, sha256 = encode(sha256(convert_to(p_html, 'UTF8')), 'hex')
   WHERE id = p_id AND html IS NULL AND origin = 'auto' AND created_txid = txid_current();
