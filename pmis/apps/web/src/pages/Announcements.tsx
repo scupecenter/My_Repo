@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/PageHeader';
 import { Megaphone, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -83,7 +84,7 @@ export function Announcements() {
   return (
     <div data-testid="page-announcements">
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <div className="me-auto"><h1 className="text-2xl font-bold">{t('nav.announcements')}</h1><p className="text-mute">{t('ann.subtitle')}</p></div>
+        <div className="me-auto"><PageHeader title={t('nav.announcements')} subtitle={t('ann.subtitle')} /></div>
         <button className="btn btn-accent" data-testid="ann-new-open" onClick={() => setCreating(true)}><Megaphone size={16} />{t('ann.new')}</button>
       </div>
       <div className="card overflow-x-auto">
