@@ -109,6 +109,7 @@ import { FieldPwaSettings } from './FieldPwaSettings';
 import { TimeTrackingSettings } from './TimeTrackingSettings';
 import { FieldFormsSettings } from './FieldFormsSettings';
 import { MapSettings } from './MapSettings';
+import { OrgCurrencySettings } from './OrgCurrencySettings';
 import { FinanceBudgets } from './FinanceBudgets';
 import { StartChecklist } from './StartChecklist';
 import { FinanceHubSettings } from './FinanceHubSettings';
@@ -347,9 +348,10 @@ export function SettingsRoutes() {
           <Route path="time-tracking" element={<TimeTrackingSettings />} />
           <Route path="field-forms" element={<FieldFormsSettings />} />
           <Route path="map" element={<MapSettings />} />
+          <Route path="finance-hub" element={<><FinanceHubSettings /><OrgCurrencySettings /><FinanceBudgets /></>} />
           <Route path="weather" element={<WeatherSettings />} />
           <Route path="marketplace-approvals" element={<MarketplaceApprovals />} />
-          <Route path="finance-hub" element={<><FinanceHubSettings /><FinanceBudgets /></>} />
+
         </Route>
         <Route path="mail" element={<TabFrame tab="mail" />}>
           <Route index element={<Navigate to="mailbox" replace />} />
