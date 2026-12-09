@@ -11,6 +11,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { WhatChangedButton } from '@/components/TemplateChanges';
 import { ExportLog } from '@/components/ExportLog';
+import { TemplateGallery } from '@/components/TemplateGallery';
 import { TemplateUploadDialog } from '@/components/TemplateUploadDialog';
 import { useToast } from '@/components/Toast';
 import { registerErrorMessage } from '@/lib/registerErrors';
@@ -39,7 +40,8 @@ export function TemplatesPage() {
   const templates = useTemplates();
   const batches = useBatches({ status, template_id: '', register_key: register, stream });
   const [uploadFor, setUploadFor] = useState<Template | null>(null);
-  const tab = sp.get('tab') === 'exports' ? 'exports' : 'templates';
+  const tab0 = sp.get('tab');
+  const tab = tab0 === 'exports' || tab0 === 'gallery' ? tab0 : 'templates';
   const lang = i18n.language;
   const me = useMe(true);
   const nameOf = (x: { name_en: string; name_ar?: string | null }) => (lang === 'ar' && x.name_ar) || x.name_en;
@@ -62,7 +64,7 @@ export function TemplatesPage() {
           {isAdmin(me.data) && <Link className="btn px-2 py-1 text-xs" to="/templates/master-import" data-testid="tpl-master-import-link">{t('mi.title')}</Link>}
         </span>} />
       <div role="tablist" aria-label={t('tpl.title')} className="mb-4 flex gap-1 border-b border-line overflow-x-auto [&>*]:shrink-0 [&>*]:whitespace-nowrap" data-testid="tpl-tabs">
-        {(['templates', 'exports'] as const).map((k) => (
+        {(['templates', 'exports', 'gallery'] as const).map((k) => (
           <button key={k} role="tab" type="button" aria-selected={tab === k} data-testid={`tpl-tab-${k}`} className={`px-3 py-2 text-sm font-semibold ${tab === k ? 'border-b-2 border-accent text-ink' : 'text-mute'}`}
             onClick={() => set('tab', k === 'templates' ? '' : k)}>{t(`tpl.tab_${k}`)}</button>
         ))}
@@ -109,6 +111,7 @@ export function TemplatesPage() {
       </section>}
 
       {tab === 'exports' && <ExportLog canSchedule={isAdmin(me.data)} />}
+      {tab === 'gallery' && <TemplateGallery />}
       {tab === 'templates' && <section aria-labelledby="tpl-batches">
         <div className="mb-2 flex flex-wrap items-center gap-2">
           <h2 id="tpl-batches" className="text-lg font-bold">{t('tpl.batches')}</h2>

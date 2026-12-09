@@ -45,3 +45,42 @@ export const recordTemplateHandlers = [
     return HttpResponse.json(dto(r));
   }),
 ];
+
+// FT-40 (0.15.8074): the template gallery. One shared list per mock database; PUT needs the settings-admin viewer, a reason and If-Match, and is audited
+// upstream in the real API. Entries are switched off, never deleted from history (remove here only mirrors the settings save of a shorter list).
+type GState = { entries: import('@/api/recordTemplates').GalleryEntry[]; version: number; updated_at: string | null };
+const gstates = new WeakMap<Db, GState>();
+const GS = (): GState => { const d = db(); let s = gstates.get(d); if (!s) { s = { entries: [], version: 1, updated_at: null }; gstates.set(d, s); } return s; };
+const canEditGallery = () => viewer()?.key === 'pm';
+
+export const recordTemplateGalleryHandlers = [
+  http.get(`${B}/record-templates/gallery`, () => {
+    const g = guard(); if (g) return g;
+    const s = GS();
+    const entries = canEditGallery() ? s.entries : s.entries.filter((e) => e.enabled);
+    return HttpResponse.json({ entries, version: s.version, updated_at: s.updated_at, can_edit: canEditGallery() }, { headers: { ETag: `"${s.version}"` } });
+  }),
+  http.put(`${B}/record-templates/gallery`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!canEditGallery()) return problem(403, 'action_forbidden', 'Forbidden');
+    const s = GS();
+    const m = request.headers.get('If-Match');
+    if (!m) return problem(428, 'precondition_required', 'If-Match is required');
+    if (m !== `"${s.version}"`) return problem(412, 'precondition_failed', 'The values changed');
+    const b = (await request.json()) as { entries?: import('@/api/recordTemplates').GalleryEntry[]; reason?: string };
+    if (!b.reason || b.reason.trim().length < 3) return bad('/reason');
+    if (!Array.isArray(b.entries) || b.entries.length > 60) return bad('/entries');
+    const seen = new Set<string>();
+    for (const e of b.entries) {
+      if (!/^[a-z][a-z0-9_]{0,39}$/.test(e.code) || seen.has(e.code)) return bad('/entries/code');
+      seen.add(e.code);
+      if (!e.title_en?.trim() || !e.title_ar?.trim()) return bad('/entries/title_en');
+      if (!/^[a-z][a-z0-9_-]{0,80}$/.test(e.register_key ?? '')) return bad('/entries/register_key');
+      if (!e.data || typeof e.data !== 'object' || Array.isArray(e.data)) return bad('/entries/data');
+    }
+    s.entries = b.entries.map((e) => ({ ...e, desc_en: e.desc_en ?? '', desc_ar: e.desc_ar ?? '', record_type: e.record_type ?? null, enabled: e.enabled ?? true }));
+    s.version += 1;
+    s.updated_at = new Date().toISOString();
+    return HttpResponse.json({ entries: s.entries, version: s.version, updated_at: s.updated_at, can_edit: true }, { headers: { ETag: `"${s.version}"` } });
+  }),
+];
