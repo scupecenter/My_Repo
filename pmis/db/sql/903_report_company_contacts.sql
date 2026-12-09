@@ -79,6 +79,7 @@ CREATE TABLE IF NOT EXISTS report_delivery_contacts (
 );
 COMMENT ON TABLE report_delivery_contacts IS 'Report Center delivery log of company contacts (contract 0.15.854): one row per contact with the address as it was when the notice was queued. Door table.';
 ALTER TABLE report_delivery_contacts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE report_delivery_contacts FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'report_delivery_contacts' AND policyname = 'report_delivery_contacts_door') THEN
     CREATE POLICY report_delivery_contacts_door ON report_delivery_contacts FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
@@ -196,6 +197,14 @@ END $$;
 
 ALTER TABLE public.report_delivery_contacts OWNER TO pmis_definer;
 REVOKE ALL ON public.report_delivery_contacts FROM PUBLIC;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    REVOKE ALL ON public.report_delivery_contacts FROM pmis_app;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    REVOKE ALL ON public.report_delivery_contacts FROM sham_app;
+  END IF;
+END $$;
 GRANT SELECT, INSERT, UPDATE ON public.report_delivery_contacts TO pmis_definer;
 GRANT SELECT ON public.company_contacts, public.external_parties TO pmis_definer;
 DO $$
