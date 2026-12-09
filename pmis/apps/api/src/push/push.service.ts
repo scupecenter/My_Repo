@@ -88,7 +88,7 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
     return { enabled: this.enabled, ...r };
   }
 
-  /** AUTO-ACT-SMTP-VAPID-JOBS (contract 0.15.9471): the registration status of what Web Push delivery needs, System Admin only. Booleans and the
+  /** AUTO-ACT-SMTP-VAPID-JOBS (contract 0.15.9496): the registration status of what Web Push delivery needs, System Admin only. Booleans and the
    *  project/url identities only; the keys themselves are never read out. Off does not say why beyond "not set on the server yet". */
   providersStatus(auth: AuthContext): Record<string, unknown> {
     if (!auth.state.isAdmin) throw new ProblemException(403, 'action_forbidden', { detail: 'Only a System Admin can read the push registration status.' });

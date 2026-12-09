@@ -5,7 +5,7 @@ import { QueryFallback } from '@/components/States';
 
 /**
  * Settings > Alerts > Web push (item 13, contract 0.15.105), System Admin, read only. Says plainly whether Web Push is on. It is on only when the server
- * has its VAPID keys in the environment (the app never creates or stores keys); nothing is set from this screen. 0.15.9471 (AUTO-ACT) adds the
+ * has its VAPID keys in the environment (the app never creates or stores keys); nothing is set from this screen. 0.15.9496 (AUTO-ACT) adds the
  * registration status of the Firebase and Supabase projects the delivery builds on; the credentials are entered on the server later.
  */
 export function WebPushSettings() {

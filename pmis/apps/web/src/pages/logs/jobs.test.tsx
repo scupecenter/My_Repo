@@ -8,7 +8,7 @@ import { server } from '@/mocks/server';
 import { renderApp, signIn } from '@/test/utils';
 import { Jobs } from './Jobs';
 
-/** AUTO-ACT-SMTP-VAPID-JOBS (contract 0.15.9471): the one Jobs screen works out of the existing configuration only. */
+/** AUTO-ACT-SMTP-VAPID-JOBS (contract 0.15.9496): the one Jobs screen works out of the existing configuration only. */
 const pushMocks = (prov: unknown = { webpush: { enabled: false }, firebase: { registered: false, project_id: null }, supabase: { registered: false, url: null } }) =>
   server.use(
     http.get(`${API_BASE}/admin/web-push`, () => HttpResponse.json({ enabled: false, subscriptions: 0, users: 0, last_pushed_at: null })),

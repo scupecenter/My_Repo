@@ -1,4 +1,4 @@
-# AUTO-ACT-SMTP-VAPID-JOBS (migration 9471, contract 0.15.9471)
+# AUTO-ACT-SMTP-VAPID-JOBS (migration 9496, contract 0.15.9496)
 
 Scope (master-list row, locked 17:03): build everything local-side. Credentials and the server-side data step come later in a follow-up; nothing here asks for a credential, and there is no go-live step in this change.
 
@@ -15,7 +15,7 @@ The screen is System-Admin-only in the navigation and reads through the same end
 
 ## 2. A failed test mail is one-shot
 
-`mail_mark` (patched in place, mirror `db/sql/9471_auto_act_smtp_vapid_jobs.sql`): the retry branch no longer applies to the kind `mail.test`. A failed test goes straight to `dead` with its error, like a permanent refusal.
+`mail_mark` (patched in place, mirror `db/sql/9496_auto_act_smtp_vapid_jobs.sql`): the retry branch no longer applies to the kind `mail.test`. A failed test goes straight to `dead` with its error, like a permanent refusal.
 
 Why: the API already sends a test inside its own request and marks a failure `rejected`. But when the request dies between `mail_claim` and `mail_mark`, the mail is left `sending`; the next drain claims it as an ordinary mail and a `failed` outcome then put it on the retry ladder (`mail.retry_minutes`, up to five steps): the "test job" kept retrying for hours in Mail delivery and in the jobs screens. A test checks the current settings; retrying it later against possibly changed settings proves nothing.
 
@@ -42,5 +42,5 @@ Settings > Alerts > Web push shows the three registration cards; the text says p
 ## Rights and gates
 
 - No new table, no new permission key, no role, no grant change. `GET /admin/push-providers` is System Admin in code, like `GET /admin/web-push`.
-- Migration 9471 patches `mail_mark` only; the mirror `prisma/migrations/9471_auto_act_smtp_vapid_jobs/migration.sql` is byte-identical.
+- Migration 9496 patches `mail_mark` only; the mirror `prisma/migrations/9496_auto_act_smtp_vapid_jobs/migration.sql` is byte-identical.
 - The notification routing plan (where a notification actually goes) is open for the owner: `docs/plans/2026-12-09-notification-routing-plan.md`.

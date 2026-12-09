@@ -30,7 +30,7 @@ export class PushController {
     return this.push.adminStatus(auth);
   }
 
-  /** AUTO-ACT-SMTP-VAPID-JOBS (contract 0.15.9471): the Firebase and Supabase registration status, System Admin only. */
+  /** AUTO-ACT-SMTP-VAPID-JOBS (contract 0.15.9496): the Firebase and Supabase registration status, System Admin only. */
   @Get('admin/push-providers')
   providers(@Auth() auth: AuthContext) {
     return this.push.providersStatus(auth);

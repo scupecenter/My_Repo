@@ -47,7 +47,7 @@ const schema = z.object({
   VAPID_PUBLIC_KEY: z.string().optional(),
   VAPID_PRIVATE_KEY: z.string().optional(),
   VAPID_SUBJECT: z.string().optional(),
-  // Push registration (AUTO-ACT-SMTP-VAPID-JOBS, contract 0.15.9471). The Firebase project (its Web Push certificate is the VAPID key pair) and the
+  // Push registration (AUTO-ACT-SMTP-VAPID-JOBS, contract 0.15.9496). The Firebase project (its Web Push certificate is the VAPID key pair) and the
   // Supabase project registration. Local build: read for status only; each is off until its own set is complete, and the values never leave the server.
   FIREBASE_PROJECT_ID: z.string().optional(),
   FIREBASE_CLIENT_EMAIL: z.string().optional(),
@@ -113,7 +113,7 @@ export interface WebPushConfig {
   subject: string;
 }
 
-/** AUTO-ACT-SMTP-VAPID-JOBS (contract 0.15.9471): the external registrations Web Push delivery depends on. Local build only: the app reads
+/** AUTO-ACT-SMTP-VAPID-JOBS (contract 0.15.9496): the external registrations Web Push delivery depends on. Local build only: the app reads
  *  whether they are configured and says so; the credentials themselves are entered on the server later and are never shown or stored elsewhere. */
 export interface PushRegistrationConfig {
   /** Firebase Cloud Messaging, the push service behind the browsers (its Web Push certificate is the VAPID key pair). */

@@ -196,7 +196,7 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy {
     const m = claimed[0];
     if (!m) throw new ProblemException(409, 'invalid_transition', { detail: 'The test mail could not be taken from the queue.' });
     const r = await this.deliver(m);
-    // a failed test is final (no retry): the admin sees the error now. Migration 9471 gives the same guarantee when the request dies between
+    // a failed test is final (no retry): the admin sees the error now. Migration 9496 gives the same guarantee when the request dies between
     // claim and mark: mail_mark then sends a failed mail.test straight to dead instead of the retry ladder.
     const st = (await this.db.tx.$queryRaw<{ s: string }[]>(Prisma.sql`SELECT mail_mark(${id}::uuid, ${r.outcome === 'failed' ? 'rejected' : r.outcome}::text, ${r.error}::text, ${r.messageId}::text) AS s`))[0]?.s;
     return { mail_id: id, outcome: st === 'sent' ? 'sent' : 'failed', error: r.error, to: maskAddress(m.to_address) };

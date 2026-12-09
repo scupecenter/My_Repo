@@ -11,9 +11,9 @@ import { useToast } from '@/components/Toast';
 import { JobRegistryPanel } from './JobRuns';
 
 /**
- * AUTO-ACT-SMTP-VAPID-JOBS (contract 0.15.9471): the one Jobs screen. It works out of the existing configuration only: the scheduler state and
+ * AUTO-ACT-SMTP-VAPID-JOBS (contract 0.15.9496): the one Jobs screen. It works out of the existing configuration only: the scheduler state and
  * hours (`jobs.hours`, 0.15.2772), the named ticks (job_registry, FR-8 / 1097), run-now, the mail channel (0055) and the push registrations
- * (0.15.156, 0.15.9471). A failed test mail is one-shot since 9471, so nothing here stays "retrying" on a test. Editing stays on the owning
+ * (0.15.156, 0.15.9496). A failed test mail is one-shot since 9496, so nothing here stays "retrying" on a test. Editing stays on the owning
  * screens; this screen links to them.
  */
 const HOUR_KEYS = ['daily', 'storage_purge', 'malware_rescan', 'integrity'] as const;

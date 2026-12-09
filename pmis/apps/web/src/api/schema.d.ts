@@ -273,7 +273,7 @@ export interface paths {
         };
         /**
          * Registration status of the push providers (System Admin)
-         * @description 0.15.9471 (AUTO-ACT-SMTP-VAPID-JOBS, migration 9471). Whether Web Push (VAPID keys), the Firebase project and the Supabase project are registered on the server. Booleans and the project/url identities only; the keys themselves are never read out. A provider is registered only when its own environment set is complete. 403 for anyone but a System Admin.
+         * @description 0.15.9496 (AUTO-ACT-SMTP-VAPID-JOBS, migration 9496). Whether Web Push (VAPID keys), the Firebase project and the Supabase project are registered on the server. Booleans and the project/url identities only; the keys themselves are never read out. A provider is registered only when its own environment set is complete. 403 for anyone but a System Admin.
          */
         get: operations["getAdminPushProviders"];
         put?: never;

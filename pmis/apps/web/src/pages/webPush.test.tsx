@@ -33,7 +33,7 @@ describe('Web Push', () => {
     expect(screen.getByTestId('wps-browsers')).toHaveTextContent('5');
   });
 
-  it('shows the push registration status (9471): Firebase and Supabase, registered or not, never the keys', async () => {
+  it('shows the push registration status (9496): Firebase and Supabase, registered or not, never the keys', async () => {
     server.use(
       http.get(`${API_BASE}/admin/web-push`, () => HttpResponse.json({ enabled: false, subscriptions: 0, users: 0, last_pushed_at: null })),
       http.get(`${API_BASE}/admin/push-providers`, () => HttpResponse.json({ webpush: { enabled: false }, firebase: { registered: true, project_id: 'sham-pmis' }, supabase: { registered: false, url: null } })),

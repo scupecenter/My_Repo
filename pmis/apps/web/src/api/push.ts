@@ -3,7 +3,7 @@ import { api, type ApiError } from './client';
 
 export interface MyPush { enabled: boolean; public_key: string | null; count: number; this_browser: boolean }
 export interface PushAdminStatus { enabled: boolean; subscriptions: number; users: number; last_pushed_at: string | null }
-/** 0.15.9471 (AUTO-ACT): the registration status of what Web Push delivery needs; booleans and identities, never the keys. */
+/** 0.15.9496 (AUTO-ACT): the registration status of what Web Push delivery needs; booleans and identities, never the keys. */
 export interface PushProvidersStatus {
   webpush: { enabled: boolean };
   firebase: { registered: boolean; project_id: string | null };

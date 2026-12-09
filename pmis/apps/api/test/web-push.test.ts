@@ -38,7 +38,7 @@ const BASE_ENV = {
   NODE_ENV: 'test', DATABASE_URL: 'postgresql://x@127.0.0.1/x', LOG_HMAC_KEY: 'test-only-hmac-key-0123456789abcdef', TOTP_ENC_KEY: TEST_TOTP_ENC_KEY, FILE_ENC_KEY: TEST_FILE_ENC_KEY, SHAM_CONTEXT_KEY: TEST_CONTEXT_KEY,
 };
 
-describe('push registration config (9471)', () => {
+describe('push registration config (9496)', () => {
   it('is off when unset, off when half-set, on when complete; bad shapes are refused', () => {
     expect(loadConfig({ ...BASE_ENV }).pushRegistration).toEqual({
       firebase: { registered: false, projectId: '', clientEmail: '', privateKey: '' },
@@ -81,7 +81,7 @@ describe('web push', () => {
     expect(w.rows[0].w).toBe(false);
   });
 
-  it('push registration status (9471): System Admin only, booleans and identities, never the keys', async () => {
+  it('push registration status (9496): System Admin only, booleans and identities, never the keys', async () => {
     expect((await a.api.call('get', '/admin/push-providers')).status).toBe(403);
     const st = await admin.api.call('get', '/admin/push-providers');
     expect(st.status).toBe(200);
