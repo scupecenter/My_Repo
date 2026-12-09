@@ -6,7 +6,7 @@
 -- (a day and two hours of slack), 3 for the hourly policy step. The check only reports; it sends nothing and stops nothing.
 -- Reuse: the `settings` table (new key jobs.late_after, no table) and job_runs read through a definer function (job_runs itself stays closed to the app role).
 -- No table, no permission key, no role. Three functions, owner pmis_definer, EXECUTE to pmis_app (the pattern of job_hours_json in 2772).
---   1. job_late_after_json(): the setting merged over the defaults, version, updated_at, updated_by.
+--   1. job_late_after_json(): the setting merged over the defaults, version, updated_at, updated_by. Signed-in actor with admin.settings view.
 --   2. admin_save_job_late_after(hours, reason, version): admin.settings edit for all regions, a reason, If-Match; one audit row `job_late_after_update`.
 --   3. job_late_status(): one row per job: last good run, last run and its outcome, hours since the last good run, the limit, and a state
 --      (ok | late | never | switched_off). admin.settings view. A job switched off in job_registry is never late. A job with no good run yet is `never`, not late.
@@ -15,6 +15,8 @@ CREATE OR REPLACE FUNCTION job_late_after_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE s record; d jsonb := '{"daily": 26, "notification_policy": 3, "storage_purge": 26, "malware_rescan": 26, "integrity": 26}'::jsonb;
 BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule
+  PERFORM public.calc_require_admin('admin.settings', false);  -- admin.settings view, as the contract says
   SELECT value, updated_at, updated_by INTO s FROM public.settings WHERE key = 'jobs.late_after';
   RETURN d || coalesce(s.value, '{}'::jsonb) || jsonb_build_object(
     'version', CASE WHEN s.updated_by IS NULL THEN 0 ELSE floor(extract(epoch FROM s.updated_at))::int END,
