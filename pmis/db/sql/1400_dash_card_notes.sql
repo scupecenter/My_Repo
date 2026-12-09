@@ -25,6 +25,7 @@ CREATE OR REPLACE FUNCTION dash_my_card_notes() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE a uuid := public.sv_actor();
 BEGIN
+  IF a IS NULL THEN RAISE EXCEPTION 'dash card notes: no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   RETURN coalesce((SELECT jsonb_object_agg(n.card, jsonb_build_object('text', n.note, 'at', n.noted_at)) FROM public.dash_card_notes n WHERE n.user_id = a), '{}'::jsonb);
 END $$;
 
@@ -32,6 +33,7 @@ CREATE OR REPLACE FUNCTION dash_my_card_note_save(p_card text, p_text text) RETU
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE a uuid := public.sv_actor(); clean text := btrim(coalesce(p_text, '')); at_ timestamptz;
 BEGIN
+  IF a IS NULL THEN RAISE EXCEPTION 'dash card notes: no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   PERFORM public.dash_user_layout_check(ARRAY[p_card], '{}');
   IF clean = '' THEN
     DELETE FROM public.dash_card_notes WHERE user_id = a AND card = p_card;
@@ -49,6 +51,7 @@ CREATE OR REPLACE FUNCTION dash_my_card_notes_import(p_notes jsonb) RETURNS json
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE a uuid := public.sv_actor(); k text; v jsonb; t text; ts timestamptz; imported integer := 0; skipped integer := 0; n integer;
 BEGIN
+  IF a IS NULL THEN RAISE EXCEPTION 'dash card notes: no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF p_notes IS NULL OR jsonb_typeof(p_notes) <> 'object' THEN
     PERFORM public.sv_fail('validation_failed', 'Send an object of notes by card.', '{"errors":[{"path":"/notes","code":"invalid"}]}');
   END IF;
@@ -78,6 +81,10 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT SELECT ON dash_card_notes TO pmis_app;
     GRANT EXECUTE ON FUNCTION dash_my_card_notes(), dash_my_card_note_save(text, text), dash_my_card_notes_import(jsonb) TO pmis_app;
+    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON dash_card_notes FROM pmis_app;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON dash_card_notes FROM sham_app;
   END IF;
 END $$;
 
