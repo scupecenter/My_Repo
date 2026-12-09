@@ -784,7 +784,7 @@ END $$;
 CREATE OR REPLACE FUNCTION public.automation_recipe_fire() RETURNS trigger
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE r public.automation_recipes%ROWTYPE; events text[] := ARRAY[]::text[]; changed text[] := ARRAY[]::text[];
-  ev text; applied jsonb; skipped jsonb; rec public.register_records%ROWTYPE; k text;
+  ev text; applied jsonb; skipped jsonb; rec public.register_records%ROWTYPE; k text; aa record;
 BEGIN
   IF public.app_is_seeding() THEN RETURN NEW; END IF;
   -- The runner flag only bypasses the trigger inside the signed job context (a plain session GUC alone no longer does; a superuser session is the same exception the runner itself allows).
@@ -807,8 +807,8 @@ BEGIN
     IF r.trigger_event = 'field_changed' AND NOT (r.trigger_field = ANY (changed)) THEN CONTINUE; END IF;
     IF r.trigger_event = 'status_entered' AND r.trigger_value IS DISTINCT FROM NEW.state THEN CONTINUE; END IF;
     IF NOT public.automation_condition_matches(r.trigger_conditions, NEW) THEN CONTINUE; END IF;
-    rec := NEW;
-    SELECT * INTO rec, applied, skipped FROM public.automation_apply_actions(r, NEW);
+    SELECT * INTO aa FROM public.automation_apply_actions(r, NEW) aa;
+    rec := aa.o_record; applied := aa.o_applied; skipped := aa.o_skipped;
     NEW := rec;
     INSERT INTO public.automation_runs (recipe_id, record_id, event, status, detail)
     VALUES (r.id, NEW.id, r.trigger_event, CASE WHEN jsonb_array_length(applied) > 0 THEN 'fired' ELSE 'skipped' END,
@@ -828,7 +828,7 @@ CREATE OR REPLACE FUNCTION public.automation_recipes_run() RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE r public.automation_recipes%ROWTYPE; rec public.register_records%ROWTYPE; total int := 0; applied jsonb; skipped jsonb;
   out_rec public.register_records%ROWTYPE; a jsonb; n int := 0; today date := public.cal_today();
-  wk date := today - extract(dow FROM today)::int; rg record; u uuid; rendered jsonb; loc text; kind text; mk text; wtitle text; wbody text;
+  wk date := today - extract(dow FROM today)::int; rg record; u uuid; rendered jsonb; loc text; kind text; mk text; wtitle text; wbody text; aa record;
 BEGIN
   -- grant-gate: job runner only. The caller must carry the signed job context (via = job, job_name = automation_recipes, set by JobRunsService) or be a superuser session.
   IF public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS DISTINCT FROM 'automation_recipes' THEN
@@ -853,7 +853,8 @@ BEGIN
         END LOOP;
       END IF;
       IF rec.state IN ('entry', 'in_review') OR EXISTS (SELECT 1 FROM jsonb_array_elements(r.actions) a WHERE a ->> 'kind' IN ('notify', 'comment', 'propose_link_copy', 'create_pm_draft')) THEN
-        SELECT * INTO out_rec, applied, skipped FROM public.automation_apply_actions(r, rec, true);
+        SELECT * INTO aa FROM public.automation_apply_actions(r, rec, true) aa;
+        out_rec := aa.o_record; applied := aa.o_applied; skipped := aa.o_skipped;
         IF out_rec.data IS DISTINCT FROM rec.data OR out_rec.ball_in_court_user_id IS DISTINCT FROM rec.ball_in_court_user_id THEN
           UPDATE public.register_records SET data = out_rec.data, ball_in_court_user_id = out_rec.ball_in_court_user_id WHERE id = rec.id AND is_current AND state IN ('entry', 'in_review');
         END IF;
@@ -884,7 +885,8 @@ BEGIN
       IF EXISTS (SELECT 1 FROM public.automation_runs x WHERE x.recipe_id = r.id AND x.record_id = rec.id AND x.event = r.trigger_event
                   AND x.created_at >= today AND x.created_at < today + 1) THEN CONTINUE; END IF;
       IF rec.state IN ('entry', 'in_review') OR EXISTS (SELECT 1 FROM jsonb_array_elements(r.actions) a WHERE a ->> 'kind' IN ('notify', 'comment', 'propose_link_copy', 'create_pm_draft')) THEN
-        SELECT * INTO out_rec, applied, skipped FROM public.automation_apply_actions(r, rec, true);
+        SELECT * INTO aa FROM public.automation_apply_actions(r, rec, true) aa;
+        out_rec := aa.o_record; applied := aa.o_applied; skipped := aa.o_skipped;
         IF out_rec.data IS DISTINCT FROM rec.data OR out_rec.ball_in_court_user_id IS DISTINCT FROM rec.ball_in_court_user_id THEN
           UPDATE public.register_records SET data = out_rec.data, ball_in_court_user_id = out_rec.ball_in_court_user_id WHERE id = rec.id AND is_current AND state IN ('entry', 'in_review');
         END IF;
