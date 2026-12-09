@@ -35,6 +35,7 @@ import { AcquisitionSiteLocation } from './AcquisitionSiteLocation';
 import { SiteTaskField } from './SiteTaskField';
 import { SiteGateField } from './SiteGateField';
 import { useRegisterLinks, useRegisterSaveWarnings } from '@/api/p4c';
+import { useApplyLinkFillPick } from '@/api/linkFills';
 import { IssueRiskSelect, RiskIssues, DismantleOrderSelect, DismantleRnSelect, HlcPurchaseRequests, OrderReceipts, RecordLinkSelect, SupplierSelect } from './P4cPanels';
 import { useRecordSlots } from '@/api/documents';
 import { Holders } from './HolderChip';
@@ -271,6 +272,26 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
   const saveWarn = useRegisterSaveWarnings(key, site?.id, typed(data) as Record<string, unknown>, warnable && editable && (!record || record.state === 'entry'));
   const sections = sectionsFor(def, data);
   const set = (code: string, v: unknown) => { setPrefilled((p) => { if (!p.has(code)) return p; const n = new Set(p); n.delete(code); return n; }); setData((d) => ({ ...d, [code]: v })); setDirty(true); setServer((s) => { const n = { ...s }; delete n[code]; return n; }); };
+  // 9403 (C3-01): picking a linked record applies the active link fills at once (entry targets, empty fields only); silent when nothing fills.
+  // The door re-reads the stored source record (caller values are never trusted), so a record not yet saved fills nothing and is not asked;
+  // the first save applies the fills of its declared-link picks right after the record is stored (source = the new record).
+  const applyPick = useApplyLinkFillPick();
+  const pickLink = (code: string, v: unknown) => {
+    set(code, v);
+    if (typeof v !== 'string' || !v || !record) return;
+    applyPick.mutate({ key, body: { link_field: code, target: v, source_id: record.entity_id } }, {
+      onSuccess: (r) => { if (r.filled.length) toast(t('linkFills.applied', { count: r.filled.length })); },
+    });
+  };
+  const applyPicksAfterCreate = (r: RegisterRecord) => {
+    for (const l of declaredLinks ?? []) {
+      const v = data[l.field];
+      if (typeof v !== 'string' || !v) continue;
+      applyPick.mutate({ key, body: { link_field: l.field, target: v, source_id: r.entity_id } }, {
+        onSuccess: (res) => { if (res.filled.length) toast(t('linkFills.applied', { count: res.filled.length })); },
+      });
+    }
+  };
   // GR-4 (0.15.1366): a new Warranty / DLP record starts with the months of Settings (contractor and scope of the site); only while the person has not typed their own
   const wdmContractor = typeof data.contractor_record_id === 'string' && data.contractor_record_id ? data.contractor_record_id : null;
   const wdm = useWarrantyMonthsFor(site?.id, wdmContractor, key === 'warranty_dlp' && !record && editable);
@@ -314,7 +335,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
     if (typeMissing) { setServer({ record_type: { code: 'required' } }); return; }
     const body = visibleData(def, typed(data));
     if (!record) create.mutate({ site_id: site?.id, site_code: site?.code, region_id: site?.region_id, ...(rtype ? { record_type: rtype } : {}), ...(party ? { external_party_id: party } : {}), data: body }, {
-      onSuccess: (r) => { dr.clear(); afterCopy(r); toast(t('registers.saved')); setDirty(false); onCreated(r.id); }, onError: fail,
+      onSuccess: (r) => { dr.clear(); afterCopy(r); toast(t('registers.saved')); setDirty(false); applyPicksAfterCreate(r); onCreated(r.id); }, onError: fail,
     });
     else update.mutate({ record, patch: { data: patchData(def, record.data, typed(data)), ...(party !== (record.external_party?.id ?? '') ? { external_party_id: party || null } : {}) } }, { onSuccess: () => { dr.clear(); toast(t('registers.saved')); setDirty(false); }, onError: fail });
   };
@@ -333,7 +354,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
     if (!record) {
       create.mutate({ site_id: site?.id, site_code: site?.code, region_id: site?.region_id, ...(rtype ? { record_type: rtype } : {}), ...(party ? { external_party_id: party } : {}), data: visibleData(def, typed(data)) }, {
         // the drawer switches to the saved record only after the submit answered, so the buttons below keep their callbacks
-        onSuccess: (r) => { afterCopy(r); op.mutate({ record: r, op: 'submit' }, { onSuccess: () => { toast(t('approvals.done')); settle(); onCreated(r.id); }, onError: (e) => { fail(e); settle(); onCreated(r.id); } }); },
+        onSuccess: (r) => { afterCopy(r); applyPicksAfterCreate(r); op.mutate({ record: r, op: 'submit' }, { onSuccess: () => { toast(t('approvals.done')); settle(); onCreated(r.id); }, onError: (e) => { fail(e); settle(); onCreated(r.id); } }); },
         onError: fail,
       });
     } else if (dirty) update.mutate({ record, patch: { data: patchData(def, record.data, typed(data)), ...(party !== (record.external_party?.id ?? '') ? { external_party_id: party || null } : {}) } }, { onSuccess: (r) => { setDirty(false); run('submit', r); }, onError: fail });
@@ -490,7 +511,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
                         : key === 'invoices' && f.code === 'supplier_party_id'
                         ? <SupplierSelect value={data[f.code]} onChange={(v) => set(f.code, v)} editable={editable} invalid={!!show} />
                         : key !== 'hlc' && declaredLinks?.some((l) => l.field === f.code)
-                        ? <RecordLinkSelect registerKey={key} field={f.code} siteId={site?.id} value={data[f.code]} onChange={(v) => set(f.code, v)} editable={editable} invalid={!!show} targetLabel={declaredLinks.find((l) => l.field === f.code)?.target_register || declaredLinks.find((l) => l.field === f.code)?.target_source || undefined} hint={linkHint(data, f.code)} />
+                        ? <RecordLinkSelect registerKey={key} field={f.code} siteId={site?.id} value={data[f.code]} onChange={(v) => pickLink(f.code, v)} editable={editable} invalid={!!show} targetLabel={declaredLinks.find((l) => l.field === f.code)?.target_register || declaredLinks.find((l) => l.field === f.code)?.target_source || undefined} hint={linkHint(data, f.code)} />
                         : editable && !(key === 'dismantle' && f.code === 'closing_rn_ref' && data.closing_rn_id) ? <FieldInput field={f} value={data[f.code]} onChange={(v) => set(f.code, v)} invalid={!!show} ctx={ctx} />
                         : f.type === 'child_list' ? <FieldInput field={f} value={data[f.code]} onChange={() => undefined} disabled ctx={ctx} />
                         : <div className="font-semibold whitespace-pre-line" data-testid={`reg-view-${f.code}`}>{showValue(f, data[f.code], lang, t, ctx)}</div>}

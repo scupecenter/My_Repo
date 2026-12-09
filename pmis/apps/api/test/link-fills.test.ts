@@ -16,7 +16,8 @@ beforeAll(async () => {
   const pick = await db.query(`SELECT l.register_key, l.field_code AS link_field, s.code AS source_field, t.code AS target_field
       FROM register_links l JOIN register_fields s ON s.register_key = l.register_key AND NOT s.derived
       JOIN register_fields t ON t.register_key = l.target_register AND NOT t.derived AND t.field_type = s.field_type
-     WHERE l.is_active ORDER BY l.sort_order, s.code, t.code LIMIT 1`);
+     WHERE l.is_active AND NOT EXISTS (SELECT 1 FROM register_link_fills x WHERE x.register_key = l.register_key AND x.link_field = l.field_code AND x.target_field = t.code)
+     ORDER BY l.sort_order, s.code, t.code LIMIT 1`);
   mine = pick.rows[0];
 });
 afterAll(async () => {

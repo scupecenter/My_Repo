@@ -10,6 +10,7 @@ info:
     - 0.15.9120 (2026-12-06, GAP2-06..09): advanced operations (migration 9120, off by default): `GET`/`PUT /settings/advanced-ops`, approval quorum, vendor SLA, document review and incident investigation routes. Contract sync for PR #3425; no behaviour change.
     - 0.15.8855 (2026-12-07, FT-46): weekly re-fire of the company document expiry rule (migration 8855, mirror `db/sql/8855_company_doc_expiry_weekly.sql`). Additive. The kind `company_doc_expiry` takes one more optional param `repeat_weekly` (boolean, default false) in `AlertRule.params`, `AlertRuleInput.params` and the catalogue of `GET /settings/alert-rules`. Off: one fire per document and expiry date, as before. On: while the document stays expired and not renewed it fires again once per full 7 days past the expiry date (period `exp:<date>:w<n>`). No new path, table or grant.
     - 0.15.8005 (2026-12-05, C3-19): which number columns warn about a duplicate is a setting of the column (migration 8005, mirror `db/sql/8005_register_warn_duplicates.sql`). Additive. `register_fields.warn_duplicates` (false = off) is served on the register definition and on `RegisterColumn`; `PUT /registers/{register_key}/fields/{code}/warn-duplicates` switches it (System Admin or a delegate of `fields.edit`; text columns only; audited `register_field_warn_duplicates`). `GET /registers/{register_key}/duplicate-check` and the `duplicate_number` warning on a record follow the flag instead of a list in code; the three columns of B2 stay on and the GECOL meter, the vehicle plate, the equipment and serial numbers and the invoice number are seeded on. Warn only, nothing is refused.
+    - 0.15.9403 (2026-12-08, C3-01): the record-entry consumer of the link fills (migration 9403, mirror `db/sql/9403_link_fills_apply_pick.sql`). Additive. `POST /registers/{key}/link-fills/apply` applies the active fill rules of a link field when the entry form picks the linked record: the door re-reads the stored source record (`source_id`) and copies its value into the empty target field of the linked record - caller-supplied values are never trusted (linked record still in entry, typed values always win, each fill audited `register_link_fill`). A record not yet saved has no stored values and fills nothing; the approval trigger of 0772 is unchanged and stays the backstop. Needs create on the register for the region of the linked record. No grant, role or permission change.
     - 0.15.8905 (2026-12-07, GAP2-07): the contractor watchlist (migration 8905, mirror `db/sql/8905_contractor_watch_settings.sql`). Additive, no table, no endpoint. `ui.features` gains the section `contractor_watch` {enabled, include_expiring, include_missing, min_score, min_late_tasks, show_ok}: Contractors Reports lists the companies that need attention from the document compliance and the company score they already read.
     - 0.15.8903 (2026-12-07): GAP2-03 critical path method (migration 8903, mirror `db/sql/8903_cpm_settings.sql`). Additive. `ui.features` gains the section `cpm` {enabled, show_float, near_days, deadline, deadline_offset_days, min_duration_days}. The site timeline computes float per open stage in the web app from dates it already has; no endpoint, no table, no grant, no permission key.
     - 0.15.8603 (2026-12-06, FT2-16): the knowledge base (migration 8603, mirror `db/sql/8603_knowledge_values.sql`). Additive, read only, no table: the Lessons Learned register read as a library. `GET /knowledge/lessons?q=&category=&site_id=&offset=&limit=` answers the lessons (title, category, what happened, the lesson, recommendation, where applied, site, link to the record) with a count per category. Needs `view` on the module `lessons_learned` and shows only its regions (plus global records). New System values group `knowledge` (`page_size` 5 to 50, `only_approved`). No grant, role or permission change.
@@ -16203,6 +16204,41 @@ paths:
                       properties:
                         kind: {type: string, enum: [team_scope, no_contract, permit_expired]}
                         message: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/{key}/link-fills/apply:
+    post:
+      tags: [registers]
+      operationId: applyRegisterLinkFillPick
+      summary: Apply the link fills when the entry form picks the linked record (C3-01, migration 9403)
+      description: |
+        C3-01 (migration 9403, mirror `db/sql/9403_link_fills_apply_pick.sql`). The record-entry consumer of the fill rules of 0772: when the form picks the linked record, each active rule of the link field copies the value it re-reads from the stored source record (`source_id`) into the empty target field of the linked record, the same rules as the approval trigger (linked record still in entry, empty fields only, each fill audited `register_link_fill`). Caller-supplied values are never trusted. Needs create on the register for the region of the linked record. An unknown or replaced target or source fills nothing (no error). Inactive rules never fire.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [link_field, target_id, source_id]
+              properties:
+                link_field: {type: string}
+                target_id: {type: string, format: uuid}
+                source_id: {type: string, format: uuid}
+      responses:
+        '200':
+          description: The fields filled (empty when nothing applied).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [filled]
+                properties:
+                  filled:
+                    type: array
+                    items: {type: object, additionalProperties: true}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}

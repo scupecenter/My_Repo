@@ -11,6 +11,11 @@ import { DbService } from '../db/db.service';
 
 type Json = Record<string, unknown>;
 const code = z.string().regex(/^[a-z][a-z0-9_]{0,40}$/);
+const pickBody = z.object({
+  link_field: code,
+  target_id: z.string().uuid(),
+  source_id: z.string().uuid(),
+}).strict();
 const body = z.object({
   reason: z.string().trim().min(3).max(1000),
   rows: z.array(z.object({
@@ -45,6 +50,12 @@ export class LinkFillsService {
   async list(auth: AuthContext): Promise<Json> {
     await this.access.requireModuleView(auth, 'admin.settings');
     return this.door(Prisma.sql`SELECT register_link_fills_json() AS r`);
+  }
+
+  /** C3-01 (migration 9403): the record-entry consumer: picking the linked record in a form applies the active fills at once (same rules as the approval trigger). The door re-reads the stored source record (caller values are never trusted) and checks the create right. */
+  async applyPick(registerKey: string, raw: unknown): Promise<Json> {
+    const b = parse(pickBody, raw);
+    return this.door(Prisma.sql`SELECT register_link_fills_apply_pick(${registerKey}::text, ${b.link_field}::text, ${b.target_id}::uuid, ${b.source_id}::uuid) AS r`);
   }
 
   async save(ifMatch: string | undefined, raw: unknown): Promise<Json> {

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Put, Res } from '@nestjs/common';
+import { Body, Controller, Get, Headers, Param, Post, Put, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
@@ -15,6 +15,12 @@ export class LinkFillsController {
     const r = await this.svc.list(auth);
     res.setHeader('ETag', etagHeader(Number(r.version)));
     return r;
+  }
+
+  /** C3-01 (migration 9403): the record-entry consumer: picking the linked record in a form applies the active fills at once. */
+  @Post('registers/:key/link-fills/apply')
+  applyPick(@Param('key') key: string, @Body() body: unknown) {
+    return this.svc.applyPick(key, body);
   }
 
   @Put('settings/link-fills')

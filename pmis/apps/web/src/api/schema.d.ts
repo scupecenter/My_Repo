@@ -10401,6 +10401,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/{key}/link-fills/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply the link fills when the entry form picks the linked record (C3-01, migration 9403)
+         * @description C3-01 (migration 9403, mirror `db/sql/9403_link_fills_apply_pick.sql`). The record-entry consumer of the fill rules of 0772: when the form picks the linked record, each active rule of the link field copies the value it re-reads from the stored source record (`source_id`) into the empty target field of the linked record, the same rules as the approval trigger (linked record still in entry, empty fields only, each fill audited `register_link_fill`). Caller-supplied values are never trusted. Needs create on the register for the region of the linked record. An unknown or replaced target or source fills nothing (no error). Inactive rules never fire.
+         */
+        post: operations["applyRegisterLinkFillPick"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/{key}/link-options/{field}": {
         parameters: {
             query?: never;
@@ -53489,6 +53509,45 @@ export interface operations {
                             /** @enum {string} */
                             kind: "team_scope" | "no_contract" | "permit_expired";
                             message: string;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    applyRegisterLinkFillPick: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    link_field: string;
+                    /** Format: uuid */
+                    target_id: string;
+                    /** Format: uuid */
+                    source_id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The fields filled (empty when nothing applied). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        filled: {
+                            [key: string]: unknown;
                         }[];
                     };
                 };

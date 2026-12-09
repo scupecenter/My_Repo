@@ -12243,7 +12243,9 @@
     "to": "Field of the linked record",
     "link": "Link",
     "empty": "No rule yet. Nothing is filled automatically.",
-    "add_title": "Add a fill rule"
+    "add_title": "Add a fill rule",
+    "applied_one": "Picking the link filled one empty field of the linked record",
+    "applied_other": "Picking the link filled {{count}} empty fields of the linked record"
   },
   "whatsNewPage": {
     "title": "What's new",

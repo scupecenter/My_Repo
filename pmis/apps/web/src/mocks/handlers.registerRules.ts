@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw';
 import { API_BASE as B } from '@/api/client';
-import { viewer } from './db';
+import { db, save, viewer } from './db';
 import { guard, problem } from './handlers';
 
 /** Contract 0.15.331: the supplier companies of the invoice picker (0407) and the editable register rules, as register_rule_catalogue, reg_rules_json and admin_register_rules decide them. Synthetic. */
@@ -24,11 +24,22 @@ const forbidden = () => problem(403, 'action_forbidden', 'You are not allowed to
 
 /** Contract 0.15.648 (migration 0772): the link fill rules, as register_link_fills_json and admin_save_register_link_fills decide them. Synthetic, seeded empty. */
 type LfRow = { register_key: string; link_field: string; target_field: string; source_field: string; sort_order: number; is_active: boolean };
-let lf: LfRow[] = [];
+/** 5122 (C3-01): the seeded delivery and invoice rules, all OFF - the owner turns each on in Settings. */
+const lfRows0 = (): LfRow[] => [
+  { register_key: 'invoices', link_field: 'procurement_record_id', target_field: 'latest_invoice_no', source_field: 'invoice_no', sort_order: 10, is_active: false },
+  { register_key: 'invoices', link_field: 'procurement_record_id', target_field: 'latest_invoice_date', source_field: 'invoice_date', sort_order: 20, is_active: false },
+  { register_key: 'warehouse', link_field: 'procurement_order_id', target_field: 'delivered_date', source_field: 'doc_date', sort_order: 30, is_active: false },
+];
+let lf: LfRow[] = lfRows0();
 let lfVersion = 0;
-const LF_LINKS = [{ register_key: 'invoices', link_field: 'procurement_record_id', target_register: 'procurement',
-  source_fields: [{ code: 'invoice_no', label_en: 'Invoice No', label_ar: 'رقم الفاتورة', field_type: 'text' }, { code: 'due_date', label_en: 'Due Date', label_ar: 'تاريخ الاستحقاق', field_type: 'date' }],
-  target_fields: [{ code: 'last_invoice_no', label_en: 'Last Invoice No', label_ar: 'آخر فاتورة', field_type: 'text' }, { code: 'delivery_date', label_en: 'Delivery Date', label_ar: 'تاريخ التسليم', field_type: 'date' }] }];
+const LF_LINKS = [
+  { register_key: 'invoices', link_field: 'procurement_record_id', target_register: 'procurement',
+    source_fields: [{ code: 'invoice_no', label_en: 'Invoice No.', label_ar: 'رقم الفاتورة', field_type: 'text' }, { code: 'invoice_date', label_en: 'Invoice Date', label_ar: 'تاريخ الفاتورة', field_type: 'date' }],
+    target_fields: [{ code: 'latest_invoice_no', label_en: 'Latest invoice No.', label_ar: 'رقم آخر فاتورة', field_type: 'text' }, { code: 'latest_invoice_date', label_en: 'Latest invoice date', label_ar: 'تاريخ آخر فاتورة', field_type: 'date' }] },
+  { register_key: 'warehouse', link_field: 'procurement_order_id', target_register: 'procurement',
+    source_fields: [{ code: 'doc_date', label_en: 'Date', label_ar: 'التاريخ', field_type: 'date' }],
+    target_fields: [{ code: 'delivered_date', label_en: 'Delivered date', label_ar: 'تاريخ التسليم', field_type: 'date' }] },
+];
 const lfBody = () => ({ rows: lf, links: LF_LINKS, version: lfVersion, can_edit: isAdmin() });
 /** Contract 0.15.646 (migration 0770): the task source rules, as register_task_sources_json and admin_save_register_task_sources decide them. Synthetic. */
 type TsrRow = { register_key: string; task_code: string; date_field: string; data_eq: Record<string, string>; data_in: Record<string, string[]>; sort_order: number; is_active: boolean };
@@ -46,7 +57,7 @@ const TSR_REGISTERS = [{ register_key: 'procurement', name_en: 'Procurement (PR 
 ] }];
 const TSR_TASKS = [{ code: 'B1', name_en: 'Purchase request', name_ar: 'طلب الشراء' }, { code: 'B2', name_en: 'Order issued', name_ar: 'إصدار الأمر' }, { code: 'B3', name_en: 'Access permit', name_ar: 'تصريح الدخول' }];
 const tsrBody = () => ({ rows: tsr, registers: TSR_REGISTERS, tasks: TSR_TASKS, version: tsrVersion, can_edit: isAdmin() });
-export const resetRegisterRules = () => { Object.assign(RULES, fresh()); lf = []; lfVersion = 0; tsr = tsrRows0(); tsrVersion = 2; };
+export const resetRegisterRules = () => { Object.assign(RULES, fresh()); lf = lfRows0(); lfVersion = 0; tsr = tsrRows0(); tsrVersion = 2; };
 
 export const registerRulesHandlers = [
   http.get(`${B}/settings/task-source-rules`, () => {
@@ -111,5 +122,32 @@ export const registerRulesHandlers = [
     lf = (b.rows ?? []).map((r, i) => ({ ...r, sort_order: i * 10 + 10 }));
     lfVersion += 1;
     return HttpResponse.json(lfBody(), { headers: { ETag: `"${lfVersion}"` } });
+  }),
+  // 9403 (C3-01): picking a linked record applies the active fills at once (same rules as the approval trigger: entry targets, empty fields only).
+  http.post(`${B}/registers/:key/link-fills/apply`, async ({ params, request }) => {
+    const g = guard();
+    if (g) return g;
+    const b = (await request.json()) as { link_field?: string; target?: string; source_id?: string };
+    const link = LF_LINKS.find((l) => l.register_key === params.key && l.link_field === b.link_field);
+    if (!link) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/link_field', code: 'invalid' }] });
+    const filled: { field: string; value: unknown }[] = [];
+    const rec = db().reg.records.find((r) => (r.id === b.target || r.entity_id === b.target) && r.register_key === link.target_register);
+    // like the door: the values come only from the stored source record, never from the caller
+    const srcRec = db().reg.records.find((r) => (r.id === b.source_id || r.entity_id === b.source_id) && r.register_key === params.key);
+    // like the door: the stored source record must really name the linked record in its link field
+    const linked = srcRec && (srcRec.data[b.link_field ?? ''] === rec?.id || srcRec.data[b.link_field ?? ''] === rec?.entity_id);
+    if (rec && rec.state === 'entry' && srcRec && linked) {
+      const data = rec.data as Record<string, unknown>;
+      for (const r of lf.filter((x) => x.register_key === params.key && x.link_field === b.link_field && x.is_active)) {
+        const v = srcRec.data[r.source_field];
+        if (v === undefined || v === null || v === '') continue;
+        const cur = data[r.target_field];
+        if (cur !== undefined && cur !== null && cur !== '') continue;
+        data[r.target_field] = v;
+        filled.push({ field: r.target_field, value: v });
+      }
+      if (filled.length) save();
+    }
+    return HttpResponse.json({ filled });
   }),
 ];

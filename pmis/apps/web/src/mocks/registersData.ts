@@ -28,6 +28,10 @@ const procurement: RegisterDefinition = {
     F('order_status', 'Order Status', 'حالة الطلب', 'list', 'Status and remark', { required: true, in_list: true }),
     { ...F('receipt_pct', 'Received', 'نسبة الاستلام', 'number', 'Status and remark', { in_list: true }), type: 'percentage' as FT, is_custom: true },
     F('remark', 'Remark', 'ملاحظات', 'text', 'Status and remark'),
+    // 5122 (C3-01): the delivery and invoice fields the link fills write
+    F('latest_invoice_no', 'Latest invoice No.', 'رقم آخر فاتورة', 'text', 'Delivery and invoice'),
+    F('latest_invoice_date', 'Latest invoice date', 'تاريخ آخر فاتورة', 'date', 'Delivery and invoice'),
+    F('delivered_date', 'Delivered date', 'تاريخ التسليم', 'date', 'Delivery and invoice'),
   ],
 };
 const gecol: RegisterDefinition = {
