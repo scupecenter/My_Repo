@@ -42714,6 +42714,17 @@ components:
               total_seconds: {type: integer}
               longest_seconds: {type: integer}
               working_days: {type: integer, description: 'Sum of the working days of each visit (weekend Friday and Saturday, holidays).'}
+        cycle:
+          oneOf:
+            - type: object
+              required: [first_submitted_at, approved_at, seconds, working_days]
+              properties:
+                first_submitted_at: {type: string, format: date-time}
+                approved_at: {type: [string, 'null'], format: date-time}
+                seconds: {type: integer}
+                working_days: {type: integer}
+            - type: 'null'
+          description: 'B7 (fr5-4): the cycle time, first submit to the approval (running, approved_at null, while the task waits). Read only. Null until the first submit.'
         segments:
           type: array
           items:
