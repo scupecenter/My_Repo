@@ -15909,6 +15909,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/snags/{id}/follow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Follow a snag (0.15.1571, R6)
+         * @description Off by default (ui.features section `follow_more`): 422 `validation_failed` while the switch or this kind is off. Needs `view` on `sites` for the item's region (404 outside it). Idempotent. A change of status, date or owner sends the follower ONE `followed_change` notice from the hourly step.
+         */
+        put: operations["followSnag"];
+        post?: never;
+        /**
+         * Stop following a snag (0.15.1571, R6)
+         * @description Needs only a session; removes the caller's own follow.
+         */
+        delete: operations["unfollowSnag"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/issues/{id}/follow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Follow a issue (0.15.1571, R6)
+         * @description Off by default (ui.features section `follow_more`): 422 `validation_failed` while the switch or this kind is off. Needs `view` on `sites` for the item's region (404 outside it). Idempotent. A change of status, date or owner sends the follower ONE `followed_change` notice from the hourly step.
+         */
+        put: operations["followIssue"];
+        post?: never;
+        /**
+         * Stop following a issue (0.15.1571, R6)
+         * @description Needs only a session; removes the caller's own follow.
+         */
+        delete: operations["unfollowIssue"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/risks/{id}/follow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Follow a risk (0.15.1571, R6)
+         * @description Off by default (ui.features section `follow_more`): 422 `validation_failed` while the switch or this kind is off. Needs `view` on the Risks register module for the item's region (404 outside it). Idempotent. A change of status, date or owner sends the follower ONE `followed_change` notice from the hourly step.
+         */
+        put: operations["followRisk"];
+        post?: never;
+        /**
+         * Stop following a risk (0.15.1571, R6)
+         * @description Needs only a session; removes the caller's own follow.
+         */
+        delete: operations["unfollowRisk"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/{register_key}/records/{record_id}/follow": {
         parameters: {
             query?: never;
@@ -25549,6 +25627,13 @@ export interface components {
             card_keys?: boolean;
             still?: boolean;
         };
+        /** @description 0.15.1571: follow a snag, an issue or a risk, off by default (Settings > Notifications > Follow). */
+        UiFollowMore: {
+            enabled?: boolean;
+            snag?: boolean;
+            issue?: boolean;
+            risk?: boolean;
+        };
         /** @description 0.15.1421: G-2 follow-ups of the Acceptance Tests register, each one off by default (Settings > Registers > Acceptance tests). `fail_opens_snag` opens a QC snag for a saved test with result Fail (needs `snag_type_id`, `snag_severity`; `snag_scope` is CW or TE); `gate_requires_pass` keeps the gates in `gate_codes` blocked until the site has an approved test with result Pass; `pass_rate_in_report` adds the first-time pass rate to the contractor performance report (amber and red below the given percentages). */
         UiAcceptance: {
             fail_opens_snag?: boolean;
@@ -25642,6 +25727,7 @@ export interface components {
             acceptance?: components["schemas"]["UiAcceptance"];
             field_pwa: components["schemas"]["UiFieldPwa"];
             field_registers: components["schemas"]["UiFieldRegisters"];
+            follow_more?: components["schemas"]["UiFollowMore"];
             map: components["schemas"]["UiMap"];
             finance_hub: components["schemas"]["UiFinanceHub"];
             panel: components["schemas"]["UiPanel"];
@@ -25672,6 +25758,7 @@ export interface components {
             acceptance?: components["schemas"]["UiAcceptance"];
             field_pwa?: components["schemas"]["UiFieldPwa"];
             field_registers?: components["schemas"]["UiFieldRegisters"];
+            follow_more?: components["schemas"]["UiFollowMore"];
             map?: components["schemas"]["UiMap"];
             finance_hub?: components["schemas"]["UiFinanceHub"];
             panel?: components["schemas"]["UiPanel"];
@@ -63678,6 +63765,150 @@ export interface operations {
             header?: never;
             path: {
                 site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Not following (also when it was not followed). */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    followSnag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Following. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Follow"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    unfollowSnag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Not following (also when it was not followed). */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    followIssue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Following. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Follow"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    unfollowIssue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Not following (also when it was not followed). */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    followRisk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Following. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Follow"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    unfollowRisk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
             };
             cookie?: never;
         };

@@ -280,7 +280,10 @@ describe('hybrid mode list', () => {
       'GET /notifications', 'POST /notifications/read-all', 'POST /notifications/:id/read',
       'POST /notifications/:id/unread', 'POST /notifications/:id/snooze', 'GET /me/follows', 'PUT /sites/:id/follow', 'DELETE /sites/:id/follow',
       // contract 0.15.247: a reaction and a resolved flag on any comment
-      'PUT /registers/:key/records/:id/follow', 'DELETE /registers/:key/records/:id/follow', 'GET /registers/:key/records/:id/comments', 'POST /registers/:key/records/:id/comments', 'PUT /comments/:id/reactions',
+      'PUT /registers/:key/records/:id/follow', 'DELETE /registers/:key/records/:id/follow',
+      // contract 0.15.1571 (R6): follow an issue, a risk or a snag
+      'PUT /issues/:id/follow', 'DELETE /issues/:id/follow', 'PUT /risks/:id/follow', 'DELETE /risks/:id/follow',
+      'PUT /snags/:id/follow', 'DELETE /snags/:id/follow', 'GET /registers/:key/records/:id/comments', 'POST /registers/:key/records/:id/comments', 'PUT /comments/:id/reactions',
       'DELETE /comments/:id/reactions', 'PUT /comments/:id/resolved', 'DELETE /comments/:id/resolved', 'GET /plan-freezes', 'POST /plan-freezes',
       'DELETE /plan-freezes/:id', 'GET /plan-freezes/:id/report', 'GET /tasks/:id/time-in-state', 'GET /tasks/:id/blocked-by', 'GET /reports/time-in-state',
       'GET /sites/:siteId/stage-times', 'GET /knowledge/lessons', 'GET /reports/stage-times', 'GET /reports/team-calendar', 'GET /reports/site-compare', 'GET /reports/workload', 'GET /status-updates',
