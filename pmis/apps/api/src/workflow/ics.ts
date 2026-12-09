@@ -38,10 +38,6 @@ function nextDay(iso: string): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** Legacy UID suffixes, frozen on purpose. A subscribed calendar matches events by UID, so a renamed suffix shows every event twice. Emitting both spellings would also duplicate them, so there is one spelling and it does not change. The product name in PRODID and X-WR-CALNAME is the only part that was renamed. */
-export const TASK_UID_SUFFIX = '@gsdn-workspace';
-export const FEED_UID_SUFFIX = '@gsdn-feed';
-
 /** UID suffixes, fixed on purpose. A subscribed calendar matches events by UID, so changing a suffix shows every event twice. Emitting two spellings would also duplicate them, so there is one spelling and it does not change. */
 export const TASK_UID_SUFFIX = '@gsdn-workspace';
 export const FEED_UID_SUFFIX = '@gsdn-feed';

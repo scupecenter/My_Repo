@@ -38289,32 +38289,6 @@ components:
           properties:
             block_public_sharing: { type: boolean }
             disable_export: { type: boolean }
-    SigninBlock:
-      type: object
-      required: [enabled, text_en, text_ar, updated_at, updated_by, version, can_edit]
-      properties:
-        enabled: {type: boolean, description: "True while new local sign-ins are paused for everyone except a System Admin."}
-        text_en: {type: string, maxLength: 200, description: "The message the sign-in page shows while the block is on (English; empty for the default text)."}
-        text_ar: {type: string, maxLength: 200, description: "The same message in Arabic."}
-        updated_at: {type: [string, 'null'], format: date-time}
-        updated_by: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
-        version: {type: integer, description: "The optimistic-concurrency token; PUT takes it as If-Match."}
-        can_edit: {type: boolean, description: "Always true here: only a System Admin reads this."}
-    SigninBlockInput:
-      type: object
-      required: [enabled, text_en, text_ar, reason]
-      properties:
-        enabled: {type: boolean}
-        text_en: {type: string, maxLength: 200}
-        text_ar: {type: string, maxLength: 200}
-        reason: {type: string, minLength: 3, maxLength: 1000}
-    SigninBlockPublic:
-      type: object
-      required: [enabled, text_en, text_ar]
-      properties:
-        enabled: {type: boolean}
-        text_en: {type: string, maxLength: 200}
-        text_ar: {type: string, maxLength: 200}
     EmailInSettings:
       type: object
       description: '0.15.901. The inbound-mail setting (`mail.email_in`, migration 0901).'
