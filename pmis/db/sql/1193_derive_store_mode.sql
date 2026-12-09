@@ -21,10 +21,20 @@ CREATE TABLE derive_events (
   queued_at     timestamptz(6) NOT NULL DEFAULT now(),
   PRIMARY KEY (rule_key, target_entity)
 );
--- Row-level security on, no policy: reached only through the definer doors (owner pmis_definer, BYPASSRLS) and the reset owner (BYPASSRLS).
--- Same pattern as marketplace_releases (9401). sham_app/pmis_app have no grant on them (app_grants.sql).
+-- Row-level security on and FORCEd. No policy for the application roles: reached only through the definer doors (owner pmis_definer, which gets its
+-- own policy below so FORCE does not lock out derive_refresh) and the reset owner (BYPASSRLS). sham_app/pmis_app have no grant on them (app_grants.sql).
 ALTER TABLE derive_stored ENABLE ROW LEVEL SECURITY;
+ALTER TABLE derive_stored FORCE ROW LEVEL SECURITY;
 ALTER TABLE derive_events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE derive_events FORCE ROW LEVEL SECURITY;
+CREATE POLICY rls_seed_write ON derive_stored FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
+CREATE POLICY rls_seed_write ON derive_events FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
+    CREATE POLICY rls_definer ON derive_stored FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
+    CREATE POLICY rls_definer ON derive_events FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
+  END IF;
+END $$;
 COMMENT ON TABLE derive_stored IS '1193 (LH-14): stored values of the derive rules in mode store. Written only by derive_refresh().';
 COMMENT ON TABLE derive_events IS '1193 (LH-14): targets whose stored derive value needs a recompute (dirty queue).';
 
