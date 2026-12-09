@@ -90,3 +90,40 @@ describe('passkey doors', () => {
     expect(g.rows[0]).toEqual({ a: true, b: true });
   });
 });
+
+describe('passkey last-step refusal (9561)', () => {
+  const CRED2 = 'C'.repeat(22), KEY2 = 'D'.repeat(40);
+
+  it('an enforced-two-step account with no enrolled authenticator cannot remove its last passkey; a second passkey or an enrolled code frees it; the admin recovery always works', async () => {
+    const u = await makeUser(db, { assigned: true });
+    const adm = admin.user;
+    await tx(async (c) => {
+      await beginAs(c, adm.id);
+      await c.query(`SELECT admin_set_passkeys(true, 'Owner decision for the test', NULL)`);
+      await beginAs(c, u.id);
+      const one = (await c.query(`SELECT passkey_add($1, $2, 0, '{}', 'singleDevice', false, 'Phone') AS r`, [CRED, KEY])).rows[0].r;
+      // two-step enforced, no authenticator enrolled, one passkey: the removal is refused and leaves no trace
+      await c.query(`INSERT INTO user_totp (user_id, required, set_by) VALUES ($1, true, $2)`, [u.id, adm.id]);
+      await expect(c.query(`SELECT passkey_revoke($1::uuid)`, [one.id])).rejects.toMatchObject({ code: 'P0001' });
+      expect((await c.query(`SELECT count(*)::int AS n FROM auth_passkey WHERE user_id = $1 AND revoked_at IS NULL`, [u.id])).rows[0].n).toBe(1);
+      // a second passkey frees the removal of the first
+      const two = (await c.query(`SELECT passkey_add($1, $2, 0, '{}', 'singleDevice', false, 'Key') AS r`, [CRED2, KEY2])).rows[0].r;
+      expect((await c.query(`SELECT passkey_revoke($1::uuid) AS r`, [one.id])).rows[0].r).toBe(true);
+      // the last one again refuses, until an authenticator is enrolled
+      await expect(c.query(`SELECT passkey_revoke($1::uuid)`, [two.id])).rejects.toMatchObject({ code: 'P0001' });
+      await c.query(`UPDATE user_totp SET secret_enc = 'enc', enrolled_at = now() WHERE user_id = $1`, [u.id]);
+      expect((await c.query(`SELECT passkey_revoke($1::uuid) AS r`, [two.id])).rows[0].r).toBe(true);
+    });
+    // the admin recovery path never refuses (fresh user in the refused state)
+    const w = await makeUser(db, { assigned: true });
+    await tx(async (c) => {
+      await beginAs(c, admin.user.id);
+      await c.query(`SELECT admin_set_passkeys(true, 'Owner decision for the test', NULL)`);
+      await beginAs(c, w.id);
+      await c.query(`SELECT passkey_add($1, $2, 0, '{}', 'singleDevice', false, 'Phone')`, [CRED, KEY]);
+      await c.query(`INSERT INTO user_totp (user_id, required, set_by) VALUES ($1, true, $2)`, [w.id, admin.user.id]);
+      await beginAs(c, admin.user.id);
+      expect((await c.query(`SELECT admin_passkey_revoke($1::uuid, 'Lost device, owner asked') AS n`, [w.id])).rows[0].n).toBe(1);
+    });
+  });
+});

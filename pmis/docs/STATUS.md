@@ -3607,3 +3607,4 @@ Generated from the master list on 2026-12-04 (19:18 EET export). One row per ite
 | s13m | Done | #684 merged, #686 merged |
 | s13o | Done | #689 merged |
 | s13p | Done | #792 merged |
+- 2026-12-09 (builder 2): passkey last-step refusal (migration 9561): passkey_revoke refuses the removal that would leave an enforced-two-step account with no second step; admin recovery untouched; DB tests. PR base main.
