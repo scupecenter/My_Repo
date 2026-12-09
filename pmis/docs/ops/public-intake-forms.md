@@ -19,3 +19,6 @@ The record is created as the form owner, through the register's own `reg_save_re
 
 ## Data reset
 `intake_forms` and `intake_submissions` are KEEP (configuration and its log).
+
+## Security tests (Gap 4)
+`apps/api/test/intake-public-security.test.ts` runs against the real app without a session: every unknown token answers the same 404 on read and on submit (also with the honeypot filled), no cookie is set, `Cache-Control: no-store`, the managers' route needs a session, the per-address read limit (60 a minute) and submit limit (10 an hour) answer 429 and leave another address alone. The per-form and per-sender database limits and the audit review of submissions are covered by the form tests of this package; no code was changed for this item.

@@ -188,6 +188,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | Confirm the religious holiday dates and the number of Eid days | Owner or System Admin | Exact SLA |
 | Real staff registry and real Master data | Owner | Go-live |
 | Gate approvals and user acceptance testing | Owner | Each phase gate |
+| Public intake security tests (Gap 4) | `docs/ops/public-intake-forms.md` | API tests of the shared link: same 404 for every dead link, no cookie, no cache, rate limits. Tests and docs only. |
 
 ## 6. Working agreement
 - **Task source rules (0770):** Settings > Registers lists and edits which register record gives a task its date (the Q43 rows of `register_task_sources`), with an optional field condition such as Order Status is Delivered. Only an open task is linked or completed, an approved task is never reopened or re-dated, and nothing new fires until the owner adds a rule. Spec: `docs/plans/specs/auto-4-task-source-rules.md`.
