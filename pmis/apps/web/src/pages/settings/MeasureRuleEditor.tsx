@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useStartEvents } from '@/api/settings';
 import { EMPTY_RULE, parseRule, RULE_METHODS, ruleErrors, serializeRule, type Rule, type RuleMethod } from '@/lib/measureRule';
+import { Switch } from '@/components/ui';
 
 /**
  * The measure rule of one weight item as fields (Gap 1 of the Settings review): how the dashboard counts the item, which tasks of the workflow in force it
@@ -37,11 +38,7 @@ export function MeasureRuleEditor({ code, value, onChange, disabled }: { code: s
             ))}
             {tasks.map((x) => (
               <li key={x.code}>
-                <label className="flex items-center gap-2 px-2 py-1 hover:bg-hover">
-                  <input type="checkbox" checked={rule.tasks.includes(x.code)} disabled={disabled}
-                    onChange={(e) => set({ tasks: e.target.checked ? [...rule.tasks, x.code] : rule.tasks.filter((c) => c !== x.code) })} />
-                  <span className="mono">{x.code}</span><span className="truncate">{ar && x.name_ar ? x.name_ar : x.name_en}</span>
-                </label>
+                <Switch label={<><span className="mono">{x.code}</span><span className="truncate">{ar && x.name_ar ? x.name_ar : x.name_en}</span></>} checked={rule.tasks.includes(x.code)} disabled={disabled} onChange={(e) => set({ tasks: e.target.checked ? [...rule.tasks, x.code] : rule.tasks.filter((c) => c !== x.code) })} />
               </li>
             ))}
           </ul>
@@ -57,7 +54,7 @@ export function MeasureRuleEditor({ code, value, onChange, disabled }: { code: s
         <input className="input py-1" aria-label={label('register')} placeholder={label('register')} value={rule.register} disabled={disabled} onChange={(e) => set({ register: e.target.value })} />
       )}
       {rule && rule.method !== 'tasks' && (
-        <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={rule.central} disabled={disabled} onChange={(e) => set({ central: e.target.checked })} />{label('central')}</label>
+        <Switch label={label('central')} checked={rule.central} disabled={disabled} onChange={(e) => set({ central: e.target.checked })} />
       )}
       {errs.filter((e) => e !== 'legacy').map((e) => <p key={e} className="text-xs text-late" role="alert" data-testid={`weights-item-rule-err-${code}-${e}`}>{label(e)}</p>)}
     </div>
