@@ -360,6 +360,7 @@ Menu numbers (N-002): the Approvals and My Work totals are read on demand throug
 
 **Save warnings (1626, L7).** While an order (Procurement or Dismantle) is typed, the form shows the conflicts it would meet later (`GET /registers/{key}/save-warnings`, `register_save_warnings()`): team not allowed for the scope, no active contract for the scope on the order date, an expired permit on the site. They reuse the rules of the save and the gates, are read only and never block. Spec: `docs/specs/l7-save-warnings.md`.
 
+**Rename code (DAY1-6).** The web sends `site-master-<menu>` screen keys for saved views and the filter builder of the Site Master menus (the server maps the old `site360-` key to the new one, 0158). UI and code only, no database object changes.
 **Delegation modules (gap 34).** `module_codes` becomes `delegation_grants` rows (every action per module); `deleg_covers` already matches a module and its screens. Read back by `modulesFromGrants`.
 
 **Login screen design refresh (2026-12-03, DAY1-15, 0.15.4642).** Render only: `.auth-card`, `.auth-badge`, `.auth-card .btn-accent` and `.auth-panel` rules on the design tokens in `apps/web/src/styles/index.css`; the brand panel of `AuthShell` (`apps/web/src/components/AuthShell.tsx`) and the badge of the login card (`apps/web/src/pages/Login.tsx`). No data link, table, API or permission change. Spec: `docs/specs/login-screen-refresh.md`.
