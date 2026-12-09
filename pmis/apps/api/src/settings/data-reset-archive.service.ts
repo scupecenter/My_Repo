@@ -63,8 +63,8 @@ export class DataResetArchiveService {
 
   private async build(archiveId: string, sel: Sel, auth: AuthContext, rc: RequestContext): Promise<void> {
     await new Promise((r) => setTimeout(r, 50)); // the archive row the door wrote commits first
-    const xlsx = join(tmpdir(), `pmis-reset-archive-${archiveId}.xlsx`);
-    const zipPath = join(tmpdir(), `pmis-reset-archive-${archiveId}.zip`);
+    const xlsx = join(tmpdir(), `sham-reset-archive-${archiveId}.xlsx`);
+    const zipPath = join(tmpdir(), `sham-reset-archive-${archiveId}.zip`);
     let key: string | null = null;
     try {
       const byRegister = new Map<string, Set<string>>();
@@ -138,7 +138,7 @@ export class DataResetArchiveService {
     const r = await this.one(Prisma.sql`SELECT admin_data_reset_archive_download(${id}::uuid) AS r`);
     const key = String(r.storage_key ?? '');
     if (!key) throw new ProblemException(404, 'not_found', { detail: 'The archive is not stored.' });
-    const name = `GSDN_DataReset_Archive_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.zip`;
+    const name = `PMIS_DataReset_Archive_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.zip`;
     return {
       file: new StreamableFile(await this.storage.store.get(key), { type: 'application/zip', disposition: attachmentHeader(name), length: Number(r.bytes) }),
       headers: { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' },
