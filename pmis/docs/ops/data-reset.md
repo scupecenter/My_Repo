@@ -488,6 +488,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | audit_log | KEEP | Audit Log, 10 years, never deleted. Grows by the reset row only. |
 | audit_log_chain | KEEP | Its hash chain. Grows by the reset row only. |
 | audit_field_changes | KEEP | Field-level rows of the Audit Log. |
+| document_signoffs | KEEP | Electronic sign-offs of documents (migration 1453): insert-only evidence, never updated or deleted; the reset keeps them. |
 | security_log | KEEP | Sign-in and security log. Grows by one `session_ended` row per ended session. |
 | security_log_chain | KEEP | Its hash chain. |
 | log_chain_heads | KEEP | Heads of both chains (they move forward). |

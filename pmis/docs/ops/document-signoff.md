@@ -1,0 +1,10 @@
+# Document sign-off (ENG-15)
+
+- Off by default. A System Admin turns it on in Settings > Documents > Sign-off. Every save needs a reason and a step-up, checks the version (If-Match) and is written to the audit log.
+- Choices: one or two sign-off levels, the stamp corner, and whether the stamp goes on the last or the first page.
+- While it is on: a stamp button appears on the documents of a site (site documents and register documents), on a generated form in the Library, and on documents in the Archive. It opens the shared sign-off panel: who signed at which level and when, with the stamped copy to open, a Sign button while a level is open to you, and a Revoke button (with a reason) on a sign-off you may revoke.
+- Signing is a step-up action. The signer is taken from the session only; nothing about the signer is typed by hand. Level 2 must be a different person than level 1. The steps follow the task approval levels: the number of levels is capped by the levels configured there.
+- The stamp is drawn on a COPY of the file; the original is never touched. Only PDFs are stamped. Any other type gets a one-page PDF certificate placed beside the file. Photos (image files) never show the button.
+- A stamped copy is a new stored file under `signoff/<id>`; opening it follows the same read rights as the document itself. A revocation never deletes: it is a new row that names the sign-off it revokes, so the history stays complete.
+- Rights: one new permission `sign_documents` (region-scoped, default off, in the permission grid). The table `document_signoffs` grants only SELECT and INSERT to the application role; row-level rules allow reading by the document's region and visibility, and inserting only with the sign right for that region. A database trigger re-checks the level order and the switch, so a bypassed API still cannot skip level 1 or sign a revoked document.
+- Rollback: switch the setting off. Signed copies already made stay as ordinary stored files; the panel disappears.

@@ -14,7 +14,7 @@ import { DELEGABLE_RIGHTS, MODULE_KEYS, MODULES } from './catalogue';
 import { customModuleDefs, customModuleKeys } from './custom-modules';
 
 /** The contract's PermissionAction. The database enum may hold fewer (manage_users and view_security_log are not in migration 0001). */
-const CONTRACT_ACTIONS = ['view', 'create', 'edit', 'delete', 'approve', 'export', 'import', 'download_documents', 'view_audit', 'administer', 'manage_users', 'view_security_log'] as const;
+const CONTRACT_ACTIONS = ['view', 'create', 'edit', 'delete', 'approve', 'export', 'import', 'download_documents', 'view_audit', 'administer', 'manage_users', 'view_security_log', 'sign_documents'] as const;
 
 const reason = z.string().trim().min(3).max(1000);
 const grantSchema = z.object({ module_key: z.string().min(1).max(80), action: z.enum(CONTRACT_ACTIONS) }).strict();

@@ -370,6 +370,8 @@ import { DuplicateRowsSettingsController } from './settings/duplicate-rows-setti
 import { DuplicateRowsSettingsService } from './settings/duplicate-rows-settings.service';
 import { EntityLocksController } from './entity-locks/entity-locks.controller';
 import { EntityLocksService } from './entity-locks/entity-locks.service';
+import { SignoffController } from './signoff/signoff.controller';
+import { SignoffService } from './signoff/signoff.service';
 
 import { CustomWidgetsController } from './dashboard/custom-widgets.controller';
 import { MailboxController } from './mailbox/mailbox.controller';
@@ -381,6 +383,7 @@ export function appModuleFor(config: AppConfig) {
     controllers: [
       ...BI_CONTROLLERS,
       CustomWidgetsController, // 0.15.594 (own line)
+      SignoffController, // 0.15.1453 (own line: "documents/signoffs" stays ahead of the documents routes)
       MailboxController, // 2200 (0.15.75, M5): the Mail section (own line)
       CustomRegistersController,
       IntakeFormsController,
@@ -468,6 +471,7 @@ GuestAccessController,
     providers: [
       ...BI_PROVIDERS,
       CustomWidgetsService, // 0.15.594 (own line)
+      SignoffService, // 0.15.1453 (own line)
       MailboxService, // 2200 (0.15.75, M5): the Mail section (own line)
       WarehouseLotsService, // 3822 (own line)
       CustomRegistersService,

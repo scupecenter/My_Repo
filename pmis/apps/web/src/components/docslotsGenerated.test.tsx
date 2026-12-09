@@ -25,10 +25,13 @@ vi.mock('./LabelPicker', () => ({ LabelPicker: () => null }));
 vi.mock('./Toast', () => ({ useToast: () => vi.fn() }));
 vi.mock('@/api/admin', () => ({ usePicker: () => ({ data: [] }) }));
 
+const renderQc = (ui: React.ReactElement) => render(<QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>);
+
 const slot = { id: 's1', doc_code: 'D1', name_en: 'Doc', name_ar: null, kind: 'file', mandatory: true, conditional: false, status: 'missing', formats: ['pdf'], max_size_mb: 20, max_files: 1, files: [], can_upload: true } as unknown as DocumentSlot;
 
 describe('generated copy inside the task document', () => {
   it('shows the unsigned generated copy beside the slot, keeps the slot status and still takes the signed upload', () => {
+    renderQc(<SlotList slots={[slot]} target={{ target: 'task', ref: 'T1' } as never} edit generate={{ siteId: 'site1', siteCode: 'S1', taskCode: 'T9' }} />);
     render(<QueryClientProvider client={qc}><SlotList slots={[slot]} target={{ target: 'task', ref: 'T1' } as never} edit generate={{ siteId: 'site1', siteCode: 'S1', taskCode: 'T9' }} /></QueryClientProvider>);
     expect(screen.getByTestId('slot-generated-s1')).toHaveTextContent('Generated copy (unsigned)');
     expect(screen.getByTestId('slot-generated-s1')).toHaveTextContent('SSR-2026-0001');
@@ -37,6 +40,7 @@ describe('generated copy inside the task document', () => {
     expect(screen.getByTestId('slot-generate-s1')).toBeInTheDocument();
   });
   it('a record slot: Generate takes the record id, any approved form of the document type, and the slot status stays', async () => {
+    renderQc(<SlotList slots={[slot]} target={{ target: 'record', ref: 'R1' } as never} edit={false} generate={{ siteId: 'site1', siteCode: 'S1', taskCode: '', recordId: 'rec1' }} />);
     render(<QueryClientProvider client={qc}><SlotList slots={[slot]} target={{ target: 'record', ref: 'R1' } as never} edit={false} generate={{ siteId: 'site1', siteCode: 'S1', taskCode: '', recordId: 'rec1' }} /></QueryClientProvider>);
     expect(screen.getByTestId('slot-s1')).toHaveAttribute('data-status', 'missing');
     await userEvent.setup().click(screen.getByTestId('slot-generate-s1'));
