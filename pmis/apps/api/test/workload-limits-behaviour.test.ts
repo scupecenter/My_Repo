@@ -78,6 +78,18 @@ describe('workload limits against the database (4132)', () => {
     const plain = await makeUser(db);
     await beginAs(db, plain.id);
     await refused(() => save({ open_per_person: 1, late_per_person: 1 }));
+    await refused(() => db.query(`SELECT workload_limits_get() AS j`));
+    await db.query('ROLLBACK');
+  });
+
+  it('the read door answers an admin and refuses a call with no signed-in actor (4132)', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    const j = (await db.query(`SELECT workload_limits_get() AS j`)).rows[0].j as Record<string, unknown>;
+    expect(j.open_per_person).toBeDefined();
+    await db.query('ROLLBACK');
+    await db.query('BEGIN');
+    await refused(() => db.query(`SELECT workload_limits_get() AS j`));
     await db.query('ROLLBACK');
   });
 });

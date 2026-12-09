@@ -42,8 +42,9 @@ export class WorkloadLimitsService implements OnModuleInit, OnModuleDestroy {
   /** Reads the effective limits outside any request. A failure keeps the previous values. */
   async refresh(): Promise<void> {
     try {
-      const rows = await this.db.client.$queryRaw<{ j: ThresholdsJson }[]>`SELECT workload_limits_json() AS j`;
-      if (rows[0]) applyWorkloadLimits(rows[0].j as unknown as Record<string, unknown>);
+      // calc_setting needs no signed-in actor; a missing setting is {} and the defaults apply.
+      const rows = await this.db.client.$queryRaw<{ j: Record<string, unknown> | null }[]>`SELECT calc_setting('workload.limits', '{}'::jsonb) AS j`;
+      applyWorkloadLimits(rows[0]?.j ?? {});
     } catch (e) {
       this.log.warn(`could not read the workload limits, keeping the last values: ${(e as Error).message}`);
     }
@@ -62,7 +63,7 @@ export class WorkloadLimitsService implements OnModuleInit, OnModuleDestroy {
   /** GET /settings/workload-limits */
   async get() {
     await this.access.requireAdmin('admin.settings', 'view');
-    const r = await this.db.tx.$queryRaw<{ j: ThresholdsJson }[]>`SELECT workload_limits_json() AS j`;
+    const r = await this.db.tx.$queryRaw<{ j: ThresholdsJson }[]>`SELECT workload_limits_get() AS j`;
     return this.dto(r[0]!.j);
   }
 

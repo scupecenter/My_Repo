@@ -15,4 +15,4 @@ One setting `workload.limits` with two keys: `open_per_person` (0 to 500) and `l
 Settings > Screens > Capacity, card "Workload limits", with hover hints, reason, version (ETag) and audit `workload_limits_update`. Door: `GET`/`PUT /settings/workload-limits`, `admin.settings`.
 
 ## Migration
-4132, additive: functions `workload_limits_json()` and `admin_save_workload_limits()`. Mirror `db/sql/4132_workload_limits.sql`.
+4132, additive: functions `workload_limits_json()` (internal, definer only), `workload_limits_get()` (the admin read door) and `admin_save_workload_limits()`. Mirror `db/sql/4132_workload_limits.sql`.

@@ -3,19 +3,30 @@
 --
 -- Why: the workload view counted open and late tasks per person but had no number to compare them with, so an overloaded person looked like any other.
 -- The setting workload.limits = {open_per_person, late_per_person}. 0 switches a limit off (default), so nothing changes until an admin saves a value. A person above a limit is marked on the view; nothing is blocked or moved.
--- Reuse: the `settings` table and the audited definer pattern. No table, no permission key, no role. Two functions, owner pmis_definer, EXECUTE to pmis_app.
---   1. workload_limits_json(): the setting merged over the defaults, version, updated_at, updated_by.
+-- Reuse: the `settings` table and the audited definer pattern. No table, no permission key, no role. Three functions, owner pmis_definer.
+--   1. workload_limits_json(): internal helper (pmis_definer only, not pmis_app): the setting merged over the defaults, version, updated_at, updated_by.
+--   1b. workload_limits_get(): the read door of GET /settings/workload-limits (admin.settings, EXECUTE to pmis_app). The boot and 30-second refresh of the cache reads the setting through calc_setting(), which needs no signed-in actor.
 --   2. admin_save_workload_limits(limits, reason, version): admin.settings edit for all regions, a reason, If-Match; one audit row `workload_limits_update`.
 
 CREATE OR REPLACE FUNCTION workload_limits_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE s record; d jsonb := '{"open_per_person": 0, "late_per_person": 0}'::jsonb;
 BEGIN
+  -- grant-gate: internal helper. EXECUTE is granted to pmis_definer only (not pmis_app); reached through workload_limits_get() and admin_save_workload_limits(), which check the caller.
   SELECT value, updated_at, updated_by INTO s FROM public.settings WHERE key = 'workload.limits';
   RETURN d || coalesce(s.value, '{}'::jsonb) || jsonb_build_object(
     'version', CASE WHEN s.updated_by IS NULL THEN 0 ELSE floor(extract(epoch FROM s.updated_at))::int END,
     'updated_at', CASE WHEN s.updated_by IS NULL THEN NULL ELSE s.updated_at END,
     'updated_by', s.updated_by);
+END
+$$;
+
+CREATE OR REPLACE FUNCTION workload_limits_get() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  PERFORM public.calc_require_admin('admin.settings', false);
+  RETURN public.workload_limits_json();
 END
 $$;
 
@@ -64,12 +75,13 @@ $$;
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['workload_limits_json()', 'admin_save_workload_limits(jsonb,text,integer)'] LOOP
+  FOREACH f IN ARRAY ARRAY['workload_limits_json()', 'workload_limits_get()', 'admin_save_workload_limits(jsonb,text,integer)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-      EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
-    END IF;
   END LOOP;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION public.workload_limits_get(), public.admin_save_workload_limits(jsonb, text, integer) TO pmis_app;
+    REVOKE EXECUTE ON FUNCTION public.workload_limits_json() FROM pmis_app;
+  END IF;
 END $$;
