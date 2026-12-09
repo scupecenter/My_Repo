@@ -21,7 +21,7 @@ let mailCfg: MailConfig;
 beforeAll(async () => {
   await fake.listen();
   mailCfg = {
-    enabled: true, host: '127.0.0.1', port: fake.port, tls: 'none', user: 'sham-relay', pass: 'relay-secret-Pass-1', fromAddress: 'pmis@sham.test',
+    enabled: true, provider: 'smtp', host: '127.0.0.1', port: fake.port, tls: 'none', user: 'sham-relay', pass: 'relay-secret-Pass-1', fromAddress: 'pmis@sham.test',
     fromHeader: 'Sham PMIS <pmis@sham.test>', rejectUnauthorized: true, timeoutMs: 5000, heloName: 'pmis.test',
   };
   app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_P9M as string, mail: mailCfg, appBaseUrl: 'https://pmis.sham.test' });
