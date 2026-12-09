@@ -24,7 +24,7 @@ const reason = z.string().trim().min(3).max(1000);
 const quantityRule = z
   .object({
     per: z.enum(["te_site", "rf_sector", "mw_half_link"]).optional(),
-    wl_vendor: z.enum(["Cambium", "Intracom"]).optional(),
+    wl_vendor: z.string().trim().min(1).max(60).optional(),
     group: z
       .string()
       .regex(/^[A-Z0-9][A-Z0-9_-]{0,39}$/)

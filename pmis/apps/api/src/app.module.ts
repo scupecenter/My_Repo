@@ -214,8 +214,12 @@ import { TrainingModeController } from './ops/training-mode.controller';
 import { TrainingModeService } from './ops/training-mode.service';
 import { FileLimitsController } from './file-limits/file-limits.controller';
 import { FileLimitsService } from './file-limits/file-limits.service';
+import { MeetingCarryController } from './meeting-carry/meeting-carry.controller';
+import { MeetingCarryService } from './meeting-carry/meeting-carry.service';
 import { OpsLimitsController } from './ops/ops-limits.controller';
 import { OpsLimitsService } from './ops/ops-limits.service';
+import { EmailInController } from './security/email-in.controller';
+import { EmailInService } from './security/email-in.service';
 import { SigninBlockController } from './settings/signin-block.controller';
 import { SigninBlockService } from './settings/signin-block.service';
 import { SecurityLocksController } from './security/security-locks.controller';
@@ -250,6 +254,8 @@ import { WhInboundController } from './warehouse-inbound/wh-inbound.controller';
 import { WhInboundService } from './warehouse-inbound/wh-inbound.service';
 import { WhAsnController } from './warehouse-inbound/wh-asn.controller';
 import { WhAsnService } from './warehouse-inbound/wh-asn.service';
+import { WhDiscrepancyController } from './warehouse-inbound/wh-discrepancy.controller';
+import { WhDiscrepancyService } from './warehouse-inbound/wh-discrepancy.service';
 import { WhInspectionController } from './warehouse-inbound/wh-inspection.controller';
 import { WhInspectionService } from './warehouse-inbound/wh-inspection.service';
 import { WhPackingController } from './warehouse-inbound/wh-packing.controller';
@@ -392,6 +398,7 @@ export function appModuleFor(config: AppConfig) {
       PublicIntakeController,
       WarehouseLotsController, // 3822 (own line)
       FileLimitsController, // 0.15.2771 (own line)
+      MeetingCarryController, // 0.15.6021 (own line)
       InvitationsController, PublicInvitationsController, // 0091: before UsersController, so /users/invitations is not read as /users/{user_id}
       AuthController, MeController, EmailChangeRequestsController, PhoneChangeRequestsController, UsersController, GroupsController, DepartmentsController, MessagesController,
       AnnouncementsController, MeAnnouncementsController, RegionsController, RolesController, PermissionsController, AssignmentsController,
@@ -406,6 +413,7 @@ LinkTriggersController,
 GuestAccessController,
       CapacityController,
       PartialCreditController, // 0.15.269 progress standards
+      EmailInController, // email-in (own line)
       SigninBlockController, // sign-in block (own line)
       DashboardFinanceController, // 0.15.206 (own line: the restricted financial summary)
       IssuesTrendController, // 0.15.869 (own line)
@@ -418,6 +426,7 @@ GuestAccessController,
       WhPackingController, // 0.15.3250 (own line)
       WhInspectionController, // 0.15.3430 (own line)
       WhAsnController, // 0.15.3450 (own line)
+      WhDiscrepancyController, // 0.15.3470 (own line)
       MediaGeoController, // 0.15.539 (own line)
       DataQualityController, // 0.15.538
       SnapshotWeekdayController, // 0.15.430 (own line)
@@ -496,6 +505,7 @@ LinkTriggersService,
 GuestAccessService,
       CapacityService, HealthChecks,
       PartialCreditService, // 0.15.269 progress standards
+      EmailInService, // email-in (own line)
       SigninBlockService, // sign-in block (own line)
       TaskChecklistService, // 0.15.887 (own line)
       TimeService, // 0.15.1452 (own line)
@@ -506,6 +516,7 @@ GuestAccessService,
       WhPackingService, // 0.15.3250 (own line)
       WhInspectionService, // 0.15.3430 (own line)
       WhAsnService, // 0.15.3450 (own line)
+      WhDiscrepancyService, // 0.15.3470 (own line)
       WhImportService, // 0.15.3380 (own line)
       GeoService, // 0.15.539 (own line)
       DataQualityService, // 0.15.538
@@ -531,6 +542,7 @@ GuestAccessService,
       WeatherService, // 0.15.2770 (own line)
       SchedulesService, // 0.15.2772 (own line)
       FileLimitsService, // 0.15.2771 (own line)
+      MeetingCarryService, // 0.15.6021 (own line)
       PasskeyService, // S4
       DuplicateRowsSettingsService,
       TemplateNoticeSettingsService,
