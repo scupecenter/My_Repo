@@ -13,6 +13,9 @@ import { AnnotatePhoto } from './AnnotatePhoto';
 import { RecordVideo } from './RecordVideo';
 import { LabelPicker } from './LabelPicker';
 import { useToast } from './Toast';
+=======
+import { useAdvancedOps } from '@/api/advancedOps';
+import { DocumentReview } from './DocumentReview';
 import { PhotoReview } from './PhotoReview';
 
 const SLOT_TONE: Record<string, string> = { approved: 'bg-doneBg text-doneInk', uploaded: 'bg-openBg text-openInk', in_review: 'bg-waitBg text-waitInk', rejected: 'bg-lateBg text-lateInk', missing: 'bg-lockBg text-lockInk', not_required: 'bg-lockBg text-lockInk' };
@@ -99,6 +102,10 @@ function SlotCard({ slot, canUpload, review, onFile, onReplace, onWithdraw, onDe
   const { t, i18n } = useTranslation();
   const [over, setOver] = useState(false);
   const [history, setHistory] = useState(false);
+  // GAP2-08: review stamps and version compare show only when the area is on in Settings > Advanced operations
+  const adv = useAdvancedOps();
+  const reviewOn = adv.data?.config.document_review.enabled === true;
+  const [reviewFile, setReviewFile] = useState<string | null>(null);
   const [label, setLabel] = useState('');
   const camRef = useRef<HTMLInputElement>(null);
   const annRef = useRef<HTMLInputElement>(null);
@@ -136,6 +143,8 @@ function SlotCard({ slot, canUpload, review, onFile, onReplace, onWithdraw, onDe
       {f.unknown_capture_date && <span className="chip bg-waitBg text-waitInk" data-testid={`file-unknown-date-${f.id}`}>{t('docs.unknown_capture')}</span>}
       {f.capture_date && <span className="text-xs" data-testid={`file-capture-${f.id}`}>{t('docs.captured', { date: f.capture_date.slice(0, 10) })}</span>}
       {canUpload && !old && <button type="button" className="btn ms-auto min-h-6 min-w-6 px-2 py-1 text-xs" aria-label={t('docs.withdraw')} data-testid={`file-withdraw-${f.id}`} disabled={busy} onClick={() => onWithdraw(f.id)}><Trash2 size={12} /></button>}
+      {reviewOn && <button type="button" className="btn min-h-6 min-w-6 px-2 py-1 text-xs" aria-expanded={reviewFile === f.id} data-testid={`file-review-${f.id}`} onClick={() => setReviewFile(reviewFile === f.id ? null : f.id)}>{t('docReview.review')}</button>}
+      {reviewOn && reviewFile === f.id && <DocumentReview file={f} others={slot.files.filter((x) => x.id !== f.id)} />}
     </li>
   );
   return (
