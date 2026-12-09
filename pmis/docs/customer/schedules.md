@@ -7,3 +7,5 @@ Settings > Data > Schedules (administrators).
 - **Switches:** the list of jobs and whether each is on. Turn one on or off in Logs > Job runs.
 
 Every change asks for a reason and is recorded in the audit log.
+
+**Late jobs:** for each job you set how many hours it may go without a good run. A job past that limit shows as late. Defaults: 26 hours for the nightly jobs, 3 hours for the hourly policy step. This only shows the state; nothing is sent. A job that is switched off is never late.
