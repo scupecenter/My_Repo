@@ -1,6 +1,8 @@
 import { Building2, Hourglass, TimerOff } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { TaskSummary } from '@/api/types';
+import { useExtra } from '@/lib/uiExtras';
+import { relDay } from './FieldValue';
 
 /**
  * F2 (contract 0.15.30): the timing of a task, read only. Ball in court since when and for how many working days, the SLA overrun in working
@@ -50,6 +52,22 @@ export function StaleBadge({ task, testid }: { task: TaskSummary; testid?: strin
       <TimerOff size={12} className="me-1" aria-hidden />{t('timing.stale')}
     </span>
   );
+}
+
+/** Batch 7 display extra `relative_due` (switches off under Settings > Screens > Interface): the due date as a relative word in colour bands —
+ * late red, today up to two days amber, within a week blue, later quiet. Nothing when the task is finished or has no due date. */
+const REL_TONE: Record<string, string> = { late: 'chip bg-lateBg text-lateInk', soon: 'chip bg-waitBg text-waitInk', week: 'chip bg-openBg text-openInk', later: 'text-mute' };
+
+export function RelDue({ task, testid }: { task: TaskSummary; testid?: string }) {
+  const { t } = useTranslation();
+  const on = useExtra('relative_due');
+  const due = task.sla?.due_date;
+  if (!on || !due || task.state === 'approved' || task.state === 'na') return null;
+  const d = relDay(due, new Date());
+  if (d === null) return null;
+  const band = d < 0 ? 'late' : d <= 2 ? 'soon' : d <= 7 ? 'week' : 'later';
+  const text = d === 0 ? t('rel.today') : d === 1 ? t('rel.tomorrow') : d === -1 ? t('rel.yesterday') : d > 0 ? t('rel.in_days', { count: d }) : t('rel.days_ago', { count: -d });
+  return <span className={`${REL_TONE[band]} text-xs`} data-testid={testid ?? `reldue-${task.id}`} data-band={band} title={due.slice(0, 10)}><bdi dir="auto">{text}</bdi></span>;
 }
 
 /** The people, roles or groups holding the ball now: the claimant when there is one, otherwise the holders of the level. */
