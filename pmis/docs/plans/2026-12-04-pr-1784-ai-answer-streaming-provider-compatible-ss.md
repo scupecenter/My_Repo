@@ -1,6 +1,6 @@
-# Plan note for PR #1784: AI answer streaming (OpenAI-compatible SSE)
+# Plan note for PR #1784: AI answer streaming (provider-compatible SSE)
 
-Extracted from the diff against `spec/ai-foundation`. It adds no scope. Spec note: `specs/pr-1784-ai-answer-streaming-openai-compatible-ss.md`.
+Extracted from the diff against `spec/ai-foundation`. It adds no scope. Spec note: `specs/pr-1784-ai-answer-streaming-provider-compatible-ss.md`.
 
 ## Steps
 1. Review the changed code listed in the spec note (2 runtime file(s), 1 test file(s)).
