@@ -11,6 +11,7 @@ import { PeoplePicker } from '@/components/PeoplePicker';
 import { SavedViews } from '@/components/SavedViews';
 import { PersonTag } from '@/components/PersonTag';
 import { fmtDateTime } from '@/lib/time';
+import { AnimatedMsg } from '@/components/AnimatedNumber';
 
 const SUBJECT_MAX = 200, BODY_MAX = 5000;
 
@@ -153,7 +154,7 @@ export function Messages() {
           <div className="flex flex-wrap items-center gap-2 border-b border-line p-3">
             <SavedViews<Record<string, unknown>> screen="messages" value={{ unread: unreadOnly }} empty={{ unread: false }} onApply={(v) => setUnreadOnly(v.unread === true)} />
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="messages-unread-only" checked={unreadOnly} onChange={(e) => setUnreadOnly(e.target.checked)} />{t('messages.unread_only')}</label>
-            <span className="ms-auto text-xs text-mute" data-testid="messages-unread-total">{t('messages.unread_count', { count: list.data?.unread_total ?? 0 })}</span>
+            <span className="ms-auto text-xs text-mute" data-testid="messages-unread-total"><AnimatedMsg i18nKey="messages.unread_count" k="messages-unread-total" values={{ count: list.data?.unread_total ?? 0 }} /></span>
           </div>
           <ul data-testid="thread-list" aria-label={t('nav.messages')}>
             {items.map((th) => <ThreadRow key={th.id} th={th} active={th.id === threadId} />)}

@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
+import { Fig } from "@/components/AnimatedNumber";
 import type { DashboardOps } from "@/api/dashboard";
 import { Bar, Card } from "./dashboardBits";
 import { NoAccess } from "./dashboardNoAccess";
@@ -52,30 +53,30 @@ export function OpsPermitsCard({ ops }: { ops: Ops }) {
       <p className="mb-3 text-sm text-mute">{t("dash.ops.permits_hint")}</p>
       <div className="mb-3 flex flex-wrap gap-2 text-sm">
         <span className="chip border border-line" data-testid="dash-permits-waiting">
-          {t("dash.ops.waiting")} <b className="ms-1 tnum">{p.waiting ?? 0}</b>
+          {t("dash.ops.waiting")} <b className="ms-1 tnum"><Fig v={p.waiting ?? 0} k="dash-permits-1" /></b>
         </span>
         <span className="chip border border-line" data-testid="dash-permits-no-permit">
           {t("dash.ops.no_permit")}{" "}
           <b className={`ms-1 tnum ${(p.sites_without_permit ?? 0) > 0 ? "text-waitInk" : ""}`}>
-            {p.sites_without_permit ?? 0}
+            <Fig v={p.sites_without_permit ?? 0} k="dash-permits-101" />
           </b>
         </span>
         <span className="chip border border-line" data-testid="dash-permits-expiring">
           {t("dash.ops.expiring_14")}{" "}
           <b className={`ms-1 tnum ${(p.expiring_14 ?? 0) > 0 ? "text-waitInk" : ""}`}>
-            {p.expiring_14 ?? 0}
+            <Fig v={p.expiring_14 ?? 0} k="dash-permits-102" />
           </b>
         </span>
         <span className="chip border border-line" data-testid="dash-permits-expired">
           {t("dash.ops.expired")}{" "}
           <b className={`ms-1 tnum ${(p.expired ?? 0) > 0 ? "text-lateInk" : ""}`}>
-            {p.expired ?? 0}
+            <Fig v={p.expired ?? 0} k="dash-permits-103" />
           </b>
         </span>
         <span className="chip border border-line" data-testid="dash-permits-stop-work">
           {t("dash.ops.stop_work_active")}{" "}
           <b className={`ms-1 tnum ${(p.stop_work_active ?? 0) > 0 ? "text-lateInk" : ""}`}>
-            {p.stop_work_active ?? 0}
+            <Fig v={p.stop_work_active ?? 0} k="dash-permits-104" />
           </b>
         </span>
       </div>
@@ -118,12 +119,12 @@ export function OpsPermitsCard({ ops }: { ops: Ops }) {
             <>
               <div className="mb-2 flex flex-wrap gap-2 text-sm">
                 <span className="chip border border-line" data-testid="dash-permits-ptw-open">
-                  {t("dash.ops.ptw_open")} <b className="ms-1 tnum">{ptw.open}</b>
+                  {t("dash.ops.ptw_open")} <b className="ms-1 tnum"><Fig v={ptw.open} k="dash-permits-2" /></b>
                 </span>
                 <span className="chip border border-line" data-testid="dash-permits-ptw-with-gaps">
                   {t("dash.ops.ptw_with_gaps")}{" "}
                   <b className={`ms-1 tnum ${ptw.with_gaps > 0 ? "text-lateInk" : ""}`}>
-                    {ptw.with_gaps}
+                    <Fig v={ptw.with_gaps} k="dash-permits-105" />
                   </b>
                 </span>
               </div>

@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import type { DashboardOps } from "@/api/dashboard";
+import { Fig } from "@/components/AnimatedNumber";
 import { fmtNum } from "@/lib/dashFormat";
 import { Card } from "./dashboardBits";
 import { AgingRow } from "./dashboardOps";
@@ -28,7 +29,7 @@ export function OpsFinanceCard({ ops, listed = false }: { ops: Ops; listed?: boo
   const lang = i18n.language;
   const stat = (label: string, value: string, testid: string) => (
     <span className="chip border border-line" data-testid={testid}>
-      {label} <b className="ms-1 tnum">{value}</b>
+      {label} <b className="ms-1 tnum"><Fig v={value} k="dash-finance-1" /></b>
     </span>
   );
   return (

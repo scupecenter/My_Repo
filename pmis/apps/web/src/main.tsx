@@ -1,4 +1,5 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { markUserAction } from '@/lib/countUp';
+import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
@@ -19,7 +20,8 @@ applyBrand(savedBrand());
 applyMotion(currentMotion());
 applyAppearance(savedAppearance());
 
-const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } });
+// a change the user caused (a delete, an add, an approval) lets the figures it moves count up or down (lib/countUp.ts); polling never does
+const queryClient = new QueryClient({ mutationCache: new MutationCache({ onMutate: () => markUserAction(10_000), onSettled: () => markUserAction() }), defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } });
 
 async function boot() {
   // Swap mocks for the real API with VITE_USE_MOCKS=false (see README).

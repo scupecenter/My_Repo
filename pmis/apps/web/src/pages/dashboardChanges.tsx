@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
+import { Fig } from "@/components/AnimatedNumber";
 import type { DashboardOps } from "@/api/dashboard";
 import { Card } from "./dashboardBits";
 import { AgingRow } from "./dashboardOps";
@@ -52,10 +53,10 @@ export function OpsChangesCard({ ops }: { ops: Ops }) {
               <div className="mb-3 flex flex-wrap gap-2 text-sm">
                 <span className="chip border border-line" data-testid="dash-changes-pending">
                   {t("dash.ops.changes_pending")}{" "}
-                  <b className={`ms-1 tnum ${(c.changes.pending ?? 0) > 0 ? "text-waitInk" : ""}`}>{c.changes.pending ?? 0}</b>
+                  <b className={`ms-1 tnum ${(c.changes.pending ?? 0) > 0 ? "text-waitInk" : ""}`}><Fig v={c.changes.pending ?? 0} k="dash-changes-101" /></b>
                 </span>
                 <span className="chip border border-line" data-testid="dash-changes-approved">
-                  {t("dash.ops.changes_approved")} <b className="ms-1 tnum">{c.changes.approved_not_applied ?? 0}</b>
+                  {t("dash.ops.changes_approved")} <b className="ms-1 tnum"><Fig v={c.changes.approved_not_applied ?? 0} k="dash-changes-1" /></b>
                 </span>
               </div>
               {c.changes.pending_aging && (
@@ -66,7 +67,7 @@ export function OpsChangesCard({ ops }: { ops: Ops }) {
               <ul className="flex flex-wrap gap-2 text-sm" data-testid="dash-changes-kinds">
                 {(c.changes.by_kind ?? []).map((k) => (
                   <li key={k.kind} className="chip border border-line" data-testid={`dash-changes-kind-${k.kind}`}>
-                    {t(`dash.ops.kind_${k.kind}`)} <b className="ms-1 tnum">{k.count}</b>
+                    {t(`dash.ops.kind_${k.kind}`)} <b className="ms-1 tnum"><Fig v={k.count} k="dash-changes-2" /></b>
                   </li>
                 ))}
               </ul>
@@ -81,15 +82,15 @@ export function OpsChangesCard({ ops }: { ops: Ops }) {
             <div>
               <div className="mb-3 flex flex-wrap gap-2 text-sm">
                 <span className="chip border border-line" data-testid="dash-actions-open">
-                  {t("dash.ops.actions_open")} <b className="ms-1 tnum">{c.actions.open ?? 0}</b>
+                  {t("dash.ops.actions_open")} <b className="ms-1 tnum"><Fig v={c.actions.open ?? 0} k="dash-changes-3" /></b>
                 </span>
                 <span className="chip border border-line" data-testid="dash-actions-overdue">
                   {t("dash.ops.actions_overdue")}{" "}
-                  <b className={`ms-1 tnum ${(c.actions.overdue ?? 0) > 0 ? "text-waitInk" : ""}`}>{c.actions.overdue ?? 0}</b>
+                  <b className={`ms-1 tnum ${(c.actions.overdue ?? 0) > 0 ? "text-waitInk" : ""}`}><Fig v={c.actions.overdue ?? 0} k="dash-changes-102" /></b>
                 </span>
                 {(c.actions.no_due_date ?? 0) > 0 && (
                   <span className="chip border border-line" data-testid="dash-actions-nodue">
-                    {t("dash.ops.actions_no_due")} <b className="ms-1 tnum">{c.actions.no_due_date}</b>
+                    {t("dash.ops.actions_no_due")} <b className="ms-1 tnum"><Fig v={c.actions.no_due_date} k="dash-changes-4" /></b>
                   </span>
                 )}
               </div>

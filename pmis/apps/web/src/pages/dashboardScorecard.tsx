@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
+import { Fig } from "@/components/AnimatedNumber";
 import type { DashboardOps } from "@/api/dashboard";
 import { ApiError } from "@/api/client";
 import { useCompanyScoreRanking } from "@/api/companyScore";
@@ -54,7 +55,7 @@ export function OpsScorecardCard({ ops }: { ops: Ops }) {
         <div data-testid="dash-scorecard">
           <div className="mb-3 flex flex-wrap gap-2 text-sm">
             <span className="chip border border-line" data-testid="dash-scorecard-parties">
-              {t("dash.ops.scorecard_parties")} <b className="ms-1 tnum">{s.parties ?? 0}</b>
+              {t("dash.ops.scorecard_parties")} <b className="ms-1 tnum"><Fig v={s.parties ?? 0} k="dash-scorecard-1" /></b>
             </span>
             {(["ok", "amber", "red", "insufficient"] as Level[]).map((lv) => (
               <span
@@ -64,17 +65,17 @@ export function OpsScorecardCard({ ops }: { ops: Ops }) {
                 data-level={lv}
               >
                 {t(`dash.ops.scorecard_level_${lv}`)}{" "}
-                <b className="ms-1 tnum">{s.by_level?.[lv] ?? 0}</b>
+                <b className="ms-1 tnum"><Fig v={s.by_level?.[lv] ?? 0} k="dash-scorecard-2" /></b>
               </span>
             ))}
             <span className="chip border border-line" data-testid="dash-scorecard-on-time">
               {t("dash.ops.scorecard_on_time")}{" "}
-              <b className="ms-1 tnum">{pctText(s.on_time_pct)}</b>
+              <b className="ms-1 tnum"><Fig v={pctText(s.on_time_pct)} k="dash-scorecard-3" /></b>
             </span>
             <span className="chip border border-line" data-testid="dash-scorecard-avg-delay">
               {t("dash.ops.scorecard_avg_delay")}{" "}
               <b className="ms-1 tnum">
-                {s.avg_delay_days ?? "—"} {s.avg_delay_days !== null ? t("dash.ops.days") : ""}
+                <Fig v={s.avg_delay_days ?? "—"} k="dash-scorecard-avg" /> {s.avg_delay_days !== null ? t("dash.ops.days") : ""}
               </b>
             </span>
             <span className="chip border border-line" data-testid="dash-scorecard-quality">

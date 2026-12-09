@@ -22,6 +22,7 @@ import { groupInbox, type TriageGroupBy } from '@/lib/inboxTriage';
 import { rowsOf, stepRow } from '@/lib/rowNav';
 import { Tip } from '@/components/Tip';
 import { DateInput } from '@/components/DateInput';
+import { AnimatedMsg, AnimatedText } from '@/components/AnimatedNumber';
 
 
 function SnoozeMenu({ n, onPick }: { n: Notification; onPick: (until: string | null) => void }) {
@@ -119,7 +120,7 @@ export function Inbox() {
 
   return (
     <div data-testid="page-inbox">
-      <PageHeader title={t('inbox.title')} subtitle={t('inbox.subtitle')} context={<span className="chip bg-accentSoft text-accentText" data-testid="inbox-unread">{t('inbox.unread_n', { count: unread })}</span>} />
+      <PageHeader title={t('inbox.title')} subtitle={t('inbox.subtitle')} context={<span className="chip bg-accentSoft text-accentText" data-testid="inbox-unread"><AnimatedMsg i18nKey="inbox.unread_n" k="inbox-unread" values={{ count: unread }} /></span>} />
       {cfg.tabs_enabled && (
         <div role="group" aria-label={t('inbox.tabs')} className="mb-2 flex flex-wrap gap-1" data-testid="inbox-tabs">
           {INBOX_TABS.map((x) => {
@@ -150,7 +151,7 @@ export function Inbox() {
             </select>
           </label>
           {!cfg.tabs_enabled && <button type="button" className={`btn ${priorityOnly ? 'bg-accentSoft font-semibold text-accentText' : ''}`} aria-pressed={priorityOnly} data-testid="inbox-priority-only" onClick={() => setF({ priority: priorityOnly ? '' : '1' })}>
-            <Flag size={14} aria-hidden />{t('inbox.priority_only')}{priorityCount > 0 && <span className="chip bg-card2" data-testid="inbox-priority-count">{priorityCount}</span>}
+            <Flag size={14} aria-hidden />{t('inbox.priority_only')}{priorityCount > 0 && <span className="chip bg-card2" data-testid="inbox-priority-count"><AnimatedText text={String(priorityCount)} k="inbox-priority-count" /></span>}
           </button>}
           {filter.kind && <span className="chip bg-accentSoft text-accentText" data-testid="inbox-kind-chip">{t('inbox.kind')}: {t(`inbox.kind_${filter.kind}`, { defaultValue: filter.kind })}<button type="button" className="ms-1" aria-label={t('inbox.kind_clear')} data-testid="inbox-kind-clear" onClick={() => setF({ kind: '' })}><X size={12} aria-hidden /></button></span>}
         </>}

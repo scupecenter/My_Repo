@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
+import { Fig } from "@/components/AnimatedNumber";
 import type { DashboardOps } from "@/api/dashboard";
 import { Card } from "./dashboardBits";
 import { AgingRow } from "./dashboardOps";
@@ -41,17 +42,17 @@ export function OpsInvoicesCard({ ops }: { ops: Ops }) {
           <p className="mb-3 text-sm text-mute">{t("dash.ops.inv_hint")}</p>
           <div className="mb-3 flex flex-wrap gap-2 text-sm">
             <span className="chip border border-line" data-testid="dash-invoices-open">
-              {t("dash.ops.inv_open")} <b className="ms-1 tnum">{c.open ?? 0}</b>
+              {t("dash.ops.inv_open")} <b className="ms-1 tnum"><Fig v={c.open ?? 0} k="dash-l4-1" /></b>
             </span>
             <span className="chip border border-line" data-testid="dash-invoices-overdue">
-              {t("dash.ops.inv_overdue")} <b className={`ms-1 tnum ${(c.overdue ?? 0) > 0 ? "text-waitInk" : ""}`}>{c.overdue ?? 0}</b>
+              {t("dash.ops.inv_overdue")} <b className={`ms-1 tnum ${(c.overdue ?? 0) > 0 ? "text-waitInk" : ""}`}><Fig v={c.overdue ?? 0} k="dash-l4-101" /></b>
             </span>
             <span className="chip border border-line" data-testid="dash-invoices-soon">
-              {t("dash.ops.inv_soon")} <b className="ms-1 tnum">{c.due_soon ?? 0}</b>
+              {t("dash.ops.inv_soon")} <b className="ms-1 tnum"><Fig v={c.due_soon ?? 0} k="dash-l4-2" /></b>
             </span>
             {(c.no_due_date ?? 0) > 0 && (
               <span className="chip border border-line" data-testid="dash-invoices-nodue">
-                {t("dash.ops.inv_nodue")} <b className="ms-1 tnum">{c.no_due_date}</b>
+                {t("dash.ops.inv_nodue")} <b className="ms-1 tnum"><Fig v={c.no_due_date} k="dash-l4-3" /></b>
               </span>
             )}
           </div>
@@ -92,11 +93,11 @@ export function OpsWarehouseCard({ ops }: { ops: Ops }) {
           <p className="mb-3 text-sm text-mute">{t("dash.ops.wh_hint")}</p>
           <div className="mb-3 flex flex-wrap gap-2 text-sm">
             <span className="chip border border-line" data-testid="dash-warehouse-pending">
-              {t("dash.ops.wh_pending")} <b className={`ms-1 tnum ${(c.pending ?? 0) > 0 ? "text-waitInk" : ""}`}>{c.pending ?? 0}</b>
+              {t("dash.ops.wh_pending")} <b className={`ms-1 tnum ${(c.pending ?? 0) > 0 ? "text-waitInk" : ""}`}><Fig v={c.pending ?? 0} k="dash-l4-102" /></b>
             </span>
             {(c.by_state ?? []).map((s) => (
               <span key={s.state} className="chip border border-line" data-testid={`dash-warehouse-state-${s.state}`}>
-                {t(`dash.ops.wh_state_${s.state}`)} <b className="ms-1 tnum">{s.count}</b>
+                {t(`dash.ops.wh_state_${s.state}`)} <b className="ms-1 tnum"><Fig v={s.count} k="dash-l4-4" /></b>
               </span>
             ))}
           </div>
