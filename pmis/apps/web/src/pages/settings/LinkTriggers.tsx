@@ -51,6 +51,14 @@ export function LinkTriggers() {
                     }} />
                   {t('linkTriggers.enabled')}
                 </label>
+                <label className="flex items-center gap-2" title={t('linkTriggers.watch_state_help')}>
+                  <input type="checkbox" checked={x.watch_state === true} disabled={save.isPending} data-testid={`lt-watch-state-${x.id}`}
+                    onChange={(e) => {
+                      const r = window.prompt(t('linkTriggers.reason'));
+                      if (r && r.trim().length >= 3) save.mutate({ id: x.id, body: { register_key: x.register_key, field_code: x.field_code, source_field: x.source_field, target_field: x.target_field, watch_state: e.target.checked, reason: r.trim() } }, { onError: fail });
+                    }} />
+                  {t('linkTriggers.watch_state')}
+                </label>
                 <button type="button" className="btn px-2 py-1 text-xs" data-testid={`lt-preview-${x.id}`} disabled={preview.isPending}
                   onClick={() => preview.mutate(x.id, { onSuccess: (data) => setShown({ id: x.id, data }), onError: fail })}>{t('linkTriggers.dry_run')}</button>
               </div>

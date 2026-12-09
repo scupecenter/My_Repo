@@ -20,6 +20,7 @@ const saveSchema = z.object({
   source_field: fieldCode,
   target_field: fieldCode,
   enabled: z.boolean().optional(),
+  watch_state: z.boolean().optional(),
   reason: z.string().trim().min(3).max(1000),
 }).strict();
 
@@ -43,7 +44,7 @@ export class LinkTriggersService {
     if (id !== null && !uuidSchema.safeParse(id).success) throw problems.notFound();
     const b = parse(saveSchema, raw);
     return (await this.db.tx.$queryRaw<{ j: { id: string } }[]>(Prisma.sql`
-      SELECT link_trigger_save(${id}::uuid, ${b.register_key}::text, ${b.field_code}::text, ${b.source_field}::text, ${b.target_field}::text, ${b.enabled ?? null}::boolean, ${b.reason}::text) AS j`))[0]!.j;
+      SELECT link_trigger_save(${id}::uuid, ${b.register_key}::text, ${b.field_code}::text, ${b.source_field}::text, ${b.target_field}::text, ${b.enabled ?? null}::boolean, ${b.reason}::text, ${b.watch_state ?? null}::boolean) AS j`))[0]!.j;
   }
 
   /** The dry run: what a run would propose now. Writes nothing. */
