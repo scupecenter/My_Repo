@@ -1,5 +1,7 @@
 # Spec: one hub definition over widgets (LH-8)
 
+Status (checked against main 2026-12-04): appears built, 5 of 5 identifiers and paths it names exist in the code.
+
 Goal: one widget card and one grid for every hub, widgets declared as data. Behavior identical.
 
 - `HubWidget`: icon, title, optional count badge, optional link; test id prefixes come from the hub (`DATA_HUB_IDS`, `FINANCE_HUB_IDS`).

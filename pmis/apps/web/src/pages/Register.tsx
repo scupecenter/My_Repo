@@ -33,6 +33,7 @@ import {
 } from "react-router-dom";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useMe } from "@/api/hooks";
+import { useSelectAllMax } from "@/api/display";
 import {
   downloadTemplate,
   useColumnLock,
@@ -47,7 +48,7 @@ import {
 } from "@/api/registers";
 import { decodeFilter, encodeFilter, type FilterTree } from "@/api/views";
 import { PIVOT_NONE } from "@/lib/pivot";
-import { cellRule, rowRule, TONE_STYLE, type RuleKind } from "@/lib/condFormat";
+import { cellRule, DEFAULT_REVIEW_RULE, isClosedRisk, rowRule, TONE_STYLE, type RuleKind } from "@/lib/condFormat";
 import { FormDialog } from "@/components/FormDialog";
 import { ruleText, type FormatCol } from "@/components/FormatRulesEditor";
 import { useRegions } from "@/api/sites";
@@ -55,6 +56,7 @@ import type { ExtraField } from "@/components/UnifiedFilter";
 import type { RegisterDefinition, RegisterRecord } from "@/api/types";
 import { TemplateExportMenu } from "@/components/TemplateExportMenu";
 import { PmDuePanel } from "@/components/PmDuePanel";
+import { IssueStoppedPanel } from "@/components/IssueStoppedPanel";
 import { LayoutPanel, type ViewOption } from "@/components/LayoutPanel";
 import type { ChartKind } from "@/components/ChartView";
 import { useRememberedView } from "@/lib/viewPreference";
@@ -288,6 +290,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     ...(adv ? { filter: adv } : {}),
   });
   const save = useUpdateRecord(key);
+  const pasted = useRef(new Map<string, RegisterRecord>());
   const batch = useBatchEdit<RegisterRecord>(key, true, () => toast(t("batchedit.resumed")));
   // 0.15.22: a System Admin edits a locked row or column (the database exempts admins too); everyone else sees it read-only.
   const me = useMe(true).data;
@@ -437,6 +440,29 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       return n;
     });
   const allPicked = real.length > 0 && real.every((r) => picked.has(r.id));
+  // N-059: "Select all N matching rows": load the remaining pages of the filters (up to Settings > Screens > Tables > select-all limit) and pick them all, so
+  // the bulk actions and the export run on the whole filtered set through the same loops as a hand-made selection
+  const selectAllMax = useSelectAllMax();
+  const [selectingAll, setSelectingAll] = useState(false);
+  const selectAllMatching = async () => {
+    setSelectingAll(true);
+    try {
+      const cap = Math.min(total, selectAllMax);
+      let res: Awaited<ReturnType<typeof list.fetchNextPage>> | null = null;
+      let have = real.length;
+      let more = list.hasNextPage;
+      while (more && have < cap) {
+        res = await list.fetchNextPage();
+        more = !!res.hasNextPage;
+        have = (res.data?.pages.flatMap((p) => p.items) ?? []).filter((r) => !r.id.startsWith("tmp-")).length;
+      }
+      const all = (res?.data?.pages ?? list.data?.pages ?? []).flatMap((p) => p.items).filter((r) => !r.id.startsWith("tmp-"));
+      setPicked(new Set(all.slice(0, cap).map((r) => r.id)));
+      if (total > cap) toast(t("table.select_all_capped", { count: cap, total }), "err");
+    } finally {
+      setSelectingAll(false);
+    }
+  };
   // 0103 (0.15.22): lock, unlock and void. Lock and void take a reason; the database decides every row. A row that is not eligible or is refused is named, never skipped silently.
   const lockRec = useRecordLock(key);
   const lockCol = useColumnLock(key);
@@ -707,13 +733,16 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   }));
   const fmtNow = new Date();
   // a rule on a column the screen does not offer (hidden from this reader, or gone from the register) never applies
-  const liveRules = tbl.rules?.filter((r) => formatCols.some((c) => c.id === r.col));
+  // Risks: until the person saves rules of their own, a past next review date shows red (built-in rule, RG-RSK)
+  const builtIn = key === "risks" && !tbl.rules && formatCols.some((c) => c.id === DEFAULT_REVIEW_RULE.col);
+  const liveRules = builtIn ? [DEFAULT_REVIEW_RULE] : tbl.rules?.filter((r) => formatCols.some((c) => c.id === r.col));
   const fmtOf = (r: (typeof items)[number], id: string) => {
     const c = fieldCols.find((x) => `f:${x.code}` === id);
     return c ? { v: r.data[c.code] as unknown, shown: showValue(c, r.data[c.code], i18n.language, t) } : { v: undefined, shown: undefined };
   };
   const cellFmt = (id: string, r: (typeof items)[number]) => {
     const x = fmtOf(r, id);
+    if (builtIn && isClosedRisk(r.data.status)) return undefined;
     return cellRule(liveRules, id, x.v, fmtNow, x.shown);
   };
   const rowFmt = (r: (typeof items)[number]) => rowRule(liveRules, (col) => fmtOf(r, col), fmtNow);
@@ -835,6 +864,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
         </div>
       )}
       <PmDuePanel registerKey={key} />
+      {key === 'issues' && <IssueStoppedPanel />}
       {/* W8: the shared table toolbar of the site-data screens (registers that list sites) */}
       <TableToolbar
         testid="register-toolbar"
@@ -1164,6 +1194,31 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
           ]}
           cell={cell}
           onOpen={setRecord}
+          text={(cid, r) => {
+            const fc = inlineField(cid);
+            const v = fc ? r.data[fc.code] : undefined;
+            return v === undefined || v === null ? "" : String(v);
+          }}
+          paste={(cid, r) => {
+            const fc = inlineField(cid);
+            const ok = !!fc && INLINE_TYPES.includes(fc.type) && !fc.read_only && (admin || (!fc.locked && !r.locked)) && !!r.allowed_actions?.includes("edit");
+            if (!fc || !ok) return { edit: null, save: () => undefined };
+            const cur = r.data[fc.code];
+            return {
+              edit: {
+                input: fc.type === "list" ? "list" : fc.type === "number" ? "number" : fc.type === "date" ? "date" : "text",
+                initial: cur === undefined || cur === null ? "" : String(cur),
+                options: fc.type === "list" ? (fc.options ?? []).map((o) => ({ value: o.value, label: (i18n.language === "ar" && o.label_ar) || o.label_en })) : undefined,
+              },
+              // one row can take several pasted cells: the next save uses the version the last one returned
+              save: async (v) => {
+                const base = pasted.current.get(r.id);
+                const rec = base && base.version > r.version ? base : r;
+                const saved = await save.mutateAsync({ record: rec, patch: { data: { [fc.code]: v } } });
+                pasted.current.set(r.id, saved);
+              },
+            };
+          }}
           canEdit={(cid, r) => {
             const fc = inlineField(cid);
             return (
@@ -1450,6 +1505,8 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             loaded={real.length}
             total={total}
             onClear={() => setPicked(new Set())}
+            onSelectAll={() => void selectAllMatching()}
+            selectAllBusy={selectingAll}
           >
             <button
               type="button"
