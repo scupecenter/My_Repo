@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Arabic OCR measurement on real scans (WH-23). Standard library only; needs the `tesseract` and `pdftoppm` programs on the PATH.
 
+Design, metrics, sample and proposed thresholds: docs/plans/specs/wh23-ocr-measurement.md.
+
 Reads a folder of scans that have a typed ground-truth text next to them, reads each scan with tesseract, and reports the character error rate (CER), the word error rate (WER), the
 digit recall and, when a small manifest is given, whether the document number and the date were found. It sends nothing anywhere, stores no scan, and prints no document text: the
 report holds numbers and (optionally hashed) file names only.
