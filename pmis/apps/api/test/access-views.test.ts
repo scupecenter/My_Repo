@@ -33,11 +33,11 @@ describe('GET /users/{id}/effective-access', () => {
 });
 
 describe('GET /permissions/unopenable-modules', () => {
-  it('lists only the eight watched modules and is refused without View on roles or users', async () => {
+  it('lists only the nine watched modules and is refused without View on roles or users', async () => {
     const api = await loggedIn(app, await makeAdmin(db));
     const r = await api.call('get', '/permissions/unopenable-modules');
     expect(r.status).toBe(200);
-    const watched = ['car_dispatcher', 'daily_plan', 'deliverables', 'financial_advances', 'incidents', 'invoices', 'lessons_learned', 'tools_equipment'];
+    const watched = ['car_dispatcher', 'competencies', 'daily_plan', 'deliverables', 'financial_advances', 'incidents', 'invoices', 'lessons_learned', 'tools_equipment'];
     for (const i of r.body.items) expect(watched).toContain(i.module_key);
     const a = await actor(app, db, { grants: [['sites', 'view']] });
     expect((await a.api.call('get', '/permissions/unopenable-modules')).status).toBe(403);
