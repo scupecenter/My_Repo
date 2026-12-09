@@ -287,7 +287,7 @@ export class LogsService {
     const header = ['at', 'action', 'entity_type', 'entity_id', 'site_id', 'region_id', 'module_key', 'actor_id', 'detail'];
     const lines = rows.map((r) => [r.at_text, r.action, r.entity_type, r.entity_id, r.site_id, r.region_id, r.module_key, r.actor_id, r.detail]);
     const csv = '\ufeff' + [header, ...lines].map((l) => l.map(csvCell).join(',')).join('\r\n') + '\r\n';
-    const name = `GSDN_GateStream_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.csv`;
+    const name = `GateStream_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.csv`;
     return { file: new StreamableFile(Buffer.from(csv, 'utf8'), { type: 'text/csv; charset=utf-8', disposition: attachmentHeader(name) }), headers: {} as Record<string, string> };
   }
 
