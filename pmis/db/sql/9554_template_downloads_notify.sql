@@ -14,6 +14,14 @@ CREATE TABLE public.template_downloads (
 );
 COMMENT ON TABLE public.template_downloads IS '9554: the latest template version each user downloaded; notified_version is the newest version they were told about.';
 
+-- Row-level security: on and forced. The app roles have no direct right on this table (app_grants.sql): the doors (owner pmis_definer)
+-- read and write it, and the reset owner bypasses row security by role. Definer-only policy.
+ALTER TABLE public.template_downloads ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.template_downloads FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS rls_definer ON public.template_downloads;
+CREATE POLICY rls_definer ON public.template_downloads FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.template_downloads TO pmis_definer;
+
 -- The door: the caller marks their own download (the download routes call it after the file is built).
 CREATE OR REPLACE FUNCTION template_download_mark(p_template text) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
