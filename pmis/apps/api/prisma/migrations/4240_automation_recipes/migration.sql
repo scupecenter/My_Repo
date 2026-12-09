@@ -447,6 +447,7 @@ ALTER TABLE public.automation_recipes OWNER TO pmis_definer;
 ALTER TABLE public.automation_runs OWNER TO pmis_definer;
 REVOKE ALL ON public.automation_recipes, public.automation_runs FROM PUBLIC;
 GRANT SELECT ON public.automation_recipes, public.automation_runs TO pmis_definer;
+GRANT SELECT, UPDATE ON public.automation_recipes, public.automation_runs TO pmis_reset_owner;
 GRANT SELECT, INSERT ON public.automation_runs TO pmis_definer;
 GRANT SELECT, INSERT ON public.notifications TO pmis_definer;
 GRANT SELECT, INSERT, UPDATE ON public.register_records TO pmis_definer;
