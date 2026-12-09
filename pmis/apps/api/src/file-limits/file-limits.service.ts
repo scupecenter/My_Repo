@@ -9,6 +9,7 @@ import { readEnvWithFallback } from '../config/env-fallback';
 import { limit } from '../ops/ops-limits';
 import { applyFileLimits, FILE_LIMIT_DEFAULTS, FILE_LIMIT_RANGES, type FileLimitKey } from './file-limits';
 import { fileLimitsPutSchema } from './file-limits.schema';
+import { applyContext, jobContext } from '../logs/context';
 
 interface LimitsJson {
   company_file_max_mb: number;
@@ -60,7 +61,11 @@ export class FileLimitsService implements OnModuleInit, OnModuleDestroy {
   /** Reads the effective limits outside any request. A failure keeps the previous values. */
   async refresh(): Promise<void> {
     try {
-      const rows = await this.db.client.$queryRaw<{ j: LimitsJson }[]>`SELECT file_limits_json() AS j`;
+      // the boot read has no session: it opens a signed job context (via = job, job_name = boot_config), which the SQL door accepts
+      const rows = await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext('boot_config'));
+        return tx.$queryRaw<{ j: LimitsJson }[]>`SELECT file_limits_json() AS j`;
+      });
       if (rows[0]) applyFileLimits(rows[0].j as unknown as Record<string, unknown>);
     } catch (e) {
       this.log.warn(`could not read the file limits, keeping the last values: ${(e as Error).message}`);
