@@ -25549,6 +25549,12 @@ export interface components {
             card_keys?: boolean;
             still?: boolean;
         };
+        /** @description 0.15.4131: links and relations gap 15: where absences are read as a warning (Settings > Interface). All off by default. Warning only, nothing is blocked or moved. A person sees only the absences they may already see. */
+        UiAbsenceWarnings: {
+            assignments?: boolean;
+            daily_plan?: boolean;
+            capacity?: boolean;
+        };
         /** @description 0.15.1421: G-2 follow-ups of the Acceptance Tests register, each one off by default (Settings > Registers > Acceptance tests). `fail_opens_snag` opens a QC snag for a saved test with result Fail (needs `snag_type_id`, `snag_severity`; `snag_scope` is CW or TE); `gate_requires_pass` keeps the gates in `gate_codes` blocked until the site has an approved test with result Pass; `pass_rate_in_report` adds the first-time pass rate to the contractor performance report (amber and red below the given percentages). */
         UiAcceptance: {
             fail_opens_snag?: boolean;
@@ -25637,6 +25643,7 @@ export interface components {
             dash_compare_all?: components["schemas"]["UiDashCompareAll"];
             dash_keyboard?: components["schemas"]["UiDashKeyboard"];
             dash_print?: components["schemas"]["UiDashPrint"];
+            absence_warnings?: components["schemas"]["UiAbsenceWarnings"];
             calendar_feed?: components["schemas"]["UiCalendarFeed"];
             derived_dates?: components["schemas"]["UiDerivedDates"];
             acceptance?: components["schemas"]["UiAcceptance"];
@@ -25667,6 +25674,7 @@ export interface components {
             dash_compare_all?: components["schemas"]["UiDashCompareAll"];
             dash_keyboard?: components["schemas"]["UiDashKeyboard"];
             dash_print?: components["schemas"]["UiDashPrint"];
+            absence_warnings?: components["schemas"]["UiAbsenceWarnings"];
             calendar_feed?: components["schemas"]["UiCalendarFeed"];
             derived_dates?: components["schemas"]["UiDerivedDates"];
             acceptance?: components["schemas"]["UiAcceptance"];
@@ -25941,6 +25949,8 @@ export interface components {
             actual_count: number;
             /** @description On a day up to today, fewer actual items than planned items. */
             below_target: boolean;
+            /** @description 0.15.4131. True when the switch absence_warnings.daily_plan is on, the assignee has an absence on the plan date and the caller may see it. Warning only. */
+            assignee_absent?: boolean;
             reason_missing: boolean;
             /** @description The copy taken when the day was locked. */
             frozen: boolean;
@@ -33065,6 +33075,13 @@ export interface components {
                     review?: number;
                     approve?: number;
                 };
+                /** @description 0.15.4131. Present only when the switch absence_warnings.capacity is on: the person has an absence today that the caller may see. */
+                absent_today?: boolean;
+                /**
+                 * Format: date
+                 * @description 0.15.4131. The last day of that absence.
+                 */
+                absent_until?: string | null;
             }[];
             no_holder: {
                 open: number;
