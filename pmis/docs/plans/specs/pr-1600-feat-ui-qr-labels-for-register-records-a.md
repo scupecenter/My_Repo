@@ -198,6 +198,6 @@ Tests:
 - `apps/web/src/pages/warehouseLogistics.test.tsx`
 Docs:
 - `docs/changelog-fragments/2026-12-01-qr-labels.md`
-- `docs/reference/legacy-dashboard/GSDN_Dashboard.html`
+- the legacy dashboard reference page under `docs/reference/legacy-dashboard/`
 - `docs/reference/legacy-dashboard/src/sheetjs.html`
 - `docs/spec/warehouse-qr-labels.md`
