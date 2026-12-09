@@ -362,6 +362,7 @@ Menu numbers (N-002): the Approvals and My Work totals are read on demand throug
 
 **Report windows (Settings > Security > Limits, migration 4011).** No table. `curve.default_weeks`, `weekly_pack.scurve_weeks` and `weekly_pack.top_risks` are entries of `ops_limits_catalogue()` (setting `ops.limits`, `PUT /settings/ops-limits`). Read in the API by the progress-curve service (the default window only; the request ceiling stays in code) and the weekly-pack service through `limit()`.
 
+**Rename code (DAY1-6).** The web sends `site-master-<menu>` screen keys for saved views and the filter builder of the Site Master menus (the server maps the old `site360-` key to the new one, 0158). UI and code only, no database object changes.
 **Delegation modules (gap 34).** `module_codes` becomes `delegation_grants` rows (every action per module); `deleg_covers` already matches a module and its screens. Read back by `modulesFromGrants`.
 
 **On-Air pulse on the site map (DAY1-3).** `marks()` sets `airPulse` for On-Air lights; `buildMapOption` draws them as the `air-pulse` series (slow soft ring); in-progress keeps the fast ripple; reduced motion and more than 300 On-Air sites keep them steady. Web only.
