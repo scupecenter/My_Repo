@@ -10242,7 +10242,7 @@
   },
   "calSync": {
     "title": "Calendar sync (Google and Outlook)",
-    "note": "Two-way sync with a person's own Google or Outlook calendar. Off until you turn it on. Each person connects their own calendar in their profile. Dated tasks of that person are copied to a calendar the app makes (GSDN My Work), and the person's own events are shown read only in the My Work calendar. The workspace wins: a change to a task overwrites its copy, and an outside event never changes a task. The provider is asked for changes on a schedule; nothing is open to the public.",
+    "note": "Two-way sync with a person's own Google or Outlook calendar. Off until you turn it on. Each person connects their own calendar in their profile. Dated tasks of that person are copied to a calendar the app makes (Sham My Work), and the person's own events are shown read only in the My Work calendar. The workspace wins: a change to a task overwrites its copy, and an outside event never changes a task. The provider is asked for changes on a schedule; nothing is open to the public.",
     "on": "Calendar sync is on",
     "off": "Calendar sync is off",
     "locked": "The export lock is on, so nothing is synced.",
