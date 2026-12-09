@@ -126,9 +126,13 @@ describe('sign-in rate limits (migration 0563)', () => {
     const r = await read(admin);
     const byKey = Object.fromEntries((r.body.items as { key: string; value: number; group: string }[]).map((i) => [i.key, i]));
     expect(['login.ip_attempts', 'login.ip_window_seconds', 'login.ip_base_seconds', 'login.ip_max_seconds', 'login.identifier_attempts'].map((k) => byKey[k]?.value)).toEqual([10, 900, 2, 60, 5]);
+    // 9345 (SEC-LOCKOUT-LIMITS-SETTINGS): the two-factor code tries per account are their own limit, not the address one.
+    expect(byKey['login.two_factor_attempts']).toMatchObject({ value: 5, group: 'sessions', unit: 'attempts', default: 5, min: 3, max: 50, is_default: true });
     expect(loginLimits()).toEqual({ perIp: 10, windowMs: 900_000, baseSeconds: 2, maxSeconds: 60, perIdentifier: 5 });
     const tag = etag(r);
     expect((await put(admin, { values: { 'login.ip_attempts': 1 }, reason: REASON }, tag)).status).toBe(422);
+    expect((await put(admin, { values: { 'login.two_factor_attempts': 2 }, reason: REASON }, tag)).status).toBe(422);
+    expect((await put(admin, { values: { 'login.two_factor_attempts': 51 }, reason: REASON }, tag)).status).toBe(422);
     expect((await put(admin, { values: { 'login.ip_base_seconds': 30, 'login.ip_max_seconds': 10 }, reason: REASON }, tag)).status).toBe(422);
     const ok = await put(admin, { values: { 'login.ip_attempts': 20, 'login.ip_window_seconds': 600, 'login.identifier_attempts': 8 }, reason: REASON }, tag);
     expect(ok.status).toBe(200);
