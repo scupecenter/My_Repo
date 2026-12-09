@@ -28,6 +28,13 @@ describe('the approver stand-in prompt', () => {
     await userEvent.click(await screen.findByTestId('standin-open'));
     await waitFor(() => expect(screen.getByTestId('deleg-rights')).toBeInTheDocument());
   });
+  it('names the suggested stand-in on the waiting row (E10, batch 5)', async () => {
+    await signIn('pm');
+    page();
+    expect(await screen.findByTestId('approval-standin-10000000-0000-4000-8000-000000000001-60000000-0000-4000-8000-000000000006')).toHaveTextContent('Test Engineer One');
+    await userEvent.click(screen.getByTestId('approval-open-10000000-0000-4000-8000-000000000001'));
+    expect(await screen.findByTestId('approval-standins')).toHaveTextContent('Test PM One');
+  });
   it('is not shown with nothing waiting', async () => {
     await signIn('pm'); waiting(0);
     page();

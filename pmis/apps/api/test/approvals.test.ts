@@ -192,3 +192,29 @@ describe('POST /approvals/bulk', () => {
     }
   });
 });
+
+describe('GET /approvals stand-in suggestion (E10, batch 5, 0.15.9542)', () => {
+  it('names the people holding an active delegation from a holder of the waiting level; expired or revoked delegations stay out', async () => {
+    const a = await actor(app, db, { level: 'approve' });
+    const standin = await actor(app, db, { level: 'entry' });
+    const expired = await actor(app, db, { level: 'entry' });
+    const s1 = await site();
+    const t = await makeTask(db, s1, 'A1', 'in_approval');
+    await setCell(db, 'A1', REGION, 'approve', { user: [a.user.id] });
+    await db.query(
+      `INSERT INTO delegations (from_user_id, target_kind, target_user_id, is_full, all_regions, valid_from, reason)
+       VALUES ($1, 'user', $2, true, true, now() - interval '1 minute', 'stand-in test')`,
+      [a.user.id, standin.user.id]);
+    await db.query(
+      `INSERT INTO delegations (from_user_id, target_kind, target_user_id, is_full, all_regions, valid_from, valid_to, reason)
+       VALUES ($1, 'user', $2, true, true, now() - interval '2 days', now() - interval '1 day', 'expired stand-in')`,
+      [a.user.id, expired.user.id]);
+    const res = await a.api.call('get', '/approvals?tab=approve');
+    expect(res.status).toBe(200);
+    const item = (res.body.items as { task: { id: string }; stand_ins?: { id: string; name: string; for_name: string }[] }[]).find((i) => i.task.id === t);
+    const si = item?.stand_ins ?? [];
+    expect(si.map((x) => x.id)).toContain(standin.user.id);
+    expect(si.find((x) => x.id === standin.user.id)?.for_name).toBeTruthy();
+    expect(si.map((x) => x.id)).not.toContain(expired.user.id);
+  });
+});

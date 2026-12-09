@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { startApp, superDbDash } from './helpers';
+import { makeAdmin, startApp, superDbDash } from './helpers';
 import { actor } from './wf-helpers';
 import type { Actor } from './wf-helpers';
 
@@ -89,4 +89,48 @@ describe.skipIf(!ON)('load test: 100 users, 1000 sites', () => {
     expect(bad.slice(0, 5)).toEqual([]);
     expect(pct(all, 95)).toBeLessThan(2000);
   }, 900_000);
+});
+
+describe.skipIf(!ON)('load test: the Report Center and PDF (batch 5 gap review, 0.15.9542)', () => {
+  const RC_USERS = Number(process.env.LOAD_RC_USERS ?? 10);
+  const RC_PDF = Number(process.env.LOAD_RC_PDF ?? 2);
+  const RC_DEADLINE_MS = Number(process.env.LOAD_RC_TIMEOUT_MS ?? 900_000);
+  it('many report runs at once: every start is a 202, every job finishes, none fails', async () => {
+    const rcUsers: Actor[] = [];
+    for (let i = 0; i < RC_USERS; i++) rcUsers.push(await actor(app, db, { regions: null, grants: [['sites', 'view'], ['sites', 'export']] }));
+    const adminApi = (await makeAdmin(db, app)).api;
+    const started = performance.now();
+    const starts = await Promise.all([
+      ...rcUsers.map(async (u) => {
+        const t0 = performance.now();
+        const res = await u.api.call('post', '/exports/master', { parts: ['sites'], regions: [1] });
+        return { status: res.status, id: res.body?.id as string | undefined, ms: performance.now() - t0 };
+      }),
+      ...Array.from({ length: RC_PDF }, async () => {
+        const t0 = performance.now();
+        const res = await adminApi.call('post', '/exports/master', { pack: 'weekly', format: 'pdf' });
+        return { status: res.status, id: res.body?.id as string | undefined, ms: performance.now() - t0 };
+      }),
+    ]);
+    const bad = starts.filter((x) => x.status !== 202 || !x.id);
+    expect(bad.map((x) => x.status)).toEqual([]);
+    const startP95 = pct(starts.map((x) => x.ms).sort((a, b) => a - b), 95);
+    const pending = new Map(starts.map((x) => [x.id as string, x.id as string]));
+    const failed: string[] = [];
+    const deadline = performance.now() + RC_DEADLINE_MS;
+    while (pending.size > 0 && performance.now() < deadline) {
+      await new Promise((ok) => setTimeout(ok, 5000));
+      for (const id of [...pending.keys()]) {
+        const res = await adminApi.call('get', `/exports/master?limit=50`);
+        const job = (res.body.items as { id: string; status: string }[]).find((j) => j.id === id);
+        if (job?.status === 'done') pending.delete(id);
+        else if (job?.status === 'failed') { failed.push(id); pending.delete(id); }
+      }
+    }
+    const wall = (performance.now() - started) / 1000;
+    console.log(`Report Center load: ${starts.length} runs (${RC_PDF} pdf), start p95 ${Math.round(startP95)} ms, all jobs finished in ${wall.toFixed(1)} s, ${failed.length} failed, ${pending.size} still open at the deadline.`);
+    expect(failed).toEqual([]);
+    expect([...pending.keys()]).toEqual([]);
+    expect(startP95).toBeLessThan(2000);
+  }, 1_200_000);
 });

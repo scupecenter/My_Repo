@@ -58,6 +58,8 @@ type MockTask = TaskSummary & {
   /** Generated site-grid tasks (mocks/sites.ts) carry their own slots, steps and comments once touched. */
   claimed_by?: UserRef; actual_start?: string | null; claim_pool?: boolean;
   gen?: boolean; slots?: DocumentSlot[]; steps?: WorkflowStep[]; comments?: Comment[]; locks?: { kind: 'predecessor_not_approved' | 'gate_closed'; message: string; ref_code?: string }[];
+  /** E10 (batch 5, 0.15.9542): the stand-in suggestion shown on the approvals row. */
+  stand_in?: { id: string; name: string; for_name: string };
 };
 
 const mk = (n: number, site: string, region: number, code: string, name: string, kind: 'review' | 'approve', by: string, extra: Partial<TaskSummary> & { claim_pool?: boolean } = {}, state?: TaskSummary['state']): MockTask => ({
@@ -73,7 +75,7 @@ const mk = (n: number, site: string, region: number, code: string, name: string,
 
 const fresh = () => ({
   tasks: [
-    mk(1, 'WM105', 3, 'D14', 'PAT · NOC alarms', 'approve', '1204'),
+    { ...mk(1, 'WM105', 3, 'D14', 'PAT · NOC alarms', 'approve', '1204'), stand_in: { id: '60000000-0000-4000-8000-000000000006', name: 'Test Engineer One', for_name: 'Test PM One' } },
     mk(2, 'GM117', 6, 'A2', 'TSSR approval', 'approve', '1102'),
     mk(3, 'MI129', 2, 'A3', 'Site acquisition · contract signed', 'approve', '1102'),
     mk(4, 'SB121', 7, 'D16', 'TE PAC', 'approve', '1205'),
@@ -345,6 +347,7 @@ export function toApproval(t: MockTask): ApprovalItem {
   return {
     task: toSummary(t), level_kind: t.level_kind, waiting_since: t.waiting_since, submitted_by: staffRef(byId(t.submitted_by)),
     documents_summary: slots.map((x) => ({ slot_id: x.id, name: x.name_en, status: x.status, file_count: x.files.length })),
+    ...(t.stand_in ? { stand_ins: [t.stand_in] } : {}),
   };
 }
 

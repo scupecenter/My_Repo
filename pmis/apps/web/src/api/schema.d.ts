@@ -22277,6 +22277,16 @@ export interface components {
                 status: "missing" | "uploaded" | "in_review" | "approved" | "rejected" | "not_required";
                 file_count: number;
             }[];
+            /**
+             * @description 0.15.9542 (batch 5, E10): the stand-in suggestion of the waiting level: people holding an active delegation (covering Sites, valid now, not revoked) from a holder the level waits on, at most three. A hint only; acting checks the rights as ever.
+             */
+            stand_ins?: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                /** @description The holder the stand-in can act for. */
+                for_name: string;
+            }[];
         };
         MatrixCell: {
             /** Format: uuid */
