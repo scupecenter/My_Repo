@@ -12,9 +12,13 @@ const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
 async function scan(page: Page, name: string, into?: string[]) {
   const res = await new AxeBuilder({ page }).withTags(TAGS).analyze();
-  const soft = res.violations.filter((v) => v.impact === 'moderate' || v.impact === 'minor');
+  // V10: scrollable regions must be keyboard-reachable. Run the rule explicitly and fail on it at any impact,
+  // so a tag/impact change in axe cannot silently drop it from this gate.
+  const scrollRes = await new AxeBuilder({ page }).withRules(['scrollable-region-focusable']).analyze();
+  const violations = [...res.violations, ...scrollRes.violations.filter((v) => !res.violations.some((x) => x.id === v.id))];
+  const soft = violations.filter((v) => v.id !== 'scrollable-region-focusable' && (v.impact === 'moderate' || v.impact === 'minor'));
   if (soft.length) console.log(`a11y ${name}: ${soft.length} moderate/minor: ${soft.map((v) => `${v.id}(${v.nodes.length})`).join(', ')}`);
-  const hard = res.violations.filter((v) => (v.impact === 'serious' || v.impact === 'critical') && !KNOWN.has(v.id));
+  const hard = violations.filter((v) => (v.id === 'scrollable-region-focusable' || v.impact === 'serious' || v.impact === 'critical') && !KNOWN.has(v.id));
   const report = hard.map((v) => `${v.impact} ${v.id} x${v.nodes.length}: ${v.help}\n    ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join('\n    ')}`);
   if (into) { into.push(...report.map((r) => `[${name}] ${r}`)); return; }
   expect(report, `${name}\n${report.join('\n')}`).toEqual([]);
@@ -29,7 +33,7 @@ const PAGES: { name: string; path: string; testid: string }[] = [
 
 for (const c of [{ locale: 'en', theme: 'light' }, { locale: 'ar', theme: 'dark' }] as const) {
   test(`a11y: sign-in page (${c.locale}/${c.theme})`, async ({ page }) => {
-    await page.addInitScript(([l, t]) => { localStorage.setItem('pmis.locale', l); localStorage.setItem('pmis.theme', t); }, [c.locale, c.theme]);
+    await page.addInitScript(([l, t]) => { localStorage.setItem('sham.locale', l); localStorage.setItem('sham.theme', t); }, [c.locale, c.theme]);
     await page.goto('/login');
     await expect(page.getByTestId('login-submit')).toBeVisible();
     await scan(page, `login ${c.locale}/${c.theme}`);
@@ -39,7 +43,7 @@ for (const c of [{ locale: 'en', theme: 'light' }, { locale: 'ar', theme: 'dark'
     // One test walks four screens against a dev server that compiles each screen on first visit; on a busy runner that takes 25 s or more,
     // so the shared 30 s limit of the suite is too tight for this one test. Each step keeps its own checks.
     test.setTimeout(120_000);
-    await page.addInitScript(([l, t]) => { localStorage.setItem('pmis.locale', l); localStorage.setItem('pmis.theme', t); }, [c.locale, c.theme]);
+    await page.addInitScript(([l, t]) => { localStorage.setItem('sham.locale', l); localStorage.setItem('sham.theme', t); }, [c.locale, c.theme]);
     await login(page, 'pm');
     const found: string[] = [];
     for (const p of PAGES) {
