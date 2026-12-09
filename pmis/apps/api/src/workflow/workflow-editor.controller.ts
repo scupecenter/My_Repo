@@ -155,6 +155,17 @@ export class WorkflowEditorController {
     return this.tag(res, await this.editor.setClosing(auth, version, task, ifMatch, body));
   }
 
+  @Put('versions/:version/tasks/:task/repeatable')
+  async setRepeatable(@Auth() auth: AuthContext, @Param('version', ParseIntPipe) version: number, @Param('task') task: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<Json> {
+    return this.tag(res, await this.editor.setRepeatable(auth, version, task, ifMatch, body));
+  }
+
+  @Post('task-instances')
+  @HttpCode(201)
+  async addTaskInstance(@Auth() auth: AuthContext, @Body() body: unknown): Promise<Json> {
+    return this.editor.addTaskInstance(auth, body);
+  }
+
   @Put('versions/:version/tasks/:task/successors')
   async setSuccessors(@Auth() auth: AuthContext, @Param('version', ParseIntPipe) version: number, @Param('task') task: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<Json> {
     return this.tag(res, await this.editor.setSuccessors(auth, version, task, ifMatch, body));

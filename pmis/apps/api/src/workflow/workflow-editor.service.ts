@@ -14,6 +14,8 @@ import { DbService } from '../db/db.service';
 const condition = z.object({ type: z.string(), ref: z.string().optional(), accept_na: z.boolean().optional(), offset_wd: z.number().int().min(-365).max(365).optional() }).strict();
 const reason = z.string().trim().min(3).max(1000);
 const closingBody = z.object({ closing: z.boolean(), reason }).strict();
+const repeatableBody = z.object({ repeatable: z.boolean(), reason }).strict();
+const addInstanceBody = z.object({ site_id: uuidSchema, task_def_id: uuidSchema, reason }).strict();
 const slaRuleBody = z.object({
   min_working_days: z.number().int().min(0).max(365), max_working_days: z.number().int().min(0).max(365), start_event: z.string().trim().min(1).max(60),
   unit: z.enum(['working', 'calendar']).default('working'), calendar_code: z.string().trim().min(1).max(60).default('default'),
@@ -197,6 +199,21 @@ export class WorkflowEditorService {
     const b = parse(closingBody, raw);
     const etag = await this.gate(auth, 'task_definitions', 'edit', ifMatch);
     return this.one(Prisma.sql`SELECT admin_wf_task_closing(${version}::int, ${etag}::int, ${task}::text, ${b.closing}::boolean, ${b.reason}::text) AS r`);
+  }
+
+  /** Migration 1779: a task type can be flagged repeatable (several tasks of that type inside one site). Draft versions only; default OFF. */
+  async setRepeatable(auth: AuthContext, version: number, task: string, ifMatch: string | undefined, raw: unknown): Promise<Json> {
+    const b = parse(repeatableBody, raw);
+    const etag = await this.gate(auth, 'task_definitions', 'edit', ifMatch);
+    return this.one(Prisma.sql`SELECT admin_wf_task_repeatable(${version}::int, ${etag}::int, ${task}::text, ${b.repeatable}::boolean, ${b.reason}::text) AS r`);
+  }
+
+  /** Migration 1779: add instance n+1 of a repeatable task type on a site (refused for a type that is not repeatable). */
+  async addTaskInstance(auth: AuthContext, raw: unknown): Promise<Json> {
+    const b = parse(addInstanceBody, raw);
+    await this.access.requireAdmin('task_definitions', 'edit');
+    await this.stepUp.require(auth);
+    return this.one(Prisma.sql`SELECT jsonb_build_object('task_id', task_add_instance(${b.site_id}::uuid, ${b.task_def_id}::uuid, ${b.reason}::text)) AS r`);
   }
 
   async setPredecessors(auth: AuthContext, version: number, task: string, ifMatch: string | undefined, raw: unknown): Promise<Json> {
