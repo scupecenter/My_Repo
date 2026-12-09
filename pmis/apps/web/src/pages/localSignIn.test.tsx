@@ -240,7 +240,7 @@ describe('hybrid mode list', () => {
       'POST /auth/local/login', 'POST /auth/local/password', 'POST /auth/local/password-reset/request', 'POST /auth/local/password-reset/confirm', 'POST /auth/local/step-up',
       // contract 0.5.0: two-factor
       'POST /auth/local/2fa', 'POST /auth/local/2fa/device-code', 'POST /auth/local/2fa/passkey/options', 'POST /auth/local/2fa/passkey', 'POST /auth/local/2fa/enrol/start',
-      'POST /auth/local/2fa/enrol/confirm', 'POST /auth/local/2fa/recovery-codes', 'GET /auth/session', 'POST /auth/logout', 'GET /me',
+      'POST /auth/local/2fa/enrol/confirm', 'POST /auth/local/2fa/recovery-codes', 'GET /auth/session',  'POST /auth/logout', 'GET /me',
       'GET /users', 'GET /users/picker', 'GET /users/deleted', 'POST /users', 'GET /users/:id',
       'PATCH /users/:id', 'POST /users/:id/password-reset', 'PUT /users/:id/two-factor', 'POST /users/:id/two-factor/reset', 'POST /users/:id/two-factor/enrol-code',
       'POST /users/:id/delete', 'POST /users/:id/restore', 'GET /groups', 'GET /groups/:id', 'POST /groups/:id/members',
