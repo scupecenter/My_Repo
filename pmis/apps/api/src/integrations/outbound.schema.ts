@@ -16,7 +16,6 @@ export const OUTBOUND_EVENT_KINDS = [
   "record_status_changed",
   "record_approved",
   "record_deleted",
-  "bi_dataset_changed",
   "sla_not_started",
   "sla_missing_attachment",
   "sla_escalation",
@@ -39,6 +38,7 @@ export const OUTBOUND_EVENT_KINDS = [
   "record_rejected",
   "record_cancelled",
   "gate_passed",
+  "bi_dataset_changed",
 ] as const;
 
 const reason = z.string().trim().min(3).max(1000);

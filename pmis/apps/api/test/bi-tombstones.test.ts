@@ -54,15 +54,40 @@ async function readAs(userId: string, since: string | null = null): Promise<{ ro
   }
 }
 
+/** Runs fn in a transaction under a signed job context (job null: no context at all). */
+async function asJob<T>(job: string | null, fn: () => Promise<T>): Promise<T> {
+  await db.query('BEGIN');
+  try {
+    if (job) await beginAs(db, null, { via: 'job', jobName: job });
+    const r = await fn();
+    await db.query('COMMIT');
+    return r;
+  } catch (e) {
+    await db.query('ROLLBACK');
+    throw e;
+  }
+}
+
+describe('BI feed doors prove their caller in the database (1841, 1842)', () => {
+  it('bi_tombstone_record and bi_dataset_changed_emit refuse an unsigned session and accept a signed job context', async () => {
+    await expect(asJob(null, () => db.query('SELECT bi_tombstone_record($1, $2, $3)', [DS, 'U-1', 5]))).rejects.toThrow(/permission denied/);
+    await expect(asJob(null, () => db.query('SELECT bi_dataset_changed_emit($1)', [DS]))).rejects.toThrow(/permission denied/);
+    await expect(asJob('expiry_radar', () => db.query('SELECT bi_tombstone_record($1, $2, $3)', [DS, 'U-1', 5]))).rejects.toThrow(/permission denied/);
+    await expect(asJob('expiry_radar', () => db.query('SELECT bi_dataset_changed_emit($1)', [DS]))).rejects.toThrow(/permission denied/);
+    await asJob('bi_feed', () => db.query('SELECT bi_dataset_changed_emit($1)', [DS]));
+    expect((await q(db, 'SELECT 1 FROM bi_tombstones WHERE dataset = $1 AND row_key = $2', [DS, 'U-1'])).length).toBe(0);
+  });
+});
+
 describe('BI tombstones (migration 1842)', () => {
   it('records one row per (dataset, row_key) and freshens it on a re-delete', async () => {
-    await asJob(() => q(db, 'SELECT bi_tombstone_record($1, $2, $3)', [DS, 'S-1', 5]));
-    await asJob(() => q(db, 'SELECT bi_tombstone_record($1, $2, $3)', [DS, 'S-2', 6]));
-    await asJob(() => q(db, 'SELECT bi_tombstone_record($1, $2, $3)', [DS, 'G-1', null]));
+    await asJob('bi_feed', () => db.query('SELECT bi_tombstone_record($1, $2, $3)', [DS, 'S-1', 5]));
+    await asJob('bi_feed', () => db.query('SELECT bi_tombstone_record($1, $2, $3)', [DS, 'S-2', 6]));
+    await asJob('bi_feed', () => db.query('SELECT bi_tombstone_record($1, $2, $3)', [DS, 'G-1', null]));
     let rows = await q<{ row_key: string; deleted_at: string }>(db, 'SELECT row_key, deleted_at::text FROM bi_tombstones WHERE dataset = $1 ORDER BY row_key', [DS]);
     expect(rows.map((r) => r.row_key)).toEqual(['G-1', 'S-1', 'S-2']);
     const first = rows.find((r) => r.row_key === 'S-1')!.deleted_at;
-    await asJob(() => q(db, 'SELECT bi_tombstone_record($1, $2, $3)', [DS, 'S-1', 5]));
+    await asJob('bi_feed', () => db.query('SELECT bi_tombstone_record($1, $2, $3)', [DS, 'S-1', 5]));
     rows = await q(db, 'SELECT row_key, deleted_at::text FROM bi_tombstones WHERE dataset = $1 ORDER BY row_key', [DS]);
     expect(rows.length).toBe(3);
     expect(rows.find((r) => r.row_key === 'S-1')!.deleted_at >= first).toBe(true);
@@ -83,8 +108,8 @@ describe('BI tombstones (migration 1842)', () => {
   });
 
   it('refuses a malformed dataset key on write and read', async () => {
-    await expect(asJob(() => db.query('SELECT bi_tombstone_record($1, $2, $3)', ['Bad Key', 'S-9', 5]))).rejects.toThrow();
-    await expect(asJob(() => db.query('SELECT bi_tombstone_record($1, $2, $3)', [DS, '', 5]))).rejects.toThrow();
+    await expect(asJob('bi_feed', () => db.query('SELECT bi_tombstone_record($1, $2, $3)', ['Bad Key', 'S-9', 5]))).rejects.toThrow(/not a dataset key/);
+    await expect(asJob('bi_feed', () => db.query('SELECT bi_tombstone_record($1, $2, $3)', [DS, '', 5]))).rejects.toThrow(/not a row key/);
     await expect(db.query('SELECT * FROM bi_tombstones_read($1)', ['Bad Key'])).rejects.toThrow();
   });
 });

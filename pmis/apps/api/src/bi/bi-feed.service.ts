@@ -7,6 +7,7 @@ import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { BI_DATASET_SOURCE, BI_SINCE_RE, type BiColumn, type BiDatasetInfo, type BiDatasetSource } from './bi-dataset-source';
 import { BI_METRIC_DICTIONARY, type BiMetricDef } from './bi-metric-dictionary';
+import { MaskedFieldsService, maskRun } from '../common/masked-fields.service';
 
 const rowsQuery = z.object({
   page: z.coerce.number().int().min(1).max(100000).default(1),
@@ -29,7 +30,7 @@ export interface BiRows {
  */
 @Injectable()
 export class BiFeedService {
-  constructor(private readonly db: DbService, @Inject(BI_DATASET_SOURCE) private readonly source: BiDatasetSource) {}
+  constructor(private readonly db: DbService, @Inject(BI_DATASET_SOURCE) private readonly source: BiDatasetSource, private readonly masked: MaskedFieldsService) {}
 
   private async gate(): Promise<number> {
     const rows = await this.db.tx.$queryRaw<{ cap: number }[]>(Prisma.sql`SELECT bi_feed_gate() AS cap`);
@@ -48,7 +49,9 @@ export class BiFeedService {
     await this.audit(auth, 'dictionary', list.length, 1);
     const byKey = new Map(BI_METRIC_DICTIONARY.map((e) => [e.dataset, e.metrics]));
     const keys = new Set(list.map((d) => d.key));
-    return { entries: list.map((d) => ({ ...d, metrics: byKey.get(d.key) ?? [], deletes: keys.has(`${d.key}__deletes`) })) };
+    const hidden = await this.masked.forScope('feed');
+    const shown = (ms: BiMetricDef[]) => ms.filter((m) => !hidden.has(m.code));
+    return { entries: list.map((d) => ({ ...d, metrics: shown(byKey.get(d.key) ?? []), deletes: keys.has(`${d.key}__deletes`) })) };
   }
 
   async datasets(auth: AuthContext): Promise<{ datasets: BiDatasetInfo[]; row_cap: number; daily_budget: number; daily_used: number }> {
@@ -63,7 +66,8 @@ export class BiFeedService {
     const cap = await this.gate();
     const q = parse(rowsQuery, rawQuery ?? {});
     const size = Math.min(q.page_size ?? cap, cap);
-    const run = await this.source.read(auth, key, { ...(q.region_id !== undefined ? { region_id: q.region_id } : {}), ...(q.from ? { from: q.from } : {}), ...(q.to ? { to: q.to } : {}), ...(q.since ? { since: q.since } : {}) });
+    const raw = await this.source.read(auth, key, { ...(q.region_id !== undefined ? { region_id: q.region_id } : {}), ...(q.from ? { from: q.from } : {}), ...(q.to ? { to: q.to } : {}), ...(q.since ? { since: q.since } : {}) });
+    const run = maskRun(raw, await this.masked.forScope('feed'));
     if (!run) throw problems.notFound('Dataset');
     const start = (q.page - 1) * size;
     const slice = run.rows.slice(start, start + size);
