@@ -1,4 +1,4 @@
-# Contractor merge: merge a duplicate contractor into the one that stays (Telecom Site Delivery Workspace)
+# Contractor merge: merge a duplicate contractor into the one that stays (Sham PMIS)
 
 Builds on extra-6 (site merge, 0823, spec `docs/plans/specs/extra-6-merge-sites.md`) and the DI-5 merge gate (1850, spec `docs/plans/specs/di5-merge-gate.md`). Migration 1851, contract 0.15.1851.
 

@@ -1,4 +1,4 @@
-# DI-5 merge gate: who may merge duplicate sites (Telecom Site Delivery Workspace)
+# DI-5 merge gate: who may merge duplicate sites (Sham PMIS)
 
 Builds on extra-6 (migration 0823, spec `docs/plans/specs/extra-6-merge-sites.md`) and the intake stack (DI-1 to DI-5). Migration 1635, contract 0.15.1635.
 
