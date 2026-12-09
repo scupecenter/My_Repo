@@ -2942,8 +2942,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Proposed planned dates of the tasks of a site, from predecessors and work calendars (0.15.463, A4)
-         * @description 0.15.463 (migration 0603). Needs `sites` view in the site's region (404 otherwise). Computed on read. `reason` explains a task without a proposal: `no_predecessor`, `predecessor_undated`, `no_rule`, `has_actual`, `closed`. Empty `items` when the rules are switched off.
+         * Proposed planned dates of the tasks of a site, from predecessors and work calendars (0.15.603, A4)
+         * @description 0.15.603 (migration 0603). Needs `sites` view in the site's region (404 otherwise). Computed on read. `reason` explains a task without a proposal: `no_predecessor`, `predecessor_undated`, `no_rule`, `has_actual`, `closed`. Empty `items` when the rules are switched off.
          */
         get: operations["getSitePlannedDates"];
         put?: never;
@@ -2966,8 +2966,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Confirm the proposed planned dates of chosen tasks (0.15.463, A4)
-         * @description 0.15.463 (migration 0603). Needs `sites` edit in the site's region (403 `action_forbidden`). Each task takes the proposal current at the time of the call; a task without a proposal or already on it is counted in `skipped`. One audit record per task (`task_planned_date_proposal_applied`).
+         * Confirm the proposed planned dates of chosen tasks (0.15.603, A4)
+         * @description 0.15.603 (migration 0603). Needs `sites` edit in the site's region (403 `action_forbidden`). Each task takes the proposal current at the time of the call; a task without a proposal or already on it is counted in `skipped`. One audit record per task (`task_planned_date_proposal_applied`).
          */
         post: operations["applySitePlannedDates"];
         delete?: never;
@@ -6210,13 +6210,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Rules of the proposed planned dates (0.15.463, A4)
-         * @description 0.15.463 (migration 0603). Every signed-in user. Without a saved value: enabled, basis `max`, cascade true.
+         * Rules of the proposed planned dates (0.15.603, A4)
+         * @description 0.15.603 (migration 0603). Every signed-in user. Without a saved value: enabled, basis `max`, cascade true.
          */
         get: operations["getPlanRules"];
         /**
          * Set the rules of the proposed planned dates (Administration > Settings > Planned dates)
-         * @description 0.15.463 (migration 0603): System Admin or a delegate of `admin.settings` edit for all regions (403), a reason of at least 3 characters and If-Match. Closed body: enabled, basis (`max` or `min`), cascade. Audited (`plan_rules_update`).
+         * @description 0.15.603 (migration 0603): System Admin or a delegate of `admin.settings` edit for all regions (403), a reason of at least 3 characters and If-Match. Closed body: enabled, basis (`max` or `min`), cascade. Audited (`plan_rules_update`).
          */
         put: operations["setPlanRules"];
         post?: never;
