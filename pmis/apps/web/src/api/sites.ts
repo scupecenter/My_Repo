@@ -207,7 +207,7 @@ export function useDiscardSiteDraft() {
 export function useDecideSiteDraft() {
   const qc = useQueryClient();
   return useMutation<SiteDraft, ApiError, { draft: SiteDraft; action: 'approve' | 'reject'; note?: string }>({
-    mutationFn: ({ draft, action, note }) => api.post<SiteDraft>(`/site-drafts/${draft.id}/decide`, { version: draft.version, body: { action, ...(note ? { note } : {}) } }),
+    mutationFn: ({ draft, action, note }) => api.post<SiteDraft>(`/site-drafts/${draft.id}/decide`, { version: draft.version, idempotencyKey: crypto.randomUUID(), body: { action, ...(note ? { note } : {}) } }),
     onSettled: () => settleDrafts(qc),
   });
 }
