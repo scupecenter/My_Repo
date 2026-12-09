@@ -9,7 +9,7 @@ info:
     - 0.15.601 (2026-12-09): send a report to system users and the delivery log (migration 0813, mirror `db/sql/813_report_deliveries.sql`). Additive. `POST` `/reports/{key}/send` saves a snapshot, logs each recipient and queues a text mail with a link and no data (recipients are active system users only, 422 otherwise); `GET` `/reports/deliveries` is the caller's own sends, newest first (a System Admin with Settings view sees all); `GET` `/reports/deliveries/{id}/snapshot` returns the saved figures to their sender or that admin (404 otherwise). New door tables `report_deliveries` and `report_delivery_recipients` (RLS enabled and forced, definer-only policies, KEEP in the data reset).
     - 0.15.815 (2026-12-09): report schedules (migration 0815, mirror `db/sql/815_report_schedules.sql`). Additive. `GET` `/reports/schedules` lists the caller's own live schedules with the state of the unattended switch; `PUT` `/reports/schedules` creates one or, with `id`, changes one of the caller's own (404 for anyone else's; recipients are active system users only, 422 otherwise); `DELETE` `/reports/schedules/{id}` hides the row, which stays. New door table `report_schedules` (RLS enabled and forced, definer-only policy, KEEP in the data reset).
     - 0.15.817 (2026-12-09): the Report Center settings (migration 0817, mirror `db/sql/817_report_settings.sql`). Additive. `GET` `/settings/reports` is read by any signed-in user and carries an ETag; `PUT` changes the settings (System Admin or an all-regions settings delegate, reason, If-Match, audited). No permission key.
-    - 0.15.854 (2026-12-09): a report notice goes to saved company contacts (migration 0854, mirror `db/sql/854_report_company_contacts.sql`). Additive. New `POST` `/reports/{key}/send-contacts`: a text notice with no figures, no file and no link to the active contacts of active companies, behind the switch in Settings > Data > Reports (OFF by default, System Admin or all-regions settings delegate, reason, If-Match, audited `reports_company_contacts_update`); the figures are saved as a snapshot and each contact is logged in the new door table `report_delivery_contacts` (RLS enabled and forced, definer-only policy). The export lock applies. No permission key.
+    - 0.15.9731 (2026-12-09): a report notice goes to saved company contacts (migration 0854, mirror `db/sql/854_report_company_contacts.sql`). Additive. New `POST` `/reports/{key}/send-contacts`: a text notice with no figures, no file and no link to the active contacts of active companies, behind the switch in Settings > Data > Reports (OFF by default, System Admin or all-regions settings delegate, reason, If-Match, audited `reports_company_contacts_update`); the figures are saved as a snapshot and each contact is logged in the new door table `report_delivery_contacts` (RLS enabled and forced, definer-only policy). The export lock applies. No permission key.
     - 0.15.6021 (2026-12-04): item 29, recurrence of and the carry-over of open meeting actions (migration 6021, mirror `db/sql/6021_recurrence_carry_over.sql`; spec `docs/spec/recurrence-and-carry-over.md`). Additive. (1) `RegisterRecord.recurrence_of` (`id`, `state`; absent when empty): the previous occurrence of a recurring record, set by the schedule job (`pm_schedule_mark_generated`) when it opens the next one; read under the caller's own visibility. New column `register_records.recurrence_of_entity_id`. (2) The setting `meetings.carry_over` (`enabled`, default false) with `GET`/`PUT /settings/meeting-carry-over` (`admin.settings`, reason, If-Match, audit `meeting_carry_over_update`). (3) `GET /registers/meetings/records/{record_id}/carry-state` and `POST /registers/meetings/records/{record_id}/carry-actions`: the open rows of the child list `action_items_list` (status in the ActionStatus group `open`) of the previous meeting of the same title and region are copied into this meeting while it is in entry, through the register's own save (edit right, region, lock and field rules of a normal edit), once per source row, up to the list limit. New child column `carried_from` on `action_items_list` (text, `<entity id>#<row number>`). The POST needs the database EXECUTE of `meeting_carry_actions`, which is a separate step; until it is given the answer is 403 `action_forbidden`.
     - 0.15.8857 (2026-12-07): the UI design list and the delay-party list (migration 8857, mirror `db/sql/8857_sham_brand_delay_party.sql`). Non-additive. `UiBrand` is `current`, `sham`, `executive`, `field`, `obsidian`, `sahara` (users.ui_brand, `ui.identity` default_brand, `PATCH /me/profile`) and `DelayParty` is `gecol`, `hlc`, `client`, `contractor`, `external`, `sham` (`POST /tasks/{task_id}/delay-periods`). The design changes the sidebar, the accent, the page background, lines and type size only, never the status colours. A delay period is attributed to its party; the value is checked by `delay_period_propose`.
     - 0.15.9152 (2026-12-07): P-18, settings inheritance system > global > project > user (migration 9152, mirror `db/sql/9152_settings_inheritance.sql`). Additive. New table `settings_scoped` (one row per key and scope owner; scopes `system`, `project`, `user`, `device`; the `global` layer stays the `settings` table itself, so every existing reader and writer is unchanged). New `GET /settings/resolved` (`getResolvedSetting`, `admin.settings` view): the effective value of one key for the caller, with the scope it won at (user, then device, then project, then global, then system; a device override beats the project default but never the user's own choice). New `GET /settings/scoped` (`listScopedSettings`, `admin.settings` view): the rows of one list (admin, user, device or multi-project). New `PUT /settings/scoped` (`saveScopedSetting`) and `DELETE /settings/scoped` (`deleteScopedSetting`, both `admin.settings` edit, reason, audited `scoped_setting_update` / `scoped_setting_delete`); the global layer is not writable here — it stays owned by the existing per-setting doors. No permission, role or grant change; the new table, grants and functions are listed in the pull request for the owner.
@@ -4228,8 +4228,8 @@ paths:
     post:
       tags: [reports]
       operationId: sendReportToContacts
-      summary: Send a text notice of a report to saved company contacts (0.15.854)
-      description: 0.15.854. Needs the switch in Settings > Data > Reports (OFF by default; 403 `action_forbidden` while OFF, before the report is run) and view on Companies. Contacts are active, have an email address and belong to an active company (422 otherwise). The mail is a notice only, with no figures, no file and no link. The figures are saved as a snapshot and each contact is logged. The export lock applies.
+      summary: Send a text notice of a report to saved company contacts (0.15.9731)
+      description: 0.15.9731. Needs the switch in Settings > Data > Reports (OFF by default; 403 `action_forbidden` while OFF, before the report is run) and view on Companies. Contacts are active, have an email address and belong to an active company (422 otherwise). The mail is a notice only, with no figures, no file and no link. The figures are saved as a snapshot and each contact is logged. The export lock applies.
       parameters:
       - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
       requestBody:
@@ -4361,8 +4361,8 @@ paths:
     get:
       tags: [reports]
       operationId: getReportsCompanyContacts
-      summary: The switch "send to company contacts" (0.15.854)
-      description: 0.15.854. Any signed-in user reads it. OFF by default. The response carries an ETag.
+      summary: The switch "send to company contacts" (0.15.9731)
+      description: 0.15.9731. Any signed-in user reads it. OFF by default. The response carries an ETag.
       responses:
         '200':
           description: The switch.
@@ -4373,8 +4373,8 @@ paths:
     put:
       tags: [reports]
       operationId: setReportsCompanyContacts
-      summary: Switch sending to company contacts ON or OFF (0.15.854)
-      description: 0.15.854. System Admin or an all-regions delegate of settings edit. A reason of 3 or more characters, If-Match required. Audited as reports_company_contacts_update.
+      summary: Switch sending to company contacts ON or OFF (0.15.9731)
+      description: 0.15.9731. System Admin or an all-regions delegate of settings edit. A reason of 3 or more characters, If-Match required. Audited as reports_company_contacts_update.
       parameters:
       - {name: If-Match, in: header, required: true, schema: {type: string}}
       requestBody:
@@ -44741,7 +44741,7 @@ components:
                     error: {type: string, nullable: true}
               contacts:
                 type: array
-                description: '0.15.854. The company contacts that got a notice.'
+                description: '0.15.9731. The company contacts that got a notice.'
                 items:
                   type: object
                   required: [contact_id, name, company, status]
@@ -44762,7 +44762,7 @@ components:
         report_key: {type: string, maxLength: 60}
         params: {$ref: '#/components/schemas/ReportRunInput'}
         recipients: {type: array, minItems: 1, maxItems: 20, items: {type: string, format: uuid}}
-        contact_ids: {type: array, maxItems: 20, items: {type: string, format: uuid}, description: '0.15.854. Saved company contacts that also get a text notice while the switch in Settings > Data > Reports is ON.'}
+        contact_ids: {type: array, maxItems: 20, items: {type: string, format: uuid}, description: '0.15.9731. Saved company contacts that also get a text notice while the switch in Settings > Data > Reports is ON.'}
         note: {type: string, maxLength: 500}
         cadence: {type: string, enum: [daily, weekly, monthly]}
         weekday: {type: integer, minimum: 0, maximum: 6}
