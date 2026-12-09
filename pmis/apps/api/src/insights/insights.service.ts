@@ -11,6 +11,7 @@ import { TaskViewService, UserRefDto } from "../workflow/task-view.service";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const KINDS = ["entry", "review", "approve"] as const;
+const LINKED_PENDING_MAX = 50;
 type Kind = (typeof KINDS)[number];
 
 /**
@@ -144,6 +145,50 @@ export class InsightsService {
       })),
     };
   }
+
+  // ------------------------------------------------------------------ N-087
+  /**
+   * N-087 team overlay: the open tasks that have a planned date, with the person each one is pinned to (the claimant), for the Sites calendar.
+   * Same region rule as the workload report (Sites and Reports view). A task nobody claimed has `holder` null: it is not spread over everyone who could take it.
+   * Read only; at most 1000 rows, oldest date first.
+   */
+  async teamCalendar(_auth: AuthContext, q: Record<string, unknown>) {
+    const regions = await this.reportRegions();
+    const conds: Prisma.Sql[] = [Prisma.sql`t.planned_date IS NOT NULL`, this.scope(regions, q)];
+    for (const [key, op] of [["from", ">="], ["to", "<="]] as const) {
+      const d = oneParam(q, key);
+      if (d === undefined) continue;
+      if (!isCalendarDate(d)) throw problems.validation([{ path: `/${key}`, code: "invalid", message: `${key} is a date.` }]);
+      conds.push(Prisma.sql`t.planned_date ${Prisma.raw(op)} ${d}::date`);
+    }
+    const rows = await this.db.tx.$queryRaw<
+      { task_id: string; site_id: string; site_code: string; name_en: string; date: string; holder: string | null; late: boolean }[]
+    >(Prisma.sql`
+      SELECT t.id::text AS task_id, t.site_id::text AS site_id, s.site_code, td.name_en, to_char(t.planned_date, 'YYYY-MM-DD') AS date,
+             t.ball_in_court_user_id::text AS holder,
+             coalesce(sla_colour(CASE WHEN t.sla_start_date IS NULL OR r.id IS NULL THEN NULL ELSE cal_workdays_between(t.sla_start_date, cal_today(), r.calendar_id) END,
+                                 r.min_working_days, r.max_working_days) = 'red', false) AS late
+      FROM task_instances t
+      JOIN sites s ON s.id = t.site_id
+      JOIN task_definitions td ON td.id = t.task_def_id
+      LEFT JOIN sla_rules r ON r.id = t.sla_rule_id
+      WHERE t.state IN ('open', 'entry', 'in_review', 'in_approval') AND ${Prisma.join(conds, " AND ")}
+      ORDER BY t.planned_date, s.site_code COLLATE "C", td.name_en
+      LIMIT 1000`);
+    const refs = await this.view.userRefs([...new Set(rows.map((r) => r.holder).filter((x): x is string => !!x))]);
+    return {
+      items: rows.map((r) => ({
+        task_id: r.task_id,
+        site_id: r.site_id,
+        site_code: r.site_code,
+        name_en: r.name_en,
+        date: r.date,
+        late: r.late,
+        holder: r.holder ? (refs.get(r.holder) ?? { id: r.holder, display_name: "Unknown", employee_id: null }) : null,
+      })),
+    };
+  }
+
 
   /** Completed visits grouped by the person who handled them, or by their team. */
   async timeInStateReport(_auth: AuthContext, q: Record<string, unknown>) {
@@ -456,49 +501,6 @@ export class InsightsService {
     return { items, no_holder: none };
   }
 
-  // ------------------------------------------------------------------ N-087
-  /**
-   * N-087 team overlay: the open tasks that have a planned date, with the person each one is pinned to (the claimant), for the Sites calendar.
-   * Same region rule as the workload report (Sites and Reports view). A task nobody claimed has `holder` null: it is not spread over everyone who could take it.
-   * Read only; at most 1000 rows, oldest date first.
-   */
-  async teamCalendar(_auth: AuthContext, q: Record<string, unknown>) {
-    const regions = await this.reportRegions();
-    const conds: Prisma.Sql[] = [Prisma.sql`t.planned_date IS NOT NULL`, this.scope(regions, q)];
-    for (const [key, op] of [["from", ">="], ["to", "<="]] as const) {
-      const d = oneParam(q, key);
-      if (d === undefined) continue;
-      if (!isCalendarDate(d)) throw problems.validation([{ path: `/${key}`, code: "invalid", message: `${key} is a date.` }]);
-      conds.push(Prisma.sql`t.planned_date ${Prisma.raw(op)} ${d}::date`);
-    }
-    const rows = await this.db.tx.$queryRaw<
-      { task_id: string; site_id: string; site_code: string; name_en: string; date: string; holder: string | null; late: boolean }[]
-    >(Prisma.sql`
-      SELECT t.id::text AS task_id, t.site_id::text AS site_id, s.site_code, td.name_en, to_char(t.planned_date, 'YYYY-MM-DD') AS date,
-             t.ball_in_court_user_id::text AS holder,
-             coalesce(sla_colour(CASE WHEN t.sla_start_date IS NULL OR r.id IS NULL THEN NULL ELSE cal_workdays_between(t.sla_start_date, cal_today(), r.calendar_id) END,
-                                 r.min_working_days, r.max_working_days) = 'red', false) AS late
-      FROM task_instances t
-      JOIN sites s ON s.id = t.site_id
-      JOIN task_definitions td ON td.id = t.task_def_id
-      LEFT JOIN sla_rules r ON r.id = t.sla_rule_id
-      WHERE t.state IN ('open', 'entry', 'in_review', 'in_approval') AND ${Prisma.join(conds, " AND ")}
-      ORDER BY t.planned_date, s.site_code COLLATE "C", td.name_en
-      LIMIT 1000`);
-    const refs = await this.view.userRefs([...new Set(rows.map((r) => r.holder).filter((x): x is string => !!x))]);
-    return {
-      items: rows.map((r) => ({
-        task_id: r.task_id,
-        site_id: r.site_id,
-        site_code: r.site_code,
-        name_en: r.name_en,
-        date: r.date,
-        late: r.late,
-        holder: r.holder ? (refs.get(r.holder) ?? { id: r.holder, display_name: "Unknown", employee_id: null }) : null,
-      })),
-    };
-  }
-
   // ------------------------------------------------------------------ X6
   /** What a task waits for: the predecessors not yet approved, the closed gate with its conditions (permits, suspensions) and open snags. */
   async blockedBy(auth: AuthContext, taskId: string) {
@@ -530,11 +532,26 @@ export class InsightsService {
           : {}),
       };
     });
+    // LNK-S4: information only, never a blocker. The register records of this site, in the registers that take part in a declared link, that are
+    // still in entry or approval. The caller's view right and regions apply (the same test as record_related). `blocked` and `items` do not change.
+    const linked_pending = await this.db.tx.$queryRaw<
+      { register_key: string; entity_id: string; record_id: string; state: string; title: string }[]
+    >(Prisma.sql`
+      SELECT r.register_key, r.entity_id::text AS entity_id, r.id::text AS record_id, r.state::text AS state,
+             coalesce(related_item(r) ->> 'title', left(r.entity_id::text, 8)) AS title
+      FROM register_records r
+      WHERE r.site_id = ${row.site_id}::uuid AND r.is_current AND r.state IN ('entry', 'in_review', 'in_approval')
+        AND EXISTS (SELECT 1 FROM register_link_pairs() p WHERE p.register_key = r.register_key OR p.target_register = r.register_key)
+        AND (wf_actor_regions(r.register_key, 'view') IS NULL OR r.is_global OR r.region_id = ANY (wf_actor_regions(r.register_key, 'view')))
+      ORDER BY r.updated_at DESC, r.id
+      LIMIT 50`);
     return {
       task_id: row.id,
       state: task?.state ?? row.state,
       blocked: items.length > 0,
       items,
+      linked_pending,
+      linked_pending_more,
     };
   }
   /** Frozen plans (0.15.480): the list, freeze now (System Admin), hide, and the variance report. The database judges every right and the regions. */
