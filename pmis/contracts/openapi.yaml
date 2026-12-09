@@ -539,6 +539,7 @@ info:
     - 0.15.1367 (2026-12-01): the warehouse item has an optional expiry date, and the expiry radar reads it (FINAL-T4, decision 4 item 4; migration 1367, mirror `db/sql/1367_warehouse_item_expiry.sql`; spec `docs/plans/specs/final-t4-expiry-and-auto-snag.md`). Additive. `WarehouseItemFields` and the item answer gain `expiry_date` (date or null; `POST` and `PATCH /warehouse/items`). The setting `expiry.radar` gains the entry `warehouse` (field `expiry_date`, 30, 14 and 7 days). No path, permission or table change.
     - 0.15.1414 (2026-12-01): FINAL-H4, the materials flow per item. Additive, no migration. `GET /warehouse/materials-flow` (BOQ, ordered, received, issued, returned, installed and the differences; derived, read only, null without the Warehouse register). Shown as the Flow tab of the Warehouse screen.
     - 0.15.1450 (2026-12-01): the expiry radar entries carry three optional per-source options, `enabled`, `recipients` (matrix, responsible or both) and `repeat_days` (0 = off), on `GET` and `PUT /settings/expiry-radar` (REN-1 step 1; migration 1450, mirror `db/sql/1450_expiry_radar_sources.sql`). A reminder goes only to people who already have access to the record, else the Matrix holders, else the System Admins. Five new sources are added off. A register may have more than one date field (the same register key in several rows, each field once) and `overdue_days` adds an optional notice after the date. Additive.
+    - 0.15.3180 (2026-12-02): the earned value cost indicators CPI (cost performance index, earned value / actual cost) and CV (cost variance, earned value minus actual cost) beside the existing SPI (N-129, feature gap study item 5; migration 3180, mirror `db/sql/3180_evm_cpi_cv.sql`; spec `docs/specs/n129-evm-cpi-cv.md`). Additive and off by default. The new setting `dashboard.evm` `{enabled}` is edited on `GET`/`PUT /settings/dashboard-evm` (`getDashboardEvm` any signed-in user, `setDashboardEvm` System Admin or an all-regions delegate of `admin.settings` edit, reason, step-up, If-Match, audited as `dashboard_evm_update` with before and after). While the switch is on the KPI codes `cost_perf_index` (unit `ratio`, higher is better) and `cost_variance` (unit `money`, the budget currency, higher is better) join the KPI catalogue of `GET /settings/dashboard` and the counters of `GET /dashboard/extras`, are coloured by the existing thresholds (edited in the existing threshold editor) and are compared by the existing alert-rules job; off, they are not listed, not computed and alert nobody. BAC is the sum of the planned lines of `finance.budgets` (0673), EV is the latest project-wide approved progress (the SPI source) times BAC, AC is the amount of every current Invoices record that is not Cancelled (the read of 0673, the caller's regions of the Invoices register); CPI is null with no actual cost and every figure is null while a source is missing (a pending KPI alerts nobody). Figures are project wide, read only; nothing is written. The KPI unit enums gain `ratio` and `money`. No new table, grant or permission.
     - 0.15.1380 (2026-11-30): the rate limiter keeps its windows in PostgreSQL instead of the API process (S-4, migration 1380, mirror `db/sql/1380_rate_limit_store.sql`). No route, schema or response shape changes. The table `rate_limit_events` (key, kind, at_ms) holds the counted attempts and failed sign-ins; limit values stay in Settings > Security > Limits. If the database cannot be read, the limited routes answer a server error instead of running without a limit.
 
     - 0.15.4967 (2026-12-01): test-only diagnostic of the dashboard export time (no migration, no path, no schema change). Additive and informational; the label is a history entry only.
@@ -18327,19 +18328,39 @@ paths:
               schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/OutboundDelivery'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-  /settings/integrations/inbound:
+  /settings/dashboard-evm:
     get:
       tags: [settings]
+      operationId: getDashboardEvm
+      summary: The switch of the earned value cost indicators (0.15.3180)
+      description: |
+        0.15.3180. The setting `dashboard.evm`: whether the cost indicators CPI and CV join the dashboard KPI catalogue (`enabled`, off by default). Every signed-in user reads it.
+        `version` is 0 until the first save and moves on every save (the ETag).
+      responses:
+        '200':
+          description: The switch.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DashboardEvm'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      operationId: setDashboardEvm
+      summary: Switch the earned value cost indicators on or off (reason, If-Match, audited)
+        0.15.3180. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field errors (422 `validation_failed`): `required` (`enabled` boolean).
+        409 `invalid_transition` when the switch already has the sent state. One audit row `dashboard_evm_update` with before and after values and the reason.
+      x-db-path: admin_set_dashboard_evm
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+  /settings/integrations/inbound:
       operationId: getInbound
       summary: Inbound sources, keys and today counts (0.15.4084)
       description: 0.15.4084. `admin.settings` view. A secret is never returned.
-      responses:
         '200': {description: OK.}
-        '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
   /settings/integrations/inbound/sources:
     post:
-      tags: [settings]
       operationId: createInboundSource
       summary: Add an inbound source (off and in dry run)
       description: "0.15.4084. `admin.settings` edit. Audited `inbound_source_save`. Body: code, label, register_key, record_type, site_id, field_map [{from,to}], enabled, dry_run, daily_cap, rate_per_min, ip_allowlist, reason."
@@ -18347,11 +18368,29 @@ paths:
         required: true
         content:
           application/json:
-            schema: {type: object, additionalProperties: true}
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - type: object
+                required: [enabled]
+                properties:
+                  enabled: {type: boolean}
       responses:
-        '200': {description: OK.}
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DashboardEvm'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+            schema: {type: object, additionalProperties: true}
+        '200': {description: OK.}
   /settings/integrations/inbound/sources/{id}:
     put:
       tags: [settings]
@@ -18365,111 +18404,34 @@ paths:
         required: true
         content:
           application/json:
-            schema: {type: object, additionalProperties: true}
-      responses:
-        '200': {description: OK.}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/integrations/inbound/sources/{id}/archive:
     post:
-      tags: [settings]
       operationId: archiveInboundSource
       summary: Archive a source (hidden, never deleted, switched off)
       description: 0.15.4084. `admin.settings` edit.
-      parameters:
-      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {type: object, additionalProperties: true}
-      responses:
-        '200': {description: OK.}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/integrations/inbound/sources/{id}/keys:
-    post:
-      tags: [settings]
       operationId: addInboundKey
       summary: Create a signing key (the secret is shown once)
       description: "0.15.4084. `admin.settings` edit. Returns key_id and secret ONCE (never again). At most 3 active keys per source: add the new key, switch the sender, revoke the old one."
-      parameters:
-      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {type: object, additionalProperties: true}
-      responses:
-        '200': {description: OK.}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/integrations/inbound/keys/{keyId}/revoke:
-    post:
-      tags: [settings]
       operationId: revokeInboundKey
       summary: Revoke a signing key (a source left without a key is switched off)
       description: 0.15.4084. `admin.settings` edit. Audited `inbound_key_revoke`.
-      parameters:
       - {name: keyId, in: path, required: true, schema: {type: string}}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {type: object, additionalProperties: true}
-      responses:
-        '200': {description: OK.}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/integrations/inbound/sources/{id}/requests:
     get:
-      tags: [settings]
       operationId: listInboundRequests
       summary: The request log of a source (accepted and rejected, latest 100)
       description: 0.15.4084. `admin.settings` view. Never the secret or the signature.
-      parameters:
-      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
-      responses:
-        '200': {description: OK.}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/integrations/inbound/requests/{id}/retry:
-    post:
-      tags: [settings]
       operationId: retryInboundRequest
       summary: Retry a failed request by hand
       description: 0.15.4084. `admin.settings` edit. Only retry or dead requests that still hold their body.
-      parameters:
-      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {type: object, additionalProperties: true}
-      responses:
-        '200': {description: OK.}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/integrations/inbound/sources/{id}/preview:
-    post:
-      tags: [settings]
       operationId: previewInboundSource
       summary: "Test button: map a sample body, write nothing"
       description: "0.15.4084. `admin.settings` view. Body `{body: {...}}`."
-      parameters:
-      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {type: object, additionalProperties: true}
-      responses:
-        '200': {description: OK.}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
   /inbound/{code}:
-    post:
-      tags: [settings]
       operationId: receiveInbound
       summary: Signed inbound push that opens one entry draft (public, signed)
       description: |
@@ -18477,14 +18439,7 @@ paths:
         `X-GSDN-Signature` = `sha256=` + hex HMAC-SHA256 of `<timestamp>.<nonce>.<raw body>` with the key secret. 401 for any failed check (the reason is logged, not told),
         409 replay, 422 nothing or a bad value mapped, 429 rate or daily cap. A source in dry run answers 202 `dry_run` and makes no draft.
       security: []
-      parameters:
       - {name: code, in: path, required: true, schema: {type: string}}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {type: object, additionalProperties: true}
-      responses:
         '202': {description: 'Accepted (a draft was opened, or the dry run was logged).'}
         '401': {description: Not accepted.}
         '409': {description: Replay.}
@@ -40313,7 +40268,7 @@ components:
                     code: { type: string }
                     label_en: { type: string }
                     label_ar: { type: string }
-                    unit: { type: string, enum: [pct, days, count] }
+                    unit: { type: string, enum: [pct, days, count, ratio, money] }
                     direction: { type: string, enum: [higher, lower] }
                     default_green: { type: number }
                     default_amber: { type: number }
@@ -44032,12 +43987,21 @@ components:
               name_en: {type: string}
               name_ar: {type: [string, 'null']}
               sites: {type: integer}
+    DashboardEvm:
+      type: object
+      required: [enabled, updated_at, updated_by, version, can_edit]
+      properties:
+        enabled: {type: boolean}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }]}
+        version: {type: integer, minimum: 0, description: The ETag.}
+        can_edit: {type: boolean}
     DashboardKpi:
       type: object
       required: [code, unit, direction, value, green, amber, colour]
       properties:
         code: {type: string}
-        unit: {type: string, enum: [pct, days, count]}
+        unit: {type: string, enum: [pct, days, count, ratio, money]}
         direction: {type: string, enum: [higher, lower]}
         value: {type: [number, 'null']}
         green: {type: number}

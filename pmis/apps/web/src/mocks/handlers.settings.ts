@@ -437,6 +437,9 @@ const FIN_ROLES = [
 const finReaders: { enabled: boolean; role_codes: string[]; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
   { enabled: false, role_codes: ['FIN_OFFICER', 'PM'], version: 1, updated_at: null, updated_by: null };
 const financeReadersView = () => ({ ...finReaders, roles: FIN_ROLES, can_edit: isAdmin() });
+const evmSetting: { enabled: boolean; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
+  { enabled: false, version: 1, updated_at: null, updated_by: null };
+const evmView = () => ({ ...evmSetting, can_edit: isAdmin() });
 // 0920: the product name (setting ui.product_name): the default until an admin edits it
 const DEFAULT_PRODUCT_NAME = 'Sham PMIS';
 const productName = { name: DEFAULT_PRODUCT_NAME, version: 1 };
@@ -1387,6 +1390,26 @@ export const settingsHandlers = [
     Object.assign(finReaders, { enabled: b.enabled as boolean, role_codes: next, version: finReaders.version + 1, updated_at: new Date().toISOString(),
       updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
     const j = financeReadersView();
+    return HttpResponse.json(j, tag(j.version));
+  }),
+
+  // ------------------------------------------------------------------ 0.15.3180 (N-129): the switch of the earned value cost indicators of the dashboard
+  http.get(`${B}/settings/dashboard-evm`, () => { const g = guard(); if (g) return g; const j = evmView(); return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/dashboard-evm`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ enabled?: unknown; reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['enabled', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, evmSetting.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    if (b.enabled === evmSetting.enabled) return problem(409, 'invalid_transition', 'The cost indicators switch already has this state.');
+    const v = viewer()!;
+    Object.assign(evmSetting, { enabled: b.enabled as boolean, version: evmSetting.version + 1, updated_at: new Date().toISOString(),
+      updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
+    const j = evmView();
     return HttpResponse.json(j, tag(j.version));
   }),
 
