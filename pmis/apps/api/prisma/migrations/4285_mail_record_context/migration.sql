@@ -98,7 +98,7 @@ BEGIN
   BEGIN
     PERFORM public.mail_enqueue_internal('notification.' || NEW.kind, e, NEW.user_id, '[PMIS] ' || regexp_replace(left(NEW.title, 180), '[\r\n]+', ' ', 'g'),
       NEW.title || E'\n\n' || coalesce(NEW.body || E'\n\n', '') || CASE WHEN NEW.link IS NOT NULL THEN 'Open: {{app_url}}' || NEW.link || E'\n\n' ELSE '' END
-        || 'GSDN Workspace. You receive this because the notification type is sent by email.',
+        || 'Sham PMIS. You receive this because the notification type is sent by email.',
       'notification:' || NEW.id::text, false, jsonb_build_object('notification_id', NEW.id, 'task_id', NEW.task_id));
   EXCEPTION WHEN others THEN
     PERFORM public.log_system_write('warn', 'mail', 'notification mail not queued', jsonb_build_object('notification_id', NEW.id, 'kind', NEW.kind, 'error', left(SQLERRM, 200)), NEW.user_id, NULL);
