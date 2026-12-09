@@ -40,8 +40,11 @@ CREATE TABLE public.audit_log_archive (
 CREATE INDEX audit_log_archive_at_id ON public.audit_log_archive ("at" DESC, id DESC);
 CREATE INDEX audit_log_archive_action_at ON public.audit_log_archive (action, "at");
 
--- RLS on, no policy: no direct path; the definer reader is the only door.
+-- RLS on and forced; the definer policy admits only the door owner: no direct path; the definer reader is the only door.
 ALTER TABLE public.audit_log_archive ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.audit_log_archive FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS audit_log_archive_definer ON public.audit_log_archive;
+CREATE POLICY audit_log_archive_definer ON public.audit_log_archive TO pmis_definer USING (true) WITH CHECK (true);
 
 -- Append-only; unlike the live log the archive has no purge of its own.
 CREATE OR REPLACE FUNCTION public.audit_archive_block_mutation() RETURNS trigger
