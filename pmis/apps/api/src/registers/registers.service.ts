@@ -87,6 +87,8 @@ const convertSchema = z
   })
   .strict();
 const reasonSchema = z.object({ reason: z.string().trim().min(1).max(2000), confirm_text: z.string().optional() }).passthrough();
+/** AH-55: a record rename names the new code and the reason (both required; the code follows the text-field limit of 2000). */
+const renameSchema = z.object({ new_code: z.string().trim().min(1).max(2000), reason: z.string().trim().min(1).max(2000) }).strict();
 /** 0103 (0.15.22): a lock reason is at least 3 characters (the table checks the same). */
 const lockReasonSchema = z.object({ reason: z.string().trim().min(3).max(2000) }).passthrough();
 const cancelSnagSchema = z.object({ reason: z.string().trim().min(3).max(1000) }).strict();
@@ -749,7 +751,7 @@ export class RegistersService {
       const claimedByOther = r.pinned !== null && r.pinned !== auth.user.id;
       const active = OPEN_STATES.includes(r.state);
       if (active && holds && !claimedByOther) {
-        if (r.kind === 'entry' && (await can(module, 'edit', r.region_id))) actions.push('edit', 'submit');
+        if (r.kind === 'entry' && (await can(module, 'edit', r.region_id))) actions.push('edit', 'submit', 'rename');
         if (r.kind === 'review' && (await can(module, 'view', r.region_id))) actions.push('review', 'reject');
         if (r.kind === 'approve' && (await can(module, 'approve', r.region_id))) actions.push('approve', 'reject');
         if (r.pinned === null && r.rule !== 'all_members') actions.push('claim');
@@ -769,7 +771,7 @@ export class RegistersService {
         && qcSnags.get(r.entity_id)?.status !== 'closed') actions.push('cancel_snag');
       // 0103 (0.15.22): a locked record is read-only for everyone but a System Admin (the database decides again)
       dto.locked = r.locked === true;
-      dto.allowed_actions = dto.locked && !auth.state.isAdmin ? actions.filter((a) => !['edit', 'submit', 'void', 'new_version'].includes(a)) : actions;
+      dto.allowed_actions = dto.locked && !auth.state.isAdmin ? actions.filter((a) => !['edit', 'submit', 'rename', 'void', 'new_version'].includes(a)) : actions;
       out.push(dto);
     }
     await this.attachRefs(out);
@@ -1096,6 +1098,16 @@ export class RegistersService {
     await this.rowFor(auth, key, id);
     await this.stepUp.require(auth);
     await this.call<boolean>(auth, Prisma.sql`SELECT true AS r FROM (SELECT reg_void_record(${id}::uuid, ${version}::int, ${body.reason}::text)) v`);
+    return this.get(auth, key, id);
+  }
+
+  /** AH-55: rename a record (change its record code) as an explicit action. The database decides (entry state, an active record_code field, the edit grant, uniqueness) and audits it as register_record_rename; step-up here, as for void and lock. Link titles follow live (the Related panel reads the code from the record), so no stored copy is updated. */
+  async rename(auth: AuthContext, key: string, id: string, ifMatch: string | undefined, rawBody: unknown): Promise<Record<string, unknown>> {
+    const version = parseIfMatch(ifMatch);
+    const body = parse(renameSchema, rawBody);
+    await this.rowFor(auth, key, id);
+    await this.stepUp.require(auth);
+    await this.call<boolean>(auth, Prisma.sql`SELECT true AS r FROM (SELECT reg_rename_record(${id}::uuid, ${version}::int, ${body.new_code}::text, ${body.reason}::text)) v`);
     return this.get(auth, key, id);
   }
 

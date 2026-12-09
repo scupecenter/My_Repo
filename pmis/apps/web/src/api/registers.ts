@@ -4,7 +4,7 @@ import { api, ApiError, downloadFile } from './client';
 import type { ImportBatch, Job, ImportBatchResult, ImportDecisionRequest, ImportRow, Page, RegisterDefinition, RegisterRecord, RegisterRecordInput, RegisterRecordPatch, RegisterRecordState, RegisterRecordStep, Template, UploadedBatch, UserRef } from './types';
 
 export type RecordFilters = { q: string; region_id: string; state: string; record_type: string; site_id?: string; /** 0.15.240: intake-triage state (triage-enabled registers) */ triage?: string; /** 0.15.31 (F3): the AND/OR filter tree as JSON */ filter?: string };
-export type RecordOp = 'submit' | 'review' | 'approve' | 'reject' | 'void';
+export type RecordOp = 'submit' | 'review' | 'approve' | 'reject' | 'void' | 'rename';
 
 /** `GET /registers`: the catalogue with the fields the caller may see (the form is built from it, never hard-coded). */
 export const useRegisterDefs = () =>
@@ -70,18 +70,19 @@ export function useUpdateRecord(key: string) {
 function expected(r: RegisterRecord, op: RecordOp): RegisterRecordState {
   const L = r.levels_required ?? 3;
   if (op === 'void') return 'voided';
+  if (op === 'rename') return r.state;
   if (op === 'submit') return L <= 1 ? 'approved' : 'in_review';
   if (op === 'review') return L <= 2 ? 'approved' : 'in_approval';
   if (op === 'approve') return 'approved';
   return r.state === 'in_approval' ? 'in_review' : 'entry';
 }
 
-/** Submit, review, approve, reject (note) and void (reason): optimistic, If-Match = record version, rolled back on failure. */
+/** Submit, review, approve, reject (note), void (reason) and rename (new code + reason): optimistic, If-Match = record version, rolled back on failure. */
 export function useRecordOp(key: string) {
   const qc = useQueryClient();
-  return useMutation<RegisterRecord, ApiError, { record: RegisterRecord; op: RecordOp; note?: string }, { rollback: () => void; before?: RegisterRecord }>({
-    mutationFn: ({ record, op, note }) =>
-      api.post(`/registers/${key}/records/${record.id}/${op}`, { version: record.version, ...(op === 'reject' ? { body: { note } } : op === 'void' ? { body: { reason: note } } : {}) }),
+  return useMutation<RegisterRecord, ApiError, { record: RegisterRecord; op: RecordOp; note?: string; newCode?: string }, { rollback: () => void; before?: RegisterRecord }>({
+    mutationFn: ({ record, op, note, newCode }) =>
+      api.post(`/registers/${key}/records/${record.id}/${op}`, { version: record.version, ...(op === 'reject' ? { body: { note } } : op === 'void' ? { body: { reason: note } } : op === 'rename' ? { body: { new_code: newCode, reason: note } } : {}) }),
     onMutate: async ({ record, op }) => {
       await qc.cancelQueries({ queryKey: ['register-record', key, record.id] });
       const before = qc.getQueryData<RegisterRecord>(['register-record', key, record.id]);

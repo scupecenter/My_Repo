@@ -1,4 +1,5 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import { randomUUID } from 'node:crypto';
 import { Client as PgClient } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { allLocked, open, q, taskId, taskRow } from './calc-helpers';
@@ -724,6 +725,92 @@ describe('GECOL and HLC: one logical record per site, new requests are versions 
     const other = await team(app, db, 'hlc', 'hlc', R);
     const ap = await approveAll(other, (await createRec(other, HLC)).id, 1);
     expect((await post(admin.api, 'hlc', ap.id, 'void', ap.version, { reason: 'too late' })).status).toBe(409);   // an approved record is corrected by a version
+  });
+});
+
+describe('Record rename (AH-55)', () => {
+  const qcCode = () => `QC-${randomUUID().slice(0, 8).toUpperCase()}`;
+  const makeQc = async (t: Team, code: string) => createRec(t, { record_code: code, description: 'cover too thin' }, { record_type: 'qc' });
+
+  it('renames a record, audits it, and the Related panel shows the new code', async () => {
+    const t = await team(app, db, 'quality', 'quality', R);
+    const admin = await plainAdmin(app, db);
+    const before = qcCode();
+    const rec = await makeQc(t, before);
+    const after = qcCode();
+    const renamed = await post(admin.api, 'quality', rec.id, 'rename', rec.version, { new_code: after, reason: 'wrong code' });
+    expect(renamed.status, JSON.stringify(renamed.body)).toBe(200);
+    expect((renamed.body.data as { record_code: string }).record_code).toBe(after);
+    expect(renamed.body.version).toBe(rec.version + 1);
+    const au = await q<{ action: string; before: { data: { record_code: string } }; after: { data: { record_code: string } } }>(db, `SELECT action, before, after FROM audit_log WHERE entity_type = 'register_record' AND entity_id = $1 AND action = 'register_record_rename'`, [rec.id]);
+    expect(au).toHaveLength(1);
+    expect(au[0]!.before.data.record_code).toBe(before);
+    expect(au[0]!.after.data.record_code).toBe(after);
+    // the link title follows live: the Related panel of the site shows the new code
+    const rel = await admin.api.call('get', `/entities/site/${t.site.id}/related`);
+    expect(rel.status, JSON.stringify(rel.body)).toBe(200);
+    const titles = (rel.body.groups as { items?: { id: string; title: string }[] }[]).flatMap((g) => g.items ?? []).filter((i) => i.id === rec.entity_id).map((i) => i.title);
+    expect(titles).toContain(after);
+  });
+
+  it('refuses a duplicate code, the same code, and a missing reason', async () => {
+    const t = await team(app, db, 'quality', 'quality', R);
+    const admin = await plainAdmin(app, db);
+    const a = await makeQc(t, qcCode());
+    const b = await makeQc(t, qcCode());
+    const bCode = (b.data as { record_code: string }).record_code;
+    expect((await post(admin.api, 'quality', a.id, 'rename', a.version, { new_code: bCode, reason: 'take the other code' })).status).toBe(422);
+    expect((await post(admin.api, 'quality', a.id, 'rename', a.version, { new_code: (a.data as { record_code: string }).record_code, reason: 'same code' })).status).toBe(422);
+    expect((await post(admin.api, 'quality', a.id, 'rename', a.version, { new_code: qcCode() })).status).toBe(422);
+  });
+
+  it('renames a record of a register that had no record code before (migration 8004, every register has the column)', async () => {
+    const t = await team(app, db, 'procurement', 'procurement', R);
+    const admin = await plainAdmin(app, db);
+    const rec = await createRec(t, PROC);
+    expect((rec.data as { record_code?: string }).record_code).toBeUndefined();
+    const code = `PR-${randomUUID().slice(0, 8).toUpperCase()}`;
+    const renamed = await post(admin.api, 'procurement', rec.id, 'rename', rec.version, { new_code: code, reason: 'first code' });
+    expect(renamed.status, JSON.stringify(renamed.body)).toBe(200);
+    expect((renamed.body.data as { record_code: string }).record_code).toBe(code);
+    expect(renamed.body.version).toBe(rec.version + 1);
+    // the same code in the same register is refused, in another register it is allowed
+    const other = await createRec(t, PROC);
+    expect((await post(admin.api, 'procurement', other.id, 'rename', other.version, { new_code: code, reason: 'same code again' })).status).toBe(422);
+  });
+
+  it('gives every register the optional record_code column, and a hidden column turns the rename off', async () => {
+    const miss = await q<{ register_key: string }>(db, `SELECT d.register_key FROM register_definitions d WHERE NOT EXISTS (SELECT 1 FROM register_fields f WHERE f.register_key = d.register_key AND f.code = 'record_code' AND f.is_active)`);
+    expect(miss).toEqual([]);
+    const col = await q<{ required: boolean; in_template: boolean; in_list: boolean }>(db, `SELECT required, in_template, in_list FROM register_fields WHERE register_key = 'procurement' AND code = 'record_code'`);
+    expect(col[0]).toMatchObject({ required: false, in_template: false, in_list: false });
+    // a register created later gets the column too (trigger on register_definitions)
+    const key = 'rc_trigger_probe';
+    await db.query(`INSERT INTO register_definitions (register_key, name_en, module_key, kind, site_scoped, multiple_per_site, record_types, approval_levels, rules, enabled, sort_order, is_active) VALUES ($1, $1, $1, 'register', false, true, ARRAY[]::text[], 2, '{}'::jsonb, false, 9999, true)`, [key]);
+    try {
+      expect(await q(db, `SELECT 1 FROM register_fields WHERE register_key = $1 AND code = 'record_code' AND is_active`, [key])).toHaveLength(1);
+    } finally {
+      await db.query(`DELETE FROM register_definitions WHERE register_key = $1`, [key]);
+    }
+    // the System Admin hides the column in Settings: the rename is refused for that register until it is shown again
+    const t = await team(app, db, 'procurement', 'procurement', R);
+    const admin = await plainAdmin(app, db);
+    const rec = await createRec(t, PROC);
+    await db.query(`UPDATE register_fields SET is_active = false WHERE register_key = 'procurement' AND code = 'record_code'`);
+    try {
+      expect((await post(admin.api, 'procurement', rec.id, 'rename', rec.version, { new_code: `PR-${randomUUID().slice(0, 8)}`, reason: 'hidden' })).status).toBe(422);
+    } finally {
+      await db.query(`UPDATE register_fields SET is_active = true WHERE register_key = 'procurement' AND code = 'record_code'`);
+    }
+  });
+
+  it('refuses a rename without step-up and on an approved record', async () => {
+    const t = await team(app, db, 'quality', 'quality', R);
+    const admin = await plainAdmin(app, db);
+    const rec = await makeQc(t, qcCode());
+    expect((await post(t.entry.api, 'quality', rec.id, 'rename', rec.version, { new_code: qcCode(), reason: 'no step-up' })).status).toBe(401);
+    const approved = await approveAll(t, rec.id, rec.version);
+    expect((await post(admin.api, 'quality', approved.id, 'rename', approved.version, { new_code: qcCode(), reason: 'too late' })).status).toBe(409);
   });
 });
 
