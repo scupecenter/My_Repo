@@ -195,7 +195,11 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
   /** FR-8 (migration 1097): the scheduler registry; a missing row means ON, so an existing loop is unchanged. */
   private async jobEnabled(code: string): Promise<boolean> {
     try {
-      const r = await this.db.client.$queryRaw<{ on: boolean }[]>`SELECT job_enabled(${code}) AS "on"`;
+      // Migration 9506: job_enabled has a door (signed-in person or signed job), so the loop asks inside a signed job context.
+      const r = await this.db.client.$transaction(async (tx) => {
+        await this.runs.context(tx, 'job_registry');
+        return tx.$queryRaw<{ on: boolean }[]>`SELECT job_enabled(${code}) AS "on"`;
+      });
       return r[0]?.on !== false;
     } catch {
       return true;
