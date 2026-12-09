@@ -2,6 +2,7 @@
 --   1. expiry_radar_notify(): the version with the 1450 source options (enabled, recipients, repeat_days, overdue_days, `<key>#<field>` entries)
 --      AND the lots part. The 1510 body was written before 1450 and puts the older radar back when it runs after 1450. This is the body of 3822, unchanged.
 --   2. data_reset_plan(): wh_movement_lots empties with the warehouse part (refuses with an error when the anchor row is not found exactly once, as the 3822 original did).
+-- Tighten: the notify body runs only inside the signed expiry_radar job context (app_ctx_get('job_name')), as the 9428 doors do.
 -- Additive. No role, policy, permission key or table access changes beyond the reset role reading the table, as for every other table.
 -- Mirror: db/sql/5104_wh_lots_radar_reset.sql (same number, byte-identical).
 
@@ -12,6 +13,7 @@ DECLARE
   cfg jsonb; reg record; rec record; lead integer; leads integer[]; tier integer; days_left integer;
   v_title text; v_rule text; v_rep integer; v_over integer; v_on boolean; n integer := 0; u record; cell uuid; lvl text; rows_n integer; wrec record; rg record;
 BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'expiry_radar' THEN RAISE EXCEPTION 'expiry_radar_notify: runs only as the expiry_radar background job' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT value INTO cfg FROM public.settings WHERE key = 'expiry.radar';
   IF cfg IS NULL OR jsonb_typeof(cfg) <> 'object' OR coalesce((cfg ->> 'enabled')::boolean, true) IS NOT TRUE OR jsonb_typeof(cfg -> 'registers') <> 'object' THEN RETURN 0; END IF;
   -- 1450: an entry key is the register key, or `<register key>#<field>` for a second date field of the same register.
