@@ -23,6 +23,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.4135 (2026-12-03): links and relations gap 16, a daily-plan row can carry a typed link to one register record of its own site (migration 4135, mirror `db/sql/4135_daily_plan_record_link.sql`). Additive, off by default. New nullable columns `daily_plan_rows.linked_register_key` and `linked_entity_id` (both or none). The interface features setting gains the section `daily_plan_link` (one switch, `record_link`). `DailyPlanRowInput` gains `linked_register_key` and `linked_entity_id` (both, or both null to clear); setting a link while the switch is off is 422 `link_disabled`, a record of another site or region is 422 `not_found`. `DailyPlanRow` gains `record_link` (`register_key`, `entity_id`, `label` only for a person in scope of the register, `href`). Audited with before and after. No record is changed.
     - 0.15.3030 (2026-12-02): ENG-24, the unified notifications module (migration 3030, mirror `db/sql/3030_unified_notifications.sql`). Additive and off by default. `GET /settings/notifications-module` and `PUT /settings/notifications-module` read and change the `notifications.module` switch (System Admin only, a reason, a step-up and If-Match; audited, `notifications_module_update`). While OFF every notification path behaves exactly as before; while ON every in-app write goes through the shared engine (`notify_emit` / `notify_one`: kind check, loud log and delivery for an unknown kind, the unchanged per-user gate, quiet hours and digests). No endpoint is removed or narrowed.
     - 0.15.2200 (2026-12-02): M5, the Mail section (migration 2200, mirror `db/sql/2200_mail_section.sql`). Additive. New tag `mailbox` with the per-employee company mailbox (`/mailbox/*`: module switch, own account, on-demand sync, messages, send, sync log, shared inboxes), gated by the `mail.module` setting (off by default) and the `mail.self` key; the send honours the mail policy of 0364. See the Versions list.
     - 0.15.2770 (2026-12-02): N-136, the weather overlay (migration 2770, mirror `db/sql/2770_weather_overlay.sql`). Additive. The setting `weather.config` (off by default) with `GET`/`PUT /settings/weather`, and `GET /weather/forecast` (cached days per site, only sites the caller can see). One new table `site_weather` (cache, no direct grant). Free sources only: Open-Meteo and MET Norway.
@@ -35402,6 +35403,12 @@ components:
       properties:
         card_keys: { type: boolean }
         still: { type: boolean }
+    UiDailyPlanLink:
+      type: object
+      description: '0.15.4135: links and relations gap 16: the typed record link of a daily-plan row (Settings > Interface). Off by default.'
+      additionalProperties: false
+      properties:
+        record_link: { type: boolean }
     UiAcceptance:
       type: object
       description: '0.15.1421: G-2 follow-ups of the Acceptance Tests register, each one off by default (Settings > Registers > Acceptance tests). `fail_opens_snag` opens a QC snag for a saved test with result Fail (needs `snag_type_id`, `snag_severity`; `snag_scope` is CW or TE); `gate_requires_pass` keeps the gates in `gate_codes` blocked until the site has an approved test with result Pass; `pass_rate_in_report` adds the first-time pass rate to the contractor performance report (amber and red below the given percentages).'
@@ -35495,6 +35502,7 @@ components:
         dash_compare_all: { $ref: '#/components/schemas/UiDashCompareAll' }
         dash_keyboard: { $ref: '#/components/schemas/UiDashKeyboard' }
         dash_print: { $ref: '#/components/schemas/UiDashPrint' }
+        daily_plan_link: { $ref: '#/components/schemas/UiDailyPlanLink' }
         calendar_feed: { $ref: '#/components/schemas/UiCalendarFeed' }
         derived_dates: { $ref: '#/components/schemas/UiDerivedDates' }
         acceptance: { $ref: '#/components/schemas/UiAcceptance' }
@@ -35527,6 +35535,7 @@ components:
         dash_compare_all: { $ref: '#/components/schemas/UiDashCompareAll' }
         dash_keyboard: { $ref: '#/components/schemas/UiDashKeyboard' }
         dash_print: { $ref: '#/components/schemas/UiDashPrint' }
+        daily_plan_link: { $ref: '#/components/schemas/UiDailyPlanLink' }
         calendar_feed: { $ref: '#/components/schemas/UiCalendarFeed' }
         derived_dates: { $ref: '#/components/schemas/UiDerivedDates' }
         acceptance: { $ref: '#/components/schemas/UiAcceptance' }
@@ -35804,6 +35813,14 @@ components:
         plan_type_other: {type: [string, 'null']}
         assignee_user_id: {type: [string, 'null'], format: uuid, description: 'The engineer of the row (0826).'}
         company_party_id: {type: [string, 'null'], format: uuid, description: 'The executing company of the row (0826).'}
+        record_link:
+          type: [object, 'null']
+          description: '0.15.4135. The register record this row is linked to (same site). `label` is present only for a person in scope of the register module and region.'
+          properties:
+            register_key: {type: string}
+            entity_id: {type: string, format: uuid}
+            label: {type: [string, 'null']}
+            href: {type: string}
         planned_items: {type: array, items: {$ref: '#/components/schemas/DailyPlanItem'}}
         actual_items: {type: array, items: {$ref: '#/components/schemas/DailyPlanItem'}}
         planned_count: {type: integer}
@@ -35862,6 +35879,8 @@ components:
         plan_type_other: {type: [string, 'null'], maxLength: 300, description: 'The free text of plan_type "other" (0826).'}
         assignee_user_id: {type: [string, 'null'], format: uuid, description: 'The engineer of the row (0826).'}
         company_party_id: {type: [string, 'null'], format: uuid, description: 'The executing company (external party) of the row (0826).'}
+        linked_register_key: {type: [string, 'null'], description: '0.15.4135. With `linked_entity_id`: the register of the linked record. Both, or both null to clear. Needs the switch daily_plan_link.record_link (422 link_disabled).'}
+        linked_entity_id: {type: [string, 'null'], format: uuid, description: '0.15.4135. The logical record (entity_id), a current record of the same site and region as the row.'}
     DailyPlanSettingsInput:
       type: object
       required: [columns, default_region_scope, auto_lock_time, reminder_hour, discipline_view]

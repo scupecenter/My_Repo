@@ -80,6 +80,17 @@ export function InterfaceSettings() {
         </label>
         <p className="flex items-center gap-2 text-sm" data-testid="ui-new-preview"><span className="chip bg-accentSoft px-1.5 py-0 text-[10px] uppercase tracking-wide text-accentText">{t('ui.new')}</span><span className="text-mute">{t('ui.new_preview')}</span></p>
       </section>
+      <section className="card space-y-3 p-4" data-testid="ui-daily-plan-link">
+        <div>
+          <h2 className="font-bold">{t('ui.dpl_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.dpl_note')}</p>
+        </div>
+        <label className="flex items-start gap-2 text-sm font-semibold" title={t('ui.dpl_record_link_hint')}>
+          <input type="checkbox" disabled={!can} data-testid="ui-dpl-record_link" checked={v.daily_plan_link?.record_link === true} onChange={(e) => set('daily_plan_link', { record_link: e.target.checked })} />
+          <span>{t('ui.dpl_record_link')}<span className="block text-xs font-normal text-mute">{t('ui.dpl_record_link_hint')}</span></span>
+        </label>
+        <FieldErr errs={errs} path="/sections/daily_plan_link" />
+      </section>
       <section className="card space-y-3 p-4" data-testid="ui-inbox">
         <div>
           <h2 className="font-bold">{t('ui.inbox_title')}</h2>

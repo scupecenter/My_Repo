@@ -25549,6 +25549,10 @@ export interface components {
             card_keys?: boolean;
             still?: boolean;
         };
+        /** @description 0.15.4135: links and relations gap 16: the typed record link of a daily-plan row (Settings > Interface). Off by default. */
+        UiDailyPlanLink: {
+            record_link?: boolean;
+        };
         /** @description 0.15.1421: G-2 follow-ups of the Acceptance Tests register, each one off by default (Settings > Registers > Acceptance tests). `fail_opens_snag` opens a QC snag for a saved test with result Fail (needs `snag_type_id`, `snag_severity`; `snag_scope` is CW or TE); `gate_requires_pass` keeps the gates in `gate_codes` blocked until the site has an approved test with result Pass; `pass_rate_in_report` adds the first-time pass rate to the contractor performance report (amber and red below the given percentages). */
         UiAcceptance: {
             fail_opens_snag?: boolean;
@@ -25637,6 +25641,7 @@ export interface components {
             dash_compare_all?: components["schemas"]["UiDashCompareAll"];
             dash_keyboard?: components["schemas"]["UiDashKeyboard"];
             dash_print?: components["schemas"]["UiDashPrint"];
+            daily_plan_link?: components["schemas"]["UiDailyPlanLink"];
             calendar_feed?: components["schemas"]["UiCalendarFeed"];
             derived_dates?: components["schemas"]["UiDerivedDates"];
             acceptance?: components["schemas"]["UiAcceptance"];
@@ -25667,6 +25672,7 @@ export interface components {
             dash_compare_all?: components["schemas"]["UiDashCompareAll"];
             dash_keyboard?: components["schemas"]["UiDashKeyboard"];
             dash_print?: components["schemas"]["UiDashPrint"];
+            daily_plan_link?: components["schemas"]["UiDailyPlanLink"];
             calendar_feed?: components["schemas"]["UiCalendarFeed"];
             derived_dates?: components["schemas"]["UiDerivedDates"];
             acceptance?: components["schemas"]["UiAcceptance"];
@@ -25935,6 +25941,14 @@ export interface components {
              * @description The executing company of the row (0826).
              */
             company_party_id?: string | null;
+            /** @description 0.15.4135. The register record this row is linked to (same site). `label` is present only for a person in scope of the register module and region. */
+            record_link?: {
+                register_key?: string;
+                /** Format: uuid */
+                entity_id?: string;
+                label?: string | null;
+                href?: string;
+            } | null;
             planned_items?: components["schemas"]["DailyPlanItem"][];
             actual_items?: components["schemas"]["DailyPlanItem"][];
             planned_count: number;
@@ -26015,6 +26029,13 @@ export interface components {
              * @description The executing company (external party) of the row (0826).
              */
             company_party_id?: string | null;
+            /** @description 0.15.4135. With `linked_entity_id`: the register of the linked record. Both, or both null to clear. Needs the switch daily_plan_link.record_link (422 link_disabled). */
+            linked_register_key?: string | null;
+            /**
+             * Format: uuid
+             * @description 0.15.4135. The logical record (entity_id), a current record of the same site and region as the row.
+             */
+            linked_entity_id?: string | null;
         };
         DailyPlanSettingsInput: {
             columns: {
