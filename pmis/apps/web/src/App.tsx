@@ -23,6 +23,7 @@ import { SharedDashboard } from '@/components/DashboardShare';
 import { ManualItems } from '@/pages/ManualItems';
 import { ChangePassword } from '@/pages/ChangePassword';
 import { InviteAccept } from '@/pages/InviteAccept';
+import { PublicIntake } from '@/pages/PublicIntake';
 import { EmployeeId } from '@/pages/EmployeeId';
 import { Login, USE_MOCKS } from '@/pages/Login';
 import { ForgotPassword } from '@/pages/ForgotPassword';
@@ -45,6 +46,7 @@ import { LibraryForms } from '@/pages/library/Forms';
 import { LibraryTemplates } from '@/pages/library/Templates';
 import { ArchiveList, LibraryArchive } from '@/pages/library/Archive';
 import { LibraryMedia } from '@/pages/library/Media';
+import { LibraryKnowledge } from '@/pages/library/Knowledge';
 import { ReconciliationPage } from '@/pages/Reconciliation';
 import { AsBuiltItems } from '@/pages/AsBuiltItems';
 import { MenuGroup } from './pages/MenuGroup';
@@ -68,6 +70,7 @@ import { Pending } from '@/pages/Pending';
 import { Profile } from '@/pages/Profile';
 import { WhatsNew } from '@/pages/WhatsNew';
 import { Guide } from '@/pages/Guide';
+import { Wiki } from '@/pages/Wiki';
 import { SecurityLog } from '@/pages/SecurityLog';
 import { ActivityReport } from '@/pages/logs/ActivityReport';
 import { AuditLog } from '@/pages/logs/AuditLog';
@@ -148,6 +151,8 @@ function staffRoutes() {
         <Route path="profile" element={<Profile />} />
         <Route path="whats-new" element={<WhatsNew />} />
         <Route path="guide" element={<Guide />} />
+        <Route path="wiki" element={<Wiki />} />
+        <Route path="wiki/:id" element={<Wiki />} />
         <Route path="my-work" element={<MyWork />} />
         <Route path="my-work/daily-plan" element={<DailyPlan />} />
         <Route path="my-work/timesheet" element={<Timesheet />} />
@@ -185,6 +190,7 @@ function staffRoutes() {
         <Route path="library/templates" element={<LibraryTemplates />} />
         <Route path="library/archive" element={<LibraryArchive />} />
         <Route path="library/media" element={<LibraryMedia />} />
+        <Route path="library/knowledge" element={<LibraryKnowledge />} />
         <Route path="library/archive/:docCode" element={<ArchiveList />} />
         <Route path="templates/batches/:batchId" element={<RegisterBatch />} />
         <Route path="templates/master-import" element={<ReconciliationPage />} />
@@ -240,6 +246,7 @@ export function App() {
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/invite/:token" element={<InviteAccept />} />
+      <Route path="/intake/:token" element={<PublicIntake />} />
       <Route path="/step-up-done" element={<StepUpDone />} />
       {USE_MOCKS && <Route path="/mock-m365" element={<MockM365 />} />}
       {USE_MOCKS && <Route path="/mock-m365/step-up" element={<MockStepUp />} />}

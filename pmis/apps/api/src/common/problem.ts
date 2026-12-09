@@ -22,6 +22,8 @@ export type ErrorCode =
   | 'list_parent_mismatch' | 'plan_locked' | 'freeze_active' | 'workflow_invalid' | 'master_impact_unconfirmed' | 'stale_preview' | 'invitation_invalid' | 'register_locked'
   // 0146 (0.15.62): the project data reset in Settings
   | 'single_admin' | 'backup_missing' | 'request_expired' | 'reset_running' | 'plan_incomplete' | 'storage_not_supported' | 'quarantine_unavailable' | 'maintenance'
+  // 0904 (N-108, block part): sign-ins paused by the explicit switch
+  | 'sign_in_paused'
   // 0396 (0.15.292): the Media gallery thumbnails
   | 'thumbnail_unsupported' | 'thumbnails_unavailable'
   // 0371 (0.15.266): the archive before a project data reset
@@ -119,6 +121,7 @@ const TITLES: Record<string, string> = {
   storage_not_supported: 'The document store is not supported here',
   quarantine_unavailable: 'The quarantine directory cannot be made',
   maintenance: 'A project data reset is running',
+  sign_in_paused: 'Sign-ins are paused',
 };
 
 export const problemTitle = (code: string): string => TITLES[code] ?? code;
@@ -160,7 +163,7 @@ export const problems = {
   badRequest: (detail: string) => new ProblemException(400, 'validation_failed', { detail }),
   /** 0143 (ADR 0002 item 3): require_mfa is on, the account has no second factor and no MFA exemption is in force. */
   mfaRequired: () => new ProblemException(401, 'mfa_required', {
-    detail: 'GSDN Workspace requires two-factor sign-in for your account. Ask an administrator to turn two-factor on for you.',
+    detail: 'Sham PMIS requires two-factor sign-in for your account. Ask an administrator to turn two-factor on for you.',
   }),
   rateLimited: (retryAfterSeconds: number) =>
     new ProblemException(429, 'rate_limited', { detail: 'Too many attempts. Try again later.', headers: { 'Retry-After': String(retryAfterSeconds) } }),
