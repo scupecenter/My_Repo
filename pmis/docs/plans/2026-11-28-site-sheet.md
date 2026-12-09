@@ -1,5 +1,7 @@
 # One-page printable site sheet EN/AR (data-entry item 13)
 
+Status (checked against main 2026-12-04): built, code found: `apps/web/src/components/SiteSheet.tsx`, `apps/web/src/pages/siteSheet.test.tsx`.
+
 Label: 0.15.733. Web only: no migration, no contract change. Additive.
 
 ## What
@@ -26,7 +28,7 @@ Sections, top to bottom, compact enough for one page:
 4. People: project manager, contractor, region owner, from the existing site people data.
 5. Open work: counts of open tasks, open snags and pending approvals for the site, linking back to the site page on screen (links are inert on paper).
 
-A footer carries the workspace name ("Telecom Site Delivery Workspace"), the print date and the site code.
+A footer carries the workspace name ("Sham PMIS"), the print date and the site code.
 
 ## Tests
 

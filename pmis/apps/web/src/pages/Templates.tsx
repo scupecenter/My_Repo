@@ -27,7 +27,7 @@ const kindOf = (x: Template): NonNullable<Template['template_kind']> => x.templa
 const ownScreen = (k: ReturnType<typeof kindOf>): k is 'list_values' | 'holidays' | 'daily_plan' | 'company_contacts' | 'company_documents' | 'company_onboarding' => k === 'list_values' || k === 'holidays' || k === 'daily_plan' || k.startsWith('company_');
 
 /**
- * The Templates page (CLAUDE.md "Approved templates only"): the approved templates to download (blank or pre-filled) and upload, and the batches of the uploads.
+ * The Templates page (owner-answers-2026-11-04.md "Approved templates only"): the approved templates to download (blank or pre-filled) and upload, and the batches of the uploads.
  * The Site Register templates come first: the whole Master and one per stream (contract 0.11.5); then the template of each register.
  */
 export function TemplatesPage() {
