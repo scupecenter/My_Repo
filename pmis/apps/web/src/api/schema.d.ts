@@ -14935,6 +14935,81 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/warehouse/inbound/asn-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The advance shipping notice setting (0.15.3450) */
+        get: operations["getWhAsnSettings"];
+        /** Set the advance shipping notice setting (reason, step-up, If-Match, audited) (0.15.3450) */
+        put: operations["setWhAsnSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/inbound/asn": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The expected lines of a shipment, shaped as receipt lines (0.15.3450) */
+        get: operations["getWhAsn"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/inbound/asn/{shipment_no}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace the expected lines of a shipment (0.15.3450)
+         * @description Item master right of the Warehouse, reason, step-up, audited. An empty list clears the ASN.
+         */
+        put: operations["saveWhAsn"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/inbound/asn-variance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Expected against received per item (0.15.3450)
+         * @description Derived on read from the receipts of the Shipment No. and their parts (not cancelled). A difference inside the tolerance counts as matched.
+         */
+        get: operations["getWhAsnVariance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/warehouse/inbound/shipments": {
         parameters: {
             query?: never;
@@ -19002,230 +19077,6 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        WhInboundInput: {
-            enabled: boolean;
-            required: ("shipment_no" | "invoice_no" | "bol_awb_no" | "ship_date")[];
-            reason: string;
-        };
-        /** @description 0.15.3240. Setting `warehouse.inbound` (migration 3240). `enabled` is true by default. */
-        WhInboundState: {
-            enabled: boolean;
-            required: string[];
-            fields: string[];
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: Record<string, never> | null;
-            version: number;
-            can_edit: boolean;
-        };
-        /** @description 0.15.3240. Receipts that miss a required shipment field. */
-        WhInboundReport: {
-            enabled: boolean;
-            required: string[];
-            total: number;
-            incomplete: number;
-            items: {
-                /** Format: uuid */
-                entity_id: string;
-                /** Format: uuid */
-                record_id: string;
-                record_type: string;
-                state: string;
-                /** Format: uuid */
-                site_id?: string;
-                doc_no?: string;
-                doc_date?: string;
-                shipment_no?: string;
-                invoice_no?: string;
-                bol_awb_no?: string;
-                /** Format: uuid */
-                parent_receipt_id?: string;
-                missing: string[];
-            }[];
-        };
-        WhPackingInput: {
-            enabled: boolean;
-            pallet_types: string[];
-            retro_serials: boolean;
-            reason: string;
-        };
-        /** @description 0.15.3250. Setting `warehouse.packing` (migration 3250). `enabled` and `retro_serials` are true by default. */
-        WhPackingState: {
-            enabled: boolean;
-            pallet_types: string[];
-            retro_serials: boolean;
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: Record<string, never> | null;
-            version: number;
-            can_edit: boolean;
-        };
-        /** @description 0.15.3430. Setting `warehouse.inspection` (migration 3430). Off by default. */
-        WhInspectionState: {
-            enabled: boolean;
-            inspect_retro: boolean;
-            reject_reasons: string[];
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: Record<string, never> | null;
-            version: number;
-            can_edit: boolean;
-        };
-        WhInspectionInput: {
-            enabled: boolean;
-            inspect_retro: boolean;
-            reject_reasons: string[];
-            reason: string;
-        };
-        WhInspectionQueue: {
-            enabled: boolean;
-            items: {
-                /** Format: uuid */
-                line_id: string;
-                /** Format: uuid */
-                entity_id: string;
-                doc_no?: string;
-                doc_date?: string;
-                shipment_no?: string;
-                /** Format: uuid */
-                item_id: string;
-                item_code: string;
-                qty: number;
-                accepted: number;
-                rejected: number;
-                /** @enum {string} */
-                status: "pending" | "partial" | "done";
-            }[];
-        };
-        WhInspectInput: {
-            accepted?: number;
-            rejected?: number;
-            reason?: string | null;
-            note?: string | null;
-            /** @description The rejected serials of the line (they take the status Returned = quarantined). A line with serials needs as many as the rejected quantity, except a retro receipt. */
-            serials?: string[];
-        };
-        WhInspectResult: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            line_id: string;
-            accepted: number;
-            rejected: number;
-            reason?: string;
-            serials?: string[];
-        };
-        WhItemVariantInput: {
-            code: string;
-            label?: string | null;
-            is_active?: boolean;
-            reason: string;
-        };
-        WhItemVariant: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            item_id: string;
-            item_code?: string;
-            code: string;
-            label?: string;
-            is_active: boolean;
-        };
-        WhShipmentTotals: {
-            lines: number;
-            qty: number;
-            packs: number;
-            pallets: number;
-            /** @description Lines with no pack or pallet entered (shown as incomplete, never refused). */
-            lines_no_packing: number;
-        };
-        /** @description 0.15.3250. A parent receipt with its parts. `own` is the receipt alone, `total` adds the parts. */
-        WhShipment: {
-            /** Format: uuid */
-            entity_id: string;
-            /** Format: uuid */
-            record_id: string;
-            record_type: string;
-            state: string;
-            /** Format: uuid */
-            site_id?: string;
-            doc_no?: string;
-            doc_date?: string;
-            shipment_no?: string;
-            invoice_no?: string;
-            bol_awb_no?: string;
-            ship_date?: string;
-            is_retro?: boolean;
-            /** @enum {string} */
-            inbound_status?: "complete" | "incomplete";
-            own: components["schemas"]["WhShipmentTotals"];
-            total: components["schemas"]["WhShipmentTotals"];
-            parts: {
-                /** Format: uuid */
-                entity_id: string;
-                /** Format: uuid */
-                record_id: string;
-                state?: string;
-                doc_no?: string;
-                doc_date?: string;
-                shipment_no?: string;
-                invoice_no?: string;
-                bol_awb_no?: string;
-                inbound_status?: string;
-                lines: number;
-                qty: number;
-                packs: number;
-                pallets: number;
-                lines_no_packing: number;
-            }[];
-        };
-        WhShipmentList: {
-            items: components["schemas"]["WhShipment"][];
-        };
-        WhImportRow: {
-            doc_no?: string;
-            /** Format: date */
-            doc_date?: string;
-            shipment_no?: string;
-            invoice_no?: string;
-            bol_awb_no?: string;
-            /** Format: date */
-            ship_date?: string;
-            /** @description The Shipment No. of the parent receipt (a part of a split shipment): in the same file or an existing receipt. */
-            parent_shipment_no?: string;
-            /** @description The primary item code or a variant code. */
-            item_code: string;
-            qty: number;
-            serials?: string[];
-            pack_no?: string;
-            pallet_no?: string;
-            pallet_type?: string;
-        };
-        WhImportInput: {
-            dry_run?: boolean;
-            rows: components["schemas"]["WhImportRow"][];
-        };
-        WhImportResult: {
-            dry_run: boolean;
-            created: number;
-            failed: number;
-            /** @description Receipts that passed a dry run. */
-            ok: number;
-            groups: {
-                key: string;
-                doc_no?: string | null;
-                rows: number;
-                /** @enum {string} */
-                status: "created" | "ok" | "error";
-                /** Format: uuid */
-                movement_id?: string;
-                errors: {
-                    row?: number;
-                    code: string;
-                    message: string;
-                }[];
-            }[];
-        };
         MailModule: {
             enabled: boolean;
             version: number;
@@ -19364,6 +19215,282 @@ export interface components {
             body_text: string;
         };
         /** @description 0.15.731. The API token setting (`security.api_tokens`, migration 0890). */
+        WhInboundInput: {
+            enabled: boolean;
+            required: ("shipment_no" | "invoice_no" | "bol_awb_no" | "ship_date")[];
+            reason: string;
+        };
+        /** @description 0.15.3240. Setting `warehouse.inbound` (migration 3240). `enabled` is true by default. */
+        WhInboundState: {
+            enabled: boolean;
+            required: string[];
+            fields: string[];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: Record<string, never> | null;
+            version: number;
+            can_edit: boolean;
+        };
+        /** @description 0.15.3240. Receipts that miss a required shipment field. */
+        WhInboundReport: {
+            enabled: boolean;
+            required: string[];
+            total: number;
+            incomplete: number;
+            items: {
+                /** Format: uuid */
+                entity_id: string;
+                /** Format: uuid */
+                record_id: string;
+                record_type: string;
+                state: string;
+                /** Format: uuid */
+                site_id?: string;
+                doc_no?: string;
+                doc_date?: string;
+                shipment_no?: string;
+                invoice_no?: string;
+                bol_awb_no?: string;
+                /** Format: uuid */
+                parent_receipt_id?: string;
+                missing: string[];
+            }[];
+        };
+        WhPackingInput: {
+            enabled: boolean;
+            pallet_types: string[];
+            retro_serials: boolean;
+            reason: string;
+        };
+        /** @description 0.15.3250. Setting `warehouse.packing` (migration 3250). `enabled` and `retro_serials` are true by default. */
+        WhPackingState: {
+            enabled: boolean;
+            pallet_types: string[];
+            retro_serials: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: Record<string, never> | null;
+            version: number;
+            can_edit: boolean;
+        };
+        /** @description 0.15.3430. Setting `warehouse.inspection` (migration 3430). Off by default. */
+        WhInspectionState: {
+            enabled: boolean;
+            inspect_retro: boolean;
+            reject_reasons: string[];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: Record<string, never> | null;
+            version: number;
+            can_edit: boolean;
+        };
+        WhInspectionInput: {
+            enabled: boolean;
+            inspect_retro: boolean;
+            reject_reasons: string[];
+            reason: string;
+        };
+        WhInspectionQueue: {
+            enabled: boolean;
+            items: {
+                /** Format: uuid */
+                line_id: string;
+                /** Format: uuid */
+                entity_id: string;
+                doc_no?: string;
+                doc_date?: string;
+                shipment_no?: string;
+                /** Format: uuid */
+                item_id: string;
+                item_code: string;
+                qty: number;
+                accepted: number;
+                rejected: number;
+                /** @enum {string} */
+                status: "pending" | "partial" | "done";
+            }[];
+        };
+        WhInspectInput: {
+            accepted?: number;
+            rejected?: number;
+            reason?: string | null;
+            note?: string | null;
+            /** @description The rejected serials of the line (they take the status Returned = quarantined). A line with serials needs as many as the rejected quantity, except a retro receipt. */
+            serials?: string[];
+        };
+        WhInspectResult: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            line_id: string;
+            accepted: number;
+            rejected: number;
+            reason?: string;
+            serials?: string[];
+        };
+        /** @description 0.15.3450. Setting `warehouse.asn` (migration 3450). Off by default. */
+        WhAsnState: {
+            enabled: boolean;
+            tolerance_pct: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: Record<string, never> | null;
+            version: number;
+            can_edit: boolean;
+        };
+        WhAsnInput: {
+            enabled: boolean;
+            tolerance_pct: number;
+            reason: string;
+        };
+        WhAsnSaveInput: {
+            lines: {
+                /** Format: uuid */
+                item_id: string;
+                qty: number;
+                variant_code?: string | null;
+                pack_no?: string | null;
+                pallet_no?: string | null;
+            }[];
+            reason: string;
+        };
+        WhAsn: {
+            shipment_no: string;
+            items: {
+                /** Format: uuid */
+                item_id: string;
+                item_code: string;
+                variant_code?: string;
+                qty: number;
+                pack_no?: string;
+                pallet_no?: string;
+            }[];
+        };
+        WhAsnVariance: {
+            shipment_no: string;
+            variances: number;
+            items: {
+                /** Format: uuid */
+                item_id: string;
+                item_code: string;
+                expected: number;
+                received: number;
+                diff: number;
+                /** @enum {string} */
+                status: "matched" | "short" | "over" | "unexpected" | "not_received";
+            }[];
+        };
+        WhItemVariantInput: {
+            code: string;
+            label?: string | null;
+            is_active?: boolean;
+            reason: string;
+        };
+        WhItemVariant: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            item_id: string;
+            item_code?: string;
+            code: string;
+            label?: string;
+            is_active: boolean;
+        };
+        WhShipmentTotals: {
+            lines: number;
+            qty: number;
+            packs: number;
+            pallets: number;
+            /** @description Lines with no pack or pallet entered (shown as incomplete, never refused). */
+            lines_no_packing: number;
+        };
+        /** @description 0.15.3250. A parent receipt with its parts. `own` is the receipt alone, `total` adds the parts. */
+        WhShipment: {
+            /** Format: uuid */
+            entity_id: string;
+            /** Format: uuid */
+            record_id: string;
+            record_type: string;
+            state: string;
+            /** Format: uuid */
+            site_id?: string;
+            doc_no?: string;
+            doc_date?: string;
+            shipment_no?: string;
+            invoice_no?: string;
+            bol_awb_no?: string;
+            ship_date?: string;
+            is_retro?: boolean;
+            /** @enum {string} */
+            inbound_status?: "complete" | "incomplete";
+            own: components["schemas"]["WhShipmentTotals"];
+            total: components["schemas"]["WhShipmentTotals"];
+            parts: {
+                /** Format: uuid */
+                entity_id: string;
+                /** Format: uuid */
+                record_id: string;
+                state?: string;
+                doc_no?: string;
+                doc_date?: string;
+                shipment_no?: string;
+                invoice_no?: string;
+                bol_awb_no?: string;
+                inbound_status?: string;
+                lines: number;
+                qty: number;
+                packs: number;
+                pallets: number;
+                lines_no_packing: number;
+            }[];
+        };
+        WhShipmentList: {
+            items: components["schemas"]["WhShipment"][];
+        };
+        WhImportRow: {
+            doc_no?: string;
+            /** Format: date */
+            doc_date?: string;
+            shipment_no?: string;
+            invoice_no?: string;
+            bol_awb_no?: string;
+            /** Format: date */
+            ship_date?: string;
+            /** @description The Shipment No. of the parent receipt (a part of a split shipment): in the same file or an existing receipt. */
+            parent_shipment_no?: string;
+            /** @description The primary item code or a variant code. */
+            item_code: string;
+            qty: number;
+            serials?: string[];
+            pack_no?: string;
+            pallet_no?: string;
+            pallet_type?: string;
+        };
+        WhImportInput: {
+            dry_run?: boolean;
+            rows: components["schemas"]["WhImportRow"][];
+        };
+        WhImportResult: {
+            dry_run: boolean;
+            created: number;
+            failed: number;
+            /** @description Receipts that passed a dry run. */
+            ok: number;
+            groups: {
+                key: string;
+                doc_no?: string | null;
+                rows: number;
+                /** @enum {string} */
+                status: "created" | "ok" | "error";
+                /** Format: uuid */
+                movement_id?: string;
+                errors: {
+                    row?: number;
+                    code: string;
+                    message: string;
+                }[];
+            }[];
+        };
         /** @description 0.15.731. The API token setting (`security.api_tokens`, migration 0890). */
         ApiTokenSetting: {
             enabled: boolean;
@@ -62012,6 +62139,143 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getWhAsnSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhAsnState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setWhAsnSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WhAsnInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhAsnState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getWhAsn: {
+        parameters: {
+            query: {
+                shipment_no: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The expected lines (empty when there is no ASN). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhAsn"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveWhAsn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shipment_no: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WhAsnSaveInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        shipment_no: string;
+                        lines: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getWhAsnVariance: {
+        parameters: {
+            query: {
+                shipment_no: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The variance. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhAsnVariance"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     listWhShipments: {

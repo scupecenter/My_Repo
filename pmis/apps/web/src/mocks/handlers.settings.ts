@@ -746,12 +746,6 @@ const biView = () => ({ ...BI(), owners: BI().owner_ids.map((id) => { const s = 
 let whiState = { version: 0, enabled: true, required: ['shipment_no', 'invoice_no', 'bol_awb_no'] as string[] };
 const whiView = () => ({ ...whiState, fields: ['shipment_no', 'invoice_no', 'bol_awb_no', 'ship_date'], updated_at: null, updated_by: null, can_edit: isAdmin() });
 
-/** Warehouse inbound chain P2 (contract 0.15.3250): the setting warehouse.packing (on by default) and an empty shipment list. */
-let whpState = { version: 0, enabled: true, retro_serials: true, pallet_types: ['Wooden', 'Plastic', 'Metal', 'Carton'] as string[] };
-const whpView = () => ({ ...whpState, updated_at: null, updated_by: null, can_edit: isAdmin() });
-
-let whInspState = { version: 1, enabled: false, inspect_retro: false, reject_reasons: ['Damaged', 'Wrong item'] };
-const whInspView = () => ({ enabled: whInspState.enabled, inspect_retro: whInspState.inspect_retro, reject_reasons: whInspState.reject_reasons, version: whInspState.version, can_edit: true, updated_at: null, updated_by: null });
 /** 0.15.5073 (FT-32 PART 2): the App Marketplace approval workflow and the release records. State persists across tests of one file; the seeded rows belong to other people. */
 type MpaReq = { id: string; card_key: string; action: string; release_id: string | null; requested_by: string; requester_name: string; note: string | null; status: string; created_at: string; expires_at: string; decided_by: string | null; decider_name: string | null; decided_at: string | null; decision_reason: string | null; applied_by: string | null; applier_name: string | null; applied_at: string | null; row_version: number };
 type MpaRel = { id: string; card_key: string; version: string; fingerprint: string | null; compat_min: string | null; compat_max: string | null; changelog_en: string | null; changelog_ar: string | null; scan_status: string; scan_result: string | null; scanned_at: string | null; depends_on: string[]; conflicts: string[]; enabled: boolean; released_by_name: string | null; released_at: string; row_version: number };
@@ -784,7 +778,28 @@ const mpaRelView = (r: MpaRel) => { const why = mpaCompat(r); return { ...r, com
 const mpaMe = () => uid(viewer()?.employee_id ?? '9999');
 const mpaExpire = () => { const now = Date.now(); for (const r of mpaReqs) if (r.status === 'open' && Date.parse(r.expires_at) < now) { r.status = 'expired'; r.decided_at = new Date().toISOString(); r.row_version += 1; } };
 
+/** Warehouse inbound chain P2 (contract 0.15.3250): the setting warehouse.packing (on by default) and an empty shipment list. */
+let whpState = { version: 0, enabled: true, retro_serials: true, pallet_types: ['Wooden', 'Plastic', 'Metal', 'Carton'] as string[] };
+const whpView = () => ({ ...whpState, updated_at: null, updated_by: null, can_edit: isAdmin() });
+
+let whInspState = { version: 1, enabled: false, inspect_retro: false, reject_reasons: ['Damaged', 'Wrong item'] };
+const whInspView = () => ({ enabled: whInspState.enabled, inspect_retro: whInspState.inspect_retro, reject_reasons: whInspState.reject_reasons, version: whInspState.version, can_edit: true, updated_at: null, updated_by: null });
+let whaState = { version: 1, enabled: false, tolerance_pct: 0 };
+const whaView = () => ({ ...whaState, can_edit: true, updated_at: null, updated_by: null });
 export const settingsHandlers = [
+  // ------------------------------------------------------------------ warehouse ASN (contract 0.15.3450)
+  http.get(`${B}/warehouse/inbound/asn-settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json(whaView(), tag(whaState.version)); }),
+  http.put(`${B}/warehouse/inbound/asn-settings`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, whaState.version); if (p) return p;
+    const b = (await request.json()) as { enabled?: boolean; tolerance_pct?: number; reason?: string };
+    if (typeof b.enabled !== 'boolean' || typeof b.tolerance_pct !== 'number' || (b.reason ?? '').trim().length < 3) return fields({ path: '/enabled', code: 'invalid' });
+    whaState = { version: whaState.version + 1, enabled: b.enabled, tolerance_pct: b.tolerance_pct };
+    return HttpResponse.json(whaView(), tag(whaState.version));
+  }),
+  http.get(`${B}/warehouse/inbound/asn`, ({ request }) => { const g = guard(); if (g) return g; return HttpResponse.json({ shipment_no: new URL(request.url).searchParams.get('shipment_no') ?? '', items: [] }); }),
+  http.get(`${B}/warehouse/inbound/asn-variance`, ({ request }) => { const g = guard(); if (g) return g; return HttpResponse.json({ shipment_no: new URL(request.url).searchParams.get('shipment_no') ?? '', items: [], variances: 0 }); }),
   // ------------------------------------------------------------------ warehouse receipt inspection (contract 0.15.3430)
   http.get(`${B}/warehouse/inbound/inspection-settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json(whInspView(), tag(whInspState.version)); }),
   http.put(`${B}/warehouse/inbound/inspection-settings`, async ({ request }) => {
