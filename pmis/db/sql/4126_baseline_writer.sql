@@ -213,6 +213,9 @@ BEGIN
   -- snapshot rows as pmis_definer. Grant here when the table already exists (either merge order works); when 4126 lands first, #950
   -- carries the same grant (flagged on its review). The row policy baseline_variance_snapshot_region passes for pmis_definer because
   -- the role is BYPASSRLS (db/sql/002_region_rls.sql).
+  -- the doors write the two tables as pmis_definer; app_grants.sql takes the write rights from sham_app and pmis_app, so the door owner
+  -- holds its own rights (the INSERT in bl_version_create_core answered permission denied, 403, without this line)
+  GRANT SELECT, INSERT, UPDATE ON public.baseline_versions, public.baseline_entries TO pmis_definer;
   IF to_regclass('public.baseline_variance_snapshots') IS NOT NULL THEN
     GRANT SELECT, INSERT ON public.baseline_variance_snapshots TO pmis_definer;
   END IF;
