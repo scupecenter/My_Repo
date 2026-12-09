@@ -5,6 +5,7 @@ info:
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.6021 (2026-12-04): item 29, recurrence of and the carry-over of open meeting actions (migration 6021, mirror `db/sql/6021_recurrence_carry_over.sql`; spec `docs/spec/recurrence-and-carry-over.md`). Additive. (1) `RegisterRecord.recurrence_of` (`id`, `state`; absent when empty): the previous occurrence of a recurring record, set by the schedule job (`pm_schedule_mark_generated`) when it opens the next one; read under the caller's own visibility. New column `register_records.recurrence_of_entity_id`. (2) The setting `meetings.carry_over` (`enabled`, default false) with `GET`/`PUT /settings/meeting-carry-over` (`admin.settings`, reason, If-Match, audit `meeting_carry_over_update`). (3) `GET /registers/meetings/records/{record_id}/carry-state` and `POST /registers/meetings/records/{record_id}/carry-actions`: the open rows of the child list `action_items_list` (status in the ActionStatus group `open`) of the previous meeting of the same title and region are copied into this meeting while it is in entry, through the register's own save (edit right, region, lock and field rules of a normal edit), once per source row, up to the list limit. New child column `carried_from` on `action_items_list` (text, `<entity id>#<row number>`). The POST needs the database EXECUTE of `meeting_carry_actions`, which is a separate step; until it is given the answer is 403 `action_forbidden`.
+    - 0.15.4271 (2026-12-07, FT-14): the GitHub API token scope (migration 4271, mirror `db/sql/4271_github_api_token.sql`; stacks on 4263, #3102). Additive. A registered repository gains a per-repository GitHub API token for read-only calls to api.github.com: `POST /settings/integrations/github/repos/{id}/token` (`saveGithubRepoToken`, `admin.settings` edit, reason, audited `github_token_saved`) stores or rotates it, `DELETE .../token` (`revokeGithubRepoToken`, same right, reason, audited `github_token_revoked`) clears it, and `POST .../token/test` (`testGithubRepoToken`, same right) proves it with one read-only GET (`GET /repos/{full_name}`) through the pinned-https helper (validated api.github.com addresses only, no redirects, 10 s timeout) and records the outcome (`valid`, `invalid`, `unknown`) with the time on the repository row. The token is stored AES-256-GCM-encrypted with the TOTP key (AAD = repository name, the same envelope as the webhook secret) and is never returned by any read; the row answers only `has_api_token`, the declared `api_token_scopes`, `api_token_status` and `api_token_last_verified_at`. The scopes are a closed read-only list (`metadata:read`, `contents:read`, `pull_requests:read`, `checks:read`); `metadata:read` is required. The token is used only for GETs: no write-back to GitHub. No new table, no data-reset change, no grant change beyond the four new definer doors (`github_token_save`, `github_token_revoke`, `github_token_for_repo`, `github_token_verify_mark`, owner pmis_definer, EXECUTE to pmis_app).
     - 0.15.8857 (2026-12-07): the UI design list and the delay-party list (migration 8857, mirror `db/sql/8857_sham_brand_delay_party.sql`). Non-additive. `UiBrand` is `current`, `sham`, `executive`, `field`, `obsidian`, `sahara` (users.ui_brand, `ui.identity` default_brand, `PATCH /me/profile`) and `DelayParty` is `gecol`, `hlc`, `client`, `contractor`, `external`, `sham` (`POST /tasks/{task_id}/delay-periods`). The design changes the sidebar, the accent, the page background, lines and type size only, never the status colours. A delay period is attributed to its party; the value is checked by `delay_period_propose`.
     - 0.15.9152 (2026-12-07): P-18, settings inheritance system > global > project > user (migration 9152, mirror `db/sql/9152_settings_inheritance.sql`). Additive. New table `settings_scoped` (one row per key and scope owner; scopes `system`, `project`, `user`, `device`; the `global` layer stays the `settings` table itself, so every existing reader and writer is unchanged). New `GET /settings/resolved` (`getResolvedSetting`, `admin.settings` view): the effective value of one key for the caller, with the scope it won at (user, then device, then project, then global, then system; a device override beats the project default but never the user's own choice). New `GET /settings/scoped` (`listScopedSettings`, `admin.settings` view): the rows of one list (admin, user, device or multi-project). New `PUT /settings/scoped` (`saveScopedSetting`) and `DELETE /settings/scoped` (`deleteScopedSetting`, both `admin.settings` edit, reason, audited `scoped_setting_update` / `scoped_setting_delete`); the global layer is not writable here — it stays owned by the existing per-setting doors. No permission, role or grant change; the new table, grants and functions are listed in the pull request for the owner.
     - 0.15.9120 (2026-12-06, GAP2-06..09): advanced operations (migration 9120, off by default): `GET`/`PUT /settings/advanced-ops`, approval quorum, vendor SLA, document review and incident investigation routes. Contract sync for PR #3425; no behaviour change.
@@ -35,6 +36,7 @@ info:
     - 0.15.2785 (2026-12-03): N-094, a Slack or Microsoft Teams incoming-webhook destination (migration 5066, mirror `db/sql/5066_chat_webhook.sql`). Additive. The outbound destination kind `chat` (`OutboundDestinationInput.kind`, `OutboundDestination.kind`) and the notification kinds `approval_due` and `sla_escalation` in `event_kinds`. A chat destination listens to those two kinds only (422 `validation_failed` on `/events` otherwise; no other kind may list them). Its URL is stored encrypted (the URL is the secret) and the list shows the host with a masked path. The message is `{text: <notice title>}`; no link, id or body. Same switch, `disable_export` lock, queue, retries, log and audit as 0.15.475. SMS and calendar sync are not built. No table, permission key, role or grant change; the worker door `outbound_claim` also returns the kind.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
+    - 0.15.5087 (2026-12-03): DAY1-6 code part, the web sends the screen keys `site-master-<menu>` for the saved views and the filter builder of the Site Master menus (the server stores them so since 0.15.75 and still reads the old `site360-<menu>` key as the new one for one release). UI and code only: no database rename, no path, schema or rule change.
     ## Conventions
     - **Base path** `/api/v1`. JSON property names are snake_case (ADR 0001).
     - **Auth**: session cookie `sham_session` created by the local password sign-in (ADR 0012) or the Entra OIDC flow (ADR 0002). Unsafe methods (POST, PUT, PATCH, DELETE)
@@ -268,6 +270,7 @@ info:
     - 0.15.869 (2026-11-28): the Issues card gains a Pareto view and a weekly trend (migration 0869, mirror `db/sql/868_issues_trend.sql`). Additive. `GET /dashboard/issues-trend` (`getIssuesTrend`, `dashboard.view`, the caller's issues regions): per ISO week opened, closed and open at week end, 4 to 52 weeks (default 12). The Pareto line (cumulative share with an 80 % marker) is computed in the web app from the existing `by_category` and `by_reason` lists. No table, setting or grant.
     - 0.15.899 (2026-11-29): access transparency, the read-only part of N-092 (part of the security section; migration 0899, mirror `db/sql/899_access_transparency.sql`). `GET /settings/access-explanation` (`getAccessExplanation`, self or System Admin): the sources that grant (module, action) to a user. `GET /settings/access-review` (`getAccessReview`, System Admin only): the active users with at least one action in a module. `GET /settings/view-log-settings` + `PUT /settings/view-log-settings` (`getViewLogSettings` / `setViewLogSettings`, System Admin only, reason, step-up, If-Match, audited `security_view_log_update`): which sensitive reads the who-viewed log records (staff, site, audit; empty by default). `GET /settings/view-log` (`getViewLog`, System Admin only): the recent `record_view` rows. View-as is a separate change with its own switch. No new table.
     - 0.15.871 (2026-11-29): performance of the 0593 site-complexity weighting (review item after the 0593 merge; migration 0871, mirror `db/sql/871_dscf_once.sql`). The per-site complexity coefficient map `_dscf` is built once per transaction and key instead of once per dash_core call (the weekly snapshot build rebuilt it per region), the `dashboard.site_complexity_weighting` setting is read once per call instead of per site row, and the applicability scan is one pass over task_instances. No endpoint, shape, permission or figure changes.
+    - 0.15.901 (2026-11-29): inbound mail staged as review drafts (N-064 of the security section; migration 0901, mirror `db/sql/901_email_in.sql`). New `POST /email-in` (`receiveEmailIn`, public, the mail gateway of the workspace's dedicated inbound address authenticates with the shared token; rate limited): accepted mail (enabled, sender on the allowlist, SPF and DKIM pass while `require_auth_results`) lands in the new table `email_in_drafts` as a review draft, never as a register record. New `GET/PUT /settings/email-in-settings` (`getEmailInSettings` / `setEmailInSettings`, System Admin, reason, step-up, If-Match, audited `email_in_settings_update`; the token is write-only): the guarded setting `mail.email_in` (disabled by default). New `GET /settings/email-in-drafts` and `POST /settings/email-in-drafts/{draft_id}/review` (System Admin, note, audited `email_in_draft_review`): discard a draft, or mark it converted with the issue created through the ordinary new-record form. New schemas `EmailInSettings`, `EmailInSettingsInput`, `EmailInDrafts`, `EmailInReview`, `EmailInReceive`, `EmailInReceived`. New `ErrorCode` values `email_in_disabled`, `email_in_unauthorized`, `email_in_sender_blocked`, `email_in_auth_failed`.
     - 0.15.1631 (2026-11-29): the sign-in block (N-108, block part, part of the security section; migration 0904, mirror `db/sql/904_signin_block.sql`). Additive. New guarded setting `security.signin_block` (`enabled` false by default, with a message in English and Arabic), independent of the maintenance window of 0.15.894: an announcement never blocks, a block never announces. New `GET /settings/signin-block` (`getSigninBlock`, System Admin only), `PUT /settings/signin-block` (`setSigninBlock`, System Admin only; reason, step-up, If-Match, change-only, audited `signin_block_update`) and `GET /settings/signin-block/public` (`getSigninBlockPublic`, no session; only `enabled` and the two texts; cached 30 seconds, rate limited per address). While the block is on, `POST /auth/local/login` after a correct password answers 403 `sign_in_paused` for everyone except a System Admin; a wrong-password attempt still answers the same 401 `invalid_credentials`; active sessions are untouched. `ErrorCode` gains `sign_in_paused`. No new table, no permission change.
     - 0.15.893 (2026-11-29): the security settings pages are hidden from view-only roles (N-050, part of the security section; migration 0893, mirror `db/sql/893_security_settings_role_access.sql`). `GET /settings/security-pages-access` (`getSecurityPagesAccess`, every signed-in user) answers `may_view`: true for a System Admin, a delegate of `settings` edit, or a holder of an allowed role. `GET /settings/security-role-access` (`getSecurityRoleAccess`, System Admin or `settings` edit) and `PUT /settings/security-role-access` (`setSecurityRoleAccess`, System Admin only, reason, step-up, If-Match, audited `security_settings_roles_update`) manage the allowlist `security.settings_roles` (empty by default = hidden from every view-only role). The reads of the security settings pages (`/settings/dlp`, `/settings/log-retention`, `/settings/security-alerts`, `/staff-registry/visibility`, `/settings/ops-limits`, `/settings/support-access`, `/settings/new-device-code`, `/settings/passkeys`) answer 403 `module_forbidden` for a caller without `may_view`; `GET /settings/security-locks` stays readable by every signed-in user because the share and export UI of every screen reads the two lock booleans (0290). Writes keep their existing stricter checks. No new table; no existing permission logic altered.
     - 0.15.920 (2026-11-29): the product name is one identity setting (migration 0920, mirror `db/sql/920_product_name.sql`). Settings > Identity edits it (`PUT /settings/identity/product-name`, reason, step-up, If-Match, audited); `GET /ui/public/product-name` and `GET /ui/public/manifest` read it without a session for the browser tab title (`<page> | <product name>`) and the installed-app manifest name and short_name. Default Telecom Site Delivery Workspace; nothing changes until an admin edits it.
@@ -14374,6 +14377,136 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /email-in:
+    post:
+      tags: [settings]
+      operationId: receiveEmailIn
+      summary: Stage one inbound mail as a review draft (mail gateway, token) (0.15.901)
+      description: |
+        The public door the workspace's dedicated inbound address uses (migration 0901). No session: the gateway authenticates with the shared
+        token of the `mail.email_in` setting. The message is accepted only while inbound mail is enabled, the sender is on the allowlist, and
+        (while `require_auth_results`) SPF and DKIM both pass. A repeat `message_id` answers the existing draft (`dedup: true`).
+        Accepted mail lands in `email_in_drafts` for review, never as a register record. 403 `email_in_disabled`, `email_in_unauthorized`,
+        `email_in_sender_blocked` or `email_in_auth_failed`; rate limited per address.
+      x-db-path: email_in_receive
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/EmailInReceive'}
+      responses:
+        '200':
+          description: The draft (or the existing one on a repeat Message-ID).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EmailInReceived'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /settings/email-in-settings:
+    get:
+      tags: [settings]
+      operationId: getEmailInSettings
+      summary: The inbound-mail setting (System Admin only) (0.15.901)
+      description: |
+        The `mail.email_in` setting (migration 0901). Disabled by default. The token is write-only: `has_token` says whether one is set.
+      x-db-path: email_in_settings_state
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EmailInSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setEmailInSettings
+      summary: Set the inbound-mail door (System Admin, reason, step-up, If-Match, audited) (0.15.901)
+      description: |
+        System Admin only (403 `action_forbidden` otherwise). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412)
+        are required. `token: null` keeps the token in force; enabling needs a token of at least 16 characters (422). Allowlist entries are full
+        addresses or `@domain` (422 `invalid`). Saving the setting already in force is 409 `invalid_transition`. Audited `email_in_settings_update`
+        (the token never enters the audit row).
+      x-step-up: true
+      x-db-path: admin_set_email_in
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/EmailInSettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EmailInSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/email-in-drafts:
+    get:
+      tags: [settings]
+      operationId: getEmailInDrafts
+      summary: The inbound-mail drafts for review (System Admin only) (0.15.901)
+      description: |
+        The staged messages (newest first, at most 500), optionally one status. N-064 (migration 0901).
+      x-db-path: email_in_drafts
+      parameters:
+      - { name: status, in: query, required: false, schema: { type: string, enum: [pending, converted, discarded] } }
+      - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+      responses:
+        '200':
+          description: The drafts.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EmailInDrafts'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/email-in-drafts/{draft_id}/review:
+    post:
+      tags: [settings]
+      operationId: reviewEmailInDraft
+      summary: Discard a draft or mark it converted (System Admin, note, audited) (0.15.901)
+      description: |
+        System Admin only (403 `action_forbidden` otherwise). A note (3+ characters) is required. `converted` may name the issue record created
+        through the ordinary new-record form (`record_id`, checked to exist); `discarded` names none. A reviewed draft is 409 `invalid_transition`.
+        Audited `email_in_draft_review`.
+      x-db-path: email_in_draft_review
+      parameters:
+      - { name: draft_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/EmailInReview'}
+      responses:
+        '200':
+          description: Reviewed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, status]
+                properties:
+                  id: { type: string, format: uuid }
+                  status: { type: string, enum: [converted, discarded] }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/security-locks:
     get:
       tags: [settings]
@@ -17812,6 +17945,74 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/integrations/github/repos/{id}/token:
+    post:
+      tags: [settings]
+      operationId: saveGithubRepoToken
+      summary: Store or rotate a repository's GitHub API token (reason, audited)
+      description: 0.15.4271. `admin.settings` edit. The token is 20 to 255 characters with no spaces (422 `validation_failed`); `scopes` is a non-empty list of the read-only GitHub permissions `metadata:read`, `contents:read`, `pull_requests:read`, `checks:read`, and `metadata:read` is required. Saving again rotates the token and resets its verification to `unknown`. The token is stored encrypted and is never returned; the answer is the repository row with `has_api_token`, `api_token_scopes`, `api_token_status` and `api_token_last_verified_at`. Audited as `github_token_saved`.
+      x-db-path: github_token_save
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/GithubTokenInput'}
+      responses:
+        '201':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GithubRepo'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [settings]
+      operationId: revokeGithubRepoToken
+      summary: Clear a repository's GitHub API token (reason, audited)
+      description: 0.15.4271. `admin.settings` edit. Revoking a repository that holds no token is a no-op success. Audited as `github_token_revoked` when a token was cleared.
+      x-db-path: github_token_revoke
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GithubRepo'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/github/repos/{id}/token/test:
+    post:
+      tags: [settings]
+      operationId: testGithubRepoToken
+      summary: Prove a repository's stored token against GitHub
+      description: 0.15.4271. `admin.settings` edit. One read-only GET against api.github.com; the token is never returned. Answers 200 with `ok`, `status` (`valid`, `invalid`, `unknown`) and a `note` in every mapped case — GitHub refusing the token or not seeing the repository is `invalid`, GitHub unreachable or answering anything else is `unknown`. A repository with no stored token answers 404.
+      x-db-path: github_token_verify_mark
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GithubTokenTestResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /settings/integrations/outbound:
     get:
       tags: [settings]
@@ -30208,6 +30409,10 @@ components:
         - plan_incomplete
         - archive_required
         - archive_expired
+        - email_in_disabled
+        - email_in_unauthorized
+        - email_in_sender_blocked
+        - email_in_auth_failed
         - cooloff_active
         - storage_not_supported
         - quarantine_unavailable
@@ -33950,7 +34155,7 @@ components:
         header: { type: [string, 'null'] }
         field: { type: [string, 'null'], description: 'Where Sham PMIS holds the value (`B4:actual_date`, a site field, the issue projection).' }
         master_value: { type: [string, 'null'], description: The value of the file (the cached value of a formula cell). }
-        pmis_value: { type: [string, 'null'] }
+        sham_value: { type: [string, 'null'] }
         kind: { type: string, enum: [diff, missing_in_pmis, missing_in_master, exception] }
         reason: { type: string, description: '`value_differs`, `empty_in_master`, `calculated`, `owned_elsewhere`, `issue_projection`, `site_not_in_pmis`, `site_not_in_master`, `duplicate_in_file`, `formula_in_input`, `ambiguous_mapping`, `region_alias_unknown`, `role_unmapped`, `role_ambiguous`, `role_unknown`.' }
         applicable: { type: boolean, description: A typed task column the apply can enter. }
@@ -38139,6 +38344,19 @@ components:
           properties:
             block_public_sharing: { type: boolean }
             disable_export: { type: boolean }
+    EmailInSettings:
+      type: object
+      description: '0.15.901. The inbound-mail setting (`mail.email_in`, migration 0901).'
+      required: [enabled, has_token, allowlist, require_auth_results, version, can_edit]
+      properties:
+        enabled: { type: boolean, description: 'false until a System Admin turns it on.' }
+        has_token: { type: boolean, description: 'Whether a shared token is set (the token itself is never returned).' }
+        allowlist: { type: array, items: { type: string }, description: 'Senders that may stage mail: full addresses or @domain entries.' }
+        require_auth_results: { type: boolean, description: 'SPF and DKIM must both pass (default true).' }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean, description: A System Admin only. }
     SigninBlock:
       type: object
       required: [enabled, text_en, text_ar, updated_at, updated_by, version, can_edit]
@@ -38205,6 +38423,76 @@ components:
         updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
         version: { type: integer, description: The ETag value. }
         can_edit: { type: boolean, description: A System Admin only. }
+    EmailInSettingsInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [enabled, allowlist, require_auth_results]
+          properties:
+            enabled: { type: boolean }
+            token: { type: [string, 'null'], maxLength: 200, description: 'null keeps the token in force; a value replaces it (16+ characters while enabled).' }
+            allowlist: { type: array, items: { type: string }, maxItems: 100, description: 'Full addresses or @domain entries.' }
+            require_auth_results: { type: boolean }
+    EmailInDrafts:
+      type: object
+      description: '0.15.901. The inbound-mail drafts for review (migration 0901).'
+      required: [pending_count, items]
+      properties:
+        pending_count: { type: integer }
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, received_at, from, to, subject, body, status]
+            properties:
+              id: { type: string, format: uuid }
+              received_at: { type: string, format: date-time }
+              message_id: { type: [string, 'null'] }
+              from: { type: string }
+              to: { type: string }
+              subject: { type: string }
+              body: { type: string }
+              spf: { type: [string, 'null'], description: 'The SPF result the gateway saw (pass while required).' }
+              dkim: { type: [string, 'null'], description: 'The DKIM result the gateway saw (pass while required).' }
+              status: { type: string, enum: [pending, converted, discarded] }
+              review:
+                oneOf:
+                  - type: 'null'
+                  - type: object
+                    required: [at]
+                    properties:
+                      at: { type: string, format: date-time }
+                      by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+                      note: { type: [string, 'null'] }
+                      record_id: { type: [string, 'null'], format: uuid, description: 'The issue created from this draft.' }
+    EmailInReview:
+      type: object
+      description: '0.15.901. One inbound-mail review decision (migration 0901).'
+      required: [action, note]
+      properties:
+        action: { type: string, enum: [converted, discarded] }
+        note: { type: string, minLength: 3, maxLength: 900 }
+        record_id: { type: [string, 'null'], format: uuid, description: 'With `converted`: the issue created through the ordinary new-record form.' }
+    EmailInReceive:
+      type: object
+      description: '0.15.901. One message of the mail gateway (migration 0901).'
+      required: [token, from, to]
+      properties:
+        token: { type: string, maxLength: 200 }
+        message_id: { type: [string, 'null'], maxLength: 200, description: 'The Message-ID; a repeat answers the existing draft.' }
+        from: { type: string, minLength: 3, maxLength: 320 }
+        to: { type: string, maxLength: 320 }
+        subject: { type: [string, 'null'], maxLength: 300 }
+        body: { type: [string, 'null'], maxLength: 20000 }
+        spf: { type: [string, 'null'], maxLength: 40, description: 'The SPF result (pass while required).' }
+        dkim: { type: [string, 'null'], maxLength: 40, description: 'The DKIM result (pass while required).' }
+    EmailInReceived:
+      type: object
+      description: '0.15.901. The staged draft (migration 0901).'
+      required: [id, dedup]
+      properties:
+        id: { type: string, format: uuid }
+        dedup: { type: boolean, description: 'true when the Message-ID was already staged.' }
     ViewLogSettingsInput:
       allOf:
         - $ref: '#/components/schemas/WithReason'
@@ -39480,6 +39768,36 @@ components:
         events: {type: array, minItems: 1, items: {type: string}}
         registers: {type: array, maxItems: 100, items: {type: string}, description: '0.15.860. Existing register keys; empty or absent means every register.'}
         active: {type: boolean, default: true}
+    GithubRepo:
+      description: '0.15.4271. A registered GitHub repository (FT-14, migration 4263; token scope 4271). The webhook secret and the API token are never returned; the row says only whether a token is stored, which scopes it declares, whether it last verified, and when.'
+      type: object
+      required: [id, full_name, active, created_at, updated_at, version, links, has_api_token, api_token_scopes, api_token_status]
+      properties:
+        id: {type: string, format: uuid}
+        full_name: {type: string, description: 'owner/name, lower-case.'}
+        active: {type: boolean}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+        version: {type: integer, minimum: 0}
+        links: {type: integer, minimum: 0, description: 'How many PR links name this repository.'}
+        has_api_token: {type: boolean}
+        api_token_scopes: {type: array, items: {type: string, enum: ['metadata:read', 'contents:read', 'pull_requests:read', 'checks:read']}}
+        api_token_status: {type: string, enum: [unknown, valid, invalid]}
+        api_token_last_verified_at: {type: [string, 'null'], format: date-time}
+    GithubTokenInput:
+      type: object
+      required: [api_token, scopes]
+      additionalProperties: false
+      properties:
+        api_token: {type: string, minLength: 20, maxLength: 255, description: 'The GitHub API token (a fine-grained token or a classic personal access token). Stored encrypted, never returned.'}
+        scopes: {type: array, minItems: 1, items: {type: string, enum: ['metadata:read', 'contents:read', 'pull_requests:read', 'checks:read']}, description: 'The read-only GitHub permissions the token declares; metadata:read is required.'}
+    GithubTokenTestResult:
+      type: object
+      required: [ok, status, note]
+      properties:
+        ok: {type: boolean}
+        status: {type: string, enum: [unknown, valid, invalid]}
+        note: {type: string}
     OutboundDelivery:
       type: object
       required: [id, destination, kind, event, status, attempts, created_at]

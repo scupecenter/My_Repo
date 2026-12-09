@@ -677,6 +677,12 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/security-pages-access'],
   ['get', '/settings/security-role-access'],
   ['put', '/settings/security-role-access'],
+  // Contract 0.15.901 (migration 0901; apps/api: security): inbound mail staged as review drafts (Settings, Security, Email-in).
+  ['post', '/email-in'],
+  ['get', '/settings/email-in-settings'],
+  ['put', '/settings/email-in-settings'],
+  ['get', '/settings/email-in-drafts'],
+  ['post', '/settings/email-in-drafts/:id/review'],
   // Contract 0.15.193 (migration 0293; apps/api: security): the download lock categories (Settings, Security, Lock keys).
   ['get', '/settings/download-locks'],
   ['put', '/settings/download-locks'],
@@ -906,6 +912,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/integrations/github/repos'],
   ['post', '/settings/integrations/github/repos'],
   ['delete', '/settings/integrations/github/repos/:id'],
+  ['post', '/settings/integrations/github/repos/:id/token'],
+  ['delete', '/settings/integrations/github/repos/:id/token'],
+  ['post', '/settings/integrations/github/repos/:id/token/test'],
   ['get', '/integrations/github/links'],
   ['post', '/integrations/github/webhook'],
   ['get', '/settings/integrations/inbound'],
