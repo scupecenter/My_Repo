@@ -1,6 +1,14 @@
 # Spec: Export of a selection of media
 
-Status: DRAFT-SPEC. This PR holds the agreed details only. Code is built into this same PR later.
+Status (checked against main 2026-12-09): 0 of 4 points executed, 4 open.
+
+## Open points (checked 2026-12-09 against main 554222c87aaa)
+
+- Export a selected set of media, same permissions and region scope as the list: no media export code
+- Audit each export: not built
+- Settings holds any limit (count, size): not built
+- Format (zip with index file) and size limit confirmed: open detail, no answer
+
 
 ## Agreed requirements
 - Export a selected set of media items, honouring the same permissions and region scope as the list.
@@ -14,7 +22,7 @@ Status: DRAFT-SPEC. This PR holds the agreed details only. Code is built into th
 - No new dependencies. No CHANGELOG.md edit and no openapi version-line edit; the changelog entry, contract version and migration number go in the PR body.
 
 ## Source
-Brief from the project lead relayed 2026-11-27 11:03 (Africa/Tripoli); list named as "next PRs" in the gallery web PR body (#364); order to implement all remaining work 2026-11-27 19:06; spec PR requested 2026-11-27 21:36.
+Brief from the project lead relayed 2026-11-27 11:03 (the site time zone); list named as "next PRs" in the gallery web PR body (#364); order to implement all remaining work 2026-11-27 19:06; spec PR requested 2026-11-27 21:36.
 
 ## Numbering reserved
 Migration: 0470-0489 range (assigned 2026-11-27 19:09). Take the next free number inside it at build time; re-check live before merge.
