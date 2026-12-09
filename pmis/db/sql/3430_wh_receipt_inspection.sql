@@ -223,3 +223,35 @@ BEGIN
       admin_wh_inspect_line(uuid, numeric, numeric, text, text, text[]) TO pmis_app;
   END IF;
 END $$;
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- Data reset coverage (receipt inspection): the inspection of a receipt line is project data. They empty with the warehouse part, like wh_movement_lines and wh_movement_lots
+-- (Settings reset refuses a table without a decision). data_reset_plan() and data_reset_core are patched in place on the stored function text, idempotent.
+-- ---------------------------------------------------------------------------------------------------------------------
+DO $$
+DECLARE def text; r text; hits int;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''wh_line_inspections''' IN def) = 0 THEN
+    SELECT count(*) INTO hits FROM regexp_matches(def, '\(''wh_movement_lines''[^)]*\)', 'g');
+    IF hits <> 1 THEN RAISE EXCEPTION 'data_reset_plan: expected one wh_movement_lines row to patch, found %', hits; END IF;
+    SELECT (regexp_matches(def, '\(''wh_movement_lines''[^)]*\)'))[1] INTO r;
+    def := replace(def, r, r || $q$, ('wh_line_inspections', 'delete', 'warehouse', 'ARRAY[''warehouse'']')$q$);
+    EXECUTE def;
+  END IF;
+END $$;
+GRANT SELECT, DELETE ON public.wh_line_inspections TO pmis_reset_owner;
+DO $$
+DECLARE r record; def text; marker text := '''wh_movement_lines'', ''wh_movements'',' ; found boolean := false;
+BEGIN
+  FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
+    def := pg_get_functiondef(r.oid);
+    IF position('''wh_line_inspections''' IN def) > 0 THEN
+      found := true;
+    ELSIF position(marker IN def) > 0 THEN
+      EXECUTE replace(def, marker, '''wh_line_inspections'', ' || marker);
+      found := true;
+    END IF;
+  END LOOP;
+  IF NOT found THEN RAISE EXCEPTION 'data_reset_core: the wh_movement_lines delete-order anchor was not found'; END IF;
+END $$;

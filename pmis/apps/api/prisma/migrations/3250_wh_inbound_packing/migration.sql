@@ -378,3 +378,51 @@ BEGIN
       wh_item_find(text), wh_shipments(uuid, text, uuid, integer), wh_packing_problems(uuid, integer) TO pmis_app;
   END IF;
 END $$;
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- Data reset coverage (item variants): the variants are item master data (KEEP, like warehouse_items and entity_aliases). data_reset_plan() is patched in
+-- place, once, and raises when the anchor is gone. The reset role reads it and, for LOCK ... IN SHARE MODE, holds UPDATE like every keep table.
+-- ---------------------------------------------------------------------------------------------------------------------
+DO $$
+DECLARE def text; anchor text := '''entity_aliases'''; hits int;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''warehouse_item_variants''' IN def) = 0 THEN
+    hits := (length(def) - length(replace(def, anchor, ''))) / length(anchor);
+    IF hits <> 1 THEN RAISE EXCEPTION 'data_reset_plan: expected one entity_aliases row to patch, found %', hits; END IF;
+    EXECUTE replace(def, anchor, anchor || ', ''warehouse_item_variants''');
+  END IF;
+END $$;
+GRANT SELECT, UPDATE ON public.warehouse_item_variants TO pmis_reset_owner;
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- Data reset coverage (packs and pallets): the packs of a receipt line are project data. They empty with the warehouse part, like wh_movement_lines and wh_movement_lots
+-- (Settings reset refuses a table without a decision). data_reset_plan() and data_reset_core are patched in place on the stored function text, idempotent.
+-- ---------------------------------------------------------------------------------------------------------------------
+DO $$
+DECLARE def text; r text; hits int;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''wh_line_packs''' IN def) = 0 THEN
+    SELECT count(*) INTO hits FROM regexp_matches(def, '\(''wh_movement_lines''[^)]*\)', 'g');
+    IF hits <> 1 THEN RAISE EXCEPTION 'data_reset_plan: expected one wh_movement_lines row to patch, found %', hits; END IF;
+    SELECT (regexp_matches(def, '\(''wh_movement_lines''[^)]*\)'))[1] INTO r;
+    def := replace(def, r, r || $q$, ('wh_line_packs', 'delete', 'warehouse', 'ARRAY[''warehouse'']')$q$);
+    EXECUTE def;
+  END IF;
+END $$;
+GRANT SELECT, DELETE ON public.wh_line_packs TO pmis_reset_owner;
+DO $$
+DECLARE r record; def text; marker text := '''wh_movement_lines'', ''wh_movements'',' ; found boolean := false;
+BEGIN
+  FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
+    def := pg_get_functiondef(r.oid);
+    IF position('''wh_line_packs''' IN def) > 0 THEN
+      found := true;
+    ELSIF position(marker IN def) > 0 THEN
+      EXECUTE replace(def, marker, '''wh_line_packs'', ' || marker);
+      found := true;
+    END IF;
+  END LOOP;
+  IF NOT found THEN RAISE EXCEPTION 'data_reset_core: the wh_movement_lines delete-order anchor was not found'; END IF;
+END $$;

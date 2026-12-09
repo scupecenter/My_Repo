@@ -165,3 +165,35 @@ BEGIN
     GRANT EXECUTE ON FUNCTION wh_asn_state(), admin_set_wh_asn(jsonb, text, integer), admin_save_wh_asn(text, jsonb, text), wh_asn_prefill(text), wh_asn_variance(text) TO pmis_app;
   END IF;
 END $$;
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- Data reset coverage (ASN): the expected lines of a shipment are project data. They empty with the warehouse part, like wh_movement_lines and wh_movement_lots
+-- (Settings reset refuses a table without a decision). data_reset_plan() and data_reset_core are patched in place on the stored function text, idempotent.
+-- ---------------------------------------------------------------------------------------------------------------------
+DO $$
+DECLARE def text; r text; hits int;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''wh_asn_lines''' IN def) = 0 THEN
+    SELECT count(*) INTO hits FROM regexp_matches(def, '\(''wh_movement_lines''[^)]*\)', 'g');
+    IF hits <> 1 THEN RAISE EXCEPTION 'data_reset_plan: expected one wh_movement_lines row to patch, found %', hits; END IF;
+    SELECT (regexp_matches(def, '\(''wh_movement_lines''[^)]*\)'))[1] INTO r;
+    def := replace(def, r, r || $q$, ('wh_asn_lines', 'delete', 'warehouse', 'ARRAY[''warehouse'']')$q$);
+    EXECUTE def;
+  END IF;
+END $$;
+GRANT SELECT, DELETE ON public.wh_asn_lines TO pmis_reset_owner;
+DO $$
+DECLARE r record; def text; marker text := '''wh_movement_lines'', ''wh_movements'',' ; found boolean := false;
+BEGIN
+  FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
+    def := pg_get_functiondef(r.oid);
+    IF position('''wh_asn_lines''' IN def) > 0 THEN
+      found := true;
+    ELSIF position(marker IN def) > 0 THEN
+      EXECUTE replace(def, marker, '''wh_asn_lines'', ' || marker);
+      found := true;
+    END IF;
+  END LOOP;
+  IF NOT found THEN RAISE EXCEPTION 'data_reset_core: the wh_movement_lines delete-order anchor was not found'; END IF;
+END $$;
