@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
@@ -7,6 +8,8 @@ import type { Problem } from '@/api/types';
 import { Shell } from '@/components/Shell';
 import { applyTheme } from '@/i18n';
 import { registerErrorMessage } from '@/lib/registerErrors';
+import { API_BASE } from '@/api/client';
+import { server } from '@/mocks/server';
 import { renderApp, signIn } from '@/test/utils';
 import { AsBuiltItems } from './AsBuiltItems';
 import { RegisterPage } from './Register';
@@ -233,5 +236,61 @@ describe('Registers reachable from the navigation', () => {
     show(`/registers/${key}`);
     expect(await screen.findByTestId(`page-register-${key}`)).toBeInTheDocument();
     if (key === 'as_built') { await userEvent.click(screen.getByTestId('more-menu')); expect(await screen.findByTestId('register-asbuilt-items')).toBeInTheDocument(); }
+  });
+});
+
+describe('Warehouse tab error states', () => {
+  const fail = (path: string) => server.use(http.get(`${API_BASE}${path}`, () => new HttpResponse(null, { status: 500 })));
+  const openTab = (tab: string) => renderApp(<Routes><Route path="/warehouse" element={<Warehouse />} /></Routes>, { route: `/warehouse?tab=${tab}` });
+
+  it('the demand tab shows its error note on a failed load', async () => {
+    fail('/warehouse/demand');
+    await signIn('pm');
+    openTab('demand');
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByTestId('wh-demand-table')).not.toBeInTheDocument();
+  });
+
+  it('the gate log tab shows its error note on a failed load', async () => {
+    fail('/warehouse/gate-log');
+    await signIn('pm');
+    openTab('gate');
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+  });
+
+  it('the reorder limits table shows its error note on a failed load', async () => {
+    fail('/warehouse/reorder-limits');
+    await signIn('pm');
+    openTab('reorder');
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+  });
+
+  it('the supplier returns table shows its error note on a failed load', async () => {
+    fail('/warehouse/rma');
+    await signIn('pm');
+    openTab('rma');
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByTestId('wh-rma-empty')).not.toBeInTheDocument();
+  });
+
+  it('the dispatch tab shows its error note on a failed load', async () => {
+    fail('/warehouse/dispatch-status');
+    await signIn('pm');
+    openTab('dispatch');
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+  });
+
+  it('the as-built items screen shows its error note on a failed load', async () => {
+    fail('/as-built/items');
+    await signIn('pm');
+    show('/as-built/items');
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+  });
+
+  it('the gaps tab shows its error note on a failed load', async () => {
+    fail('/warehouse/config-gaps');
+    await signIn('pm');
+    openTab('gaps');
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
   });
 });
