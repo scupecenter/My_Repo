@@ -9987,6 +9987,7 @@
     "remarks": "Remarks (optional)",
     "generated": "Generated {{number}}. It is in the Archive as \"generated\".",
     "download": "Download",
+    "pdf": "PDF",
     "print": "Print",
     "void": "Void",
     "void_reason": "Why is this document wrong?",

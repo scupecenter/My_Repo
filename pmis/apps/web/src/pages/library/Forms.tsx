@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { useDownloadGate } from '@/lib/downloadGate';
 import * as Dialog from '@radix-ui/react-dialog';
-import { Download, Eye, FilePlus2, Printer, Upload, X } from 'lucide-react';
+import { Download, Eye, FilePlus2, FileText, Printer, Upload, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, downloadFile, type ApiError } from '@/api/client';
-import { downloadGenerated, generatedHtml, printHtml, useArchiveRows, useGenerateDocument, useLibraryForms, usePreviewForm, type LibraryForm, type LibraryGeneratedDocument } from '@/api/library';
+import { downloadGenerated, downloadGeneratedPdf, generatedHtml, printHtml, useArchiveRows, useGenerateDocument, useLibraryForms, usePreviewForm, type LibraryForm, type LibraryGeneratedDocument } from '@/api/library';
 import { useTaskSlots } from '@/api/documents';
 import { PageHeader } from '@/components/PageHeader';
 import { SavedViews } from '@/components/SavedViews';
@@ -102,6 +102,7 @@ export function GenerateDialog({ form, initialSite, recordId, onClose }: { form:
               <span className="chip bg-doneBg text-doneInk" data-testid="lib-generated-number">{t('lib.number')}: <b className="mono">{done.number}</b></span>
               <button type="button" className="btn" data-testid="lib-print" disabled={gate.generatedLocked} title={gate.note(gate.generatedLocked)} onClick={() => void generatedHtml(done.id, 'print').then(printHtml, (e) => toast(errText(e as ApiError), 'err'))}><Printer size={14} />{t('lib.print')}</button>
               <button type="button" className="btn" data-testid="lib-download" disabled={gate.generatedLocked} title={gate.note(gate.generatedLocked)} onClick={() => void downloadGenerated(done.id).catch((e) => toast(errText(e as ApiError), 'err'))}><Download size={14} />{t('lib.download')}</button>
+              <button type="button" className="btn" data-testid="lib-pdf" disabled={gate.generatedLocked} title={gate.note(gate.generatedLocked)} onClick={() => void downloadGeneratedPdf(done.id).catch((e) => toast(errText(e as ApiError), 'err'))}><FileText size={14} />{t('lib.pdf')}</button>
               {/* the upload needs the task's document slot: it stays disabled until the archive row of the generated copy is read, so a file chosen at once is never dropped */}
               <label className={`btn ${row?.task_id && !uploading ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'}`} data-testid="lib-upload-signed" aria-disabled={!row?.task_id || uploading}><Upload size={14} />{t('lib.upload_signed')}
                 <input type="file" className="sr-only" data-testid="lib-upload-input" accept=".pdf,.png,.jpg,.jpeg" disabled={uploading || !row?.task_id}
