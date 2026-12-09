@@ -1,0 +1,1 @@
+Optical fiber declared link (G-B14, migration 4226): with a new Settings switch (off by default) a request picked by hand on an optical fiber record stays instead of being replaced by the derived value; the PR number and approval date follow the pick.

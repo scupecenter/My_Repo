@@ -13,6 +13,7 @@ import { siteIndex, siteMeta } from './sites';
 
 const B = API_BASE;
 const R = () => db().reg;
+const dlinkCfg = () => ((db().cfg as { hlcDeclaredLink?: { enabled: boolean; version: number } }).hlcDeclaredLink ??= { enabled: false, version: 0 });
 const isAdmin = () => viewer()?.key === 'pm';
 const fields = (...errors: { path: string; code: string }[]) => problem(422, 'validation_failed', 'Validation failed', { errors });
 const body = async <T,>(r: Request) => ((await r.json().catch(() => ({}))) ?? {}) as T;
@@ -201,6 +202,22 @@ export const p4cHandlers = [
     return HttpResponse.json({ dry_run: b.dry_run, items, counts });
   }),
 
+  http.get(`${B}/settings/hlc-declared-link`, () => { const g = guard(); if (g) return g; const c = dlinkCfg(); return HttpResponse.json(c, { headers: { ETag: `"${c.version}"` } }); }),
+  http.put(`${B}/settings/hlc-declared-link`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!isAdmin()) return problem(403, 'action_forbidden', 'Administrators only');
+    const c = dlinkCfg();
+    const m = ifMatch(request, c.version); if (m) return m;
+    const b = await body<{ reason?: string; enabled?: unknown } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = [];
+    for (const k of Object.keys(b)) if (!['reason', 'enabled'].includes(k)) errs.push({ path: `/${k}`, code: 'unknown_key' });
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (b.enabled !== undefined && typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'invalid' });
+    if (errs.length) return fields(...errs);
+    if (typeof b.enabled === 'boolean') c.enabled = b.enabled;
+    c.version += 1; save();
+    return HttpResponse.json(c, { headers: { ETag: `"${c.version}"` } });
+  }),
   http.get(`${B}/settings/gecol-order-warnings`, () => { const g = guard(); if (g) return g; const j = gecolJson(); return HttpResponse.json(j, { headers: { ETag: `"${j.version}"` } }); }),
   http.put(`${B}/settings/gecol-order-warnings`, async ({ request }) => {
     const g = guard(); if (g) return g;

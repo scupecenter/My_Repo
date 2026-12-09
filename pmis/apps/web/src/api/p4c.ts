@@ -9,6 +9,7 @@ import type { RegisterRecord } from './types';
  */
 type S = components['schemas'];
 export type HlcPurchaseRequests = S['HlcPurchaseRequests'];
+export type HlcDeclaredLink = S['HlcDeclaredLink'];
 export type HlcLegacyMigration = S['HlcLegacyMigration'];
 export type DismantleOrderOption = S['DismantleOrderOption'];
 export type GecolOrderWarnings = S['GecolOrderWarnings'];
@@ -23,6 +24,16 @@ export function useSetHlcPurchaseRequests() {
     mutationFn: ({ record, ids }) => api.put(`/registers/hlc/records/${record.id}/purchase-requests`, { version: record.version, body: { procurement_entity_ids: ids } }),
     onSuccess: (r) => qc.setQueryData(['register-record', 'hlc', r.id], r),
     onSettled: () => void qc.invalidateQueries({ queryKey: ['register-records', 'hlc'] }),
+  });
+}
+
+/** GET / PUT /settings/hlc-declared-link (If-Match = version). */
+export const useHlcDeclaredLink = () => useQuery({ queryKey: ['hlcDeclaredLink'], queryFn: () => api.get<HlcDeclaredLink>('/settings/hlc-declared-link') });
+export function useSetHlcDeclaredLink() {
+  const qc = useQueryClient();
+  return useMutation<HlcDeclaredLink, ApiError, { version: number; body: { enabled?: boolean; reason: string } }>({
+    mutationFn: ({ version, body }) => api.put('/settings/hlc-declared-link', { version, body }),
+    onSuccess: (r) => qc.setQueryData(['hlcDeclaredLink'], r),
   });
 }
 

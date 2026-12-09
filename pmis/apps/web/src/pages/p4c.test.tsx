@@ -172,3 +172,20 @@ describe('Derived values between registers (Settings, 0.15.260)', () => {
     expect(await errCode(api.put('/settings/derive-rules', { version: 2, body: { reason: 'bad', rules: [{ key: 'x', enabled: true, target_register: 'gecol', output: 'o', source_register: 'gecol', source: 'external_party', link_field: null }] } }))).toBe('422:validation_failed');
   });
 });
+
+describe('Optical fiber declared link switch (Settings, 0.15.5003)', () => {
+  it('is off by default, saves with a reason and refuses a stale version or an unknown key', async () => {
+    await signIn('pm');
+    renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/registers/hlc-declared-link' });
+    const u = userEvent.setup();
+    const on = (await screen.findByTestId('hlc-declared-link-enabled')) as HTMLInputElement;
+    expect(on.checked).toBe(false);
+    await u.click(on);
+    await u.click(screen.getByTestId('hlc-declared-link-save'));
+    await u.type(await screen.findByTestId('hlc-declared-link-dialog-reason'), 'keep the picked request');
+    await u.click(screen.getByTestId('hlc-declared-link-dialog-submit'));
+    await waitFor(async () => expect((await api.get<{ enabled: boolean }>('/settings/hlc-declared-link')).enabled).toBe(true));
+    expect(await errCode(api.put('/settings/hlc-declared-link', { version: 0, body: { reason: 'stale', enabled: false } }))).toBe('412:precondition_failed');
+    expect(await errCode(api.put('/settings/hlc-declared-link', { version: 1, body: { reason: 'bad', nope: true } }))).toBe('422:validation_failed');
+  });
+});
