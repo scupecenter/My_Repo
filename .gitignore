@@ -11,6 +11,7 @@ pmis/apps/web/playwright-report/
 
 # Plugin session state (local only)
 .anchor/
+.claude-flow/
 
 # Generated outputs (regenerate locally)
 pmis/apps/api/src/generated/

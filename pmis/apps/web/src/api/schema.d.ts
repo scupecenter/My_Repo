@@ -4,6 +4,50 @@
  */
 
 export interface paths {
+    "/approval-engine/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The record of approval decisions, newest first (0.15.3000)
+         * @description Needs `approvals` view. A holder of some regions sees only those regions; a row with no region is for an all-regions holder. Empty while the engine has been off.
+         */
+        get: operations["listApprovalDecisions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/approval-engine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The approval engine switch, the areas and the named stages (0.15.3000)
+         * @description Every signed-in user may read it. `enabled` is false until a System Admin switches the engine on. `can_edit` is true for a System Admin or an all-regions delegate of `settings` edit.
+         */
+        get: operations["getApprovalEngine"];
+        /**
+         * Set the approval engine switch and the named stages (reason, step-up, If-Match, audited) (0.15.3000)
+         * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. The stage list replaces the stored one and can be empty. Unknown keys and invalid values are 422. One audit row `approval_engine_update`.
+         */
+        put: operations["setApprovalEngine"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/notification-prefs": {
         parameters: {
             query?: never;
@@ -3785,50 +3829,6 @@ export interface paths {
         };
         /** Approvals inbox (items where I can act at review or approve level) */
         get: operations["listApprovals"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/approval-engine": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The approval engine switch, the areas and the named stages (0.15.3000)
-         * @description Every signed-in user may read it. `enabled` is false until a System Admin switches the engine on. `can_edit` is true for a System Admin or an all-regions delegate of `settings` edit.
-         */
-        get: operations["getApprovalEngine"];
-        /**
-         * Set the approval engine switch and the named stages (reason, step-up, If-Match, audited) (0.15.3000)
-         * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. The stage list replaces the stored one and can be empty. Unknown keys and invalid values are 422. One audit row `approval_engine_update`.
-         */
-        put: operations["setApprovalEngine"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/approval-engine/decisions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The record of approval decisions, newest first (0.15.3000)
-         * @description Needs `approvals` view. A holder of some regions sees only those regions; a row with no region is for an all-regions holder. Empty while the engine has been off.
-         */
-        get: operations["listApprovalDecisions"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9819,76 +9819,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/meeting-carry-over": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The switch for carrying open meeting actions (0.15.6021)
-         * @description 0.15.6021. The setting `meetings.carry_over`: `enabled` (default false). `version` is 0 until the first save and moves on every save (the ETag). Reads need `admin.settings` view.
-         */
-        get: operations["getMeetingCarryOver"];
-        /**
-         * Switch the carry-over of open meeting actions on or off (reason, If-Match, audited)
-         * @description 0.15.6021. System Admin, or a delegation of `admin.settings` edit for all regions. One audit row `meeting_carry_over_update` with before and after values and the reason.
-         */
-        put: operations["setMeetingCarryOver"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/registers/meetings/records/{record_id}/carry-state": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Register record. */
-                record_id: components["parameters"]["RegisterRecordId"];
-            };
-            cookie?: never;
-        };
-        /**
-         * What carrying open actions would do for this meeting (0.15.6021)
-         * @description 0.15.6021. The previous meeting of the same title and region, how many of its open actions are still to carry and how many are carried, and where the actions of this meeting were carried to. `can_carry` is true only when the switch is on, the meeting is in entry, the caller may edit it and there is something to carry.
-         */
-        get: operations["getMeetingCarryState"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/registers/meetings/records/{record_id}/carry-actions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Register record. */
-                record_id: components["parameters"]["RegisterRecordId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Copy the open actions of the previous meeting into this one (0.15.6021)
-         * @description 0.15.6021. Works only while the switch is on (409 `invalid_transition` otherwise) and the meeting is in entry. Saves through the register's own edit, so a normal edit's rights, region, lock and field rules apply (403, 409, 422 as for an edit). A row already carried is not copied again. 403 `action_forbidden` while the database EXECUTE of `meeting_carry_actions` is not given.
-         */
-        post: operations["carryMeetingActions"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/settings/file-limits": {
         parameters: {
             query?: never;
@@ -11522,158 +11452,6 @@ export interface paths {
          */
         get: operations["getOutbound"];
         put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/marketplace/approvals": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The approval settings of the App Marketplace (0.15.5073)
-         * @description 0.15.5073. `admin.settings` view.
-         */
-        get: operations["getMarketplaceApprovals"];
-        /**
-         * Save the approval settings (System Admin; reason, If-Match, audited)
-         * @description 0.15.5073. System Admin only. Audited as `marketplace_approvals_update`.
-         */
-        put: operations["putMarketplaceApprovals"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/marketplace/requests": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The change requests of the App Marketplace (0.15.5073)
-         * @description 0.15.5073. `admin.settings` view. Open requests past their lifetime are marked `expired` when read. `status` filters.
-         */
-        get: operations["listMarketplaceRequests"];
-        put?: never;
-        /**
-         * Ask for a part to be installed, removed, suspended, resumed or rolled back
-         * @description 0.15.5073. Any signed-in user. One open request per person, part and action (a repeat returns the open one). Approvers are told through the existing notice kind; audited as `marketplace_requested`.
-         */
-        post: operations["createMarketplaceRequest"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/marketplace/requests/{id}/withdraw": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * The requester withdraws an open request
-         * @description 0.15.5073. Only the requester, only while open. Audited as `marketplace_withdrawn`.
-         */
-        post: operations["withdrawMarketplaceRequest"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/marketplace/requests/{id}/decision": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Approve or decline an open request (System Admin, not the requester; reason, If-Match, audited)
-         * @description 0.15.5073. Audited as `marketplace_decided`. The requester is told through the existing notice kind.
-         */
-        put: operations["decideMarketplaceRequest"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/marketplace/requests/{id}/apply": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Apply an approved request (System Admin, not the requester; If-Match, audited)
-         * @description 0.15.5073. The flip of the part stays with the owning route's own door. A rollback restores the target release's settings snapshot by update only and needs the compatibility check to pass. Audited as `marketplace_applied`.
-         */
-        post: operations["applyMarketplaceRequest"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/marketplace/releases": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The release records of the App Marketplace parts (0.15.5073)
-         * @description 0.15.5073. `admin.settings` view. Each row carries the scan record and the live compatibility check. `card` filters by part key.
-         */
-        get: operations["listMarketplaceReleases"];
-        put?: never;
-        /**
-         * Record a release with its fingerprint and scan result (System Admin; reason, audited)
-         * @description 0.15.5073. Audited as `marketplace_release_recorded`. A new release is not enabled.
-         */
-        post: operations["recordMarketplaceRelease"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/marketplace/releases/{id}/enabled": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Enable or disable a release (System Admin; reason, If-Match, compatibility-checked, audited)
-         * @description 0.15.5073. Enabling needs the compatibility check to pass (contract range, dependencies, conflicts); a release whose scan failed can never be enabled. Audited as `marketplace_release_enabled`.
-         */
-        put: operations["setMarketplaceReleaseEnabled"];
         post?: never;
         delete?: never;
         options?: never;
@@ -18766,15 +18544,30 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        ApprovalStageDef: {
-            area: string;
-            register_key?: string | null;
-            seq: number;
-            name_en: string;
-            name_ar: string;
-            /** @enum {string} */
-            rule: "any_one" | "all_members";
-            is_active: boolean;
+        /** @description 0.15.3000. The decisions of every area, newest first. */
+        ApprovalDecisionList: {
+            enabled: boolean;
+            items: {
+                /** Format: uuid */
+                id: string;
+                area: string;
+                subject_table: string;
+                subject_id?: string | null;
+                register_key?: string | null;
+                region_id?: number | null;
+                stage_seq?: number | null;
+                decision: string;
+                from_state?: string | null;
+                to_state?: string | null;
+                /** Format: uuid */
+                actor_id?: string | null;
+                actor?: Record<string, never> | null;
+                note?: string | null;
+                is_bypass: boolean;
+                /** Format: date-time */
+                decided_at: string;
+                stage?: Record<string, never> | null;
+            }[];
         };
         ApprovalEngineInput: {
             enabled: boolean;
@@ -18800,30 +18593,15 @@ export interface components {
             version: number;
             can_edit: boolean;
         };
-        /** @description 0.15.3000. The decisions of every area, newest first. */
-        ApprovalDecisionList: {
-            enabled: boolean;
-            items: {
-                /** Format: uuid */
-                id: string;
-                area: string;
-                subject_table: string;
-                subject_id?: string | null;
-                register_key?: string | null;
-                region_id?: number | null;
-                stage_seq?: number | null;
-                decision: string;
-                from_state?: string | null;
-                to_state?: string | null;
-                /** Format: uuid */
-                actor_id?: string | null;
-                actor?: Record<string, never> | null;
-                note?: string | null;
-                is_bypass: boolean;
-                /** Format: date-time */
-                decided_at: string;
-                stage?: Record<string, never> | null;
-            }[];
+        ApprovalStageDef: {
+            area: string;
+            register_key?: string | null;
+            seq: number;
+            name_en: string;
+            name_ar: string;
+            /** @enum {string} */
+            rule: "any_one" | "all_members";
+            is_active: boolean;
         };
         MailModule: {
             enabled: boolean;
@@ -27089,12 +26867,6 @@ export interface components {
             is_current?: boolean;
             /** @description 0.15.11: approved directly by the historical Master import (a register sheet of the file, `historical_load.approve_directly`), an admin override with no L2 step. Shown as the "Admin override" badge; cleared if the record leaves the approved state. */
             historical_direct_approved?: boolean;
-            /** @description 0.15.6021. The previous occurrence of a recurring record (the record the schedule job opened this one after). Absent when empty or not visible to the caller. */
-            recurrence_of?: {
-                /** Format: uuid */
-                id: string;
-                state: string;
-            };
             /** @description Q43: the task this record is the source of (set at the first submission). Review and approval then follow the task's Matrix row, and the final approval fills the task's date and approves it. */
             task?: {
                 /** Format: uuid */
@@ -28833,40 +28605,6 @@ export interface components {
             run_now: string[];
             enabled: boolean;
         };
-        MeetingCarryOver: {
-            enabled: boolean;
-            version: number;
-            /** Format: date-time */
-            updated_at: string | null;
-            updated_by: components["schemas"]["UserRef"] | null;
-        };
-        MeetingCarryState: {
-            enabled: boolean;
-            can_carry: boolean;
-            previous: {
-                /** Format: uuid */
-                id: string;
-                title: string | null;
-                /** Format: date */
-                meeting_date: string | null;
-            } | null;
-            open_count: number;
-            carried_count: number;
-            carried_to: {
-                row: number;
-                /** Format: uuid */
-                record_id: string;
-                title: string | null;
-                /** Format: date */
-                meeting_date: string | null;
-            }[];
-        };
-        MeetingCarryResult: {
-            carried: number;
-            skipped: number;
-            /** Format: uuid */
-            previous_entity_id: string | null;
-        };
         FileLimitsInput: {
             company_file_max_mb: number;
             media_export_max_items: number;
@@ -29606,121 +29344,6 @@ export interface components {
             };
             /** @description 0.15.29 (migration 0113): the working days a task may stay idle before the stale-task counter counts it (default 2). Optional on a save; absent keeps the stored value. */
             stale_idle_days?: number;
-        };
-        MarketplaceApprovals: {
-            /** @description 0.15.5073. Days an open request stays open before it expires. */
-            request_ttl_days: number;
-            /** @description 0.15.5073. Approvers are told when a request arrives. */
-            alerts: boolean;
-            /** @description 0.15.5073. How long request records are kept (informational: records are never deleted). */
-            retention_days: number;
-            /** @description 0.15.5073. The If-Match counter. */
-            version: number;
-        };
-        MarketplaceApprovalsInput: components["schemas"]["WithReason"] & {
-            request_ttl_days: number;
-            alerts: boolean;
-            retention_days: number;
-        };
-        MarketplaceRequestInput: {
-            /** @description 0.15.5073. A catalogue key such as switch:weather. */
-            card_key: string;
-            /** @enum {string} */
-            action: "install" | "remove" | "suspend" | "resume" | "rollback";
-            note?: string | null;
-            /**
-             * Format: uuid
-             * @description 0.15.5073. Required for a rollback: the release to return to.
-             */
-            release_id?: string | null;
-        };
-        MarketplaceRequest: {
-            /** Format: uuid */
-            id: string;
-            card_key: string;
-            /** @enum {string} */
-            action: "install" | "remove" | "suspend" | "resume" | "rollback";
-            /** Format: uuid */
-            release_id: string | null;
-            /** Format: uuid */
-            requested_by: string;
-            requester_name: string;
-            note: string | null;
-            /** @enum {string} */
-            status: "open" | "approved" | "declined" | "withdrawn" | "expired" | "applied";
-            /** Format: date-time */
-            created_at: string;
-            /** Format: date-time */
-            expires_at: string;
-            /** Format: uuid */
-            decided_by: string | null;
-            decider_name: string | null;
-            /** Format: date-time */
-            decided_at: string | null;
-            decision_reason: string | null;
-            /** Format: uuid */
-            applied_by: string | null;
-            applier_name: string | null;
-            /** Format: date-time */
-            applied_at: string | null;
-            row_version: number;
-        };
-        MarketplaceRequestResult: {
-            /** Format: uuid */
-            id: string;
-            status?: string;
-            enabled?: boolean;
-            row_version: number;
-        } & {
-            [key: string]: unknown;
-        };
-        MarketplaceReleaseInput: components["schemas"]["WithReason"] & {
-            card_key: string;
-            version: string;
-            /** @description 0.15.5073. The release fingerprint (a content hash). */
-            fingerprint?: string | null;
-            compat_min?: string | null;
-            compat_max?: string | null;
-            changelog_en?: string | null;
-            changelog_ar?: string | null;
-            /** @enum {string} */
-            scan_status: "scan_pending" | "scan_pass" | "scan_fail";
-            scan_result?: string | null;
-            /** Format: date-time */
-            scanned_at?: string | null;
-            depends_on?: string[] | null;
-            conflicts?: string[] | null;
-            /** @description 0.15.5073. Settings keys and values a rollback to this release restores (update only). */
-            settings_snapshot?: {
-                [key: string]: unknown;
-            } | null;
-        };
-        MarketplaceRelease: {
-            /** Format: uuid */
-            id: string;
-            card_key: string;
-            version: string;
-            fingerprint: string | null;
-            compat_min: string | null;
-            compat_max: string | null;
-            changelog_en: string | null;
-            changelog_ar: string | null;
-            /** @enum {string} */
-            scan_status: "scan_pending" | "scan_pass" | "scan_fail";
-            scan_result: string | null;
-            /** Format: date-time */
-            scanned_at: string | null;
-            depends_on: string[];
-            conflicts: string[];
-            enabled: boolean;
-            released_by_name: string | null;
-            /** Format: date-time */
-            released_at: string;
-            row_version: number;
-            /** @description 0.15.5073. The live compatibility check passes. */
-            compatible: boolean;
-            /** @description 0.15.5073. Why the check fails or is unverified; empty when compatible. */
-            compat_reasons: string[];
         };
         /** @description 0.15.475. The outbound switch and the destinations. `locked` is true while the disable_export lock is on. */
         OutboundOverview: {
@@ -30716,8 +30339,11 @@ export interface components {
              * @enum {string}
              */
             per?: "te_site" | "rf_sector" | "mw_half_link";
-            /** @description rf_sector only: the WL vendor of the region must be this one (0 otherwise; unknown while the region has no vendor). */
-            wl_vendor?: string;
+            /**
+             * @description rf_sector only: the WL vendor of the region must be this one (0 otherwise; unknown while the region has no vendor).
+             * @enum {string}
+             */
+            wl_vendor?: "Cambium" | "Intracom";
             /** @description Items of one group are alternatives (for example the three router models); default the item code. */
             group?: string;
         } | null;
@@ -30944,7 +30570,8 @@ export interface components {
         RegionVendor: {
             region_id: components["schemas"]["RegionId"];
             region_name?: string;
-            wl_vendor: string | null;
+            /** @enum {string|null} */
+            wl_vendor: "Cambium" | "Intracom" | null;
             /** @description 0 = never set. */
             version: number;
         };
@@ -34744,6 +34371,90 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    listApprovalDecisions: {
+        parameters: {
+            query?: {
+                area?: string;
+                register_key?: string;
+                subject_id?: string;
+                before?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The decisions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalDecisionList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getApprovalEngine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The state. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalEngineState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setApprovalEngine: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalEngineInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalEngineState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     getMyNotificationPrefs: {
         parameters: {
             query?: never;
@@ -41104,90 +40815,6 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-        };
-    };
-    getApprovalEngine: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The state. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApprovalEngineState"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    setApprovalEngine: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ApprovalEngineInput"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApprovalEngineState"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    listApprovalDecisions: {
-        parameters: {
-            query?: {
-                area?: string;
-                register_key?: string;
-                subject_id?: string;
-                before?: string;
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The decisions. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApprovalDecisionList"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
         };
     };
     bulkApprovals: {
@@ -52102,118 +51729,6 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    getMeetingCarryOver: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The setting. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MeetingCarryOver"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    setMeetingCarryOver: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WithReason"] & {
-                    enabled: boolean;
-                };
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MeetingCarryOver"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    getMeetingCarryState: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Register record. */
-                record_id: components["parameters"]["RegisterRecordId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The state. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MeetingCarryState"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    carryMeetingActions: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Register record. */
-                record_id: components["parameters"]["RegisterRecordId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Carried. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MeetingCarryResult"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
     getFileLimits: {
         parameters: {
             query?: never;
@@ -54984,312 +54499,6 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-        };
-    };
-    getMarketplaceApprovals: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MarketplaceApprovals"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    putMarketplaceApprovals: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MarketplaceApprovalsInput"];
-            };
-        };
-        responses: {
-            /** @description OK. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MarketplaceApprovals"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    listMarketplaceRequests: {
-        parameters: {
-            query?: {
-                status?: "open" | "approved" | "declined" | "withdrawn" | "expired" | "applied";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MarketplaceRequest"][];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    createMarketplaceRequest: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MarketplaceRequestInput"];
-            };
-        };
-        responses: {
-            /** @description The request id. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** Format: uuid */
-                        id: string;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    withdrawMarketplaceRequest: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    reason?: string | null;
-                };
-            };
-        };
-        responses: {
-            /** @description OK. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        ok: boolean;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    decideMarketplaceRequest: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    approve: boolean;
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description OK. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MarketplaceRequestResult"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    applyMarketplaceRequest: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MarketplaceRequestResult"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    listMarketplaceReleases: {
-        parameters: {
-            query?: {
-                card?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MarketplaceRelease"][];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    recordMarketplaceRelease: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MarketplaceReleaseInput"];
-            };
-        };
-        responses: {
-            /** @description The release id. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** Format: uuid */
-                        id: string;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    setMarketplaceReleaseEnabled: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    enabled: boolean;
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description OK. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MarketplaceRequestResult"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
         };
     };
     setOutboundEnabled: {
@@ -60391,7 +59600,8 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["WithReason"] & {
-                    wl_vendor: string | null;
+                    /** @enum {string|null} */
+                    wl_vendor: "Cambium" | "Intracom" | null;
                 };
             };
         };

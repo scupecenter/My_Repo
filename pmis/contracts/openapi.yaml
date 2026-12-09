@@ -4,7 +4,7 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
-    - 0.15.6021 (2026-12-04): item 29, recurrence of and the carry-over of open meeting actions (migration 6021, mirror `db/sql/6021_recurrence_carry_over.sql`; spec `docs/spec/recurrence-and-carry-over.md`). Additive. (1) `RegisterRecord.recurrence_of` (`id`, `state`; absent when empty): the previous occurrence of a recurring record, set by the schedule job (`pm_schedule_mark_generated`) when it opens the next one; read under the caller's own visibility. New column `register_records.recurrence_of_entity_id`. (2) The setting `meetings.carry_over` (`enabled`, default false) with `GET`/`PUT /settings/meeting-carry-over` (`admin.settings`, reason, If-Match, audit `meeting_carry_over_update`). (3) `GET /registers/meetings/records/{record_id}/carry-state` and `POST /registers/meetings/records/{record_id}/carry-actions`: the open rows of the child list `action_items_list` (status in the ActionStatus group `open`) of the previous meeting of the same title and region are copied into this meeting while it is in entry, through the register's own save (edit right, region, lock and field rules of a normal edit), once per source row, up to the list limit. New child column `carried_from` on `action_items_list` (text, `<entity id>#<row number>`). The POST needs the database EXECUTE of `meeting_carry_actions`, which is a separate step; until it is given the answer is 403 `action_forbidden`.
+    - 0.15.3000 (2026-12-02): ENG-23 shared approval engine (migration 3000, mirror `db/sql/3000_approval_engine.sql`). Additive: `GET/PUT /approval-engine` (`getApprovalEngine`, `setApprovalEngine`, the switch `approvals.engine` OFF by default and the named stages of each approval area, optionally per register) and `GET /approval-engine/decisions` (`listApprovalDecisions`, one record of the decisions of every area, written by database triggers only while the switch is on). Nothing else changes: every area keeps its own decision call, its permission check and its states; the stages name the levels and do not decide who may approve.
     - 0.15.8857 (2026-12-07): the UI design list and the delay-party list (migration 8857, mirror `db/sql/8857_sham_brand_delay_party.sql`). Non-additive. `UiBrand` is `current`, `sham`, `executive`, `field`, `obsidian`, `sahara` (users.ui_brand, `ui.identity` default_brand, `PATCH /me/profile`) and `DelayParty` is `gecol`, `hlc`, `client`, `contractor`, `external`, `sham` (`POST /tasks/{task_id}/delay-periods`). The design changes the sidebar, the accent, the page background, lines and type size only, never the status colours. A delay period is attributed to its party; the value is checked by `delay_period_propose`.
     - 0.15.9152 (2026-12-07): P-18, settings inheritance system > global > project > user (migration 9152, mirror `db/sql/9152_settings_inheritance.sql`). Additive. New table `settings_scoped` (one row per key and scope owner; scopes `system`, `project`, `user`, `device`; the `global` layer stays the `settings` table itself, so every existing reader and writer is unchanged). New `GET /settings/resolved` (`getResolvedSetting`, `admin.settings` view): the effective value of one key for the caller, with the scope it won at (user, then device, then project, then global, then system; a device override beats the project default but never the user's own choice). New `GET /settings/scoped` (`listScopedSettings`, `admin.settings` view): the rows of one list (admin, user, device or multi-project). New `PUT /settings/scoped` (`saveScopedSetting`) and `DELETE /settings/scoped` (`deleteScopedSetting`, both `admin.settings` edit, reason, audited `scoped_setting_update` / `scoped_setting_delete`); the global layer is not writable here — it stays owned by the existing per-setting doors. No permission, role or grant change; the new table, grants and functions are listed in the pull request for the owner.
     - 0.15.9120 (2026-12-06, GAP2-06..09): advanced operations (migration 9120, off by default): `GET`/`PUT /settings/advanced-ops`, approval quorum, vendor SLA, document review and incident investigation routes. Contract sync for PR #3425; no behaviour change.
@@ -13,7 +13,6 @@ info:
     - 0.15.8905 (2026-12-07, GAP2-07): the contractor watchlist (migration 8905, mirror `db/sql/8905_contractor_watch_settings.sql`). Additive, no table, no endpoint. `ui.features` gains the section `contractor_watch` {enabled, include_expiring, include_missing, min_score, min_late_tasks, show_ok}: Contractors Reports lists the companies that need attention from the document compliance and the company score they already read.
     - 0.15.8903 (2026-12-07): GAP2-03 critical path method (migration 8903, mirror `db/sql/8903_cpm_settings.sql`). Additive. `ui.features` gains the section `cpm` {enabled, show_float, near_days, deadline, deadline_offset_days, min_duration_days}. The site timeline computes float per open stage in the web app from dates it already has; no endpoint, no table, no grant, no permission key.
     - 0.15.8603 (2026-12-06, FT2-16): the knowledge base (migration 8603, mirror `db/sql/8603_knowledge_values.sql`). Additive, read only, no table: the Lessons Learned register read as a library. `GET /knowledge/lessons?q=&category=&site_id=&offset=&limit=` answers the lessons (title, category, what happened, the lesson, recommendation, where applied, site, link to the record) with a count per category. Needs `view` on the module `lessons_learned` and shows only its regions (plus global records). New System values group `knowledge` (`page_size` 5 to 50, `only_approved`). No grant, role or permission change.
-    - 0.15.5073 (2026-12-06): FT-32 PART 2, App Marketplace approval workflow and release records (migrations 9401 and 9402, mirrors `db/sql/9401_marketplace_releases.sql` and `db/sql/9402_marketplace_requests.sql`; spec `docs/specs/ft32-app-marketplace.md`). Additive. New tables `marketplace_releases` (version, fingerprint, compatibility window, changelog, scan record, settings snapshot) and `marketplace_requests` (requester, approver, installer, expiry), both with row-level security and no policy (only SECURITY DEFINER doors), classified KEEP in the data reset. No new permission key. New paths under `/settings/marketplace`: `GET`/`PUT approvals` (`getMarketplaceApprovals`/`putMarketplaceApprovals`; request lifetime, alerts, retention; System Admin writes, reason, If-Match, audited), `GET`/`POST requests` (`listMarketplaceRequests`/`createMarketplaceRequest`), `POST requests/{id}/withdraw`, `PUT requests/{id}/decision`, `POST requests/{id}/apply`, `GET`/`POST releases` and `PUT releases/{id}/enabled`. Role separation is enforced in the database: the requester cannot decide or apply an own request, the approver cannot apply an own decision, and deciding and applying are System Admin only; a request names only a part of the catalogue (module, custom register, interface feature or switch); an open request expires after `request_ttl_days` (default 30) and the requester may withdraw it. A release records the fingerprint, the scan result (`scan_pending`, `scan_pass`, `scan_fail`) and its date; enabling a release runs the compatibility check (the system contract range, dependencies with an enabled scanned release, conflicts) and a failed scan can never be enabled. A rollback request names a target release and restores its settings snapshot by update only (nothing is deleted).
     - 0.15.8073 (2026-12-05): Media gallery thumbnail rate override (AH-1, migration 8073, mirror `db/sql/8073_media_thumb_rate_override.sql`). Additive. `GET`/`PUT /media/settings` thumbnails take `rate_per_min` (0 to 2000, default 0): 0 keeps the system limit `media.thumbnails_per_minute`, 1 to 2000 replaces it for this gallery. No new settings key.
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
     - 0.15.4819 (2026-12-03): U-09 first slice and fold step 1 (migrations 4814 and 4819, mirrors `db/sql/4814_locks_one_view.sql`, `db/sql/4819_register_locks_mirror.sql`). Additive, database only: view `locks_open`, functions `lock_set`, `lock_parity`, kind `register_record` in `entity_locks`. No route or key.
@@ -67,7 +66,6 @@ info:
     - 0.15.4990 (2026-12-04): the table text alignment option takes a third value, `end` (migration 4990, mirror `db/sql/4990_table_align_end.sql`; plan `docs/plans/2026-12-04-table-align-end.md`). Additive. `TableDisplay.align` (GET/PUT `/settings/table-display`) and the `display.align` of a saved view accept `start`, `center` or `end`; a stored value reads as before. The option moves the data rows and the column headers together. `admin_set_table_display` is changed in place; no table, no route, no permission change.
     - 0.15.1502 (2026-11-29): Offline register entry in Field mode (migration 1502, mirror `db/sql/1502_field_registers.sql`). Additive. `ui.features` gains the section `field_registers` {keys} (default none). No endpoint change, no permission change: a queued entry is sent through the normal register record endpoints.
     - 0.15.1625 (2026-12-01): suggested links on save (L2; migration 1625, mirror `db/sql/1625_link_suggest.sql`). Additive, read only. New `GET /registers/{key}/link-suggest/{field}?site_id=&hint=` (`getRegisterLinkSuggest`): up to 3 records to propose for an empty declared link field, from the same candidates and under the same rights as the picker (`link-options`); ranked exact text of `hint` (a number typed in the record), contains, same site, most recent, each with its `reason`. Nothing is saved; the web form fills the field on one click. No table, grant, role or permission change.
-    - 0.15.3000 (2026-12-02): ENG-23 shared approval engine (migration 3000, mirror `db/sql/3000_approval_engine.sql`). Additive: `GET/PUT /approval-engine` (`getApprovalEngine`, `setApprovalEngine`, the switch `approvals.engine` OFF by default and the named stages of each approval area, optionally per register) and `GET /approval-engine/decisions` (`listApprovalDecisions`, one record of the decisions of every area, written by database triggers only while the switch is on). Nothing else changes: every area keeps its own decision call, its permission check and its states; the stages name the levels and do not decide who may approve.
     - 0.15.1626 (2026-12-01): early conflict warning before save (L7; migration 1626, mirror `db/sql/1626_save_warnings.sql`). Additive, read only. New `GET /registers/{key}/save-warnings?site_id=&data=` (`getRegisterSaveWarnings`): the conflicts a draft record would meet later, as warnings, never a block: `team_scope` (the team specialization is not allowed for the scope, Settings team / scope match), `no_contract` (no active contract of the company covers the scope on the order date), `permit_expired` (the site has permits of a type that ended and none valid today). Needs the register view; the permit warning follows the permit register region view. Nothing is saved. No table, grant, role or permission change.
     - 0.15.1065 (2026-11-29): GR-7, finance controls over the existing registers (migration 1065, mirror `db/sql/1065_finance_controls.sql`). Additive: `GET /finance-hub/controls` (3-way match per order beyond a tolerance, duplicate invoices by supplier and invoice number, custody per person) and in the finance_hub section of ui.features the widget `controls` and `match_tolerance_pct`. Derived and read only; no table, no permission change; approval limits by amount are not included. Payment block: `finance_hub.block_payment` (default false, Settings > Screens > Finance hub). When on, `POST`/`PATCH /registers/invoices/...` that leave `invoice_state` = Paid are refused (422, code `payment_blocked` on `/data/invoice_state`) while the 3-way match flags the order the invoice bills; the check runs in the API after the save and the request rolls back. No trigger, no stored flag, no permission change; bulk import is not covered.
     - 0.15.1478 (2026-12-01): the log of one alert rule and a dry run (migration 1478, mirror `db/sql/1478_rule_dry_run.sql`). Additive, read only for the data. New `GET /settings/alert-rules/{id}/dry-run` (`getAlertRuleDryRun`): System Admin; evaluates the rule as the daily run would today inside a sub-transaction that is always rolled back (also when the rule is switched off) and returns `would_fire`, `notifications` and up to 50 `targets`; nothing is sent and no journal row stays. New `GET /settings/alert-rules/{id}/log` (`getAlertRuleLog`): System Admin; the last 50 runs and firings of the rule. No table, no grant, role or permission change.
@@ -514,7 +512,6 @@ info:
     - 0.15.1089 (2026-11-29): the table link picker gets the task catalogue and gate rules as sources (LS-1 items 8, 9, migration 1089, mirror `db/sql/1089_table_link_sources_more.sql`). No new route and no schema change: `target_source` can also be task_definition or phase_gate. Additive.
     - 0.15.1082 (2026-11-29): Links for deliverables, tools and equipment, daily plan and risks (LS-1 item 1, migration 1082, mirror `db/sql/1082_contractor_links.sql`). No new route and no schema change: optional link fields and rows in `register_links` (enforce off). Additive.
     - 0.15.1097 (2026-11-30): the notification pipeline (FR-8, migration 1097, mirror `db/sql/1097_notify_pipeline.sql`). Additive. One writer `notify(event, entity, entity_id, recipients, title, body, link)` for in-app notifications; the policy and personal trigger layers (0530, 0583) still govern every insert. The scheduler registry `job_registry` lists the named ticks of the one scheduler loop, switched from Logs > Job runs with new GET/PUT /settings/job-registry (System Admin or an all-regions delegate of admin.settings, reason, If-Match, audited `job_registry_update`; a tick is toggled, never added or deleted) and new GET /settings/registry, the read-only catalogue of the settings keys. Additive only; no permission change.
-    - 0.15.912 (audit B1, migration 0912): the WL vendor of a region (`PUT /warehouse/region-vendors/{id}`) and of a need rule (`quantity_rule.wl_vendor`) is a value of the WLVendor list (Settings > Registers > Lists) instead of the fixed pair Cambium / Intracom. The schema field is a string (maxLength 60); the server checks it against the active list values and answers 422 `not_in_list` otherwise. Existing values keep their meaning. Additive.
     - 0.15.1081 (2026-11-29): Links for acquisition, RF design and readiness handover (LS-1 item 1, migration 1081, mirror `db/sql/1081_site_chain_links.sql`). No new route and no schema change: optional link fields and rows in `register_links` (enforce off). Additive.
 
     - 0.15.367 (2026-11-27): phase scope on the dashboard (migration 0524, mirror `db/sql/523_dash_ops_phase.sql`). Additive and read only. `GET /dashboard/ops` gains the section `phase_scope` (`DashboardOpsPhaseScope`): the registered, not cancelled sites per project phase (`sites.project_phase`) with the sites on air (approved On-Air task), the progress and the derived target, plus `monthly_on_air_auto`, the monthly On-Air target derived from the scope (sites not yet on air over the months left to the latest planned date of the On-Air task). Every figure is computed from the sites; nothing is typed. Needs the dashboard view; no amounts. `GET` and `PUT /settings/dashboard-target-policy` (`DashboardTargetPolicy`): the manual override of the typed dashboard targets, off by default, turned on only with a reason, a step-up and If-Match, audited `dashboard_target_policy_update`; while off the typed numbers are kept but not used and the targets are derived from the scope (`phase_scope.monthly_on_air_auto.source` says which). The `on_air_vs_target` figure uses the target in force.
@@ -686,6 +683,71 @@ tags:
     description: "Saved views of the list screens, shared with roles, groups, users or everyone (Q117), and the caller's server-side drafts (Q115)."
 
 paths:
+  /approval-engine/decisions:
+    get:
+      tags: [approvals]
+      operationId: listApprovalDecisions
+      summary: The record of approval decisions, newest first (0.15.3000)
+      description: Needs `approvals` view. A holder of some regions sees only those regions; a row with no region is for an all-regions holder. Empty while the engine has been off.
+      x-db-path: approval_decisions_list
+      parameters:
+      - {name: area, in: query, schema: {type: string}}
+      - {name: register_key, in: query, schema: {type: string}}
+      - {name: subject_id, in: query, schema: {type: string}}
+      - {name: before, in: query, schema: {type: string, format: date-time}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200}}
+      responses:
+        '200':
+          description: The decisions.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ApprovalDecisionList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /approval-engine:
+    get:
+      tags: [approvals]
+      operationId: getApprovalEngine
+      summary: The approval engine switch, the areas and the named stages (0.15.3000)
+      description: Every signed-in user may read it. `enabled` is false until a System Admin switches the engine on. `can_edit` is true for a System Admin or an all-regions delegate of `settings` edit.
+      x-db-path: approval_engine_state
+      responses:
+        '200':
+          description: The state.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ApprovalEngineState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [approvals]
+      operationId: setApprovalEngine
+      summary: Set the approval engine switch and the named stages (reason, step-up, If-Match, audited) (0.15.3000)
+      description: A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. The stage list replaces the stored one and can be empty. Unknown keys and invalid values are 422. One audit row `approval_engine_update`.
+      x-step-up: true
+      x-db-path: admin_set_approval_engine
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ApprovalEngineInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ApprovalEngineState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /me/notification-prefs:
     get:
       tags: [notifications]
@@ -6225,71 +6287,6 @@ paths:
                       search: { $ref: '#/components/schemas/PastedSearch' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-  /approval-engine:
-    get:
-      tags: [approvals]
-      operationId: getApprovalEngine
-      summary: The approval engine switch, the areas and the named stages (0.15.3000)
-      description: Every signed-in user may read it. `enabled` is false until a System Admin switches the engine on. `can_edit` is true for a System Admin or an all-regions delegate of `settings` edit.
-      x-db-path: approval_engine_state
-      responses:
-        '200':
-          description: The state.
-          headers:
-            ETag: {$ref: '#/components/headers/ETag'}
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/ApprovalEngineState'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-    put:
-      tags: [approvals]
-      operationId: setApprovalEngine
-      summary: Set the approval engine switch and the named stages (reason, step-up, If-Match, audited) (0.15.3000)
-      description: A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. The stage list replaces the stored one and can be empty. Unknown keys and invalid values are 422. One audit row `approval_engine_update`.
-      x-step-up: true
-      x-db-path: admin_set_approval_engine
-      parameters:
-      - {$ref: '#/components/parameters/IfMatch'}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/ApprovalEngineInput'}
-      responses:
-        '200':
-          description: Saved.
-          headers:
-            ETag: {$ref: '#/components/headers/ETag'}
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/ApprovalEngineState'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '412': {$ref: '#/components/responses/PreconditionFailed'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-        '428': {$ref: '#/components/responses/PreconditionRequired'}
-  /approval-engine/decisions:
-    get:
-      tags: [approvals]
-      operationId: listApprovalDecisions
-      summary: The record of approval decisions, newest first (0.15.3000)
-      description: Needs `approvals` view. A holder of some regions sees only those regions; a row with no region is for an all-regions holder. Empty while the engine has been off.
-      x-db-path: approval_decisions_list
-      parameters:
-      - {name: area, in: query, schema: {type: string}}
-      - {name: register_key, in: query, schema: {type: string}}
-      - {name: subject_id, in: query, schema: {type: string}}
-      - {name: before, in: query, schema: {type: string, format: date-time}}
-      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200}}
-      responses:
-        '200':
-          description: The decisions.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/ApprovalDecisionList'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
   /approvals/bulk:
     post:
       tags: [approvals]
@@ -15386,96 +15383,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-  /settings/meeting-carry-over:
-    get:
-      tags: [settings]
-      operationId: getMeetingCarryOver
-      summary: The switch for carrying open meeting actions (0.15.6021)
-      description: |
-        0.15.6021. The setting `meetings.carry_over`: `enabled` (default false). `version` is 0 until the first save and moves on every save (the ETag). Reads need `admin.settings` view.
-      responses:
-        '200':
-          description: The setting.
-          headers:
-            ETag: {$ref: '#/components/headers/ETag'}
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/MeetingCarryOver'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-    put:
-      tags: [settings]
-      operationId: setMeetingCarryOver
-      summary: Switch the carry-over of open meeting actions on or off (reason, If-Match, audited)
-      description: |
-        0.15.6021. System Admin, or a delegation of `admin.settings` edit for all regions. One audit row `meeting_carry_over_update` with before and after values and the reason.
-      x-db-path: admin_save_meeting_carry_over
-      parameters:
-      - {$ref: '#/components/parameters/IfMatch'}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              allOf:
-              - {$ref: '#/components/schemas/WithReason'}
-              - type: object
-                required: [enabled]
-                additionalProperties: false
-                properties:
-                  enabled: {type: boolean}
-      responses:
-        '200':
-          description: Saved.
-          headers:
-            ETag: {$ref: '#/components/headers/ETag'}
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/MeetingCarryOver'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '412': {$ref: '#/components/responses/PreconditionFailed'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-        '428': {$ref: '#/components/responses/PreconditionRequired'}
-  /registers/meetings/records/{record_id}/carry-state:
-    parameters:
-    - {$ref: '#/components/parameters/RegisterRecordId'}
-    get:
-      tags: [registers]
-      operationId: getMeetingCarryState
-      summary: What carrying open actions would do for this meeting (0.15.6021)
-      description: |
-        0.15.6021. The previous meeting of the same title and region, how many of its open actions are still to carry and how many are carried, and where the actions of this meeting were carried to. `can_carry` is true only when the switch is on, the meeting is in entry, the caller may edit it and there is something to carry.
-      responses:
-        '200':
-          description: The state.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/MeetingCarryState'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/NotFound'}
-  /registers/meetings/records/{record_id}/carry-actions:
-    parameters:
-    - {$ref: '#/components/parameters/RegisterRecordId'}
-    post:
-      tags: [registers]
-      operationId: carryMeetingActions
-      summary: Copy the open actions of the previous meeting into this one (0.15.6021)
-      description: |
-        0.15.6021. Works only while the switch is on (409 `invalid_transition` otherwise) and the meeting is in entry. Saves through the register's own edit, so a normal edit's rights, region, lock and field rules apply (403, 409, 422 as for an edit). A row already carried is not copied again. 403 `action_forbidden` while the database EXECUTE of `meeting_carry_actions` is not given.
-      x-db-path: meeting_carry_actions
-      responses:
-        '200':
-          description: Carried.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/MeetingCarryResult'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/NotFound'}
-        '409': {$ref: '#/components/responses/Conflict'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/file-limits:
     get:
       tags: [settings]
@@ -17894,248 +17801,6 @@ paths:
               schema: {$ref: '#/components/schemas/OutboundOverview'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-  /settings/marketplace/approvals:
-    get:
-      tags: [settings]
-      operationId: getMarketplaceApprovals
-      summary: The approval settings of the App Marketplace (0.15.5073)
-      description: 0.15.5073. `admin.settings` view.
-      responses:
-        '200':
-          description: OK.
-          headers:
-            ETag: {$ref: '#/components/headers/ETag'}
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/MarketplaceApprovals'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-    put:
-      tags: [settings]
-      operationId: putMarketplaceApprovals
-      summary: Save the approval settings (System Admin; reason, If-Match, audited)
-      description: 0.15.5073. System Admin only. Audited as `marketplace_approvals_update`.
-      parameters:
-      - {$ref: '#/components/parameters/IfMatch'}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/MarketplaceApprovalsInput'}
-      responses:
-        '200':
-          description: OK.
-          headers:
-            ETag: {$ref: '#/components/headers/ETag'}
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/MarketplaceApprovals'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-        '412': {$ref: '#/components/responses/PreconditionFailed'}
-        '428': {$ref: '#/components/responses/PreconditionRequired'}
-  /settings/marketplace/requests:
-    get:
-      tags: [settings]
-      operationId: listMarketplaceRequests
-      summary: The change requests of the App Marketplace (0.15.5073)
-      description: 0.15.5073. `admin.settings` view. Open requests past their lifetime are marked `expired` when read. `status` filters.
-      parameters:
-      - {name: status, in: query, required: false, schema: {type: string, enum: [open, approved, declined, withdrawn, expired, applied]}}
-      responses:
-        '200':
-          description: OK.
-          content:
-            application/json:
-              schema: {type: array, items: {$ref: '#/components/schemas/MarketplaceRequest'}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-    post:
-      tags: [settings]
-      operationId: createMarketplaceRequest
-      summary: Ask for a part to be installed, removed, suspended, resumed or rolled back
-      description: 0.15.5073. Any signed-in user. One open request per person, part and action (a repeat returns the open one). Approvers are told through the existing notice kind; audited as `marketplace_requested`.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/MarketplaceRequestInput'}
-      responses:
-        '201':
-          description: The request id.
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [id]
-                additionalProperties: false
-                properties:
-                  id: {type: string, format: uuid}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /settings/marketplace/requests/{id}/withdraw:
-    post:
-      tags: [settings]
-      operationId: withdrawMarketplaceRequest
-      summary: The requester withdraws an open request
-      description: 0.15.5073. Only the requester, only while open. Audited as `marketplace_withdrawn`.
-      parameters:
-      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
-      requestBody:
-        required: false
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              properties:
-                reason: {type: [string, 'null'], minLength: 3, maxLength: 1000}
-      responses:
-        '200':
-          description: OK.
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [ok]
-                additionalProperties: false
-                properties:
-                  ok: {type: boolean}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/NotFound'}
-  /settings/marketplace/requests/{id}/decision:
-    put:
-      tags: [settings]
-      operationId: decideMarketplaceRequest
-      summary: Approve or decline an open request (System Admin, not the requester; reason, If-Match, audited)
-      description: 0.15.5073. Audited as `marketplace_decided`. The requester is told through the existing notice kind.
-      parameters:
-      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
-      - {$ref: '#/components/parameters/IfMatch'}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [approve, reason]
-              additionalProperties: false
-              properties:
-                approve: {type: boolean}
-                reason: {type: string, minLength: 3, maxLength: 1000}
-      responses:
-        '200':
-          description: OK.
-          headers:
-            ETag: {$ref: '#/components/headers/ETag'}
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/MarketplaceRequestResult'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/NotFound'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-        '412': {$ref: '#/components/responses/PreconditionFailed'}
-        '428': {$ref: '#/components/responses/PreconditionRequired'}
-  /settings/marketplace/requests/{id}/apply:
-    post:
-      tags: [settings]
-      operationId: applyMarketplaceRequest
-      summary: Apply an approved request (System Admin, not the requester; If-Match, audited)
-      description: 0.15.5073. The flip of the part stays with the owning route's own door. A rollback restores the target release's settings snapshot by update only and needs the compatibility check to pass. Audited as `marketplace_applied`.
-      parameters:
-      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
-      - {$ref: '#/components/parameters/IfMatch'}
-      responses:
-        '200':
-          description: OK.
-          headers:
-            ETag: {$ref: '#/components/headers/ETag'}
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/MarketplaceRequestResult'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/NotFound'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-        '412': {$ref: '#/components/responses/PreconditionFailed'}
-        '428': {$ref: '#/components/responses/PreconditionRequired'}
-  /settings/marketplace/releases:
-    get:
-      tags: [settings]
-      operationId: listMarketplaceReleases
-      summary: The release records of the App Marketplace parts (0.15.5073)
-      description: 0.15.5073. `admin.settings` view. Each row carries the scan record and the live compatibility check. `card` filters by part key.
-      parameters:
-      - {name: card, in: query, required: false, schema: {type: string}}
-      responses:
-        '200':
-          description: OK.
-          content:
-            application/json:
-              schema: {type: array, items: {$ref: '#/components/schemas/MarketplaceRelease'}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-    post:
-      tags: [settings]
-      operationId: recordMarketplaceRelease
-      summary: Record a release with its fingerprint and scan result (System Admin; reason, audited)
-      description: 0.15.5073. Audited as `marketplace_release_recorded`. A new release is not enabled.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/MarketplaceReleaseInput'}
-      responses:
-        '201':
-          description: The release id.
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [id]
-                additionalProperties: false
-                properties:
-                  id: {type: string, format: uuid}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /settings/marketplace/releases/{id}/enabled:
-    put:
-      tags: [settings]
-      operationId: setMarketplaceReleaseEnabled
-      summary: Enable or disable a release (System Admin; reason, If-Match, compatibility-checked, audited)
-      description: 0.15.5073. Enabling needs the compatibility check to pass (contract range, dependencies, conflicts); a release whose scan failed can never be enabled. Audited as `marketplace_release_enabled`.
-      parameters:
-      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
-      - {$ref: '#/components/parameters/IfMatch'}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [enabled, reason]
-              additionalProperties: false
-              properties:
-                enabled: {type: boolean}
-                reason: {type: string, minLength: 3, maxLength: 1000}
-      responses:
-        '200':
-          description: OK.
-          headers:
-            ETag: {$ref: '#/components/headers/ETag'}
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/MarketplaceRequestResult'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/NotFound'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-        '412': {$ref: '#/components/responses/PreconditionFailed'}
-        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/integrations/outbound/enabled:
     put:
       tags: [settings]
@@ -22216,7 +21881,7 @@ paths:
               - type: object
                 required: [wl_vendor]
                 properties:
-                  wl_vendor: {type: [string, 'null'], maxLength: 60}
+                  wl_vendor: {type: [string, 'null'], enum: [Cambium, Intracom, null]}
       responses:
         '200':
           description: Saved.
@@ -28613,18 +28278,34 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
-    ApprovalStageDef:
+    ApprovalDecisionList:
       type: object
-      required: [area, seq, name_en, name_ar, rule, is_active]
-      additionalProperties: false
+      description: '0.15.3000. The decisions of every area, newest first.'
+      required: [enabled, items]
       properties:
-        area: { type: string }
-        register_key: { type: [string, 'null'] }
-        seq: { type: integer, minimum: 1, maximum: 9 }
-        name_en: { type: string, maxLength: 120 }
-        name_ar: { type: string, maxLength: 120 }
-        rule: { type: string, enum: [any_one, all_members] }
-        is_active: { type: boolean }
+        enabled: { type: boolean }
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, area, subject_table, decision, is_bypass, decided_at]
+            properties:
+              id: { type: string, format: uuid }
+              area: { type: string }
+              subject_table: { type: string }
+              subject_id: { type: [string, 'null'] }
+              register_key: { type: [string, 'null'] }
+              region_id: { type: [integer, 'null'] }
+              stage_seq: { type: [integer, 'null'] }
+              decision: { type: string }
+              from_state: { type: [string, 'null'] }
+              to_state: { type: [string, 'null'] }
+              actor_id: { type: [string, 'null'], format: uuid }
+              actor: { type: [object, 'null'] }
+              note: { type: [string, 'null'] }
+              is_bypass: { type: boolean }
+              decided_at: { type: string, format: date-time }
+              stage: { type: [object, 'null'] }
     ApprovalEngineInput:
       type: object
       required: [enabled, stages, reason]
@@ -28656,34 +28337,18 @@ components:
         updated_by: { type: [object, 'null'] }
         version: { type: integer }
         can_edit: { type: boolean }
-    ApprovalDecisionList:
+    ApprovalStageDef:
       type: object
-      description: '0.15.3000. The decisions of every area, newest first.'
-      required: [enabled, items]
+      required: [area, seq, name_en, name_ar, rule, is_active]
+      additionalProperties: false
       properties:
-        enabled: { type: boolean }
-        items:
-          type: array
-          items:
-            type: object
-            required: [id, area, subject_table, decision, is_bypass, decided_at]
-            properties:
-              id: { type: string, format: uuid }
-              area: { type: string }
-              subject_table: { type: string }
-              subject_id: { type: [string, 'null'] }
-              register_key: { type: [string, 'null'] }
-              region_id: { type: [integer, 'null'] }
-              stage_seq: { type: [integer, 'null'] }
-              decision: { type: string }
-              from_state: { type: [string, 'null'] }
-              to_state: { type: [string, 'null'] }
-              actor_id: { type: [string, 'null'], format: uuid }
-              actor: { type: [object, 'null'] }
-              note: { type: [string, 'null'] }
-              is_bypass: { type: boolean }
-              decided_at: { type: string, format: date-time }
-              stage: { type: [object, 'null'] }
+        area: { type: string }
+        register_key: { type: [string, 'null'] }
+        seq: { type: integer, minimum: 1, maximum: 9 }
+        name_en: { type: string, maxLength: 120 }
+        name_ar: { type: string, maxLength: 120 }
+        rule: { type: string, enum: [any_one, all_members] }
+        is_active: { type: boolean }
     MailModule:
       type: object
       required: [enabled, version, updated_at, updated_by]
@@ -36818,13 +36483,6 @@ components:
         supersedes_id: { type: [string, 'null'], format: uuid }
         is_current: { type: boolean, description: 'The approved version that is in force.' }
         historical_direct_approved: { type: boolean, description: '0.15.11: approved directly by the historical Master import (a register sheet of the file, `historical_load.approve_directly`), an admin override with no L2 step. Shown as the "Admin override" badge; cleared if the record leaves the approved state.' }
-        recurrence_of:
-          type: object
-          description: '0.15.6021. The previous occurrence of a recurring record (the record the schedule job opened this one after). Absent when empty or not visible to the caller.'
-          required: [id, state]
-          properties:
-            id: { type: string, format: uuid }
-            state: { type: string }
         task:
           type: object
           description: 'Q43: the task this record is the source of (set at the first submission). Review and approval then follow the task''s Matrix row, and the final approval fills the task''s date and approves it.'
@@ -38546,48 +38204,6 @@ components:
             type: array
             items: {type: string}
           enabled: {type: boolean}
-    MeetingCarryOver:
-      type: object
-      required: [enabled, version, updated_at, updated_by]
-      properties:
-        enabled: {type: boolean}
-        version: {type: integer, minimum: 0}
-        updated_at: {type: [string, 'null'], format: date-time}
-        updated_by: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
-    MeetingCarryState:
-      type: object
-      required: [enabled, can_carry, previous, open_count, carried_count, carried_to]
-      properties:
-        enabled: {type: boolean}
-        can_carry: {type: boolean}
-        previous:
-          oneOf:
-          - type: object
-            required: [id, title, meeting_date]
-            properties:
-              id: {type: string, format: uuid}
-              title: {type: [string, 'null']}
-              meeting_date: {type: [string, 'null'], format: date}
-          - {type: 'null'}
-        open_count: {type: integer, minimum: 0}
-        carried_count: {type: integer, minimum: 0}
-        carried_to:
-          type: array
-          items:
-            type: object
-            required: [row, record_id, title, meeting_date]
-            properties:
-              row: {type: integer, minimum: 1}
-              record_id: {type: string, format: uuid}
-              title: {type: [string, 'null']}
-              meeting_date: {type: [string, 'null'], format: date}
-    MeetingCarryResult:
-      type: object
-      required: [carried, skipped, previous_entity_id]
-      properties:
-        carried: {type: integer, minimum: 0}
-        skipped: {type: integer, minimum: 0}
-        previous_entity_id: {type: [string, 'null'], format: uuid}
     FileLimitsInput:
       type: object
       required: [company_file_max_mb, media_export_max_items, presence_minutes, finance_scan_max_rows]
@@ -39473,110 +39089,6 @@ components:
           minimum: 1
           maximum: 30
           description: '0.15.29 (migration 0113): the working days a task may stay idle before the stale-task counter counts it (default 2). Optional on a save; absent keeps the stored value.'
-    MarketplaceApprovals:
-      type: object
-      required: [request_ttl_days, alerts, retention_days, version]
-      additionalProperties: false
-      properties:
-        request_ttl_days: {type: integer, minimum: 1, maximum: 365, description: '0.15.5073. Days an open request stays open before it expires.'}
-        alerts: {type: boolean, description: '0.15.5073. Approvers are told when a request arrives.'}
-        retention_days: {type: integer, minimum: 30, maximum: 3650, description: '0.15.5073. How long request records are kept (informational: records are never deleted).'}
-        version: {type: integer, description: '0.15.5073. The If-Match counter.'}
-    MarketplaceApprovalsInput:
-      allOf:
-      - {$ref: '#/components/schemas/WithReason'}
-      - type: object
-        required: [request_ttl_days, alerts, retention_days]
-        additionalProperties: false
-        properties:
-          request_ttl_days: {type: integer, minimum: 1, maximum: 365}
-          alerts: {type: boolean}
-          retention_days: {type: integer, minimum: 30, maximum: 3650}
-    MarketplaceRequestInput:
-      type: object
-      required: [card_key, action]
-      additionalProperties: false
-      properties:
-        card_key: {type: string, pattern: '^[a-z]+:[a-z0-9_.-]{1,79}$', description: '0.15.5073. A catalogue key such as switch:weather.'}
-        action: {type: string, enum: [install, remove, suspend, resume, rollback]}
-        note: {type: [string, 'null'], maxLength: 300}
-        release_id: {type: [string, 'null'], format: uuid, description: '0.15.5073. Required for a rollback: the release to return to.'}
-    MarketplaceRequest:
-      type: object
-      required: [id, card_key, action, release_id, requested_by, requester_name, note, status, created_at, expires_at, decided_by, decider_name, decided_at, decision_reason, applied_by, applier_name, applied_at, row_version]
-      additionalProperties: false
-      properties:
-        id: {type: string, format: uuid}
-        card_key: {type: string}
-        action: {type: string, enum: [install, remove, suspend, resume, rollback]}
-        release_id: {type: [string, 'null'], format: uuid}
-        requested_by: {type: string, format: uuid}
-        requester_name: {type: string}
-        note: {type: [string, 'null']}
-        status: {type: string, enum: [open, approved, declined, withdrawn, expired, applied]}
-        created_at: {type: string, format: date-time}
-        expires_at: {type: string, format: date-time}
-        decided_by: {type: [string, 'null'], format: uuid}
-        decider_name: {type: [string, 'null']}
-        decided_at: {type: [string, 'null'], format: date-time}
-        decision_reason: {type: [string, 'null']}
-        applied_by: {type: [string, 'null'], format: uuid}
-        applier_name: {type: [string, 'null']}
-        applied_at: {type: [string, 'null'], format: date-time}
-        row_version: {type: integer}
-    MarketplaceRequestResult:
-      type: object
-      required: [id, row_version]
-      additionalProperties: true
-      properties:
-        id: {type: string, format: uuid}
-        status: {type: string}
-        enabled: {type: boolean}
-        row_version: {type: integer}
-    MarketplaceReleaseInput:
-      allOf:
-      - {$ref: '#/components/schemas/WithReason'}
-      - type: object
-        required: [card_key, version, scan_status]
-        additionalProperties: false
-        properties:
-          card_key: {type: string, pattern: '^[a-z]+:[a-z0-9_.-]{1,79}$'}
-          version: {type: string, minLength: 1, maxLength: 40}
-          fingerprint: {type: [string, 'null'], minLength: 8, maxLength: 128, description: '0.15.5073. The release fingerprint (a content hash).'}
-          compat_min: {type: [string, 'null'], pattern: '^0\.15\.[0-9]+$'}
-          compat_max: {type: [string, 'null'], pattern: '^0\.15\.[0-9]+$'}
-          changelog_en: {type: [string, 'null'], maxLength: 1000}
-          changelog_ar: {type: [string, 'null'], maxLength: 1000}
-          scan_status: {type: string, enum: [scan_pending, scan_pass, scan_fail]}
-          scan_result: {type: [string, 'null'], maxLength: 1000}
-          scanned_at: {type: [string, 'null'], format: date-time}
-          depends_on: {type: [array, 'null'], items: {type: string}, maxItems: 50}
-          conflicts: {type: [array, 'null'], items: {type: string}, maxItems: 50}
-          settings_snapshot: {type: [object, 'null'], additionalProperties: true, description: '0.15.5073. Settings keys and values a rollback to this release restores (update only).'}
-    MarketplaceRelease:
-      type: object
-      required: [id, card_key, version, fingerprint, compat_min, compat_max, changelog_en, changelog_ar, scan_status, scan_result, scanned_at, depends_on, conflicts, enabled, released_by_name, released_at, row_version, compatible, compat_reasons]
-      additionalProperties: false
-      properties:
-        id: {type: string, format: uuid}
-        card_key: {type: string}
-        version: {type: string}
-        fingerprint: {type: [string, 'null']}
-        compat_min: {type: [string, 'null']}
-        compat_max: {type: [string, 'null']}
-        changelog_en: {type: [string, 'null']}
-        changelog_ar: {type: [string, 'null']}
-        scan_status: {type: string, enum: [scan_pending, scan_pass, scan_fail]}
-        scan_result: {type: [string, 'null']}
-        scanned_at: {type: [string, 'null'], format: date-time}
-        depends_on: {type: array, items: {type: string}}
-        conflicts: {type: array, items: {type: string}}
-        enabled: {type: boolean}
-        released_by_name: {type: [string, 'null']}
-        released_at: {type: string, format: date-time}
-        row_version: {type: integer}
-        compatible: {type: boolean, description: '0.15.5073. The live compatibility check passes.'}
-        compat_reasons: {type: array, items: {type: string}, description: '0.15.5073. Why the check fails or is unverified; empty when compatible.'}
     OutboundOverview:
       description: '0.15.475. The outbound switch and the destinations. `locked` is true while the disable_export lock is on.'
       type: object
@@ -40661,7 +40173,7 @@ components:
       description: 'How the units of a site are counted (D58). Null = by the need unit name.'
       properties:
         per: { type: string, enum: [te_site, rf_sector, mw_half_link], description: 'te_site = 1 per TE site; rf_sector = the Sectors of the approved RF & Design record; mw_half_link = 1 when the MW Far-end of the site is set, plus the sites whose Far-end is this site.' }
-        wl_vendor: { type: string, maxLength: 60, description: 'rf_sector only: the WL vendor of the region must be this one (0 otherwise; unknown while the region has no vendor).' }
+        wl_vendor: { type: string, enum: [Cambium, Intracom], description: 'rf_sector only: the WL vendor of the region must be this one (0 otherwise; unknown while the region has no vendor).' }
         group: { type: string, pattern: '^[A-Z0-9][A-Z0-9_-]{0,39}$', description: 'Items of one group are alternatives (for example the three router models); default the item code.' }
     NeedAppliesWhen:
       type: [object, 'null']
@@ -40865,7 +40377,7 @@ components:
       properties:
         region_id: { $ref: '#/components/schemas/RegionId' }
         region_name: { type: string }
-        wl_vendor: { type: [string, 'null'], maxLength: 60 }
+        wl_vendor: { type: [string, 'null'], enum: [Cambium, Intracom, null] }
         version: { type: integer, description: '0 = never set.' }
     WarehouseConfigGaps:
       type: object
