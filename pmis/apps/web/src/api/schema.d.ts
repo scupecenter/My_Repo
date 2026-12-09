@@ -11255,13 +11255,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Band edges and wording of the SPI and CPI labels (0.15.1054)
-         * @description 0.15.1054. The setting `dashboard.index_texts`. `version` is 0 until the first save (the ETag). Reads need `dashboard.view`.
+         * Band edges and wording of the SPI and CPI labels (0.15.1051)
+         * @description 0.15.1051. The setting `dashboard.index_texts`. `version` is 0 until the first save (the ETag). Reads need `dashboard.view`.
          */
         get: operations["getIndexTexts"];
         /**
          * Save the band edges and wording of the SPI and CPI labels (reason, If-Match, audited)
-         * @description 0.15.1054. System Admin, or a delegation of `admin.settings` edit for all regions. Field errors (422 `validation_failed`): `invalid` (an edge above 0 up to 10, a text up to 200 characters), `invalid_order` (lower below upper), `unknown_key`.
+         * @description 0.15.1051. System Admin, or a delegation of `admin.settings` edit for all regions. Field errors (422 `validation_failed`): `invalid` (an edge above 0 up to 10, a text up to 200 characters), `invalid_order` (lower below upper), `unknown_key`.
          */
         put: operations["setIndexTexts"];
         post?: never;
@@ -25087,7 +25087,7 @@ export interface components {
             total: number;
         };
         FinanceBudgetReportLine: {
-            /** @description 0.15.1058. Party lines only: the sum of the typed values (contract_value of the Contractors register) of the active contracts of the party that are in the budget currency; null when no active contract has a value. */
+            /** @description 0.15.1053. Party lines only: the sum of the typed values (contract_value of the Contractors register) of the active contracts of the party that are in the budget currency; null when no active contract has a value. */
             contract_value: number | null;
             /** @description 0.15.1062. Site lines: hours of the finished time entries on the tasks of the site (totals only, no person). null when time tracking has no table or the line is a party line. */
             labor_hours: number | null;
@@ -25097,15 +25097,15 @@ export interface components {
             labor_unpriced_hours: number | null;
             /** @description 0.15.1061. The budget category code of the line (list BudgetCategory); null when none. */
             category: string | null;
-            /** @description 0.15.1059. Committed cost: the order value (po_value) of the approved, current, not Cancelled procurement orders of the site or the contractor or supplier, in the budget currency; null when there is none or the caller does not read the Procurement register. */
+            /** @description 0.15.1054. Committed cost: the order value (po_value) of the approved, current, not Cancelled procurement orders of the site or the contractor or supplier, in the budget currency; null when there is none or the caller does not read the Procurement register. */
             committed: number | null;
-            /** @description 0.15.1059. The number of order groups with a value in another currency (not converted, not in committed). */
+            /** @description 0.15.1054. The number of order groups with a value in another currency (not converted, not in committed). */
             committed_other_currency: number;
-            /** @description 0.15.1058. Party lines only: the number of active contracts with a value in another currency (not converted, not in contract_value). */
+            /** @description 0.15.1053. Party lines only: the number of active contracts with a value in another currency (not converted, not in contract_value). */
             contract_other_currency: number;
-            /** @description 0.15.1056. The invoices part of the actual cost (current invoices that are not Cancelled). */
+            /** @description 0.15.9554. The invoices part of the actual cost (current invoices that are not Cancelled). */
             invoiced: number;
-            /** @description 0.15.1056. Site lines only: disbursed minus returned of the approved advances of the site, part of the actual cost; 0 for party lines and when the caller does not read the Advances register. */
+            /** @description 0.15.9554. Site lines only: disbursed minus returned of the approved advances of the site, part of the actual cost; 0 for party lines and when the caller does not read the Advances register. */
             advances: number;
             /** @description 0.15.594, source changed in 0.15.1840. Site lines only: the weighted progress of the site in the Project Status weight tree (same engine and weights as the dashboard card, grouped by site); null for a contractor line, a site with no measured items, or a caller without dashboard rights. */
             progress_pct: number | null;
@@ -25149,9 +25149,9 @@ export interface components {
             }[];
             /** @description 0.15.1062. True when the labor cost columns are filled (time tracking exists and the caller reads the Invoices register). */
             labor_included: boolean;
-            /** @description 0.15.1059. True when the caller reads the Procurement register, so the committed cost is shown. */
+            /** @description 0.15.1054. True when the caller reads the Procurement register, so the committed cost is shown. */
             committed_included: boolean;
-            /** @description 0.15.1056. True when the caller also reads the Advances register, so the actual cost includes the net advances (the finance reader rule). */
+            /** @description 0.15.9554. True when the caller also reads the Advances register, so the actual cost includes the net advances (the finance reader rule). */
             advances_included: boolean;
             available: boolean;
             currency: string;
@@ -30021,7 +30021,7 @@ export interface components {
         IndexTextMap: {
             [key: string]: string;
         };
-        /** @description 0.15.1054. The setting dashboard.index_texts. */
+        /** @description 0.15.1051. The setting dashboard.index_texts. */
         IndexTexts: components["schemas"]["IndexTextsInput"] & {
             version: number;
             /** Format: date-time */
