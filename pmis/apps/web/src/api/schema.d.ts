@@ -15847,6 +15847,75 @@ export interface paths {
         patch: operations["updateCustomField"];
         trace?: never;
     };
+    "/rollup-fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The admin-defined rollup fields (0.15.9584, features review C11)
+         * @description Read-only derived counts of the tasks or snags of a site. The active definitions for everyone signed in; `include_inactive=true` for a System Admin or a delegate of the custom fields for all regions.
+         */
+        get: operations["listRollupFields"];
+        put?: never;
+        /**
+         * Define a rollup field (0.15.9584, C11)
+         * @description System Admin or a delegate of the custom fields for all regions, step-up, a reason; audited (`rollup_field_create`). The value is computed at read and is never stored, never required, never in a gate rule, and never in the milestone, gate or Project Status weight calculations.
+         */
+        post: operations["createRollupField"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rollup-fields/{rollup_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rollup_id: string;
+            };
+            cookie?: never;
+        };
+        /** One rollup field */
+        get: operations["getRollupField"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit a rollup field (labels, filter, order, active)
+         * @description If-Match is the version. The code and the source never change; nothing is deleted (`is_active=false` hides the field). Same rights, step-up, reason and audit (`rollup_field_update`) as the create.
+         */
+        patch: operations["updateRollupField"];
+        trace?: never;
+    };
+    "/sites/{site_id}/rollup-fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The computed rollup values of a site (0.15.9584, C11)
+         * @description The value of every active rollup field for this site, computed when read. `sites` view in the region of the site.
+         */
+        get: operations["getSiteRollupFields"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/notifications": {
         parameters: {
             query?: never;
@@ -31753,6 +31822,8 @@ export interface components {
             /** @description Must not collide with the 187 Master columns (422 `validation_failed`). */
             master_export_column?: string | null;
             is_active?: boolean;
+            /** @description 0.15.9583 (C10): task fields only (422 otherwise). The field is shown for a task only when the rule matches the task's site (scenario, scope flags); it hides the field, never deletes it, and never changes the gate-required fields or the Master export. */
+            condition_rule?: components["schemas"]["ConditionRule"];
         };
         CustomFieldDefinition: components["schemas"]["CustomFieldFields"] & {
             /** Format: uuid */
@@ -31765,6 +31836,8 @@ export interface components {
             data_type: "text" | "number" | "date" | "list" | "multi_list" | "yes_no" | "user" | "external_party" | "file";
             /** @description A field holding values cannot be re-typed or re-keyed. */
             has_values?: boolean;
+            /** @description 0.15.9583 (C10): only when the list is read with site_id: false when the condition_rule of this task field does not match that site (the field stays in the list, hidden, never removed). */
+            applies?: boolean;
             version: number;
         };
         CustomFieldInput: components["schemas"]["CustomFieldFields"] & components["schemas"]["WithReason"] & {
@@ -31775,6 +31848,53 @@ export interface components {
             data_type: "text" | "number" | "date" | "list" | "multi_list" | "yes_no" | "user" | "external_party" | "file";
         };
         CustomFieldPatch: components["schemas"]["CustomFieldFields"] & components["schemas"]["WithReason"] & Record<string, never>;
+        RollupField: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            label_en: string;
+            label_ar?: string | null;
+            /**
+             * @description The entity the value is computed for; site only for now.
+             * @enum {string}
+             */
+            entity: "site";
+            /**
+             * @description What is counted. Set at create only.
+             * @enum {string}
+             */
+            source: "tasks" | "snags";
+            filter?: components["schemas"]["ConditionRule"];
+            sort_order: number;
+            is_active: boolean;
+            version: number;
+        };
+        RollupFieldInput: components["schemas"]["WithReason"] & {
+            code: string;
+            label_en: string;
+            label_ar?: string | null;
+            /** @enum {string} */
+            source: "tasks" | "snags";
+            filter?: components["schemas"]["ConditionRule"];
+            sort_order?: number;
+            is_active?: boolean;
+        };
+        RollupFieldPatch: components["schemas"]["WithReason"] & {
+            label_en?: string;
+            label_ar?: string | null;
+            filter?: components["schemas"]["ConditionRule"];
+            sort_order?: number;
+            is_active?: boolean;
+        };
+        RollupFieldValue: {
+            code: string;
+            label_en: string;
+            label_ar?: string | null;
+            /** @enum {string} */
+            source: "tasks" | "snags";
+            /** @description The rows of the source, for this site, that the filter matches (computed at read; never stored). */
+            value: number;
+        };
         /** @enum {string} */
         NotificationTypeCode: "task_submitted_review" | "task_submitted_approval" | "task_rejected" | "approval_overdue_reminder" | "approval_overdue_escalation" | "task_idle" | "assignee_absent" | "holder_deactivated" | "sla_near_max" | "sla_exceeded" | "no_holder" | "batch_upload_pending" | "batch_upload_result" | "snag_opened" | "snag_closed" | "pac_blocked_by_snags" | "holiday_tentative_reminder" | "structural_freeze_lifted" | "mfa_exemption_granted" | "mfa_exemption_revoked" | "admin_override_used" | "repeated_failed_sign_in" | "callback_account_mismatch" | "audit_integrity_failure" | "retention_reduced";
         /** @enum {string} */
@@ -63137,6 +63257,8 @@ export interface operations {
                 entity_type?: components["schemas"]["CustomFieldEntity"];
                 task_code?: string;
                 include_inactive?: boolean;
+                /** @description 0.15.9583 (C10): also answer `applies` per task field: whether its condition_rule matches this site. */
+                site_id?: string;
             };
             header?: never;
             path?: never;
@@ -63254,6 +63376,143 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listRollupFields: {
+        parameters: {
+            query?: {
+                include_inactive?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The definitions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["RollupField"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createRollupField: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RollupFieldInput"];
+            };
+        };
+        responses: {
+            /** @description The field. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RollupField"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getRollupField: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rollup_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The field. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RollupField"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateRollupField: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                rollup_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RollupFieldPatch"];
+            };
+        };
+        responses: {
+            /** @description The field. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RollupField"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSiteRollupFields: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The values. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["RollupFieldValue"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
     listNotifications: {

@@ -835,6 +835,12 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/custom-fields/:id'],
   ['post', '/custom-fields'],
   ['patch', '/custom-fields/:id'],
+  // C11 (contract 0.15.9584): the admin-defined rollup fields and the computed values of a site
+  ['get', '/rollup-fields'],
+  ['get', '/rollup-fields/:id'],
+  ['post', '/rollup-fields'],
+  ['patch', '/rollup-fields/:id'],
+  ['get', '/sites/:id/rollup-fields'],
   ['get', '/site-master/sites/:siteId/sources'],
   ['post', '/sites/:id/admin-edits'],
   ['get', '/sites/:id/admin-edits'],

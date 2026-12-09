@@ -8,6 +8,7 @@ import { parseIfMatch } from "../common/etag";
 import { ProblemException, problems } from "../common/problem";
 import { parse } from "../common/zod";
 import { DbService } from "../db/db.service";
+import { evalRule } from "../documents/rules";
 
 /** The contract names (CustomFieldEntity) and the database enum (FieldEntityType). Types with no contract name (warehouse_serial) are not listed. */
 const TO_CONTRACT: Record<string, string> = {
@@ -40,6 +41,7 @@ const query = z
     entity_type: z.enum(Object.keys(TO_DB) as [string, ...string[]]).optional(),
     task_code: z.string().trim().min(1).max(80).optional(),
     include_inactive: z.enum(["true", "false"]).optional(),
+    site_id: z.string().uuid().optional(),
   })
   .strict();
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -63,6 +65,7 @@ interface Row {
   master_export_column: string | null;
   is_active: boolean;
   version: number;
+  condition_rule: unknown;
   list_values:
     | {
         value: string;
@@ -99,7 +102,7 @@ export class CustomFieldsService {
   private async rows(where: Prisma.Sql, admin: boolean): Promise<Row[]> {
     return this.db.tx.$queryRaw<Row[]>(Prisma.sql`
       SELECT fd.id::text AS id, fd.entity_type::text AS entity_type, fd.task_code, fd.code, fd.label_en, fd.label_ar, fd.data_type::text AS data_type, fd.required,
-        fd.validation, fd.default_value, fd.section, fd.sort_order, fd.in_templates, fd.in_exports, fd.in_list_filters, fd.master_export_column, fd.is_active, fd.version,
+        fd.validation, fd.default_value, fd.section, fd.sort_order, fd.in_templates, fd.in_exports, fd.in_list_filters, fd.master_export_column, fd.is_active, fd.version, fd.condition_rule,
         (SELECT jsonb_agg(jsonb_build_object('value', l.code, 'label_en', l.label_en, 'label_ar', l.label_ar, 'is_active', l.is_active) ORDER BY l.sort_order, l.code)
            FROM field_list_values l WHERE l.field_id = fd.id) AS list_values,
         CASE WHEN ${admin} THEN (SELECT coalesce(array_agg(p.role_id::text ORDER BY p.role_id::text), '{}') FROM field_permissions p WHERE p.field_id = fd.id AND p.role_id IS NOT NULL AND p.access::text IN ('read', 'edit')) END AS visible_to,
@@ -136,6 +139,8 @@ export class CustomFieldsService {
       master_export_column: r.master_export_column,
       is_active: r.is_active,
       ...(r.has_values === null ? {} : { has_values: r.has_values }),
+      // 0.15.9583 (C10): the condition of a task field (ADR 0009 section 7), omitted when the field always applies
+      ...(r.condition_rule ? { condition_rule: r.condition_rule } : {}),
       version: r.version,
     };
   }
@@ -157,8 +162,25 @@ export class CustomFieldsService {
     const v = await this.db.tx.$queryRaw<{ v: number }[]>(
       Prisma.sql`SELECT (coalesce(sum(version), 0) + count(*))::int AS v FROM field_definitions`,
     );
+    // 0.15.9583 (C10): with site_id the caller learns which task fields apply there (the rule reads the scenario and the
+    // scope flags of the site, through the same evaluator the documents use). A field that does not match stays in the list
+    // with applies=false - hidden, never deleted. A rule that cannot be judged (null) still hides the field, like a document rule.
+    let ctx: Record<string, unknown> | null = null;
+    if (q.site_id) {
+      const site = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(
+        Prisma.sql`SELECT to_jsonb(s) AS j FROM sites s WHERE s.id = ${q.site_id}::uuid`,
+      );
+      if (!site[0]) throw problems.notFound();
+      ctx = { site: { ...site[0].j, scenario: site[0].j.delivery_scenario }, scenario: site[0].j.delivery_scenario };
+    }
     return {
-      items: rows.map((r) => this.dto(r)),
+      items: rows.map((r) => {
+        const d = this.dto(r);
+        if (ctx && r.entity_type === "task_instance" && r.condition_rule) {
+          return { ...d, applies: evalRule(r.condition_rule, ctx) === true };
+        }
+        return d;
+      }),
       field_set_version: v[0]?.v ?? 0,
     };
   }

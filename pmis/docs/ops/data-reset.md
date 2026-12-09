@@ -399,6 +399,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | list_catalogues | KEEP | Dropdown lists. |
 | list_values | KEEP | List values. |
 | field_definitions | KEEP | Custom field definitions. |
+| rollup_field_definitions | KEEP | Admin-defined rollup field definitions (migration 9584, C11): configuration; the values are computed at read, never stored. |
 | field_list_values | KEEP | Custom field list values. |
 | field_set_versions | KEEP | Field set version counters (template regeneration). |
 | document_types | KEEP | Document Library definitions. |

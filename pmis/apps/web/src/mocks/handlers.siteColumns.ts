@@ -198,4 +198,60 @@ export const siteColumnHandlers = [
     const f = (id: string, code: string, en: string, master: string | null) => ({ id, entity_type: 'site', code, label_en: en, label_ar: null, data_type: 'text', master_export_column: master, is_active: true, version: 1 });
     return HttpResponse.json({ items: [f(SITE_FIELD_ID, 'tower_owner', 'Tower owner', null), f(SITE_FIELD_USED_ID, 'near_airport', 'Near airport', 'GH')] });
   }),
+
+  // C11 (0.15.9584): the admin-defined rollup fields (an in-memory store; the values mock counts nothing, like an empty site)
+  ...rollupHandlers,
+];
+
+interface RollupDef { id: string; code: string; label_en: string; label_ar: string | null; entity: 'site'; source: 'tasks' | 'snags'; filter?: Record<string, unknown>; sort_order: number; is_active: boolean; version: number }
+const rollups: RollupDef[] = [];
+const rollupsGate = (request: Request, b: { reason?: string }) => {
+  const g = guard(); if (g) return { r: g };
+  if (viewer()?.key !== 'pm') return { r: problem(403, 'action_forbidden', 'You are not allowed to do this.') };
+  if ((b.reason ?? '').trim().length < 3) return { r: fieldErr('/reason', 'required') };
+  return {};
+};
+const rollupHandlers = [
+  http.get(`${B}/rollup-fields`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const all = new URL(request.url).searchParams.get('include_inactive') === 'true';
+    if (all && viewer()?.key !== 'pm') return problem(403, 'action_forbidden', 'You are not allowed to do this.');
+    return HttpResponse.json({ items: rollups.filter((r) => all || r.is_active) });
+  }),
+  http.get(`${B}/rollup-fields/:id`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const r = rollups.find((x) => x.id === params.id);
+    return r ? HttpResponse.json(r, { headers: { ETag: `"${r.version}"` } }) : problem(404, 'not_found', 'The rollup field does not exist.');
+  }),
+  http.post(`${B}/rollup-fields`, async ({ request }) => {
+    const b = (await request.json()) as Partial<RollupDef> & { reason?: string };
+    const k = rollupsGate(request, b); if ('r' in k) return k.r;
+    if (!b.code || !/^[a-z][a-z0-9_]{1,40}$/.test(b.code)) return fieldErr('/code', 'invalid');
+    if (rollups.some((x) => x.code === b.code)) return problem(409, 'duplicate', 'A rollup field with this code exists.');
+    if (!b.label_en?.trim()) return fieldErr('/label_en', 'required');
+    if (b.source !== 'tasks' && b.source !== 'snags') return fieldErr('/source', 'invalid');
+    const r: RollupDef = { id: crypto.randomUUID(), code: b.code, label_en: b.label_en.trim(), label_ar: b.label_ar ?? null, entity: 'site', source: b.source, ...(b.filter ? { filter: b.filter } : {}), sort_order: b.sort_order ?? 0, is_active: b.is_active ?? true, version: 1 };
+    rollups.push(r);
+    return HttpResponse.json(r, { status: 201, headers: { ETag: '"1"' } });
+  }),
+  http.patch(`${B}/rollup-fields/:id`, async ({ params, request }) => {
+    const r = rollups.find((x) => x.id === params.id);
+    if (!r) return problem(404, 'not_found', 'The rollup field does not exist.');
+    const b = (await request.json()) as Partial<RollupDef> & { reason?: string };
+    const k = rollupsGate(request, b); if ('r' in k) return k.r;
+    if (Number((request.headers.get('If-Match') ?? '').replace(/"/g, '')) !== r.version) return problem(412, 'precondition_failed', 'The field changed since you read it.');
+    if ('code' in b || 'source' in b) return fieldErr('code' in b ? '/code' : '/source', 'immutable');
+    if (b.label_en !== undefined) r.label_en = b.label_en.trim();
+    if (b.label_ar !== undefined) r.label_ar = b.label_ar;
+    if (b.filter !== undefined) { if (b.filter) r.filter = b.filter; else delete r.filter; }
+    if (b.sort_order !== undefined) r.sort_order = b.sort_order;
+    if (b.is_active !== undefined) r.is_active = b.is_active;
+    r.version += 1;
+    return HttpResponse.json(r, { headers: { ETag: `"${r.version}"` } });
+  }),
+  http.get(`${B}/sites/:id/rollup-fields`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    if (!params.id) return problem(404, 'not_found', 'The site does not exist.');
+    return HttpResponse.json({ items: rollups.filter((r) => r.is_active).map((r) => ({ code: r.code, label_en: r.label_en, label_ar: r.label_ar, source: r.source, value: 0 })) });
+  }),
 ];

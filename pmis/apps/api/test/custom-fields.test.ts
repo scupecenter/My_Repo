@@ -391,3 +391,103 @@ describe("POST and PATCH /custom-fields (admin_save_field)", () => {
     ).toBe(200);
   });
 });
+
+describe("C10 (0.15.9583): a task field can carry a condition rule", () => {
+  const R = "C10 condition rule test";
+  let taskCode = "";
+  let siteId = "";
+  let fieldId = "";
+  let fieldVersion = 0;
+
+  beforeAll(async () => {
+    taskCode = (
+      await db.query(`SELECT code FROM task_definitions ORDER BY code LIMIT 1`)
+    ).rows[0].code as string;
+    siteId = (
+      await db.query(`SELECT id::text AS id FROM sites ORDER BY site_code LIMIT 1`)
+    ).rows[0].id as string;
+  });
+
+  it("stores the rule on create, returns it, updates and clears it, all audited", async () => {
+    const res = await admin.api.call("post", "/custom-fields", {
+      entity_type: "task",
+      task_code: taskCode,
+      code: `c10_${TAG}`,
+      label_en: "Conditional field",
+      data_type: "text",
+      condition_rule: { is_yes: "site.scope_tower_erection" },
+      reason: R,
+    });
+    expect(res.status).toBe(201);
+    expect(res.body.condition_rule).toEqual({
+      is_yes: "site.scope_tower_erection",
+    });
+    fieldId = res.body.id;
+    fieldVersion = res.body.version;
+    const upd = await admin.api.call(
+      "patch",
+      `/custom-fields/${fieldId}`,
+      { condition_rule: { eq: ["scenario", "A"] }, reason: R },
+      { "If-Match": `"${fieldVersion}"` },
+    );
+    expect(upd.status).toBe(200);
+    expect(upd.body.condition_rule).toEqual({ eq: ["scenario", "A"] });
+    fieldVersion = upd.body.version;
+    const cleared = await admin.api.call(
+      "patch",
+      `/custom-fields/${fieldId}`,
+      { condition_rule: null, reason: R },
+      { "If-Match": `"${fieldVersion}"` },
+    );
+    expect(cleared.status).toBe(200);
+    expect(cleared.body.condition_rule).toBeUndefined();
+    fieldVersion = cleared.body.version;
+  });
+
+  it("refuses a rule on a non-task field and a rule of the wrong shape", async () => {
+    const site = await admin.api.call("post", "/custom-fields", {
+      entity_type: "site",
+      code: `c10s_${TAG}`,
+      label_en: "Not a task field",
+      data_type: "text",
+      condition_rule: { is_yes: "site.scope_cw" },
+      reason: R,
+    });
+    expect(site.status).toBe(422);
+    expect(JSON.stringify(site.body.errors)).toContain("/condition_rule");
+    const bad = await admin.api.call(
+      "patch",
+      `/custom-fields/${fieldId}`,
+      { condition_rule: "yes", reason: R },
+      { "If-Match": `"${fieldVersion}"` },
+    );
+    expect(bad.status).toBe(422);
+  });
+
+  it("answers applies per task field when the list is read with site_id", async () => {
+    await admin.api.call(
+      "patch",
+      `/custom-fields/${fieldId}`,
+      { condition_rule: { is_yes: "site.no_such_flag_anywhere" }, reason: R },
+      { "If-Match": `"${fieldVersion}"` },
+    );
+    const res = await admin.api.call(
+      "get",
+      `/custom-fields?entity_type=task&task_code=${encodeURIComponent(taskCode)}&site_id=${siteId}`,
+    );
+    expect(res.status).toBe(200);
+    const mine = (res.body.items as { id: string; applies?: boolean }[]).find(
+      (f) => f.id === fieldId,
+    );
+    expect(mine).toBeTruthy();
+    expect(mine!.applies).toBe(false);
+    const unscoped = await admin.api.call(
+      "get",
+      `/custom-fields?entity_type=task&task_code=${encodeURIComponent(taskCode)}`,
+    );
+    const plainRow = (
+      unscoped.body.items as { id: string; applies?: boolean }[]
+    ).find((f) => f.id === fieldId);
+    expect(plainRow!.applies).toBeUndefined();
+  });
+});
