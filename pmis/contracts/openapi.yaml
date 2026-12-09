@@ -24776,6 +24776,25 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /knowledge/lessons:
+    get:
+      tags: [insights]
+      operationId: listKnowledgeLessons
+      summary: The knowledge base, the lessons of the project (0.15.8603)
+      description: 0.15.8603 (FT2-16). The Lessons Learned register as a library, newest lesson first. Needs `view` on `lessons_learned`; a caller without it gets an empty answer. Only approved lessons unless Settings > Data > System values > Knowledge says otherwise. Nothing is written.
+      parameters:
+        - { name: q, in: query, required: false, schema: { type: string, maxLength: 100 } }
+        - { name: category, in: query, required: false, description: 'A code of the list LessonCategory.', schema: { type: string, maxLength: 60 } }
+        - { name: site_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: offset, in: query, required: false, schema: { type: integer, minimum: 0, maximum: 5000, default: 0 } }
+        - { name: limit, in: query, required: false, description: 'Default: the page size of Settings.', schema: { type: integer, minimum: 1, maximum: 50 } }
+      responses:
+        '200':
+          description: One page of lessons.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KnowledgeLessons'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
   /reports/library:
     get:
       tags: [reports]
@@ -24968,25 +24987,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
-  /knowledge/lessons:
-    get:
-      tags: [insights]
-      operationId: listKnowledgeLessons
-      summary: The knowledge base, the lessons of the project (0.15.8603)
-      description: 0.15.8603 (FT2-16). The Lessons Learned register as a library, newest lesson first. Needs `view` on `lessons_learned`; a caller without it gets an empty answer. Only approved lessons unless Settings > Data > System values > Knowledge says otherwise. Nothing is written.
-      parameters:
-        - { name: q, in: query, required: false, schema: { type: string, maxLength: 100 } }
-        - { name: category, in: query, required: false, description: 'A code of the list LessonCategory.', schema: { type: string, maxLength: 60 } }
-        - { name: site_id, in: query, required: false, schema: { type: string, format: uuid } }
-        - { name: offset, in: query, required: false, schema: { type: integer, minimum: 0, maximum: 5000, default: 0 } }
-        - { name: limit, in: query, required: false, description: 'Default: the page size of Settings.', schema: { type: integer, minimum: 1, maximum: 50 } }
-      responses:
-        '200':
-          description: One page of lessons.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/KnowledgeLessons'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /reports/stage-times:
     get:
@@ -29240,6 +29240,89 @@ components:
         name: {type: string, minLength: 1, maxLength: 60}
         record_type: {type: [string, 'null']}
         data: {type: object, maxProperties: 200, additionalProperties: {$ref: '#/components/schemas/RecordTemplateValue'}}
+    WikiBlock:
+      type: object
+      description: One block of the shared rich-doc editor (headings, paragraph, quote, list, checklist).
+      required: [type]
+      properties:
+        type: {type: string, enum: [h1, h2, p, quote, ul, ol, check]}
+        text: {type: string, maxLength: 5000}
+        items: {type: array, maxItems: 100, items: {type: string, maxLength: 5000}}
+        done: {type: array, maxItems: 100, items: {type: boolean}}
+    WikiPage:
+      type: object
+      required: [id, parent_id, team, title, slug, body, body_text, owner, last_verified_at, verified_by, reverify_days, verification_state, due_at, version, created_by, created_at, updated_at, sites]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        parent_id: {type: [string, 'null'], format: uuid}
+        team: {type: string, minLength: 1, maxLength: 60}
+        title: {type: string, minLength: 1, maxLength: 120}
+        slug: {type: string}
+        body: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/WikiBlock'}}
+        body_text: {type: string}
+        owner: {type: ['null', object], properties: {id: {type: string, format: uuid}, display_name: {type: string}}}
+        last_verified_at: {type: [string, 'null'], format: date-time}
+        verified_by: {type: [string, 'null'], format: uuid}
+        reverify_days: {type: integer, minimum: 30, maximum: 365}
+        verification_state: {type: string, enum: [verified, due_soon, overdue, unverified]}
+        due_at: {type: string, format: date-time}
+        version: {type: integer, description: The ETag value.}
+        created_by: {type: [string, 'null'], format: uuid}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+        sites: {type: array, description: 'The linked sites the caller may see (0.15.8066).', items: {$ref: '#/components/schemas/WikiSiteRef'}}
+        history: {type: array, description: 'Earlier saved texts, newest first; only on GET /wiki/{id} (0.15.8066).', items: {$ref: '#/components/schemas/WikiHistoryRow'}}
+    WikiSiteRef:
+      type: object
+      required: [id, site_code, name]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        site_code: {type: string}
+        name: {type: string}
+    WikiHistoryRow:
+      type: object
+      required: [version, title, changed_by, changed_at]
+      additionalProperties: false
+      properties:
+        version: {type: integer}
+        title: {type: string}
+        changed_by: {type: [string, 'null'], format: uuid}
+        changed_at: {type: string, format: date-time}
+    WikiPagesSettings:
+      type: object
+      description: 'The setting `wiki.pages` (0.15.8066).'
+      required: [enabled, max_body, updated_at, updated_by, version, can_edit, can_write]
+      additionalProperties: false
+      properties:
+        enabled: {type: boolean}
+        max_body: {type: integer, minimum: 1000, maximum: 100000}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {type: ['null', object], properties: {id: {type: string, format: uuid}, display_name: {type: string}, employee_id: {type: [string, 'null']}}}
+        version: {type: integer, description: The ETag value.}
+        can_edit: {type: boolean}
+        can_write: {type: boolean}
+    WikiPagesSettingsInput:
+      type: object
+      required: [enabled, max_body, reason]
+      additionalProperties: false
+      properties:
+        enabled: {type: boolean}
+        max_body: {type: integer, minimum: 1000, maximum: 100000}
+        reason: {type: string, minLength: 3, maxLength: 500}
+    WikiPageInput:
+      type: object
+      required: [team, title, body]
+      additionalProperties: false
+      properties:
+        parent_id: {type: [string, 'null'], format: uuid}
+        team: {type: string, minLength: 1, maxLength: 60}
+        title: {type: string, minLength: 1, maxLength: 120}
+        slug: {type: [string, 'null'], pattern: '^[a-z0-9]+(-[a-z0-9]+)*$'}
+        body: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/WikiBlock'}}
+        owner_id: {type: [string, 'null'], format: uuid}
+        site_ids: {type: array, maxItems: 200, description: 'Sites to link (0.15.8066); the links the caller cannot see survive.', items: {type: string, format: uuid}}
     ReportRunInput:
       type: object
       additionalProperties: false
@@ -29491,89 +29574,6 @@ components:
                 required: [label, value]
                 additionalProperties: false
                 properties: {label: {type: string}, value: {type: number}}
-    WikiBlock:
-      type: object
-      description: One block of the shared rich-doc editor (headings, paragraph, quote, list, checklist).
-      required: [type]
-      properties:
-        type: {type: string, enum: [h1, h2, p, quote, ul, ol, check]}
-        text: {type: string, maxLength: 5000}
-        items: {type: array, maxItems: 100, items: {type: string, maxLength: 5000}}
-        done: {type: array, maxItems: 100, items: {type: boolean}}
-    WikiPage:
-      type: object
-      required: [id, parent_id, team, title, slug, body, body_text, owner, last_verified_at, verified_by, reverify_days, verification_state, due_at, version, created_by, created_at, updated_at, sites]
-      additionalProperties: false
-      properties:
-        id: {type: string, format: uuid}
-        parent_id: {type: [string, 'null'], format: uuid}
-        team: {type: string, minLength: 1, maxLength: 60}
-        title: {type: string, minLength: 1, maxLength: 120}
-        slug: {type: string}
-        body: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/WikiBlock'}}
-        body_text: {type: string}
-        owner: {type: ['null', object], properties: {id: {type: string, format: uuid}, display_name: {type: string}}}
-        last_verified_at: {type: [string, 'null'], format: date-time}
-        verified_by: {type: [string, 'null'], format: uuid}
-        reverify_days: {type: integer, minimum: 30, maximum: 365}
-        verification_state: {type: string, enum: [verified, due_soon, overdue, unverified]}
-        due_at: {type: string, format: date-time}
-        version: {type: integer, description: The ETag value.}
-        created_by: {type: [string, 'null'], format: uuid}
-        created_at: {type: string, format: date-time}
-        updated_at: {type: string, format: date-time}
-        sites: {type: array, description: 'The linked sites the caller may see (0.15.8066).', items: {$ref: '#/components/schemas/WikiSiteRef'}}
-        history: {type: array, description: 'Earlier saved texts, newest first; only on GET /wiki/{id} (0.15.8066).', items: {$ref: '#/components/schemas/WikiHistoryRow'}}
-    WikiSiteRef:
-      type: object
-      required: [id, site_code, name]
-      additionalProperties: false
-      properties:
-        id: {type: string, format: uuid}
-        site_code: {type: string}
-        name: {type: string}
-    WikiHistoryRow:
-      type: object
-      required: [version, title, changed_by, changed_at]
-      additionalProperties: false
-      properties:
-        version: {type: integer}
-        title: {type: string}
-        changed_by: {type: [string, 'null'], format: uuid}
-        changed_at: {type: string, format: date-time}
-    WikiPagesSettings:
-      type: object
-      description: 'The setting `wiki.pages` (0.15.8066).'
-      required: [enabled, max_body, updated_at, updated_by, version, can_edit, can_write]
-      additionalProperties: false
-      properties:
-        enabled: {type: boolean}
-        max_body: {type: integer, minimum: 1000, maximum: 100000}
-        updated_at: {type: [string, 'null'], format: date-time}
-        updated_by: {type: ['null', object], properties: {id: {type: string, format: uuid}, display_name: {type: string}, employee_id: {type: [string, 'null']}}}
-        version: {type: integer, description: The ETag value.}
-        can_edit: {type: boolean}
-        can_write: {type: boolean}
-    WikiPagesSettingsInput:
-      type: object
-      required: [enabled, max_body, reason]
-      additionalProperties: false
-      properties:
-        enabled: {type: boolean}
-        max_body: {type: integer, minimum: 1000, maximum: 100000}
-        reason: {type: string, minLength: 3, maxLength: 500}
-    WikiPageInput:
-      type: object
-      required: [team, title, body]
-      additionalProperties: false
-      properties:
-        parent_id: {type: [string, 'null'], format: uuid}
-        team: {type: string, minLength: 1, maxLength: 60}
-        title: {type: string, minLength: 1, maxLength: 120}
-        slug: {type: [string, 'null'], pattern: '^[a-z0-9]+(-[a-z0-9]+)*$'}
-        body: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/WikiBlock'}}
-        owner_id: {type: [string, 'null'], format: uuid}
-        site_ids: {type: array, maxItems: 200, description: 'Sites to link (0.15.8066); the links the caller cannot see survive.', items: {type: string, format: uuid}}
     StructurePolicy:
       type: object
       description: 'The setting `registers.structure_change` (0.15.403).'
