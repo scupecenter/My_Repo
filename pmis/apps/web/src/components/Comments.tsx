@@ -1,9 +1,9 @@
-import { Check, CornerDownRight, MessageSquare, ThumbsUp } from 'lucide-react';
+import { Check, CornerDownRight, MessageSquare } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePicker } from '@/api/admin';
-import { useCommentThreadSettings } from '@/api/x';
+import { useCommentSettings, useCommentsNeedingReply, useCommentThreadSettings } from '@/api/x';
 import type { Comment, UserPickerItem } from '@/api/types';
 import { slashOptions, splitLinks, splitQuote } from '@/lib/commentRich';
 import { insertMention, mentionQuery, mentionTokens, splitMentions } from '@/lib/x';
@@ -90,6 +90,8 @@ export function CommentsPanel({ items, loaded, pending, onSend, onReact, onToggl
 }) {
   const { t } = useTranslation();
   const threads = useCommentThreadSettings().data?.enabled !== false;
+  const emojis = useCommentSettings().data?.emojis ?? ['👍'];
+  const waiting = new Set((useCommentsNeedingReply().data ?? []).map((n) => n.comment_id));
   const [replyTo, setReplyTo] = useState<string | null>(null);
   const [cell, setCell] = useState('');
   const known = new Set((items ?? []).map((x) => x.id));
@@ -102,16 +104,20 @@ export function CommentsPanel({ items, loaded, pending, onSend, onReact, onToggl
     return (
       <div className={`rounded-md p-2 ${x.is_rejection_note ? 'bg-lateBg text-lateInk' : 'bg-card2'}`} data-testid={`comment-${x.id}`}>
         <b>{x.author.display_name}</b>{x.cell_key && top ? <> <span className="chip bg-openBg text-openInk" data-testid={`comment-cell-${x.id}`} title={t('comment.about_tip')}>{t('comment.about', { field: cellLabel(x.cell_key) })}</span></> : null} · <CommentBody text={x.body} />
+        {waiting.has(x.id) && !x.resolved && <p className="mt-1"><span className="chip bg-lateBg text-lateInk" data-testid={`comment-needs-reply-${x.id}`}>{t('comment.needs_reply')}</span></p>}
         {!!x.mentions?.length && <p className="mt-1 text-xs text-mute" data-testid="comment-mentions">{t('mention.reached')}: {x.mentions.map((m) => m.display_name).join(', ')}</p>}
         {(onReact || onToggleResolved || (threads && top)) && (
           <div className="mt-1 flex flex-wrap items-center gap-2 text-xs" data-testid={`comment-actions-${x.id}`}>
-            {onReact && (
-              <button type="button" aria-pressed={!!ack?.mine} title={ack?.mine ? t('comment.react_ack') : t('comment.react')} data-testid={`comment-react-${x.id}`}
-                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 ${ack?.mine ? 'border-openInk bg-openBg text-openInk' : 'border-line text-mute hover:bg-hover'}`}
-                onClick={() => onReact(x.id, '👍', !ack?.mine)}>
-                <ThumbsUp size={12} aria-hidden />{t('comment.react_ack')}{ack?.count ? <span className="font-semibold" data-testid={`comment-react-count-${x.id}`}>{ack.count}</span> : null}
-              </button>
-            )}
+            {onReact && emojis.map((em) => {
+              const ack = x.reactions?.find((r) => r.emoji === em);
+              return (
+                <button key={em} type="button" aria-pressed={!!ack?.mine} title={ack?.mine ? t('comment.react_ack') : t('comment.react')} data-testid={em === '👍' ? `comment-react-${x.id}` : `comment-react-${em}-${x.id}`}
+                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 ${ack?.mine ? 'border-openInk bg-openBg text-openInk' : 'border-line text-mute hover:bg-hover'}`}
+                  onClick={() => onReact(x.id, em, !ack?.mine)}>
+                  <span aria-hidden>{em}</span>{em === '👍' && <span>{t('comment.react_ack')}</span>}{ack?.count ? <span className="font-semibold" data-testid={em === '👍' ? `comment-react-count-${x.id}` : `comment-react-count-${em}-${x.id}`}>{ack.count}</span> : null}
+                </button>
+              );
+            })}
             {threads && top && (
               <button type="button" className="inline-flex items-center gap-1 text-mute underline hover:bg-hover" data-testid={`comment-reply-${x.id}`} title={t('comment.reply_tip')} aria-label={t('comment.reply_tip')}
                 aria-expanded={replyTo === x.id} onClick={() => setReplyTo(replyTo === x.id ? null : x.id)}>

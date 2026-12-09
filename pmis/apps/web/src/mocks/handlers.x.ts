@@ -105,6 +105,8 @@ function workload(region: number | null) {
 /** Every comment of the mock, task threads and register threads together (PM item 18 actions address a comment by id alone). */
 const everyComment = (): Comment[] => [...db().tasks, ...db().extra].flatMap((t) => t.comments ?? []).concat(Object.values(db().x.regComments).flat());
 
+let commentSettingsState: { emojis: string[]; needs_reply_days: number } = { emojis: ['👍', '✅', '👀'], needs_reply_days: 30 };
+
 const planFreezes: { id: string; label: string; note: string | null; site_count: number; row_count: number; frozen_at: string; frozen_by_name: string }[] = [];
 export const xHandlers = [
   // ---- X1
@@ -184,6 +186,17 @@ export const xHandlers = [
     return HttpResponse.json(c, { status: 201 });
   }),
 
+  // ---- R2-11: comment emoji list, reply window and the "needs your reply" list
+  http.get(`${B}/settings/comments`, () => { const g = guard(); if (g) return g; return HttpResponse.json(commentSettingsState); }),
+  http.put(`${B}/settings/comments`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as { emojis?: string[]; needs_reply_days?: number };
+    if (!Array.isArray(b.emojis) || b.emojis.length < 1 || b.emojis.length > 8) return invalid('/emojis', 'invalid');
+    if (!Number.isInteger(b.needs_reply_days) || (b.needs_reply_days as number) < 1) return invalid('/needs_reply_days', 'invalid');
+    commentSettingsState = { emojis: b.emojis, needs_reply_days: b.needs_reply_days as number };
+    return HttpResponse.json(commentSettingsState);
+  }),
+  http.get(`${B}/comments/needs-reply`, () => { const g = guard(); if (g) return g; return HttpResponse.json([]); }),
   // ---- 0.15.480: frozen plans (in memory)
   http.get(`${B}/plan-freezes`, () => {
     const g = guard(); if (g) return g;
@@ -225,7 +238,7 @@ export const xHandlers = [
     const c = everyComment().find((x) => x.id === params.id);
     if (!c) return problem(404, 'not_found', 'Not found');
     const { emoji } = (await request.json()) as { emoji?: string };
-    if (emoji !== '👍') return invalid('/emoji', 'unsupported');
+    if (!emoji || !commentSettingsState.emojis.includes(emoji)) return invalid('/emoji', 'unsupported');
     const rs = c.reactions ?? [];
     const cur = rs.find((r) => r.emoji === emoji);
     if (cur) cur.mine = true;

@@ -57,7 +57,7 @@ export function useCommentReaction(queryKey: unknown[]) {
       const url = `/comments/${commentId}/reactions`;
       return on ? api.put<void>(url, { body: { emoji } }) : api.del<void>(url, { body: { emoji } });
     },
-    onSuccess: () => void qc.invalidateQueries({ queryKey }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey }); void qc.invalidateQueries({ queryKey: ['comments-needs-reply'] }); },
   });
 }
 /** 0.15.833 (migration 0833, N-062): the switch of replies and field comments (Settings > Notifications > Comment threads). On by default. */
@@ -132,6 +132,16 @@ export function useHidePlanFreeze() {
 export const useSiteStageTimes = (siteId: string) => useQuery({ queryKey: ['stage-times', 'site', siteId], queryFn: () => api.get<import('./types').SiteStageTimes>(`/sites/${siteId}/stage-times`) });
 export const useStageTimesReport = (region: string) => useQuery({ queryKey: ['stage-times', 'report', region], queryFn: () => api.get<import('./types').StageTimesReport>('/reports/stage-times', { query: { region_id: region || undefined } }) });
 
+// ---------------------------------------------------------------------------------------------------------------- comment acknowledgements and needs-reply (0.15.1162)
+export const useCommentSettings = () => useQuery({ queryKey: ['comment-settings'], staleTime: 300_000, queryFn: () => api.get<import('./types').CommentSettings>('/settings/comments') });
+export function useSetCommentSettings() {
+  const qc = useQueryClient();
+  return useMutation<import('./types').CommentSettings, ApiError, { version: number; body: { emojis: string[]; needs_reply_days: number; reason: string } }>({
+    mutationFn: ({ version, body }) => api.put('/settings/comments', { version, body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['comment-settings'] }); void qc.invalidateQueries({ queryKey: ['comments-needs-reply'] }); },
+  });
+}
+export const useCommentsNeedingReply = () => useQuery({ queryKey: ['comments-needs-reply'], queryFn: () => api.get<import('./types').CommentNeedingReply[]>('/comments/needs-reply') });
 export interface TeamCalendarItem { task_id: string; site_id: string; site_code: string; name_en: string; date: string; late: boolean; holder: { id: string; display_name: string; employee_id: string | null } | null }
 /** N-087: open tasks with a planned date and the person each is pinned to, for the caller's own regions (read only). */
 export const useTeamCalendar = (enabled: boolean) => useQuery({ queryKey: ['team-calendar'], enabled, queryFn: () => api.get<{ items: TeamCalendarItem[] }>('/reports/team-calendar').then((r) => r.items) });
