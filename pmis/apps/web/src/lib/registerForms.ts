@@ -1,4 +1,5 @@
 import type { PermitEntryType, RegisterDefinition, RegisterField } from '@/api/types';
+import { matches } from './formRules';
 
 /**
  * Form layout and client-side checks of the registers built first (spec registers-and-streams.md §3.3, §3.5, §3.6, §3.7).
@@ -65,6 +66,13 @@ const isHlcScope = (d: Data) => d.scope === HLC_SCOPE;
 export const MEETING_LEGACY = ['attendees', 'linked_sites', 'minutes_ref', 'action_items', 'legacy_converted_at', 'legacy_converted_by'];
 
 export function isHidden(key: string, code: string, d: Data, def?: RegisterDefinition) {
+  // FT2-10 (8610): the form designer's "show when" of the field (Settings > Register columns > Form)
+  const designed = def?.fields.find((x) => x.code === code);
+  if (designed?.show_when?.length && !matches(designed.show_when, d)) return true;
+  return isHiddenByRegister(key, code, d, def);
+}
+
+function isHiddenByRegister(key: string, code: string, d: Data, def?: RegisterDefinition) {
   if (key === 'meetings' && MEETING_LEGACY.includes(code)) return d[code] === undefined || d[code] === null || d[code] === '';
   // 0181: PR No., PO / WO No. and the contractor of a receipt come from its Procurement order; shown only when there is one
   if (key === 'warehouse') return ['pr_no', 'po_wo_no', 'order_contractor'].includes(code) && (d[code] === undefined || d[code] === null || d[code] === '');
@@ -220,7 +228,7 @@ export function validateRecord(def: RegisterDefinition, data: Data, siteId: stri
     if (isHidden(key, f.code, data, def) || f.read_only) continue;
     const v = data[f.code];
     const empty = v === undefined || v === null || v === '' || (Array.isArray(v) && v.length === 0);
-    if (f.required && empty) { fail(f.code, 'required'); continue; }
+    if ((f.required || (f.required_when?.length && matches(f.required_when, data))) && empty) { fail(f.code, 'required'); continue; }
     if (empty) continue;
     if (f.type === 'date' && typeof v === 'string') {
       if (v < DATE_MIN || v > DATE_MAX) fail(f.code, 'date_range', { min: DATE_MIN, max: DATE_MAX });

@@ -12537,6 +12537,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/{register_key}/form": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A register key (see `GET /registers`). */
+                register_key: components["parameters"]["RegisterKeyAny"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save the form design of a register (help line, width, show when, required when)
+         * @description 8610 (FT2-10). System Admin or a delegate of `fields.edit` (403 otherwise). One call saves the design of every column named in `rules` (a map of column code to its design); a design key that is absent keeps its value and null clears it. Each column is checked: it exists and is active, a condition reads another active column of the register, a condition has an operator `eq`, `ne`, `in`, `filled` or `empty` with the value it needs, there are at most five conditions, no loop between `show_when` rules, and a required or system-filled column is never hidden (422 `validation_failed`, path `/rules/<code>/...`). A column version that no longer matches answers 412. The call writes one audit row with the before and after of the changed columns, and no record.
+         */
+        put: operations["saveRegisterForm"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/{register_key}/fields/{code}/warn-duplicates": {
         parameters: {
             query?: never;
@@ -26541,6 +26564,18 @@ export interface components {
             default_value?: unknown;
             /** @description 0.15.731 (B3). On a new record the form prefills the column from the latest record of the chosen site (absent = no); never applied by the server. */
             prefill_from_last?: boolean;
+            /** @description 8610 (FT2-10). The line under the label on the form. */
+            help_en?: string | null;
+            help_ar?: string | null;
+            /**
+             * @description A whole row or half of one (null = the screen decides).
+             * @enum {string|null}
+             */
+            form_width?: "full" | "half" | null;
+            /** @description The field is on the form only when all conditions hold. */
+            show_when?: components["schemas"]["FormCondition"][] | null;
+            /** @description The field is needed to submit only when all conditions hold. */
+            required_when?: components["schemas"]["FormCondition"][] | null;
             /** @description 0.15.8005 (C3-19). The form and the record warn when another current record of the register holds the same value (absent = no); warn only. */
             warn_duplicates?: boolean;
             is_active: boolean;
@@ -26553,6 +26588,24 @@ export interface components {
             derived?: boolean;
             usage?: components["schemas"]["RegisterColumnUsage"];
             version: number;
+        };
+        FormCondition: {
+            /** @description Another column of the same register. */
+            field: string;
+            /** @enum {string} */
+            op: "eq" | "ne" | "in" | "filled" | "empty";
+            /** @description Text, number or yes/no for eq and ne; a list of one to 50 for in; absent for filled and empty. */
+            value?: unknown;
+        };
+        RegisterFormRule: {
+            help_en?: string | null;
+            help_ar?: string | null;
+            /** @enum {string|null} */
+            form_width?: "full" | "half" | null;
+            show_when?: components["schemas"]["FormCondition"][] | null;
+            required_when?: components["schemas"]["FormCondition"][] | null;
+            /** @description The column version you read; a different one answers 412. */
+            version?: number;
         };
         RegisterSection: {
             /** Format: uuid */
@@ -26689,6 +26742,18 @@ export interface components {
             default_value?: unknown;
             /** @description 0.15.731 (B3). On a new record the form prefills the field from the latest record of the chosen site (absent = no); never applied by the server. */
             prefill_from_last?: boolean;
+            /** @description 8610 (FT2-10). The line under the label on the form. */
+            help_en?: string | null;
+            help_ar?: string | null;
+            /**
+             * @description A whole row or half of one (null = the screen decides).
+             * @enum {string|null}
+             */
+            form_width?: "full" | "half" | null;
+            /** @description The field is on the form only when all conditions hold. */
+            show_when?: components["schemas"]["FormCondition"][] | null;
+            /** @description The field is needed to submit only when all conditions hold. */
+            required_when?: components["schemas"]["FormCondition"][] | null;
             /** @description 0.15.8005 (C3-19). The form and the record warn when another current record of the register holds the same value (absent = no); warn only. */
             warn_duplicates?: boolean;
             is_custom?: boolean;
@@ -57161,6 +57226,47 @@ export interface operations {
                         code: string;
                         version: number;
                         prefill_from_last: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveRegisterForm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A register key (see `GET /registers`). */
+                register_key: components["parameters"]["RegisterKeyAny"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    rules: {
+                        [key: string]: components["schemas"]["RegisterFormRule"];
+                    };
+                    reason: components["schemas"]["Reason"];
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        register_key: string;
+                        /** @description The number of columns whose design changed. */
+                        changed: number;
                     };
                 };
             };
