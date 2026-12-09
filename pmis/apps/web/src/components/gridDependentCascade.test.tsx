@@ -16,14 +16,14 @@ const fld = (code: string, listCode: string, options: string[]): RegisterField =
 
 const CATALOGUES = [
   cat('Region', null, [val('west'), val('east')]),
-  cat('City', 'Region', [val('tripoli', 'west'), val('benghazi', 'east'), val('other')]),
+  cat('City', 'Region', [val('metro', 'west'), val('harbor', 'east'), val('other')]),
 ];
-const FIELDS = [fld('region', 'Region', ['west', 'east']), fld('city', 'City', ['tripoli', 'benghazi', 'other'])];
+const FIELDS = [fld('region', 'Region', ['west', 'east']), fld('city', 'City', ['metro', 'harbor', 'other'])];
 
 describe('dependent list cascade in the grid inline editor (F17 follow-up)', () => {
   it('offers only the children of the record parent value, plus parentless values', () => {
     const out = dependentGridField(FIELDS[1], FIELDS, CATALOGUES, { region: 'west', city: null });
-    expect(out.options?.map((o) => o.value)).toEqual(['tripoli', 'other']);
+    expect(out.options?.map((o) => o.value)).toEqual(['metro', 'other']);
   });
   it('offers every option while the parent value is empty (the server accepts any child then)', () => {
     const out = dependentGridField(FIELDS[1], FIELDS, CATALOGUES, { region: null, city: null });
@@ -39,10 +39,15 @@ describe('dependent list cascade in the grid inline editor (F17 follow-up)', () 
     expect(out).toBe(FIELDS[1]);
   });
   it('keeps the record current value selectable even when it no longer matches the parent', () => {
-    const out = dependentGridField(FIELDS[1], FIELDS, CATALOGUES, { region: 'west', city: 'benghazi' });
-    expect(out.options?.map((o) => o.value)).toEqual(['tripoli', 'benghazi', 'other']);
+    const out = dependentGridField(FIELDS[1], FIELDS, CATALOGUES, { region: 'west', city: 'harbor' });
+    expect(out.options?.map((o) => o.value)).toEqual(['metro', 'harbor', 'other']);
   });
   it('stays unchanged before the catalogues load', () => {
     expect(dependentGridField(FIELDS[1], FIELDS, undefined, { region: 'west' })).toBe(FIELDS[1]);
+  });
+  it('keeps every selected value of a multi_list even when several no longer match the parent', () => {
+    const multi: RegisterField = { ...FIELDS[1], code: 'cities', type: 'multi_list' };
+    const out = dependentGridField(multi, [FIELDS[0], multi], CATALOGUES, { region: 'west', cities: ['harbor', 'other'] });
+    expect(out.options?.map((o) => o.value)).toEqual(['metro', 'harbor', 'other']);
   });
 });

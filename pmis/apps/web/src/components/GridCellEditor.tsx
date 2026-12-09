@@ -48,7 +48,9 @@ export function dependentGridField(field: RegisterField, fields: RegisterField[]
   const parentValue = rowData[parentField.code];
   if (parentValue === null || parentValue === undefined || parentValue === '') return field;
   const allowed = new Set(cat.values.filter((v) => v.parent_code == null || v.parent_code === parentValue).map((v) => v.code));
-  const current = rowData[field.code];
-  const options = (field.options ?? []).filter((o) => allowed.has(o.value) || o.value === current);
+  // the record's own value stays selectable: a scalar for `list`, an array for `multi_list`
+  const cur = rowData[field.code];
+  const keep = new Set<unknown>(Array.isArray(cur) ? cur : [cur]);
+  const options = (field.options ?? []).filter((o) => allowed.has(o.value) || keep.has(o.value));
   return options.length === (field.options ?? []).length ? field : { ...field, options };
 }
