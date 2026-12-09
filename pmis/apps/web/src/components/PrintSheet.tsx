@@ -3,6 +3,7 @@ import { Printer } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { useDownloadGate } from '@/lib/downloadGate';
+import { useProductNameText } from '@/lib/useProductName';
 
 /**
  * The one A4 print layout for every report (Report Center, item 1). On screen it shows the content as is. On paper it shows the product name, the report title, the
@@ -12,18 +13,19 @@ import { useDownloadGate } from '@/lib/downloadGate';
  */
 export function PrintSheet({ title, filters, orientation = 'portrait', children, testId = 'print-sheet' }: { title: string; filters?: string[]; orientation?: 'portrait' | 'landscape'; children: ReactNode; testId?: string }) {
   const { t, i18n } = useTranslation();
+  const product = useProductNameText();
   const me = useMe(true).data?.user;
   const when = new Date().toLocaleString(i18n.language === 'ar' ? 'ar' : 'en-GB');
   return (
     <section className="print-sheet" data-orientation={orientation} data-testid={testId}>
       <header className="print-only print-head" data-testid={`${testId}-head`}>
-        <div className="print-brand">{t('app.name')}</div>
+        <div className="print-brand">{product}</div>
         <h1 className="print-title">{title}</h1>
         {filters && filters.length > 0 && <p className="print-filters" data-testid={`${testId}-filters`}>{t('print.filters')}: {filters.join(' | ')}</p>}
         <p className="print-meta">{t('print.printed_by', { name: me?.display_name ?? '', when })}</p>
       </header>
       {children}
-      <footer className="print-only print-foot" data-testid={`${testId}-foot`}>{t('app.name')} | {title}</footer>
+      <footer className="print-only print-foot" data-testid={`${testId}-foot`}>{product} | {title}</footer>
     </section>
   );
 }
