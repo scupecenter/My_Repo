@@ -1,3 +1,4 @@
+import { ChooserSelect } from '@/components/ui';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -37,15 +38,9 @@ export function AccessGuide() {
           <div data-testid="access-why">
             <p className="mb-2 font-semibold">{t('access_guide.why_title')}</p>
             <div className="flex flex-wrap gap-2">
-              <select className="input w-auto" data-testid="access-why-person" aria-label={t('assign.person')} value={who} onChange={(e) => setWho(e.target.value)}>
-                <option value="">{t('access_guide.pick_person')}</option>{people.map(([id, n]) => <option key={id} value={id}>{n}</option>)}
-              </select>
-              <select className="input w-auto" data-testid="access-why-module" aria-label={t('assign.modules')} value={mod} onChange={(e) => setMod(e.target.value)}>
-                <option value="">{t('access_guide.pick_module')}</option>{(cat.data?.modules ?? []).map((m) => <option key={m.key} value={m.key}>{nm(m)}</option>)}
-              </select>
-              <select className="input w-auto" data-testid="access-why-region" aria-label={t('assign.regions')} value={reg} onChange={(e) => setReg(e.target.value)}>
-                <option value="">{t('access_guide.any_region')}</option>{(regions.data ?? []).map((r) => <option key={r.id} value={r.id}>{nm(r)}</option>)}
-              </select>
+              <ChooserSelect testid="access-why-person" label={t('assign.person')} width="w-56" value={who} options={[{ value: '', label: t('access_guide.pick_person') }, ...people.map(([id, n]) => ({ value: String(id), label: n }))]} onChange={setWho} />
+              <ChooserSelect testid="access-why-module" label={t('assign.modules')} width="w-56" value={mod} options={[{ value: '', label: t('access_guide.pick_module') }, ...(cat.data?.modules ?? []).map((m) => ({ value: m.key, label: nm(m) }))]} onChange={setMod} />
+              <ChooserSelect testid="access-why-region" label={t('assign.regions')} width="w-56" value={reg} options={[{ value: '', label: t('access_guide.any_region') }, ...(regions.data ?? []).map((r) => ({ value: String(r.id), label: nm(r) }))]} onChange={setReg} />
             </div>
             {verdict && <p className={`mt-2 rounded-md p-2 text-sm ${verdict === 'ok' ? 'bg-doneBg text-doneInk' : 'bg-card2'}`} data-testid="access-why-result">{t(`access_guide.v_${verdict}`)}</p>}
           </div>

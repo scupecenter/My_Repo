@@ -1,3 +1,4 @@
+import { ChooserSelect } from '@/components/ui';
 import { ShieldAlert, Undo2 } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useState } from 'react';
@@ -100,20 +101,16 @@ export function SiteAdminEdit({ site }: { site: SiteDetail }) {
             {txt('latitude', t('siteIdentity.latitude'))}
             {txt('longitude', t('siteIdentity.longitude'))}
             <label className="flex flex-col gap-1"><span className="text-mute">{t('siteIdentity.region')}</span>
-              <select className="input" data-testid="site-admin-region_id" value={form.region_id} onChange={(e) => set('region_id', e.target.value)}>
-                {(regions.data ?? []).map((r) => <option key={r.id} value={r.id}>{regionName(r.id)}</option>)}
-              </select></label>
+              <ChooserSelect testid="site-admin-region_id" label={t('siteIdentity.region')} value={form.region_id} options={(regions.data ?? []).map((r) => ({ value: String(r.id), label: regionName(r.id) }))} onChange={(v) => set('region_id', v)} /></label>
             {txt('cluster_code', t('siteIdentity.cluster'))}
             <label className="flex flex-col gap-1"><span className="text-mute">{t('siteAdminEdit.scenario')}</span>
-              <select className="input" data-testid="site-admin-scenario" value={form.scenario} onChange={(e) => set('scenario', e.target.value)}>
-                {SCENARIOS.map(([k]) => <option key={k} value={k}>{t(`scenario.${k}`)}</option>)}
-              </select>
+              <ChooserSelect testid="site-admin-scenario" label={t('siteAdminEdit.scenario')} value={form.scenario} options={SCENARIOS.map(([k]) => ({ value: k, label: t(`scenario.${k}`) }))} onChange={(v) => set('scenario', v)} />
               {errAt('/scenario') && <span className="text-xs text-lateInk" role="alert">{t('siteIdentity.err.invalid')}</span>}</label>
             {fields.map((f) => (
               <label className="flex flex-col gap-1" key={f.code}><span className="text-mute">{(i18n.language === 'ar' && f.label_ar) || f.label_en}</span>
                 {f.type === 'bool'
-                  ? <select className="input" data-testid={`site-admin-custom-${f.code}`} value={form.custom[f.code]} onChange={(e) => setForm({ ...form, custom: { ...form.custom, [f.code]: e.target.value } })}>
-                    <option value="">{t('adminOverride.none')}</option><option value="true">{t('common.yes')}</option><option value="false">{t('common.no')}</option></select>
+                  ? <ChooserSelect testid={`site-admin-custom-${f.code}`} label={f.code} value={form.custom[f.code]} options={[{ value: '', label: t('adminOverride.none') }, { value: 'true', label: t('common.yes') }, { value: 'false', label: t('common.no') }]}
+                      onChange={(v) => setForm({ ...form, custom: { ...form.custom, [f.code]: v } })} />
                   : <input className="input" data-testid={`site-admin-custom-${f.code}`} value={form.custom[f.code]} onChange={(e) => setForm({ ...form, custom: { ...form.custom, [f.code]: e.target.value } })} />}
                 {errAt(`/custom/${f.code}`) && <span className="text-xs text-lateInk" role="alert">{t(`siteIdentity.err.${errAt(`/custom/${f.code}`)!.code}`, { defaultValue: t('siteIdentity.err.invalid') })}</span>}
               </label>
