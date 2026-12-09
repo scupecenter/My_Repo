@@ -5,6 +5,7 @@ Settings > Screens > Interface > "On this device" holds personal switches for sm
 
 - Copy link in drawers: a link button in the bar of a task or register record drawer copies the full address of that record. Anyone you send it to still needs the right to see the record.
 - Chart download: a small button on each chart saves it as a PNG picture (twice the screen size, on the page background, named after the chart and the day). Chart text in the picture uses the system font.
+- Copied notice: a short "Copied" notice shows when you copy selected text or a cell by hand (Ctrl+C or right-click > Copy). Buttons that copy show their own notice, so you never see two. The copied content is not changed.
 
 ## بالعربية
 في الإعدادات > الشاشات > الواجهة > «على هذا الجهاز» مفاتيح شخصية للميزات الصغيرة. تخص متصفحك فقط ولا يُحفظ شيء على الخادم.
@@ -18,3 +19,4 @@ Dashboard card that ranks the regions by the sites they took On-Air this month, 
 
 ## لوحة وصول المناطق إلى On-Air (AR)
 بطاقة في لوحة المتابعة ترتّب المناطق بحسب المواقع التي أوصلتها إلى On-Air هذا الشهر، مع الإجمالي والسلسلة (الأشهر المتتالية التي وصل فيها موقع واحد على الأقل). يمكن إخفاؤها من الإعدادات > الشاشات > الحركة. ترى المناطق المتاحة لك فقط.
+- إشعار «تم النسخ»: يظهر إشعار قصير «تم النسخ» عند نسخ نص محدد أو خلية يدويًا (Ctrl+C أو النقر الأيمن ثم نسخ). الأزرار التي تنسخ تعرض إشعارها الخاص فلا ترى إشعارين. لا يتغير المحتوى المنسوخ.

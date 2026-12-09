@@ -589,6 +589,7 @@
   },
   "toast": {
     "done": "Done",
+    "copied": "Copied",
     "close": "Close the message"
   },
   "top": {
@@ -11180,6 +11181,8 @@
     "extra_filter_folders_hint": "Adds a folder for saved views and a list of the filters used lately on each screen.",
     "extra_table_options": "Table sort and pin options",
     "extra_table_options_hint": "Adds Then-sort in the column menu (several sort columns), pinning a row to the top, and arrow keys between rows.",
+    "extra_copy_toast": "\"Copied\" notice on any copy",
+    "extra_copy_toast_hint": "Shows a short \"Copied\" notice when you copy selected text or a cell with Ctrl+C or right-click > Copy. The copied content is not changed.",
     "extra_chart_png": "Chart download button",
     "extra_chart_png_hint": "Shows a small download button on each chart that saves it as a PNG picture.",
     "extra_totals_row": "Totals row in grids",
