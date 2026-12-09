@@ -12,6 +12,6 @@ ALTER TABLE github_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE github_events FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    REVOKE ALL ON public.github_repos, public.github_links, public.github_events FROM pmis_app;
+    REVOKE ALL ON public.github_repos, public.github_links, public.github_events FROM sham_app, pmis_app;
   END IF;
 END $$;
