@@ -8260,6 +8260,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/integration-switches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The admin switches of SMTP mail, Web Push and the background jobs (integrations.switches)
+         * @description 0.15.8030 (AUTO-ACT). Every signed-in user may read it. A switch that is false holds that integration even when the server is configured for it; true changes nothing by itself.
+         */
+        get: operations["getIntegrationSwitches"];
+        /**
+         * Change the integration switches (reason, If-Match, audited)
+         * @description 0.15.8030. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden`). A reason and If-Match are required. Saving the values already in force is 409 `invalid_transition`. Audit action `integration_switches_update`.
+         */
+        put: operations["setIntegrationSwitches"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/template-change-notice": {
         parameters: {
             query?: never;
@@ -18254,9 +18278,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The advanced operations setting (GAP2-06..09, 9120) */
+        /**
+         * The advanced operations setting (GAP2-06..09, 9120)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
         get: operations["getAdvancedOpsSettings"];
-        /** Save the advanced operations setting (reason, If-Match, audited) */
+        /**
+         * Save the advanced operations setting (reason, If-Match, audited)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
         put: operations["setAdvancedOpsSettings"];
         post?: never;
         delete?: never;
@@ -18274,7 +18304,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Save an N-of-M approval quorum policy (GAP2-06) */
+        /**
+         * Save an N-of-M approval quorum policy (GAP2-06)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
         post: operations["saveApprovalQuorumPolicy"];
         delete?: never;
         options?: never;
@@ -18291,7 +18324,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Evaluate approval quorum state (GAP2-06) */
+        /**
+         * Evaluate approval quorum state (GAP2-06)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
         post: operations["evaluateApprovalQuorum"];
         delete?: never;
         options?: never;
@@ -18308,7 +18344,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Cast an append-only approval quorum vote (GAP2-06) */
+        /**
+         * Cast an append-only approval quorum vote (GAP2-06)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
         post: operations["castApprovalQuorumVote"];
         delete?: never;
         options?: never;
@@ -18325,7 +18364,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Save a contractor/vendor SLA rule (GAP2-07) */
+        /**
+         * Save a contractor/vendor SLA rule (GAP2-07)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
         post: operations["saveVendorSlaRule"];
         delete?: never;
         options?: never;
@@ -18342,7 +18384,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Assess vendor SLA penalties/deductions (GAP2-07) */
+        /**
+         * Assess vendor SLA penalties/deductions (GAP2-07)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
         post: operations["assessVendorSla"];
         delete?: never;
         options?: never;
@@ -18359,7 +18404,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Generate a periodic vendor scorecard (GAP2-07) */
+        /**
+         * Generate a periodic vendor scorecard (GAP2-07)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
         post: operations["generateVendorScorecard"];
         delete?: never;
         options?: never;
@@ -18374,7 +18422,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List vendor scorecards (GAP2-07) */
+        /**
+         * List vendor scorecards (GAP2-07)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
         get: operations["listVendorScorecards"];
         put?: never;
         post?: never;
@@ -18393,7 +18444,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Compare document versions / redline (GAP2-08) */
+        /**
+         * Compare document versions / redline (GAP2-08)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
         post: operations["compareDocumentVersions"];
         delete?: never;
         options?: never;
@@ -18410,7 +18464,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Add a multi-reviewer document stamp (GAP2-08) */
+        /**
+         * Add a multi-reviewer document stamp (GAP2-08)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
         post: operations["stampDocumentReview"];
         delete?: never;
         options?: never;
@@ -18425,7 +18482,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List document review stamps for a file (GAP2-08) */
+        /**
+         * List document review stamps for a file (GAP2-08)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
         get: operations["listDocumentReviewStamps"];
         put?: never;
         post?: never;
@@ -18444,7 +18504,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Save a structured incident investigation (GAP2-09) */
+        /**
+         * Save a structured incident investigation (GAP2-09)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
         post: operations["saveIncidentInvestigation"];
         delete?: never;
         options?: never;
@@ -18461,7 +18524,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Save an incident CAPA action (GAP2-09) */
+        /**
+         * Save an incident CAPA action (GAP2-09)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
         post: operations["saveIncidentCapa"];
         delete?: never;
         options?: never;
@@ -18478,7 +18544,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Close an incident investigation (GAP2-09) */
+        /**
+         * Close an incident investigation (GAP2-09)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
         post: operations["closeIncidentInvestigation"];
         delete?: never;
         options?: never;
@@ -18493,7 +18562,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Incident safety indicators (GAP2-09) */
+        /**
+         * Incident safety indicators (GAP2-09)
+         * @description GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+         */
         get: operations["getIncidentSafetyIndicators"];
         put?: never;
         post?: never;
@@ -27637,7 +27709,7 @@ export interface components {
                 reason: "no_candidate" | "target_not_found" | "target_ambiguous";
             }[];
         };
-        /** @description 0.15.931. The setting `imports.match`: score thresholds of the data intake match engine. */
+        /** @description 0.15.935. The setting `imports.merge`. */
         ImportsMerge: {
             templates_owner: boolean;
             default: boolean;
@@ -27717,6 +27789,27 @@ export interface components {
                     reason: "code" | "alias" | "name" | "similar";
                 }[];
             }[];
+        };
+        /** @description 8030. The setting `integrations.switches`. */
+        IntegrationSwitches: {
+            /** @description false holds SMTP mail sending (queued mail waits). */
+            smtp: boolean;
+            /** @description false holds Web Push sending and new subscriptions. */
+            web_push: boolean;
+            /** @description false holds the daily job and the hourly notification step. */
+            jobs: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        };
+        IntegrationSwitchesInput: {
+            smtp: boolean;
+            web_push: boolean;
+            jobs: boolean;
+            reason: string;
         };
         /** @description 0.15.203. The setting `templates.change_notice`. */
         TemplateChangeNotice: {
@@ -35864,84 +35957,6 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Unauthorized"];
-        };
-    };
-    getImportsMerge: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The setting. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ImportsMerge"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    setImportsMerge: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ImportsMergeInput"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ImportsMerge"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    getSiteMergeLog: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The latest 50 merges. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SiteMergeLog"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
         };
     };
     linkEmployeeId: {
@@ -44300,6 +44315,84 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
+    getImportsMerge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportsMerge"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setImportsMerge: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportsMergeInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportsMerge"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getSiteMergeLog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The latest 50 merges. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteMergeLog"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     getLinkFills: {
         parameters: {
             query?: never;
@@ -49786,6 +49879,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DuplicateRowsSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getIntegrationSwitches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationSwitches"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setIntegrationSwitches: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntegrationSwitchesInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationSwitches"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -67664,7 +67813,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": { config?: { [key: string]: unknown }; version?: number; can_edit?: boolean; updated_at?: string | null; [key: string]: unknown };
+                    "application/json": {
+                        config?: {
+                            [key: string]: unknown;
+                        };
+                        version?: number;
+                        can_edit?: boolean;
+                        updated_at?: string | null;
+                    } & {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -67674,13 +67832,23 @@ export interface operations {
     setAdvancedOpsSettings: {
         parameters: {
             query?: never;
-            header: { "If-Match": components["parameters"]["IfMatch"] };
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
             path?: never;
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": { config?: { [key: string]: unknown }; reason?: string; [key: string]: unknown };
+                "application/json": {
+                    config?: {
+                        [key: string]: unknown;
+                    };
+                    reason?: string;
+                } & {
+                    [key: string]: unknown;
+                };
             };
         };
         responses: {
@@ -67691,13 +67859,22 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": { config?: { [key: string]: unknown }; version?: number; can_edit?: boolean; updated_at?: string | null; [key: string]: unknown };
+                    "application/json": {
+                        config?: {
+                            [key: string]: unknown;
+                        };
+                        version?: number;
+                        can_edit?: boolean;
+                        updated_at?: string | null;
+                    } & {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
             412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
         };
     };
@@ -67710,7 +67887,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": { [key: string]: unknown };
+                "application/json": {
+                    [key: string]: unknown;
+                };
             };
         };
         responses: {
@@ -67720,7 +67899,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": { [key: string]: unknown };
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -67737,7 +67918,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": { [key: string]: unknown };
+                "application/json": {
+                    [key: string]: unknown;
+                };
             };
         };
         responses: {
@@ -67747,7 +67930,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": { [key: string]: unknown };
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -67764,7 +67949,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": { [key: string]: unknown };
+                "application/json": {
+                    [key: string]: unknown;
+                };
             };
         };
         responses: {
@@ -67774,7 +67961,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": { [key: string]: unknown };
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -67791,7 +67980,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": { [key: string]: unknown };
+                "application/json": {
+                    [key: string]: unknown;
+                };
             };
         };
         responses: {
@@ -67801,7 +67992,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": { [key: string]: unknown };
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -67818,7 +68011,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": { [key: string]: unknown };
+                "application/json": {
+                    [key: string]: unknown;
+                };
             };
         };
         responses: {
@@ -67828,7 +68023,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": { [key: string]: unknown };
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -67845,7 +68042,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": { [key: string]: unknown };
+                "application/json": {
+                    [key: string]: unknown;
+                };
             };
         };
         responses: {
@@ -67855,7 +68054,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": { [key: string]: unknown };
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -67865,7 +68066,10 @@ export interface operations {
     };
     listVendorScorecards: {
         parameters: {
-            query?: { party_id?: string; period?: string };
+            query?: {
+                party_id?: string;
+                period?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -67878,7 +68082,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": { [key: string]: unknown };
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -67894,7 +68100,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": { [key: string]: unknown };
+                "application/json": {
+                    [key: string]: unknown;
+                };
             };
         };
         responses: {
@@ -67904,7 +68112,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": { [key: string]: unknown };
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -67921,7 +68131,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": { [key: string]: unknown };
+                "application/json": {
+                    [key: string]: unknown;
+                };
             };
         };
         responses: {
@@ -67931,7 +68143,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": { [key: string]: unknown };
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -67943,7 +68157,9 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path: { file_id: string };
+            path: {
+                file_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -67954,7 +68170,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": { [key: string]: unknown };
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -67971,7 +68189,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": { [key: string]: unknown };
+                "application/json": {
+                    [key: string]: unknown;
+                };
             };
         };
         responses: {
@@ -67981,7 +68201,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": { [key: string]: unknown };
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -67998,7 +68220,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": { [key: string]: unknown };
+                "application/json": {
+                    [key: string]: unknown;
+                };
             };
         };
         responses: {
@@ -68008,7 +68232,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": { [key: string]: unknown };
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -68025,7 +68251,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": { [key: string]: unknown };
+                "application/json": {
+                    [key: string]: unknown;
+                };
             };
         };
         responses: {
@@ -68035,7 +68263,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": { [key: string]: unknown };
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -68045,7 +68275,10 @@ export interface operations {
     };
     getIncidentSafetyIndicators: {
         parameters: {
-            query?: { from?: string; to?: string };
+            query?: {
+                from?: string;
+                to?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -68058,7 +68291,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": { [key: string]: unknown };
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];

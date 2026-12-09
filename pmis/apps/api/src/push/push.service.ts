@@ -1,3 +1,4 @@
+import { IntegrationGateService } from '../settings/integration-gate.service';
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { applyContext, jobContext } from '../logs/context';
 import { Prisma } from '../generated/prisma/client';
@@ -45,6 +46,7 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
     private readonly runs: JobRunsService,
     private readonly registers: RegistersService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly gate: IntegrationGateService,
   ) {
     this.send = (sub, payload) => webpush.sendNotification(sub, payload, { TTL: 3600, urgency: 'normal', vapidDetails: { subject: config.webPush.subject, publicKey: config.webPush.publicKey, privateKey: config.webPush.privateKey } });
   }
@@ -74,6 +76,7 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
 
   async subscribe(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
     if (!this.enabled) throw new ProblemException(409, 'invalid_transition', { detail: 'Web Push is not configured on this server.' });
+    if (!(await this.gate.allowed('web_push'))) throw new ProblemException(409, 'invalid_transition', { detail: 'Web Push is switched off in Settings.' });
     const b = parse(subscribeSchema, raw);
     return this.registers.call<Record<string, unknown>>(auth, Prisma.sql`SELECT push_subscribe(${b.endpoint}::text, ${b.keys.p256dh}::text, ${b.keys.auth}::text, ${b.user_agent ?? null}::text) AS r`);
   }
@@ -91,6 +94,7 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
   /** One pass of the sender. Returns how many browsers were pushed and how many failed. */
   async sendDue(): Promise<{ sent: number; failed: number }> {
     if (!this.enabled || this.busy) return { sent: 0, failed: 0 };
+    if (!(await this.gate.allowed('web_push'))) return { sent: 0, failed: 0 };   // 8030: the admin switch holds the sender; nothing is sent or marked
     this.busy = true;
     try {
       const rows = await this.db.client.$queryRaw<Due[]>(Prisma.sql`SELECT sub_id, endpoint, p256dh, auth, newest::text AS newest, n FROM push_due(${PUSH_BATCH}::int)`);
