@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { applyContext, jobContext } from '../logs/context';
 import { Prisma } from '../generated/prisma/client';
 import webpush from 'web-push';
 import { z } from 'zod';
@@ -105,13 +106,17 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
           const code = (e as { statusCode?: number }).statusCode;
           outcome = code === 404 || code === 410 ? 'gone' : 'failed';
         }
-        // U-04: the delivery row first (it reads the browser's person), then the cursor. The delivery mark is gated on the
-        // signed web_push job context (Claude audit on #2097), so it runs in a transaction that applies it.
+        // U-04: the delivery row first (it reads the browser's person), then the cursor. Both marks are gated on the
+        // signed web_push job context (9470 push_mark; Claude audit on #2097 for the delivery mark), so each runs in a transaction that applies it.
         await this.db.client.$transaction(async (tx) => {
           await applyContext(tx, jobContext('web_push'));
           await tx.$executeRaw(Prisma.sql`SELECT notification_delivery_push_mark(${r.sub_id}::uuid, ${r.newest}::timestamptz, ${outcome}::text)`);
         }).catch(() => undefined);
-        await this.db.client.$executeRaw(Prisma.sql`SELECT push_mark(${r.sub_id}::uuid, ${r.newest}::timestamptz, ${outcome}::text)`);
+        // 9470: push_mark checks the signed web_push job context
+        await this.db.client.$transaction(async (tx) => {
+          await applyContext(tx, jobContext('web_push'));
+          await tx.$executeRaw(Prisma.sql`SELECT push_mark(${r.sub_id}::uuid, ${r.newest}::timestamptz, ${outcome}::text)`);
+        });
         if (outcome === 'ok') sent++; else failed++;
       }
       await this.runs.finish(id, failed > 0 ? 'failed' : 'ok', sent, failed > 0 ? `${failed} push(es) failed` : null, { sent, failed });
