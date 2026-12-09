@@ -44400,4 +44400,4 @@ components:
               data_in: {type: object, additionalProperties: {type: array, items: {type: string}}}
               sort_order: {type: integer}
               is_active: {type: boolean}
-    - 0.15.9649 (2026-12-09): additive, no migration. LNK-S4: `TaskDetail` gains `linked_pending` (the current register records of the task's site, in registers that take part in a declared link, still in entry, review or approval, that the caller may read; at most 50, newest change first) and `linked_pending_more` (true when more than 50 exist and the list was cut). Information only, never a blocker: `blocked` and `items` ignore it.
+    - 0.15.9649 (2026-12-09): additive, no migration. LNK-S4: `BlockedBy` gains `linked_pending` (the current register records of the task's site, in registers that take part in a declared link, still in entry, review or approval, that the caller may read; at most 50, newest change first) and `linked_pending_more` (true when more than 50 exist and the list was cut). Information only, never a blocker: `blocked` and `items` ignore it.
