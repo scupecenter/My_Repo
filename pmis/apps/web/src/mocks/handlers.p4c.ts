@@ -62,6 +62,20 @@ export const p4cHandlers = [
     return HttpResponse.json({ nodes: [], edges: [] });
   }),
 
+  // L8 (0.15.9538): the relations map of a company (nodes: registers with current records naming it; the demo declares no link to the Companies register, so edges are empty)
+  http.get(`${B}/registers/company-relations/:party_id`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const party = String(params.party_id);
+    const rs = R().records as MockRecord[];
+    const cur = rs.filter((o) => o.state === 'approved' && !rs.some((x) => x.entity_id === o.entity_id && x.state === 'approved' && x.version_no > o.version_no));
+    const by = new Map<string, number>();
+    for (const o of cur) {
+      if (o.external_party?.id === party || (o.register_key === 'contractors' && o.entity_id === party)) by.set(o.register_key, (by.get(o.register_key) ?? 0) + 1);
+    }
+    const nodes = [...by.entries()].map(([key, count]) => ({ register_key: key, name_en: REGISTER_DEFS.find((d: { register_key: string }) => d.register_key === key)?.name_en ?? key, name_ar: null, count, linked: false }));
+    return HttpResponse.json({ nodes, edges: [] });
+  }),
+
   // D60 phase 3: the Linked records of a site (the demo groups the site's mock records by register; links are the order links of the mock declaration)
   http.get(`${B}/registers/site-linked/:site_id`, ({ params }) => {
     const g = guard(); if (g) return g;

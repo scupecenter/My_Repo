@@ -10321,6 +10321,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/company-relations/{party_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The relations map of a company, from the records that name it (0.15.9538)
+         * @description 0.15.9538 (L8, migration 9538). The same picture as `GET /registers/site-relations/{site_id}` for a company. The records of the company are the current records that name it: the party of the record, the company's own record of the Companies register (entity id = the party id), or a declared link to the Companies register holding it. `nodes`: the enabled registers with such records the caller can see (register view and region rule), with `count` and `linked`. `edges`: each active link of `register_links` whose source register is a node, with `rows` (the company's records holding a link value), `resolved` (the value is a current, visible record of the target) and `broken` (rows minus resolved). Exact counts. Read only.
+         */
+        get: operations["getCompanyRelations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/links/orphans": {
         parameters: {
             query?: never;
@@ -53325,6 +53345,47 @@ export interface operations {
             header?: never;
             path: {
                 site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The nodes and the edges. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        nodes: {
+                            register_key: string;
+                            name_en: string;
+                            name_ar?: string | null;
+                            count: number;
+                            linked: boolean;
+                        }[];
+                        edges: {
+                            from: string;
+                            field: string;
+                            to: string;
+                            rows: number;
+                            resolved: number;
+                            broken: number;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getCompanyRelations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                party_id: string;
             };
             cookie?: never;
         };

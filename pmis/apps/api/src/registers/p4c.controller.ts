@@ -86,6 +86,12 @@ export class P4cController {
     return this.p4c.siteRelations(auth, siteId);
   }
 
+  /** L8: the relations map of a company (read only). */
+  @Get('company-relations/:party_id')
+  companyRelations(@Auth() auth: AuthContext, @Param('party_id') partyId: string) {
+    return this.p4c.companyRelations(auth, partyId);
+  }
+
   /** D60 phase 3: the Linked records view of a site. */
   @Get('site-linked/:site_id')
   siteLinked(@Auth() auth: AuthContext, @Param('site_id') siteId: string) {

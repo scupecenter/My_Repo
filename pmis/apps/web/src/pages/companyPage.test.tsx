@@ -39,6 +39,13 @@ describe('Company page', () => {
     expect(screen.getByTestId('company-status-history-2')).toHaveTextContent('Active → Suspended');
     expect(screen.getByTestId('company-tab-status')).toHaveAttribute('aria-selected', 'true');
   });
+  it('shows the relations tab with the registers that name the company', async () => {
+    await signIn('pm');
+    view(`/companies/${ID}?tab=relations`);
+    expect(await screen.findByTestId('company-relations')).toBeInTheDocument();
+    expect(await screen.findByTestId('company-relations-none')).toBeInTheDocument();
+    expect(screen.getByTestId('company-relations-nodes')).toHaveTextContent('Contractors (1)');
+  });
   it('says so when the company does not exist', async () => {
     await signIn('pm');
     view('/companies/5b0c1d4e-0000-4000-8000-0000000000ff');
