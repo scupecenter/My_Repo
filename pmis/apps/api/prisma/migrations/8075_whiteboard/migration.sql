@@ -50,6 +50,8 @@ CREATE OR REPLACE FUNCTION wb_list() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE a uuid := public.sv_actor();
 BEGIN
+  -- grant-gate: a signed-in actor only (the rows are also scoped to the actor below).
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   RETURN jsonb_build_object(
     'items', coalesce((SELECT jsonb_agg(public.wb_json(t) ORDER BY t.updated_at DESC) FROM public.user_whiteboards t WHERE t.user_id = a AND t.is_active), '[]'::jsonb),
     'enabled', public.whiteboard_enabled());
@@ -59,6 +61,8 @@ CREATE OR REPLACE FUNCTION wb_open(p_id uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE a uuid := public.sv_actor(); t public.user_whiteboards%ROWTYPE;
 BEGIN
+  -- grant-gate: a signed-in actor only (the rows are also scoped to the actor below).
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT * INTO t FROM public.user_whiteboards x WHERE x.id = p_id AND x.user_id = a AND x.is_active;
   IF t.id IS NULL THEN PERFORM public.sv_fail('not_found', 'The whiteboard does not exist.'); END IF;
   RETURN public.wb_json(t);
@@ -68,6 +72,8 @@ CREATE OR REPLACE FUNCTION wb_save(p_id uuid, p_title text, p_doc jsonb) RETURNS
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE a uuid := public.sv_actor(); n text := btrim(coalesce(p_title, '')); t public.user_whiteboards%ROWTYPE;
 BEGIN
+  -- grant-gate: a signed-in actor only (the rows are also scoped to the actor below).
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF NOT public.whiteboard_enabled() THEN PERFORM public.sv_fail('feature_disabled', 'The whiteboard is off.'); END IF;
   IF n = '' OR char_length(n) > 80 THEN PERFORM public.sv_fail('validation_failed', 'A whiteboard title has 1 to 80 characters.'); END IF;
   IF p_doc IS NULL OR jsonb_typeof(p_doc) <> 'object' OR jsonb_typeof(p_doc -> 'elements') IS DISTINCT FROM 'array'
@@ -90,6 +96,8 @@ CREATE OR REPLACE FUNCTION wb_archive(p_id uuid) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE a uuid := public.sv_actor(); t public.user_whiteboards%ROWTYPE;
 BEGIN
+  -- grant-gate: a signed-in actor only (the rows are also scoped to the actor below).
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   UPDATE public.user_whiteboards x SET is_active = false, updated_at = clock_timestamp() WHERE x.id = p_id AND x.user_id = a AND x.is_active RETURNING * INTO t;
   IF t.id IS NULL THEN PERFORM public.sv_fail('not_found', 'The whiteboard does not exist.'); END IF;
   RETURN public.wb_json(t);
