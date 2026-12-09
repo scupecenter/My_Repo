@@ -1,6 +1,8 @@
 -- 9129_automation_actions_door (P-H4): automation_run_record_actions writes record rows (assign, transition, fill, create) as the definer, so the application
 -- role must not call it directly: it runs only from alert_rule_notify (owner pmis_definer, called by the signed automation job). EXECUTE is withdrawn from
 -- pmis_app (repeated in db/sql/app_grants.sql), and a transition can only reach a path state (entry, in_review).
+-- alert_rule_notify is re-granted to pmis_app here: 8856 (DROP OWNED BY pmis_app) revokes the grant 8201 issued, so this migration,
+-- which runs after 8856, restores it (the application role is the notifier the signed alert_rules job calls through).
 -- Same family as 9121 (#3427), #3471 and #1789: no other function of those PRs is touched here. Mirror: db/sql/9129_automation_actions_door.sql (identical).
 
 CREATE OR REPLACE FUNCTION automation_run_record_actions(p_rule_id uuid, p_rule_code text, p_actions jsonb, p_period text, p_target text)
@@ -63,5 +65,6 @@ BEGIN
   GRANT EXECUTE ON FUNCTION automation_run_record_actions(uuid, text, jsonb, text, text) TO pmis_definer;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     REVOKE EXECUTE ON FUNCTION automation_run_record_actions(uuid, text, jsonb, text, text) FROM pmis_app;
+    GRANT EXECUTE ON FUNCTION alert_rule_notify(uuid, text, text, integer, jsonb, jsonb, text, text) TO pmis_app;
   END IF;
 END $$;
