@@ -122,6 +122,8 @@ function Body({ task, regFields, intent }: { task: TaskDetail; regFields: TaskRe
       <div className="flex-1 space-y-4 overflow-y-auto p-4">
         {task.lock_reasons?.length ? <div className="rounded-md bg-lockBg p-3 text-sm text-lockInk" data-testid="drawer-locks">{task.lock_reasons.map((r, i) => <p key={i}>{r.message}</p>)}</div> : null}
         {task.lock_reasons?.length ? <BlockedByPanel taskId={task.id} siteId={task.site_id} /> : null}
+        {/* 0.15.9531 (D7): a milestone task on workflow version 2+ shows the task that drives its date (read only, no KPI). */}
+        {task.driving_task ? <p className="text-xs text-mute" data-testid="drawer-driving-task">{t('drawer.driving_task', { code: task.driving_task.task_code, name: task.driving_task.name_en, date: task.driving_task.date ?? '-' })}</p> : null}
         {task.last_return_note && task.state === 'entry' && <div className="rounded-md bg-lateBg p-3 text-sm text-lateInk" data-testid="drawer-return-note">{t('approvals.returned_note', { note: task.last_return_note })}</div>}
         {task.historical_no_documents && (
           <div className="flex gap-2 rounded-md bg-waitBg p-3 text-sm text-waitInk" data-testid="drawer-historical">

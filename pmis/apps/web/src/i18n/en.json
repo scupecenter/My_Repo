@@ -1204,6 +1204,7 @@
     "absent": "The holder is absent. Nothing moves automatically: the Team Lead decides whether to keep, reassign or act on behalf. The SLA keeps running.",
     "will_skip": "will be skipped",
     "ms_auto_date": "Set automatically: the date of the last linked task.",
+    "driving_task": "Driving task: {{code}} {{name}} ({{date}}) - read only, not a KPI.",
     "dates": "Dates",
     "slots_missing": "Upload every mandatory document to submit.",
     "upload_failed": "The upload failed and was rolled back.",

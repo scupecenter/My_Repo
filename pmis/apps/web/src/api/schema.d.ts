@@ -22047,6 +22047,16 @@ export interface components {
             workflow_version?: number;
             /** @description Q462 (0.14.3): why the task carries `historical_no_documents`; null when it does not. */
             historical_load?: components["schemas"]["TaskHistoricalLoad"] | null;
+            /** @description 0.15.9531 (D7): a milestone task on workflow version 2+ shows the mandatory predecessor whose date plus its lag drives the milestone date. Read only; no KPI, no approval rule. Null for every other task. */
+            driving_task?: {
+                /** Format: uuid */
+                id: string;
+                task_code: string;
+                name_en: string;
+                state: string;
+                /** Format: date */
+                date: string | null;
+            } | null;
         };
         TaskEntryPatch: {
             /** Format: date */
