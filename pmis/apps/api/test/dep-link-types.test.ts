@@ -193,6 +193,20 @@ describe('the engine reads the attributes (9528)', () => {
     expect(await stateOf(sId)).toBe('open');
   });
 
+  it('the task reads run under the app role: the lock reason and blockedBy name the waiting predecessor', async () => {
+    // the API reads wf_dep_open_ok as the app role (task-view lockReasons, insights blockedBy), so it is granted to pmis_app
+    await db.query(`UPDATE task_instances SET state = 'entry', approved_date = NULL, actual_start = NULL, path_frozen_at = NULL WHERE id = $1`, [pId]);
+    await link('FS', 0);
+    await db.query(`UPDATE task_instances SET state = 'locked', current_level = 0, lock_reason = NULL, level_opened_at = NULL WHERE id = $1`, [sId]);
+    const d = await plain.api.call('get', `/tasks/${sId}`);
+    expect(d.status).toBe(200);
+    expect((d.body.lock_reasons ?? []).some((r: { kind: string }) => r.kind === 'predecessor_not_approved')).toBe(true);
+    const b = await plain.api.call('get', `/insights/tasks/${sId}/blocked-by`);
+    expect(b.status).toBe(200);
+    expect(b.body.blocked).toBe(true);
+    expect(b.body.items.some((r: { kind: string }) => r.kind === 'predecessor_not_approved')).toBe(true);
+  });
+
   it('the lag tick runs only as the named job', async () => {
     await expect(db.query(`SELECT wf_dep_lag_tick()`)).rejects.toThrow(/workflow_dependency_lag/);
     await link('FS', 0);

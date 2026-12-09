@@ -528,7 +528,7 @@ BEGIN
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    FOREACH f IN ARRAY ARRAY['wf_dep_lag_tick()', 'admin_wf_link_set(integer,integer,text,text,text,integer,text,text)', 'sla_start_ref_valid(text,uuid)', 'sla_resolve_start(uuid,text)'] LOOP
+    FOREACH f IN ARRAY ARRAY['wf_dep_open_ok(uuid,text,integer)', 'wf_dep_lag_tick()', 'admin_wf_link_set(integer,integer,text,text,text,integer,text,text)', 'sla_start_ref_valid(text,uuid)', 'sla_resolve_start(uuid,text)'] LOOP
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
     END LOOP;
   END IF;
