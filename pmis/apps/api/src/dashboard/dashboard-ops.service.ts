@@ -177,7 +177,7 @@ export class DashboardOpsService {
     const approvals = approvalsOk
       ? await this.approvalsSection(approvalsScope, p.region_id ?? null, phaseFilter)
       : null;
-    // 0.15.2775 (migration 5162): the L4 thresholds are dashboard settings (ops_stale_days, invoice_due_soon_days)
+    // 0.15.5162 (migration 5162): the L4 thresholds are dashboard settings (ops_stale_days, invoice_due_soon_days)
     const opsTh = invoicesOk || risksOk || issuesOk ? await this.opsThresholds() : null;
     const invoices = invoicesOk ? await this.invoicesSection(intersect(dash, invoiceRegions), p.region_id ?? null, opsTh!.soon) : null;
     const warehouseWait = whOk ? await this.warehousePendingSection(whScope, p.region_id ?? null) : null;

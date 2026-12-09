@@ -371,7 +371,7 @@ describe('compareContractors (0.15.207, item 10)', () => {
   });
 });
 
-describe("L4 thresholds as settings (0.15.2775)", () => {
+describe("L4 thresholds as settings (0.15.5162)", () => {
   it("staleSummary counts idle days against the given limit and reports it as stale_days", async () => {
     const { staleSummary } = await import("../src/dashboard/dashboard-ops.rules");
     const rows = [

@@ -6,7 +6,7 @@ Audit finding (export path): the 7-day download lifetime of a finished export wa
 
 - `ops_limits_catalogue()` gains `export.download_days` (group exports, unit days, default 7, the number the system used before; min 1, max 30). Settings > Security > Limits shows and edits it with the other limits: reason, step-up, audit, version.
 - `doc_job_update` sets `expires_at = now() + ops_limit('export.download_days') days` when a job finishes. Running and queued jobs are untouched; a job that already expired stays expired.
-- Contract: `OpsLimitKey` enum gains the key (0.15.2773). No path or schema shape change. No table, column, permission key or role.
+- Contract: `OpsLimitKey` enum gains the key (0.15.5160). No path or schema shape change. No table, column, permission key or role.
 
 ## Checks
 

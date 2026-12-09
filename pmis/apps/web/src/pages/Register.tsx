@@ -316,7 +316,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   ];
   const items = list.data?.pages.flatMap((p) => p.items) ?? [];
   // the board and the map show every record of the filters (their column counts and sites must not depend on paging), up to ALL_CAP records
-  // 0.15.2776: the cap is the Ops limit register.board_max_rows (ALL_CAP is the default until the limits answer)
+  // 0.15.5163: the cap is the Ops limit register.board_max_rows (ALL_CAP is the default until the limits answer)
   const regLimits = useRegisterLimits();
   const allCap = regLimits.data?.board_max_rows ?? ALL_CAP;
   const needAll = view === "vertical" && (layout === "board" || layout === "map" || layout === "gallery" || layout === "timeline" || layout === "feed" || layout === "matrix");

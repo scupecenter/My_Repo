@@ -1,4 +1,4 @@
--- 5162_dash_ops_thresholds (contract 0.15.2775): the L4 ops-card thresholds become dashboard settings.
+-- 5162_dash_ops_thresholds (contract 0.15.5162): the L4 ops-card thresholds become dashboard settings.
 -- Mirror: db/sql/5162_dash_ops_thresholds.sql (kept identical).
 --
 -- The L4 ops card (0.15.563) counted the open risks and issues idle for 30 days or more as stale and the approved invoices due
