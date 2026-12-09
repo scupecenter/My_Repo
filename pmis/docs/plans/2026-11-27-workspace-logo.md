@@ -1,5 +1,7 @@
 # Workspace logo in the identity (proposal item 5)
 
+Status (checked against main 2026-12-04): appears built, 5 of 5 identifiers and paths it names exist in the code.
+
 Owner approval 2026-11-27 (the improvement proposal, item 5). Migration 0243, contract 0.15.232, CHANGELOG WorkspaceLogo.
 
 ## Decision
