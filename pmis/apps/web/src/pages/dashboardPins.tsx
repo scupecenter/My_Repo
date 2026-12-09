@@ -6,6 +6,7 @@ import { api } from "@/api/client";
 import type { CountedPage } from "@/api/types";
 import { useHomePins, type HomeViewPin } from "@/api/views";
 import { Card } from "./dashboardBits";
+import { QueryFallback } from "@/components/States";
 
 /**
  * Pinned views (contract 0.15.245, migration 0344; owner request 2026-11-27, item 16 of the 2026-11-27 batch). The caller's pinned saved views as one card, ordered and hidden per tab from Settings > Dashboard like every other card.
@@ -61,8 +62,8 @@ export function PinnedViewsCard() {
   const items = pins.data ?? [];
   return (
     <Card title={t("dash.pins.title")} testid="dash-pinned-views" basisNote={t("dash.pins.hint")}>
-      {pins.isLoading ? (
-        <p className="text-mute" role="status" data-testid="dash-pins-loading">{t("common.loading")}</p>
+      {!pins.data && (pins.isLoading || pins.isError) ? (
+        <QueryFallback queries={[pins]} testid="dash-pins-loading" />
       ) : items.length === 0 ? (
         <p className="text-sm text-mute" data-testid="dash-pins-empty">{t("dash.pins.empty")}</p>
       ) : (
