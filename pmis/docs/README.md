@@ -24,7 +24,6 @@ Every document folder of the project and what it holds. Start with the first thr
 | [`test-plans/`](test-plans/) | Test plan and user acceptance plan. | Testers |
 | [`walkthrough/`](walkthrough/) | Screenshots that prove features on the real stack. | Reviewers |
 | [`archive/`](archive/) | Finished material kept for the record, not maintained: the database gaps note of 2026-10-26 (`db-gaps.md`) and the document drafts workbook (`document-drafts-stages-4-10.xlsx`), and the status lines of open pull requests not yet in main (`status-lines-from-open-prs-2026-12-04.md`). Nothing reads these files; the system (database, migrations, contract) is the reference. | Developers, reviewers |
-| [`keep/`](keep/) | Snapshots of files from backup branches that could not be merged onto main without a conflict, one folder per source branch. Each `.txt` is the full source-branch version of the file named in its path (`/` replaced by `__`), kept so no lines are lost; apply by hand when the owning area is next edited. |
 
 ## Where a new document goes
 
