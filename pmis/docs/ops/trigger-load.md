@@ -27,3 +27,7 @@ The replay does not see triggers made by a loop with `format()` (the `custom_val
 Same as `docs/ops/load-test.md`, on the production-like host after the link work is merged: seed the 1000-site database, then run saves (insert and update of
 data, and a state change) of the busiest registers from 100 users, and read the per-trigger time from `EXPLAIN (ANALYZE)` on the same host. Pass when the p95 of a
 save is under 2 seconds and the trigger share is under the cap. The date is the owner's call; the run needs no code change.
+
+## Cap raised for the procurement supplier check (migration 4108)
+
+The supplier company check of the Procurement register (`b_procurement_supplier`, `procurement_supplier_rules`) is one more row trigger on insert, on update and on a save of the data: the cap goes from 49 to 50 in total (insert 32, update 44, data save 33). The rule is specific to one register and needs its own before-trigger; it cannot join the link or state rules without changing their order of checks.
