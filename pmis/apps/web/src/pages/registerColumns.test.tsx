@@ -191,3 +191,41 @@ describe('register columns (8005, C3-19): the duplicate warning of a text column
     expect(await errCode(api.get('/registers/gecol/duplicate-check', { query: { field: 'remark', value: 'x' } }))).toBe('422:validation_failed');
   });
 });
+
+describe('register columns: the required switch (SET-PROP-12)', () => {
+  it('saves required through the patch with a reason, and the toast counts the records without a value', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    page();
+    await u.click(await screen.findByTestId('regcols-edit-contractor'));
+    const req = await screen.findByTestId('col-required');
+    expect(req).not.toBeChecked();
+    await u.click(req);
+    await u.type(screen.getByTestId('column-dialog-reason'), 'Every job needs its contractor');
+    await u.click(screen.getByTestId('column-dialog-submit'));
+    const f = (await screenOf()).fields.find((x) => x.code === 'contractor');
+    expect(f?.required).toBe(true);
+    const toasts = await screen.findAllByTestId('toast');
+    expect(toasts.some((x) => x.textContent?.includes('3'))).toBe(true);
+  });
+
+  it('shows the Arabic message when the locale is Arabic', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    renderApp(<Routes><Route path="/admin/settings/registers/columns" element={<RegisterColumns />} /></Routes>, { route: '/admin/settings/registers/columns?register=gecol', locale: 'ar' });
+    await u.click(await screen.findByTestId('regcols-edit-contractor'));
+    await u.click(await screen.findByTestId('col-required'));
+    await u.type(screen.getByTestId('column-dialog-reason'), 'كل عمل يحتاج مقاوله');
+    await u.click(screen.getByTestId('column-dialog-submit'));
+    const toasts = await screen.findAllByTestId('toast');
+    expect(toasts.some((x) => x.textContent?.includes('سجلات بلا قيمة'))).toBe(true);
+  });
+
+  it('keeps a protected column required-locked', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    page();
+    await u.click(await screen.findByTestId('regcols-edit-pr_no'));
+    expect(await screen.findByTestId('col-required')).toBeDisabled();
+  });
+});
