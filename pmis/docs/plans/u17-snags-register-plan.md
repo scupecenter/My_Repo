@@ -15,3 +15,6 @@ One view and one function; test in `u17-snags-register.test.ts` (DB, CI). Next: 
 
 ## Step 8: approval through the snag rules (migration 4841)
 One function and the register service call; test in `u17-snags-register.test.ts` (DB, CI). Switch-on (enabled flag, parity checks of steps 4 to 7 empty) is the owner's call and is not part of this step.
+
+## Step 9: the switch, off by default (migration 7113)
+Readiness gate and the audited, parity-gated switch door; tests in `u17-snags-register.test.ts` (DB, CI). The register ships off; switch-on is the owner's run of copy + votes copy + the door. Remaining after this: the old snag tables retire in a later reviewed change.

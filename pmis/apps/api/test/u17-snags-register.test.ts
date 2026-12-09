@@ -125,3 +125,45 @@ describe('the register snags moves through the snag rules (4841)', () => {
     await db.query('ROLLBACK');
   });
 });
+
+describe('the switch of the register, off by default and gated by parity (7113)', () => {
+  it('the readiness gate lists the six parities, and switching on refuses while a gate is open', async () => {
+    await db.query('BEGIN');
+    await db.query('SET LOCAL ROLE pmis_app');
+    await db.query(`SELECT set_config('app.user_id', $1, true)`, [adminId]);
+    const gates = (await db.query(`SELECT gate FROM snag_register_ready()`)).rows.map((r: { gate: string }) => r.gate).sort();
+    expect(gates).toEqual(['data_copy', 'matrix_cells', 'photo_files', 'record_types', 'severity_catalogue', 'votes']);
+    const snags = (await db.query(`SELECT count(*)::int AS n FROM snags`)).rows[0].n as number;
+    if (snags > 0) {
+      await expect(db.query(`SELECT snag_register_switch(true, 'u17 switch probe')`)).rejects.toBeTruthy();
+      expect((await db.query(`SELECT enabled FROM register_definitions WHERE register_key = 'snags'`)).rows[0].enabled).toBe(false);
+    }
+    await db.query('ROLLBACK');
+  });
+
+  it('with every gate clear the switch flips on, audits and back off; a user without the fields right is refused', async () => {
+    await db.query('BEGIN');
+    await db.query('SET LOCAL ROLE pmis_app');
+    await db.query(`SELECT set_config('app.user_id', $1, true)`, [adminId]);
+    await db.query(`SELECT snag_register_copy()`);
+    await db.query(`SELECT snag_register_copy_votes()`);
+    const open = (await db.query(`SELECT gate FROM snag_register_ready() WHERE open_problems > 0`)).rows;
+    if (open.length === 0) {
+      expect((await db.query(`SELECT snag_register_switch(true, 'u17 switch on') AS r`)).rows[0].r).toMatchObject({ register_key: 'snags', enabled: true, changed: true });
+      expect((await db.query(`SELECT enabled, is_active FROM register_definitions WHERE register_key = 'snags'`)).rows).toEqual([{ enabled: true, is_active: true }]);
+      expect((await db.query(`SELECT count(*)::int AS n FROM audit_log WHERE action = 'snag_register_switch' AND entity_id = 'snags'`)).rows[0].n).toBe(1);
+      expect((await db.query(`SELECT snag_register_switch(true, 'u17 switch again') AS r`)).rows[0].r).toMatchObject({ enabled: true, changed: false });
+      expect((await db.query(`SELECT count(*)::int AS n FROM audit_log WHERE action = 'snag_register_switch' AND entity_id = 'snags'`)).rows[0].n).toBe(1);
+      expect((await db.query(`SELECT snag_register_switch(false, 'u17 switch off') AS r`)).rows[0].r).toMatchObject({ enabled: false, changed: true });
+      expect((await db.query(`SELECT enabled, is_active FROM register_definitions WHERE register_key = 'snags'`)).rows).toEqual([{ enabled: false, is_active: false }]);
+    } else {
+      await expect(db.query(`SELECT snag_register_switch(true, 'u17 switch probe')`)).rejects.toBeTruthy();
+    }
+    await db.query('ROLLBACK');
+    await db.query('BEGIN');
+    await db.query('SET LOCAL ROLE pmis_app');
+    await db.query(`SELECT set_config('app.user_id', $1, true)`, [userId]);
+    await expect(db.query(`SELECT snag_register_switch(false, 'u17 probe')`)).rejects.toBeTruthy();
+    await db.query('ROLLBACK');
+  });
+});
