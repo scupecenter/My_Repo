@@ -5,6 +5,7 @@ import { JOB_TIME_ZONE, nextRunAt } from '../jobs/jobs.service';
 import { jobHour, onJobHoursChange, type JobHourKey } from '../schedules/job-hours';
 import { purgeExpiredExports, rescanPending } from './storage-maintenance';
 import { StorageService } from './storage.service';
+import { JobEngineService } from '../jobs/job-engine.service';
 
 export const PURGE_HOUR = 3;
 export const RESCAN_HOUR = 4;
@@ -16,11 +17,10 @@ export const RESCAN_HOUR = 4;
 @Injectable()
 export class StorageJobsService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly log = new Logger('StorageJobs');
-  private timers = new Map<string, NodeJS.Timeout>();
   private offHours: (() => void) | undefined;
-  private stopped = false;
 
   constructor(
+    private readonly engine: JobEngineService,
     private readonly storage: StorageService,
     private readonly runs: JobRunsService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
@@ -28,32 +28,22 @@ export class StorageJobsService implements OnApplicationBootstrap, OnModuleDestr
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    this.schedule('storage_purge', () => this.purgeExports());
-    this.schedule('malware_rescan', () => this.rescan());
+    this.schedule('storage_purge', 'storage_purge', 'storage_purge', () => this.purgeExports());
+    this.schedule('storage_rescan', 'malware_rescan', 'malware_rescan', () => this.rescan());
     this.offHours = onJobHoursChange(() => {          // 2772: an admin changed an hour
-      this.schedule('storage_purge', () => this.purgeExports());
-      this.schedule('malware_rescan', () => this.rescan());
+      this.engine.rearm('storage_purge');
+      this.engine.rearm('storage_rescan');
     });
   }
 
   onModuleDestroy(): void {
-    this.stopped = true;
     this.offHours?.();
-    for (const t of this.timers.values()) clearTimeout(t);
-    this.timers.clear();
   }
 
-  private schedule(name: JobHourKey, fn: () => Promise<unknown>): void {
-    const old = this.timers.get(name);
-    if (old) clearTimeout(old);
-    const at = nextRunAt(new Date(), JOB_TIME_ZONE, jobHour(name));
-    const t = setTimeout(() => {
-      void fn().catch((e: unknown) => this.log.warn(`${name} failed: ${e instanceof Error ? e.message : 'error'}`)).finally(() => {
-        if (!this.stopped) this.schedule(name, fn);
-      });
-    }, Math.max(1000, at.getTime() - Date.now()));
-    t.unref();
-    this.timers.set(name, t);
+  private schedule(code: string, name: string, key: JobHourKey, fn: () => Promise<unknown>): void {
+    // fixed project zone, as before; the purge and the rescan write their own run rows
+    void this.engine.chain({ code, next: () => nextRunAt(new Date(), JOB_TIME_ZONE, jobHour(key)), ownRun: true },
+      () => fn().catch((e: unknown) => this.log.warn(`${name} failed: ${e instanceof Error ? e.message : 'error'}`)));
   }
 
   /** Deletes the stored objects of expired zip exports. Returns the number purged. */

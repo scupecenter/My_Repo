@@ -1,0 +1,5 @@
+# Background jobs engine (EN / AR)
+
+On Logs > Job runs, an admin sees a **Job engine** switch above the job registry. It is **off** by default: every background job (mail queue, imports, exports, digests, purges, checks) runs exactly as before. When an admin turns it on (a reason is required and audited), all jobs run through one engine: each job honours its switch in the job registry, only one server runs a given job at a time, and every run appears in the Job runs list as `engine.<job>`. A failed job is recorded and does not stop the others. Turning the switch off returns to the old behaviour at the next tick, with no restart.
+
+محرّك المهام الخلفية: في السجلات > تشغيلات المهام يرى المدير مفتاح **محرّك المهام** فوق سجل المهام، وهو **مطفأ** افتراضياً فتعمل كل المهام (طابور البريد، الاستيراد، التصدير، الملخصات، التنظيف، الفحوص) كما كانت. عند تشغيله (السبب مطلوب ويُدقَّق) تعمل كل المهام عبر محرّك واحد: تحترم كل مهمة مفتاحها في السجل، ولا يشغّل المهمة إلا خادم واحد في الوقت نفسه، وتظهر كل تشغيلة في القائمة باسم `engine.<job>`. المهمة الفاشلة تُسجَّل ولا توقف غيرها. إطفاء المفتاح يعيد السلوك القديم عند الدورة التالية دون إعادة تشغيل.

@@ -14,6 +14,7 @@ import { DbService, Tx } from '../db/db.service';
 import { nextRunAt } from '../jobs/jobs.service';
 import { jobHour, onJobHoursChange } from '../schedules/job-hours';
 import { applyContext, jobContext } from './context';
+import { JobEngineService } from '../jobs/job-engine.service';
 
 export type LogName = 'audit' | 'security';
 /** Positions checked per step (one transaction each), so a large chain never holds one long transaction. */
@@ -54,12 +55,11 @@ export function runDto(r: RunRow) {
 @Injectable()
 export class IntegrityService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly log = new Logger('Integrity');
-  private timer: NodeJS.Timeout | undefined;
   private stopped = false;
   private offHours: (() => void) | undefined;
   private readonly running = new Set<Promise<unknown>>();
 
-  constructor(private readonly db: DbService, @Inject(APP_CONFIG) private readonly config: AppConfig) {}
+  constructor(private readonly engine: JobEngineService, private readonly db: DbService, @Inject(APP_CONFIG) private readonly config: AppConfig) {}
 
   get anchorDir(): string {
     return resolve(this.config.anchorDir ?? join(this.config.storage.localDir, '..', 'log-anchors'));
@@ -67,29 +67,19 @@ export class IntegrityService implements OnApplicationBootstrap, OnModuleDestroy
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    this.schedule();
-    this.offHours = onJobHoursChange(() => { if (this.timer) clearTimeout(this.timer); this.schedule(); });   // 2772: an admin changed the hour
+    // the chain keeps its fixed project zone; the hour is the admin's (2772); nightly() writes its own run rows
+    void this.engine.chain({ code: 'integrity_chain', next: () => nextRunAt(new Date(), 'Africa/Tripoli', jobHour('integrity')), ownRun: true }, () => this.nightly());
+    this.offHours = onJobHoursChange(() => this.engine.rearm('integrity_chain'));   // 2772: an admin changed the hour
   }
 
   async onModuleDestroy(): Promise<void> {
     this.stopped = true;
     this.offHours?.();
-    if (this.timer) clearTimeout(this.timer);
     await this.idle();
   }
 
   async idle(): Promise<void> {
     while (this.running.size > 0) await Promise.all([...this.running]).catch(() => undefined);
-  }
-
-  private schedule(): void {
-    if (this.stopped) return;
-    if (this.timer) clearTimeout(this.timer);
-    const at = nextRunAt(new Date(), 'Africa/Tripoli', jobHour('integrity'));
-    this.timer = setTimeout(() => {
-      void this.nightly().finally(() => this.schedule());
-    }, Math.max(1_000, at.getTime() - Date.now()));
-    this.timer.unref();
   }
 
   /** Both chains, one after the other. Never throws; answers the finished runs. */

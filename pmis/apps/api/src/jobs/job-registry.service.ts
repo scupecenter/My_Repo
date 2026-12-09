@@ -15,6 +15,7 @@ const saveBody = z.object({
   reason: z.string().trim().min(3).max(1000),
   version: z.number().int().min(0).optional(), can_edit: z.boolean().optional(),
 }).strict();
+const engineBody = z.object({ engine: z.boolean(), reason: z.string().trim().min(3).max(1000), version: z.number().int().min(0).optional() }).strict();
 
 /**
  * FR-8 (migration 1097): the scheduler registry. Every signed-in user reads it; only the System Admin or an all-regions delegate of
@@ -48,6 +49,14 @@ export class JobRegistryService {
     await this.access.requireAdmin('settings', 'edit');
     const v = ifMatch === undefined || ifMatch.trim() === '' ? (b.version ?? null) : parseIfMatch(ifMatch);
     return this.door(Prisma.sql`SELECT admin_save_job_registry(${JSON.stringify(b.jobs)}::jsonb, ${b.reason}::text, ${v}::int) AS r`);
+  }
+
+  /** ENG-25 (migration 3060): the shared job engine switch, same permission as the registry; the database audits it (job_engine_update). */
+  async setEngine(ifMatch: string | undefined, raw: unknown): Promise<Json> {
+    const b = parse(engineBody, raw);
+    await this.access.requireAdmin('settings', 'edit');
+    const v = ifMatch === undefined || ifMatch.trim() === '' ? (b.version ?? null) : parseIfMatch(ifMatch);
+    return this.door(Prisma.sql`SELECT admin_save_job_engine(${b.engine}::boolean, ${b.reason}::text, ${v}::int) AS r`);
   }
 
   async settingsRegistry(auth: AuthContext): Promise<Json> {
