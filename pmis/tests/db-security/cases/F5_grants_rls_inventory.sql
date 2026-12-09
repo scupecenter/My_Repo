@@ -105,7 +105,7 @@ WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND NOT c.relispartition 
     ('user_role_assignments'),
     ('user_sessions'),
     ('users'),
-  -- register locks: no RLS, written by sham_app through the lock doors and the register service (listed in the write allowlist too)
+  -- register locks: no RLS; sham_app and pmis_app have SELECT only (RL-INV-13), the lock doors write them as the definer
     ('register_column_locks'),
     ('register_record_locks')
   ) AS ex(t));
@@ -237,18 +237,17 @@ SELECT coalesce(string_agg(c.relname, ', ' ORDER BY c.relname), 'none')
 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
 WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND NOT c.relispartition
   AND (has_table_privilege('sham_app', c.oid, 'INSERT') OR has_table_privilege('sham_app', c.oid, 'UPDATE') OR has_table_privilege('sham_app', c.oid, 'DELETE'))
-  AND c.relname NOT IN ('assignment_readiness', 'baseline_entries', 'baseline_versions', 'clusters', 'field_definitions', 'field_list_values', 'field_set_versions', 'meeting_actions', 'meetings', 'quality_inspections', 'regions', 'register_column_locks', 'register_record_locks', 'settings', 'task_field_sources', 'vehicle_reservations', 'workflow_streams', 'workflow_view_members', 'workflow_views');
+  AND c.relname NOT IN ('assignment_readiness', 'baseline_entries', 'baseline_versions', 'clusters', 'field_definitions', 'field_list_values', 'field_set_versions', 'meeting_actions', 'meetings', 'quality_inspections', 'regions', 'settings', 'task_field_sources', 'vehicle_reservations', 'workflow_streams', 'workflow_view_members', 'workflow_views');
 -- @end
 
 -- @case RL-INV-06
--- @title Every table sham_app may write has RLS (or is one of the two register lock tables, whose writes go through the lock doors and are guarded there)
+-- @title Every table sham_app may write has RLS (the two register lock tables are no longer writable by sham_app or pmis_app, see RL-INV-13)
 -- @category grants-rls
 -- @expect output none
 SELECT coalesce(string_agg(c.relname, ', ' ORDER BY c.relname), 'none')
 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
 WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND NOT c.relispartition AND NOT c.relrowsecurity
-  AND (has_table_privilege('sham_app', c.oid, 'INSERT') OR has_table_privilege('sham_app', c.oid, 'UPDATE') OR has_table_privilege('sham_app', c.oid, 'DELETE'))
-  AND c.relname NOT IN ('register_column_locks', 'register_record_locks');
+  AND (has_table_privilege('sham_app', c.oid, 'INSERT') OR has_table_privilege('sham_app', c.oid, 'UPDATE') OR has_table_privilege('sham_app', c.oid, 'DELETE'));
 -- @end
 
 -- @case RL-INV-07
@@ -293,7 +292,7 @@ SELECT coalesce(string_agg(c.relname, ', ' ORDER BY c.relname), 'none')
 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
 WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND NOT c.relispartition
   AND (has_table_privilege('pmis_app', c.oid, 'INSERT') OR has_table_privilege('pmis_app', c.oid, 'UPDATE') OR has_table_privilege('pmis_app', c.oid, 'DELETE'))
-  AND c.relname NOT IN ('assignment_readiness', 'baseline_entries', 'baseline_versions', 'clusters', 'field_definitions', 'field_list_values', 'field_set_versions', 'meeting_actions', 'meetings', 'quality_inspections', 'regions', 'register_column_locks', 'register_record_locks', 'settings', 'task_field_sources', 'vehicle_reservations', 'workflow_streams', 'workflow_view_members', 'workflow_views');
+  AND c.relname NOT IN ('assignment_readiness', 'baseline_entries', 'baseline_versions', 'clusters', 'field_definitions', 'field_list_values', 'field_set_versions', 'meeting_actions', 'meetings', 'quality_inspections', 'regions', 'settings', 'task_field_sources', 'vehicle_reservations', 'workflow_streams', 'workflow_view_members', 'workflow_views');
 -- @end
 
 -- @case RL-INV-11
@@ -304,4 +303,15 @@ SELECT coalesce(string_agg(c.relname || ':' || p, ', ' ORDER BY c.relname, p), '
 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
 CROSS JOIN (VALUES ('TRUNCATE'), ('REFERENCES'), ('TRIGGER')) AS pr(p)
 WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND has_table_privilege('pmis_app', c.oid, p);
+-- @end
+
+-- @case RL-INV-13
+-- @title The register lock tables hold no INSERT, UPDATE, DELETE or TRUNCATE for pmis_app or sham_app (table or column level): locks are written only through reg_record_lock_set / reg_column_lock_set (owner sham_definer); SELECT stays for the register service and the locks_open view (security invoker)
+-- @category grants-rls
+-- @expect output none
+SELECT coalesce(string_agg(c.relname || ':' || p, ', ' ORDER BY c.relname, p), 'none')
+FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+CROSS JOIN (VALUES ('INSERT'), ('UPDATE'), ('DELETE'), ('TRUNCATE')) AS pr(p)
+WHERE n.nspname = 'public' AND c.relname IN ('register_record_locks', 'register_column_locks')
+  AND (has_table_privilege('pmis_app', c.oid, p) OR has_table_privilege('sham_app', c.oid, p) OR (p IN ('INSERT', 'UPDATE') AND (has_any_column_privilege('pmis_app', c.oid, p) OR has_any_column_privilege('sham_app', c.oid, p))));
 -- @end
