@@ -6,6 +6,7 @@ info:
   description: |
     - 0.15.6021 (2026-12-04): item 29, recurrence of and the carry-over of open meeting actions (migration 6021, mirror `db/sql/6021_recurrence_carry_over.sql`; spec `docs/spec/recurrence-and-carry-over.md`). Additive. (1) `RegisterRecord.recurrence_of` (`id`, `state`; absent when empty): the previous occurrence of a recurring record, set by the schedule job (`pm_schedule_mark_generated`) when it opens the next one; read under the caller's own visibility. New column `register_records.recurrence_of_entity_id`. (2) The setting `meetings.carry_over` (`enabled`, default false) with `GET`/`PUT /settings/meeting-carry-over` (`admin.settings`, reason, If-Match, audit `meeting_carry_over_update`). (3) `GET /registers/meetings/records/{record_id}/carry-state` and `POST /registers/meetings/records/{record_id}/carry-actions`: the open rows of the child list `action_items_list` (status in the ActionStatus group `open`) of the previous meeting of the same title and region are copied into this meeting while it is in entry, through the register's own save (edit right, region, lock and field rules of a normal edit), once per source row, up to the list limit. New child column `carried_from` on `action_items_list` (text, `<entity id>#<row number>`). The POST needs the database EXECUTE of `meeting_carry_actions`, which is a separate step; until it is given the answer is 403 `action_forbidden`.
     - 0.15.8857 (2026-12-07): the UI design list and the delay-party list (migration 8857, mirror `db/sql/8857_sham_brand_delay_party.sql`). Non-additive. `UiBrand` is `current`, `sham`, `executive`, `field`, `obsidian`, `sahara` (users.ui_brand, `ui.identity` default_brand, `PATCH /me/profile`) and `DelayParty` is `gecol`, `hlc`, `client`, `contractor`, `external`, `sham` (`POST /tasks/{task_id}/delay-periods`). The design changes the sidebar, the accent, the page background, lines and type size only, never the status colours. A delay period is attributed to its party; the value is checked by `delay_period_propose`.
+    - 0.15.9523 (2026-12-09, F10): subscribe to a saved view (migration 9523, mirror `db/sql/9523_view_subscriptions.sql`). Additive. New table `view_subscriptions` (own rows only; data reset KEEP). `PUT /saved-views/{view_id}/subscription` (`subscribeSavedView`, mode `changes` or `digest`, default `changes`) subscribes the caller to a view they can read (anything else answers 404) or changes the mode; `DELETE /saved-views/{view_id}/subscription` (`unsubscribeSavedView`) removes it; `POST /saved-views/{view_id}/subscription/seen` (`markSavedViewSeen`) clears the `changed` marker; `GET /me/view-subscriptions` (`listViewSubscriptions`) lists the caller's subscriptions to views they can still read, each with `changed`. A new version of a view writes one in-app notice (`view_changed`) to each `changes` subscriber other than the person who changed it; the daily job step writes one in-app notice (`view_digest`) per person for `digest` subscribers. In-app only: no e-mail, no row of the view is read or shown, no grant, role, permission or visibility change.
     - 0.15.9152 (2026-12-07): P-18, settings inheritance system > global > project > user (migration 9152, mirror `db/sql/9152_settings_inheritance.sql`). Additive. New table `settings_scoped` (one row per key and scope owner; scopes `system`, `project`, `user`, `device`; the `global` layer stays the `settings` table itself, so every existing reader and writer is unchanged). New `GET /settings/resolved` (`getResolvedSetting`, `admin.settings` view): the effective value of one key for the caller, with the scope it won at (user, then device, then project, then global, then system; a device override beats the project default but never the user's own choice). New `GET /settings/scoped` (`listScopedSettings`, `admin.settings` view): the rows of one list (admin, user, device or multi-project). New `PUT /settings/scoped` (`saveScopedSetting`) and `DELETE /settings/scoped` (`deleteScopedSetting`, both `admin.settings` edit, reason, audited `scoped_setting_update` / `scoped_setting_delete`); the global layer is not writable here — it stays owned by the existing per-setting doors. No permission, role or grant change; the new table, grants and functions are listed in the pull request for the owner.
     - 0.15.9120 (2026-12-06, GAP2-06..09): advanced operations (migration 9120, off by default): `GET`/`PUT /settings/advanced-ops`, approval quorum, vendor SLA, document review and incident investigation routes. Contract sync for PR #3425; no behaviour change.
     - 0.15.8855 (2026-12-07, FT-46): weekly re-fire of the company document expiry rule (migration 8855, mirror `db/sql/8855_company_doc_expiry_weekly.sql`). Additive. The kind `company_doc_expiry` takes one more optional param `repeat_weekly` (boolean, default false) in `AlertRule.params`, `AlertRuleInput.params` and the catalogue of `GET /settings/alert-rules`. Off: one fire per document and expiry date, as before. On: while the document stays expired and not renewed it fires again once per full 7 days past the expiry date (period `exp:<date>:w<n>`). No new path, table or grant.
@@ -27173,6 +27174,80 @@ paths:
                 properties:
                   items: {type: array, items: {$ref: '#/components/schemas/HomeViewPin'}}
         '401': {$ref: '#/components/responses/Unauthorized'}
+  /me/view-subscriptions:
+    get:
+      tags: [saved-views]
+      operationId: listViewSubscriptions
+      summary: The caller's saved view subscriptions (0.15.9523)
+      description: >-
+        0.15.9523 (migration 9523). The caller's subscriptions to views they can still read, newest first. `changed` is true while the view has a
+        newer version than the caller last opened (`POST /saved-views/{view_id}/subscription/seen`).
+      responses:
+        '200':
+          description: The caller's subscriptions.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/ViewSubscription'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /saved-views/{view_id}/subscription:
+    put:
+      tags: [saved-views]
+      operationId: subscribeSavedView
+      summary: Subscribe to a saved view, or change the mode (0.15.9523)
+      description: >-
+        0.15.9523 (migration 9523). Personal and in-app only. A view the caller may not read answers 404, exactly like `GET /saved-views/{view_id}`.
+        Subscribing again with the same mode is a no-op. `changes`: a notice when someone else changes the view. `digest`: one notice a day that
+        lists the changed views.
+      parameters:
+        - {name: view_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                mode: {type: string, enum: [changes, digest], default: changes}
+      responses:
+        '200':
+          description: The subscription.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ViewSubscription'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [saved-views]
+      operationId: unsubscribeSavedView
+      summary: Stop a saved view subscription (0.15.9523)
+      description: 0.15.9523 (migration 9523). Removes the caller's own subscription; a missing one is a no-op. Needs no read right on the view.
+      parameters:
+        - {name: view_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Removed (or there was none).}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /saved-views/{view_id}/subscription/seen:
+    post:
+      tags: [saved-views]
+      operationId: markSavedViewSeen
+      summary: Mark a subscribed view as seen (0.15.9523)
+      description: 0.15.9523 (migration 9523). Clears the `changed` marker of the caller's subscription. 404 when the caller has no subscription to a view they can read.
+      parameters:
+        - {name: view_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The subscription, now seen.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ViewSubscription'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /settings/link-triggers:
     get:
       tags: [settings]
@@ -42334,6 +42409,21 @@ components:
         screen_key: {$ref: '#/components/schemas/SavedViewScreenKey'}
         filters: {type: object, additionalProperties: true, description: 'The view''s filters, scrubbed for the caller like a read of the view (hidden fields left out).' }
         position: {type: integer, minimum: 1}
+    ViewSubscription:
+      type: object
+      description: '0.15.9523: the caller''s subscription to one saved view (migration 9523).'
+      required: [id, view_id, screen_key, name, mode, version, last_seen_version, changed, created_at]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        view_id: {type: string, format: uuid}
+        screen_key: {$ref: '#/components/schemas/SavedViewScreenKey'}
+        name: {type: string, maxLength: 120}
+        mode: {type: string, enum: [changes, digest]}
+        version: {type: integer, minimum: 1, description: The view's current version.}
+        last_seen_version: {type: integer, minimum: 1}
+        changed: {type: boolean, description: True while `version` is newer than `last_seen_version`.}
+        created_at: {type: string, format: date-time}
     LinkTriggerInput:
       type: object
       required: [register_key, field_code, source_field, target_field, reason]

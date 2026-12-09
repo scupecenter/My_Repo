@@ -66,6 +66,20 @@ const patchSchema = z.object({
   sort: sortSchema.optional(), audience: audienceSchema.optional(), reason,
 }).strict();
 const reasonSchema = z.object({ reason }).strict();
+const subscribeSchema = z.object({ mode: z.enum(['changes', 'digest']).optional() }).strict();
+
+export interface ViewSubscriptionDto {
+  id: string;
+  view_id: string;
+  screen_key: string;
+  name: string;
+  mode: 'changes' | 'digest';
+  version: number;
+  last_seen_version: number;
+  changed: boolean;
+  created_at: string;
+}
+
 const transferSchema = z.object({ owner_id: uuidSchema, reason: z.string().trim().min(3).max(1000) }).strict();
 const importSchema = z.object({
   screen_key: SCREEN,
@@ -188,6 +202,32 @@ export class SavedViewsService {
   async pin(_auth: AuthContext, id: string, on: boolean): Promise<{ view_id: string; pinned_home: boolean }> {
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
     return this.run(Prisma.sql`SELECT ${on ? Prisma.sql`home_pin_view` : Prisma.sql`home_unpin_view`}(${id}::uuid) AS r`);
+  }
+
+  // ------------------------------------------------------------------ subscriptions (9523, F10)
+  /** The caller's subscriptions to the views they can still read, each with a `changed` flag (the view has a newer version than the caller last opened). */
+  async mySubscriptions(): Promise<{ items: ViewSubscriptionDto[] }> {
+    return { items: await this.run<ViewSubscriptionDto[]>(Prisma.sql`SELECT vs_mine() AS r`) };
+  }
+
+  /** Subscribe to a view (or change the mode). In-app notices only. The database answers not_found for a view the caller cannot read. */
+  async subscribe(_auth: AuthContext, id: string, body: unknown): Promise<ViewSubscriptionDto> {
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
+    const b = parse(subscribeSchema, body ?? {});
+    return this.run(Prisma.sql`SELECT vs_subscribe(${id}::uuid, ${b.mode ?? 'changes'}) AS r`);
+  }
+
+  async unsubscribe(_auth: AuthContext, id: string): Promise<void> {
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
+    await this.run(Prisma.sql`SELECT vs_unsubscribe(${id}::uuid) AS r`);
+  }
+
+  /** The caller opened the view: its "changed" marker goes. 404 when the caller has no subscription to a readable view. */
+  async markSeen(_auth: AuthContext, id: string): Promise<ViewSubscriptionDto> {
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
+    const r = await this.run<ViewSubscriptionDto | null>(Prisma.sql`SELECT vs_seen(${id}::uuid) AS r`);
+    if (!r) throw problems.notFound();
+    return r;
   }
 
   /** The caller's pinned views (id, name, screen, filters), in the pin order; the filters are scrubbed like a read of the view. */
