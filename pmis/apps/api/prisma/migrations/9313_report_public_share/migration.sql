@@ -137,11 +137,11 @@ END $$;
 
 -- The public read: needs no sign-in. Returns the saved snapshot while the switch is ON, the link is not revoked and not expired; otherwise null (the API answers 404,
 -- the same for a wrong secret, a revoked, an expired link and a switch that is OFF, so nothing is learned from the answer). Counts the opening.
--- grant-gate: token hash match
 CREATE OR REPLACE FUNCTION report_share_open(p_token_hash text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE s public.report_shares%ROWTYPE; st public.settings%ROWTYPE;
 BEGIN
+  -- grant-gate: token hash match
   IF p_token_hash IS NULL OR p_token_hash !~ '^[0-9a-f]{64}$' THEN RETURN NULL; END IF;
   SELECT * INTO st FROM public.settings WHERE key = 'reports.public_share';
   IF NOT FOUND OR coalesce((st.value ->> 'enabled')::boolean, false) IS NOT TRUE THEN RETURN NULL; END IF;
