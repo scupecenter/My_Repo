@@ -4,6 +4,7 @@ import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { JobRunsService } from '../logs/job-runs.service';
 import { DashboardExtrasService } from '../dashboard/dashboard-extras.service';
+import { jobHour, onJobHoursChange } from '../schedules/job-hours';
 
 export const JOB_HOUR = 2;
 export const JOB_TIME_ZONE = 'Africa/Tripoli';
@@ -79,6 +80,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
   private policyInflight: Promise<PolicyTickResult | null> | undefined;
   private inflight: Promise<DailyJobResult | null> | undefined;
   private stopped = false;
+  private offHours: (() => void) | undefined;
   /** The outcome of the last run (also when it did nothing); null until the first run ends. */
   lastRun: { at: Date; result: DailyJobResult | null; error?: string } | null = null;
   nextRun: Date | null = null;
@@ -98,6 +100,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
   async onApplicationBootstrap(): Promise<void> {
     if (!this.config.jobsEnabled) return;
     await this.scheduleNext();
+    this.offHours = onJobHoursChange(() => { if (this.timer) clearTimeout(this.timer); void this.scheduleNext(); });   // 2772: an admin changed the hour
     void this.runOnce();                                    // once at start-up; never blocks the listen
     this.policyTimer = setInterval(() => void this.runPolicyTick(), POLICY_TICK_MS);   // 0530 (B1): the notification policy, every hour
     this.policyTimer.unref();
@@ -106,6 +109,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
 
   async onModuleDestroy(): Promise<void> {
     this.stopped = true;
+    this.offHours?.();
     if (this.policyTimer) clearInterval(this.policyTimer);
     this.policyTimer = undefined;
     if (this.policyInflight) await this.policyInflight.catch(() => undefined);
@@ -129,7 +133,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     const run = await this.runs.start('daily');
     try {
       const result: DailyJobResult | null = await this.db.client.$transaction(async (tx): Promise<DailyJobResult | null> => {
-        const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('pmis.daily_job')) AS ok`;
+        const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('sham.daily_job')) AS ok`;
         if (!lock[0]?.ok) return null;
         await this.runs.context(tx, 'daily');
         const applied = await tx.$queryRaw<{ n: number }[]>`SELECT sla_apply_due_sets() AS n`;
@@ -203,7 +207,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     if (!(await this.jobEnabled('notification_policy'))) return null;    let counts: Record<string, number> = {};
     let due = false;
     const tick = await this.runs.run('notification_policy', async (tx) => {
-      const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('pmis.notification_policy')) AS ok`;
+      const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('sham.notification_policy')) AS ok`;
       if (!lock[0]?.ok) return 0;
       const r = await tx.$queryRaw<{ t: Record<string, number> }[]>`SELECT notif_policy_tick() AS t`;
       counts = r[0]?.t ?? {};
@@ -247,7 +251,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
   private async snapshot(): Promise<number> {
     try {
       return await this.db.client.$transaction(async (tx) => {
-        const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('pmis.dashboard_snapshot')) AS ok`;
+        const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('sham.dashboard_snapshot')) AS ok`;
         if (!lock[0]?.ok) return 0;
         await this.runs.context(tx, 'dashboard_snapshot');
         const r = await tx.$queryRaw<{ n: number }[]>`SELECT dash_snapshot_weekly() AS n`;
@@ -266,7 +270,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     if (!(await this.jobEnabled('contractor_alerts'))) return 0;
     try {
       return await this.db.client.$transaction(async (tx) => {
-        const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('pmis.contractor_alerts')) AS ok`;
+        const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('sham.contractor_alerts')) AS ok`;
         if (!lock[0]?.ok) return 0;
         await this.runs.context(tx, 'contractor_alerts');
         const r = await tx.$queryRaw<{ n: number }[]>`SELECT contractors_daily_alerts() AS n`;
@@ -287,7 +291,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     if (!(await this.jobEnabled('sla_escalation'))) return 0;
     try {
       return await this.db.client.$transaction(async (tx) => {
-        const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('pmis.sla_escalation')) AS ok`;
+        const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('sham.sla_escalation')) AS ok`;
         if (!lock[0]?.ok) return 0;
         await this.runs.context(tx, 'sla_escalation');
         const r = await tx.$queryRaw<{ n: number }[]>`SELECT sla_escalation_notify() AS n`;
@@ -420,7 +424,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
 
   private async scheduleNext(): Promise<void> {
     if (this.stopped) return;
-    const at = nextRunAt(new Date(), await this.timeZone());
+    if (this.timer) clearTimeout(this.timer);
+    const at = nextRunAt(new Date(), await this.timeZone(), jobHour('daily'));
     this.nextRun = at;
     this.timer = setTimeout(() => {
       void this.runOnce().finally(() => this.scheduleNext());
