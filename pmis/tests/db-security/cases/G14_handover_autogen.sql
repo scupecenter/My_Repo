@@ -1,6 +1,6 @@
 -- Handover package auto-generation (G-14, migration 3621): the setting handover.autogen is changed only through admin_set_handover_autogen, the new
 -- columns of library_generated_docs are never written directly by pmis_app, and the read doors need a signed-in actor. ALICE: CW Team Lead in
--- Tripoli, no settings right. Every case is rolled back.
+-- Region A, no settings right. Every case is rolled back.
 
 -- @case HOV-01
 -- @title A user with no settings right cannot change the auto-generation setting
