@@ -1,3 +1,4 @@
+import { SwitchRow } from '@/components/SwitchRow';
 import { Plus, X } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useState } from 'react';
@@ -30,9 +31,7 @@ export function GecolOrderWarnings() {
       <h2 className="font-bold">{t('gecolOrder.title')}</h2>
       <p className="text-sm text-mute">{t('gecolOrder.note')}</p>
       <p className="mono text-xs text-mute" data-testid="gow-version">{t('scopeMatch.version', { version: q.data.version })}{draft && <span className="chip ms-2">{t('scopeMatch.unsaved')}</span>}</p>
-      <label className="flex items-center gap-2 text-sm font-semibold">
-        <input type="checkbox" data-testid="gow-enabled" checked={cur.enabled} onChange={(e) => setDraft({ ...cur, enabled: e.target.checked })} />{t('gecolOrder.enabled')}
-      </label>
+      <SwitchRow label={t('gecolOrder.enabled')} checked={cur.enabled} testid="gow-enabled" onChange={(on) => setDraft({ ...cur, enabled: on })} />
       {cur.chains.map((chain, i) => (
         <fieldset key={i} className="rounded-md border border-line p-2" data-testid={`gow-chain-${i}`}>
           <legend className="px-1 text-sm font-semibold">{t('gecolOrder.chain', { n: i + 1 })}</legend>
@@ -62,7 +61,7 @@ export function GecolOrderWarnings() {
           {fields.filter((f) => f.code !== 'billing_conversion_date').map((f) => <option key={f.code} value={f.code}>{label(f.code)}</option>)}
         </select>
       </label>
-      <button className="btn btn-accent" data-testid="gow-save" disabled={!draft || cur.chains.some((c) => c.length < 2)} onClick={() => setOpen(true)}>{t('scopeMatch.save')}</button>
+      <button className="btn btn-accent" data-testid="gow-save" data-sui-save="" disabled={!draft || cur.chains.some((c) => c.length < 2)} onClick={() => setOpen(true)}>{t('scopeMatch.save')}</button>
       <UnsavedGuard scope="settings" dirty={!!draft} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: q.data!.version, body: { ...cur, reason } }, { onSuccess: () => res(true), onError: () => res(false) }))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="gow-dialog" title={t('gecolOrder.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
