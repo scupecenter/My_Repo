@@ -584,6 +584,7 @@
     "warranty_dlp": "Warranty / DLP Tracker",
     "tenders": "Bids & Tenders",
     "acceptance_tests": "Acceptance Tests & Commissioning",
+    "site_contacts": "Site Contacts",
     "incidents": "Incidents & Security",
     "mail": "Mail"
   },
@@ -2774,6 +2775,7 @@
     "payment": "Payment",
     "deliverable": "Deliverable",
     "links_section": "Links",
+    "contact_section": "Contact",
     "amount_section": "Amount",
     "incident": "Incident",
     "people_damage": "People and damage",

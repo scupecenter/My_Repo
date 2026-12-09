@@ -55,6 +55,7 @@ export const MODULES: ModuleDef[] = [
   { key: 'lessons_learned', name_en: 'Lessons Learned', actions: OPERATIONAL },
   { key: 'invoices', name_en: 'Invoices', actions: OPERATIONAL },
   { key: 'deliverables', name_en: 'Deliverables', actions: OPERATIONAL },
+  { key: 'site_contacts', name_en: 'Site Contacts', actions: OPERATIONAL },
   { key: 'tools_equipment', name_en: 'Tools & Equipment', actions: OPERATIONAL },
   { key: 'contract_boq', name_en: 'Contract Quantities (BOQ)', actions: OPERATIONAL },
   { key: 'acceptance_tests', name_en: 'Acceptance Tests & Commissioning', actions: OPERATIONAL },

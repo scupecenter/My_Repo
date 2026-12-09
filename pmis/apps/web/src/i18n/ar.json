@@ -584,6 +584,7 @@
     "warranty_dlp": "متابعة الضمان وفترة العيوب",
     "tenders": "العطاءات والمناقصات",
     "acceptance_tests": "اختبارات القبول والتشغيل",
+    "site_contacts": "جهات اتصال المواقع",
     "incidents": "الحوادث والأمن",
     "mail": "البريد"
   },
@@ -2778,6 +2779,7 @@
     "payment": "الدفع",
     "deliverable": "المخرج",
     "links_section": "الروابط",
+    "contact_section": "جهة الاتصال",
     "amount_section": "المبلغ",
     "incident": "الحادث",
     "people_damage": "الأشخاص والأضرار",
