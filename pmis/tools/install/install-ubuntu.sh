@@ -234,7 +234,7 @@ UPGRADE=0; [[ -n $PREV_DB_NAME ]] && UPGRADE=1
 
 cat <<EOF
 
-PMIS installer
+Sham PMIS installer
 Repository: $SHAM_DIR
 Ubuntu:     $PRETTY_NAME
 Mode:       $( (( UPGRADE )) && echo "upgrade of the existing installation (previous answers are the defaults)" || echo "new installation" )

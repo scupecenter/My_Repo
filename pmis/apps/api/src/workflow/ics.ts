@@ -41,14 +41,14 @@ function nextDay(iso: string): string {
 /** The product name goes into iCalendar header lines: control characters would start a new line, so they are removed. */
 function icsName(n: string): string {
   const c = n.replace(/[\u0000-\u001f\u007f]/g, ' ').trim();
-  return c === '' ? 'PMIS' : c;
+  return c === '' ? 'Sham PMIS' : c;
 }
 
 /** UID suffixes, fixed on purpose. A subscribed calendar matches events by UID, so changing a suffix shows every event twice. Emitting two spellings would also duplicate them, so there is one spelling and it does not change. */
 export const TASK_UID_SUFFIX = '@gsdn-workspace';
 export const FEED_UID_SUFFIX = '@gsdn-feed';
 
-export function buildIcs(tasks: IcsTask[], stamp: Date, rawName = 'PMIS'): string {
+export function buildIcs(tasks: IcsTask[], stamp: Date, rawName = 'Sham PMIS'): string {
   const productName = icsName(rawName);
   const dtstamp = stamp.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', `PRODID:-//${productName}//My Work//EN`, 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${productName} My Work`];
@@ -82,7 +82,7 @@ export interface FeedEvent {
 }
 
 /** The personal feed as an iCalendar body: all-day events, no attendees, no links, no record text beyond site code, title and code. */
-export function buildFeedIcs(events: FeedEvent[], stamp: Date, rawName = 'PMIS'): string {
+export function buildFeedIcs(events: FeedEvent[], stamp: Date, rawName = 'Sham PMIS'): string {
   const productName = icsName(rawName);
   const dtstamp = stamp.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', `PRODID:-//${productName}//Personal feed//EN`, 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${productName} My dates`, 'REFRESH-INTERVAL;VALUE=DURATION:PT6H'];
