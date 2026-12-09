@@ -286,3 +286,44 @@ REVOKE EXECUTE ON FUNCTION public.admin_wf_task_estimate(p_version integer, p_et
 REVOKE EXECUTE ON FUNCTION public.dashboard_share_create(p jsonb, p_reason text) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION public.dashboard_share_resolve(p_token text) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION public.dashboard_share_revoke(p_id uuid, p_reason text) FROM PUBLIC;
+
+-- 9507: the follow-on grants of the lockdown fix (helper EXECUTE for the door-owner and reset roles, and the table
+-- rights the re-owned functions need under sham_definer). Same purpose as the 9498 block above; idempotent.
+GRANT EXECUTE ON FUNCTION public.app_actor() TO sham_definer;
+GRANT EXECUTE ON FUNCTION public.app_actor_delegation_end(p_module text, p_action "PermissionAction") TO sham_definer;
+GRANT EXECUTE ON FUNCTION public.app_actor_is_admin(p_module text, p_action "PermissionAction", p_regions integer[]) TO sham_definer;
+GRANT EXECUTE ON FUNCTION public.app_actor_is_system_admin() TO sham_definer;
+GRANT EXECUTE ON FUNCTION public.app_actor_region_filter(p_module text, p_action "PermissionAction") TO sham_definer;
+GRANT EXECUTE ON FUNCTION public.app_assert_self_or_admin(p_user uuid) TO sham_definer;
+GRANT EXECUTE ON FUNCTION public.app_can(p_module text, p_action "PermissionAction") TO sham_definer;
+GRANT EXECUTE ON FUNCTION public.app_delegation_covers(p_user uuid, p_module text, p_action "PermissionAction", p_regions integer[]) TO sham_definer;
+GRANT EXECUTE ON FUNCTION public.app_has_permission(p_user uuid, p_module text, p_action "PermissionAction") TO sham_definer;
+GRANT EXECUTE ON FUNCTION public.app_resolve_field_access(p_user uuid, p_field uuid) TO sham_definer;
+GRANT EXECUTE ON FUNCTION public.app_resolve_permissions(p_user uuid) TO sham_definer;
+GRANT EXECUTE ON FUNCTION public.app_user_delegations(p_user uuid) TO sham_definer;
+GRANT EXECUTE ON FUNCTION public.app_user_is_system_admin(p_user uuid) TO sham_definer;
+GRANT EXECUTE ON FUNCTION public.deleg_covers(p_id uuid, p_module text, p_action "PermissionAction") TO sham_definer;
+GRANT EXECUTE ON FUNCTION public.deleg_effective(p_id uuid) TO sham_definer;
+GRANT EXECUTE ON FUNCTION public.hgd_marked(p_kind text, p_key text) TO sham_definer;
+GRANT EXECUTE ON FUNCTION public.list_value_in_use(p_catalogue text, p_code text, p_id uuid) TO sham_definer;
+GRANT EXECUTE ON FUNCTION public.party_type_map_json() TO sham_definer;
+GRANT EXECUTE ON FUNCTION public.region_references(p_region integer) TO sham_definer;
+GRANT EXECUTE ON FUNCTION public.reminder_recipients_checked(p_register text, p_region integer, p_creator uuid, p_rule text) TO sham_definer;
+GRANT EXECUTE ON FUNCTION public.tpl_master_register_columns(p_key text) TO sham_definer;
+GRANT EXECUTE ON FUNCTION public.wf_is_published(p_wf uuid) TO sham_definer;
+GRANT EXECUTE ON FUNCTION public.wf_milestone_auto_date(p_task uuid) TO sham_definer;
+GRANT EXECUTE ON FUNCTION public.workflow_has_sites(p_wf uuid) TO sham_definer;
+GRANT EXECUTE ON FUNCTION public.app_actor() TO sham_reset_owner;
+GRANT EXECUTE ON FUNCTION public.app_actor_is_system_admin() TO sham_reset_owner;
+GRANT EXECUTE ON FUNCTION public.app_can(p_module text, p_action "PermissionAction") TO sham_reset_owner;
+GRANT EXECUTE ON FUNCTION public.data_reset_deleting() TO sham_identity_owner;
+GRANT INSERT, SELECT, UPDATE ON public.dashboard_share_links TO sham_definer;
+GRANT INSERT ON public.document_grid_views TO sham_definer;
+GRANT DELETE, INSERT, UPDATE ON public.document_site_overrides TO sham_definer;
+GRANT DELETE ON public.document_slots TO sham_definer;
+GRANT DELETE ON public.document_type_versions TO sham_definer;
+GRANT DELETE ON public.document_types TO sham_definer;
+GRANT DELETE ON public.list_values TO sham_definer;
+GRANT INSERT, UPDATE ON public.regions TO sham_definer;
+GRANT SELECT ON public.role_default_regions TO sham_definer;
+GRANT INSERT ON public.status_transitions TO sham_definer;
