@@ -92,7 +92,6 @@ export function DailyPlanSettings() {
           <span className="text-xs font-normal text-mute">{t('dailyPlanSettings.reminder_hint')}</span>
           <FieldErr errs={errs} path="/reminder_hour" />
         </div>
-        </label>
         <label className="flex items-center gap-2 text-sm font-semibold" data-testid="dps-discipline">
           <input type="checkbox" checked={f.discipline} onChange={(e) => setForm({ ...f, discipline: e.target.checked })} />
           {t('dailyPlanSettings.discipline_view')}

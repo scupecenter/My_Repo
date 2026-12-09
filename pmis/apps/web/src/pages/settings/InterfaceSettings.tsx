@@ -130,10 +130,8 @@ export function InterfaceSettings() {
         </div>
         <Switch label={t('ui.guard_enabled')} disabled={!can} data-testid="ui-guard-enabled" checked={v.unsaved_guard.enabled} onChange={(e) => set('unsaved_guard', { enabled: e.target.checked })} />
         <div className="grid gap-1 sm:grid-cols-2">
-          {(['settings', 'dialogs', 'drawers', 'inline', 'composers', 'navigation'] as const).map((k) => (
-            <Switch label={<>{t(`ui.guard_${k}`)}</>} disabled={!can || !v.unsaved_guard.enabled} data-testid={`ui-guard-${k}`} checked={v.unsaved_guard[k]} onChange={(e) => set('unsaved_guard', { [k]: e.target.checked })} />
           {(['settings', 'dialogs', 'drawers', 'inline', 'composers', 'navigation', 'pages'] as const).map((k) => (
-            <label key={k} className="flex items-center gap-2 text-sm" title={t(`ui.guard_${k}_hint`)}><input type="checkbox" disabled={!can || !v.unsaved_guard.enabled} data-testid={`ui-guard-${k}`} checked={v.unsaved_guard[k]} onChange={(e) => set('unsaved_guard', { [k]: e.target.checked })} />{t(`ui.guard_${k}`)}</label>
+            <Switch key={k} label={<>{t(`ui.guard_${k}`)}</>} disabled={!can || !v.unsaved_guard.enabled} data-testid={`ui-guard-${k}`} checked={v.unsaved_guard[k]} onChange={(e) => set('unsaved_guard', { [k]: e.target.checked })} />
           ))}
         </div>
         <FieldErr errs={errs} path="/sections/unsaved_guard" />
