@@ -83,6 +83,7 @@ interface StageRow {
   started: bigint;
   has_ms: boolean;
   ms_done: boolean;
+  ms_awaiting?: boolean;
   ms_na: boolean;
   ms_date: string | null;
 }
@@ -145,6 +146,7 @@ const stageAgg = (view?: string): Prisma.Sql => Prisma.sql`
       count(*) FILTER (WHERE t.state IN ('entry', 'in_review', 'in_approval', 'approved')) AS started,
       coalesce(bool_or(td.is_milestone_task), false) AS has_ms,
       coalesce(bool_or(td.is_milestone_task AND t.state = 'approved'), false) AS ms_done,
+      coalesce(bool_or(td.is_milestone_task AND t.state = 'approved' AND t.awaiting_confirmation_of IS NOT NULL), false) AS ms_awaiting,
       coalesce(bool_or(td.is_milestone_task AND (t.state IN ('na', 'skipped') OR t.is_na)), false) AS ms_na,
       (max(t.actual_date) FILTER (WHERE td.is_milestone_task AND t.state = 'approved'))::text AS ms_date,
       min(t.due_date) FILTER (WHERE t.state NOT IN ('approved', 'na', 'skipped')) AS next_due
@@ -465,7 +467,7 @@ export class SitesService {
     const ids = page.map((p) => p.id);
     const stageRows = (v?: string): Promise<StageRow[]> => this.db.tx.$queryRaw<StageRow[]>(Prisma.sql`
       SELECT s.id::text AS site_id, st.code, st.seq, st.stream_code, st.name_en, st.name_ar,
-        a.total, a.done, a.late, a.waiting, a.started, a.has_ms, a.ms_done, a.ms_na, a.ms_date
+        a.total, a.done, a.late, a.waiting, a.started, a.has_ms, a.ms_done, a.ms_awaiting, a.ms_na, a.ms_date
       FROM sites s
       JOIN stage_definitions st ON st.workflow_id = s.workflow_version_id AND st.is_active ${stageInView(v)}
       ${stageAgg(v)}
@@ -749,7 +751,7 @@ export class SitesService {
   private async pipeline(site: SiteRow): Promise<Record<string, unknown>[]> {
     const stages = await this.db.tx.$queryRaw<StageRow[]>(Prisma.sql`
       SELECT s.id::text AS site_id, st.code, st.seq, st.stream_code, st.name_en, st.name_ar,
-        a.total, a.done, a.late, a.waiting, a.started, a.has_ms, a.ms_done, a.ms_na, a.ms_date
+        a.total, a.done, a.late, a.waiting, a.started, a.has_ms, a.ms_done, a.ms_awaiting, a.ms_na, a.ms_date
       FROM sites s JOIN stage_definitions st ON st.workflow_id = s.workflow_version_id AND st.is_active
       ${stageAgg()}
       WHERE s.id = ${site.id}::uuid ORDER BY st.seq`);
@@ -783,7 +785,7 @@ export class SitesService {
       kind: 'milestone',
       name_en: r.name_en,
       name_ar: r.name_ar,
-      state: stageDone(r) ? 'done' : stageNa(r) ? 'na' : r === current ? (Number(r.late) > 0 ? 'late' : 'current') : 'planned',
+      state: stageDone(r) ? (r.ms_awaiting ? 'awaiting_confirmation' : 'done') : stageNa(r) ? 'na' : r === current ? (Number(r.late) > 0 ? 'late' : 'current') : 'planned',
       progress: stageDone(r) ? 1 : Number(r.total) > 0 ? Math.min(1, Number(r.done) / Number(r.total)) : 0,
       actual_date: r.ms_done ? r.ms_date : null,
       baseline_date: baselines.find((b) => b.milestone_code === r.code)?.baseline_date ?? null,

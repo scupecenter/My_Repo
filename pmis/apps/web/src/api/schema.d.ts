@@ -3535,7 +3535,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Admin override on a task (reason and step-up) */
+        /**
+         * Admin override on a task (reason and step-up)
+         * @description System Admin only. Kinds `edit_date`, `unlock` (locked to open), `skip` and `mark_na` (a task that is not closed; the successors open), `accept_without_document` (a mandatory document is missing) and `accept_without_workflow` (approved as it is), `reopen` (approved to entry; dependent milestones show awaiting confirmation) and `reassign` (needs `reassign_to_user_id`). All are reversible through `POST /overrides/{override_id}/revert` while the task has not moved on.
+         */
         post: operations["createOverride"];
         delete?: never;
         options?: never;

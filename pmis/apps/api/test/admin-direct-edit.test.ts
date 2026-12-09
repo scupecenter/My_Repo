@@ -124,9 +124,9 @@ describe('admin override of a task date', () => {
     const v = (await taskRow(id)).version;
     const body = { kind: 'edit_date', reason: REASON, date_field: 'planned_date', new_date: '2026-04-01' };
     expect((await lead.api.call('post', `/tasks/${id}/overrides`, body, { 'If-Match': `"${v}"` })).status).toBe(403);
-    const unsupported = await admin.api.call('post', `/tasks/${id}/overrides`, { ...body, kind: 'skip' }, { 'If-Match': `"${v}"` });
+    const unsupported = await admin.api.call('post', `/tasks/${id}/overrides`, { kind: 'reassign', reason: REASON }, { 'If-Match': `"${v}"` });
     expect(unsupported.status).toBe(422);
-    expect(unsupported.body.errors[0]).toMatchObject({ path: '/kind', code: 'not_supported' });
+    expect(unsupported.body.errors[0]).toMatchObject({ path: '/reassign_to_user_id', code: 'required' });
     const noStep = await plainAdmin(app, db, false);
     const ns = await noStep.api.call('post', `/tasks/${id}/overrides`, body, { 'If-Match': `"${v}"` });
     expect(ns.status).toBe(401);
