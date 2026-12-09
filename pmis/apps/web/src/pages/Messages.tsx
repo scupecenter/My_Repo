@@ -13,6 +13,7 @@ import { useSites } from '@/api/sites';
 import { useRegisterDefs } from '@/api/registers';
 import type { MessageItem, MessageLink, MessageLinkInput, MessageThread, MessageThreadSummary, MessagingFeaturesState, UserPickerItem } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { CallButton } from '@/components/CallButton';
 import { PeoplePicker } from '@/components/PeoplePicker';
 import { SavedViews } from '@/components/SavedViews';
 import { PersonTag } from '@/components/PersonTag';
@@ -557,8 +558,10 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
     <div className="space-y-3 p-4" data-testid="thread-detail">
       <UnsavedGuard scope="composers" dirty={!!body.trim()} label={t('ui.guard_message')} onSave={() => { send(); return true; }} />
       <Link to="/connect/chat" className="btn md:hidden" data-testid="thread-back"><ArrowLeft size={14} className="rtl:rotate-180" />{t('messages.back')}</Link>
-      <div>
+      <div className="flex items-start justify-between gap-2">
         <h2 className="text-xl font-bold" dir="auto" data-testid="thread-title">{th.subject}</h2>
+        <CallButton kind={th.kind === 'channel' ? 'channel' : 'direct'} refId={th.id} testid="thread-call" />
+      </div>
         <p className="flex flex-wrap items-center gap-1 text-sm text-mute">{t('messages.between')} {th.participants.map((p, i) => <span key={p.id}>{i > 0 && <span className="me-1">·</span>}<PersonTag name={p.display_name} employeeId={p.employee_id} /></span>)}</p>
       </div>
       {th.kind === 'channel' && <ChannelBar th={th} meId={author.id} />}

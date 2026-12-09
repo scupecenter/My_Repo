@@ -195,3 +195,5 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON connect_meetings FROM sham_app, pmis_
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON connect_meeting_participants FROM sham_app, pmis_app;  -- 8059: only through the meeting_* doors
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON connect_meeting_decisions FROM sham_app, pmis_app;  -- 8059: only through the meeting_* doors
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON user_presence FROM sham_app, pmis_app;  -- 8059: only through presence_set
+REVOKE ALL ON connect_calls FROM sham_app, pmis_app;  -- 8064: only through the call_* doors (owner pmis_definer)
+REVOKE ALL ON connect_calls_config FROM sham_app, pmis_app;  -- 8064: only through the calls_config_* doors (owner pmis_definer); the secret is read by the signed job calls_token alone

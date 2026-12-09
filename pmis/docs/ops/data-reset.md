@@ -482,6 +482,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | connect_meeting_participants | KEEP | Meeting participants and their answers (8059). |
 | connect_meeting_decisions | KEEP | Decisions recorded on a meeting (8059). |
 | user_presence | KEEP | Per-user status and status message (8059, personal). |
+| connect_calls | KEEP | Call ledger: one row per call from a thread, channel or meeting, with start and end (8064). Communication, kept like messages. |
+| connect_calls_config | KEEP | The call server configuration row; the secret stays encrypted and is never exported (8064). |
 | announcements | KEEP | Announcements. |
 | announcement_targets | KEEP | Announcement targets. |
 | announcement_recipients | KEEP | Announcement recipients. |
