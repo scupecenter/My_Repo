@@ -205,7 +205,7 @@ describe('Upload policy ask_authorized_uploader (6050)', () => {
     expect(free.status, JSON.stringify(free.body)).toBe(200);
   });
 
-  it('a delegate of the Master import who holds no unlock right is told to ask an authorized uploader (403), and nothing is opened', async () => {
+  it('a delegate without the unlock right does not fail: the upload is held (9555); a decider accepts it (the run applies) or rejects it; the requester withdraws', async () => {
     const admin = await plainAdmin(app, db);
     const set = await admin.api.call('put', '/settings/imports/upload-policy', { policy: 'ask_authorized_uploader', reason: 'Ask before opening locked sites' }, { 'If-Match': etag(await admin.api.call("get", "/settings/imports/upload-policy")) });
     expect(set.status, JSON.stringify(set.body)).toBe(200);
@@ -218,9 +218,52 @@ describe('Upload policy ask_authorized_uploader (6050)', () => {
     const up = await uploadMaster(dgApi, await masterFile([{ A: 1, B: site.code, AO: day('2026-02-10') }]));
     expect(up.status, JSON.stringify(up.body)).toBe(201);
     const r = await dgApi.call('post', `/master-import/runs/${up.body.id}/apply`, { mode: 'draft', reason: 'Try', accept_locked_sites: true }, { 'If-Match': `"${up.body.version}"` });
-    expect(r.status, JSON.stringify(r.body)).toBe(403);
-    expect(r.body.code).toBe('action_forbidden');
-    expect(String(r.body.detail)).toContain('Ask one to apply this file');
+    // held instead of refused: the API answers held with the held row's id; the site stays locked; the requester sees their request
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    expect(r.body).toMatchObject({ held: true, run_id: up.body.id, locked_sites: [site.code] });
     expect(await locks(site.id)).toBe(true);
+    const heldId = r.body.held_id as string;
+    const mine = await dgApi.call('get', '/master-import/held-uploads');
+    expect(mine.status, JSON.stringify(mine.body)).toBe(200);
+    expect((mine.body as { items: { id: string; state: string; run_id: string }[] }).items.filter((h) => h.id === heldId)).toMatchObject([{ state: 'held', run_id: up.body.id }]);
+
+    // only a decider decides: the requester cannot accept or reject their own request
+    const self = await dgApi.call('post', `/master-import/held-uploads/${heldId}/decide`, { action: 'accept', reason: 'Self accept' });
+    expect(self.status, JSON.stringify(self.body)).toBe(403);
+
+    // a decider rejects: the run stays previewed and locked, the row carries the note and the decider, and an audit row records it
+    const rej = await admin.api.call('post', `/master-import/held-uploads/${heldId}/decide`, { action: 'reject', reason: 'Wrong week', note: 'Upload again on Friday' });
+    expect(rej.status, JSON.stringify(rej.body)).toBe(200);
+    expect((rej.body as any).decision).toMatchObject({ run_id: up.body.id, requested_by: dg.id });
+    expect(await locks(site.id)).toBe(true);
+    const h1 = await q<{ state: string; note: string; decided_by: string }>(db, 'SELECT state, note, decided_by::text AS decided_by FROM import_held_uploads WHERE id = $1', [heldId]);
+    expect(h1[0]).toMatchObject({ state: 'rejected', note: 'Wrong week', decided_by: admin.user.id });
+    expect(await q(db, `SELECT 1 FROM audit_log WHERE action = 'reject' AND entity_type = 'import_held_upload' AND entity_id = $1`, [heldId])).toHaveLength(1);
+
+    // hold again, then the requester withdraws it
+    const up2 = await uploadMaster(dgApi, await masterFile([{ A: 1, B: site.code, AO: day('2026-02-10') }]));
+    const r2 = await dgApi.call('post', `/master-import/runs/${up2.body.id}/apply`, { mode: 'draft', reason: 'Try again', accept_locked_sites: true }, { 'If-Match': `"${up2.body.version}"` });
+    expect(r2.status, JSON.stringify(r2.body)).toBe(200);
+    expect(r2.body.held).toBe(true);
+    const wd = await dgApi.call('post', `/master-import/held-uploads/${r2.body.held_id}/withdraw`, { reason: 'Sent the wrong file' });
+    expect(wd.status, JSON.stringify(wd.body)).toBe(200);
+    const h2 = await q<{ state: string }>(db, 'SELECT state FROM import_held_uploads WHERE id = $1', [r2.body.held_id]);
+    expect(h2[0]!.state).toBe('withdrawn');
+
+    // hold once more, a decider accepts: the locked sites open and the run applies under the rules of accept_incomplete
+    const up3 = await uploadMaster(dgApi, await masterFile([{ A: 1, B: site.code, AO: day('2026-02-10') }]));
+    const r3 = await dgApi.call('post', `/master-import/runs/${up3.body.id}/apply`, { mode: 'draft', reason: 'Third try', accept_locked_sites: true }, { 'If-Match': `"${up3.body.version}"` });
+    expect(r3.body.held).toBe(true);
+    const acc = await admin.api.call('post', `/master-import/held-uploads/${r3.body.held_id}/decide`, { action: 'accept', reason: 'Reviewed, good to go' });
+    expect(acc.status, JSON.stringify(acc.body)).toBe(200);
+    expect(await locks(site.id)).toBe(false);
+    const runAfter = await q<{ status: string }>(db, 'SELECT status FROM master_reconciliation_runs WHERE id = $1', [up3.body.id]);
+    expect(runAfter[0]!.status).toBe('applied');
+    const h3 = await q<{ state: string }>(db, 'SELECT state FROM import_held_uploads WHERE id = $1', [r3.body.held_id]);
+    expect(h3[0]!.state).toBe('accepted');
+    expect(await q(db, `SELECT 1 FROM audit_log WHERE action = 'accept' AND entity_type = 'import_held_upload' AND entity_id = $1`, [r3.body.held_id])).toHaveLength(1);
+    // the decided rows are closed to further decisions
+    const again = await admin.api.call('post', `/master-import/held-uploads/${r3.body.held_id}/decide`, { action: 'reject', reason: 'Change my mind' });
+    expect(again.status, JSON.stringify(again.body)).toBe(400);
   });
 });

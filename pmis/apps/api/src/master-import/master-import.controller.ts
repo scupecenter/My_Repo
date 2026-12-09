@@ -62,6 +62,24 @@ export class MasterImportController {
     return dto;
   }
 
+  // 9555: the held uploads of the ask_authorized_uploader policy
+  @Get('held-uploads')
+  async heldList(@Auth() auth: AuthContext) {
+    return this.mi.heldList(auth);
+  }
+
+  @Post('held-uploads/:id/decide')
+  @HttpCode(200)
+  async heldDecide(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.mi.heldDecide(auth, id, body);
+  }
+
+  @Post('held-uploads/:id/withdraw')
+  @HttpCode(200)
+  async heldWithdraw(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.mi.heldWithdraw(auth, id, body);
+  }
+
   @ExportAction()
   @Get('runs/:id/export')
   async export(@Auth() auth: AuthContext, @Param('id') id: string, @Query() q: Record<string, unknown>, @Res({ passthrough: true }) res: Response): Promise<StreamableFile> {

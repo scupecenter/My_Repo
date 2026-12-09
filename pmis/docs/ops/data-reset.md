@@ -592,6 +592,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | import_batch_jobs | Background runs of batches. |
 | import_uploads | Background uploads. |
 | master_reconciliation_runs | Legacy Master uploads (stored file quarantined). |
+| import_held_uploads | Held uploads of the ask_authorized_uploader policy (9555): transient staging, cleared with the runs they reference. |
 | master_reconciliation_rows | Their rows. |
 | master_reconciliation_diffs | Their differences. |
 | mi_apply_jobs | Master import apply jobs. |

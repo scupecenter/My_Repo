@@ -3,7 +3,7 @@
 // without the Master sheet is refused with `not_a_master`, a file with the hidden _tpl sheet with `is_pmis_template`, and an apply needs a reason and a step-up.
 import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
-import type { ImportAlias, IntakeRow, MasterImportDiff, MasterImportRun, TemplateMappingChange, TemplateTaskField } from '@/api/masterImport';
+import type { HeldUpload, ImportAlias, IntakeRow, MasterImportDiff, MasterImportRun, TemplateMappingChange, TemplateTaskField } from '@/api/masterImport';
 import { db, stepUpValid, viewer } from './db';
 import { guard, page, problem, stepUp } from './handlers';
 import { uid } from './ids';
@@ -14,7 +14,7 @@ const applyLater = new Map<string, { reads: number; run: Partial<MasterImportRun
 
 const B = API_BASE;
 
-interface State { intake: IntakeRow[]; runs: MasterImportRun[]; diffs: Record<string, MasterImportDiff[]>; fields: TemplateTaskField[]; aliases: Record<'region' | 'role' | 'site' | 'contractor' | 'user', ImportAlias[]> }
+interface State { held: HeldUpload[]; intake: IntakeRow[]; runs: MasterImportRun[]; diffs: Record<string, MasterImportDiff[]>; fields: TemplateTaskField[]; aliases: Record<'region' | 'role' | 'site' | 'contractor' | 'user', ImportAlias[]> }
 const states = new WeakMap<object, State>();
 const now = () => new Date().toISOString();
 
@@ -53,6 +53,9 @@ function st(): State {
       master_col: null, header: null, field: null, master_value: null, sham_value: null, kind: 'diff', reason: 'value_differs', applicable: false, resolution: 'open',
       resolution_note: null, resolved_by: null, resolved_at: null, ...o });
     s = {
+      held: [
+        { id: 'held-0001', run_id: 'run-0001', file_name: 'PMIS_Site_Master.xlsx', state: 'held', requested_by: uid('1001'), decided_by: null, decided_at: null, note: null, created_at: '2026-11-04T08:10:00Z', can_decide_row: true, can_withdraw: true },
+      ],
       intake: [
         { id: uid('intake-1'), batch: 'seed', kind: 'site', value: 'Tripoli Central', source: null, decision: 'match', top_score: 95, preselected: true, status: 'pending', target_id: null, decided_at: null, decision_note: null,
           candidates: [{ target_id: uid('site-1'), code: 'TR-0001', label: 'Tripoli Central', score: 95, reason: 'name' }], created_at: '2026-11-04T08:00:00Z' },
@@ -85,6 +88,43 @@ const adminOnly = () => guard() ?? (isAdmin() ? null : problem(403, 'action_forb
 const rejected = (reason: string, detail: string) => problem(422, 'template_rejected', 'Not an accepted file', { detail, reason } as never);
 
 export const masterImportHandlers = [
+  // 9555: the held uploads of the ask_authorized_uploader policy. The mock's decider is its System Admin; a decision or a
+  // withdrawal closes the row (state) and an accept marks the run applied.
+  http.get(`${B}/master-import/held-uploads`, () => {
+    const g = adminOnly(); if (g) return g;
+    const can = isSystemAdmin();
+    const items = st().held.filter((h) => (can && h.state === 'held') || h.requested_by === uid('1001'));
+    return HttpResponse.json({ can_decide: can, items });
+  }),
+  http.post(`${B}/master-import/held-uploads/:id/decide`, async ({ params, request }) => {
+    const g = adminOnly(); if (g) return g;
+    if (!isSystemAdmin()) return problem(403, 'action_forbidden', 'Action not allowed', { detail: 'Only an authorized uploader decides a held upload.' });
+    const h = st().held.find((x) => x.id === params.id);
+    if (!h) return problem(404, 'not_found', 'Not found');
+    if (h.state !== 'held') return problem(409, 'invalid_transition', 'Not possible now', { detail: 'This held upload was already decided or withdrawn.' });
+    const body = await request.json() as { action?: string; reason?: string; note?: string };
+    if (body.action !== 'accept' && body.action !== 'reject') return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/action', code: 'invalid_enum_value', message: 'accept or reject' }] });
+    if (!body.reason || body.reason.trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'required', message: 'A reason is required.' }] });
+    Object.assign(h, { state: body.action === 'accept' ? 'accepted' : 'rejected', decided_by: uid('1001'), decided_at: now(), note: body.note ?? null });
+    let applied: unknown = null;
+    if (body.action === 'accept') {
+      const r = st().runs.find((x) => x.id === h.run_id);
+      if (r) Object.assign(r, { status: 'applied', applied_at: now(), applied_by: { id: uid('1001'), display_name: 'Project Manager', employee_id: '1001' } });
+      applied = r ? { id: r.id, status: r.status, version: r.version } : null;
+    }
+    return HttpResponse.json({ decision: { ...h }, applied });
+  }),
+  http.post(`${B}/master-import/held-uploads/:id/withdraw`, async ({ params, request }) => {
+    const g = adminOnly(); if (g) return g;
+    const h = st().held.find((x) => x.id === params.id);
+    if (!h) return problem(404, 'not_found', 'Not found');
+    if (h.requested_by !== uid('1001')) return problem(403, 'action_forbidden', 'Action not allowed', { detail: 'Only the requester withdraws a held upload.' });
+    if (h.state !== 'held') return problem(409, 'invalid_transition', 'Not possible now', { detail: 'This held upload was already decided or withdrawn.' });
+    const body = await request.json() as { reason?: string };
+    if (!body.reason || body.reason.trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'required', message: 'A reason is required.' }] });
+    Object.assign(h, { state: 'withdrawn' });
+    return HttpResponse.json({ decision: { ...h } });
+  }),
   http.get(`${B}/master-import/runs`, () => adminOnly() ?? page(st().runs)),
   http.post(`${B}/master-import/runs`, async ({ request }) => {
     const g = adminOnly(); if (g) return g;
