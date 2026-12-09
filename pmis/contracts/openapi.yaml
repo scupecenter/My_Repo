@@ -688,6 +688,164 @@ tags:
     description: "Saved views of the list screens, shared with roles, groups, users or everyone (Q117), and the caller's server-side drafts (Q115)."
 
 paths:
+  /what-if/run:
+    post:
+      tags: [dashboard]
+      operationId: whatIfRun
+      summary: Simulate the schedule with adjustments (computes, never stores)
+      description: |
+        0.15.2680. N-134. 404 while the interface feature `what_if` is off. Computes, without storing anything, the end date of each site and of the
+        portfolio when the given `adjustments` (at most 20: `supply_delay`, `shift`, `extra_crew`) are applied to the open milestones of the frozen plan
+        `freeze_id` (or the approved baseline in force), optionally limited to `region_id`. Needs `view` on the dashboard module (caller's regions). Rate
+        limited per user (429 `rate_limited`). The plan itself is never written.
+      x-db-path: what_if_run
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                freeze_id: {type: string, format: uuid, nullable: true}
+                region_id: {type: integer, minimum: 1, nullable: true}
+                adjustments: {type: array, maxItems: 20, items: {type: object, additionalProperties: true}}
+              additionalProperties: false
+      responses:
+        '200':
+          description: The simulation.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {description: Rate limited.}
+  /what-if/scenarios:
+    get:
+      tags: [dashboard]
+      operationId: whatIfScenarioList
+      summary: The saved what-if scenarios
+      description: |
+        0.15.2680. N-134. 404 while the interface feature `what_if` is off. The named scenarios the caller may see (dashboard `view`, caller's regions);
+        hidden ones are not listed.
+      x-db-path: what_if_scenarios_json
+      responses:
+        '200':
+          description: The scenarios.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      tags: [dashboard]
+      operationId: whatIfScenarioCreate
+      summary: Save a named what-if scenario (audited)
+      description: |
+        0.15.2680. N-134. 404 while the interface feature `what_if` is off. Needs the existing `overrides.reassign` grant (403 `action_forbidden`
+        otherwise). Audit `what_if_scenario_create`. Rate limited per user (429 `rate_limited`).
+      x-db-path: what_if_scenario_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, adjustments]
+              properties:
+                name: {type: string}
+                note: {type: string, nullable: true}
+                freeze_id: {type: string, format: uuid, nullable: true}
+                region_id: {type: integer, minimum: 1, nullable: true}
+                adjustments: {type: array, maxItems: 20, items: {type: object, additionalProperties: true}}
+                version: {type: integer, minimum: 1}
+              additionalProperties: false
+      responses:
+        '201':
+          description: Saved.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {description: Rate limited.}
+  /what-if/scenarios/{scenario_id}:
+    get:
+      tags: [dashboard]
+      operationId: whatIfScenarioGet
+      summary: One saved what-if scenario
+      description: |
+        0.15.2680. N-134. 404 while the interface feature `what_if` is off, for an unknown or hidden id, or for an id that is not a uuid. Dashboard `view`
+        (caller's regions).
+      x-db-path: what_if_scenario_get
+      parameters:
+      - {name: scenario_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The scenario.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [dashboard]
+      operationId: whatIfScenarioUpdate
+      summary: Update a saved what-if scenario (version required, audited)
+      description: |
+        0.15.2680. N-134. 404 while the interface feature `what_if` is off or for an unknown id. Needs the existing `overrides.reassign` grant (403
+        `action_forbidden` otherwise). `version` is required: send the version you read (422 `validation_failed` `required` without it, 409 `conflict` on a
+        stale one). Audit `what_if_scenario_update`. Rate limited per user (429 `rate_limited`).
+      x-db-path: what_if_scenario_save
+      parameters:
+      - {name: scenario_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, adjustments, version]
+              properties:
+                name: {type: string}
+                note: {type: string, nullable: true}
+                freeze_id: {type: string, format: uuid, nullable: true}
+                region_id: {type: integer, minimum: 1, nullable: true}
+                adjustments: {type: array, maxItems: 20, items: {type: object, additionalProperties: true}}
+                version: {type: integer, minimum: 1}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {description: Rate limited.}
+    delete:
+      tags: [dashboard]
+      operationId: whatIfScenarioHide
+      summary: Hide a saved what-if scenario (audited)
+      description: |
+        0.15.2680. N-134. 404 while the interface feature `what_if` is off or for an unknown id. Needs the existing `overrides.reassign` grant (403
+        `action_forbidden` otherwise). The scenario is hidden, never deleted. Audit `what_if_scenario_hide`.
+      x-db-path: what_if_scenario_hide
+      parameters:
+      - {name: scenario_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Hidden.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /me/notification-prefs:
     get:
       tags: [notifications]
