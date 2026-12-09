@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react';
-import { Download, Eye, FileText, Mail } from 'lucide-react';
+import { Download, Eye, FileText, Link2, Mail } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { postDownload } from '@/api/client';
-import { fetchReportSnapshot, useReportLibrary, useReportsSettings, useRunReport, type ReportRun } from '@/api/reports';
+import { fetchReportSnapshot, usePublicShareSwitch, useReportLibrary, useReportsSettings, useRunReport, type ReportRun } from '@/api/reports';
 import { PrintButton, PrintSheet } from '@/components/PrintSheet';
 import { ReportDeliveryLog } from '@/components/ReportDeliveryLog';
 import { ReportSchedulePanel } from '@/components/ReportSchedulePanel';
 import { ReportSendDialog } from '@/components/ReportSendDialog';
+import { ReportShareDialog } from '@/components/ReportShareDialog';
 import { Tip } from '@/components/Tip';
 import { useDownloadGate } from '@/lib/downloadGate';
 
@@ -48,6 +49,8 @@ export function ReportCenter() {
   const [snap, setSnap] = useState<ReportRun | null>(null);
   const [sending, setSending] = useState(false);
   const [sentOk, setSentOk] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const shareOn = usePublicShareSwitch().data?.enabled === true;
   const live = run.data && run.data.key === key ? run.data : undefined;
   const result = snap ?? live;
   const title = result ? (ar ? result.title_ar : result.title_en) : '';
@@ -118,6 +121,11 @@ export function ReportCenter() {
               <Tip text={t('reportCenter.send_hint')}>
                 {allowed.includes('email') && <button type="button" className="btn" data-testid="rc-send-open" aria-label={t('reportCenter.send')} disabled={!!snap} onClick={() => { setSentOk(false); setSending(true); }}><Mail size={16} />{t('reportCenter.send')}</button>}
               </Tip>
+              {shareOn && allowed.includes('email') && (
+                <Tip text={gate.exportLocked ? gate.note(true) : t('reportCenter.share_hint')}>
+                  <button type="button" className="btn" data-testid="rc-share-open" aria-label={t('reportCenter.share')} disabled={!!snap || gate.exportLocked} onClick={() => setSharing(true)}><Link2 size={16} />{t('reportCenter.share')}</button>
+                </Tip>
+              )}
               <PrintButton testId="rc-print" />
             </span>
           </div>
@@ -154,6 +162,7 @@ export function ReportCenter() {
       <ReportSendDialog reportKey={key} params={{ ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by as (typeof GROUP_BY)[number] } : {}) }} open={sending} onClose={() => setSending(false)} onSent={() => setSentOk(true)} />
       <ReportSchedulePanel reportKey={key} params={{ ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by } : {}) }} />
       <ReportDeliveryLog onOpenSnapshot={(id) => { void fetchReportSnapshot(id).then(setSnap).catch(() => undefined); }} />
+      {sharing && <ReportShareDialog reportKey={key} params={{ ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by as (typeof GROUP_BY)[number] } : {}), ...lp }} open onClose={() => setSharing(false)} />}
     </div>
   );
 }

@@ -122,7 +122,9 @@ export class JobRunsService implements OnApplicationBootstrap, OnModuleDestroy {
     return this.run('log_purge', async (tx) => {
       // migration 0055: the mail outbox (sent, given up, logged and suppressed mails older than mail.retention_days) goes with the logs
       const r = await tx.$queryRaw<{ a: bigint; b: bigint; c: bigint }[]>`SELECT log_purge_system_log() AS a, log_purge_security_log() AS b, mail_purge() AS c`;
-      return Number(r[0]?.a ?? 0) + Number(r[0]?.b ?? 0) + Number(r[0]?.c ?? 0);
+      // migration 8633: the saved report deliveries (figures, recipients, contacts) older than the retention of Settings > Reports are deleted for real
+      const d = await tx.$queryRaw<{ n: bigint }[]>`SELECT report_delivery_purge() AS n`;
+      return Number(r[0]?.a ?? 0) + Number(r[0]?.b ?? 0) + Number(r[0]?.c ?? 0) + Number(d[0]?.n ?? 0);
     });
   }
 }

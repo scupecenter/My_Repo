@@ -218,6 +218,8 @@ import { MeetingCarryController } from './meeting-carry/meeting-carry.controller
 import { MeetingCarryService } from './meeting-carry/meeting-carry.service';
 import { OpsLimitsController } from './ops/ops-limits.controller';
 import { OpsLimitsService } from './ops/ops-limits.service';
+import { EmailInController } from './security/email-in.controller';
+import { EmailInService } from './security/email-in.service';
 import { SigninBlockController } from './settings/signin-block.controller';
 import { SigninBlockService } from './settings/signin-block.service';
 import { SecurityLocksController } from './security/security-locks.controller';
@@ -244,6 +246,8 @@ import { UiIdentityService } from './settings/ui-identity.service';
 import { CapacityController } from './capacity/capacity.controller';
 import { CapacityService } from './capacity/capacity.service';
 import { ReportsController } from './reports/reports.controller';
+import { ReportSharesController } from './reports/report-shares.controller';
+import { ReportSharesService } from './reports/report-shares.service';
 import { ReportsService } from './reports/reports.service';
 import { ReportSchedulesService } from './reports/report-schedules.service';
 import { LoginPageController } from './settings/login-page.controller';
@@ -402,8 +406,9 @@ StartChecklistController,
 LinkTriggersController, 
 GuestAccessController,
       CapacityController,
-      ReportsController,
+      ReportsController, ReportSharesController,
       PartialCreditController, // 0.15.269 progress standards
+      EmailInController, // email-in (own line)
       SigninBlockController, // sign-in block (own line)
       DashboardFinanceController, // 0.15.206 (own line: the restricted financial summary)
       IssuesTrendController, // 0.15.869 (own line)
@@ -489,8 +494,9 @@ StartChecklistService,
 LinkTriggersService, 
 GuestAccessService,
       CapacityService, HealthChecks,
-      ReportsService, ReportSchedulesService,
+      ReportsService, ReportSchedulesService, ReportSharesService,
       PartialCreditService, // 0.15.269 progress standards
+      EmailInService, // email-in (own line)
       SigninBlockService, // sign-in block (own line)
       TaskChecklistService, // 0.15.887 (own line)
       TimeService, // 0.15.1452 (own line)
