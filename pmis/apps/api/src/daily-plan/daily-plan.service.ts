@@ -13,6 +13,7 @@ import { ProblemException, problems } from '../common/problem';
 import { isCalendarDate, oneParam } from '../common/query';
 import { uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { changedColumnsDetail } from '../templates/header-diff';
 
 type Query = Record<string, unknown>;
 type J = Record<string, unknown>;
@@ -215,7 +216,7 @@ export class DailyPlanService {
     const cols = cur[0].columns;
     const head = data.getRow(1);
     if (cols.some((c, i) => text(head.getCell(i + 1)) !== c.header)) {
-      return reject('checksum_mismatch', 'The header row of the file was changed. Use the template as it was issued, without adding, moving or renaming columns.');
+      return reject('checksum_mismatch', `The header row of the file was changed.${changedColumnsDetail(cols.map((c) => c.header), (cols.map((c) => c.header)).map((_, i) => text(head.getCell(i + 1))))} Use the template as it was issued, without adding, moving or renaming columns; download it again with the button below.`);
     }
     const rows: J[] = [];
     for (let r = 2; r <= data.rowCount; r++) {

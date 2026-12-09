@@ -209,6 +209,8 @@ describe('upload: rejections are logged and make no batch', () => {
     expect(res.status).toBe(422);
     expect(res.body).toMatchObject({ code: 'template_rejected', reason: 'checksum_mismatch' });
     expect((await logRows('checksum_mismatch'))[0]!.context).toMatchObject({ template_id: 'TPL-GECOL' });
+    // G3: the refusal names the changed column and the issued one
+    expect(String(res.body.detail)).toContain('column 2 reads "GECOL PR Number" but the template has "GECOL PR No."');
     // an extra column to the right
     const wider = await fillTemplate(dl.buffer, [], { edit: (wb) => { wb.getWorksheet('Data')!.getRow(1).getCell(40).value = 'Extra'; } });
     expect((await uploadFile(t.entry.api, wider)).body).toMatchObject({ reason: 'checksum_mismatch' });

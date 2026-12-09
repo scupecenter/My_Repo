@@ -15,6 +15,7 @@ import { DATA_SHEET, TPL_SHEET } from "../templates/templates.service";
 import type { UploadedFile } from "../templates/upload.interceptor";
 import { importMaxRows } from "../templates/upload.interceptor";
 import { guardXlsx } from "../templates/xlsx-guard";
+import { changedColumnsDetail } from '../templates/header-diff';
 
 const CODE = /^[A-Z][A-Za-z0-9]{1,40}$/;
 const reason = z.string().trim().min(3).max(1000);
@@ -355,7 +356,7 @@ export class ListCataloguesService {
     const headers = cur[0].columns.map((c) => c.header);
     const header = data.getRow(1);
     if (headers.some((h, i) => cellText(header.getCell(i + 1)) !== h))
-      return reject("checksum_mismatch", "The header row of the file was changed. Use the template as it was issued, without adding, moving or renaming columns.");
+      return reject("checksum_mismatch", `The header row of the file was changed.${changedColumnsDetail(headers, headers.map((_, i) => cellText(header.getCell(i + 1))))} Use the template as it was issued, without adding, moving or renaming columns; download it again with the button below.`);
 
     // the columns of TPL-LISTVALUES, in order (migration 0105)
     const keys = ["code", "label_en", "label_ar", "aliases", "colour", "parent_code", "sort_order"];
