@@ -1,5 +1,9 @@
 # feat(web): two widths for the top bar pop-overs (N-118)
 
+Status (checked against main 2026-12-09): 11 of 11 points executed, 0 open.
+
+## Done (verified 2026-12-09)
+
 Spec note for PR #774, written in the verification pass from the diff against its base branch (main). It states what the PR contains and adds no scope.
 
 ## Covering spec

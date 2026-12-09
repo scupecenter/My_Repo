@@ -1,5 +1,7 @@
 # SETTINGS-GAP A: System values screen, group `timing` (2026-12-03)
 
+Status (checked against main 2026-12-09): 9 of 9 points executed, 0 open.
+
 Request (Main, 2026-12-03 18:39 and 18:41): find options that the backend or config reads and no Settings page edits (non-security), and build each gap as a stacked draft PR.
 
 ## Audit method
@@ -23,10 +25,14 @@ One generic door for all later groups (B, C, D add rows to `system_values_catalo
 - API `GET`/`PUT /settings/system-values/{group}`; web card in Settings > Data > System values (admin only).
 
 ## Security and data
-New objects: three functions, owner `pmis_definer`, `REVOKE ALL FROM PUBLIC`, `EXECUTE` to `pmis_app`. No table, no RLS change, no role, no permission key, no grant on data. A save never changes existing rows; the readers pick the value up on the next call. Existing values in the settings table are shown as they are.
+New objects: three functions, owner `sham_definer`, `REVOKE ALL FROM PUBLIC`, `EXECUTE` to `sham_app`. No table, no RLS change, no role, no permission key, no grant on data. A save never changes existing rows; the readers pick the value up on the next call. Existing values in the settings table are shown as they are.
 
 ## Tests
-Web: defaults, bad value refused, save with reason, server refusals, limits helper. API: `system-values.test.ts` (needs Postgres, runs in CI). Migration mirrors are byte-identical.
+Web: defaults, bad value refused, save with reason, server refusals, limits helper. API: `system-values.test.ts` (needs the database, runs in CI). Migration mirrors are byte-identical.
 
 ## Rollback
 Functions only: `DROP FUNCTION admin_save_system_values(text,jsonb,text,integer), system_values_json(text), system_values_catalogue()`. Saved values stay in `settings` and keep applying; delete the four keys' rows to return to the code defaults only if wanted.
+
+## Done (verified 2026-12-09)
+
+system_values_catalogue, system_values_json, admin_save_system_values functions; GET/PUT /settings/system-values/{group} in contract; pages/settings/SystemValues.tsx + test; the four timing keys read with clamps

@@ -1,6 +1,8 @@
 # Regions managed in Lists (N-109)
 
-Status (checked against main 2026-12-04): appears built, 7 of 7 identifiers and paths it names exist in the code.
+Status (checked against main 2026-12-09): 9 of 9 points executed, 0 open.
+
+
 
 Decision: manage the regions in Lists like the other lists, no special setting.
 
@@ -22,3 +24,18 @@ Moving sites, users or plans from one region to another (done where they are edi
 
 ## N-044 (same PR)
 Decision: field roles default to all regions; each user's region is assigned later in Roles and permissions; show the site count per choice. The default already holds in the seed (`roles.default_all_regions = true`) and in the role form; the new part is `site_count` on `GET /regions` and the count in the five region pickers (Roles, Assign, User, Delegation, Invite). The export picker is unchanged.
+
+
+## Done (verified 2026-12-09)
+
+| # | point | evidence |
+|---|---|---|
+| 1 | Critical list Regions in Registers > Lists (add, edit EN/AR, reorder, hide), hide only | migration 0840_regions_in_lists |
+| 2 | regions table gains is_active, sort_order, version; ids limited 1..99 | 0840_regions_in_lists/migration.sql |
+| 3 | Trigger on list_values writes values through to regions (insert next id, update, delete refused) | 0840_regions_in_lists/migration.sql |
+| 4 | region_references(id) counts in sites, users, roles, delegations, plans, SLA rules, vendors; hide refused with in_use | 0840 migration line 19 and line 62 |
+| 5 | API validators widened from 1..7 to 1..99 (about 20 places) | max(99) validators, e.g. exports/master-export.service.ts; no fixed 1..7 left found in apps/api/src |
+| 6 | GET /regions returns active regions in list order; weekly region health lists the active regions | apps/api/src/regions/regions.service.ts |
+| 7 | Audit with a reason on every change | list edit path through the lists audit (0840 migration, lists service) |
+| 8 | N-044: site_count on GET /regions and the count in the five region pickers | regions.service.ts site_count; pickers listed in the PR |
+| 9 | N-044: field roles default to all regions (roles.default_all_regions) | seed and role form, per the file; not re-run here |

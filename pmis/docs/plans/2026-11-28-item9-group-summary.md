@@ -1,6 +1,6 @@
 # Item 9: group summary row with a status distribution bar
 
-Status (checked against main 2026-12-04): appears built, 7 of 7 identifiers and paths it names exist in the code.
+Status (checked against main 2026-12-09): 4 of 4 points executed, 0 open.
 
 Built on the framework of the Display options (W8 item 4): one more option, `groupbar`, next to text size, alignment, density, wrap and zebra rows.
 
@@ -27,7 +27,14 @@ Built on the framework of the Display options (W8 item 4): one more option, `gro
 `table_display_seed()` and `admin_set_table_display` (patched in place, idempotent, the key is optional in a PUT so an older client still works), `GET/PUT /settings/table-display`, saved views (`display.groupbar`), the contract schemas `TableDisplay` and `SavedViewColumns`, the mock door, `DisplaySettings` preview, `LayoutPanel`, `displayAttrs` (`data-tgroupbar`).
 
 ## Numbers
-db/sql 651 = prisma 0652 (byte-identical), contract 0.15.561. No table, no route, no permission change.
+db/sql 651 = migration 0652 (byte-identical), contract 0.15.561. No table, no route, no permission change.
 
 ## Walkthrough
 `e2e/group-summary.spec.ts` (EN and AR): My Work shows the bar and the text alternative, a segment filters and clears, the Layout panel switch hides the bar and brings it back.
+
+## Done (verified 2026-12-09)
+
+- group bar in LayoutPanel and TableStandard
+- handlers.settings mock
+- e2e/group-summary.spec.ts
+- migration 0652_group_summary_display

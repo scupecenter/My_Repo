@@ -1,5 +1,7 @@
 # feat(warehouse): preferred supplier and supplier list per item (WH-10)
 
+Status (checked against main 2026-12-09): 5 of 5 points executed, 0 open.
+
 Spec note for PR #1612, extracted from the diff against its base branch (`main`). It states what the PR contains and adds no scope.
 
 ## Covering spec
@@ -60,3 +62,11 @@ Tests:
 Docs:
 - `docs/changelog-fragments/2026-12-01-wh-item-suppliers.md`
 - `docs/spec/warehouse-item-suppliers.md`
+
+## Done (verified 2026-12-09)
+
+- 1541_wh_item_suppliers + mirror
+- both routes in warehouse.controller.ts
+- pages/WarehouseItemSuppliers.tsx + warehouseItemSuppliers.test.tsx
+- warehouse-logistics.test.ts
+- fragment and spec doc on main

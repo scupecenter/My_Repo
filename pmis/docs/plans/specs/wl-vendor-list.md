@@ -1,5 +1,9 @@
 # WL vendor from the WLVendor list (audit B1)
 
+Status (checked against main 2026-12-09): 5 of 5 points executed, 0 open.
+
+## Done (verified 2026-12-09)
+
 Problem: the WL vendor of a region (`warehouse_region_vendors`) and of a need rule (`quantity_rule.wl_vendor`) was the fixed pair Cambium / Intracom in the table CHECK, two SQL functions, the API zod schemas and the Warehouse picker. A new vendor needed a migration, while the as-built register already used the WLVendor list.
 
 Design (reuse, nothing new to maintain):

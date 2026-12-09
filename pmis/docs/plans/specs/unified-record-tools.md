@@ -1,6 +1,6 @@
 # FINAL-U3: one shared Export / History / Documents / Linked-records panel (batch 1)
 
-Status (checked against main 2026-12-04): appears built, 11 of 11 identifiers and paths it names exist in the code.
+Status (checked against main 2026-12-09): 12 of 12 points executed, 0 open.
 
 Front end only: no migration, no contract change, no grant or permission change.
 
@@ -36,3 +36,9 @@ Nothing here is a parallel implementation: each piece delegates to the existing 
 ## Rollout
 
 Pure front end; test ids of the moved buttons are unchanged, so the existing tests hold. Batch 2 follows as its own PR.
+
+## Done (verified 2026-12-09)
+
+- components/RecordTools.tsx (ExportMenu, HistoryPanel, DocumentsPanel, LinkedRecordsPanel)
+- useViewExport in components/ExportDialog.tsx
+- the extra-item and bulk-bar wiring (TemplateExportMenu.tsx)

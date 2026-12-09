@@ -1,6 +1,16 @@
 # m124 (B1): copy a record to other sites (draft spec, nothing built)
 
-Status: draft for the owner's review. This PR changes only this doc. Row wording: "Copy a record to other sites."
+Status (checked against main 2026-12-09): 0 of 12 points executed, 12 open.
+
+## Open points (checked 2026-12-09 against main 554222c87aaa)
+
+- API: `POST /registers/:key/records/:id/copy-to-sites` — no such route on main; migrations 1415 and 1416 absent (was open in #1503).
+- Field-copy rules (copyable-by-default list; caller may narrow; document slots not copied) — not built.
+- Per-site rights check with skipped-site reporting — not built.
+- UI action on the record drawer and the table row menu with the site picker, field checklist and result list — not built.
+- Partial success, one audit row per copy plus one per request, idempotency per (source, target site) — not built.
+- Tests (three sites, one without right, duplicate-number warning, locked target, source unchanged, EN/AR labels) — not built.
+- The chosen defaults, connections updates (openapi, relations map, HANDOVER, EN/AR keys, tests, changelog fragment) and the rest of the proposal — open.
 
 Carrier check (2026-12-04, against main and open PR heads): part 3 of 3 (copy to sites on the drawer and row menu; migrations 1415 and 1416) is open in #1503. Not on main.
 
@@ -26,3 +36,7 @@ No sync between copies after creation. No copy of approved state. No change to p
 3. Maximum number of sites per request. **Chosen: a cap from Settings, default 25.**
 
 Connections to update when built: openapi, relations map, HANDOVER, EN/AR keys, tests, changelog fragment.
+
+## Done (verified 2026-12-09)
+
+No point verified on main.

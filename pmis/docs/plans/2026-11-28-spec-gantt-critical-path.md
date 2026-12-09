@@ -1,6 +1,6 @@
 # Spec: critical path on the Gantt (web only, stacked on the Gantt dependencies PR)
 
-Status (checked against main 2026-12-04): built, code found: `criticalPath` in `apps/web/src/lib/gantt.ts`.
+Status (checked against main 2026-12-09): 4 of 4 points executed, 0 open.
 
 Choices
 - The model of the Gantt is a chain: each stage or gate waits for the one before it (finish to start). In a chain nothing has slack, so the critical path is every dated stage that is still open; a stage with an actual date cannot move the finish. This is stated in the screen, not hidden.
@@ -15,3 +15,10 @@ Choices
 - Screen: float chip on each open stage (critical, near, ok), a summary line, negative float counted. Display only.
 - Not in this item: the engine can take real parallel predecessors, but the site data has only the chain, so a chain shows float only against a deadline.
 - Tests: `lib/cpm.test.ts`, `lib/gantt.test.ts`, `components/SiteGantt.test.tsx`, `apps/api/test/ui-features.test.ts`.
+
+## Done (verified 2026-12-09)
+
+- criticalPath in lib/gantt.ts
+- lib/cpm.ts with lib/cpm.test.ts
+- 8903_cpm_settings + byte-identical mirror
+- components/SiteGantt.test.tsx

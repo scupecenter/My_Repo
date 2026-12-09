@@ -1,5 +1,9 @@
 # Plan: delegation modules (gap 34)
 
+Status (checked against main 2026-12-09): 4 of 4 points executed, 0 open.
+
+## Done (verified 2026-12-09)
+
 Spec: `docs/specs/g34-delegation-modules.md`.
 
 1. `delegation-modules.ts`: grants from modules, modules from grants.

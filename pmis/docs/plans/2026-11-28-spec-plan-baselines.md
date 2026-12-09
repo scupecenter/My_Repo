@@ -1,6 +1,6 @@
 # Spec: plan baselines, freeze and variance (contract 0.15.480, migration 0621)
 
-Status (checked against main 2026-12-04): appears built, 7 of 7 identifiers and paths it names exist in the code.
+Status (checked against main 2026-12-09): 9 of 9 points executed, 0 open.
 
 Choices
 - The official baselines (`baseline_versions`, `baseline_entries`, approved versions) already drive the sites and the dashboard. They are not touched. A freeze is an independent copy (`plan_freezes`, `plan_freeze_rows`: site, region, milestone, date), so a later re-baseline cannot change what a freeze says. No foreign key to sites, so the rows never block a site change.
@@ -11,3 +11,7 @@ Choices
 - Screen: Reports > Workload, section "Plan baselines". English and Arabic, tooltips, tests, mock handlers.
 
 Not done on purpose: comparing two frozen plans with each other; changing official baselines from here.
+
+## Done (verified 2026-12-09)
+
+db/sql/620_plan_freezes.sql (mirror of 0621); plan_freeze_create audit; plan_freeze_hide and plan_freeze_report functions; plan-freeze references in web (Reports > Workload)

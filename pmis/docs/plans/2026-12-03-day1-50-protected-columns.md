@@ -1,7 +1,6 @@
 # DAY1-50 protected columns, phase 1: the dependency report in the delete dialog
 
-Status: built (migration 1876, contract 0.15.1876). The protected-columns row is answered in phases;
-phase 1 is the dependency report in the delete dialog.
+Status (checked against main 2026-12-09): 3 of 3 points executed, 0 open.
 
 ## The ask
 Before an admin deletes or deactivates a register column, the delete dialog shows what depends on the column,
@@ -27,3 +26,9 @@ so the decision is taken with the dependents in view. The report informs; it doe
 ## Tests
 - Web: `RegisterColumnsDeleteDeps.test.tsx` (the report renders with the dependents named).
 - API: CI (`register-columns.test.ts` needs a database).
+
+## Done (verified 2026-12-09)
+
+- migration 1876_column_delete_dependencies
+- RegisterColumnsDeleteDeps.test.tsx
+- register-columns.test.ts

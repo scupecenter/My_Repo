@@ -1,6 +1,14 @@
 # Register grid row grouping (XL-7): collapsible groups with subtotals
 
-Status (checked against main 2026-12-04): partly built or renamed since, 12 of 18 identifiers and paths it names exist in the code. Check the code before relying on the rest.
+Status (checked against main 2026-12-09): 5 of 37 points executed, 32 open.
+
+## Open points (checked 2026-12-09 against main 554222c87aaa)
+
+- Settings switch `ui.features.grid_groups` (migration 1411) — absent on main (was open in #1521, #1523 and #1844).
+- `GET /registers/:key/records/groups` route and its contract — absent on main.
+- Per-device collapse ids `reg-group:<key>` — absent on main.
+- Multi-level groups saved with the view (migration 0992, was open in #1063) — not on main.
+- The grouped grid render, Layout panel "Group by / Then by" controls, caps and 422 rules, saved-view `columns.group`/`grp` handling and the remaining new behaviour of sections 3.1 to 3.3 — unexecuted; all new behaviour in this spec is open.
 
 Carrier check (2026-12-04, against main and open PR heads): migration 992 (multi-level groups saved with the view) is open in #1063; migration 1411 (grid_groups) is open in #1521, #1523 and #1844. Not on main.
 
@@ -90,3 +98,10 @@ Migration range 1411-1414 and contract numbers 0.15.1411+ re-scanned across all 
 - **`GroupSummary` / `display.groupbar`** is not used: its status bar counts the loaded rows only, which section 3.2 rules out.
 - **Range selection, copy, paste and fill-down** work inside one group (shift-click extends only within the group; a fold or a change of the group keys ends the selection), as section 3.2 says.
 - **Saved views**: the view carries `grp` like the other layout keys (the server stores view filters as an opaque object, so no migration or contract change). A column the reader cannot see is not in their field list, so the grouping falls away on their side; the endpoint answers 422 for such a column.
+
+## Done (verified 2026-12-09)
+
+- `GroupSummary` component — on main.
+- `display.groupbar` in the Layout panel — on main.
+- `GroupBands` (`TableStandard.tsx`, used by Sites.tsx) — on main.
+- The remaining executed points are the other "what exists today" rows of section 1 (register board grouping, server `columnValues`/`recordTotals`, totals row, saved views), which predate this spec.

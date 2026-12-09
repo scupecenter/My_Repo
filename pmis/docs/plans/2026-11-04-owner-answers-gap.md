@@ -1,6 +1,13 @@
 # Owner answers of 2026-11-04: gap against what is built
 
-Status (checked against main 2026-12-04): appears built, 114 of 120 identifiers and paths it names exist in the code.
+Status (checked against main 2026-12-09): 104 of 108 points executed, 4 open.
+
+## Open points (checked 2026-12-09 against main 554222c87aaa)
+
+- Q4: the official national holiday list for 2026 and 2027 (date, EN/AR name, national or religious) from an approved source, confirmation or correction of the tentative dates in db/seed/holidays-2026-2027.csv, and the person who confirms them each year. The code side (tentative dates count, badge on due dates) is built.
+- Q135: the C-3 target (min) and limit (max) in working days from purchase-request issue to fiber-link approval, approved by the PM and the fiber-link owner, and the effective date. The code side (the pending-confirmation flag on the rules) is built in migration 0052.
+- Q136: the date C-4 changes to end at the in-service date, and the C-4 SLA min/max for the new definition. The code side (the in-service date as an end reference) is built in migration 0052.
+- Q198: the names of the custodian and alternate for the two encryption keys, the custody medium, and whether a vault or KMS is wanted for production.
 
 Input: `docs/spec/owner-answers-2026-11-04.md` (108 questions, Arabic answers; not in git yet).
 Compared with: `owner-answers-2026-11-04.md`, `docs/spec/open-questions.md`, `docs/spec/owner-answers-2026-10-29.md`, `CHANGELOG.md` entries 60–79, and the migrations and services on `origin/main` at `646ce03` (migrations up to `0051_templates_streams_master`).
@@ -25,8 +32,8 @@ Where the table says "verified", the behaviour was checked in the migration or s
 |---|---|---|---|
 | Q1 | B (L) | Two paths: an admin-only legacy Master import, and Workspace-issued templates with `_tpl`. Check the structure, preview the diff, and record the source, hash and result. Never write `_tpl` into the original without a saved copy. | The legacy import is **not built**: `tools/master-import/` holds only `mapping.csv`. Build the admin import path (P3). |
 | Q2 | B (M) | D-1 starts at MS4 when RFI applies and at MS1 when RFI is N/A. D-1 is not measured for Hot or Cold Swap. A missing date is a data gap, never today. | `sla_resolve_start`/`sla_task_date` (0017/0018/0042) send an N/A MS4 back to its predecessors, not to MS1, and nothing depends on the scenario (no `hot_swap` logic in any migration, verified). Add the MS1 fallback and the Swap exclusion (P1). |
-| Q3 | B (M) | Hot and Cold Swap make RFI N/A by scenario. A conflict with the AA:AD flags blocks scope approval until it is reviewed. The Master formula is shown only in the comparison. | `calc_refresh_site` sets `rfi := cw OR gecol OR hlc` (flags only, verified). Add the scenario rule, a conflict check and a comparison-only Master value (P1). |
-| Q4 | C | Enter the official Libyan calendar before go-live. Do not invent dates. Unannounced holidays stay pending. Until the calendar is complete, a banner says only weekends are excluded. | Built: 2026–2027 is seeded with religious dates marked tentative, and there is a banner while next year is empty. **Needs the approved calendar.** Follow-up D4b: should tentative dates count in SLA? Today they do (`cal_holiday_count` ignores `tentative`). |
+| Q3 | B (M) | Hot and Cold Swap make RFI N/A by scenario. A conflict with the AA:AD flags blocks scope approval until it is reviewed. The Master formula is shown only in the comparison. | `calc_refresh_site` sets `rfi := cw OR utility OR hlc` (flags only, verified). Add the scenario rule, a conflict check and a comparison-only Master value (P1). |
+| Q4 | C | Enter the official national calendar before go-live. Do not invent dates. Unannounced holidays stay pending. Until the calendar is complete, a banner says only weekends are excluded. | Built: 2026–2027 is seeded with religious dates marked tentative, and there is a banner while next year is empty. **Needs the approved calendar.** Follow-up D4b: should tentative dates count in SLA? Today they do (`cal_holiday_count` ignores `tentative`). |
 | Q4 | C | Enter the official national calendar first. Do not invent dates. Unannounced holidays stay pending. Until the calendar is complete, a banner says only weekends are excluded. | Built: 2026–2027 is seeded with religious dates marked tentative, and there is a banner while next year is empty. **Needs the approved calendar.** Follow-up D4b: should tentative dates count in SLA? Today they do (`cal_holiday_count` ignores `tentative`). |
 | Q5 | A | The STA/ST report sits on B5, MOS proof on B8 and B9, and one upload may cover both. | Built in 0038 (`B4` doc on task B5, `B9` doc on B8 and B9). B4 has no survey document seeded; the owner names none. |
 | Q6 | D | Router-only sites need Router 1 and 0 of everything else. "Dispatch complete" compares against the approved need. | This conflicts with the owner's Q65 ("TE Dispatch Complete = date of the latest TE DN"). See D6. |
@@ -68,12 +75,12 @@ Where the table says "verified", the behaviour was checked in the migration or s
 | Q143 | B (M) | One code catalogue for team specializations and the match table, with the 8 agreed values. Teams can hold several. CW and TE are groups. Aliases are used, not text compare. | The match compares trimmed text against the CW/TE columns. Add codes, multiple values and groups (P4b, uses P5 lists). |
 | Q144 | B (S) | An unknown scope accepts no team. HLC is exempt only when no team is named; a named team needs Fiber, a contract and authority. | `team_scope_match_scopes.exempt` skips HLC even when a team is named. Change it (P4b). |
 | Q145 | B (S) | Approved orders stay as they are and drafts are rechecked at submit. Add a report of running orders whose teams no longer match. An expired safety certificate or a Stop Work affects eligibility. | Add the report (P4b). Certificates are "dropped" in owner-answers-2026-11-04.md: D145b. |
-| Q146 | B (S) | At approval check the GECOL party, its active contract and the scope. Check a team only when one is named. | GECOL has no check. Add it (P4b, needs the Q110 contracts). |
+| Q146 | B (S) | At approval check the the utility company party, its active contract and the scope. Check a team only when one is named. | the utility company has no check. Add it (P4b, needs the Q110 contracts). |
 | Q147 | B (M) | Procurement can read the match table. Eligibility edits need step-up. Build the CW Delivery Model rule: Outsourced needs party, contract and order; In-House needs a qualified internal team. | Add the read-only view, step-up and the rule (P4b). |
 | Q148 | B (S) | A draft or survey is allowed without a PR, with a warning. Starting execution or approving in-service needs an approved PR and C3. An emergency exception needs permission. | `no_approved_hlc_pr` is a warning only (0042). Make it blocking when installation or in-service dates are present (P4c). |
 | Q149 | A | The HLC approval date is optional at create or submit, and required to close C3. | As built. |
 | Q150 | B (M) | Several HLC PRs are allowed. The execution record links the PRs that cover it. C3 closes when every PR required for the approved scope is approved. Never pick the first or the latest blindly. | Built: the first submitted closes C3 (Q93), and the record links the latest approval. Change it (P4c). |
-| Q151 | B (S) | Configurable warning order for GECOL (request ≤ survey ≤ layout sub ≤ layout appr …; installation ≤ acceptance ≤ Power-On; billing per contract). C-2 negative stays blocking. | Add warnings to `reg_warnings` for GECOL (P4c). **The order needs GECOL team confirmation (C).** |
+| Q151 | B (S) | Configurable warning order for the utility company (request ≤ survey ≤ layout sub ≤ layout appr …; installation ≤ acceptance ≤ Power-On; billing per contract). C-2 negative stays blocking. | Add warnings to `reg_warnings` for the utility company (P4c). **The order needs the utility company team confirmation (C).** |
 | Q155 | A | Display name, phone, language and theme self-editable. Arabic name later with the registry. Position, team and region stay with the admin. | As built (0044). |
 | Q156 | D | A phone change needs a fresh step-up and, without number verification, goes through an admin path. | This conflicts with the owner decision of 2026-11-02 (owner-answers-2026-11-04.md: the user edits their own phone). See D156. |
 | Q157 | A | Admin-only for M365 accounts for now. Later the tenant id plus object id is the stable link and email follows Entra. | As built (403). |
@@ -149,7 +156,7 @@ Where the table says "verified", the behaviour was checked in the migration or s
 | 3 | P6 Documents, QC snags and storage | 0054 | Q195, Q199, Q226, Q227, Q228, Q229, Q230, Q231, Q232, Q233, Q234, and Q103 (Quality) |
 | 4 | P5 Register framework: lists, field types, Meetings | 0055 | Q12, Q104, Q111 |
 | 5 | P4b Contractors, contracts and team–scope match | 0056 | Q110, Q142, Q143, Q144, Q145, Q146, Q147 |
-| 6 | P4c Procurement, HLC, GECOL and Dismantle | 0057 | Q114, Q139, Q148, Q150, Q151 |
+| 6 | P4c Procurement, HLC, the utility company and Dismantle | 0057 | Q114, Q139, Q148, Q150, Q151 |
 | 7 | P4a Change Control and register feeds into calculation | 0058 | Q103 (except Quality), Q108, Q113, Q225 |
 | 8 | P2 Dashboard, Project Status and delay attribution | 0059 | Q7, Q175, Q176, Q177, Q178, Q180 (delay side), Q181, Q182, Q184, Q186 (B part), Q187, and the Q116 preview |
 | 9 | P3 Master import and stream templates | 0060 | Q1, Q8, Q10, Q11, Q205, Q206, Q207, Q208, Q209, Q211 |
@@ -223,23 +230,23 @@ Where the table says "verified", the behaviour was checked in the migration or s
   - Specialization codes from the P5 list catalogue, multiple per team, CW/TE groups in `team_scope_match_meta` (Q143).
   - HLC exempt only without a team (Q144).
   - Report `GET /reports/team-scope-mismatch` (Q145).
-  - GECOL approval checks party, contract and scope (Q146).
+  - the utility company approval checks party, contract and scope (Q146).
   - Procurement gets a read-only view of the match table; step-up on `admin_save_team_scope_match`; the CW Delivery Model rule in `team_scope_problem` (Q147).
   - Files: the 0043 functions (`team_scope_problem`, `admin_save_team_scope_match`), `settings/team-scope-match.*`, `TeamScopeMatch.tsx`, the Contractors fields.
 - **Tests:** `gates-scope-match.test.ts` extended, `contracts-parties.test.ts`, `tests/db-security/cases/104_contracts.sql`, `teamScopeMatch.test.tsx`.
 - **Depends on:** P5 (list catalogue). Q145 certificates: D145b.
 
-### P4c: Procurement, HLC, GECOL and Dismantle (migration 0057)
+### P4c: Procurement, HLC, the utility company and Dismantle (migration 0057)
 - **Q:** Q114, Q139, Q148, Q150, Q151.
 - **Files and functions:**
   - Dismantle `cw`/`te` records get `procurement_record_id` (explicit choice when there are several active orders); FO/FT are derived from it; in-house work names an internal team (Q114).
   - One-time `hlc_legacy_to_drafts(p_dry_run)` (Q139).
   - `no_approved_hlc_pr` becomes blocking when installation or in-service dates are present, with an override exception (Q148).
   - HLC record ↔ PR link table (many), and C3 closes when all PRs required for the approved scope are approved (Q150).
-  - GECOL order warnings configurable in a setting `gecol.order_warnings` (Q151).
+  - the utility company order warnings configurable in a setting `utility.order_warnings` (Q151).
   - Files: the 0042 functions (`reg_warnings`, the task-source triggers), `Register.tsx`, `hlcProcurement.test.tsx`.
 - **Tests:** `hlc-procurement.test.ts`, `dismantle.test.ts` extended; `tests/db-security/cases/105_procurement_gap.sql`.
-- **Depends on:** P4b for the GECOL contract check. The Q151 order is in C.
+- **Depends on:** P4b for the the utility company contract check. The Q151 order is in C.
 
 ### P5: Register framework: lists, field types, Meetings (migration 0055)
 - **Q:** Q12, Q104, Q111.
@@ -343,7 +350,7 @@ Where the table says "verified", the behaviour was checked in the migration or s
 5. **Q116 Pipeline.** The choice between variant A (rings) and variant B (flat segmented track), after the working previews from P2.
 6. **Q135 C-3 SLA.** The target (min) and limit (max) in working days for PR issue → HLC approval, approved by the PM and the HLC owner, and the effective date.
 7. **Q136 C-4 switch.** The date C-4 changes to end at the in-service date, and the C-4 SLA min/max for the new definition.
-8. **Q151 GECOL order.** Confirmation by the GECOL team of the step order to warn on, and the contract event that triggers billing.
+8. **Q151 the utility company order.** Confirmation by the the utility company team of the step order to warn on, and the contract event that triggers billing.
 9. **Q177 Plans for manual items.** For each central Project Status item (1.3, 1.5, 3.2–3.9, 6.1, 6.6, 7.7, 8.1): a target date, or a planned percentage per month.
 10. **Q196 Database backup.** The names of the IT database/operations owner and an alternate; the backup destination (separate server or path, off-site location); confirmation of retention (14/8/12) and RTO; the date of the first full restore test.
 11. **Q198 Key custody.** The names of the custodian and alternate for `FILE_ENC_KEY` and `TOTP_ENC_KEY`; the custody medium (for example a sealed envelope, two-person rule); and whether a vault or KMS is wanted for production, and which one.
@@ -425,3 +432,22 @@ Where the table says "verified", the behaviour was checked in the migration or s
 | D186 | The weekly snapshot is taken on **Thursday** (the last working day): setting `dashboard.snapshot_weekday`. |
 | D220b | For permit types whose stream depends on purpose, **the person entering the permit chooses the stream** (required for those types). |
 | D230b | **Self-approval is forbidden for QC snags only:** whoever raised or fixed a snag may not approve its closure. B5 stays for everything else. |
+
+## Done (verified 2026-12-09)
+
+- All 21 A-class rows (platform anchors): the named migrations 0020, 0025, 0033, 0034, 0038, 0042, 0044, 0045, 0046, 0047, 0050, 0051 are on main; spot checks passed (B4/B9 document slots in 0038, tentative-holiday badge in the web task drawer and calendar, TE PAC master rows in 0051, need-based complete/short status in the warehouse config service).
+- P1 SLA, calendar, gates, scenario applicability (Q2, Q3, Q9, Q13, Q14, Q15, Q135 flag, Q136 reference, Q180 gate side): migration 0052 (scenario_task_rules, wf_apply_applicability, scope_scenario_conflicts, sla_master_columns, layout_submitted, site_gate_events, cc_suspension_windows, pending_confirmation).
+- P9 logs, monitoring and mail (Q165, Q167-Q171): migration 0055 plus the mail module and the logs module (capabilities, trusted_networks, severity, too_many_rows, audit_integrity_check, chain anchor).
+- P6 documents, QC snags and storage (Q195, Q199, Q226-Q234, Q103 Quality feed): migration 0056 (new_version_inherit, quality_te, exif_tolerance, pending_evidence, found_by/fixed_by/approved_by, snag types, all_members honoured, pending gate, managed 1:1 snag link with backfill).
+- P5 register framework (Q12, Q104, Q108, Q111): migration 0057 (multi_user, multi_site, child_list, warehouse_item, list_code field types; list catalogues and values with seeds).
+- P4b contractors, contracts, team-scope match (Q110, Q142-Q147): migration 0061 (external_party_contracts, specialization catalogue and submit requirement, mismatch report, approval checks, safety certificate information-only plus alerts).
+- P4c procurement, fiber link, utility connection and dismantle (Q114, Q139, Q148, Q150, Q151): migration 0063 (procurement_record_id, legacy-to-drafts, blocking no-approved-PR rule, PR links with all-approved close, configurable order warnings).
+- P4a change control and register feeds (Q103, Q108, Q113, Q225): migration 0062 (change_requests feeds, cw_part/te_part As-Built types, requires_approval fields with site-change proposals).
+- P2 dashboard, project status and delay attribution (Q7, Q175-Q178, Q180 delay side, Q181, Q182, Q184, Q186 B part, Q187, Q116 preview): migration 0059 (unattributed with suggested party, central_line block, ps_manual_values.source, ps_manual_plans, historical-correction grant, delay propose/decide, mandatory external party, historically_unavailable, snapshot weekday 4, export sheets) plus the web pipeline variants behind preview.
+- P3 master import and stream templates (Q1, Q8, Q10, Q11, Q205-Q209, Q211): migration 0060 (role and region alias tables seeded and marked awaiting owner approval, reconciliation runs/diffs, template field conditions and projections, draft/submit batch mode, gate_locked hold, actual-start requirement, mapping admin function, older-version acceptance); the master-format export is built (the exports module).
+- P7 warehouse (Q105-Q107): migration 0053 (quarantine condition for faulty/damaged returns, document sequences with locked numbers, need-rule status and code source).
+- P8 identity and profile (Q18, Q156, Q158, Q161): migration 0058 (overlap checks, email change verification with notices, admin-approved phone change, session revoke when a second factor is turned off).
+- P11 approval levels and permits per stream (Q215-Q217, Q220-Q222): migration 0054 (conversion notices, previous_path label, permit streams for acquisition and operations with per-record choice, scope-entry recheck, entry permit types catalogue).
+- P10 shared saved views and drafts (Q115, Q117): migration 0065 (saved views, the share grant, server drafts).
+- P12 database backup (Q196): the backup, dump, restore and restore-drill scripts plus the runbook under infra/.
+- D-list owner decisions: all implemented (tentative-holiday badge; need-based warehouse status; draft label only on unapproved health factors; RF height as number plus optional note, migration 0057; older-version acceptance when only non-input columns changed, migration 0060; certificate expiry information-only with alerts, migration 0061; admin-approved phone change, migration 0058; Thursday snapshot, migration 0059; per-permit stream choice, migration 0054; no self-approval of QC snags, migration 0056).

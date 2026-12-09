@@ -1,5 +1,7 @@
 # ENG-24: one shared notification engine (default OFF)
 
+Status (checked against main 2026-12-09): 1 of 1 points executed, 0 open.
+
 Spec note for PR #1943, extracted from the diff against its base branch (`main`). It states what the PR contains and adds no scope.
 
 ## Covering spec
@@ -80,3 +82,7 @@ Tests:
 Docs:
 - `docs/changelog-fragments/2026-12-02-unified-notifications.md`
 - `docs/spec/4919-unified-notifications.md`
+
+## Done (verified 2026-12-09)
+
+#1943 merged; all six migration mirrors, the route, tests and the spec doc on main

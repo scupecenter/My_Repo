@@ -1,5 +1,9 @@
 # feat(di4): learned mappings from the review queue
 
+Status (checked against main 2026-12-09): 10 of 10 points executed, 0 open.
+
+## Done (verified 2026-12-09)
+
 Spec note for PR #892, written in the verification pass from the diff against its base branch (main). It states what the PR contains and adds no scope.
 
 ## Covering spec

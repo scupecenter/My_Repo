@@ -1,5 +1,7 @@
 # R7 add-on: outbound kinds for safety certificates, alert rules, issues (draft)
 
+Status (checked against main 2026-12-09): 1 of 1 points executed, 0 open.
+
 Spec note for PR #1649, extracted from the diff against its base branch (`main`). It states what the PR contains and adds no scope.
 
 ## Covering spec
@@ -57,3 +59,7 @@ Tests:
 Docs:
 - `docs/changelog-fragments/2026-12-01-outbound-more-kinds-2.md`
 - `docs/changelog-fragments/2026-12-01-outbound-more-kinds.md`
+
+## Done (verified 2026-12-09)
+
+#1649 merged; both mirrors and both test files on main

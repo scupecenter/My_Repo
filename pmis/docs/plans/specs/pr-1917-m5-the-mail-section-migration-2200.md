@@ -1,5 +1,8 @@
 # M5: the Mail section (migration 2200)
 
+Status (checked against main 2026-12-09): 9 of 9 points executed, 0 open.
+
+
 Spec note for PR #1917, extracted from the diff against its base branch (`main`). It states what the PR contains and adds no scope.
 
 ## Covering spec
@@ -119,3 +122,18 @@ Tests:
 Docs:
 - `docs/changelog-fragments/2026-12-02-mail-section.md`
 - `docs/spec/2200-mail-section.md`
+
+
+## Done (verified 2026-12-09)
+
+| # | point | evidence |
+|---|---|---|
+| 1 | Migration 2200_mail_section with db/sql mirror | apps/api/prisma/migrations/2200_mail_section |
+| 2 | Mailbox API: module on/off, account get/put/delete, sync, messages list/get/read, send, sync-log (11 routes) | apps/api/src/mailbox/mailbox.controller.ts routes module, account, sync, messages, messages/:id, read, send, sync-log; openapi /mailbox/* |
+| 3 | Shared inbox API: list, put, items list/post, claim, done | mailbox.controller.ts shared routes; openapi /mailbox/shared* |
+| 4 | Providers: Graph per-user OAuth, on-prem EWS, on-prem IMAP | apps/api/src/mailbox/providers.ts header |
+| 5 | Module is off by default; the switch needs reason, step-up and version; admin only | apps/api/test/mail-module.test.ts |
+| 6 | Permission catalogue entry mail.self; nav item Mail | permissions/catalogue.ts line 32; components/navItems.ts line 8 |
+| 7 | Web: MailPage (inbox, open, compose and send, shared claim), MailSettings (module off with reason, connect mailbox), api/mailbox.ts, mock handlers | pages/mail/MailPage.tsx and test; pages/settings/MailSettings.tsx and test; api/mailbox.ts; mocks/handlers.mailbox.ts |
+| 8 | 196 EN and 196 AR strings; settings where-used entries; nav layout tests | i18n files; pages/settings/settingsWhereUsed.ts; navLayout tests listed in the PR |
+| 9 | Docs: docs/spec/2200-mail-section.md and changelog fragment | both files exist on main |

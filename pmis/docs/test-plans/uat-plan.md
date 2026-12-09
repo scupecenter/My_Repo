@@ -1,6 +1,13 @@
 # User acceptance test (UAT) plan
 
-Status (checked against main 2026-12-04): a procedure for the business users before go-live; it has no code to check. Not run yet as far as this repository shows (no recorded results).
+Status (checked against main 2026-12-09): 0 of 28 points executed, 28 open.
+
+## Open points (checked 2026-12-09 against main 554222c87aaa)
+
+- the whole UAT: setup (environment, accounts, duration, testers, defect logging)
+- entry and exit criteria
+- scenarios U01-U19
+- and the signed record. No run results are recorded anywhere in the repository
 
 Purpose: the business users confirm, on a copy of the real data, that Sham PMIS does their daily work before go-live. It does not
 replace the automated tests (CI) or the load test (`docs/ops/load-test.md`).
@@ -31,10 +38,10 @@ Each scenario: who, steps, pass condition. Run on real sites of the tester's reg
 |---|---|---|---|
 | U01 | Sign in | sign in, change language (Arabic and English), sign out; wrong password is refused | each works; layout mirrors in Arabic |
 | U02 | Visibility | a regional user sees only their regions; a viewer cannot edit | nothing outside the scope appears in lists, search, exports |
-| U03 | Site Master | find a site, open its card, filter, sort, save a view, export | the numbers equal the Excel Master for the sampled sites |
+| U03 | Site Master | find a site, open its card, filter, sort, save a view, export | the numbers equal the spreadsheet Master for the sampled sites |
 | U04 | Tasks | open a task, upload the required documents, submit, approve at each level, return a task | status and gates follow the workflow; audit rows exist |
 | U05 | Delay and SLA | a late task shows the delay and its cause; a cover decision is recorded | dashboard late counts change accordingly |
-| U06 | Dashboard | open the Dashboard and Project Status; compare with the Excel Dashboard | within the agreed tolerance; differences explained |
+| U06 | Dashboard | open the Dashboard and Project Status; compare with the spreadsheet Dashboard | within the agreed tolerance; differences explained |
 | U07 | Registers | create, edit, send and approve a record in each register in the role's scope | the right people are notified; locked records refuse edits |
 | U08 | Procurement | PR, PO and WO of a site; assign to a team | links between the register and the site are present both ways |
 | U09 | Warehouse | receive, issue, serial lookup | stock equals the sheet |
@@ -58,3 +65,8 @@ scenario is retested by the same tester, and the neighbouring scenarios are repe
 
 Penetration testing (the security jobs of CI cover scans), the real-server load test (planned separately, see the load-test page), and any feature not
 approved for the first release.
+
+## Done (verified 2026-12-09)
+
+- a business procedure, not code
+- the three referenced documents exist (docs/ops/site-master-migration.md, docs/ops/load-test.md, docs/customer/05-training-ar.md)

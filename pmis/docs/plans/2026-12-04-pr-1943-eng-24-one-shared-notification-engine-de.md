@@ -1,5 +1,7 @@
 # Plan note for PR #1943: ENG-24: one shared notification engine (default OFF)
 
+Status (checked against main 2026-12-09): 1 of 1 points executed, 0 open.
+
 Extracted from the diff against `main`. It adds no scope. Spec note: `specs/pr-1943-eng-24-one-shared-notification-engine-de.md`.
 
 ## Steps
@@ -13,3 +15,7 @@ Revert the PR. The migration 3031_eng24_producers_core.sql, 3032_eng24_producers
 
 ## Status
 Draft PR. This note does not merge anything.
+
+## Done (verified 2026-12-09)
+
+#1943 merged; migrations 3031-3035 and 4919 mirrors on main; /settings/notifications-module in contract; eng24-notifications.test.ts; docs/spec/4919-unified-notifications.md

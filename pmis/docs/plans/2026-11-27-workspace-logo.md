@@ -1,6 +1,6 @@
 # Workspace logo in the identity (proposal item 5)
 
-Status (checked against main 2026-12-04): appears built, 5 of 5 identifiers and paths it names exist in the code.
+Status (checked against main 2026-12-09): 5 of 5 points executed, 0 open.
 
 Owner approval 2026-11-27 (the improvement proposal, item 5). Migration 0243, contract 0.15.232, CHANGELOG WorkspaceLogo.
 
@@ -15,3 +15,9 @@ The logo is organization identity, not a document: it does NOT go through the do
 ## Rejects
 - Documents storage reuse: entangles a 200KB identity image with ClamAV/encryption/envelopes.
 - Bytes in the settings JSON: would bloat every identity read.
+
+## Done (verified 2026-12-09)
+
+- 0243_workspace_logo (ui_assets table, logo in the identity state, ui_asset_update audit)
+- asset route in settings/ui-identity.controller.ts
+- ui-identity.test.ts

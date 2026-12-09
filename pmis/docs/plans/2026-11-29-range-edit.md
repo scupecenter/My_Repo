@@ -1,6 +1,6 @@
 # N-054: range copy, paste and fill-down on the Site Master grid
 
-Status (checked against main 2026-12-04): appears built, 3 of 3 identifiers and paths it names exist in the code.
+Status (checked against main 2026-12-09): 6 of 6 points executed, 0 open.
 
 Built on the Display options framework (W8 item 4, item 9): one more option, `rangeedit`, next to `groupbar`.
 
@@ -22,3 +22,12 @@ Built on the Display options framework (W8 item 4, item 9): one more option, `ra
 ## Tests
 - Customer docs: `docs/customer/range-edit.md`.
 - Web: `rangeClip.test.ts`, range cases in `SiteMasterGrid.test.tsx`. API: `w8-table-display.test.ts`. Playwright: `e2e/range-edit.spec.ts` (EN and AR).
+
+## Done (verified 2026-12-09)
+
+- Range select, copy as tab-and-line text, paste with block fill and single-value fill: apps/web/src/lib/rangeClip.ts and rangeClip.test.ts.
+- Fill-down by button or shortcut: apps/web/src/lib/rangeClip.ts and the site master grid.
+- Every written cell goes through the one-cell save with validation, version check, audit and permission; skipped cells counted in the footer: the site master grid and apps/web/src/lib/rangeClip.ts.
+- Organization default and personal per-screen choice under the table display setting: migration 0832_range_edit_display (seed and admin function patched in place).
+- Contract field TableDisplay.rangeedit optional: migration 0832 and the API test apps/api/test/w8-table-display.test.ts.
+- Tests and docs: apps/web/e2e/range-edit.spec.ts, docs/customer/range-edit.md.

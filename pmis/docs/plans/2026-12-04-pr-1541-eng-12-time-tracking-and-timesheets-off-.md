@@ -1,5 +1,7 @@
 # Plan note for PR #1541: ENG-12: time tracking and timesheets (off by default)
 
+Status (checked against main 2026-12-09): 3 of 3 points executed, 0 open.
+
 Extracted from the diff against `main`. It adds no scope. Spec note: `specs/pr-1541-eng-12-time-tracking-and-timesheets-off-.md`.
 
 ## Steps
@@ -13,3 +15,9 @@ Revert the PR. The migration 1452_time_tracking.sql, app_grants.sql is forward-o
 
 ## Status
 Draft PR. This note does not merge anything.
+
+## Done (verified 2026-12-09)
+
+- Time tracking and timesheets landed (migration 1452 and mirror): db/sql/1452_time_tracking.sql, migration 1452
+- Off by default (ui.features section time_tracking; doors refuse while off): 1452 header
+- Data-reset and grants entries: docs/ops/data-reset.md, db/sql/app_grants.sql

@@ -1,6 +1,6 @@
 # D6: missing photo evidence indicator
 
-Status: the rule is built on main (checked 2026-12-04): the D6 `photo_rules.min_count` check in `apps/api/src/data-quality/data-quality.service.ts`. Whether the task and D3 report indicator is complete was not checked; read the code. Original status: spec only, no code.
+Status (checked against main 2026-12-09): 2 of 2 points executed, 0 open.
 
 Carrier check (2026-12-04, against main and open PR heads): merged in #522 (D6: missing photo indicator on document slots per photo_rules).
 
@@ -10,4 +10,9 @@ Common rules: additive migrations; hide, never delete; no permission widening; n
 Surface missing photos per photo_rules on the task and in the D3 report. Read-only indicator, no blocking.
 
 ## Reserved numbers (re-verify live before building)
-prisma 0602, label 0.15.462
+migration 0602, label 0.15.462
+
+## Done (verified 2026-12-09)
+
+- min_count data-quality rule in data-quality.service.ts (lines 117-121)
+- PR #522 MERGED (GraphQL-verified)

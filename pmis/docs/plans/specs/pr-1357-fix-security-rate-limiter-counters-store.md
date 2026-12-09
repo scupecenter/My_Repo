@@ -1,4 +1,6 @@
-# fix(security): rate limiter counters stored in PostgreSQL (migration 1380)
+# fix(security): rate limiter counters stored in the database (migration 1380)
+
+Status (checked against main 2026-12-09): 5 of 5 points executed, 0 open.
 
 Spec note for PR #1357, extracted from the diff against its base branch (`main`). It states what the PR contains and adds no scope.
 
@@ -6,7 +8,7 @@ Spec note for PR #1357, extracted from the diff against its base branch (`main`)
 No separate spec document covers this slice; this note is its spec.
 
 ## Summary
-- Title: fix(security): rate limiter counters stored in PostgreSQL (migration 1380)
+- Title: fix(security): rate limiter counters stored in the database (migration 1380)
 - Base branch: `main`
 - Size: 36 files changed, 506 insertions(+), 185 deletions(-)
 - Class: Behavior-changing: touches apps/api, contracts, db
@@ -80,3 +82,11 @@ Docs:
 - `docs/ops/rate-limits.md`
 - `docs/spec/heavy-rate-limits.md`
 - `docs/spec/rate-limit-store.md`
+
+## Done (verified 2026-12-09)
+
+- migration 1380_rate_limit_store + db/sql mirror
+- auth/rate-limiter.ts
+- test/rate-limiter-db.test.ts (all 8 named cases in the file)
+- docs/spec/rate-limit-store.md + docs/ops/rate-limits.md
+- PR #1357 MERGED

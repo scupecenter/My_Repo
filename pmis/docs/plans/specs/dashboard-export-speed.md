@@ -1,5 +1,7 @@
 # GET /dashboard/export: why it is slow, and the test that guards the fix
 
+Status (checked against main 2026-12-09): 3 of 3 points executed, 0 open.
+
 Source: the dashboard-perf test (1000 sites, 2 s budget, unchanged) fails on slow runners, always on `GET /dashboard/export` (medians 2.05 to 2.16 s in all three rounds, while every other endpoint stays at or under 1.5 s).
 
 ## Where the time goes
@@ -13,3 +15,7 @@ Migration 8613 (`8613_dash_cal_fast`, in PR #3395) makes `dash_build_cal` read t
 
 ## Not changed
 The 2000 ms budget, the median of five, the best-of-rounds helper and every assertion of dashboard-perf. No migration, table, column, setting, permission key, grant or policy.
+
+## Done (verified 2026-12-09)
+
+migration 8613_dash_cal_fast on main (landed with #3395); test dash-build-cal.test.ts (landed with #3434); the 2000 ms perf budget untouched

@@ -1,5 +1,7 @@
 # FT-46: weekly re-fire of the company_doc_expiry alert kind (8855, 0.15.8855)
 
+Status (checked against main 2026-12-09): 4 of 4 points executed, 0 open.
+
 Closes the open proposal in `pr-648-feat-alerts-company-document-expiry-kind.md`. It reuses the kind of 8035; there is no second engine.
 
 ## Change
@@ -15,3 +17,10 @@ Closes the open proposal in `pr-648-feat-alerts-company-document-expiry-kind.md`
 
 ## Not changed
 No table, no RLS, no role grant added or widened (the final GRANT line repeats 8035's existing grant to `pmis_definer`), no data reset plan row, no permission key.
+
+## Done (verified 2026-12-09)
+
+- Optional repeat_weekly param on the alert kind, default off, one fire per document and expiry date when off: migration 8855_company_doc_expiry_weekly.
+- Weekly re-fire while the document stays expired, weekly period keys, renewal skipped: migration 8855.
+- Params catalogue, contract, schema types, mock catalogue and the settings checkbox with EN and AR strings: apps/api/src/settings/alert-rules.service.ts and the alert-rules settings screen.
+- Tests: apps/api/test/alert-rules.test.ts and the alert-rules settings screen test.

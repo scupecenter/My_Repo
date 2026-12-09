@@ -1,5 +1,9 @@
 # feat(calendar): team overlay on the Sites calendar (N-087)
 
+Status (checked against main 2026-12-09): 18 of 18 points executed, 0 open.
+
+## Done (verified 2026-12-09)
+
 Spec note for PR #738, written in the verification pass from the diff against its base branch (main). It states what the PR contains and adds no scope.
 
 ## Covering spec

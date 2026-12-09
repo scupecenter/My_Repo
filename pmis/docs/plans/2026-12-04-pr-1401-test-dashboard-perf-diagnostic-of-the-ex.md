@@ -1,5 +1,7 @@
 # Plan note for PR #1401: test(dashboard-perf): diagnostic of the export time (logging only)
 
+Status (checked against main 2026-12-09): 1 of 1 points executed, 0 open.
+
 Extracted from the diff against `main`. It adds no scope. Spec note: `specs/pr-1401-test-dashboard-perf-diagnostic-of-the-ex.md`.
 
 ## Steps
@@ -13,3 +15,7 @@ Revert the PR. No migration is involved.
 
 ## Status
 Draft PR. This note does not merge anything.
+
+## Done (verified 2026-12-09)
+
+- PR #1401 MERGED (GraphQL-verified)

@@ -1,5 +1,7 @@
 # Plan note for PR #1748: feat(api): BI feed core, isolated module, off by default (m208, step 2 of 7)
 
+Status (checked against main 2026-12-09): 1 of 1 points executed, 0 open.
+
 Extracted from the diff against `main`. It adds no scope. Spec note: `specs/pr-1748-feat-api-bi-feed-core-isolated-module-of.md`.
 
 ## Steps
@@ -13,3 +15,7 @@ Revert the PR. The migration 1701_bi_feed.sql is forward-only; a follow-up migra
 
 ## Status
 Draft PR. This note does not merge anything.
+
+## Done (verified 2026-12-09)
+
+- PR #1748 MERGED (GraphQL-verified)

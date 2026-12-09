@@ -1,5 +1,7 @@
 # feat(alerts): company document expiry kind (0771, 0.15.489)
 
+Status (checked against main 2026-12-09): 3 of 3 points executed, 0 open.
+
 Spec note for PR #648. It states what the PR contains now and adds no scope.
 
 ## Covering spec
@@ -19,3 +21,10 @@ Docs only:
 - `docs/reference/relations-map.md` (company documents rows)
 - `docs/changelog-fragments/2026-12-03-company-doc-expiry-alert.md` and `2026-12-04-f31-648-renumber-6008.md` (written for 6008, kept as history; see HANDOVER)
 - `HANDOVER.md`
+
+## Done (verified 2026-12-09)
+
+- The kind ships on main as migration 8035_company_doc_expiry_alert (the spec records that main's engine was kept over the PR's own)
+- docs/ops/company-doc-expiry-alert.md rewritten for 8035
+- alert-rules.test.ts covers the kind
+- PR #648 MERGED. The weekly re-fire is an open proposal the spec explicitly leaves out

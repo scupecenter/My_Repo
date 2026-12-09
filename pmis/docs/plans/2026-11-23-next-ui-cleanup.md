@@ -1,6 +1,12 @@
 # Next work: site page tabs, register views, Settings clean-up, dead screens, Documents hub
 
-Status (checked against main 2026-12-04): appears built, 41 of 41 identifiers and paths it names exist in the code.
+## Open points (checked 2026-12-09 against main 554222c87aaa)
+
+- PDF rendering of Library forms (listed "open after the plan" in the file's own log
+- no PDF generation code found)
+
+
+Status (checked against main 2026-12-09): 8 of 9 points executed, 1 open.
 
 Owner request: 2026-11-23, after PRs #183-#187 merged. This file is the single source of truth for this work. Anyone can continue it from another place or account: read it top to bottom, then do the first workstream not marked Done. Update the Status column and the log at the end in every PR.
 
@@ -15,7 +21,7 @@ House rules (unchanged):
 
 ## How to start from another place or account
 
-1. Open the agent tool on the repository scupecenter/My_Repo (main branch).
+1. Open the repository (main branch).
 2. Say: "Read pmis/owner-answers-2026-11-04.md and pmis/docs/plans/2026-11-23-next-ui-cleanup.md, then do the first workstream whose Status is not Done, following the Owner decisions section. One PR per workstream; reply to me in Arabic; PR text in English."
 3. After each merge: update the Status table and the Log in this file in the next PR.
 
@@ -153,7 +159,7 @@ Register list (W2):
 |---|---|---|---|---|---|
 | Procurement (PR / PO / WO) | /registers/procurement | done | done | done (Order Status) | done |
 | Contractors | /registers/contractors | done | done | done (Status of the company; Contract Status and Team Status on demand) | not applicable: companies, teams and contracts have no site |
-| GECOL Power | /registers/gecol | done | done | done (approval state; its status field if the catalogue has one) | done |
+| the utility company Power | /registers/utility | done | done | done (approval state; its status field if the catalogue has one) | done |
 | HLC Fiber | /registers/hlc | done | done | done (Fiber Status) | done |
 | Permits & HSE | /registers/permits_hse | done | done | done (Status) | done |
 | Warehouse | /registers/warehouse | done | done | done (Transaction Status) | not applicable: stock movements are not site records (`site_scoped` false) |
@@ -232,7 +238,7 @@ Settings (tabs and sections):
 | Weights | works | looked empty: "no versions" (403 on `/settings/weight-sets`) | a failed list read looked like an empty list | this PR: "no access" |
 | Registers > Columns | works | says "Something went wrong" (403 on a register's fields) | | |
 | Registers > Contractors | works | showed an empty form as if it were the saved rules (403) | the form rendered without data | this PR: "no access" |
-| Registers > GECOL | works | **stuck** on "…" (403 on `/settings/gecol-order-warnings`) | no error branch | this PR |
+| Registers > the utility company | works | **stuck** on "…" (403 on `/settings/utility-order-warnings`) | no error branch | this PR |
 | Registers > Team / scope | works | **stuck** on "…" (403 on `/settings/team-scope-match`); the same component on Reports > Contractors | no error branch | this PR |
 | DDL | works | works | | |
 | Documents > Document types | works | says "not allowed" (403) | | |
@@ -251,12 +257,12 @@ Menu items (sidebar). As a System Admin every entry works with the real API. The
 |--------|-------|-------|--------|
 | My Work, Inbox, Approvals, Workload, Status updates, Dashboard, Messages, Absence & cover | works | | |
 | Site Master and its six menus (Design & Acquisition, SOW, CW, TE, HOTO, O&M) | works | | |
-| Registers & Logs: Dismantle, Procurement, GECOL Power, HLC Fiber, Permits & HSE, Warehouse, Quality Control, Issue Log, Risk Register, Change Control Log, Readiness & Handover, As-Built, Meetings, RF & Design, Acquisition, Contractors, Car Dispatcher, Financial Advances, Contractor reports | works | | Contractor reports: this PR (its team / scope table could hang) |
+| Registers & Logs: Dismantle, Procurement, the utility company Power, HLC Fiber, Permits & HSE, Warehouse, Quality Control, Issue Log, Risk Register, Change Control Log, Readiness & Handover, As-Built, Meetings, RF & Design, Acquisition, Contractors, Car Dispatcher, Financial Advances, Contractor reports | works | | Contractor reports: this PR (its team / scope table could hang) |
 | Data entry > Templates | works | | |
 | Administration: Users & Roles (users, assignments, roles, permission profiles, groups, delegation, Responsibility Matrix), Online now, Announcements, Settings | works | | |
 | Logs: Audit Log, Field changes, Security log, System Log, Online sessions, Security alerts, Job runs, Deployments, Monthly activity report, Integrity checks, Mail delivery | works | | |
 
-Guard: `src/pages/settingsNoEndlessLoading.test.tsx` renders every tab and section of `SETTINGS_TABS` (a new one is covered at once) three times: with the served data, with every read answering 403, and with every read answering 501 `not_available` as the hybrid build does for a route with no API. It fails if "Loading..." (en or ar), a busy marker or a lone "…" is still on screen once the queries have settled. On the code before this PR it fails for Registers > GECOL and Team / scope, Documents > Mail, Alerts, both Security sections and Dashboard.
+Guard: `src/pages/settingsNoEndlessLoading.test.tsx` renders every tab and section of `SETTINGS_TABS` (a new one is covered at once) three times: with the served data, with every read answering 403, and with every read answering 501 `not_available` as the hybrid build does for a route with no API. It fails if "Loading..." (en or ar), a busy marker or a lone "…" is still on screen once the queries have settled. On the code before this PR it fails for Registers > the utility company and Team / scope, Documents > Mail, Alerts, both Security sections and Dashboard.
 
 ## W5. Library (Forms and Archive) (owner image 7 and request)
 
@@ -437,7 +443,7 @@ Total: roughly 7 PRs and several CI cycles each. This does not fit in one short 
   - Export and Copy for email always use the exact column order of the owner's sheet; the visible-column setting shapes the screen only. Both follow the current filters (region, contractor, AAT SE, SOW, search).
   - Table standard: the screen uses the list pieces already on main (unified + Filter with page extras, saved views, search, count, density, columns, Export) and a plain `<table>`, so the shared table toolbar of W8 (row numbers, counts, Display menu) can wrap it later without a rewrite. `UnifiedFilter` now renders for a screen without server filter fields (its extras only).
 - 2026-11-24: W8 done on branch `agent/w8-table-standard` (contract 0.15.68, migration 0148 with mirror `db/sql/147_table_display_settings.sql`, CHANGELOG 201), in five commits: (a) shared toolbar, `#`, server counts and the pasted-list search; (b) three header levels; (c) the site Tasks list with Timeline; (d) the Display menu and Settings > Display; (e) registers, My Work, Approvals, the guard test and the screen list above. Cluster ID codes of the owner's Excel file are still to be loaded by the owner (Master upload or admin edit); no code needed.
-- 2026-11-24: W4 done. Alerts and Security render with the real API since #188-#194; they (and Registers > GECOL and Team / scope, Dashboard, Documents > Mail) still hung on "Loading..." when a read failed (403 for a delegate, 501 in hybrid mode). One shared fallback (`QueryFallback`) shows "no access", "not available" or the error instead; the notification catalogue no longer shares a query key with the permission catalogue. Audit table and guard test in the W4 section. No migration, no contract change. CHANGELOG 199.
+- 2026-11-24: W4 done. Alerts and Security render with the real API since #188-#194; they (and Registers > the utility company and Team / scope, Dashboard, Documents > Mail) still hung on "Loading..." when a read failed (403 for a delegate, 501 in hybrid mode). One shared fallback (`QueryFallback`) shows "no access", "not available" or the error instead; the notification catalogue no longer shares a query key with the permission catalogue. Audit table and guard test in the W4 section. No migration, no contract change. CHANGELOG 199.
 - 2026-11-24: W3 done: the Settings tab Site360 is removed; its Master column menus moved to Settings > Workflow > Columns (same API, same right); old `site360` and `site360-columns` links redirect there; user-visible "Site Master" and "Site360" in i18n now read "Site Master" (en) and "ماستر المواقع" (ar). No migration, no contract change. CHANGELOG 202.
 - 2026-11-24: W1 done. The site page has one phase row, built from the streams and views of the site's published workflow version. Row A was the stream row in pages/Site.tsx, not a component; Row B was ViewTabs (see the W1 finding). Front end only; no contract change. CHANGELOG 200.
 - 2026-11-24: W8 item 6: total / filtered / shown counts on every site-data screen.
@@ -447,3 +453,7 @@ Total: roughly 7 PRs and several CI cycles each. This does not fit in one short 
 - 2026-11-23: Data entry > Templates stays as it is (no rename), it may be removed later.
 - 2026-11-23: owner decisions added (names, places, permissions via the matrix, settings in general Settings, Daily Plan under My Work, copy-paste email).
 - 2026-11-23: plan written after #183-#187 (unified filter, wide view, saved views, bulk edit, dependent lists). Nothing in W1-W6 started.
+
+## Done (verified 2026-12-09)
+
+W1 #199 (SitePhaseTabs.tsx; ViewTabs.tsx gone); W2 #204 (WideTable.tsx, Board.tsx, RegisterViews); W3 #198 (site360 tab gone, redirect, Workflow > Columns); W4 #201 (QueryFallback in States.tsx, settingsNoEndlessLoading.test.tsx, notification-catalogue query key); W5 #205 (routes /library/forms, /library/archive; migration 0151; library/sanitize.ts); W7 #203 (migration 0149, db/sql/148_daily_plan.sql, dp_tick, /my-work/daily-plan); W8 #200 (TableStandard.tsx, siteDataScreens.ts, tableStandard.test.tsx, migration 0148)

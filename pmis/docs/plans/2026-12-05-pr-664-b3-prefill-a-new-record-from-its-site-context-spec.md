@@ -1,6 +1,7 @@
 # Plan: B3: prefill a new record from its site context (spec, draft)
 
-Status: built and pushed as PR #664; plan written from the diff after the fact, so it records what was done and adds no scope.
+Status (checked against main 2026-12-09): 3 of 3 points executed, 0 open.
+
 Head: `spec/b3-prefill-from-context`; base: `main`.
 
 ## Steps as built
@@ -18,3 +19,9 @@ Head: `spec/b3-prefill-from-context`; base: `main`.
 ## Not done
 - Work outside the files above.
 - Merge order for stacked PRs is set by the base branch `main`; this plan does not change it.
+
+## Done (verified 2026-12-09)
+
+- PR #664 merged 2026-12-08
+- the spec document on main
+- fragment 2026-12-05-pr-664

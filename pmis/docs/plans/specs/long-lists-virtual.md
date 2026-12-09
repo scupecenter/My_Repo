@@ -1,5 +1,7 @@
 # Virtualize long lists (N-022)
 
+Status (checked against main 2026-12-09): 2 of 2 points executed, 0 open.
+
 Decision (Ahmed, relayed 2026-11-28): use `useVirtual` in the remaining long lists.
 
 ## Design
@@ -10,3 +12,8 @@ Registers (Grid view), Settings (none), hub D55 (none), gear/quick access (none)
 
 ## Not in scope
 Tables with expandable rows or variable row heights (`StandardTable` with `rowExpand`, the site master grid) keep their own paging or "load more"; the log pages with "load more" are bounded already.
+
+## Done (verified 2026-12-09)
+
+- useVirtualRows wrapper with the 150-row threshold and spacer heights: apps/web/src/components/useVirtual.ts.
+- Applied to the register grid, the documents grid and the security log with the windowed scroll box: apps/web/src/components/RegisterGrid.tsx, DocumentsGrid.tsx, apps/web/src/pages/SecurityLog.tsx.

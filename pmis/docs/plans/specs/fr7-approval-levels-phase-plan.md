@@ -1,6 +1,15 @@
 # FR-7: approval levels, remaining phases (draft phase plan, nothing built)
 
-Status: draft for the owner's review. This PR changes only this doc. Sequence: all remaining phases in order, phase 2 first, a read model that feeds the existing workflow engine, no engine rewrite, each phase a small PR stacked after #1225. Anything that touches who may approve beyond what this plan states goes back for his decision before code.
+Status (checked against main 2026-12-09): 1 of 6 points executed, 5 open.
+
+## Open points (checked 2026-12-09 against main 554222c87aaa)
+
+- Phase 2 level_engine_resolve, parity test, resolve endpoint, who-can-act panel: no level_engine_resolve in code
+- Phase 3 Snag kind in the same read model: not built
+- Phase 4 Engines call the resolver behind levels.use_resolver: not built; needs owner decision
+- Phase 5 Edit the rule from the screen: not built; needs owner decision
+- Phase 6 Claim, delegate and cover from the screen: not built; needs owner decision
+
 
 ## What exists today
 - Phase 1 (#1225, open, migration 1167): `level_engine_overview()` reads the fixed two levels and the Responsibility Matrix cells of workflow stages and registers, and Settings > Workflow > Approval levels shows how many cells use each rule (any one, all members). Read only; stores nothing; the functions that decide who may act (`wf_task_levels`, `wf_cell`, `wf_rule`, `wf_eligible`, the `reg_*` functions) are not touched. The migration header lists what phase 1 leaves out: one engine behind the task, register and snag paths, and editing the rule, claim, delegate and cover from the screen.
@@ -29,3 +38,7 @@ No engine rewrite, no new level types, no per-amount limits (that is FINAL-S5, #
 2. Should the "who can act" panel be visible to every user on their own records, or admins only?
 
 Phase 2 build waits for #1225 to merge (or is stacked on it).
+
+## Done (verified 2026-12-09)
+
+- Phase 1 level_engine_overview (read only): db/sql/1167_level_engine_overview.sql

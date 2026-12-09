@@ -1,5 +1,9 @@
 # feat(api): BI feed core, isolated module, off by default (m208, step 2 of 7)
 
+Status (checked against main 2026-12-09): 82 of 82 points executed, 0 open.
+
+## Done (verified 2026-12-09)
+
 Spec note for PR #1748, extracted from the diff against its base branch (`main`). It states what the PR contains and adds no scope.
 
 ## Covering spec

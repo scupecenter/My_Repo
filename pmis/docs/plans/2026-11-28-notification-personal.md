@@ -1,5 +1,7 @@
 # Personal notification settings (items 4 and 7, contract 0.15.531, migration 0583)
 
+Status (checked against main 2026-12-09): 13 of 13 points executed, 0 open.
+
 Status (checked against main 2026-12-04): appears built, 14 of 14 identifiers and paths it names exist in the code.
 
 This is the third piece of the notification policy. B1 (0530) applies the organization policy in the trigger `z_notifications_policy_gate`. This change adds only what B1 does not have, on the same table and the same trigger chain, and reuses `notif_catalogue()` and the policy time zone. No second mechanism.
@@ -26,8 +28,24 @@ B1 drops the same notice twice inside one transaction. This adds: the same unrea
 - Tables: RLS forced, a person reads only their own rows, the app role has SELECT only, writes go through definer doors.
 
 ## Covered and excluded
-Covered: bell, e-mail, browser push, the test notice, Profile and the policy page, EN and AR, API, contract, mock door, unit, API and Playwright tests.
+Covered: bell, e-mail, browser push, the test notice, Profile and the policy page, EN and AR, API, contract, mock door, unit, API and e2e tests.
 Excluded: SMS or messaging channels (none exist), per-region or per-module personal choices (the matrix by type is the unit), changing the organization matrix itself (unchanged, B1).
 
 ## Changelog entry (for the PR body, not CHANGELOG.md)
 See the PR description.
+
+## Done (verified 2026-12-09)
+
+- Per-type bell and e-mail choice; mandatory types always on: db/sql/582_notification_personal.sql; migration 0583
+- Scheduled do-not-disturb (days, from, until, time zone, midnight crossing): 582_notification_personal.sql
+- Snooze 1h, 4h, tomorrow 08:00, clear (max 14 days): 582
+- Test notice with 30 s pause: 582; api/test/notification-personal.test.ts
+- Last 50 held-back decisions with reason: 582 (notification_decisions)
+- Quiet time holds e-mail and push, bell always receives; push_due keeps cursor: 582
+- Cross-transaction dedupe (10 min window, 0 = off): 582
+- Setting notifications.personal (allow_personal, allow_dnd, dedupe_minutes, decision_retention_days): 582
+- Patches in place: mail_on_notification, push_due, notif_policy_tick purge: 582
+- data_reset_plan: prefs KEEP, decisions LOG; reset owner grants: db/sql/app_grants.sql, docs/ops/data-reset.md
+- Tables: RLS forced, own rows only, app role SELECT only, writes via doors: 582; app_grants.sql
+- Profile > Notifications and policy page, EN and AR: web pages/Profile.tsx
+- Tests: unit, API, e2e: api/test/notification-personal.test.ts

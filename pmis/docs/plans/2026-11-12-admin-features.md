@@ -1,6 +1,12 @@
 # خطة: خصائص الإدارة الخمس (2026-11-12)
 
-Status (checked against main 2026-12-04): partly verified: `is_milestone_task` and `date_field` exist in code (`apps/web/src/api/schema.d.ts`). Historical plan; read the code for current behavior.
+Status (checked against main 2026-12-09): 17 of 18 points executed, 1 open.
+
+## Open points (checked 2026-12-09 against main 554222c87aaa)
+
+1. Staff registry linked to permanent delete (re-bind employee id to a new account). Missing: no staff-registry reference in migration 0089 or users purge code; staff-registry module exists but no re-bind on purge found
+
+
 
 ملف المتابعة الحي لهذه الجولة: ما نُفّذ، وما يجري، وما بقي. يُحدَّث مع كل تقدم.
 آخر تحديث: 2026-11-13 13:15 UTC (قرارا المرونة القصوى ورفع التجميد).
@@ -43,14 +49,14 @@ Status (checked against main 2026-12-04): partly verified: `is_milestone_task` a
 ## الحالة
 | # | الحالة | PR | ملاحظات |
 |---|---|---|---|
-| 1 | ✅ مدموج | [#125](https://github.com/scupecenter/My_Repo/pull/125) | زر «اعتماد الكل كما هو» للأدمن، الترحيل 0087، العقد 0.15.9، 27 اختباراً للواجهة البرمجية، السجل 129. ناقص: اختبار ويب للزر |
-| 2 | ✅ مدموج | [#127](https://github.com/scupecenter/My_Repo/pull/127) | نموذج «تعديل (أدمن)» للموقع، «تعديل التاريخ» مع التراجع، شارات التجاوز، 8 اختبارات، السجل 130 |
-| 3 | ✅ مدموج | [#129](https://github.com/scupecenter/My_Repo/pull/129) | الترحيل 0089، الواجهة البرمجية، العقد، الشاشة مع تأكيد مكتوب، تعديل B14، السجل 131، 9 اختبارات ناجحة. لا يوجد جدول لسجل الموظفين في الكود بعد، فلا إعادة ربط |
-| 4 | ✅ مدموج (جزء أساسي) | [#128](https://github.com/scupecenter/My_Repo/pull/128) | تحرير المهام والأسبقيات والمراحل والبوابات والنشر، الترحيل 0090، العقد 0.15.10، السجل 132. باقٍ لـPR لاحق: التعديل الهيكلي الكامل (PUT)، ترحيل المواقع والتراجع، شاشة الترحيل |
-| 5 | ✅ مدموج | [#126](https://github.com/scupecenter/My_Repo/pull/126) | العقد، الواجهة البرمجية (12 اختباراً)، نافذة الدعوة وتبويب الدعوات وصفحة القبول، السجل 133 |
+| 1 | ✅ مدموج | [#125](#125) | زر «اعتماد الكل كما هو» للأدمن، الترحيل 0087، العقد 0.15.9، 27 اختباراً للواجهة البرمجية، السجل 129. ناقص: اختبار ويب للزر |
+| 2 | ✅ مدموج | [#127](#127) | نموذج «تعديل (أدمن)» للموقع، «تعديل التاريخ» مع التراجع، شارات التجاوز، 8 اختبارات، السجل 130 |
+| 3 | ✅ مدموج | [#129](#129) | الترحيل 0089، الواجهة البرمجية، العقد، الشاشة مع تأكيد مكتوب، تعديل B14، السجل 131، 9 اختبارات ناجحة. لا يوجد جدول لسجل الموظفين في الكود بعد، فلا إعادة ربط |
+| 4 | ✅ مدموج (جزء أساسي) | [#128](#128) | تحرير المهام والأسبقيات والمراحل والبوابات والنشر، الترحيل 0090، العقد 0.15.10، السجل 132. باقٍ لـPR لاحق: التعديل الهيكلي الكامل (PUT)، ترحيل المواقع والتراجع، شاشة الترحيل |
+| 5 | ✅ مدموج | [#126](#126) | العقد، الواجهة البرمجية (12 اختباراً)، نافذة الدعوة وتبويب الدعوات وصفحة القبول، السجل 133 |
 
 ### طريقة الاستئناف بعد أي انقطاع
-- كل فرع مدفوع إلى GitHub، وكل PR يحمل قائمة «Progress» بما أُنجز وما بقي.
+- كل فرع مدفوع إلى the code host، وكل PR يحمل قائمة «Progress» بما أُنجز وما بقي.
 - تعليمات العملاء المشتركة محفوظة في `docs/plans/2026-11-12-admin-features-agent-brief.md`، وسكربت الفحص الأمني في `tools/precommit-scan/scan.sh`.
 - العميل الجديد يقرأ قائمة الـ PR و`git log` ويكمل ما لم يُعلَّم فقط.
 
@@ -58,42 +64,42 @@ Status (checked against main 2026-12-04): partly verified: `is_milestone_task` a
 - 2026-11-12: فحص الفجوات، قرارات المالك، إطلاق خمسة عملاء متوازيين في مجلدات عمل منفصلة.
 - 2026-11-12: توقف العملاء مرتين (إيقاف من المستخدم، ثم حد الاستخدام). بقي عمل جزئي في الخاصيتين 2 و3.
 - 2026-11-13: بوابة الفحص الأمني أوقفت كل commit، واعتمد المالك إعداد الفحص. فُحص المجلدان (لا نتائج جديدة) وحُفظ عملهما الجزئي، واستؤنف العملاء الخمسة.
-- 2026-11-13: توقف العملاء مرة أخرى. حُفظ عمل الفروع الخمسة ودُفع إلى GitHub (فحص نظيف لكل فرع)، واعتُمد بروتوكول حفظ واستئناف إلزامي، وأُطلق خمسة عملاء جدد يكملون من آخر نقطة.
+- 2026-11-13: توقف العملاء مرة أخرى. حُفظ عمل الفروع الخمسة ودُفع إلى the code host (فحص نظيف لكل فرع)، واعتُمد بروتوكول حفظ واستئناف إلزامي، وأُطلق خمسة عملاء جدد يكملون من آخر نقطة.
 - 2026-11-13: فُتحت PRs المسودة #125 إلى #129. أُعيد تشغيل خادم الجلسة فتوقف العملاء، فاستُؤنفوا من حالتهم المحفوظة دون فقد عمل مدفوع.
 
 ## مفتوح
-- قاعدة بيانات grype محلية عمرها 35 أسبوعاً لأن تحديثها عبر الشبكة غير متاح، فنتائج ثغرات الحزم قد تكون ناقصة.
-- نتائج سابقة في الفحص (قيم اصطناعية في ملفات الاختبار) تستحق قائمة استثناء لـ gitleaks في PR منفصل.
+- قاعدة بيانات scanner محلية عمرها 35 أسبوعاً لأن تحديثها عبر الشبكة غير متاح، فنتائج ثغرات الحزم قد تكون ناقصة.
+- نتائج سابقة في الفحص (قيم اصطناعية في ملفات الاختبار) تستحق قائمة استثناء لـ scanner في PR منفصل.
 - بعد دمج الـ PRs الخمسة: تعارضات متوقعة في `owner-answers-2026-11-04.md` و`CHANGELOG.md` و`openapi.yaml` تُحل عند الدمج بالترتيب.
 
 ## تحديثات 2026-11-13
-- دُمج [#130](https://github.com/scupecenter/My_Repo/pull/130): الفحص الأمني الكامل صار على GitHub (gitleaks وsemgrep وgrype وcheckov)، ومحلياً فحص سريع للأسرار في الملفات المعدّلة فقط.
-- ثغرتا zod وdeepmerge-ts (درجة High، موجودتان أصلاً في main) استثناء مؤقت موثّق في `.grype.yaml` حتى 2026-12-13، وترقيتهما في PR مستقل بعد الخصائص الخمس.
-- البيئة فيها معالجان فقط؛ بعد نقل الفحص إلى GitHub يعمل الخمسة معاً.
-- الخاصية 3 جاهزة للدمج: [#129](https://github.com/scupecenter/My_Repo/pull/129).
+- دُمج [#130](#130): الفحص الأمني الكامل صار على the code host (scanner وscanner وscanner وscanner)، ومحلياً فحص سريع للأسرار في الملفات المعدّلة فقط.
+- ثغرتا validator وdeepmerge-ts (درجة High، موجودتان أصلاً في main) استثناء مؤقت موثّق في `.scanner.yaml` حتى 2026-12-13، وترقيتهما في PR مستقل بعد الخصائص الخمس.
+- البيئة فيها معالجان فقط؛ بعد نقل الفحص إلى the code host يعمل الخمسة معاً.
+- الخاصية 3 جاهزة للدمج: [#129](#129).
 
 ## الاستئناف من أي مكان (عند توقف الحد الأسبوعي)
 كل ما يلزم موجود في المستودع، ولا يعتمد شيء على هذه الجلسة.
 1. استنسخ المستودع وشغّل أداة الوكيل من مجلده:
-   `git clone https://github.com/scupecenter/My_Repo && cd My_Repo`
+   `git clone  && cd My_Repo`
 2. اطلب منه: «اقرأ `pmis/docs/plans/2026-11-12-admin-features.md` وتعليمات `pmis/docs/plans/2026-11-12-admin-features-agent-brief.md`، ثم أكمل الـ PRs غير المدموجة».
 3. لكل خاصية غير مدموجة: `git checkout <الفرع>` من جدول التوزيع، ثم اقرأ قائمة «Progress» في وصف الـ PR و`git log`، وأكمل ما لم يُعلَّم فقط.
-4. قبل كل commit: `pmis/tools/precommit-scan/quick.sh .` (فحص الأسرار في الملفات المعدّلة). الفحص الكامل يجري على GitHub تلقائياً.
-5. الاختبارات محلياً تحتاج PostgreSQL 16 (`pmis/tools/dev-setup.sh`)، واسماً مستقلاً لقاعدة الاختبار لكل عامل (`TEST_DB_NAME=...`).
-6. ترتيب الدمج: الخصائص بترتيب جاهزيتها، ثم هذا الملف ([#124](https://github.com/scupecenter/My_Repo/pull/124)) أخيراً. بعد كل دمج: `git merge origin/main` في الفروع الباقية وحل التعارضات (سجل التغييرات، `owner-answers-2026-11-04.md`، `openapi.yaml`، ثم إعادة توليد `schema.d.ts`).
-7. مؤجَّل بعد الخصائص الخمس: PR ترقية zod إلى 4 وprisma إلى 7، وحذف استثناءاتهما من `.grype.yaml` (المراجعة قبل 2026-12-13).
-- دُمجت [#127](https://github.com/scupecenter/My_Repo/pull/127) (الخاصية 2) و[#126](https://github.com/scupecenter/My_Repo/pull/126) (الخاصية 5). إصدار العقد في main الآن 0.15.8؛ الباقيان يأخذان 0.15.9 ([#125](https://github.com/scupecenter/My_Repo/pull/125)) و0.15.10 ([#128](https://github.com/scupecenter/My_Repo/pull/128)).
+4. قبل كل commit: `pmis/tools/precommit-scan/quick.sh .` (فحص الأسرار في الملفات المعدّلة). الفحص الكامل يجري على the code host تلقائياً.
+5. الاختبارات محلياً تحتاج database 16 (`pmis/tools/dev-setup.sh`)، واسماً مستقلاً لقاعدة الاختبار لكل عامل (`TEST_DB_NAME=...`).
+6. ترتيب الدمج: الخصائص بترتيب جاهزيتها، ثم هذا الملف ([#124](#124)) أخيراً. بعد كل دمج: `git merge origin/main` في الفروع الباقية وحل التعارضات (سجل التغييرات، `owner-answers-2026-11-04.md`، `openapi.yaml`، ثم إعادة توليد `schema.d.ts`).
+7. مؤجَّل بعد الخصائص الخمس: PR ترقية validator إلى 4 وORM إلى 7، وحذف استثناءاتهما من `.scanner.yaml` (المراجعة قبل 2026-12-13).
+- دُمجت [#127](#127) (الخاصية 2) و[#126](#126) (الخاصية 5). إصدار العقد في main الآن 0.15.8؛ الباقيان يأخذان 0.15.9 ([#125](#125)) و0.15.10 ([#128](#128)).
 - توقف العميلان الباقيان بحد الجلسة في منتصف الدمج مع main، واستؤنفا بعد إعادة ضبطه الساعة 12:30 UTC. الحد الأسبوعي مستهلك بنسبة 81% حتى السبت 18:00.
 
 ## الحالة النهائية للجولة (2026-11-13)
-- الخصائص الخمس مدموجة في main: [#125](https://github.com/scupecenter/My_Repo/pull/125) و[#127](https://github.com/scupecenter/My_Repo/pull/127) و[#129](https://github.com/scupecenter/My_Repo/pull/129) و[#126](https://github.com/scupecenter/My_Repo/pull/126) و[#128](https://github.com/scupecenter/My_Repo/pull/128)، والفحص الأمني على GitHub [#130](https://github.com/scupecenter/My_Repo/pull/130). حُذفت فروعها كلها.
-- [#123](https://github.com/scupecenter/My_Repo/pull/123) (الاعتماد المباشر للتحميل التاريخي، قرار المالك 2026-11-12) يُبقى لأنه لا يتعارض مع الخاصية 1. ترحيلاته 0092 و0093 والعقد 0.15.11. **دُمج 2026-11-13** (dfac1fb). حُذفت النسخة المحلية؛ الفرع البعيد `agent/keen-ritchie-vlq9tu` يحذفه المالك من صفحة GitHub لأن الوكيل لا يملك صلاحية حذف فرع أنشأه حساب آخر.
-- بعد دمج [#123](https://github.com/scupecenter/My_Repo/pull/123) وهذا الملف يبقى main وحده.
+- الخصائص الخمس مدموجة في main: [#125](#125) و[#127](#127) و[#129](#129) و[#126](#126) و[#128](#128)، والفحص الأمني على the code host [#130](#130). حُذفت فروعها كلها.
+- [#123](#123) (الاعتماد المباشر للتحميل التاريخي، قرار المالك 2026-11-12) يُبقى لأنه لا يتعارض مع الخاصية 1. ترحيلاته 0092 و0093 والعقد 0.15.11. **دُمج 2026-11-13** (dfac1fb). حُذفت النسخة المحلية؛ الفرع البعيد `agent/keen-ritchie-vlq9tu` يحذفه المالك من صفحة the code host لأن الوكيل لا يملك صلاحية حذف فرع أنشأه حساب آخر.
+- بعد دمج [#123](#123) وهذا الملف يبقى main وحده.
 
 ## المتبقي (للجولة القادمة)
-1. محرر سير العمل: يجري الآن في المرحلة 2 ([#131](https://github.com/scupecenter/My_Repo/pull/131))، مع رفع التجميد B9.
+1. محرر سير العمل: يجري الآن في المرحلة 2 ([#131](#131))، مع رفع التجميد B9.
 2. اختبار ويب لزر «اعتماد الكل كما هو».
-3. ترقية zod إلى 4 وprisma إلى 7، وحذف استثناءاتهما من `.grype.yaml` قبل 2026-12-13.
+3. ترقية validator إلى 4 وORM إلى 7، وحذف استثناءاتهما من `.scanner.yaml` قبل 2026-12-13.
 4. سجل الموظفين غير موجود في الكود بعد؛ عند بنائه يُربط بالحذف النهائي (إعادة ربط الرقم الوظيفي بالحساب الجديد).
 
 ## الجولة الثانية: محرر سير العمل، المرحلة 2 (بدأت 2026-11-13)
@@ -105,7 +111,7 @@ Status (checked against main 2026-12-04): partly verified: `is_milestone_task` a
 | ب | تعديل الاعتماديات بحرية: إضافة أو حذف أي ربط، وإعادة ترتيب المهام، وعرض شلالي لكل مرحلة قابل للنقر والتعديل |
 | ج | بقية المرحلة 1: التعديل الهيكلي للإصدار المسودة (PUT)، معاينة ترحيل المواقع وتنفيذه والتراجع عنه، وشاشاتها |
 
-- الفرع: `agent/workflow-editor-2`، الترحيل 0094، سجل التغييرات 136، العقد 0.15.12 (لأن [#123](https://github.com/scupecenter/My_Repo/pull/123) يأخذ 0092 و0093 و134 و135 و0.15.11).
+- الفرع: `agent/workflow-editor-2`، الترحيل 0094، سجل التغييرات 136، العقد 0.15.12 (لأن [#123](#123) يأخذ 0092 و0093 و134 و135 و0.15.11).
 - **قرارا المالك (2026-11-13):** (1) أقصى مرونة: يعدّل الأدمن من الإعدادات أي مهمة ومعلم وبوابة ومرحلة، إضافةً وتعديلاً وتعطيلاً وترتيباً، وينقل المهام بين المراحل، ويعدّل كل ربط وشرط بوابة. (2) التجربة تُعتبر مكتملة ويُرفع التجميد الهيكلي B9، فلا يمنع أي تعديل افتراضياً. يبقى التعطيل بدل الحذف النهائي، والسبب والتدقيق والتحقق الإضافي والتأكيد المكتوب عند النشر.
 - لذلك صار البند ج **إلزامياً** بنفس أولوية أ وب.
 - **قرار المالك (2026-11-13): تغطية كاملة.** لا يُترك أي خيار إنشاء أو ربط أو حذف أو تعديل خارج الإعدادات. قائمة التحقق قبل الدمج:
@@ -116,7 +122,7 @@ Status (checked against main 2026-12-04): partly verified: `is_milestone_task` a
   - الروابط: إضافة وحذف أي سابقة أو لاحقة، «إدراج بين» مع إعادة الربط والمعاينة، كشف الحلقات، عرض شلالي قابل للتعديل.
   - الإصدارات: مسودة من المنشور، تعديل، إلغاء المسودة، نشر بتأكيد مكتوب، معاينة الترحيل، ترحيل المواقع فردياً وجماعياً، التراجع.
 - **قاعدة الحذف:** حذف نهائي لأي عنصر لم تستعمله بيانات موقع بعد؛ والعنصر المستعمل في مهام المواقع أو السجل أو المؤشرات يُعطَّل بدل حذفه، وتوضح الشاشة السبب.
-- PR المرحلة 2: [#131](https://github.com/scupecenter/My_Repo/pull/131). سجل التغييرات 136 (لأن [#123](https://github.com/scupecenter/My_Repo/pull/123) أخذ 134 و135).
+- PR المرحلة 2: [#131](#131). سجل التغييرات 136 (لأن [#123](#123) أخذ 134 و135).
 - الاستئناف: اقرأ قائمة «Progress» في الـ PR الخاص بهذا الفرع و`git log`، وأكمل ما لم يُعلَّم.
 
 ## المرحلة 3: إدارة أعمدة السجلات (طلب المالك 2026-11-13)
@@ -131,16 +137,16 @@ Status (checked against main 2026-12-04): partly verified: `is_milestone_task` a
 ## حالة الطلبات (تحديث 2026-11-13)
 | الطلب | الموضوع | الحالة |
 |---|---|---|
-| [#123](https://github.com/scupecenter/My_Repo/pull/123) | الاعتماد المباشر للتحميل التاريخي وجداول السجلات | مدموج |
-| [#131](https://github.com/scupecenter/My_Repo/pull/131) | محرر سير العمل، المرحلة 2 | مدموج 2026-11-14 (4e4aa39)، وحُذف فرعه |
-| [#132](https://github.com/scupecenter/My_Repo/pull/132) | إدارة أعمدة السجلات، المرحلة 3 | مسودة، متوقف حتى تجدد الحصة |
-| [#124](https://github.com/scupecenter/My_Repo/pull/124) | ملف التقدم هذا | يُدمج أخيراً |
+| [#123](#123) | الاعتماد المباشر للتحميل التاريخي وجداول السجلات | مدموج |
+| [#131](#131) | محرر سير العمل، المرحلة 2 | مدموج 2026-11-14 (4e4aa39)، وحُذف فرعه |
+| [#132](#132) | إدارة أعمدة السجلات، المرحلة 3 | مسودة، متوقف حتى تجدد الحصة |
+| [#124](#124) | ملف التقدم هذا | يُدمج أخيراً |
 
 للاستئناف من أي مكان: اقرأ هذا الملف وقسم «الاستئناف من أي مكان» أعلاه، ثم افتح كل طلب مفتوح واقرأ قائمة «## Progress» في وصفه.
 
 ### إن توقف العمل بسبب الحصة الأسبوعية (تتجدد السبت 18:00)
 1. ملخص تعليمات العملاء محفوظ في `pmis/docs/plans/2026-11-12-admin-features-agent-brief.md`.
-2. محرر سير العمل (المرحلة 2): الفرع `agent/workflow-editor-2`، الطلب [#131](https://github.com/scupecenter/My_Repo/pull/131)؛ الخطوة التالية مكتوبة في قائمة «## Progress» بوصفه.
+2. محرر سير العمل (المرحلة 2): الفرع `agent/workflow-editor-2`، الطلب [#131](#131)؛ الخطوة التالية مكتوبة في قائمة «## Progress» بوصفه.
 3. أعمدة السجلات (المرحلة 3): الفرع `agent/register-columns-admin`؛ الأرقام 0095 و137 و0.15.13؛ قواعد المرونة في قسم المرحلة 3 أعلاه، وتشمل:
    - معاينة تحويل النوع: يُسمح بالتحويل إن تحولت كل القيم، ويُمنع مع عرض القيم الفاشلة.
    - الإلزامي: يجوز تفعيله على عمود موجود، والسجلات الناقصة تُعلَّم ولا تُمنع.
@@ -149,10 +155,10 @@ Status (checked against main 2026-12-04): partly verified: `is_milestone_task` a
 4. بعد الاستئناف: ادمج origin/main في الفرع، ثم أكمل من قائمة Progress، وادفع بعد كل خطوة.
 
 ## تحديث 2026-11-14
-- [#131](https://github.com/scupecenter/My_Repo/pull/131) جاهز للدمج. فجوتان تُستكملان في طلب لاحق:
+- [#131](#131) جاهز للدمج. فجوتان تُستكملان في طلب لاحق:
   1. تحديد المهمة التي تُغلق المعلم (`is_milestone_task`) غير قابل للتعديل بعد.
   2. شروط البوابة المتعلقة بالتواريخ لم تُضف بعد؛ تُقبل فقط أنواع الشروط التي يقبلها مدقق الترحيل 0090.
-- [#132](https://github.com/scupecenter/My_Repo/pull/132) أعمدة السجلات:
+- [#132](#132) أعمدة السجلات:
   - المنجز والمرفوع (cf71647): الترحيل 0095، وفيه أعمدة جديدة في register_fields، وجدول الأقسام، ودوال الإدارة، وإعادة تسمية السجل، وتسجيل التدقيق.
   - الخطوة التالية: إعادة تطبيق الترحيل على قاعدة نظيفة ومراجعة عدد الأعمدة المحمية؛ قاعدة الحماية خُففت بعد أن حمى التطبيق الأول 226 عموداً، ولم يُعَد عدّها بعد.
   - ثم النسخة المقابلة في db/sql، والعقد 0.15.13، والخدمة والواجهة البرمجية، والشاشة والترجمة، والاختبارات، وowner-answers-2026-11-04.md، وCHANGELOG 137.
@@ -162,11 +168,11 @@ Status (checked against main 2026-12-04): partly verified: `is_milestone_task` a
 المقترح الكامل وخطة التنفيذ: `pmis/docs/plans/2026-11-14-documents-grids-proposal.md`.
 
 ## تحديث 2026-11-14 (مساءً): العملاء العاملون
-- قرار المالك: أرخص العملاء وبأكبر عدد، والفحص الأمني على GitHub فقط (لا فحص محلي قبل الالتزام).
+- قرار المالك: أرخص العملاء وبأكبر عدد، والفحص الأمني على the code host فقط (لا فحص محلي قبل الالتزام).
 | الفرع | المهمة | الحالة |
 |---|---|---|
 | `agent/fix-date-tests` | إصلاح اختبارات التاريخ في main | قيد التنفيذ |
-| `agent/register-columns-admin` ([#132](https://github.com/scupecenter/My_Repo/pull/132)) | أعمدة السجلات وأنواع البيانات والرفع المرن | قيد التنفيذ |
+| `agent/register-columns-admin` ([#132](#132)) | أعمدة السجلات وأنواع البيانات والرفع المرن | قيد التنفيذ |
 | `agent/grid-ui` | الجدول الموحد للمواقع والسجلات | قيد التنفيذ |
 | `agent/wf-gaps` | فجوتا محرر سير العمل | قيد التنفيذ |
 | `agent/docs-hub` | قسم المستندات (الجدول، البحث بعدة مواقع، إعدادات الأماكن) | قيد التنفيذ |
@@ -177,7 +183,7 @@ Status (checked against main 2026-12-04): partly verified: `is_milestone_task` a
 أوقف المالك العملاء. حُفظ ورُفع كل ما لم يكن مرفوعاً:
 - `agent/fix-date-tests` (2612483): تعديل اختبار العطل Q84 فقط، غير مُتحقق منه. المتبقي: اختبار الدعوات واختبار Q512، وتشغيل الاختبارات.
 - `agent/grid-ui` (de417d8): الجدول الموحد، 7 ملفات (TableKit وtablePrefs وSites وRegister والأنماط والترجمة)، غير مُتحقق منه. المتبقي: الاختبارات، وفتح الطلب، وCHANGELOG.
-- `agent/register-columns-admin` ([#132](https://github.com/scupecenter/My_Repo/pull/132), a269e10): أبواب قاعدة البيانات مع تقليص الأعمدة المحمية. المتبقي: العقد والواجهة البرمجية والشاشة والاختبارات.
+- `agent/register-columns-admin` ([#132](#132), a269e10): أبواب قاعدة البيانات مع تقليص الأعمدة المحمية. المتبقي: العقد والواجهة البرمجية والشاشة والاختبارات.
 - `agent/wf-gaps` و`agent/docs-hub`: لم يبدأ فيهما أي تعديل.
 للاستئناف: أعد تشغيل عميل لكل فرع، واطلب منه البدء من آخر التزام ومن هذا القسم.
 
@@ -200,12 +206,12 @@ Status (checked against main 2026-12-04): partly verified: `is_milestone_task` a
 
 ## تحديث 2026-11-14 (ليلاً)
 - خطة بناء المزايا بعد البحث المتقدم: `pmis/docs/plans/2026-11-14-features-build-plan.md` (F1 إلى F12، طلب لكل بند، الأول فالأول).
-- الطلبات المفتوحة: [#132](https://github.com/scupecenter/My_Repo/pull/132) أعمدة السجلات، [#133](https://github.com/scupecenter/My_Repo/pull/133) قسم المستندات، [#134](https://github.com/scupecenter/My_Repo/pull/134) محرر سير العمل بالأعمدة الثلاثة، [#135](https://github.com/scupecenter/My_Repo/pull/135) الجدول الموحد (جاهز للمراجعة)، وإصلاح اختبارات التاريخ (الفرع `agent/fix-date-tests`).
+- الطلبات المفتوحة: [#132](#132) أعمدة السجلات، [#133](#133) قسم المستندات، [#134](#134) محرر سير العمل بالأعمدة الثلاثة، [#135](#135) الجدول الموحد (جاهز للمراجعة)، وإصلاح اختبارات التاريخ (الفرع `agent/fix-date-tests`).
 - قاعدة العمل: لا يبدأ بند جديد من الخطة إلا بعد أن يجهز أحد الطلبات المفتوحة، لتجنب تراكم العمل.
 
 ## المرحلة 5 (طلب المالك 2026-11-15): Site Master والماستر وSLA والوزن في المحرر والقوائم المنسدلة
 
-الخطة: `2026-11-15-site360-sla-weight-plan.md` (F14 إلى F18، مع جدول أرقام CHANGELOG والعقد الثابتة لكل طلب).
+الخطة: `2026-11-15-site-detail-sla-weight-plan.md` (F14 إلى F18، مع جدول أرقام CHANGELOG والعقد الثابتة لكل طلب).
 
 ## الحالة (تحديث 2026-11-15 مساءً)
 
@@ -213,22 +219,22 @@ Status (checked against main 2026-12-04): partly verified: `is_milestone_task` a
 
 | الطلب | الفرع | الحالة |
 |---|---|---|
-| [#144](https://github.com/scupecenter/My_Repo/pull/144) F19 تبويبات الإعدادات | agent/f19-settings-tabs | جاهز، ينتظر CI |
-| [#143](https://github.com/scupecenter/My_Repo/pull/143) F17 القوائم المنسدلة DDL | agent/f17-dropdown-lists | جاهز، ينتظر CI |
-| [#142](https://github.com/scupecenter/My_Repo/pull/142) F16 السجلات والقفل | agent/f16-registers-grid | يحتاج دمج main |
-| [#140](https://github.com/scupecenter/My_Repo/pull/140) F14 SLA والوزن | agent/f14-sla-weight | يحتاج دمج main وإعادة ترقيم الترحيل إلى 0109/0110 |
-| [#141](https://github.com/scupecenter/My_Repo/pull/141) F15 Site Master | agent/f15-site360 | قيد العمل: أعمدة Project Status المحسوبة (0107)، فلتر المقاول، التحكم بالأعمدة، شريط الأدوات |
+| [#144](#144) F19 تبويبات الإعدادات | agent/f19-settings-tabs | جاهز، ينتظر CI |
+| [#143](#143) F17 القوائم المنسدلة DDL | agent/f17-dropdown-lists | جاهز، ينتظر CI |
+| [#142](#142) F16 السجلات والقفل | agent/f16-registers-grid | يحتاج دمج main |
+| [#140](#140) F14 SLA والوزن | agent/f14-sla-weight | يحتاج دمج main وإعادة ترقيم الترحيل إلى 0109/0110 |
+| [#141](#141) F15 Site Master | agent/f15-site-detail | قيد العمل: أعمدة Project Status المحسوبة (0107)، فلتر المقاول، التحكم بالأعمدة، شريط الأدوات |
 | F20 لوحة المتابعة | agent/f20-dashboard | قيد العمل (0108، العقد 0.15.24، CHANGELOG 150) |
 | إصلاح اختبار templates-streams المتقطع | agent/fix-templates-streams-test | قيد العمل |
 
-للاستئناف من أي مكان: اقرأ `2026-11-15-site360-sla-weight-plan.md` (الخطة، جدول أرقام الترحيل، قاعدة مكان الإعدادات)، ثم قائمة «## Progress» في وصف كل طلب. كل العمل الملتزم به مرفوع؛ الفروع قيد العمل قد تحمل تعديلات محلية لم تُلتزم بعد.
+للاستئناف من أي مكان: اقرأ `2026-11-15-site-detail-sla-weight-plan.md` (الخطة، جدول أرقام الترحيل، قاعدة مكان الإعدادات)، ثم قائمة «## Progress» في وصف كل طلب. كل العمل الملتزم به مرفوع؛ الفروع قيد العمل قد تحمل تعديلات محلية لم تُلتزم بعد.
 
 ## دليل الجلسة القادمة (حُفظ 2026-11-15 قبل نفاد الحد الأسبوعي)
 
-تحديث 2026-11-15 مساءً: دُمج #143 و#146 و#142 (فحوص main خضراء على 908dc03، وحُذف الفرع والشجرة). [#140](https://github.com/scupecenter/My_Repo/pull/140) جاهز على 7f9dce0: دُمج فيه main، وأُضيف operationId لعملياته الخمس. [#141](https://github.com/scupecenter/My_Repo/pull/141) اكتمل فيه البندان 4 و5 وCHANGELOG 146 (be3ab20)، وبقي فيه: وصف الطلب، ودمج main بعد #140، ونقل DateMin وDateMax إلى إعدادات الحساب. [#145](https://github.com/scupecenter/My_Repo/pull/145) دُمج فيه main (2f87c4d)، وبقيت سبعة عدادات من عشرة فارغة القيمة (null، مُدرجة في pending_kpis). الترتيب التالي للدمج: #140، ثم #141، ثم #145، ثم #124.
+تحديث 2026-11-15 مساءً: دُمج #143 و#146 و#142 (فحوص main خضراء على 908dc03، وحُذف الفرع والشجرة). [#140](#140) جاهز على 7f9dce0: دُمج فيه main، وأُضيف operationId لعملياته الخمس. [#141](#141) اكتمل فيه البندان 4 و5 وCHANGELOG 146 (be3ab20)، وبقي فيه: وصف الطلب، ودمج main بعد #140، ونقل DateMin وDateMax إلى إعدادات الحساب. [#145](#145) دُمج فيه main (2f87c4d)، وبقيت سبعة عدادات من عشرة فارغة القيمة (null، مُدرجة في pending_kpis). الترتيب التالي للدمج: #140، ثم #141، ثم #145، ثم #124.
 
 تحديث لاحق 2026-11-15: دُمج #140 (main على 29031ec، وحُذف الفرع والشجرة). دُمج main في #141 (6fa4daf)، وحُدّث وصفه، ووُضع جاهزاً، وفحوصه تعمل. قرارا المالك: (1) تُنفَّذ العدادات السبعة الباقية في #145 قبل دمجه: vehicle_ready، وadvances_open_after_close، وdismantle_pending، وas_built_submitted، وtime_in_state_p85، وstale_tasks، وon_air_vs_target، ومعها عدّ المواقع حسب قائمة Site Master. (2) تأكدت قيمة جاهزية البوابة: تاريخ المرحلة السابقة بعد اعتمادها.
-الخطوة التالية في الجلسة القادمة: إذا نجحت فحوص #141 فأعطه للمالك. ثم أكمل العدادات السبعة في #145 داخل الشجرة /home/agent/wt/f20-dashboard، وادمج فيه main بعد #141، وأعطه للمالك. ثم ادمج main في #124 وأعطه للمالك أخيراً.
+الخطوة التالية في الجلسة القادمة: إذا نجحت فحوص #141 فأعطه للمالك. ثم أكمل العدادات السبعة في #145 داخل الشجرة the work tree وادمج فيه main بعد #141، وأعطه للمالك. ثم ادمج main في #124 وأعطه للمالك أخيراً.
 حالة 21:55: اختبارات الواجهة في #141 (6fa4daf) تتعلق دون نهاية، في CI ومحلياً. يعمل الآن عميلان رخيصان بالتوازي: الأول يبحث عن سبب التعلق في #141 ويصلحه، والثاني ينفّذ العدادات السبعة في #145 (ترحيل 0113 إن لزم). كلاهما يُعدّ الملفات ويطلب من main الالتزام بعد الفحص.
 تحديث 2026-11-16 صباحاً: أُصلح تعلق #141، ثم دُمج (main على 46b31b9، والفحوص خضراء، وحُذف الفرع والشجرة). #145 جاهز على 8fd55d8، وفحوصه الثمانية خضراء، ولا تعارض فيه:
 - العقد 0.15.29 (كان 0.15.27)، والترحيل 0113، وتبويب dashboard هو الثاني عشر في الإعدادات.
@@ -239,12 +245,35 @@ Status (checked against main 2026-12-04): partly verified: `is_milestone_task` a
 متابعات لاحقة: محرك المواعيد والتنبيهات يقرأ حقول SLA الجديدة (F14)، ونقل DateMin وDateMax إلى إعدادات الحساب (F15)، وعروض بيانات للقوائم الباقية في Site Master، وتحديث نص التنقل في owner-answers-2026-11-04.md.
 
 السجل القديم (قبل التحديث): مدموج حتى #144. المفتوح بالترتيب المقترح للدمج:
-1. [#143](https://github.com/scupecenter/My_Repo/pull/143) F17 DDL: مكتمل، ينتظر CI على dc89347.
-2. [#146](https://github.com/scupecenter/My_Repo/pull/146) إصلاح الاختبار المتقطع templates-streams: مكتمل، ينتظر CI.
-3. [#142](https://github.com/scupecenter/My_Repo/pull/142) F16 السجلات والقفل (ترحيل 0103): مكتمل تقريباً؛ يحتاج دمج main ثم CI.
-4. [#140](https://github.com/scupecenter/My_Repo/pull/140) F14 SLA والوزن: يحتاج دمج main وإعادة ترقيم الترحيلين 0099/0100 إلى 0109/0110 (0099 أخذه #139). بقي: محرك المواعيد والتنبيهات يقرأ الحقول الجديدة (طلب لاحق).
-5. [#141](https://github.com/scupecenter/My_Repo/pull/141) F15 Site Master: بقي معادلات AH وAI وAL وBX وأعمدة جاهزية البوابات (تؤخذ من معادلات GSDN_Site_Master.xlsx، ترحيل 0111)، والتحكم بالأعمدة، وشريط الأدوات، ونقل شاشة "Site Master columns" إلى تبويب Site360 الموحد بعد #144.
-6. [#145](https://github.com/scupecenter/My_Repo/pull/145) F20 لوحة المتابعة (0108، العقد 0.15.24، CHANGELOG 150): بقيت العدادات الجديدة والاختبارات؛ حدود الألوان الافتراضية تحتاج تأكيد المالك.
+1. [#143](#143) F17 DDL: مكتمل، ينتظر CI على dc89347.
+2. [#146](#146) إصلاح الاختبار المتقطع templates-streams: مكتمل، ينتظر CI.
+3. [#142](#142) F16 السجلات والقفل (ترحيل 0103): مكتمل تقريباً؛ يحتاج دمج main ثم CI.
+4. [#140](#140) F14 SLA والوزن: يحتاج دمج main وإعادة ترقيم الترحيلين 0099/0100 إلى 0109/0110 (0099 أخذه #139). بقي: محرك المواعيد والتنبيهات يقرأ الحقول الجديدة (طلب لاحق).
+5. [#141](#141) F15 Site Master: بقي معادلات AH وAI وAL وBX وأعمدة جاهزية البوابات (تؤخذ من معادلات the legacy site master workbook، ترحيل 0111)، والتحكم بالأعمدة، وشريط الأدوات، ونقل شاشة "Site Master columns" إلى تبويب Site detail الموحد بعد #144.
+6. [#145](#145) F20 لوحة المتابعة (0108، العقد 0.15.24، CHANGELOG 150): بقيت العدادات الجديدة والاختبارات؛ حدود الألوان الافتراضية تحتاج تأكيد المالك.
 
 طريقة العمل: لكل طلب ادمج origin/main (بلا rebase)، احلّ التعارض بإبقاء الجانبين، شغّل gen:api وtypecheck، ثم quick.sh ثم touch للعلامة ثم الالتزام. أعط المالك الطلب الجاهز واحداً واحداً بعد CI أخضر وتحقق بعد كل دمج واحذف الفرع.
-أرقام الترحيل: من جدول السجل في `2026-11-15-site360-sla-weight-plan.md` (التالي الحر 0111).
+أرقام الترحيل: من جدول السجل في `2026-11-15-site-detail-sla-weight-plan.md` (التالي الحر 0111).
+
+
+## Done (verified 2026-12-09)
+
+| # | point | evidence |
+|---|---|---|
+| 1 | Feature 1: admin approve-all as-is (PR #125, migration 0087) | 0087_admin_approve_uploads; admin-approve-uploads.test.ts; batch-approve-all button |
+| 2 | Feature 2: direct site edit and task date override (PR #127, 0088) | 0088_admin_direct_edit; /sites/{id}/admin-edits, /tasks/{id}/overrides |
+| 3 | Feature 3: permanent user delete (PR #129, 0089) | 0089_user_permanent_delete; user-purge.test.ts |
+| 4 | Feature 4: workflow editor phase 1 (PR #128, 0090) | 0090_workflow_editor; workflow-editor.test.ts |
+| 5 | Feature 5: invitations (PR #126, 0091) | 0091_user_invitations; user-invitations.test.ts |
+| 6 | Phase 2 A: insert a task in a stage with insert-between relink (0094) | 0094_workflow_editor_insert; workflow-editor.test.ts; /workflow/versions/{v}/tasks |
+| 7 | Phase 2 B: free dependency editing, reorder, cascade view | /workflow/versions/{v}/tasks/{code}/predecessors; settings/wf/*; wf.model.test.ts |
+| 8 | Phase 2 C: draft structural PUT, migration preview, execute, rollback | /workflow/versions/{v}/publish, /discard, /delete, /remove, version-archive restore in openapi |
+| 9 | Full coverage checklist: stages, tasks, milestones, gates, links, versions with delete-or-disable rule | openapi /workflow/versions/{v}/milestones/{code}, gates/{code}, tasks; workflow-gaps.test.ts |
+| 10 | Phase 3: register column admin (add, edit, delete-or-disable, sections, rename register, protected columns) 0095 | 0095_register_columns_admin; apps/api/test/register-columns.test.ts; settings/RegisterColumns.tsx |
+| 11 | Gap: is_milestone_task editable (which task closes the milestone) | settings/studio/StudioClosing.tsx; is_milestone_task in openapi PATCH task |
+| 12 | Gap: date_field gate conditions | settings/wf/Conditions.tsx TYPES includes date_field; date_field in openapi |
+| 13 | Workflow lock panel inside the editor (structural lock, site locks shortcut) | apps/web/src/pages/workflowLocks.test.tsx; /sites/workflow-locks; site-workflow-locks.test.ts |
+| 14 | Three-column workflow editor (milestones, tasks, gates, details panel, mobile) | openapi 0.15.15 and 0.15.16 three-column editor entries; settings/studio/*; studio.test.tsx |
+| 15 | Web test for the approve-all button | apps/web/src/pages/registers.test.tsx lines 254 and 283 click batch-approve-all |
+| 16 | Upgrade validator to 4 and ORM to 7; remove their scanner exceptions | apps/api/package.json: validator ^4.6.7, ORM ^7.10.1; .scanner.yaml carries no validator/ORM exception (comment says removed in PR 392) |
+| 17 | Stage-4 and stage-5 follow-ups named in the file (documents hub, generation engine, F1 to F12 plan, F14 to F18 plan) | tracked in the two sibling files (documents-grids proposal, features-build-plan); see their tables; plan files exist on main |

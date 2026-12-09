@@ -1,6 +1,6 @@
 # Resource capacity planning (migration 0666, contract 0.15.595)
 
-Status (checked against main 2026-12-04): appears built, 5 of 5 identifiers and paths it names exist in the code.
+Status (checked against main 2026-12-09): 7 of 7 points executed, 0 open.
 
 No spec text existed, so the choices below are open to change.
 
@@ -17,3 +17,7 @@ Crews and skills per region against the planned tasks, week by week. Settings > 
 
 ## Checked connections
 Region scope (`reportRegions` pattern), settings guard triggers, nav catalogue (`nav_item_catalogue` row, `NAV_KEYS`, derived like the workload), screen-settings gear, mock API, real API list, Arabic RTL and English.
+
+## Done (verified 2026-12-09)
+
+migration 0666_capacity_plan; capacity.plan setting; admin_set_capacity_plan door; Capacity.tsx + route in App.tsx; nav_item_catalogue row in db/sql/666_capacity_plan.sql

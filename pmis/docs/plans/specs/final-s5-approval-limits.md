@@ -1,6 +1,16 @@
 # FINAL-S5 part 3: approval limits per role and amount (draft spec, nothing built)
 
-Status: draft for the owner's review. This PR changes only this doc. The spec shows exactly what it would change in the approval path, for his review before any code.
+Status (checked against main 2026-12-09): 0 of 6 points executed, 6 open.
+
+## Open points (checked 2026-12-09 against main 554222c87aaa)
+
+- 1 Setting approvals.limits (role, level, currency, max_amount): not in code; carrier #1480 open
+- 2 Approve refused 409 approval_limit_exceeded above the limit: not in code
+- 3 Enforcement in the database approve function; admin override flagged: not in code
+- 4 UI Settings > Approvals > Limits; refusal reason on approve button: not in code
+- 5 Currency rule: other currency refused until a row exists: not in code
+- 6 Tests (no row, below, equal, above, role, delegate, batch, override, EN/AR): not in code
+
 
 Carrier check (2026-12-04, against main and open PR heads): part 3 (migration 1420) is open in #1480; migration 1021 (payment terms) is open in #1058; neither is on main. A related approval-limits table (migration 3820) is open in #979.
 

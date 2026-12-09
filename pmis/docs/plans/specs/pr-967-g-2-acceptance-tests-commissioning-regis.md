@@ -1,5 +1,9 @@
 # G-2: Acceptance Tests & Commissioning register
 
+Status (checked against main 2026-12-09): 35 of 35 points executed, 0 open.
+
+## Done (verified 2026-12-09)
+
 Spec note for PR #967, written in the verification pass from the diff against its base branch (main). It states what the PR contains and adds no scope.
 
 ## Covering spec

@@ -1,5 +1,7 @@
 # feat: download any chart as PNG (item 14)
 
+Status (checked against main 2026-12-09): 1 of 1 points executed, 0 open.
+
 Spec note for PR #610, written in the verification pass from the diff against its base branch (main). It states what the PR contains and adds no scope.
 
 ## Covering spec
@@ -25,3 +27,7 @@ Web:
 ## Docs
 - `docs/changelog-fragments/2026-12-03-chart-png.md`
 - `docs/customer/display-extras.md`
+
+## Done (verified 2026-12-09)
+
+#610 merged; EChart.tsx, lib/chartPng.ts, chartPng.test.tsx, e2e chart-png.spec.ts, docs/customer/display-extras.md on main

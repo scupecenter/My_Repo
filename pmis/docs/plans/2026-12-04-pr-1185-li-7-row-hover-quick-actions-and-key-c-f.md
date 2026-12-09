@@ -1,5 +1,7 @@
 # Plan note for PR #1185: LI-7: row hover quick actions and key C for a new row
 
+Status (checked against main 2026-12-09): 4 of 4 points executed, 0 open.
+
 Extracted from the diff against `main`. It adds no scope. Spec note: `specs/pr-1185-li-7-row-hover-quick-actions-and-key-c-f.md`.
 
 ## Steps
@@ -11,5 +13,9 @@ Extracted from the diff against `main`. It adds no scope. Spec note: `specs/pr-1
 ## Rollback
 Revert the PR. The migration 1068_row_quick.sql is forward-only; a follow-up migration is needed to undo it.
 
-## Status
-Draft PR. This note does not merge anything.
+## Done (verified 2026-12-09)
+
+- Changed code reviewed and landed: PR #1185 merged 2026-12-04; migration 1068_row_quick on main.
+- Typecheck and the named tests passed in CI before the merge: PR #1185.
+- Connections checked, migration number unique, EN and AR keys paired, docs in the same PR: PR #1185.
+- Landed through the final review: PR #1185 merged 2026-12-04.
