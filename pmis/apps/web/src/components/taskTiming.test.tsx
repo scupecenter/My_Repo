@@ -55,9 +55,11 @@ describe('F2 in the task grid', () => {
     await u.click(screen.getByTestId('tf-amber'));
     expect(order()).toEqual(['t2']);
     await u.click(screen.getByTestId('tf-amber'));
-    await u.selectOptions(screen.getByTestId('tf-holder'), A.ref_id);
+    await u.click(screen.getByTestId('tf-holder'));
+    await u.click(await screen.findByTestId(`tf-holder-opt-${A.ref_id}`));
     expect(order()).toEqual(['t1', 't3']);
-    await u.selectOptions(screen.getByTestId('tf-holder'), '');
+    await u.click(screen.getByTestId('tf-holder'));
+    await u.click(await screen.findByTestId('tf-holder-opt-'));
     await u.selectOptions(screen.getByTestId('tf-sort'), 'held');
     expect(order()).toEqual(['t2', 't3', 't1']);
     await u.selectOptions(screen.getByTestId('tf-sort'), 'overrun');

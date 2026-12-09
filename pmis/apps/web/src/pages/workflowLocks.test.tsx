@@ -125,7 +125,8 @@ describe('New site: the Workflow locks field', () => {
     expect(sel).toHaveValue('');
     expect(within(sel).getAllByRole('option').map((o) => o.textContent)).toEqual(['Locked (default)', 'Open']);
     await u.type(screen.getByTestId('ns-site_code'), 'WL-OPEN-1');
-    await u.selectOptions(screen.getByTestId('ns-region_id'), '1');
+    await u.click(screen.getByTestId('ns-region_id'));
+    await u.click(await screen.findByTestId('ns-region_id-opt-1'));
     await u.type(screen.getByTestId('ns-name'), 'Open site');
     await u.type(screen.getByTestId('ns-latitude'), '32.5');
     await u.type(screen.getByTestId('ns-longitude'), '13.2');

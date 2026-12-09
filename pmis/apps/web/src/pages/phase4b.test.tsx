@@ -512,7 +512,8 @@ describe('X7 weekly status updates', () => {
     await u.click(screen.getByTestId('status-new'));
     const dlg = await screen.findByTestId('status-dialog');
     expect(within(dlg).getByTestId('status-dialog-submit')).toBeDisabled();
-    await u.selectOptions(within(dlg).getByTestId('status-region'), '3');
+    await u.click(within(dlg).getByTestId('status-region'));
+    await u.click(await screen.findByTestId('status-region-opt-3'));
     await u.type(within(dlg).getByTestId('status-summary'), 'Zawia is fine.');
     await u.click(within(dlg).getByTestId('status-health-at_risk'));
     await u.click(within(dlg).getByTestId('status-dialog-submit'));

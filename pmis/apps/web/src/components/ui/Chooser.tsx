@@ -41,7 +41,7 @@ export interface ChooserProps {
   footer?: ReactNode;
   /** The whole field is disabled (a locked choice on an edit form). */
   disabled?: boolean;
-  /** Native-input wiring for form fields that validate: id, aria-invalid and aria-describedby land on the input itself. */
+  /** Pass an empty label only when an external <label htmlFor> names the input: its aria-label is then omitted so the label association wins. */
   inputId?: string;
   invalid?: boolean;
   describedBy?: string;
@@ -131,7 +131,7 @@ export function Chooser(p: ChooserProps) {
     <div className="relative">
       <input
         ref={input} id={p.inputId} aria-invalid={p.invalid || undefined} aria-describedby={p.describedBy}
-        role="combobox" aria-expanded={p.inline ? listShown : open} aria-controls={listId} aria-autocomplete="list" aria-label={p.label} title={p.tip ?? p.label}
+        role="combobox" aria-expanded={p.inline ? listShown : open} aria-controls={listId} aria-autocomplete="list" aria-label={p.label || undefined} title={p.tip ?? p.label}
         aria-activedescendant={listShown && rows[active] ? optId(active) : undefined} data-testid={testid} autoComplete="off" spellCheck={false}
         className="input w-full pe-8" placeholder={current ? current.label : p.placeholder}
         value={open || multiple || p.inline ? q : (current?.label ?? '')}

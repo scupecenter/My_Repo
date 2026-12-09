@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { useSiteTasks } from '@/api/sites';
-import { Select } from '@/components/Select';
+import { ChooserSelect } from '@/components/ui';
 
 /** States of a task that is finished or out of the flow: not offered as "the task that is blocked" or "the task a change affects". */
 const CLOSED = new Set(['approved', 'na', 'skipped', 'retired']);
@@ -22,10 +22,8 @@ export function SiteTaskField({ id, siteId, value, onChange, disabled, invalid }
   if (!siteId) return <p className="text-sm text-mute" data-testid={`${id}-nosite`}>{t('picker.choose_site_first', { defaultValue: 'Choose the site first.' })}</p>;
   const known = tasks.some((k) => k.code === current);
   return (
-    <Select id={id} data-testid={id} className="input" aria-invalid={invalid || undefined} value={current} onChange={(e) => onChange(e.target.value || null)}>
-      <option value="">{t('picker.task_none', { defaultValue: 'None' })}</option>
-      {current && !known && <option value={current}>{current}</option>}
-      {tasks.map((k) => <option key={k.code} value={k.code}>{k.code} - {k.name}</option>)}
-    </Select>
+    <ChooserSelect testid={id} label="" value={current} onChange={(v) => onChange(v || null)} width="w-full"
+      inputId={id} invalid={invalid} placeholder={t('picker.task_none', { defaultValue: 'None' })} noneLabel={t('picker.task_none', { defaultValue: 'None' })}
+      options={[...(current && !known ? [{ id: current, label: current }] : []), ...tasks.map((k) => ({ id: k.code, label: `${k.code} - ${k.name}` }))]} />
   );
 }

@@ -83,3 +83,29 @@ As-built record of rollout PR C (branch `feat/select-chooser-rollout-c`), stacke
 
 - Sites/tasks/warehouse and dashboard/people/library stay on `Select` for their data-driven lists and land as rollout PRs D and E.
 - Everything listed as unfinished in the base branches carries over, including the raw `<select` elements outside the screens above.
+
+# Slice 5 (rollout PR D): sites, tasks and warehouse
+
+As-built record of rollout PR D (branch `feat/select-chooser-rollout-d`), stacked on rollout PR C. Data-driven selects on these screens move to `ChooserSelect`; fixed short lists keep the plain `Select`, unchanged.
+
+- `components/P4cPanels.tsx`: all seven pickers (dismantle order, dismantle RN, warehouse order, advance, supplier, issue/risk, record link) become `ChooserSelect`, each named by its external label with the missing-current-value fallback option kept. The Chooser input now omits its `aria-label` when the label prop is empty, so an external `<label htmlFor>` names the input.
+- `pages/WarehouseLogistics.tsx`: the reorder-lines add-action picker and the RMA item picker become `ChooserSelect`.
+- `pages/StatusUpdates.tsx`: the region pickers (status region and filter region) become `ChooserSelect`.
+- `components/SiteSnags.tsx`: the snag shot picker, raise type and raise severity become `ChooserSelect`; the scope picker (CW/TE) keeps `Select` (fixed list).
+- `components/AssignDialog.tsx`: the role picker (keeps its `—` none option) and the profile picker become `ChooserSelect`; level and team keep `Select` (fixed lists).
+- `components/SiteDocuments.tsx`: the stage filter becomes `ChooserSelect`; the kind and status filters keep `Select` (fixed lists).
+- `components/SiteAdminEdit.tsx`: the region picker becomes `ChooserSelect`; the scenario and custom-bool pickers keep `Select` (fixed lists).
+- `components/SiteGateField.tsx`, `components/SiteTaskField.tsx`: the gate and task pickers become `ChooserSelect`, keeping their none option and the missing-current-value fallback option.
+- `components/SiteIdentity.tsx`: the admin region picker becomes `ChooserSelect`.
+- `pages/Sites.tsx`: the calendar date-field picker becomes `ChooserSelect`; the board swimlane keeps `Select` (fixed list).
+- `pages/NewSite.tsx`: the region picker becomes `ChooserSelect` through a `data` flag on the shared field helper; the other new-site pickers (scenarios, flags, status, workflow locks) keep `Select` (fixed lists).
+- `components/AssignmentPanels.tsx`: the vehicle picker becomes `ChooserSelect`, keeping its dates-dependent placeholder and missing-current-value fallback option; the member role keeps `Select` (fixed list).
+- `components/TaskGrid.tsx`: the ball-holder filter becomes `ChooserSelect`; the timing sort keeps `Select` (fixed list).
+- `components/SitesBulkEdit.tsx`: the field picker and the value picker become `ChooserSelect`; the value picker's boolean mode keeps its fixed yes/no choices as chooser options.
+- Checked and left unchanged (fixed short lists only): `pages/Warehouse.tsx` (all seven selects), `components/BatchReview.tsx` (fixed sort keys), `components/TasksBoard.tsx` (fixed board columns).
+- Tests updated to the Chooser interaction: `pages/p4c.test.tsx`, `pages/phase4b.test.tsx`, `pages/warehouseLogistics.test.tsx`, `pages/docsRegistersSnags.test.tsx`, `pages/p6DocsSnags.test.tsx` (the Arabic severity check opens the chooser first), `pages/phase3a.test.tsx`, `pages/masterCreateSites.test.tsx`, `pages/siteIdentity.test.tsx`, `pages/workflowLocks.test.tsx`, `pages/sitesCalendar.test.tsx`, `components/taskTiming.test.tsx`, `pages/kanbanBoards.test.tsx`, `components/assignment.test.tsx`, `pages/documents.test.tsx`, `pages/siteAdminEdit.test.tsx`, `pages/siteBulkEdit.test.tsx`.
+
+## Unfinished at this head
+
+- Dashboard, people and library screens stay on `Select` for their data-driven lists and land as rollout PR E.
+- Everything listed as unfinished in the base branches carries over, including the raw `<select` elements outside the screens above.
