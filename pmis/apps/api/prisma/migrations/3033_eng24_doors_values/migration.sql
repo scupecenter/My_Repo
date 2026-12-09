@@ -190,11 +190,11 @@ END $do$;
 
 DO $do$
 DECLARE def text; anchor text := $E24$INSERT INTO public.notifications (user_id, channel, kind, title, body, link, id)
-    VALUES (p_user, 'in_app', 'mfa_exemption', 'You are exempt from the GSDN Workspace MFA requirement',
-      CASE WHEN p_until IS NULL THEN 'An administrator exempted your account from the GSDN Workspace MFA requirement until it is revoked.'
-           ELSE 'An administrator exempted your account from the GSDN Workspace MFA requirement until ' || to_char(p_until AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI') || ' UTC.' END
-        || ' MFA required by Microsoft 365 is not changed.', '/profile', nid);$E24$; repl text := $E24$nid := public.notify_one(p_user, 'mfa_exemption', 'You are exempt from the GSDN Workspace MFA requirement', CASE WHEN p_until IS NULL THEN 'An administrator exempted your account from the GSDN Workspace MFA requirement until it is revoked.'
-           ELSE 'An administrator exempted your account from the GSDN Workspace MFA requirement until ' || to_char(p_until AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI') || ' UTC.' END
+    VALUES (p_user, 'in_app', 'mfa_exemption', 'You are exempt from the Sham PMIS MFA requirement',
+      CASE WHEN p_until IS NULL THEN 'An administrator exempted your account from the Sham PMIS MFA requirement until it is revoked.'
+           ELSE 'An administrator exempted your account from the Sham PMIS MFA requirement until ' || to_char(p_until AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI') || ' UTC.' END
+        || ' MFA required by Microsoft 365 is not changed.', '/profile', nid);$E24$; repl text := $E24$nid := public.notify_one(p_user, 'mfa_exemption', 'You are exempt from the Sham PMIS MFA requirement', CASE WHEN p_until IS NULL THEN 'An administrator exempted your account from the Sham PMIS MFA requirement until it is revoked.'
+           ELSE 'An administrator exempted your account from the Sham PMIS MFA requirement until ' || to_char(p_until AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI') || ' UTC.' END
         || ' MFA required by Microsoft 365 is not changed.', '/profile', NULL, NULL, NULL);$E24$;
 BEGIN
   def := pg_get_functiondef((SELECT p.oid FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname = 'idm_set_mfa_exempt' ORDER BY length(pg_get_functiondef(p.oid)) DESC LIMIT 1));
@@ -212,7 +212,7 @@ END $do$;
 DO $do$
 DECLARE def text; anchor text := $E24$INSERT INTO public.notifications (user_id, channel, kind, title, body, link, id)
     VALUES (p_user, 'in_app', 'mfa_exemption', 'Your MFA exemption was revoked',
-      'An administrator revoked the exemption of your account from the GSDN Workspace MFA requirement. Sign-in and step-up follow the normal MFA rule again.', '/profile', nid);$E24$; repl text := $E24$nid := public.notify_one(p_user, 'mfa_exemption', 'Your MFA exemption was revoked', 'An administrator revoked the exemption of your account from the GSDN Workspace MFA requirement. Sign-in and step-up follow the normal MFA rule again.', '/profile', NULL, NULL, NULL);$E24$;
+      'An administrator revoked the exemption of your account from the Sham PMIS MFA requirement. Sign-in and step-up follow the normal MFA rule again.', '/profile', nid);$E24$; repl text := $E24$nid := public.notify_one(p_user, 'mfa_exemption', 'Your MFA exemption was revoked', 'An administrator revoked the exemption of your account from the Sham PMIS MFA requirement. Sign-in and step-up follow the normal MFA rule again.', '/profile', NULL, NULL, NULL);$E24$;
 BEGIN
   def := pg_get_functiondef((SELECT p.oid FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname = 'idm_set_mfa_exempt' ORDER BY length(pg_get_functiondef(p.oid)) DESC LIMIT 1));
   IF def IS NULL THEN RAISE EXCEPTION 'eng24 3033: function idm_set_mfa_exempt not found'; END IF;
