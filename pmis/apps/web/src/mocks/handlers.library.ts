@@ -80,6 +80,22 @@ const siteRow = (siteId: string, tplId: string) => {
   const t = S.tpls.find((x) => x.id === tplId);
   return t ? S.rows.find((r) => r.site_id === siteId && r.doc_type_id === t.doc_type_id) : undefined;
 };
+const generateOne = (tplId: string, siteId: string, remarks: string | null | undefined): { err: [number, string, string] } | { doc: Gen } => {
+    const t = S.tpls.find((x) => x.id === tplId && x.status === 'approved');
+    const r = siteRow(siteId, tplId);
+    if (!t || !r) return { err: [404, 'not_found', 'The form or the site does not exist.'] };
+    if (!canGenerate()) return { err: [403, 'not_eligible_holder', 'Only the L1 holder of the task, or a holder of "Documents: generate" for the region, generates this document.'] };
+    if (r.status === 'approved' || r.status === 'in_review') return { err: [409, 'invalid_transition', `The document is due when task ${t.trigger_task_code} opens; the task is ${r.status}.`] };
+    const n = (S.seq[t.code] = (S.seq[t.code] ?? 0) + 1);
+    const number = t.numbering_pattern.replace('{YYYY}', '2026').replace('{YY}', '26').replace(/\{SEQ:(\d)\}/, (_m, w: string) => String(n).padStart(Number(w), '0'));
+    const doc: Gen = { id: crypto.randomUUID(), number, status: 'generated', template_id: t.id, template_code: t.code, template_version: t.version, site_id: r.site_id, site_code: r.site_code,
+      region_id: r.region_id, task_id: r.task_id!, task_code: r.task_code!, doc_code: r.doc_code, remarks: remarks ?? null, sha256: null, size_bytes: 0, generated_by: me(), generated_at: NOW,
+      void_reason: null, voided_by: null, voided_at: null, warnings: [], html: fill(HTML[t.id] ?? '', ctxOf(r.site_i, number)) };
+    S.gen.push(doc);
+    if (r.status === 'due' || r.status === 'rejected') { r.status = 'generated'; }
+    r.doc_number = number; r.generated_id = doc.id; r.generated_at = NOW;
+  return { doc };
+};
 const noHtml = (d: Gen): LibraryGeneratedDocument => { const o: Partial<Gen> = { ...d }; delete o.html; return o as LibraryGeneratedDocument; };
 const counted = (all: Row[], items: Row[]) => ({ total: all.length, filtered: items.length });
 
@@ -103,20 +119,39 @@ export const libraryHandlers = [
   http.post(`${B}/library/forms/:id/generate`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     const b = await request.json() as { site_id: string; remarks?: string };
+    const r = generateOne(String(params.id), b.site_id, b.remarks);
+    if ('err' in r) return problem(r.err[0], r.err[1], r.err[2]);
+    return HttpResponse.json(noHtml(r.doc), { status: 201 });
+  }),
+  http.post(`${B}/library/forms/:id/readiness`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const b = await request.json() as { site_ids: string[] };
     const t = S.tpls.find((x) => x.id === params.id && x.status === 'approved');
-    const r = siteRow(b.site_id, String(params.id));
-    if (!t || !r) return problem(404, 'not_found', 'The form or the site does not exist.');
-    if (!canGenerate()) return problem(403, 'not_eligible_holder', 'Only the L1 holder of the task, or a holder of "Documents: generate" for the region, generates this document.');
-    if (r.status === 'approved' || r.status === 'in_review') return problem(409, 'invalid_transition', `The document is due when task ${t.trigger_task_code} opens; the task is ${r.status}.`);
-    const n = (S.seq[t.code] = (S.seq[t.code] ?? 0) + 1);
-    const number = t.numbering_pattern.replace('{YYYY}', '2026').replace('{YY}', '26').replace(/\{SEQ:(\d)\}/, (_m, w: string) => String(n).padStart(Number(w), '0'));
-    const doc: Gen = { id: crypto.randomUUID(), number, status: 'generated', template_id: t.id, template_code: t.code, template_version: t.version, site_id: r.site_id, site_code: r.site_code,
-      region_id: r.region_id, task_id: r.task_id!, task_code: r.task_code!, doc_code: r.doc_code, remarks: b.remarks ?? null, sha256: null, size_bytes: 0, generated_by: me(), generated_at: NOW,
-      void_reason: null, voided_by: null, voided_at: null, warnings: [], html: fill(HTML[t.id] ?? '', ctxOf(r.site_i, number)) };
-    S.gen.push(doc);
-    if (r.status === 'due' || r.status === 'rejected') { r.status = 'generated'; }
-    r.doc_number = number; r.generated_id = doc.id; r.generated_at = NOW;
-    return HttpResponse.json(noHtml(doc), { status: 201 });
+    if (!t) return problem(404, 'not_found', 'The form does not exist or is not approved.');
+    const items = b.site_ids.map((id) => {
+      const r = siteRow(id, t.id);
+      const reason = !r ? 'The site has no task ' + t.trigger_task_code + ': this document does not apply to it.' : !canGenerate() ? 'Only the L1 holder of the task, or a holder of "Documents: generate" for the region, generates this document.'
+        : r.status === 'approved' || r.status === 'in_review' ? `The document is due when task ${t.trigger_task_code} opens; the task is ${r.status}.` : null;
+      return { site_id: id, site_code: r?.site_code ?? S.rows.find((x) => x.site_id === id)?.site_code ?? null, ready: reason === null, task_id: reason === null ? (r?.task_id ?? null) : null, reason_code: reason === null ? null : 'invalid_transition', reason };
+    });
+    return HttpResponse.json({ items, ready_count: items.filter((x) => x.ready).length });
+  }),
+  http.post(`${B}/library/forms/:id/generate-bulk`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const b = await request.json() as { site_ids: string[]; remarks?: string };
+    const items = [];
+    for (const id of b.site_ids) {
+      const r = generateOne(String(params.id), id, b.remarks);
+      const code = S.rows.find((x) => x.site_id === id)?.site_code ?? null;
+      items.push('err' in r ? { site_id: id, site_code: code, ok: false, document: null, error: { code: r.err[1], detail: r.err[2] } } : { site_id: id, site_code: code, ok: true, document: noHtml(r.doc), error: null });
+    }
+    return HttpResponse.json({ items, generated_count: items.filter((x) => x.ok).length });
+  }),
+  http.post(`${B}/library/generated/zip`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = await request.json() as { ids: string[]; format?: string };
+    if (!b.ids.every((id) => S.gen.some((d) => d.id === id))) return problem(404, 'not_found', 'The document does not exist or is not visible to you.');
+    return new HttpResponse(new Uint8Array([0x50, 0x4b, 5, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]), { headers: { 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="Library_Forms.zip"' } });
   }),
   http.get(`${B}/library/generated/:id/download`, ({ params, request }) => {
     const g = guard(); if (g) return g;

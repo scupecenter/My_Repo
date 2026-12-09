@@ -13,6 +13,11 @@ import { DbService } from '../db/db.service';
 import { DocumentsService, SITE_DOCS } from '../documents/documents.service';
 import { FilterCatalogService } from '../views/filter-catalog.service';
 import { TaskViewService, type UserRefDto } from '../workflow/task-view.service';
+import { mapDbError } from '../common/db-errors';
+import ExcelJS from 'exceljs';
+import { zipSync } from 'fflate';
+import { PdfService } from '../pdf/pdf.service';
+import { OUTPUT_FORMATS, OUTPUT_TYPE, htmlTables, renamed, wordPage, type OutputFormat } from './output';
 import { formData, renderForm } from './render';
 import { checkTemplate, sanitizeHtml } from './sanitize';
 
@@ -22,6 +27,12 @@ const MAX_LIMIT = 200;
 
 const siteBody = z.object({ site_id: uuidSchema }).strict();
 const generateBody = z.object({ site_id: uuidSchema, remarks: z.string().max(1000).nullable().optional() }).strict();
+const MAX_BULK = 100;
+const siteList = z.array(uuidSchema).min(1).max(MAX_BULK).refine((a) => new Set(a).size === a.length, 'A site is listed twice.');
+const readinessBody = z.object({ site_ids: siteList }).strict();
+const bulkBody = z.object({ site_ids: siteList, remarks: z.string().max(1000).nullable().optional() }).strict();
+const formatSchema = z.enum(OUTPUT_FORMATS);
+const zipDocsBody = z.object({ ids: z.array(uuidSchema).min(1).max(200).refine((a) => new Set(a).size === a.length, 'A document is listed twice.'), format: formatSchema.optional() }).strict();
 const reasonBody = z.object({ reason: z.string().max(2000) }).strict();
 const zipBody = z.object({
   doc_code: z.string().trim().min(1).max(40).optional(),
@@ -146,6 +157,7 @@ export class LibraryMenuService {
     private readonly filters: FilterCatalogService,
     private readonly view: TaskViewService,
     private readonly stepUp: StepUpService,
+    private readonly pdf: PdfService,
   ) {}
 
   private async one<T>(sql: Prisma.Sql): Promise<T> {
@@ -219,6 +231,102 @@ export class LibraryMenuService {
     const doc = await this.one<Record<string, unknown>>(Prisma.sql`SELECT lib_generated_attach(${g.id}::uuid, ${sanitizeHtml(out.html).html}::text) AS j`);
     const asb = await this.one<string[]>(Prisma.sql`SELECT lib_cw_pac_asb_warnings(${id}::uuid, ${b.site_id}::uuid) AS j`);
     return { ...doc, warnings: [...out.missing, ...asb] };
+  }
+
+  /** One call that may fail on a rule of the database: the failure is returned and the transaction goes on (a savepoint per call). */
+  private async attempt<T>(fn: () => Promise<T>): Promise<{ ok: true; value: T } | { ok: false; code: string; detail: string }> {
+    await this.db.tx.$executeRaw`SAVEPOINT lib_bulk`;
+    try {
+      const value = await fn();
+      await this.db.tx.$executeRaw`RELEASE SAVEPOINT lib_bulk`;
+      return { ok: true, value };
+    } catch (e) {
+      const p = e instanceof ProblemException ? e : mapDbError(e);
+      if (!p) throw e;
+      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT lib_bulk`;
+      return { ok: false, code: p.code, detail: p.opts.detail ?? 'The document cannot be generated for this site.' };
+    }
+  }
+
+  private async siteCodes(ids: string[]): Promise<Map<string, string>> {
+    const r = await this.db.tx.$queryRaw<{ id: string; site_code: string }[]>(Prisma.sql`SELECT id::text AS id, site_code FROM sites WHERE id = ANY(${ids}::uuid[])`);
+    return new Map(r.map((x) => [x.id, x.site_code]));
+  }
+
+  /**
+   * POST /library/forms/{id}/readiness (plan 2b): for each site, may this document be generated now? It asks the same check the generate call makes (the trigger
+   * task, who may generate, the CW guards, the defect liability period before the FAC), so the answer and the later generate never differ. Nothing is written.
+   */
+  async readiness(templateId: string, raw: unknown) {
+    const id = this.templateId(templateId);
+    await this.access.requireRegions(SITE_DOCS, 'view');
+    const b = parse(readinessBody, raw);
+    const codes = await this.siteCodes(b.site_ids);
+    const items = [];
+    for (const siteId of b.site_ids) {
+      const r = await this.attempt(() => this.one<{ task: string | null }>(Prisma.sql`SELECT lib_check_generate(${id}::uuid, ${siteId}::uuid, false) AS j`));
+      items.push({ site_id: siteId, site_code: codes.get(siteId) ?? null, ready: r.ok, task_id: r.ok ? (r.value.task ?? null) : null, reason_code: r.ok ? null : r.code, reason: r.ok ? null : r.detail });
+    }
+    return { items, ready_count: items.filter((x) => x.ready).length };
+  }
+
+  /**
+   * POST /library/forms/{id}/generate-bulk (plan 1e): generates the form for each listed site, one after the other, exactly as the single generate does (the
+   * database numbers and audits each copy and checks who may generate). A site that is not ready is reported with its reason and the others go on.
+   */
+  async generateBulk(templateId: string, raw: unknown) {
+    const id = this.templateId(templateId);
+    const b = parse(bulkBody, raw);
+    const codes = await this.siteCodes(b.site_ids);
+    const items = [];
+    for (const siteId of b.site_ids) {
+      const r = await this.attempt(() => this.generate(id, { site_id: siteId, ...(b.remarks ? { remarks: b.remarks } : {}) }));
+      items.push(r.ok
+        ? { site_id: siteId, site_code: codes.get(siteId) ?? null, ok: true, document: r.value, error: null }
+        : { site_id: siteId, site_code: codes.get(siteId) ?? null, ok: false, document: null, error: { code: r.code, detail: r.detail } });
+    }
+    return { items, generated_count: items.filter((x) => x.ok).length };
+  }
+
+  private async asFormat(html: string, name: string, format: OutputFormat): Promise<{ body: Buffer | string; contentType: string; name: string }> {
+    const out = { contentType: OUTPUT_TYPE[format], name: renamed(name, format) };
+    if (format === 'html') return { ...out, body: html, name };
+    if (format === 'word') return { ...out, body: wordPage(html, name) };
+    if (format === 'pdf') return { ...out, body: await this.pdf.renderHtml(html, { orientation: 'portrait', title: name.replace(/\.[a-z]{2,4}$/i, ''), footer: true }) };
+    const wb = new ExcelJS.Workbook();
+    const tables = htmlTables(html);
+    if (tables.length === 0) throw problems.validation([{ path: '/format', code: 'no_tables', message: 'This document has no table to put in a spreadsheet. Use PDF or Word.' }]);
+    tables.slice(0, 20).forEach((t, i) => {
+      const ws = wb.addWorksheet(`Table ${i + 1}`);
+      for (const row of t.rows) ws.addRow(row.map((c) => (c !== '' && Number.isFinite(Number(c)) && !/^0\d/.test(c) ? Number(c) : c)));
+      ws.pageSetup = { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9 };
+    });
+    return { ...out, body: Buffer.from(await wb.xlsx.writeBuffer()) };
+  }
+
+  /** The format of a download: html (the stored copy), pdf, word or xlsx (plan 2e). The same audited read as the stored copy. */
+  async downloadAs(docId: string, purpose: string | undefined, rawFormat: string | undefined) {
+    const f = formatSchema.safeParse(rawFormat ?? 'html');
+    if (!f.success) throw problems.validation([{ path: '/format', code: 'invalid', message: 'html, pdf, word or xlsx.' }]);
+    if (f.data === 'pdf' && !this.pdf.available()) throw problems.validation([{ path: '/format', code: 'pdf_unavailable', message: 'The PDF engine is not installed on the server. Use Word or the stored page.' }]);
+    const r = await this.download(docId, purpose);
+    return this.asFormat(r.html, r.download_name, f.data);
+  }
+
+  /** POST /library/generated/zip (plan 2e): the listed generated documents in one zip, each in the chosen form; each read is audited like a download. */
+  async zipGenerated(raw: unknown): Promise<{ body: Buffer; name: string }> {
+    const b = parse(zipDocsBody, raw);
+    const format = b.format ?? 'html';
+    if (format === 'pdf' && !this.pdf.available()) throw problems.validation([{ path: '/format', code: 'pdf_unavailable', message: 'The PDF engine is not installed on the server. Use Word or the stored page.' }]);
+    const files: Record<string, Uint8Array> = {};
+    for (const id of b.ids) {
+      const r = await this.download(id, 'download');
+      const f = await this.asFormat(r.html, r.download_name, format);
+      let name = f.name.replace(/[^A-Za-z0-9._-]/g, '_');
+      while (files[name]) name = `${id.slice(0, 8)}_${name}`;
+      files[name] = typeof f.body === 'string' ? new TextEncoder().encode(f.body) : new Uint8Array(f.body);
+    }
+    return { body: Buffer.from(zipSync(files, { level: 6 })), name: `Library_Forms_${new Date().toISOString().slice(0, 10)}.zip` };
   }
 
   /** GET /library/generated/{id}/download: the stored file (audited with its purpose). */

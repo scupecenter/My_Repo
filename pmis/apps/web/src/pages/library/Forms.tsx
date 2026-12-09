@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { useDownloadGate } from '@/lib/downloadGate';
 import * as Dialog from '@radix-ui/react-dialog';
-import { Download, Eye, FilePlus2, Printer, Upload, X } from 'lucide-react';
+import { Download, Eye, FilePlus2, Files, Printer, Upload, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, downloadFile, type ApiError } from '@/api/client';
-import { downloadGenerated, generatedHtml, printHtml, useArchiveRows, useGenerateDocument, useLibraryForms, usePreviewForm, type LibraryForm, type LibraryGeneratedDocument } from '@/api/library';
+import { downloadGenerated, OUTPUT_FORMATS, type OutputFormat, generatedHtml, printHtml, useArchiveRows, useGenerateDocument, useLibraryForms, usePreviewForm, type LibraryForm, type LibraryGeneratedDocument } from '@/api/library';
 import { useTaskSlots } from '@/api/documents';
 import { PageHeader } from '@/components/PageHeader';
 import { SavedViews } from '@/components/SavedViews';
@@ -14,6 +14,7 @@ import { EmptyState, QueryFallback } from '@/components/States';
 import { SearchBox, TableCount } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { LibraryTabs } from './LibraryTabs';
+import { BulkGenerateDialog } from './BulkGenerate';
 
 type SiteHit = { id: string; site_code: string; name: string | null };
 const errText = (e: ApiError | null | undefined) => (e ? (e.problem?.errors?.map((x) => x.message).join(' ') || e.problem?.detail || e.message) : '');
@@ -51,6 +52,7 @@ export function GenerateDialog({ form, initialSite, recordId, onClose }: { form:
   const [site, setSite] = useState<SiteHit | null>(initialSite ?? null);
   const [remarks, setRemarks] = useState('');
   const [done, setDone] = useState<LibraryGeneratedDocument | null>(null);
+  const [fmt, setFmt] = useState<OutputFormat>('html');
   const preview = usePreviewForm();
   const gen = useGenerateDocument();
   const rows = useArchiveRows({ doc_code: form.doc_code, site_id: site?.id }, !!done && !!site);
@@ -101,7 +103,8 @@ export function GenerateDialog({ form, initialSite, recordId, onClose }: { form:
             {done && (<>
               <span className="chip bg-doneBg text-doneInk" data-testid="lib-generated-number">{t('lib.number')}: <b className="mono">{done.number}</b></span>
               <button type="button" className="btn" data-testid="lib-print" disabled={gate.generatedLocked} title={gate.note(gate.generatedLocked)} onClick={() => void generatedHtml(done.id, 'print').then(printHtml, (e) => toast(errText(e as ApiError), 'err'))}><Printer size={14} />{t('lib.print')}</button>
-              <button type="button" className="btn" data-testid="lib-download" disabled={gate.generatedLocked} title={gate.note(gate.generatedLocked)} onClick={() => void downloadGenerated(done.id).catch((e) => toast(errText(e as ApiError), 'err'))}><Download size={14} />{t('lib.download')}</button>
+              <button type="button" className="btn" data-testid="lib-download" disabled={gate.generatedLocked} title={gate.note(gate.generatedLocked)} onClick={() => void downloadGenerated(done.id, fmt).catch((e) => toast(errText(e as ApiError), 'err'))}><Download size={14} />{t('lib.download')}</button>
+              <select className="input" data-testid="lib-format" aria-label={t('lib.format')} title={t('lib.format_hint')} value={fmt} onChange={(e) => setFmt(e.target.value as OutputFormat)}>{OUTPUT_FORMATS.map((f) => <option key={f} value={f}>{t(`lib.fmt_${f}`)}</option>)}</select>
               {/* the upload needs the task's document slot: it stays disabled until the archive row of the generated copy is read, so a file chosen at once is never dropped */}
               <label className={`btn ${row?.task_id && !uploading ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'}`} data-testid="lib-upload-signed" aria-disabled={!row?.task_id || uploading}><Upload size={14} />{t('lib.upload_signed')}
                 <input type="file" className="sr-only" data-testid="lib-upload-input" accept=".pdf,.png,.jpg,.jpeg" disabled={uploading || !row?.task_id}
@@ -136,6 +139,7 @@ export function LibraryForms() {
   const needle = q.trim().toLowerCase();
   const items = all.filter((f) => !needle || [f.code, f.name_en, f.name_ar ?? '', f.doc_code, f.doc_name_en, f.trigger_task_code ?? ''].some((x) => x.toLowerCase().includes(needle)));
   const openId = sp.get('form');
+  const [bulk, setBulk] = useState<LibraryForm | null>(null);
   const open = all.find((f) => f.id === openId && f.kind === 'html') ?? null;
   const siteParam = sp.get('site');
   const siteCode = sp.get('site_code');
@@ -168,8 +172,10 @@ export function LibraryForms() {
                   <td className="p-2">{f.trigger_task_code ? <><span className="mono">{f.trigger_task_code}</span> {(ar && f.trigger_task_name_ar) || f.trigger_task_name_en}</> : ''}</td>
                   <td className="mono p-2 text-xs">{f.numbering_pattern ?? ''}</td>
                   <td className="p-2 text-mute">{f.updated_at ? f.updated_at.slice(0, 10) : ''}{f.owner ? ` · ${f.owner.display_name}` : ''}</td>
-                  <td className="p-2">{f.kind === 'html'
-                    ? <button type="button" className="btn btn-primary px-2 py-1 text-xs" data-testid={`lib-form-generate-${f.code}`} onClick={() => setParam({ form: f.id, site: '', site_code: '' })}><FilePlus2 size={14} />{t('lib.generate')}</button>
+                  <td className="p-2">{f.kind === 'html' ? <>
+                      <button type="button" className="btn btn-primary px-2 py-1 text-xs" data-testid={`lib-form-generate-${f.code}`} onClick={() => setParam({ form: f.id, site: '', site_code: '' })}><FilePlus2 size={14} />{t('lib.generate')}</button>
+                      <button type="button" className="btn ms-1 px-2 py-1 text-xs" data-testid={`lib-form-bulk-${f.code}`} title={t('lib.bulk_hint')} onClick={() => setBulk(f)}><Files size={14} />{t('lib.bulk')}</button>
+                    </>
                     : <button type="button" className="btn px-2 py-1 text-xs" data-testid={`lib-form-blank-${f.code}`} onClick={() => void downloadFile(`/document-library/${f.doc_type_id}/blank-form`).catch((e) => toast(errText(e as ApiError), 'err'))}><Download size={14} />{t('lib.blank_download')}</button>}</td>
                 </tr>
               ))}
@@ -177,6 +183,7 @@ export function LibraryForms() {
           </table>
         </div>
       )}
+      {bulk && <BulkGenerateDialog key={bulk.id} form={bulk} onClose={() => setBulk(null)} />}
       {open && <GenerateDialog key={open.id} form={open} initialSite={siteParam && siteCode ? { id: siteParam, site_code: siteCode, name: null } : null} onClose={() => setParam({ form: '', site: '', site_code: '' })} />}
     </div>
   );

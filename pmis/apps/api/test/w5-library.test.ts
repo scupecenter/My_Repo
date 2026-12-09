@@ -286,3 +286,48 @@ describe('W5: the Archive (cards, list, lifecycle, zip)', () => {
     expect(v.status).toBe(201);
   });
 });
+
+describe('Library forms: several sites, readiness and output forms (plan 1e, 2b, 2e)', () => {
+  it('readiness answers per site with the reason, bulk generate numbers the ready ones and reports the others, and nothing is written by the check', async () => {
+    const stranger = await makeSite(db, R, { prefix: `W5B${Date.now() % 10000}` });
+    const before = (await db.query('SELECT count(*)::int AS n FROM library_generated_docs')).rows[0].n;
+    const rd = await flow.e.api.call('post', `/library/forms/${TPL}/readiness`, { site_ids: [flow.site.id, stranger.id] });
+    expect(rd.status).toBe(200);
+    expect(rd.body.ready_count).toBe(1);
+    expect(rd.body.items[0]).toMatchObject({ site_id: flow.site.id, site_code: flow.site.code, ready: true, reason: null });
+    expect(rd.body.items[1]).toMatchObject({ site_id: stranger.id, ready: false });
+    expect(rd.body.items[1].reason).toContain('A2');
+    expect((await db.query('SELECT count(*)::int AS n FROM library_generated_docs')).rows[0].n).toBe(before);
+    const bulk = await flow.e.api.call('post', `/library/forms/${TPL}/generate-bulk`, { site_ids: [flow.site.id, stranger.id], remarks: 'bulk' });
+    expect(bulk.status).toBe(200);
+    expect(bulk.body.generated_count).toBe(1);
+    expect(bulk.body.items[0]).toMatchObject({ ok: true, error: null });
+    expect(bulk.body.items[0].document.number).toMatch(/^SSR-\d{4}-\d{4}$/);
+    expect(bulk.body.items[1]).toMatchObject({ ok: false, document: null });
+    expect((await db.query('SELECT count(*)::int AS n FROM library_generated_docs')).rows[0].n).toBe(before + 1);
+    expect((await flow.e.api.call('post', `/library/forms/${TPL}/generate-bulk`, { site_ids: [] })).status).toBe(422);
+    expect((await flow.e.api.call('post', `/library/forms/${TPL}/readiness`, { site_ids: [flow.site.id, flow.site.id] })).status).toBe(422);
+  });
+
+  it('downloads in Word and Excel, refuses an unknown form, and zips several documents', async () => {
+    const g = await flow.e.api.call('post', `/library/forms/${TPL}/generate`, { site_id: flow.site.id });
+    expect(g.status).toBe(201);
+    const bin = (path: string) => flow.e.api.call('get', path).buffer(true).parse((res, cb) => { const c: Buffer[] = []; res.on('data', (d: Buffer) => c.push(d)); res.on('end', () => cb(null, Buffer.concat(c))); });
+    const w = await bin(`/library/generated/${g.body.id}/download?purpose=download&format=word`);
+    expect(w.status).toBe(200);
+    expect(w.headers['content-type']).toContain('application/msword');
+    expect(w.headers['content-disposition']).toContain('.doc');
+    expect(Buffer.from(w.body as Buffer).toString('utf8')).toContain('urn:schemas-microsoft-com:office:word');
+    expect((await flow.e.api.call('get', `/library/generated/${g.body.id}/download?purpose=download&format=docx`)).status).toBe(422);
+    const x = await flow.e.api.call('get', `/library/generated/${g.body.id}/download?purpose=download&format=xlsx`);
+    expect(x.status).toBe(422); // the test form has no table
+    expect(JSON.stringify(x.body)).toContain('no_tables');
+    const z = await flow.e.api.call('post', '/library/generated/zip', { ids: [g.body.id], format: 'word' }).buffer(true).parse((res, cb) => { const c: Buffer[] = []; res.on('data', (d: Buffer) => c.push(d)); res.on('end', () => cb(null, Buffer.concat(c))); });
+    expect(z.status).toBe(200);
+    expect(z.headers['content-type']).toContain('application/zip');
+    expect((z.body as Buffer).subarray(0, 2).toString()).toBe('PK');
+    const n = (await audit('library_document_download', g.body.id)).length;
+    expect(n).toBeGreaterThanOrEqual(2);
+    expect((await flow.e.api.call('post', '/library/generated/zip', { ids: [] })).status).toBe(422);
+  });
+});
