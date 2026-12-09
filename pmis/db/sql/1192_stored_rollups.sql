@@ -49,6 +49,11 @@ CREATE TABLE rollup_events (
   PRIMARY KEY (def_code, host_entity)
 );
 COMMENT ON TABLE rollup_events IS '1192 (LH-7): hosts whose roll-up needs a recompute (dirty queue). One row per host and definition.';
+-- Row-level security on, no policy: the tables are reached only through the definer doors below (owner pmis_definer, BYPASSRLS) and the reset owner (BYPASSRLS).
+-- Same pattern as marketplace_releases (9401). sham_app/pmis_app have no grant on them (app_grants.sql).
+ALTER TABLE rollup_defs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE rollup_values ENABLE ROW LEVEL SECURITY;
+ALTER TABLE rollup_events ENABLE ROW LEVEL SECURITY;
 
 -- Queue the hosts a change of a source record touches.
 CREATE OR REPLACE FUNCTION rollup_enqueue_trg() RETURNS trigger
