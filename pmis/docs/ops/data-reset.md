@@ -512,6 +512,13 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | register_level_actors | of kept records | Same. |
 | register_level_voters | of kept records | Same. |
 | register_record_locks | of kept records | Record locks follow their record. |
+| record_locks | of kept records | Locks on sites, companies, tasks, snags and documents (1116) follow their record: rows of removed records go with them. |
+| record_column_locks | all | Column locks per record kind (1117) belong to no single record; they are configuration and stay. |
+| entity_features | all | Feature catalogue per entity kind (0924) is configuration and stays. |
+| entity_kinds | all | The entity kind catalogue (0921) is configuration and stays. |
+| link_types | all | The link type catalogue (0922) is configuration and stays. |
+| record_links | all | Links between records (0922) are kept with the registers they join; the reset owner can read and update them but not delete. |
+| file_sources | all | The file source catalogue (0923) is configuration and stays. |
 | team_scope_checks | of kept records | Scope checks of procurement orders go with them. |
 | document_slots | slots of kept records | Company and team documents stay; slots of tasks and project records go. |
 | document_files | files of kept slots | Same; the files of project data are quarantined. |
