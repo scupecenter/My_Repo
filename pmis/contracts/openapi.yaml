@@ -15,6 +15,7 @@ info:
     - 0.15.8603 (2026-12-06, FT2-16): the knowledge base (migration 8603, mirror `db/sql/8603_knowledge_values.sql`). Additive, read only, no table: the Lessons Learned register read as a library. `GET /knowledge/lessons?q=&category=&site_id=&offset=&limit=` answers the lessons (title, category, what happened, the lesson, recommendation, where applied, site, link to the record) with a count per category. Needs `view` on the module `lessons_learned` and shows only its regions (plus global records). New System values group `knowledge` (`page_size` 5 to 50, `only_approved`). No grant, role or permission change.
     - 0.15.5073 (2026-12-06): FT-32 PART 2, App Marketplace approval workflow and release records (migrations 9401 and 9402, mirrors `db/sql/9401_marketplace_releases.sql` and `db/sql/9402_marketplace_requests.sql`; spec `docs/specs/ft32-app-marketplace.md`). Additive. New tables `marketplace_releases` (version, fingerprint, compatibility window, changelog, scan record, settings snapshot) and `marketplace_requests` (requester, approver, installer, expiry), both with row-level security and no policy (only SECURITY DEFINER doors), classified KEEP in the data reset. No new permission key. New paths under `/settings/marketplace`: `GET`/`PUT approvals` (`getMarketplaceApprovals`/`putMarketplaceApprovals`; request lifetime, alerts, retention; System Admin writes, reason, If-Match, audited), `GET`/`POST requests` (`listMarketplaceRequests`/`createMarketplaceRequest`), `POST requests/{id}/withdraw`, `PUT requests/{id}/decision`, `POST requests/{id}/apply`, `GET`/`POST releases` and `PUT releases/{id}/enabled`. Role separation is enforced in the database: the requester cannot decide or apply an own request, the approver cannot apply an own decision, and deciding and applying are System Admin only; a request names only a part of the catalogue (module, custom register, interface feature or switch); an open request expires after `request_ttl_days` (default 30) and the requester may withdraw it. A release records the fingerprint, the scan result (`scan_pending`, `scan_pass`, `scan_fail`) and its date; enabling a release runs the compatibility check (the system contract range, dependencies with an enabled scanned release, conflicts) and a failed scan can never be enabled. A rollback request names a target release and restores its settings snapshot by update only (nothing is deleted).
     - 0.15.8073 (2026-12-05): Media gallery thumbnail rate override (AH-1, migration 8073, mirror `db/sql/8073_media_thumb_rate_override.sql`). Additive. `GET`/`PUT /media/settings` thumbnails take `rate_per_min` (0 to 2000, default 0): 0 keeps the system limit `media.thumbnails_per_minute`, 1 to 2000 replaces it for this gallery. No new settings key.
+    - 0.15.4116 (2026-12-04): REG-PROP-8, on-approval chains (migration 4116): a Settings rule opens ONE prefilled DRAFT (entry, never approved) in another register when a record gets its final approval. New `GET`/`PUT /settings/chain-rules` (`getChainRules`/`setChainRules`; reason, If-Match, audited). Rules ship inactive; one draft per source record and rule; a failing rule never blocks the approval (the failure is audited). New tables register_chain_rules (config) and register_chain_log (evidence, cascades with the record); no grant or role change.
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
     - 0.15.4819 (2026-12-03): U-09 first slice and fold step 1 (migrations 4814 and 4819, mirrors `db/sql/4814_locks_one_view.sql`, `db/sql/4819_register_locks_mirror.sql`). Additive, database only: view `locks_open`, functions `lock_set`, `lock_parity`, kind `register_record` in `entity_locks`. No route or key.
     - 0.15.6204 (2026-12-05, AT-01): the weekly status draft carries the ids its links need (no migration). Additive. `SiteWeeklyDraftIssue.register_entity_id` and `SiteWeeklyDraftStopped.task_id`; the Site page draft shows the milestone, progress, open issues and the stopped-at task as links above the editable text. Still read only; nothing is stored or sent. No grant, role or permission change.
@@ -8497,6 +8498,51 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/LinkFills'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/chain-rules:
+    get:
+      tags: [settings]
+      operationId: getChainRules
+      summary: The on-approval chain rules of the registers, with the registers and the fields to pick from
+      description: 0.15.4116 (migration 4116, REG-PROP-8). Needs the Settings screen (`admin.settings` view). The ETag is the version of the whole set.
+      responses:
+        '200':
+          description: The rules.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ChainRules'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setChainRules
+      summary: Save on-approval chain rules (reason, If-Match, audited)
+      description: |
+        0.15.4116. System Admin, or a delegation of `admin.settings` edit for all regions. A rule is added or changed, hidden with `is_active` false, never deleted. A rule says
+        "when a record of this register gets its final approval, open one prefilled draft (entry, never an approved record) in that register". One draft per source record and
+        rule (register_chain_log is the idempotency key and the evidence); a failing rule never blocks the approval (`register_chain_error` audit). Seeded empty; new rules are
+        inactive until switched on. Field errors: `unknown_register`, `unknown_type`, `unknown_field`, `type_mismatch`, `duplicate`, `invalid`.
+      x-db-path: admin_save_register_chain_rules
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ChainRulesInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ChainRules'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
@@ -28895,6 +28941,53 @@ components:
               link_field: {type: string}
               target_field: {type: string}
               source_field: {type: string}
+              sort_order: {type: integer}
+              is_active: {type: boolean}
+    ChainRules:
+      type: object
+      required: [rows, registers, version, can_edit]
+      properties:
+        rows:
+          type: array
+          items:
+            type: object
+            required: [register_key, target_register, prefill, sort_order, is_active]
+            properties:
+              register_key: {type: string}
+              target_register: {type: string}
+              record_type: {type: [string, 'null']}
+              prefill: {type: object, additionalProperties: {type: string}}
+              sort_order: {type: integer}
+              is_active: {type: boolean}
+        registers:
+          type: array
+          items:
+            type: object
+            required: [register_key, name_en, record_types, fields]
+            properties:
+              register_key: {type: string}
+              name_en: {type: string}
+              name_ar: {type: [string, 'null']}
+              record_types: {type: array, items: {type: string}}
+              fields: {type: array, items: {$ref: '#/components/schemas/LinkFillField'}}
+        version: {type: integer}
+        can_edit: {type: boolean}
+    ChainRulesInput:
+      type: object
+      required: [rows, reason]
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        rows:
+          type: array
+          maxItems: 60
+          items:
+            type: object
+            required: [register_key, target_register]
+            properties:
+              register_key: {type: string}
+              target_register: {type: string}
+              record_type: {type: [string, 'null']}
+              prefill: {type: object, additionalProperties: {type: string}}
               sort_order: {type: integer}
               is_active: {type: boolean}
     StartChecklist:
