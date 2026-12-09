@@ -15096,6 +15096,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/entity-locks/kinds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The catalogue of lock kinds with the open locks per kind (0.15.4036)
+         * @description One list of what can be locked (`ent_lock_kinds()`), for the Settings list. Any signed-in person may read it.
+         */
+        get: operations["listEntityLockKinds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/entity-locks/columns/{kind}/{field}": {
         parameters: {
             query?: never;
@@ -15125,7 +15145,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                kind: "wh_item" | "wh_movement" | "daily_plan" | "daily_plan_row";
+                kind: "wh_item" | "wh_movement" | "daily_plan" | "daily_plan_row" | "register_record" | "site";
                 target_id: string;
             };
             cookie?: never;
@@ -61941,7 +61961,7 @@ export interface operations {
     listEntityLocks: {
         parameters: {
             query?: {
-                kind?: "wh_item" | "wh_movement" | "daily_plan" | "daily_plan_row";
+                kind?: "wh_item" | "wh_movement" | "daily_plan" | "daily_plan_row" | "register_record" | "site";
             };
             header?: never;
             path?: never;
@@ -61981,6 +62001,35 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    listEntityLockKinds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The kinds. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        kind: string;
+                        label_en: string;
+                        record: boolean;
+                        column: boolean;
+                        right: string;
+                        open_records: number;
+                        open_columns: number;
+                    }[];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     lockEntityColumn: {
@@ -62058,7 +62107,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "wh_item" | "wh_movement" | "daily_plan" | "daily_plan_row";
+                kind: "wh_item" | "wh_movement" | "daily_plan" | "daily_plan_row" | "register_record" | "site";
                 target_id: string;
             };
             cookie?: never;
@@ -62095,7 +62144,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "wh_item" | "wh_movement" | "daily_plan" | "daily_plan_row";
+                kind: "wh_item" | "wh_movement" | "daily_plan" | "daily_plan_row" | "register_record" | "site";
                 target_id: string;
             };
             cookie?: never;
