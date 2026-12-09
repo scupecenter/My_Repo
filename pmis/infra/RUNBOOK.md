@@ -339,9 +339,11 @@ manual, not scheduled.
 
 ## 9. Session context key rotation (migration 0069, P1-DB-03)
 
+
 The API signs the context of every database transaction with `PMIS_CONTEXT_KEY` (in `/etc/sham/sham.env`); the database holds the same key in
-`pmis_context_keys` and verifies each signature. Several keys can exist at the same time: the API signs with one, the database verifies with every key
+`sham_context_keys` and verifies each signature. Several keys can exist at the same time: the API signs with one, the database verifies with every key
 that has not expired. That lets you rotate without downtime. Rotate once a year, after anybody who could read `sham.env` leaves, and at once if the file
+
 may have leaked. **Never print the key, paste it into a ticket or put it in a log.** All commands read it from a variable.
 
 1. Make the new key and load it (`pmis` is the default database name; use the one you gave the installer). The old key keeps verifying for one hour, enough to restart the API:
@@ -360,5 +362,7 @@ may have leaked. **Never print the key, paste it into a ticket or put it in a lo
 5. If the key leaked: install a new one with `interval '0 seconds'` (the old one stops verifying at once; every request fails until the API restarts with the new
    one), then review the Audit Log and the security log for the period (the chains in Logs → Integrity).
 
-A restore of the database from a backup made before the key existed has an empty `pmis_context_keys`: run `install-ubuntu.sh` again (it loads the key from
+
+A restore of the database from a backup made before the key existed has an empty `sham_context_keys`: run `install-ubuntu.sh` again (it loads the key from
 `sham.env`), or `app_ctx_key_install` by hand as in step 1 with the key from `sham.env`.
+
