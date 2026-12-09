@@ -203,13 +203,11 @@ export function OutboundSettings() {
           <div className="space-y-2">
             <label className="block text-sm">
               {t("outbound.kind")}
-              <Select className="input mt-1 w-48" data-testid="outbound-kind" value={kind} disabled={!!dlg.dest} onChange={(e) => setKind(e.target.value === "email" ? "email" : "webhook")}>
-              <select className="input mt-1 w-48" data-testid="outbound-kind" value={kind} disabled={!!dlg.dest} onChange={(e) => { const k = e.target.value === "email" ? "email" : e.target.value === "chat" ? "chat" : "webhook"; setKind(k); setEvents((v) => v.filter((x) => CHAT_EVENTS.includes(x) === (k === "chat"))); }}>
+              <Select className="input mt-1 w-48" data-testid="outbound-kind" value={kind} disabled={!!dlg.dest} onChange={(e) => { const k = e.target.value === "email" ? "email" : e.target.value === "chat" ? "chat" : "webhook"; setKind(k); setEvents((v) => v.filter((x) => CHAT_EVENTS.includes(x) === (k === "chat"))); }}>
                 <option value="webhook">{t("outbound.kind_webhook")}</option>
                 <option value="email">{t("outbound.kind_email")}</option>
-              </Select>
                 <option value="chat" data-testid="outbound-kind-chat">{t("outbound.kind_chat")}</option>
-              </select>
+              </Select>
             </label>
             <label className="block text-sm">
               {t("outbound.label")}
