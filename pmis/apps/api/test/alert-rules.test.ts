@@ -134,6 +134,9 @@ describe('alert rules (0342)', () => {
        VALUES (gen_random_uuid(), 'issues', $3, $1, false, true, 'entry', 1, 3, 0, $2, now())`,
       [REGION, adminId, site.id],
     );
+    // addAssignment commits the open transaction and with it the signed session context: sign in again in a new one (the run needs the actor, 9487 door rule)
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
     await db.query(`SELECT alert_rules_run('2031-03-07'::date) AS n`);
     const idleId = idle.rows[0].id as string;
     expect(await targetFires(ruleId, 'day:2031-03-07', idleId)).toBe(1);
