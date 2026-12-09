@@ -251,6 +251,7 @@ BEGIN
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN EXECUTE 'GRANT EXECUTE ON FUNCTION ' || f || ' TO pmis_app'; END IF;
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    -- Column exception, recorded in tools/rls-allowlist.txt: the handover autogen reads only origin, edit_count, edited_by and edited_at of a generated document, never the file or the data.
     GRANT SELECT (origin, edit_count, edited_by, edited_at) ON library_generated_docs TO pmis_app;
   END IF;
 END $$;
