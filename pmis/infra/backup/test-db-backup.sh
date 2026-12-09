@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GSDN Workspace: test of the database backup scripts on a THROW-AWAY PostgreSQL 16 cluster (never the live one).
+# Sham PMIS: test of the database backup scripts on a THROW-AWAY PostgreSQL 16 cluster (never the live one).
 # It creates the cluster pmisbk on port 55440 (TEST_PORT), archives WAL with pgBackRest into a temporary repository, takes a full backup,
 # writes rows before and after a recovery target, runs the late-backup check (expects it to alert once, then not again), restores to the
 # target into a scratch directory on port 55441 and checks the row count. It also checks that db-restore.sh refuses the live port and the
@@ -43,7 +43,7 @@ repo1-retention-full=14
 repo1-retention-full-type=count
 repo1-cipher-type=aes-256-cbc
 log-path=$WORK/log
-[gsdn-pmis]
+[sham]
 pg1-path=/var/lib/postgresql/16/$CLUSTER
 pg1-port=$TEST_PORT
 EOF
@@ -58,10 +58,10 @@ chmod 640 "$CFG"
 cat >"$ENVF" <<EOF
 PGBACKREST_CONFIG=$CFG
 PGBACKREST_INCLUDE=$WORK/conf.d
-DB_BACKUP_STANZA=gsdn-pmis
+DB_BACKUP_STANZA=sham
 DB_BACKUP_REPOS="1"
-PMIS_DB_PORT=$TEST_PORT
-PMIS_DB_NAME=pmis
+SHAM_DB_PORT=$TEST_PORT
+SHAM_DB_NAME=pmis
 DB_LIVE_PGDATA=/var/lib/postgresql/16/$CLUSTER
 DB_CHECK_STATE=$CHECK_STATE
 EOF
@@ -80,11 +80,11 @@ as_pg psql -X -q -v ON_ERROR_STOP=1 -p "$TEST_PORT" -d postgres <<SQL
 ALTER SYSTEM SET wal_level = 'replica';
 ALTER SYSTEM SET archive_mode = 'on';
 ALTER SYSTEM SET archive_timeout = '60s';
-ALTER SYSTEM SET archive_command = 'pgbackrest --config=$CFG --config-include-path=$WORK/conf.d --stanza=gsdn-pmis archive-push %p';
+ALTER SYSTEM SET archive_command = 'pgbackrest --config=$CFG --config-include-path=$WORK/conf.d --stanza=sham archive-push %p';
 CREATE DATABASE pmis;
 SQL
 pg_ctlcluster 16 "$CLUSTER" restart
-as_pg pgbackrest --config="$CFG" --config-include-path="$WORK/conf.d" --stanza=gsdn-pmis --log-level-console=warn stanza-create
+as_pg pgbackrest --config="$CFG" --config-include-path="$WORK/conf.d" --stanza=sham --log-level-console=warn stanza-create
 ok "stanza created"
 
 # Stub of the job_runs and System Log functions (the real ones are in db/migrations 0045); same names and signatures.
