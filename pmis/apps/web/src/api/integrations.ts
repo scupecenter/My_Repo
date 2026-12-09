@@ -143,7 +143,8 @@ export const useRelationGraph = () =>
 function useIntegrationAction<TArgs>(path: (a: TArgs) => string, invalidate: string[], method: 'post' | 'patch' = 'post') {
   const qc = useQueryClient();
   return useMutation<unknown, ApiError, TArgs & { reason?: string }>({
-    mutationFn: (a) => api[method](path(a), { body: { reason: a.reason } }),
+    // Every extra argument (a conflict pick, a silence-until) rides in the body beside the reason; the id stays in the path.
+    mutationFn: (a) => api[method](path(a), { body: { ...Object.fromEntries(Object.entries(a as Record<string, unknown>).filter(([k]) => k !== 'id')), reason: a.reason } }),
     onSuccess: () => { for (const k of invalidate) void qc.invalidateQueries({ queryKey: ['integration', k] }); },
   });
 }
