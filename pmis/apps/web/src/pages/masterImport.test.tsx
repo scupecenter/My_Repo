@@ -26,7 +26,7 @@ describe('Master import and comparison (Q1, Q211)', () => {
     renderApp(<Routed />, { route: '/templates/master-import' });
     const u = userEvent.setup();
     expect(await screen.findByTestId('mi-run-run-0001')).toBeInTheDocument();
-    await u.upload(screen.getByTestId('mi-file'), new File(['Master sheet'], 'GSDN_Site_Master.xlsx'));
+    await u.upload(screen.getByTestId('mi-file'), new File(['Master sheet'], 'PMIS_Site_Master.xlsx'));
     await u.click(screen.getByTestId('mi-upload'));
     const detail = await screen.findByTestId('mi-run-detail');
     expect(within(detail).getByTestId('mi-identified')).toHaveTextContent('187 of 187');
