@@ -77,6 +77,7 @@ const scoreOf = () => {
 /** The files and exports limits (contract 0.15.2771): the setting files.limits; the defaults are the former code values. */
 const FL_RANGES = { company_file_max_mb: { default: 25, min: 1, max: 200 }, media_export_max_items: { default: 1000, min: 10, max: 5000 }, presence_minutes: { default: 5, min: 1, max: 60 }, finance_scan_max_rows: { default: 200, min: 50, max: 5000 } };
 let flState = { company_file_max_mb: 25, media_export_max_items: 1000, presence_minutes: 5, finance_scan_max_rows: 200, version: 0, updated_at: null as string | null, updated_by: null };
+let cmState = { enabled: false, install_prompt: true, android_twa: true, ios_wrapper: true, version: 0, updated_at: null as string | null, updated_by: null as { id: string; display_name: string; employee_id: string | null } | null }; // 9732 Connect Mobile store-prep
 let mcState = { enabled: false, version: 0, updated_at: null as string | null, updated_by: null as unknown };
 const flEnv = [{ key: 'SHAM_IMPORT_MAX_BYTES', value: 5242880, source: 'default' }, { key: 'SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES', value: 52428800, source: 'default' }, { key: 'SHAM_IMPORT_MAX_ROWS', value: 2000, source: 'default' }];
 
@@ -2254,6 +2255,25 @@ export const settingsHandlers = [
     return HttpResponse.json({ ...flState, ranges: FL_RANGES, environment: flEnv }, tag(flState.version));
   }),
   // ------------------------------------------------------------------ carry open meeting actions (contract 0.15.6021)
+  // ------------------------------------------------------------------ Connect Mobile store-prep (contract 0.15.9732)
+  http.get(`${B}/settings/connect-mobile-features`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...cmState, can_edit: isAdmin() }, tag(cmState.version)); }),
+  http.put(`${B}/settings/connect-mobile-features`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, cmState.version); if (p) return p;
+    const b = (await request.json()) as { value?: Record<string, unknown>; reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    const value = b.value ?? {};
+    for (const k of Object.keys(value)) {
+      if (!['enabled', 'install_prompt', 'android_twa', 'ios_wrapper'].includes(k)) errs.push({ path: `/value/${k}`, code: 'unknown_field' });
+      else if (typeof value[k] !== 'boolean') errs.push({ path: `/value/${k}`, code: 'invalid' });
+    }
+    if (errs.length) return fields(...errs);
+    const v = viewer()!;
+    cmState = { ...cmState, ...(value as object) as typeof cmState, version: cmState.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } };
+    return HttpResponse.json(cmState, tag(cmState.version));
+  }),
   http.get(`${B}/settings/meeting-carry-over`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(mcState, tag(mcState.version)); }),
   http.put(`${B}/settings/meeting-carry-over`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;

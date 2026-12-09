@@ -28,6 +28,7 @@ export const SCREEN_SETTINGS = {
   data_hub: { tab: 'screens', section: 'data-hub' },
   field_forms: { tab: 'screens', section: 'field-forms' },
   field_pwa: { tab: 'screens', section: 'field-mode' },
+  'mobile.features': { tab: 'connect', section: 'mobile' },
 
   capacity: { tab: 'screens', section: 'capacity' },
 
