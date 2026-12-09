@@ -13,7 +13,7 @@ import { DateInput } from '@/components/DateInput';
  * and the names picked in this session give the labels. multi_user and multi_site are chips with a search, file picks one of the record's uploaded files,
  * child_list is a small table whose rows keep the id the server gave them, warehouse_item takes the item code.
  */
-export type FieldCtx = { refs?: RecordRefs; files?: { id: string; name: string }[] };
+export type FieldCtx = { refs?: RecordRefs; files?: { id: string; name: string }[]; /** F17 (9529): the record's current values, so a dependent list offers only the children of the parent value. */ values?: Record<string, unknown> };
 type Row = Record<string, unknown>;
 
 const label = (lang: string, o: { label_en: string; label_ar?: string | null }) => (lang === 'ar' && o.label_ar) || o.label_en;

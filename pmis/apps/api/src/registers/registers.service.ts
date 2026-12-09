@@ -185,8 +185,8 @@ interface FieldRow {
 
 interface ChildColumn { code: string; label_en?: string; label_ar?: string | null; type: string; required?: boolean; list_catalogue?: string }
 interface CatalogueInfo {
-  ref: { code: string; status: string; critical: boolean; allow_other: boolean };
-  options: { value: string; label_en: string; label_ar: string | null; groups?: string[]; colour?: string | null }[];
+  ref: { code: string; status: string; critical: boolean; allow_other: boolean; parent_catalogue?: string | null };
+  options: { value: string; label_en: string; label_ar: string | null; groups?: string[]; colour?: string | null; parent?: string | null }[];
   all: Set<string>;
 }
 const childColumns = (f: { field_type: string; options: unknown }): ChildColumn[] =>
@@ -309,15 +309,17 @@ export class RegistersService {
   private async catalogues(codes: string[]): Promise<Map<string, CatalogueInfo>> {
     const out = new Map<string, CatalogueInfo>();
     if (codes.length === 0) return out;
-    const cats = await this.db.tx.$queryRaw<{ code: string; status: string; critical: boolean; allow_other: boolean }[]>(Prisma.sql`
-      SELECT code, status, critical, allow_other FROM list_catalogues WHERE code = ANY(${codes}::text[])`);
-    const vals = await this.db.tx.$queryRaw<{ catalogue_code: string; code: string; label_en: string; label_ar: string | null; groups: string[]; is_active: boolean; colour: string | null }[]>(Prisma.sql`
-      SELECT catalogue_code, code, label_en, label_ar, groups, is_active, colour FROM list_values WHERE catalogue_code = ANY(${codes}::text[]) ORDER BY sort_order, code COLLATE "C"`);
+    const cats = await this.db.tx.$queryRaw<{ code: string; status: string; critical: boolean; allow_other: boolean; parent_catalogue: string | null }[]>(Prisma.sql`
+      SELECT code, status, critical, allow_other, parent_catalogue FROM list_catalogues WHERE code = ANY(${codes}::text[])`);
+    const vals = await this.db.tx.$queryRaw<{ catalogue_code: string; code: string; label_en: string; label_ar: string | null; groups: string[]; is_active: boolean; colour: string | null; parent_code: string | null }[]>(Prisma.sql`
+      SELECT v.catalogue_code, v.code, v.label_en, v.label_ar, v.groups, v.is_active, v.colour, p.code AS parent_code
+      FROM list_values v LEFT JOIN list_values p ON p.id = v.parent_value_id
+      WHERE v.catalogue_code = ANY(${codes}::text[]) ORDER BY v.sort_order, v.code COLLATE "C"`);
     for (const c of cats) {
       const mine = vals.filter((v) => v.catalogue_code === c.code);
       out.set(c.code, {
-        ref: { code: c.code, status: c.status, critical: c.critical, allow_other: c.allow_other },
-        options: mine.filter((v) => v.is_active).map((v) => ({ value: v.code, label_en: v.label_en, label_ar: v.label_ar, ...(v.groups.length ? { groups: v.groups } : {}), ...(v.colour ? { colour: v.colour } : {}) })),
+        ref: { code: c.code, status: c.status, critical: c.critical, allow_other: c.allow_other, ...(c.parent_catalogue ? { parent_catalogue: c.parent_catalogue } : {}) },
+        options: mine.filter((v) => v.is_active).map((v) => ({ value: v.code, label_en: v.label_en, label_ar: v.label_ar, ...(v.groups.length ? { groups: v.groups } : {}), ...(v.colour ? { colour: v.colour } : {}), ...(v.parent_code ? { parent: v.parent_code } : {}) })),
         all: new Set(mine.map((v) => v.code)),
       });
     }
@@ -358,6 +360,9 @@ export class RegistersService {
         options = permitTypes.map((v) => ({ value: v, label_en: v }));
       }
       const multiple = f.field_type === 'list_code' && (f.options as { multiple?: boolean } | null)?.multiple === true;
+      // F17 (9529): a list of a dependent catalogue names the sibling field of this register bound to the parent list, so the
+      // form offers only the children of the parent value held by the record; the save checks again (0.15.51, list_parent_mismatch).
+      const parentField = cat?.ref.parent_catalogue ? rows.find((x) => x.code !== f.code && x.list_catalogue === cat.ref.parent_catalogue)?.code : undefined;
       out.push({
         code: f.code,
         label_en: f.label_en,
@@ -376,6 +381,7 @@ export class RegistersService {
         ...(f.warn_duplicates ? { warn_duplicates: true } : {}),
         ...(options ? { options } : {}),
         ...(cat ? { list: cat.ref } : {}),
+        ...(parentField ? { parent_field: parentField } : {}),
         ...(f.field_type === 'child_list'
           ? {
               columns: childColumns(f).map((c) => {

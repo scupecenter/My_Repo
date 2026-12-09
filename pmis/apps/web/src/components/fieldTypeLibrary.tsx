@@ -54,18 +54,22 @@ const FIELD_INPUTS: Record<string, (p: InputProps) => ReactElement> = {
     );
   },
   list: (p: InputProps) => {
-    const { field, value, onChange, id, common, t, i18n } = p;
+    const { field, value, onChange, id, ctx, common, t, i18n } = p;
+    // F17 (9529): a dependent list (parent_field) offers only the children of the parent value held by the record (the save
+    // checks again with list_parent_mismatch); a value without a parent stays offered, and an empty parent offers everything.
+    const parentVal = field.parent_field ? String(ctx?.values?.[field.parent_field] ?? '') : '';
+    const options = field.parent_field && parentVal ? (field.options ?? []).filter((o) => !o.parent || o.parent === parentVal) : (field.options ?? []);
     // 0.12.5 (Q104): a list that accepts another value offers its values and lets the person type another one (kept as typed, shown as a warning)
     if (field.list?.allow_other) return (
       <>
         <input className="input" list={`${id}-values`} value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} {...common} />
-        <datalist id={`${id}-values`}>{(field.options ?? []).map((o) => <option key={o.value} value={o.value}>{(i18n.language === 'ar' && o.label_ar) || o.label_en}</option>)}</datalist>
+        <datalist id={`${id}-values`}>{options.map((o) => <option key={o.value} value={o.value}>{(i18n.language === 'ar' && o.label_ar) || o.label_en}</option>)}</datalist>
       </>
     );
-    if (field.options?.length) return (
+    if (options.length) return (
       <select className="input" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} {...common}>
         <option value="">{t('registers.choose')}</option>
-        {field.options.map((o) => <option key={o.value} value={o.value}>{(i18n.language === 'ar' && o.label_ar) || o.label_en}</option>)}
+        {options.map((o) => <option key={o.value} value={o.value}>{(i18n.language === 'ar' && o.label_ar) || o.label_en}</option>)}
       </select>
     );
     return <input className="input" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} {...common} />;

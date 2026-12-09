@@ -1,16 +1,16 @@
 import type { SiteListItem, SitesExportColumnCode } from '@/api/types';
 import { errText } from '@/components/FormDialog';
-import { SiteMasterGrid, type SiteMasterGridRow } from '@/components/SiteMasterGrid';
+import { SiteMasterGrid, type SiteMasterCellEdit, type SiteMasterCellTarget, type SiteMasterGridRow } from '@/components/SiteMasterGrid';
 import { SiteMasterSourcePanel } from '@/components/SiteMasterSource';
-import { useRefreshSiteMasterRows, useSaveSiteMasterCell, useSiteMasterRowsPaged, useSiteMasterSections } from '@/api/siteMaster';
+import { useGridChangesSince, useGridVisitMark, useRefreshSiteMasterRows, useSaveSiteMasterCell, useSiteMasterRowsPaged, useSiteMasterSections, type SiteMasterCellSave, type SiteMasterMenuItem } from '@/api/siteMaster';
 import { SitesBulkEdit } from '@/components/SitesBulkEdit';
-import { CalendarDays, CalendarRange, Columns3, Grid3x3, FileDown, FilePlus2, FileUp, Map as MapIcon, Pencil, RotateCcw, Table2, TableProperties } from 'lucide-react';
+import { CalendarDays, CalendarRange, Columns3, Grid3x3, FileDown, FilePlus2, FileUp, Map as MapIcon, Pencil, Redo2, RotateCcw, Table2, TableProperties, Undo2 } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMe } from '@/api/hooks';
 import { downloadTemplate, useTemplates } from '@/api/registers';
-import { useRegions, useSiteCounts, useSites, useStageCodes, useStreams, useViews } from '@/api/sites';
+import { useAddComment, useComments, useRegions, useSiteCounts, useSites, useStageCodes, useStreams, useViews } from '@/api/sites';
 import { batchPath } from '@/api/types';
 import { TemplateUploadDialog } from '@/components/TemplateUploadDialog';
 import { LocksDialog } from '@/components/WorkflowLocks';
@@ -42,6 +42,10 @@ import { SITE_MASTER_MASTER, SITE_MASTER_NAV } from '@/lib/siteMasterMenus';
 import { fmtDate } from '@/lib/time';
 import { DEFAULT_STREAMS, DEFAULT_VIEWS, DISMANTLE_CODE, isRealStream, statusOf, streamName, viewName } from '@/lib/streams';
 import { useFixedListCodes } from '@/api/lists';
+import { useCommentReaction, useCommentResolved } from '@/api/x';
+import { CommentsPanel } from '@/components/Comments';
+import { FieldHistory } from '@/components/logs/FieldHistory';
+import { GridUndoStack, type GridUndoEntry } from '@/lib/gridUndo';
 
 const ROWS = { comfortable: 52, normal: 45, compact: 38 } as const;
 const DEFS_ALL: ColDef[] = [ROWNO_COL, { id: 'code', w: 100, min: 70, pinned: true }, { id: 'name', w: 220, min: 100, max: 340, pinned: true }, { id: 'region', w: 120, min: 80, max: 240 }, { id: 'scenario', w: 120, min: 80 }, { id: 'status', w: 130, min: 90 }, { id: 'pipeline', w: 170, min: 120 }, { id: 'late', w: 80, min: 60 }, { id: 'locks', w: 100, min: 70 }, { id: 'gaps', w: 100, min: 70 }];
@@ -181,6 +185,68 @@ export function Sites() {
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [bulkEdit, setBulkEdit] = useState(false);
   const refreshRows = useRefreshSiteMasterRows(menuKey || undefined);
+  // F18.5/6/7 (9529): undo/redo of the session's grid edits, the comments and history of the clicked cell, and the
+  // highlight of the cells changed since the caller's last visit of this grid view.
+  const [cellSel, setCellSel] = useState<{ row: SiteMasterGridRow; ord: number; target: SiteMasterCellTarget } | null>(null);
+  const gridViewKey = menuKey ? `site-master:${menuKey}` : undefined;
+  const gridSinceQ = useGridChangesSince(gridViewKey, layout === 'grid');
+  const visitMark = useGridVisitMark();
+  const changedTargets = useMemo(() => {
+    const s = new Set<string>();
+    for (const c of gridSinceQ.data ?? []) if (c.task_id) s.add(`${c.task_id}:${c.field}`);
+    return s;
+  }, [gridSinceQ.data]);
+  const markedViewRef = useRef('');
+  useEffect(() => {
+    // the visit is stamped only after the changes since the previous visit were read, so the highlight is never skipped
+    if (layout === 'grid' && gridViewKey && gridSinceQ.isSuccess && markedViewRef.current !== gridViewKey) {
+      markedViewRef.current = gridViewKey;
+      visitMark.mutate(gridViewKey);
+    }
+  }, [layout, gridViewKey, gridSinceQ.isSuccess]); // eslint-disable-line react-hooks/exhaustive-deps
+  const undoRef = useRef(new GridUndoStack<SiteMasterCellSave>());
+  const batchEntriesRef = useRef(new Map<string, GridUndoEntry<SiteMasterCellSave>>());
+  const [undoFlags, setUndoFlags] = useState({ undo: false, redo: false });
+  const syncUndo = () => setUndoFlags({ undo: undoRef.current.canUndo, redo: undoRef.current.canRedo });
+  // one entry per edit; the cells of one paste or fill-down (they share `batch`) append to the one entry of the batch
+  const recordGridEdit = (e: SiteMasterCellEdit) => {
+    if (!e.target.task_id) return;
+    const old = e.row.values?.[String(e.ord)] ?? '';
+    const mk = (value: string): SiteMasterCellSave => ({ task_id: e.target.task_id!, version: e.target.version, field: e.target.field, values: e.target.values, value });
+    if (e.batch) {
+      const cur = batchEntriesRef.current.get(e.batch);
+      if (cur) { cur.undo.unshift(mk(old)); cur.redo.push(mk(e.value)); }
+      else { const entry = { undo: [mk(old)], redo: [mk(e.value)] }; batchEntriesRef.current.set(e.batch, entry); undoRef.current.record(entry); }
+    } else undoRef.current.record({ undo: [mk(old)], redo: [mk(e.value)] });
+    syncUndo();
+  };
+  const applySaves = async (saves: SiteMasterCellSave[]) => { for (const s of saves) await saveCell.mutateAsync(s); };
+  const onGridUndo = () => {
+    const saves = undoRef.current.nextUndo();
+    syncUndo();
+    if (!saves) return;
+    void applySaves(saves).then(() => refreshRows(), () => { undoRef.current.restoreUndo(saves); syncUndo(); void refreshRows(); toast(t('grid.undo_failed'), 'err'); });
+  };
+  const onGridRedo = () => {
+    const saves = undoRef.current.nextRedo();
+    syncUndo();
+    if (!saves) return;
+    void applySaves(saves).then(() => refreshRows(), () => { undoRef.current.restoreRedo(saves); syncUndo(); void refreshRows(); toast(t('grid.redo_failed'), 'err'); });
+  };
+  const gridKeysRef = useRef({ onGridUndo, onGridRedo });
+  useEffect(() => { gridKeysRef.current = { onGridUndo, onGridRedo }; });
+  useEffect(() => {
+    if (layout !== 'grid') return;
+    const h = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return;
+      const k = e.key.toLowerCase();
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && k === 'z') { e.preventDefault(); gridKeysRef.current.onGridUndo(); }
+      else if ((e.ctrlKey || e.metaKey) && (k === 'y' || (e.shiftKey && k === 'z'))) { e.preventDefault(); gridKeysRef.current.onGridRedo(); }
+    };
+    window.addEventListener('keydown', h);
+    return () => window.removeEventListener('keydown', h);
+  }, [layout]);
   const regions = useRegions();
   const viewsQ = useViews();
   const streamsQ = useStreams();
@@ -422,14 +488,18 @@ export function Sites() {
           </div>
           {saveCell.isError && <p role="alert" className="text-sm text-red-600" data-testid="site-master-cell-error">{errText(saveCell.error, t)}</p>}
           <div className="flex flex-wrap items-center gap-2" data-testid="site-master-toolbar">
+            <button type="button" className="btn px-2 py-1 text-xs" data-testid="site-master-undo" disabled={!undoFlags.undo || saveCell.isPending} onClick={onGridUndo} title={t('grid.undo_tip')}><Undo2 size={14} aria-hidden /> {t('grid.undo')}</button>
+            <button type="button" className="btn px-2 py-1 text-xs" data-testid="site-master-redo" disabled={!undoFlags.redo || saveCell.isPending} onClick={onGridRedo} title={t('grid.redo_tip')}><Redo2 size={14} aria-hidden /> {t('grid.redo')}</button>
             <Link className="btn px-2 py-1 text-xs" to="/templates" data-testid="site-master-template-link">{t('siteMaster.template_upload')}</Link>
             {canUnlock && gridSel.length > 0 && <>
               <button type="button" className="btn" data-testid="site-master-locks-open" onClick={() => setLocksDlg(false)}>{t('locks.bulk_open')}</button>
               <button type="button" className="btn" data-testid="site-master-locks-lock" onClick={() => setLocksDlg(true)}>{t('locks.bulk_lock')}</button>
             </>}
           </div>
-          <SiteMasterGrid menu={menu} testid="site-master-grid" rangeEdit={tbl.display.rangeedit} onSelectRows={setGridSel} total={gridTotal} filtered={gridFiltered} rows={gridWideRows} onOpenCell={(r, ord) => setSrcCell({ siteId: r.id, siteCode: r.site_code, ord })} onEditCell={(e) => saveCell.mutate({ task_id: e.target.task_id, version: e.target.version, field: e.target.field, values: e.target.values, value: e.value })} />
+          <SiteMasterGrid menu={menu} testid="site-master-grid" rangeEdit={tbl.display.rangeedit} onSelectRows={setGridSel} total={gridTotal} filtered={gridFiltered} rows={gridWideRows} onOpenCell={(r, ord) => setSrcCell({ siteId: r.id, siteCode: r.site_code, ord })} onSelectCell={(row, ord, target) => setCellSel({ row, ord, target })} changedTargets={changedTargets}
+            onEditCell={(e) => { recordGridEdit(e); saveCell.mutate({ task_id: e.target.task_id, version: e.target.version, field: e.target.field, values: e.target.values, value: e.value }); }} />
           {srcCell ? <SiteMasterSourcePanel siteId={srcCell.siteId} siteCode={srcCell.siteCode} ord={srcCell.ord} onClose={() => setSrcCell(null)} /> : <p className="mt-1 text-xs text-mute" data-testid="site-master-source-hint">{t('siteMaster.src.hint')}</p>}
+          {cellSel?.target.task_id ? <SiteMasterCellExtras row={cellSel.row} ord={cellSel.ord} target={cellSel.target} menu={menu} onClose={() => setCellSel(null)} /> : null}
           {gridRowsQ.hasNextPage ? <button type="button" className="btn" data-testid="site-master-more" disabled={gridRowsQ.isFetchingNextPage} onClick={() => void gridRowsQ.fetchNextPage()}>{t('siteMaster.more')}</button> : null}
         </div>
       ) : asWide && menu ? (
@@ -510,5 +580,33 @@ export function Sites() {
       {upSites && newTpl && <TemplateUploadDialog open onClose={() => setUpSites(false)} templateId={newTpl.template_id} templateName={`${(i18n.language === 'ar' && newTpl.name_ar) || newTpl.name_en} · v${newTpl.current_version}`}
         kind="sites" onDone={(b) => { setUpSites(false); toast(t('grid.uploaded')); nav(batchPath(b)); }} />}
     </div>
+  );
+}
+
+/** F18.6 (9529): the comments (with mentions) and the per-cell history of the clicked Master cell. */
+function SiteMasterCellExtras({ row, ord, target, menu, onClose }: { row: SiteMasterGridRow; ord: number; target: SiteMasterCellTarget; menu: SiteMasterMenuItem; onClose: () => void }) {
+  const { t, i18n } = useTranslation();
+  const taskId = target.task_id;
+  const fieldKey = target.field ?? target.values ?? '';
+  const col = menu.columns.find((c) => c.ord === ord);
+  const label = col ? ((i18n.language === 'ar' && col.name_ar) || col.header) : `#${ord}`;
+  const c = useComments(taskId), add = useAddComment(taskId);
+  const react = useCommentReaction(['task-comments', taskId]), resolve = useCommentResolved(['task-comments', taskId]);
+  return (
+    <section className="card p-3" data-testid="site-master-cell-extras" aria-label={t('siteMaster.cell_extras', { site: row.site_code, field: label })}>
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold">{t('siteMaster.cell_extras', { site: row.site_code, field: label })}</h3>
+        <button type="button" className="btn px-2 py-0.5 text-xs" data-testid="site-master-cell-extras-close" onClick={onClose}>{t('common.close')}</button>
+      </div>
+      <div className="mb-2 flex items-center gap-2 text-sm" data-testid="site-master-cell-history-row">
+        <FieldHistory entityType="task" entityId={taskId} field={fieldKey} label={label} />
+        <span className="text-xs text-mute">{t('siteMaster.cell_history_hint')}</span>
+      </div>
+      <CommentsPanel items={c.data?.items} loaded={c.isSuccess} pending={add.isPending} error={add.isError ? errText(add.error, t) : null}
+        cells={fieldKey ? [{ key: fieldKey, label }] : undefined}
+        onSend={(body, ids, o) => add.mutate({ body, ...(ids.length ? { mention_user_ids: ids } : {}), ...(o?.parent_id ? { parent_id: o.parent_id } : {}), ...(fieldKey ? { cell_key: o?.cell_key ?? fieldKey } : {}) })}
+        onReact={(commentId, emoji, on) => react.mutate({ commentId, emoji, on })}
+        onToggleResolved={(commentId, resolved) => resolve.mutate({ commentId, resolved })} />
+    </section>
   );
 }

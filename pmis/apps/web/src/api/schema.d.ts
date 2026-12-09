@@ -10832,6 +10832,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/site-master/visits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's last visit of one grid view (0.15.9529, F18.7)
+         * @description 0.15.9529. `view` is the view key (1 to 60 characters: small letters, digits and `_ . : -`), for example `site-master:master`. `visited_at` is null before the first visit. Needs the session; the visit is per user and view, nothing else reads it.
+         */
+        get: operations["getGridVisit"];
+        put?: never;
+        /**
+         * Stamps the caller's visit of the view (0.15.9529, F18.7)
+         * @description 0.15.9529. The client calls it after the changes since the previous visit were shown, so the highlight is never skipped. Body `{view}`; answers the stamped visit.
+         */
+        post: operations["markGridVisit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/site-master/changes-since": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The field changes after the caller's last visit of the view (0.15.9529, F18.7)
+         * @description 0.15.9529. The task and site field changes after the caller's last visit of `view`, read from the audit log with the caller's region scope, newest first, at most 5000; `items` carries the site, the task (null for a site field), the field and the time, never the values. Empty before the first visit.
+         */
+        get: operations["listGridChangesSince"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/site-master/{menu}/rows": {
         parameters: {
             query?: never;
@@ -19924,6 +19968,30 @@ export interface components {
             /** @description The identity columns frozen by default (# to Site Name, ords 1 to 4). */
             frozen_ords: number[];
         };
+        GridVisit: {
+            /** @description The view key (0.15.9529, F18.7), for example `site-master:master`. */
+            view: string;
+            /** Format: date-time */
+            /** @description The caller's last visit of the view; null before the first. */
+            visited_at: string | null;
+        };
+        GridChangeItem: {
+            /** Format: uuid */
+            site_id: string;
+            /**
+             * Format: uuid
+             * @description The task of a task field change; null for a site field.
+             */
+            task_id: string | null;
+            /** @description The changed field (a task date key or a `values` key); never the value. */
+            field: string;
+            /** Format: date-time */
+            at: string;
+        };
+        GridChanges: {
+            view: string;
+            items: components["schemas"]["GridChangeItem"][];
+        };
         SiteMasterSections: {
             items: components["schemas"]["SiteMasterMenuItem"][];
             /** @description True for a System Admin. */
@@ -26682,6 +26750,8 @@ export interface components {
             /** @description Field-level rule for the caller. */
             read_only?: boolean;
             list?: components["schemas"]["ListRef"];
+            /** @description 0.15.9529 (F17). Only for a list whose catalogue has a parent list: the code of the sibling field of this register bound to the parent list (absent when the register has none). The form offers only the options whose `parent` equals the value of that field; an empty parent value offers every option; the save checks again (0.15.51, `list_parent_mismatch`). */
+            parent_field?: string;
             /** @description 0.12.5. Only for `child_list`: the columns of a row, in order. */
             columns?: components["schemas"]["RegisterFieldColumn"][];
             in_list?: boolean;
@@ -26704,6 +26774,8 @@ export interface components {
                 groups?: string[];
                 /** @description 0.15.244. The colour set for the value in Settings, Lists (#RRGGBB); null when none. Display only. */
                 colour?: string | null;
+                /** @description 0.15.9529 (F17). Only in a dependent list: the code of the parent value of this option; absent otherwise. Read with `parent_field`. */
+                parent?: string | null;
             }[];
         };
         /** @description 0.12.5 (Q104). The list catalogue a list field reads. */
@@ -54103,6 +54175,83 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SiteMasterSections"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getGridVisit: {
+        parameters: {
+            query: {
+                view: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The last visit. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GridVisit"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    markGridVisit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    view: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The stamped visit. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GridVisit"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listGridChangesSince: {
+        parameters: {
+            query: {
+                view: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The changes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GridChanges"];
                 };
             };
             401: components["responses"]["Unauthorized"];

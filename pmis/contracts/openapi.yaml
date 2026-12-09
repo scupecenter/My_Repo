@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: Sham PMIS API
-  version: 0.15.8905
+  version: 0.15.9529
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9529 (2026-12-09): grid cell extras of the Site Master (F18 items 5 to 7, F17 client cascade; migration 9529, mirror `db/sql/9529_grid_cell_extras.sql`). Additive. (1) New table `grid_visits` (one row per signed-in user and view key; row security: the caller reads and writes only their own rows). New paths `GET /site-master/visits?view=` (`getGridVisit`: the caller's last visit of one grid view, `visited_at` null before the first), `POST /site-master/visits` (`markGridVisit`: stamps it, body `{view}`) and `GET /site-master/changes-since?view=` (`listGridChangesSince`: the task and site field changes after that visit, region-scoped through the audit log, newest first, at most 5000, `items` of `GridChangeItem` = site, task (null for a site field), field and time; the highlight carries no values; empty before the first visit). (2) `RegisterField` gains the optional `parent_field` (the code of the sibling field of the register bound to the parent list; absent when the register has none) and each list `options[]` entry may carry `parent` (the code of its parent value), so the record form offers only the children of the parent value held by the record; the save check of 0.15.51 (`list_parent_mismatch`) is unchanged and decides. The undo/redo of the session's grid edits, the cell comments and the changed-since highlight are web only.
     - 0.15.6021 (2026-12-04): item 29, recurrence of and the carry-over of open meeting actions (migration 6021, mirror `db/sql/6021_recurrence_carry_over.sql`; spec `docs/spec/recurrence-and-carry-over.md`). Additive. (1) `RegisterRecord.recurrence_of` (`id`, `state`; absent when empty): the previous occurrence of a recurring record, set by the schedule job (`pm_schedule_mark_generated`) when it opens the next one; read under the caller's own visibility. New column `register_records.recurrence_of_entity_id`. (2) The setting `meetings.carry_over` (`enabled`, default false) with `GET`/`PUT /settings/meeting-carry-over` (`admin.settings`, reason, If-Match, audit `meeting_carry_over_update`). (3) `GET /registers/meetings/records/{record_id}/carry-state` and `POST /registers/meetings/records/{record_id}/carry-actions`: the open rows of the child list `action_items_list` (status in the ActionStatus group `open`) of the previous meeting of the same title and region are copied into this meeting while it is in entry, through the register's own save (edit right, region, lock and field rules of a normal edit), once per source row, up to the list limit. New child column `carried_from` on `action_items_list` (text, `<entity id>#<row number>`). The POST needs the database EXECUTE of `meeting_carry_actions`, which is a separate step; until it is given the answer is 403 `action_forbidden`.
     - 0.15.8857 (2026-12-07): the UI design list and the delay-party list (migration 8857, mirror `db/sql/8857_sham_brand_delay_party.sql`). Non-additive. `UiBrand` is `current`, `sham`, `executive`, `field`, `obsidian`, `sahara` (users.ui_brand, `ui.identity` default_brand, `PATCH /me/profile`) and `DelayParty` is `gecol`, `hlc`, `client`, `contractor`, `external`, `sham` (`POST /tasks/{task_id}/delay-periods`). The design changes the sidebar, the accent, the page background, lines and type size only, never the status colours. A delay period is attributed to its party; the value is checked by `delay_period_propose`.
     - 0.15.9152 (2026-12-07): P-18, settings inheritance system > global > project > user (migration 9152, mirror `db/sql/9152_settings_inheritance.sql`). Additive. New table `settings_scoped` (one row per key and scope owner; scopes `system`, `project`, `user`, `device`; the `global` layer stays the `settings` table itself, so every existing reader and writer is unchanged). New `GET /settings/resolved` (`getResolvedSetting`, `admin.settings` view): the effective value of one key for the caller, with the scope it won at (user, then device, then project, then global, then system; a device override beats the project default but never the user's own choice). New `GET /settings/scoped` (`listScopedSettings`, `admin.settings` view): the rows of one list (admin, user, device or multi-project). New `PUT /settings/scoped` (`saveScopedSetting`) and `DELETE /settings/scoped` (`deleteScopedSetting`, both `admin.settings` edit, reason, audited `scoped_setting_update` / `scoped_setting_delete`); the global layer is not writable here — it stays owned by the existing per-setting doors. No permission, role or grant change; the new table, grants and functions are listed in the pull request for the owner.
@@ -16725,6 +16726,65 @@ paths:
               schema: { $ref: '#/components/schemas/SiteMasterSections' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /site-master/visits:
+    get:
+      tags: [sites]
+      operationId: getGridVisit
+      summary: The caller's last visit of one grid view (0.15.9529, F18.7)
+      description: |
+        0.15.9529. `view` is the view key (1 to 60 characters: small letters, digits and `_ . : -`), for example `site-master:master`. `visited_at` is null before the first visit. Needs the session; the visit is per user and view, nothing else reads it.
+      parameters:
+        - { name: view, in: query, required: true, schema: { type: string, pattern: '^[a-z0-9_.:-]{1,60}$' } }
+      responses:
+        '200':
+          description: The last visit.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GridVisit' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [sites]
+      operationId: markGridVisit
+      summary: Stamps the caller's visit of the view (0.15.9529, F18.7)
+      description: |
+        0.15.9529. The client calls it after the changes since the previous visit were shown, so the highlight is never skipped. Body `{view}`; answers the stamped visit.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [view]
+              properties:
+                view: { type: string, pattern: '^[a-z0-9_.:-]{1,60}$' }
+              additionalProperties: false
+      responses:
+        '200':
+          description: The stamped visit.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GridVisit' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /site-master/changes-since:
+    get:
+      tags: [sites]
+      operationId: listGridChangesSince
+      summary: The field changes after the caller's last visit of the view (0.15.9529, F18.7)
+      description: |
+        0.15.9529. The task and site field changes after the caller's last visit of `view`, read from the audit log with the caller's region scope, newest first, at most 5000; `items` carries the site, the task (null for a site field), the field and the time, never the values. Empty before the first visit.
+      parameters:
+        - { name: view, in: query, required: true, schema: { type: string, pattern: '^[a-z0-9_.:-]{1,60}$' } }
+      responses:
+        '200':
+          description: The changes.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GridChanges' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /site-master/{menu}/rows:
     x-deprecated-alias: /site360/{menu}/rows
     get:
@@ -29851,6 +29911,28 @@ components:
           type: array
           description: The identity columns frozen by default (# to Site Name, ords 1 to 4).
           items: { type: integer, minimum: 1, maximum: 1000 }
+    GridVisit:
+      type: object
+      required: [view, visited_at]
+      properties:
+        view: { type: string, description: 'The view key (0.15.9529, F18.7), for example `site-master:master`.' }
+        visited_at: { type: [string, 'null'], format: date-time, description: 'The caller''s last visit of the view; null before the first.' }
+    GridChangeItem:
+      type: object
+      required: [site_id, task_id, field, at]
+      properties:
+        site_id: { type: string, format: uuid }
+        task_id: { type: [string, 'null'], format: uuid, description: 'The task of a task field change; null for a site field.' }
+        field: { type: string, description: 'The changed field (a task date key or a `values` key); never the value.' }
+        at: { type: string, format: date-time }
+    GridChanges:
+      type: object
+      required: [view, items]
+      properties:
+        view: { type: string }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/GridChangeItem' }
     SiteMasterSections:
       type: object
       additionalProperties: false
@@ -36485,6 +36567,7 @@ components:
         required: { type: boolean }
         read_only: { type: boolean, description: 'Field-level rule for the caller.' }
         list: { $ref: '#/components/schemas/ListRef' }
+        parent_field: { type: string, description: '0.15.9529 (F17). Only for a list whose catalogue has a parent list: the code of the sibling field of this register bound to the parent list (absent when the register has none). The form offers only the options whose `parent` equals the value of that field; an empty parent value offers every option; the save checks again (0.15.51, `list_parent_mismatch`).' }
         columns:
           type: array
           description: '0.12.5. Only for `child_list`: the columns of a row, in order.'
@@ -36507,6 +36590,7 @@ components:
               label_ar: { type: [string, 'null'] }
               groups: { type: array, items: { type: string }, description: '0.12.5. Functional groups of the value (for example CW, TE; closed for an action status).' }
               colour: { type: [string, 'null'], description: '0.15.244. The colour set for the value in Settings, Lists (#RRGGBB); null when none. Display only.' }
+              parent: { type: [string, 'null'], description: '0.15.9529 (F17). Only in a dependent list: the code of the parent value of this option; absent otherwise. Read with `parent_field`.' }
     ListRef:
       type: object
       description: '0.12.5 (Q104). The list catalogue a list field reads.'
