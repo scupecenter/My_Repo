@@ -184,6 +184,7 @@ DECLARE
   lid uuid; lq numeric; lsers text[]; kind_ text; cfg jsonb := public.wh_packing_cfg(); packs jsonb; pk jsonb; j int := 0; errs jsonb := '[]'::jsonb; f text; v text; tot numeric := 0;
   sers text[]; pq numeric; base text := '/lines/' || (p_idx - 1); other uuid;
 BEGIN
+  -- grant-gate: internal helper, no grant to the app role (EXECUTE only to pmis_definer). Reached only through wh_create_movement (its door, which checks the actor and the movement rights before it calls this).
   v := btrim(coalesce(ln ->> 'variant_code', ''));
   IF NOT (ln ? 'packs' OR ln ? 'pack_no' OR ln ? 'pallet_no' OR ln ? 'pallet_type' OR v <> '') THEN RETURN; END IF;
   SELECT l.id, l.qty, l.serials, m.kind INTO lid, lq, lsers, kind_ FROM public.wh_movement_lines l JOIN public.wh_movements m ON m.id = l.movement_id WHERE l.movement_id = p_movement AND l.item_id = p_item;
