@@ -1010,6 +1010,28 @@ server {
     proxy_read_timeout 300s;
     client_max_body_size 25m;
   }
+  # Defence in depth: the CSP report and inbound intake endpoints are open to unauthenticated posts, so they get the same strict per-address limit.
+  # The API's own limits stay in place.
+  location /api/v1/csp-report {
+    limit_req zone=gsdn_auth burst=20 nodelay;
+    proxy_pass http://127.0.0.1:$API_PORT;
+    proxy_http_version 1.1;
+    proxy_set_header Host \$host;
+    proxy_set_header X-Forwarded-For \$remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_read_timeout 300s;
+    client_max_body_size 1m;
+  }
+  location /api/v1/inbound/ {
+    limit_req zone=gsdn_auth burst=20 nodelay;
+    proxy_pass http://127.0.0.1:$API_PORT;
+    proxy_http_version 1.1;
+    proxy_set_header Host \$host;
+    proxy_set_header X-Forwarded-For \$remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_read_timeout 300s;
+    client_max_body_size 25m;
+  }
   # L-2: the personal calendar feed carries its secret in the URL path, so nginx writes no access log line for it (the app log already masks it).
   location ^~ /api/v1/me/calendar-feed/ {
     access_log off;
