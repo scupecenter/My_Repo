@@ -1,5 +1,6 @@
 import { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { beginAs } from './helpers';
 
 /**
  * Migration 9354 (ML-05): the Data quality report is now read by something. data_quality_daily_check() runs the enabled checks
@@ -29,6 +30,8 @@ describe('data quality daily alert (9354)', () => {
         [wf.rows[0].id],
       );
       const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Tripoli', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+      // 9485: the check is job-gated, so the test signs the job context it expects (the document-ocr pattern)
+      await beginAs(db, null, { via: 'job', jobName: 'data_quality_alert' });
       expect((await db.query('SELECT data_quality_daily_check() AS n')).rows[0].n).toBe(2);
       expect((await db.query('SELECT data_quality_daily_check() AS n')).rows[0].n).toBe(0);
       const notes = await db.query(`SELECT title, link, module_key FROM notifications WHERE kind = 'data_quality' ORDER BY title`);

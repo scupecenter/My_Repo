@@ -77,6 +77,8 @@ describe('weather poor-access alerts (9372)', () => {
         ['ML04-WIND', today, ['wind']],
       ]);
       // the notify: one notice per holder, site and day; a second run writes nothing
+      // 9485: the notify is job-gated, so the test signs the job context it expects (the document-ocr pattern)
+      await beginAs(db, null, { via: 'job', jobName: 'weather_poor_access' });
       expect((await db.query('SELECT weather_poor_access_notify() AS n')).rows[0].n).toBe(2);
       expect((await db.query('SELECT weather_poor_access_notify() AS n')).rows[0].n).toBe(0);
       const notes = await db.query(`SELECT title, link, region_id, module_key FROM notifications WHERE kind = 'weather_poor_access' ORDER BY title`);
@@ -94,7 +96,9 @@ describe('weather poor-access alerts (9372)', () => {
       ]);
       // off: nothing is flagged and nothing is notified
       await db.query(`UPDATE settings SET value = value || '{"enabled": false}'::jsonb WHERE key = 'weather.config'`);
+      await beginAs(db, null, { via: 'job', jobName: 'weather_poor_access' });
       expect((await db.query('SELECT weather_poor_access_notify() AS n')).rows[0].n).toBe(0);
+      await beginAs(db, admin.id);
       const off = (await db.query('SELECT dp_needs_action(1) AS j')).rows[0].j as { weather: unknown[] };
       expect(off.weather).toEqual([]);
     } finally {
