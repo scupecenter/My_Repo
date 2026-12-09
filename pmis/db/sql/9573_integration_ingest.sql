@@ -91,7 +91,8 @@ BEGIN
     IF existing IS NOT NULL THEN
       -- The ref may point at a superseded version: resolve to the approved version in force of the same entity.
       SELECT c.id, c.data INTO cur_id, cur_data FROM public.register_records r
-        JOIN public.register_records c ON c.entity_id = r.entity_id AND c.is_current WHERE r.id = existing;
+        JOIN public.register_records c ON c.entity_id = r.entity_id
+        WHERE r.id = existing ORDER BY c.is_current DESC, c.version_no DESC LIMIT 1;
     END IF;
   END IF;
 

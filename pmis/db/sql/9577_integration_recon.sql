@@ -30,7 +30,8 @@ BEGIN
       CONTINUE;
     END IF;
     SELECT c.id, c.data INTO cur_id, cur_data FROM public.register_records r
-      JOIN public.register_records c ON c.entity_id = r.entity_id AND c.is_current WHERE r.id = rec_id;
+      JOIN public.register_records c ON c.entity_id = r.entity_id
+      WHERE r.id = rec_id ORDER BY c.is_current DESC, c.version_no DESC LIMIT 1;
     IF cur_id IS NULL THEN CONTINUE; END IF;
     IF jsonb_typeof(row -> 'fields') = 'object' THEN
       FOR f IN SELECT jsonb_object_keys(row -> 'fields') LOOP

@@ -365,6 +365,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | integration_field_provenance | MIXED with its record | ERP linkage (9571): field provenance goes with the part of its record. |
 | integration_outbox | DELETE with imports | ERP linkage (9572): the outbox is operational queue state, emptied with the imports part. |
 | integration_deliveries | KEEP | ERP linkage (9574): delivery history (what went where, when, with which result) is audit evidence. |
+| integration_edi_templates | KEEP | ERP linkage (9578): the data-defined templates are configuration. |
+| integration_attachments | MIXED with its record | ERP linkage (9578): the attachment crossing log goes with the part of its record. |
 | field_form_submissions | KEEP | Forms filled in Field mode (1496), one row per client_id; kept in the keep list of data_reset_plan() by migration 1496. |
 | mail_accounts | KEEP | Mail accounts (2200): a reset of operational data does not touch mail. |
 | mail_account_secrets | KEEP | Mail account credentials (2200): kept with mail_accounts. |
