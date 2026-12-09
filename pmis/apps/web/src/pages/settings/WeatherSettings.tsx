@@ -8,6 +8,7 @@ import { WeatherCredit } from "@/components/WeatherBadge";
 import { fieldErrors } from "@/lib/fields";
 import { UnsavedGuard } from "@/lib/unsavedGuard";
 import { FieldErr } from "./Calendar";
+import { Select } from '@/components/Select';
 
 const NUM: { key: "days" | "refresh_minutes" | "rain_mm" | "wind_kmh" | "heat_c"; min: number; max: number; step: number }[] = [
   { key: "days", min: 1, max: 7, step: 1 },
@@ -45,10 +46,10 @@ export function WeatherSettings() {
         </label>
         <label className="block text-sm">
           <span className="font-semibold">{t("weatherSettings.provider")}</span>
-          <select className="input mt-1 w-full max-w-xl" data-testid="weather-provider" value={v.provider} onChange={(e) => setDraft({ ...v, provider: e.target.value as WeatherConfigInput["provider"] })}>
+          <Select className="input mt-1 w-full max-w-xl" data-testid="weather-provider" value={v.provider} onChange={(e) => setDraft({ ...v, provider: e.target.value as WeatherConfigInput["provider"] })}>
             <option value="open_meteo">{t("weatherSettings.p_open_meteo")}</option>
             <option value="met_no">{t("weatherSettings.p_met_no")}</option>
-          </select>
+          </Select>
           <span className="block text-xs text-mute" data-testid="weather-provider-note">{t(`weatherSettings.n_${v.provider}`)}</span>
           <span className="mt-1 block"><WeatherCredit provider={v.provider} /></span>
           <FieldErr errs={errs} path="/provider" />

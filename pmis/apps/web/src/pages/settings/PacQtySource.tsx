@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { usePacSettings, useSavePacSettings } from '@/api/warehouse';
 import { InlinePanel } from '@/components/InlinePanel';
 import { registerErrorMessage } from '@/lib/registerErrors';
+import { Select } from '@/components/Select';
 
 /** RG-ASB: where the CW PAC form takes its quantities; the server decides who may change it (admin right on the item master), with a reason, version and audit. */
 export function PacQtySource() {
@@ -22,9 +23,9 @@ export function PacQtySource() {
           <InlinePanel testid="pac-source-panel" title={t('ft.pac_source')} onClose={() => setOpen(false)} busy={save.isPending}
             error={save.isError ? registerErrorMessage(t, save.error) : null}
             onSubmit={(reason) => save.mutate({ qty_source: src, version: cur.version, reason }, { onSuccess: () => setOpen(false) })}>
-            <select className="input" aria-label={t('ft.pac_source')} data-testid="pac-source-select" value={src} onChange={(e) => setSrc(e.target.value as 'as_built' | 'net')}>
+            <Select className="input" aria-label={t('ft.pac_source')} data-testid="pac-source-select" value={src} onChange={(e) => setSrc(e.target.value as 'as_built' | 'net')}>
               <option value="as_built">{t('ft.pac_opt_as_built')}</option><option value="net">{t('ft.pac_opt_net')}</option>
-            </select>
+            </Select>
           </InlinePanel>
         </div>
       )}

@@ -12,6 +12,7 @@ import { PersonTag } from '@/components/PersonTag';
 import { useToast } from '@/components/Toast';
 import { canReassign } from '@/lib/x';
 import { DateInput } from '@/components/DateInput';
+import { Select } from '@/components/Select';
 
 // 0.15.849 (B-025): the kinds come from the fixed-code list AbsenceKind (Settings > Registers > Lists); this row is the fallback until it loads.
 const KINDS_FALLBACK = ['annual', 'sick', 'emergency', 'other'];
@@ -31,8 +32,8 @@ function ActDialog({ alert, onClose }: { alert: ReassignmentAlert; onClose: () =
       submitLabel={t('cover.do_act_on_behalf')}
       onSubmit={(reason) => m.mutate({ taskId: alert.task.id, version: alert.task.version, body: { action, level: alert.task.current_level ?? 1, reason, ...(action === 'reject' ? { note: note.trim() } : {}) } }, { onSuccess: () => { toast(t('cover.done', { count: 1 })); onClose(); } })}>
       <label className="block text-sm font-semibold">{t('cover.action')}
-        <select className="input mt-1 font-normal" data-testid="cover-action" value={action} onChange={(e) => setAction(e.target.value as typeof action)}>
-          {(['submit', 'review', 'approve', 'reject'] as const).map((a) => <option key={a} value={a}>{t(`cover.action_${a}`)}</option>)}</select></label>
+        <Select className="input mt-1 font-normal" data-testid="cover-action" value={action} onChange={(e) => setAction(e.target.value as typeof action)}>
+          {(['submit', 'review', 'approve', 'reject'] as const).map((a) => <option key={a} value={a}>{t(`cover.action_${a}`)}</option>)}</Select></label>
       {action === 'reject' && <label className="block text-sm font-semibold">{t('cover.note')}<input className="input mt-1 font-normal" data-testid="cover-note" value={note} onChange={(e) => setNote(e.target.value)} /></label>}
       <p className="rounded-md bg-card2 p-2 text-sm text-mute" data-testid="cover-sla-note">{t('cover.on_behalf_note')}</p>
     </FormDialog>
@@ -110,8 +111,8 @@ export function Absence() {
         <section className="card space-y-3 p-4" data-testid="absence-form">
           <h2 className="font-bold">{t('absence.record')}</h2>
           <label className="block text-sm font-semibold">{t('absence.kind')}
-            <select className="input mt-1 font-normal" data-testid="absence-kind" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
-              {KINDS.filter((k) => lead || k === 'annual').map((k) => <option key={k} value={k}>{t(`absence.kind_${k}`)}</option>)}</select></label>
+            <Select className="input mt-1 font-normal" data-testid="absence-kind" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
+              {KINDS.filter((k) => lead || k === 'annual').map((k) => <option key={k} value={k}>{t(`absence.kind_${k}`)}</option>)}</Select></label>
           {lead && <div><b className="text-sm">{t('absence.person')}</b><PeoplePicker id="absence-who" single value={who} onChange={setWho} /><p className="text-xs text-mute">{t('absence.person_hint')}</p></div>}
           <div className="grid grid-cols-2 gap-3">
             <label className="text-sm font-semibold">{t('absence.from')}<DateInput className="input mt-1 font-normal" data-testid="absence-from" value={from} onChange={(e) => setFrom(e.target.value)} /></label>

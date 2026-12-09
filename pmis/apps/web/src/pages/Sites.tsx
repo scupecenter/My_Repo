@@ -41,6 +41,7 @@ import { useVirtual } from '@/components/useVirtual';
 import { SITE_MASTER_MASTER, SITE_MASTER_NAV } from '@/lib/siteMasterMenus';
 import { fmtDate } from '@/lib/time';
 import { DEFAULT_STREAMS, DEFAULT_VIEWS, DISMANTLE_CODE, isRealStream, statusOf, streamName, viewName } from '@/lib/streams';
+import { Select } from '@/components/Select';
 import { useFixedListCodes } from '@/api/lists';
 
 const ROWS = { comfortable: 52, normal: 45, compact: 38 } as const;
@@ -378,15 +379,15 @@ export function Sites() {
           views={{ value: asMap ? 'map' : asTimeline ? 'timeline' : asCalendar ? 'calendar' : asBoard ? 'board' : asWide ? 'wide' : layout === 'grid' ? 'grid' : 'list', options: viewOptions, onChange: pickView }}
           options={asCalendar ? (
             <label className="flex items-center gap-2 text-sm"><span className="text-mute">{t('calview.field')}</span>
-              <select className="input w-auto py-1" data-testid="sites-calendar-field" value={calFieldOk} onChange={(e) => setParams({ calf: e.target.value })}>
+              <Select className="input w-auto py-1" data-testid="sites-calendar-field" value={calFieldOk} onChange={(e) => setParams({ calf: e.target.value })}>
                 {calDateCols.map((c) => <option key={c.ord} value={c.ord}>{(i18n.language === 'ar' && c.name_ar) || c.header}</option>)}
-              </select>
+              </Select>
             </label>
           ) : asBoard ? (
             <label className="flex items-center gap-2 text-sm"><span className="text-mute">{t('board.swimlane')}</span>
-              <select className="input w-auto py-1" data-testid="sites-board-swimlane" value={lane} onChange={(e) => setParams({ lane: e.target.value === 'none' ? '' : e.target.value })}>
+              <Select className="input w-auto py-1" data-testid="sites-board-swimlane" value={lane} onChange={(e) => setParams({ lane: e.target.value === 'none' ? '' : e.target.value })}>
                 {SWIMLANES.map((s) => <option key={s} value={s}>{t(`board.lane_${s}`)}</option>)}
-              </select>
+              </Select>
             </label>
           ) : undefined}
           cards={asBoard ? { value: tbl.display.card, onChange: (v) => tbl.setDisplay({ card: v }) } : undefined}

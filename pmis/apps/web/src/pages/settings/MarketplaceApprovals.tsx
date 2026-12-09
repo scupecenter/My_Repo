@@ -10,6 +10,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
+import { Select } from '@/components/Select';
 
 const ACTIONS = ['install', 'remove', 'suspend', 'resume', 'rollback'] as const;
 type Dlg =
@@ -164,16 +165,16 @@ export function MarketplaceApprovals() {
           onSubmit={() => create.mutate({ card_key: cardKey.trim(), action, note: note.trim() || null, release_id: action === 'rollback' ? releaseId : null }, { onSuccess: () => { toast(t('mpa.requested')); close(); } })}>
           <label className="block text-sm">{t('mpa.card_key')}<input className="input w-full" value={cardKey} placeholder="switch:weather" onChange={(e) => setCardKey(e.target.value)} data-testid="mpa-card-key" /></label>
           <label className="block text-sm">{t('mpa.action')}
-            <select className="input w-full" value={action} onChange={(e) => setAction(e.target.value as (typeof ACTIONS)[number])} data-testid="mpa-action">
+            <Select className="input w-full" value={action} onChange={(e) => setAction(e.target.value as (typeof ACTIONS)[number])} data-testid="mpa-action">
               {ACTIONS.map((a) => <option key={a} value={a}>{t(`mpa.action_${a}`)}</option>)}
-            </select>
+            </Select>
           </label>
           {action === 'rollback' && (
             <label className="block text-sm">{t('mpa.rollback_to')}
-              <select className="input w-full" value={releaseId} onChange={(e) => setReleaseId(e.target.value)} data-testid="mpa-release-pick">
+              <Select className="input w-full" value={releaseId} onChange={(e) => setReleaseId(e.target.value)} data-testid="mpa-release-pick">
                 <option value="">{t('mpa.pick_release')}</option>
                 {releases.filter((r) => !cardKey.trim() || r.card_key === cardKey.trim()).map((r) => <option key={r.id} value={r.id}>{r.card_key} · {r.version}</option>)}
-              </select>
+              </Select>
             </label>
           )}
           <label className="block text-sm">{t('mpa.note_label')}<input className="input w-full" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} data-testid="mpa-note" /></label>
@@ -198,9 +199,9 @@ export function MarketplaceApprovals() {
           <label className="block text-sm">{t('mpa.version')}<input className="input w-full" value={rVersion} onChange={(e) => setRVersion(e.target.value)} data-testid="mpa-r-version" /></label>
           <label className="block text-sm">{t('mpa.fingerprint_label')}<input className="input w-full" value={rFp} onChange={(e) => setRFp(e.target.value)} data-testid="mpa-r-fp" /></label>
           <label className="block text-sm">{t('mpa.scan')}
-            <select className="input w-full" value={rScan} onChange={(e) => setRScan(e.target.value as typeof rScan)} data-testid="mpa-r-scan">
+            <Select className="input w-full" value={rScan} onChange={(e) => setRScan(e.target.value as typeof rScan)} data-testid="mpa-r-scan">
               {(['scan_pending', 'scan_pass', 'scan_fail'] as const).map((x) => <option key={x} value={x}>{t(`mpa.${x}`)}</option>)}
-            </select>
+            </Select>
           </label>
           <label className="block text-sm">{t('mpa.compat_min')}<input className="input w-full" value={rMin} placeholder="0.15.5000" onChange={(e) => setRMin(e.target.value)} data-testid="mpa-r-min" /></label>
           <label className="block text-sm">{t('mpa.compat_max')}<input className="input w-full" value={rMax} placeholder="0.15.5999" onChange={(e) => setRMax(e.target.value)} data-testid="mpa-r-max" /></label>

@@ -1,4 +1,5 @@
 import { HelpCircle } from 'lucide-react';
+import { Select } from '@/components/Select';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCatalogue, useUsers } from '@/api/admin';
@@ -38,20 +39,20 @@ export function AccessExplanationSettings() {
       <div className="grid gap-3 sm:grid-cols-3">
         {isAdmin && (
           <div><label className="block text-sm font-semibold" htmlFor="accex-user">{t('accex.user')}</label>
-            <select id="accex-user" className="input mt-1 w-full" data-testid="accex-user" value={uid ?? ''} onChange={(e) => setUid(e.target.value || null)}>
+            <Select id="accex-user" className="input mt-1 w-full" data-testid="accex-user" value={uid ?? ''} onChange={(e) => setUid(e.target.value || null)}>
               <option value="">{t('accex.pick_user')}</option>
               {(users.data?.items ?? []).map((u) => <option key={u.id} value={u.id}>{u.display_name}</option>)}
-            </select></div>
+            </Select></div>
         )}
         <div><label className="block text-sm font-semibold" htmlFor="accex-module">{t('accex.module')}</label>
-          <select id="accex-module" className="input mt-1 w-full" data-testid="accex-module" value={mod} onChange={(e) => setMod(e.target.value)}>
+          <Select id="accex-module" className="input mt-1 w-full" data-testid="accex-module" value={mod} onChange={(e) => setMod(e.target.value)}>
             <option value="">{t('accex.pick_module')}</option>
             {catalogue.data.modules.map((m) => <option key={m.key} value={m.key}>{m.name_en}{m.key !== m.name_en ? ` (${m.key})` : ''}</option>)}
-          </select></div>
+          </Select></div>
         <div><label className="block text-sm font-semibold" htmlFor="accex-action">{t('accex.action')}</label>
-          <select id="accex-action" className="input mt-1 w-full" data-testid="accex-action" value={act} onChange={(e) => setAct(e.target.value)}>
+          <Select id="accex-action" className="input mt-1 w-full" data-testid="accex-action" value={act} onChange={(e) => setAct(e.target.value)}>
             {(catalogue.data.actions ?? []).map((a) => <option key={a} value={a}>{a}</option>)}
-          </select></div>
+          </Select></div>
       </div>
       <button className="btn btn-accent" data-testid="accex-run" disabled={!mod || (isAdmin && !uid)} onClick={ask}>{t('accex.run')}</button>
       {asked && !picked && <QueryFallback queries={[q]} testid="accex-result-loading" />}

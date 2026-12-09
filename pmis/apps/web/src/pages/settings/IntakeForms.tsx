@@ -8,6 +8,7 @@ import { useSites } from '@/api/sites';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { Tip } from '@/components/Tip';
 import { useToast } from '@/components/Toast';
+import { Select } from '@/components/Select';
 
 const ASKABLE = new Set(['text', 'number', 'date', 'list', 'yes_no']);
 type Dlg = { k: 'edit'; f: IntakeForm | null } | { k: 'link'; f: IntakeForm } | { k: 'switch'; f: IntakeForm } | { k: 'delete'; f: IntakeForm } | { k: 'subs'; f: IntakeForm };
@@ -172,16 +173,16 @@ function EditDialog({ form, err, busy, onClose, onSave }: { form: IntakeForm | n
       <label className="block text-sm">{t('intake.f_name')}<input className="input mt-1 w-full" data-testid="intake-f-name" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} /></label>
       {!form && <>
         <label className="block text-sm">{t('intake.f_register')}
-          <select className="input mt-1 w-full" data-testid="intake-f-register" value={reg} onChange={(e) => { setReg(e.target.value); setCodes([]); setFixed({}); }}>
+          <Select className="input mt-1 w-full" data-testid="intake-f-register" value={reg} onChange={(e) => { setReg(e.target.value); setCodes([]); setFixed({}); }}>
             <option value="">{t('intake.choose')}</option>{regs.map((d) => <option key={d.register_key} value={d.register_key}>{ar && d.name_ar ? d.name_ar : d.name_en}</option>)}
-          </select>
+          </Select>
           <span className="text-xs text-mute">{t('intake.f_register_note')}</span>
         </label>
         <div className="text-sm">{t('intake.f_site')}
           <input className="input mt-1 w-full" data-testid="intake-f-site-q" placeholder={t('intake.f_site_search')} value={siteQ} onChange={(e) => setSiteQ(e.target.value)} />
-          <select className="input mt-1 w-full" data-testid="intake-f-site" size={4} value={siteId} onChange={(e) => setSiteId(e.target.value)} aria-label={t('intake.f_site')}>
+          <Select className="input mt-1 w-full" data-testid="intake-f-site" size={4} value={siteId} onChange={(e) => setSiteId(e.target.value)} aria-label={t('intake.f_site')}>
             {siteRows.map((s) => <option key={s.id} value={s.id}>{s.site_code} {s.name}</option>)}
-          </select>
+          </Select>
         </div>
       </>}
       {(reg || form) && <fieldset className="space-y-1 text-sm">

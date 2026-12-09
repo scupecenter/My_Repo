@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Select } from '@/components/Select';
 import { useTranslation } from 'react-i18next';
 import type { ReactElement } from 'react';
 import { usePicker } from '@/api/sites';
@@ -63,10 +64,10 @@ const FIELD_INPUTS: Record<string, (p: InputProps) => ReactElement> = {
       </>
     );
     if (field.options?.length) return (
-      <select className="input" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} {...common}>
+      <Select className="input" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} {...common}>
         <option value="">{t('registers.choose')}</option>
         {field.options.map((o) => <option key={o.value} value={o.value}>{(i18n.language === 'ar' && o.label_ar) || o.label_en}</option>)}
-      </select>
+      </Select>
     );
     return <input className="input" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} {...common} />;
   },

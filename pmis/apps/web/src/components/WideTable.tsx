@@ -11,6 +11,7 @@ import { loadPref, savePref } from '@/lib/localPref';
 import { useExtra } from '@/lib/uiExtras';
 import type { Display } from '@/lib/tablePrefs';
 import { DateInput } from '@/components/DateInput';
+import { Select } from '@/components/Select';
 
 /** The editor of one cell of the wide table. */
 export type WideInput = 'date' | 'number' | 'list' | 'text' | 'boolean';
@@ -36,10 +37,10 @@ export function WideTotalCell<R>({ col, label, rows, totals }: { col: string; la
   const n = computeTotal(rows.map((r) => totals.value(col, r)), fn);
   return (
     <span className="flex items-center gap-1 whitespace-nowrap" data-testid={`wide-totals-cell-${col}`}>
-      <select className="input w-auto px-1 py-0 text-xs" aria-label={t('totals.fn_for', { col: label })} data-testid={`wide-totals-fn-${col}`} value={fn}
+      <Select className="input w-auto px-1 py-0 text-xs" aria-label={t('totals.fn_for', { col: label })} data-testid={`wide-totals-fn-${col}`} value={fn}
         onChange={(e) => { const v = e.target.value as TotalFn; setFn(v); savePref(k, v); }}>
         {TOTAL_FNS.map((f) => <option key={f} value={f}>{t(`totals.${f}`)}</option>)}
-      </select>
+      </Select>
       <span className="font-semibold tabular-nums" data-testid={`wide-totals-value-${col}`} data-fn={fn}>{fmtTotal(n, i18n.language)}</span>
     </span>
   );
@@ -207,11 +208,11 @@ export function WideTable<R extends WideTableRow>({
                                 const opts = x.edit.options ?? [];
                                 return (
                                   <>
-                                  <select {...common} className="input h-7 w-40 px-1 py-0 text-xs" value={editing.draft} onChange={(e) => setEditing({ ...editing, draft: e.target.value, error: null })} onKeyDown={keys}>
+                                  <Select {...common} className="input h-7 w-40 px-1 py-0 text-xs" value={editing.draft} onChange={(e) => setEditing({ ...editing, draft: e.target.value, error: null })} onKeyDown={keys}>
                                     <option value="">{t('sites.wide_none')}</option>
                                     {editing.draft && !opts.some((o) => o.value === editing.draft) && <option value={editing.draft}>{editing.draft}</option>}
                                     {opts.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                                  </select>
+                                  </Select>
                                   {x.edit.hint && <span className="text-xs text-mute" data-testid={`wide-parent-hint-${k}-${c.key}`}>{x.edit.hint}</span>}
                                   </>
                                 );

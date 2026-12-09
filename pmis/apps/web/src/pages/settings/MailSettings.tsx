@@ -6,6 +6,7 @@ import {
 } from '@/api/mailbox';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { Select } from '@/components/Select';
 
 /** M5 (migration 2200): Settings → Mail. The module switch (System Admin, reason + If-Match), the caller's own mailbox, and the shared inboxes (System Admin). */
 
@@ -87,11 +88,11 @@ export function MailAccountSettings() {
       }}>
         <p className="text-sm text-mute">{acc ? t('mailbox.reconnectNote') : t('mailbox.connectNote')}</p>
         <label className="block text-sm">{t('mailbox.provider')}
-          <select className="input ms-2" data-testid="mail-provider" value={provider} onChange={(e) => setProvider(e.target.value)}>
+          <Select className="input ms-2" data-testid="mail-provider" value={provider} onChange={(e) => setProvider(e.target.value)}>
             <option value="graph">{t('mailbox.provider_graph')}</option>
             <option value="ews">{t('mailbox.provider_ews')}</option>
             <option value="imap">{t('mailbox.provider_imap')}</option>
-          </select>
+          </Select>
         </label>
         <input className="input w-full" data-testid="mail-address" placeholder={t('mailbox.address')} type="email" value={address} onChange={(e) => setAddress(e.target.value)} required />
         {provider === 'graph' && (
@@ -115,11 +116,11 @@ export function MailAccountSettings() {
             <input className="input w-full" data-testid="mail-smtp-host" placeholder={t('mailbox.smtpHost')} value={cfg.smtp_host ?? ''} onChange={(e) => setC('smtp_host', e.target.value)} required />
             <input className="input w-full" data-testid="mail-smtp-port" placeholder={t('mailbox.smtpPort')} value={cfg.smtp_port ?? '587'} onChange={(e) => setC('smtp_port', e.target.value)} required />
             <label className="block text-sm">{t('mailbox.smtpTls')}
-              <select className="input ms-2" data-testid="mail-smtp-tls" value={cfg.smtp_tls ?? 'starttls'} onChange={(e) => setC('smtp_tls', e.target.value)}>
+              <Select className="input ms-2" data-testid="mail-smtp-tls" value={cfg.smtp_tls ?? 'starttls'} onChange={(e) => setC('smtp_tls', e.target.value)}>
                 <option value="starttls">STARTTLS</option>
                 <option value="tls">TLS</option>
                 <option value="none">{t('mailbox.smtpTlsNone')}</option>
-              </select>
+              </Select>
             </label>
             <input className="input w-full" data-testid="mail-smtp-user" placeholder={t('mailbox.smtpUsername')} value={cfg.smtp_username ?? ''} onChange={(e) => setC('smtp_username', e.target.value)} />
             <input className="input w-full" data-testid="mail-smtp-secret" placeholder={t('mailbox.smtpSecret')} type="password" value={smtpSecret} onChange={(e) => setSmtpSecret(e.target.value)} autoComplete="new-password" />

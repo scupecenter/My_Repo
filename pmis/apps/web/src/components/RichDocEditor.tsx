@@ -1,5 +1,6 @@
 import { ArrowDown, ArrowUp, ListChecks, ListOrdered, List as ListIcon, Plus, Quote, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { Select } from './Select';
 
 /**
  * The one rich-doc editor of the wiki (FT-08) and the collaborative docs (FT-09): plain JSON blocks, no new dependency.
@@ -109,7 +110,7 @@ export function RichDocEditor({ value, onChange, testid = 'doc-editor' }: { valu
       {blocks.map((b, i) => (
         <div key={i} className="rounded border border-line bg-card2 p-2" data-testid={`${testid}-block-${i}`}>
           <div className="mb-1 flex flex-wrap items-center gap-1">
-            <select aria-label={t('docs.block_type')} value={b.type} onChange={(e) => changeType(i, e.target.value as BlockType)} className="input w-auto py-1 text-xs">
+            <Select aria-label={t('docs.block_type')} value={b.type} onChange={(e) => changeType(i, e.target.value as BlockType)} className="input w-auto py-1 text-xs">
               <option value="p">{t('docs.type_p')}</option>
               <option value="h1">{t('docs.type_h1')}</option>
               <option value="h2">{t('docs.type_h2')}</option>
@@ -117,7 +118,7 @@ export function RichDocEditor({ value, onChange, testid = 'doc-editor' }: { valu
               <option value="ul">{t('docs.type_ul')}</option>
               <option value="ol">{t('docs.type_ol')}</option>
               <option value="check">{t('docs.type_check')}</option>
-            </select>
+            </Select>
             <span className="ms-auto flex gap-1">
               <button type="button" className="btn px-2 py-1" aria-label={t('docs.move_up')} disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp size={13} aria-hidden /></button>
               <button type="button" className="btn px-2 py-1" aria-label={t('docs.move_down')} disabled={i === blocks.length - 1} onClick={() => move(i, 1)}><ArrowDown size={13} aria-hidden /></button>

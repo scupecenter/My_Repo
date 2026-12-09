@@ -5,6 +5,7 @@ import { LABEL_COLOURS, useLabelLinks, useLabelOps, useLabels, type LabelColour 
 import { useTask } from '@/api/hooks';
 import { useSite } from '@/api/sites';
 import { LabelChip } from '@/components/LabelPicker';
+import { Select } from '@/components/Select';
 import { useToast } from '@/components/Toast';
 
 const MAX = 50;
@@ -61,16 +62,16 @@ export function MyLabels() {
       <div className="flex items-center gap-1">
         <input className="input min-w-0 flex-1 py-1 text-sm" maxLength={40} value={name} placeholder={t('labels.new_name')} aria-label={t('labels.new_name')} data-testid="labels-manage-new-name"
           onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} />
-        <select className="input w-auto py-1 text-sm" value={colour} aria-label={t('labels.colour')} data-testid="labels-manage-new-colour" onChange={(e) => setColour(e.target.value as LabelColour)}>
+        <Select className="input w-auto py-1 text-sm" value={colour} aria-label={t('labels.colour')} data-testid="labels-manage-new-colour" onChange={(e) => setColour(e.target.value as LabelColour)}>
           {LABEL_COLOURS.map((c) => <option key={c} value={c}>{t(`labels.c_${c}`)}</option>)}
-        </select>
+        </Select>
         <button type="button" className="btn btn-accent px-2 py-1 text-sm" data-testid="labels-manage-add" disabled={!name.trim() || ops.create.isPending} onClick={add}>{t('labels.add')}</button>
       </div>
       <label className="flex items-center gap-2 text-sm">{t('labels.filter')}
-        <select className="input w-auto py-1" value={only} data-testid="labels-filter" onChange={(e) => setOnly(e.target.value)}>
+        <Select className="input w-auto py-1" value={only} data-testid="labels-filter" onChange={(e) => setOnly(e.target.value)}>
           <option value="">{t('labels.all')}</option>
           {(labels.data ?? []).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-        </select>
+        </Select>
       </label>
       {labels.isSuccess && !labels.data.length && <p className="text-mute" data-testid="labels-empty">{t('labels.none')}</p>}
       {shown.map((l) => {

@@ -8,6 +8,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { Select } from '@/components/Select';
 
 const CODE = /^[a-z0-9_]{2,30}$/;
 const TYPES = ['text', 'longtext', 'number', 'yesno', 'choice'] as const;
@@ -65,9 +66,9 @@ export function FieldFormsSettings() {
                     <input className="input" dir="ltr" maxLength={30} placeholder={t('ffset.key')} aria-label={t('ffset.key')} data-testid={`ffset-field-${i}-${k}-key`} disabled={ro} value={x.key} onChange={(e) => setField(i, k, { key: e.target.value })} />
                     <input className="input" dir="ltr" maxLength={80} placeholder={t('ffset.name_en')} aria-label={t('ffset.label_en')} data-testid={`ffset-field-${i}-${k}-en`} disabled={ro} value={x.label_en} onChange={(e) => setField(i, k, { label_en: e.target.value })} />
                     <input className="input" dir="rtl" maxLength={80} placeholder={t('ffset.name_ar')} aria-label={t('ffset.label_ar')} data-testid={`ffset-field-${i}-${k}-ar`} disabled={ro} value={x.label_ar} onChange={(e) => setField(i, k, { label_ar: e.target.value })} />
-                    <select className="input" aria-label={t('ffset.type')} data-testid={`ffset-field-${i}-${k}-type`} disabled={ro} value={x.type} onChange={(e) => setField(i, k, { type: e.target.value as FieldFormField['type'], options: e.target.value === 'choice' ? x.options : [] })}>
+                    <Select className="input" aria-label={t('ffset.type')} data-testid={`ffset-field-${i}-${k}-type`} disabled={ro} value={x.type} onChange={(e) => setField(i, k, { type: e.target.value as FieldFormField['type'], options: e.target.value === 'choice' ? x.options : [] })}>
                       {TYPES.map((ty) => <option key={ty} value={ty}>{t(`ffset.type_${ty}`)}</option>)}
-                    </select>
+                    </Select>
                     <label className="flex items-center gap-1 text-xs"><input type="checkbox" data-testid={`ffset-field-${i}-${k}-required`} disabled={ro} checked={x.required} onChange={(e) => setField(i, k, { required: e.target.checked })} />{t('ffset.required')}</label>
                     <button type="button" className="btn btn-danger" disabled={ro} aria-label={t('ffset.remove_field')} data-testid={`ffset-field-${i}-${k}-remove`} onClick={() => setForm(i, { fields: f.fields.filter((_, j) => j !== k) })}><Trash2 size={15} aria-hidden /></button>
                   </div>

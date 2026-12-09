@@ -1,4 +1,5 @@
 import { BellOff } from 'lucide-react';
+import { Select } from '@/components/Select';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -109,10 +110,10 @@ function Body({ p, title }: { p: NotificationPrefs; title: string }) {
       <fieldset className="space-y-1 rounded-md border border-line p-3" disabled={off || save.isPending} data-testid="npp-digest">
         <legend className="px-1 text-sm font-semibold">{t('npp.digest')}</legend>
         <p className="text-xs text-mute">{t('npp.digest_note')}</p>
-        <select className="rounded-md border border-line bg-surface px-2 py-1 text-sm" data-testid="npp-digest-select" aria-label={t('npp.digest')} value={p.digest_frequency ?? 'default'}
+        <Select className="rounded-md border border-line bg-surface px-2 py-1 text-sm" data-testid="npp-digest-select" aria-label={t('npp.digest')} value={p.digest_frequency ?? 'default'}
           onChange={(e) => save.mutate({ version: p.version, body: { digest_frequency: e.target.value as DigestFrequency } }, { onSuccess: () => toast(t('profile.saved')) })}>
           {(['default', 'daily', 'weekly', 'off'] as const).map((v) => <option key={v} value={v}>{t(`npp.digest_${v}`)}</option>)}
-        </select>
+        </Select>
       </fieldset>
 
       <div className="space-y-2" data-testid="npp-snooze">

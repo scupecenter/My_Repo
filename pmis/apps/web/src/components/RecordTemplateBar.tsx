@@ -5,6 +5,7 @@ import { useRegisterRecords } from '@/api/registers';
 import type { RegisterDefinition, RegisterRecord } from '@/api/types';
 import { copyableData, recordName } from '@/lib/recordTemplate';
 import { useToast } from './Toast';
+import { Select } from '@/components/Select';
 
 /**
  * Item 8, on the record form. A new record: "Start from" a saved template of yours or a previous record of the register; it fills plain values (text, number, list,
@@ -27,7 +28,7 @@ export function RecordTemplateBar({ def, record, onApply }: { def: RegisterDefin
     return (
       <label className="flex flex-wrap items-center gap-2 text-sm" data-testid="start-from">
         <span className="text-mute">{t('recTpl.start_from')}</span>
-        <select className="input w-auto py-1" value="" data-testid="start-from-select" aria-label={t('recTpl.start_from')}
+        <Select className="input w-auto py-1" value="" data-testid="start-from-select" aria-label={t('recTpl.start_from')}
           onChange={(e) => {
             const v = e.target.value; if (!v) return;
             const tp = tpls.data?.find((x) => `t:${x.id}` === v);
@@ -38,7 +39,7 @@ export function RecordTemplateBar({ def, record, onApply }: { def: RegisterDefin
           <option value="">—</option>
           {!!tpls.data?.length && <optgroup label={t('recTpl.mine')}>{tpls.data.map((x) => <option key={x.id} value={`t:${x.id}`}>{x.name}</option>)}</optgroup>}
           {!!recs.length && <optgroup label={t('recTpl.previous')}>{recs.map((r) => <option key={r.id} value={`r:${r.id}`}>{recordName(def, r)}</option>)}</optgroup>}
-        </select>
+        </Select>
       </label>
     );
   }
