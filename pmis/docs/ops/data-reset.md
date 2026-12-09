@@ -437,6 +437,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | warehouse_items | KEEP | Warehouse item master. |
 | warehouse_item_need_rules | KEEP | Design-based need rules. |
 | warehouse_region_vendors | KEEP | Setting tblRegionVendor. |
+| warehouse_item_bins | KEEP | Where an item sits in one store, a bin or shelf text per item per site (migration 1491): reference data of the warehouse, written only by the warehouse_item_bin_save definer function (every change has an audit entry). A reset leaves it as it is, like the item list it belongs to. |
 | as_built_items | KEEP | As-Built item list. |
 | as_built_type_sources | KEEP | As-Built item groups. |
 | contractor_rules | KEEP | Contractors register settings. |
