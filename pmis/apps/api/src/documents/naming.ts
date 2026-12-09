@@ -48,5 +48,17 @@ export function attachmentHeader(name: string): string {
   return `attachment; filename="${ascii}"`;
 }
 
+/**
+ * S-7 (security review): the download headers in one call, so a new route cannot forget one: Content-Type, Content-Disposition
+ * (attachment by default; inline only for images the browser shows directly), Cache-Control (no-store by default) and nosniff.
+ * Without a name no Content-Disposition is set (public image assets).
+ */
+export function downloadHeaders(res: { setHeader(name: string, value: string): unknown }, opts: { name?: string; contentType?: string; inline?: boolean; cacheControl?: string }): void {
+  if (opts.contentType) res.setHeader('Content-Type', opts.contentType);
+  if (opts.name) res.setHeader('Content-Disposition', opts.inline ? `inline; filename="${opts.name.replace(/[^A-Za-z0-9._-]/g, '_').replace(/\.{2,}/g, '.')}"` : attachmentHeader(opts.name));
+  res.setHeader('Cache-Control', opts.cacheControl ?? 'no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+}
+
 /** The name a user typed, kept as metadata only: control characters removed, 255 characters at most. */
 export const cleanOriginalName = (s: string): string => [...s].filter((c) => c.charCodeAt(0) >= 32 && c.charCodeAt(0) !== 127).join('').slice(0, 255);

@@ -5,16 +5,16 @@ import * as argon2 from 'argon2';
 
 /**
  * Test database setup (runs once before the suites):
- *   1. creates a fresh database (default pmis_api_test) as the superuser,
- *   2. applies prisma/migrations/0*\/migration.sql in order,
- *   3. applies db/sql/app_grants.sql (the deployment step that narrows pmis_app),
+ *   1. creates a fresh database (default sham_api_test) as the superuser,
+ *   2. applies prisma/migrations/[0-9]*\/migration.sql in order,
+ *   3. applies db/sql/app_grants.sql (the deployment step that narrows sham_app),
  *   4. bootstraps the first System Admin with idm_bootstrap_admin (as the installer does),
- *   5. hands the suites a DATABASE_URL that connects as pmis_app, never as the superuser.
+ *   5. hands the suites a DATABASE_URL that connects as sham_app, never as the superuser.
  *
  * Needs, in the environment:
  *   TEST_PG_ADMIN_URL      superuser URL of the server (container-only credentials), e.g. postgresql://postgres:...@127.0.0.1:5432/postgres
- *   TEST_PG_APP_PASSWORD   password of the existing database role pmis_app (created with it when it does not exist)
- *   TEST_DB_NAME           optional, default pmis_api_test
+ *   TEST_PG_APP_PASSWORD   password of the existing database role sham_app (created with it when it does not exist)
+ *   TEST_DB_NAME           optional, default sham_api_test
  */
 export const BOOTSTRAP_ADMIN = {
   email: 'bootstrap.admin@example.test',
@@ -24,21 +24,27 @@ export const BOOTSTRAP_ADMIN = {
   password: 'Bootstrap-Admin-Pass-2026',
 };
 
-/** 32 bytes as hex, test only. Loaded into pmis_context_keys of every test database; the API signs its contexts with the same key (testConfig in helpers.ts). */
+/** 32 bytes as hex, test only. Loaded into sham_context_keys of every test database; the API signs its contexts with the same key (testConfig in helpers.ts). */
 export const TEST_CONTEXT_KEY = '5a1ec0de5e55105c0de7e57a11c0de5e55105c0de7e57a11c0de5e55105c0de7';
 
 const API_ROOT = resolve(__dirname, '..');
-const REPO_PMIS = resolve(API_ROOT, '..', '..');
+const REPO_SHAM = resolve(API_ROOT, '..', '..');
 
-async function buildDatabase(adminUrl: string, dbName: string, appPassword: string, withLibrary = false): Promise<{ appUrl: string; superUrl: string }> {
+async function buildDatabaseOnce(adminUrl: string, dbName: string, appPassword: string, withLibrary = false): Promise<{ appUrl: string; superUrl: string }> {
   if (!/^[a-z][a-z0-9_]{2,40}$/.test(dbName)) throw new Error('TEST_DB_NAME must be a simple lower-case identifier');
   const admin = new Client({ connectionString: adminUrl });
   await admin.connect();
   await admin.query(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
   await admin.query(`CREATE DATABASE ${dbName}`);
-  const role = await admin.query("SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app'");
+  const role = await admin.query("SELECT 1 FROM pg_roles WHERE rolname = 'sham_app'");
   if (role.rowCount === 0) {
-    await admin.query(`CREATE ROLE pmis_app LOGIN PASSWORD '${appPassword.replace(/'/g, "''")}'`);
+    await admin.query(`CREATE ROLE sham_app LOGIN PASSWORD '${appPassword.replace(/'/g, "''")}'`);
+  }
+  // Migration 0048 grants to pmis_app, so the pmis_app NOLOGIN role
+  // must exist before any migration runs.
+  const alias = await admin.query("SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app'");
+  if (alias.rowCount === 0) {
+    await admin.query(`CREATE ROLE pmis_app NOLOGIN`);
   }
   await admin.end();
 
@@ -47,39 +53,61 @@ async function buildDatabase(adminUrl: string, dbName: string, appPassword: stri
   const superUrl = u.toString();
   const db = new Client({ connectionString: superUrl });
   await db.connect();
+  try {
 
-  const migrationsDir = join(API_ROOT, 'prisma', 'migrations');
-  const dirs = readdirSync(migrationsDir, { withFileTypes: true })
-    .filter((d) => d.isDirectory() && /^0/.test(d.name))
-    .map((d) => d.name)
-    .sort();
-  for (const d of dirs) {
-    try {
-      await db.query(readFileSync(join(migrationsDir, d, 'migration.sql'), 'utf8'));
-    } catch (e) {
-      throw new Error(`migration ${d} failed: ${(e as Error).message}`);
+    const migrationsDir = join(API_ROOT, 'prisma', 'migrations');
+    const dirs = readdirSync(migrationsDir, { withFileTypes: true })
+      .filter((d) => d.isDirectory() && /^\d/.test(d.name))
+      .map((d) => d.name)
+      .sort();
+    for (const d of dirs) {
+      try {
+        await db.query(readFileSync(join(migrationsDir, d, 'migration.sql'), 'utf8'));
+      } catch (e) {
+        throw new Error(`migration ${d} failed: ${(e as Error).message}`);
+      }
     }
-  }
-  await db.query(readFileSync(join(REPO_PMIS, 'db', 'sql', 'app_grants.sql'), 'utf8'));
-  // The 7 regions are seed data (CLAUDE.md). Migration 0013 seeds them; this insert keeps the suites working on a database built without it.
-  await db.query(`INSERT INTO regions (id, code, name_en) VALUES (1,'TRIPOLI','Tripoli'),(2,'MIDDLE','Middle'),(3,'WM','WM'),(4,'ZAWIA','Zawia'),
-    (5,'BENGHAZI','Benghazi'),(6,'GM','GM'),(7,'SEBHA','Sebha') ON CONFLICT (id) DO NOTHING`);
+    await db.query(readFileSync(join(REPO_SHAM, 'db', 'sql', 'app_grants.sql'), 'utf8'));
+    // The 7 regions are seed data (owner-answers-2026-11-04.md). Migration 0013 seeds them; this insert keeps the suites working on a database built without it.
+    await db.query(`INSERT INTO regions (id, code, name_en) VALUES (1,'TRIPOLI','Tripoli'),(2,'MIDDLE','Middle'),(3,'WM','WM'),(4,'ZAWIA','Zawia'),
+      (5,'BENGHAZI','Benghazi'),(6,'GM','GM'),(7,'SEBHA','Sebha') ON CONFLICT (id) DO NOTHING`);
 
-  // Cheap parameters: the test hashes only have to be valid argon2id PHC strings (the API verifies whatever the string says).
-  const hash = await argon2.hash(BOOTSTRAP_ADMIN.password, { type: argon2.argon2id, memoryCost: 4096, timeCost: 2, parallelism: 1 });
-  // Migration 0038 seeds the Document Library with mandatory documents on stages 1 to 3. The workflow suites of the other databases submit tasks without
-  // documents, so the seeded library is switched off there (is_active false: no slot is built and nothing blocks Submit). The documents suites run on
-  // their own database (TEST_DATABASE_URL_DOCS) with the library as the migration seeded it.
-  if (!withLibrary) await db.query('UPDATE document_types SET is_active = false WHERE lib_managed');
-  await db.query('SELECT app_ctx_key_install($1)', [TEST_CONTEXT_KEY]);
-  await db.query('SELECT idm_bootstrap_admin($1, $2, $3, $4, $5)', [BOOTSTRAP_ADMIN.email, BOOTSTRAP_ADMIN.name, BOOTSTRAP_ADMIN.employeeId, BOOTSTRAP_ADMIN.phone, hash]);
-  await db.end();
+    // Cheap parameters: the test hashes only have to be valid argon2id PHC strings (the API verifies whatever the string says).
+    const hash = await argon2.hash(BOOTSTRAP_ADMIN.password, { type: argon2.argon2id, memoryCost: 4096, timeCost: 2, parallelism: 1 });
+    // Migration 0038 seeds the Document Library with mandatory documents on stages 1 to 3. The workflow suites of the other databases submit tasks without
+    // documents, so the seeded library is switched off there (is_active false: no slot is built and nothing blocks Submit). The documents suites run on
+    // their own database (TEST_DATABASE_URL_DOCS) with the library as the migration seeded it.
+    if (!withLibrary) await db.query('UPDATE document_types SET is_active = false WHERE lib_managed');
+    await db.query('SELECT app_ctx_key_install($1)', [TEST_CONTEXT_KEY]);
+    await db.query('SELECT idm_bootstrap_admin($1, $2, $3, $4, $5)', [BOOTSTRAP_ADMIN.email, BOOTSTRAP_ADMIN.name, BOOTSTRAP_ADMIN.employeeId, BOOTSTRAP_ADMIN.phone, hash]);
+  } finally {
+    await db.end();
+  }
 
   const app = new URL(adminUrl);
-  app.username = 'pmis_app';
+  app.username = 'sham_app';
   app.password = appPassword;
   app.pathname = `/${dbName}`;
   return { appUrl: app.toString(), superUrl };
+}
+
+/**
+ * The databases are built in parallel on one server, and the migration replay of several of them can meet a deadlock on a shared catalog (roles, grants, extensions).
+ * That is the server choosing a victim, not a broken migration: build the whole database again (it is dropped and created fresh) up to 4 times, and fail loudly with
+ * the original message when it keeps happening or when the error is anything else.
+ */
+const RETRYABLE = /deadlock detected|tuple concurrently updated/i;
+async function buildDatabase(adminUrl: string, dbName: string, appPassword: string, withLibrary = false): Promise<{ appUrl: string; superUrl: string }> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await buildDatabaseOnce(adminUrl, dbName, appPassword, withLibrary);
+    } catch (e) {
+      const message = (e as Error).message ?? '';
+      if (attempt >= 4 || !RETRYABLE.test(message)) throw e;
+      console.warn(`global setup: ${dbName} hit a database deadlock (attempt ${attempt}), building it again`);
+      await new Promise((r) => setTimeout(r, 500 * attempt));
+    }
+  }
 }
 
 export default async function setup(): Promise<() => Promise<void>> {
@@ -87,10 +115,10 @@ export default async function setup(): Promise<() => Promise<void>> {
   const appPassword = process.env.TEST_PG_APP_PASSWORD;
   if (!adminUrl || !appPassword) {
     throw new Error(
-      'Set TEST_PG_ADMIN_URL (superuser URL of a local PostgreSQL 16) and TEST_PG_APP_PASSWORD (password of the role pmis_app) to run the tests.',
+      'Set TEST_PG_ADMIN_URL (superuser URL of a local PostgreSQL 16) and TEST_PG_APP_PASSWORD (password of the role sham_app) to run the tests.',
     );
   }
-  const dbName = process.env.TEST_DB_NAME ?? 'pmis_api_test';
+  const dbName = process.env.TEST_DB_NAME ?? 'sham_api_test';
   // The second database holds exactly one System Admin, for the last-admin rule (the shared one has several).
   const solo = `${dbName}_solo`;
   const main = await buildDatabase(adminUrl, dbName, appPassword);
@@ -215,6 +243,12 @@ export default async function setup(): Promise<() => Promise<void>> {
   const hmmDb = await buildDatabase(adminUrl, hmm, appPassword);
   process.env.TEST_DATABASE_URL_HMM = hmmDb.appUrl;
   process.env.TEST_SUPER_URL_HMM = hmmDb.superUrl;
+  // The shared calendar engine database (migration 3150, ENG-28): the suite switches the setting calendar.engine and adds a holiday to the default calendar,
+  // which every other suite reads, so it shares no database.
+  const cale = `${dbName}_cale`;
+  const caleDb = await buildDatabase(adminUrl, cale, appPassword);
+  process.env.TEST_DATABASE_URL_CALE = caleDb.appUrl;
+  process.env.TEST_SUPER_URL_CALE = caleDb.superUrl;
   // The gate moved-past / no-microwave database (migration 0134): the suite runs the one-time backfill, which reads every active site of its database, and
   // reads the gates, the milestones and the overrides of its sites, so it shares no database.
   const gmp = `${dbName}_gmp`;
@@ -305,6 +339,13 @@ export default async function setup(): Promise<() => Promise<void>> {
   const mcsDb = await buildDatabase(adminUrl, mcs, appPassword);
   process.env.TEST_DATABASE_URL_MCS = mcsDb.appUrl;
   process.env.TEST_SUPER_URL_MCS = mcsDb.superUrl;
+  // The rate-limiter database (migration 1380): the suite keeps its windows in rate_limit_events and resets the store around every test, and the
+  // reset door (rl_reset) is an unfiltered DELETE, so any suite sharing its database wipes its windows mid-assertion and it wipes theirs
+  // (the rate-limiter-db reds of 2026-12-08; nine suites call the reset on the shared database). It shares no database.
+  const rl = `${dbName}_rl`;
+  const rlDb = await buildDatabase(adminUrl, rl, appPassword);
+  process.env.TEST_DATABASE_URL_RL = rlDb.appUrl;
+  process.env.TEST_SUPER_URL_RL = rlDb.superUrl;
   process.env.TEST_DATABASE_URL = main.appUrl;
   process.env.TEST_SUPER_URL = main.superUrl;
   process.env.TEST_DATABASE_URL_SOLO = one.appUrl;
@@ -366,6 +407,7 @@ export default async function setup(): Promise<() => Promise<void>> {
     await a.query(`DROP DATABASE IF EXISTS ${f20k} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${drst} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${mcs} WITH (FORCE)`);
+    await a.query(`DROP DATABASE IF EXISTS ${rl} WITH (FORCE)`);
     await a.end();
   };
 }

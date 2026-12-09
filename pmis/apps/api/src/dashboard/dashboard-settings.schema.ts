@@ -6,6 +6,9 @@ const layout = z
   .object({
     order: z.array(code).max(60),
     hidden: z.array(code).max(60),
+    // DB-R: the default width (half) and the heading above a card, for everyone without a layout of their own
+    half: z.array(code).max(60).optional(),
+    sections: z.record(code, z.string().min(1).max(60)).optional(),
   })
   .strict();
 const whole = z.number().int().min(0).max(100000).nullable();
