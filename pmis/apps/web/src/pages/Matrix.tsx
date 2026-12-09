@@ -10,6 +10,7 @@ import { HolderChip } from '@/components/HolderChip';
 import { NoGrantsBadge } from '@/components/NoGrantsBadge';
 import { useToast } from '@/components/Toast';
 import { L1_CELL, L2_CELL, levelCode, usedLevels } from '@/lib/matrixLevels';
+import { QueryFallback } from '@/components/States';
 
 type Row = MatrixT['stages'][number];
 /** Two fixed levels (owner decision 2026-11-01): L1 Data Entry is cell level 1, L2 Data Reviewer & Approver is cell level 3. Cell level 2 is a leftover of the 3-level model and is not shown. */
@@ -111,7 +112,7 @@ function Overrides() {
           </select>
         </label>
       </div>
-      {items.length === 0 ? <p className="text-sm text-mute" data-testid="matrix-overrides-empty">{t('matrix.overrides_none')}</p> : (
+      {!q.data && (q.isLoading || q.isError) ? <QueryFallback queries={[q]} testid="matrix-overrides-loading" /> : items.length === 0 ? <p className="text-sm text-mute" data-testid="matrix-overrides-empty">{t('matrix.overrides_none')}</p> : (
         <ul className="divide-y divide-line text-sm">
           {items.map(({ row, cell }) => (
             <li key={cell.id} className="flex flex-wrap items-center gap-2 py-1.5" data-testid={`matrix-override-${cell.id}`}>
@@ -253,7 +254,7 @@ export function MatrixPage() {
             ])}
           </tbody>
         </table>
-        {q.isLoading && <p className="p-4 text-mute">{t('common.loading')}</p>}
+        {!q.data && <QueryFallback queries={[q]} testid="matrix-loading" />}
       </div>
       <Overrides />
       <FormDialog open={asking} onClose={() => setAsking(false)} title={t('matrix.publish_title')} description={t('matrix.publish_body')} testid="matrix-publish-dialog" withReason={false}
