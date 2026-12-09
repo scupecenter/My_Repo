@@ -22,8 +22,8 @@ beforeAll(async () => {
   app = await startApp();
   db = await superDb();
   adminId = (await makeAdmin(db)).id;
-  owner = await actor(app, db, { level: 'entry', grants: [...G('library', 'view'), ...G('documents', 'edit')], regions: null, modules: null });
-  stranger = await actor(app, db, { level: 'entry', grants: [...G('library', 'view'), ...G('documents', 'edit')], regions: null, modules: null });
+  owner = await actor(app, db, { level: 'entry', grants: [...G('library', 'view'), ...G('sites', 'view'), ...G('documents', 'edit')], regions: null, modules: null });
+  stranger = await actor(app, db, { level: 'entry', grants: [...G('library', 'view'), ...G('sites', 'view'), ...G('documents', 'edit')], regions: null, modules: null });
   nobody = await actor(app, db, { level: 'view', grants: G('approvals', 'view'), regions: [5], modules: null });
 });
 beforeEach(async () => {
