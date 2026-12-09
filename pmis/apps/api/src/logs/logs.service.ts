@@ -347,7 +347,7 @@ export class LogsService {
     // Q171: a large check runs as a job with progress (POST /admin/log-integrity/runs), not inside one request
     const span = await this.db.tx.$queryRaw<{ n: bigint; max: number | null }[]>(Prisma.sql`
       SELECT log_integrity_span(${log}::text, ${from}::bigint, ${to}::bigint) AS n,
-             (SELECT CASE WHEN jsonb_typeof(value) = 'number' THEN (value #>> '{}')::int END FROM settings WHERE key = 'logs.integrity.sync_max_rows') AS max`);
+             (SELECT CASE WHEN jsonb_typeof(v) = 'number' THEN (v #>> '{}')::int END FROM (SELECT settings_effective('logs.integrity.sync_max_rows') AS v) s) AS max`);
     const max = span[0]?.max ?? 200_000;
     if (Number(span[0]?.n ?? 0) > max) {
       throw new ProblemException(422, 'integrity_too_large', {

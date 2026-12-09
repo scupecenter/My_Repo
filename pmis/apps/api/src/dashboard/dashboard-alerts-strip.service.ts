@@ -24,7 +24,7 @@ export class DashboardAlertsStripService {
   constructor(private readonly db: DbService, private readonly access: AccessService) {}
 
   async strip(): Promise<AlertsStrip> {
-    const cfgRow = (await this.db.tx.$queryRaw<{ v: unknown }[]>(Prisma.sql`SELECT value AS v FROM settings WHERE key = 'expiry.radar'`))[0]?.v as
+    const cfgRow = (await this.db.tx.$queryRaw<{ v: unknown }[]>(Prisma.sql`SELECT settings_effective('expiry.radar') AS v`))[0]?.v as
       { enabled?: boolean; registers?: Record<string, { field?: unknown; lead_days?: unknown }> } | undefined;
     const expiries: StripExpiry[] = [];
     if (cfgRow && cfgRow.enabled !== false && cfgRow.registers && typeof cfgRow.registers === 'object') {
