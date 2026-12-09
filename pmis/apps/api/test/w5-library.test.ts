@@ -86,7 +86,7 @@ describe('W5: form templates (Settings > Documents > Form templates)', () => {
     }
     // the database repeats a deny-list behind the API (defence in depth): see tests/db-security/cases/E12_library.sql (LIB-19)
     // the owner's CW forms pass the allow-list as they are
-    const cw = await saveTpl(admin, { ...good, code: `${CODE}-FAC`, html: readFileSync(join(__dirname, '..', '..', '..', 'design', 'forms', 'templates', 'GSDN_CW_FAC.tpl.html'), 'utf8') });
+    const cw = await saveTpl(admin, { ...good, code: `${CODE}-FAC`, html: readFileSync(join(__dirname, '..', '..', '..', 'design', 'forms', 'templates', 'PMIS_CW_FAC.tpl.html'), 'utf8') });
     expect(cw.status, JSON.stringify(cw.body.errors ?? '')).toBe(201);
     expect((await saveTpl(admin, { ...good, reason: undefined })).status).toBe(422);
     const c = await saveTpl(admin, good);
@@ -112,11 +112,11 @@ describe('W5: form templates (Settings > Documents > Form templates)', () => {
 
   it('the tables are written only through their doors', async () => {
     let refused = false;
-    try { await db.query(`SET ROLE pmis_app; UPDATE library_form_templates SET html = 'x'`); } catch { refused = true; }
+    try { await db.query(`SET ROLE sham_app; UPDATE library_form_templates SET html = 'x'`); } catch { refused = true; }
     await db.query('RESET ROLE');
     expect(refused).toBe(true);
     refused = false;
-    try { await db.query(`SET ROLE pmis_app; SELECT html FROM library_generated_docs LIMIT 1`); } catch { refused = true; }
+    try { await db.query(`SET ROLE sham_app; SELECT html FROM library_generated_docs LIMIT 1`); } catch { refused = true; }
     await db.query('RESET ROLE');
     expect(refused).toBe(true);
   });
