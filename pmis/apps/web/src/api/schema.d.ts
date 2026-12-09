@@ -53803,7 +53803,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "site" | "company" | "task" | "snag" | "document" | "warehouse_item";
+                kind: "site" | "company" | "task" | "snag" | "document" | "warehouse_item" | "user" | "cluster" | "region" | "contract";
                 id: string;
             };
             cookie?: never;
