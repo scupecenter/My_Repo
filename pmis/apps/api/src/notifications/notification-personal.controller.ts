@@ -53,4 +53,14 @@ export class NotificationPersonalController {
   async saveOrg(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
     return this.tag(res, await this.svc.saveOrg(auth, parseIfMatch(ifMatch), body));
   }
+
+  @Get('admin/notification-escalation')
+  async escalation(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
+    return this.tag(res, await this.svc.escalation(auth));
+  }
+
+  @Put('admin/notification-escalation')
+  async saveEscalation(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    return this.tag(res, await this.svc.saveEscalation(auth, parseIfMatch(ifMatch), body));
+  }
 }

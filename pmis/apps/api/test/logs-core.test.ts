@@ -3,6 +3,7 @@ import { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Api, PASSWORD, adminApi, grantProfile, loggedIn, makeAdmin, makeUser, startApp } from './helpers';
 import { GECOL, createRec, patch, team } from './reg-helpers';
+import { monthInZone } from './report-month';
 import { LogsService } from '../src/logs/logs.service';
 import { JobRunsService } from '../src/logs/job-runs.service';
 import { parseDevice } from '../src/logs/context';
@@ -239,7 +240,7 @@ describe('sign-in and security log', () => {
     const next = await api.call('get', `/security-log?limit=1&cursor=${page.body.page.next_cursor}`);
     expect(next.body.items[0].id).toBeLessThan(page.body.items[0].id);
     expect((await api.call('get', '/security-log?event=nonsense')).status).toBe(422);
-    // pmis_app cannot read the table directly
+    // sham_app cannot read the table directly
     const app2 = new PgClient({ connectionString: process.env.TEST_DATABASE_URL_LOGS });
     await app2.connect();
     await expect(app2.query('SELECT * FROM security_log LIMIT 1')).rejects.toThrow(/permission denied/);
@@ -251,7 +252,7 @@ describe('sign-in and security log', () => {
     const u = await makeUser(db, { assigned: true });
     const uapi = new Api(app);
     await request(uapi, u.email, u.password);
-    const list = await api.call('get', '/admin/sessions', undefined, { 'X-PMIS-Live': '1' });
+    const list = await api.call('get', '/admin/sessions', undefined, { 'X-Sham-Live': '1' });
     expect(list.status).toBe(200);
     const s = list.body.items.find((x: { user: { id: string } }) => x.user.id === u.id);
     expect(s).toBeTruthy();
@@ -275,7 +276,7 @@ describe('sign-in and security log', () => {
 async function request(a: Api, id: string, pw: string): Promise<void> {
   const r = await (await import('supertest')).default(a.app.getHttpServer()).post('/api/v1/auth/local/login').set('X-Forwarded-For', a.ip).set('User-Agent', UA_IPHONE).send({ identifier: id, password: pw });
   if (r.status !== 200) throw new Error(`login failed ${r.status}`);
-  a.token = (r.headers['set-cookie'] as unknown as string[]).find((c) => c.startsWith('pmis_session='))!.split(';')[0]!.slice('pmis_session='.length);
+  a.token = (r.headers['set-cookie'] as unknown as string[]).find((c) => c.startsWith('sham_session='))!.split(';')[0]!.slice('sham_session='.length);
   a.csrf = r.body.csrf_token;
 }
 
@@ -312,7 +313,7 @@ describe('security alerts', () => {
     const { api } = await adminApi(app, db);
     const cur = await api.call('get', '/settings/security-alerts');
     expect(cur.status).toBe(200);
-    const body = { reason: 'tighten for the pilot', failed_sign_ins: { count: 2, minutes: 15 }, failed_by_ip: { count: 20, minutes: 15 }, large_export_rows: 100, new_ip: true };
+    const body = { reason: 'tighten the limits', failed_sign_ins: { count: 2, minutes: 15 }, failed_by_ip: { count: 20, minutes: 15 }, large_export_rows: 100, new_ip: true };
     const bad = await api.call('put', '/settings/security-alerts', body, { 'If-Match': String(cur.headers.etag) });
     expect(bad.status).toBe(422);
     expect(bad.body.errors).toContainEqual(expect.objectContaining({ path: '/failed_sign_ins/count' }));
@@ -476,7 +477,7 @@ describe('exports, System Log, deployments and the activity report', () => {
     const { api, admin } = await adminApi(app, db);
     const sys = await api.call('get', '/system-log?limit=5');
     expect(sys.status).toBe(200);
-    await db.query(`SELECT log_deployment('0.10.0', 'abcdef1234567', ARRAY['0045_logs_core'], 'installer-test', 'pmis-test')`);
+    await db.query(`SELECT log_deployment('0.10.0', 'abcdef1234567', ARRAY['0045_logs_core'], 'installer-test', 'sham-test')`);
     const dep = await api.call('get', '/admin/deployments');
     expect(dep.status).toBe(200);
     expect(dep.body.items[0]).toMatchObject({ version: '0.10.0', git_sha: 'abcdef1234567', migrations: ['0045_logs_core'], by: 'installer-test' });
@@ -484,7 +485,9 @@ describe('exports, System Log, deployments and the activity report', () => {
     expect((await plain.call('get', '/system-log')).status).toBe(403);
     expect((await plain.call('get', '/admin/deployments')).status).toBe(403);
 
-    const month = new Date().toISOString().slice(0, 7);
+    // the report reads the month in the calc timezone (setting calc.timezone, default Africa/Tripoli), not the UTC month (see report-month.test.ts)
+    const zone = (await db.query(`SELECT coalesce(public.log_setting('calc.timezone', '"Africa/Tripoli"'::jsonb) #>> '{}', 'Africa/Tripoli') AS tz`)).rows[0].tz as string;
+    const month = monthInZone(new Date(), zone);
     const rep = await api.call('get', `/reports/activity?month=${month}`);
     expect(rep.status).toBe(200);
     expect(rep.body.month).toBe(month);
@@ -497,7 +500,7 @@ describe('exports, System Log, deployments and the activity report', () => {
   });
 });
 
-describe('pmis_app writes no log', () => {
+describe('sham_app writes no log', () => {
   it('cannot insert, update or delete the Audit Log, the System Log or the security log, nor forge a chain entry', async () => {
     const c = new PgClient({ connectionString: process.env.TEST_DATABASE_URL_LOGS });
     await c.connect();
