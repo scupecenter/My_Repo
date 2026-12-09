@@ -54,8 +54,8 @@ function st(): State {
       resolution_note: null, resolved_by: null, resolved_at: null, ...o });
     s = {
       intake: [
-        { id: uid('intake-1'), batch: 'seed', kind: 'site', value: 'Tripoli Central', source: null, decision: 'match', top_score: 95, preselected: true, status: 'pending', target_id: null, decided_at: null, decision_note: null,
-          candidates: [{ target_id: uid('site-1'), code: 'TR-0001', label: 'Tripoli Central', score: 95, reason: 'name' }], created_at: '2026-11-04T08:00:00Z' },
+        { id: uid('intake-1'), batch: 'seed', kind: 'site', value: 'Central Depot', source: null, decision: 'match', top_score: 95, preselected: true, status: 'pending', target_id: null, decided_at: null, decision_note: null,
+          candidates: [{ target_id: uid('site-1'), code: 'TR-0001', label: 'Central Depot', score: 95, reason: 'name' }], created_at: '2026-11-04T08:00:00Z' },
         { id: uid('intake-2'), batch: 'seed', kind: 'site', value: 'Tripoli Cntrl 2', source: 'plan.xlsx', decision: 'review', top_score: 72, preselected: false, status: 'pending', target_id: null, decided_at: null, decision_note: null,
           candidates: [{ target_id: uid('site-2'), code: 'TR-0002', label: 'Tripoli Central 2', score: 72, reason: 'similar' }], created_at: '2026-11-04T08:01:00Z' },
       ],
@@ -70,7 +70,7 @@ function st(): State {
       aliases: {
         region: [alias('region', 'Tripoli Area', '1', 'Tripoli', 'mapped'), alias('region', 'Benghazi Area', '5', 'Benghazi', 'mapped')],
         role: [alias('role', 'Team Lead (CW)', null, null, 'unmapped', 'proposal: CW Team Lead (awaiting owner approval, Q8)'), alias('role', 'Site Engineer', null, null, 'ambiguous', 'CW or TE is not known (Q8)')],
-        site: [alias('site', 'tripoli central', 'TRP-001', 'Tripoli Central', 'mapped')],
+        site: [alias('site', 'tripoli central', 'TRP-001', 'Central Depot', 'mapped')],
         contractor: [],
         user: [],
       },
@@ -309,7 +309,7 @@ export const masterImportHandlers = [
     if (!isAdmin()) return problem(403, 'action_forbidden', 'Action not allowed');
     const kind = new URL(request.url).searchParams.get('kind') ?? 'site';
     return HttpResponse.json({ kind, min_similarity: 60, pairs: kind === 'site'
-      ? [{ a_id: uid('site-1'), a_code: 'TR-0001', a_label: 'Tripoli Central', b_id: uid('site-9'), b_code: 'TR-0009', b_label: 'Tripoli  Central', why: 'same', score: 100 }] : [] });
+      ? [{ a_id: uid('site-1'), a_code: 'TR-0001', a_label: 'Central Depot', b_id: uid('site-9'), b_code: 'TR-0009', b_label: 'Central  Depot', why: 'same', score: 100 }] : [] });
   }),
   http.post(`${B}/import-intake/stage`, async ({ request }) => {
     const g = guard(); if (g) return g;
