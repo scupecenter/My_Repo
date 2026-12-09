@@ -327,3 +327,8 @@ GRANT DELETE ON public.list_values TO sham_definer;
 GRANT INSERT, UPDATE ON public.regions TO sham_definer;
 GRANT SELECT ON public.role_default_regions TO sham_definer;
 GRANT INSERT ON public.status_transitions TO sham_definer;
+GRANT EXECUTE ON FUNCTION public.idm_audit(p_action text, p_entity text, p_id text, p_before jsonb, p_after jsonb, p_reason text) TO sham_definer;
+GRANT EXECUTE ON FUNCTION public.register_is_locked(p_key text) TO sham_definer;
+GRANT EXECUTE ON FUNCTION public.register_of_entity(p_entity uuid) TO sham_definer;
+GRANT EXECUTE ON FUNCTION public.stage_in_use(p_stage uuid) TO sham_definer;
+GRANT EXECUTE ON FUNCTION public.role_in_use(p_role uuid) TO sham_identity_owner;

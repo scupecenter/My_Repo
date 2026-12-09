@@ -9,6 +9,9 @@
 -- 2. The 26 functions re-owned from the migration superuser to sham_definer now read and write their tables as
 --    sham_definer, whose table rights are narrower than the superuser's. Grant exactly the table privileges their bodies
 --    use (verbs read from the function texts, privilege matrix checked against the live database).
+-- The same live pass found sham_definer also needs EXECUTE on idm_audit (dashboard_share_* call it) and on the
+-- register/stage lock helpers the row guards evaluate during door writes (register_is_locked, register_of_entity,
+-- stage_in_use), and sham_identity_owner needs role_in_use for the roles guard; all EXECUTE only.
 -- Idempotent. No table, RLS, role or permission-key change. Mirror: db/sql/9507_public_execute_lockdown_fix.sql
 -- (identical to this file). The same lines live in app_grants.sql behind the 9498 block.
 
@@ -40,6 +43,11 @@ GRANT EXECUTE ON FUNCTION public.app_actor() TO sham_reset_owner;
 GRANT EXECUTE ON FUNCTION public.app_actor_is_system_admin() TO sham_reset_owner;
 GRANT EXECUTE ON FUNCTION public.app_can(p_module text, p_action "PermissionAction") TO sham_reset_owner;
 GRANT EXECUTE ON FUNCTION public.data_reset_deleting() TO sham_identity_owner;
+GRANT EXECUTE ON FUNCTION public.idm_audit(p_action text, p_entity text, p_id text, p_before jsonb, p_after jsonb, p_reason text) TO sham_definer;
+GRANT EXECUTE ON FUNCTION public.register_is_locked(p_key text) TO sham_definer;
+GRANT EXECUTE ON FUNCTION public.register_of_entity(p_entity uuid) TO sham_definer;
+GRANT EXECUTE ON FUNCTION public.stage_in_use(p_stage uuid) TO sham_definer;
+GRANT EXECUTE ON FUNCTION public.role_in_use(p_role uuid) TO sham_identity_owner;
 
 GRANT INSERT, SELECT, UPDATE ON public.dashboard_share_links TO sham_definer;
 GRANT INSERT ON public.document_grid_views TO sham_definer;
@@ -49,5 +57,6 @@ GRANT DELETE ON public.document_type_versions TO sham_definer;
 GRANT DELETE ON public.document_types TO sham_definer;
 GRANT DELETE ON public.list_values TO sham_definer;
 GRANT INSERT, UPDATE ON public.regions TO sham_definer;
+-- conscious, read-only: region_references counts the roles of a region; SELECT only, no write rights on the identity table.
 GRANT SELECT ON public.role_default_regions TO sham_definer;
 GRANT INSERT ON public.status_transitions TO sham_definer;
