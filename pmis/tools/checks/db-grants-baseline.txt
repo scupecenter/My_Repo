@@ -155,9 +155,6 @@ function:wf_open_locked
 function:wf_unlock_successors
 function:wfe_bump
 function:wh_sync_site_installed
-table:inbound_keys
-table:inbound_requests
-table:inbound_sources
 table:register_column_locks
 table:register_record_locks
 # Historical single-role REVOKE statements in migrations already on main at #3490 (rule 5, SWEEP-3490-DUAL-REVOKE); app_grants.sql covers each table dual.
@@ -255,4 +252,5 @@ revoke_single_role:1541_wh_item_suppliers:c722a332
 revoke_single_role:1621_header_aliases:795698a4
 revoke_single_role:1629_intake_staging:fb5269c8
 revoke_single_role:3822_warehouse_lots:1728128a
+revoke_single_role:4245_goals_record_pages:3ce577c1
 revoke_single_role:9152_settings_inheritance:009dac4e
