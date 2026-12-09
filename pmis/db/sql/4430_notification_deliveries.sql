@@ -113,7 +113,7 @@ DROP TRIGGER IF EXISTS zz_notification_deliveries_mail ON mail_outbox;
 CREATE TRIGGER zz_notification_deliveries_mail AFTER UPDATE OF status, attempts ON mail_outbox FOR EACH ROW EXECUTE FUNCTION notification_deliveries_on_mail();
 
 
--- Claude audit on #2097: notification_delivery_push_mark is a SECURITY DEFINER writer granted to the application role with no owner or job
+-- Review of #2097: notification_delivery_push_mark is a SECURITY DEFINER writer granted to the application role with no owner or job
 -- check: SQL running as the application role could rewrite anyone's push delivery rows (mark sent, burn attempts, skip) for any subscription
 -- id. Only the web_push sender calls it, after the real send; the sender runs under the runner's signed 'web_push' job context
 -- (push.service.ts), which the application role cannot mint itself. REVOKE EXECUTE is not possible: the sender runs as the application role.

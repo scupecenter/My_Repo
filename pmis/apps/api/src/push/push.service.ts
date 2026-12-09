@@ -107,7 +107,7 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
           outcome = code === 404 || code === 410 ? 'gone' : 'failed';
         }
         // U-04: the delivery row first (it reads the browser's person), then the cursor. Both marks are gated on the
-        // signed web_push job context (9470 push_mark; Claude audit on #2097 for the delivery mark), so each runs in a transaction that applies it.
+        // signed web_push job context (9470 push_mark; review of #2097 for the delivery mark), so each runs in a transaction that applies it.
         await this.db.client.$transaction(async (tx) => {
           await applyContext(tx, jobContext('web_push'));
           await tx.$executeRaw(Prisma.sql`SELECT notification_delivery_push_mark(${r.sub_id}::uuid, ${r.newest}::timestamptz, ${outcome}::text)`);

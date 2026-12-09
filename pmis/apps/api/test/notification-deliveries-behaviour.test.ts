@@ -48,7 +48,7 @@ describe("notification deliveries (4430)", () => {
   });
 
   it("the push sender marks the rows: ok is sent, failed counts an attempt, gone with no other browser is skipped", async () => {
-    // notification_delivery_push_mark needs the verified 'web_push' job context (Claude-audit gate in 4430); the superuser test session names it with the plain setting (legacy path).
+    // notification_delivery_push_mark needs the verified 'web_push' job context (review gate in 4430); the superuser test session names it with the plain setting (legacy path).
     await db.query(`SELECT set_config('app.job_name', 'web_push', false)`);
     const ok = await notify(withPush, `Deliveries ${U} ok`);
     expect((await db.query(`SELECT notification_delivery_push_mark($1, clock_timestamp() + interval '1 minute', 'ok') AS n`, [sub])).rows[0].n).toBeGreaterThanOrEqual(1);
