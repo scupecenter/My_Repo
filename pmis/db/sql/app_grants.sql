@@ -189,5 +189,4 @@ REVOKE ALL ON goals, goal_key_results, goal_links, record_pages FROM sham_app, p
 
 -- branch narrowing (kept from the branch on top of main, P-M1 dual form)
 REVOKE ALL ON mail_attachments FROM sham_app, pmis_app; -- 8405: attachment bytes are written only through report_company_mail_result and read by the mail worker through mail_attachment_of
-REVOKE ALL ON report_deliveries, report_delivery_recipients, report_delivery_contacts, report_schedules FROM sham_app, pmis_app; -- 8401, 8402, 8404: the delivery log, its recipients and contacts and the schedules only through their definer doors (owner pmis_definer)
 REVOKE ALL ON report_deliveries, report_delivery_recipients, report_schedules, report_delivery_contacts, report_shares FROM sham_app, pmis_app;  -- 8621 / 8622 / 9340 / 8628 / 9370: the delivery log, its recipients, the schedules, the notice contacts and the public report links only through the report doors (owner pmis_definer, forced row security, audited); RLS policies are TO pmis_definer only and 0 direct reads in apps/api/src
