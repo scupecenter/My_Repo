@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GSDN Workspace: make sure the API environment file has a Web Push (VAPID) key pair, and keep it.
+# Sham PMIS: make sure the API environment file has a Web Push (VAPID) key pair, and keep it.
 #   vapid-ensure.sh <env-file> <subject> <api-dir>
 # A pair already in the file is never changed: a new pair makes every browser subscription saved so far stop working. When the public or the private key
 # is missing, a new pair is made with the API's own web-push package (<api-dir>/node_modules) and written with the subject (mailto: or https://).
