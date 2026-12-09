@@ -32,6 +32,9 @@ DO $$ BEGIN
     REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON wh_stores FROM pmis_app;
     GRANT SELECT ON wh_stores TO pmis_app;
   END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON wh_stores FROM sham_app;
+  END IF;
 END $$;
 
 -- Create (p_id NULL) or change a store.
