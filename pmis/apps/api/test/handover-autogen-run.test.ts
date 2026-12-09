@@ -5,7 +5,7 @@ import { HandoverService } from "../src/library/handover.service";
 import { startApp, superDbDocs } from "./helpers";
 import { Actor, makeSite, makeTask, plainAdmin } from "./wf-helpers";
 
-/** G-14 (3620/3621): the hourly runner. Off does nothing, an approved template and a closed task generate once, a manual edit is kept, a voided copy is not rebuilt. */
+/** G-14 (3621/3621): the hourly runner. Off does nothing, an approved template and a closed task generate once, a manual edit is kept, a voided copy is not rebuilt. */
 let app: NestExpressApplication;
 let db: PgClient;
 let admin: Actor;

@@ -1,6 +1,6 @@
 # G-14 Handover package auto-generation: plan
 
-Spec: docs/spec/3620-handover-package.md. Contract 0.15.3620. Migration 3621 (prisma dir and db/sql file carry the same number).
+Spec: docs/spec/3620-handover-package.md. Contract 0.15.3621. Migration 3621 (prisma dir and db/sql file carry the same number).
 
 ## Scope (built, one PR)
 - Setting `handover.autogen` (default OFF, admin only, reason, audited, If-Match), rules per approved Library form template.

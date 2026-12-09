@@ -599,7 +599,7 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.41 (migration 0130; apps/api: settings): the organization default UI design (Settings, Identity & themes).
   ['get', '/settings/identity'],
   ['put', '/settings/identity'],
-  // Contract 0.15.3620 (migration 3620): handover package auto-generation.
+  // Contract 0.15.3621 (migration 3621): handover package auto-generation.
   ['get', '/settings/handover-autogen'],
   ['put', '/settings/handover-autogen'],
   ['get', '/library/handover/:siteId'],

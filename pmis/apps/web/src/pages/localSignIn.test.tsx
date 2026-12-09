@@ -402,7 +402,7 @@ describe('hybrid mode list', () => {
       // contract 0.15.5073: the App Marketplace approval workflow and release records (FT-32 PART 2)
       'GET /settings/marketplace/approvals', 'PUT /settings/marketplace/approvals', 'GET /settings/marketplace/requests', 'POST /settings/marketplace/requests', 'POST /settings/marketplace/requests/:id/withdraw', 'PUT /settings/marketplace/requests/:id/decision', 'POST /settings/marketplace/requests/:id/apply', 'GET /settings/marketplace/releases', 'POST /settings/marketplace/releases', 'PUT /settings/marketplace/releases/:id/enabled',
       // contract 0.15.41: Settings, Identity & themes
-      // contract 0.15.3620: handover package auto-generation
+      // contract 0.15.3621: handover package auto-generation
       'GET /settings/handover-autogen', 'PUT /settings/handover-autogen', 'GET /library/handover/:siteId', 'PUT /library/generated/:id/edit',
       'GET /settings/identity', 'PUT /settings/identity', 'GET /settings/field-forms', 'PUT /settings/field-forms', 'POST /sites/:id/field-forms',
       'GET /sites/:id/field-forms', 'GET /field-forms/:id/signature',

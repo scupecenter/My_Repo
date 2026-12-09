@@ -1490,7 +1490,7 @@ export const settingsHandlers = [
   }),
 
   // ------------------------------------------------------------------ 0.15.41: Settings, Identity & themes (the organization default UI design)
-  // ------------------------------------------------------------------ 0.15.3620 (G-14): handover package auto-generation
+  // ------------------------------------------------------------------ 0.15.3621 (G-14): handover package auto-generation
   http.get(`${B}/settings/handover-autogen`, () => { const g = guard(); if (g) return g; return HttpResponse.json(hoaView(), tag(HOA.version)); }),
   http.put(`${B}/settings/handover-autogen`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
