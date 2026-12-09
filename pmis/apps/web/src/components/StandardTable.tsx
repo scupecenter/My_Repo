@@ -1,9 +1,9 @@
-import { Fragment, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useMemo, useState, type ComponentProps, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import type { ColDef } from '@/lib/tablePrefs';
 import { LayoutPanel } from '@/components/LayoutPanel';
-import { ColumnMenu, HeaderRow, pin, rowPad, totalWidth, tracks, useTablePrefs } from './TableKit';
+import { ColumnMenu, HeaderRow, SelectBox, pin, rowPad, totalWidth, tracks, useTablePrefs, type TableApi } from './TableKit';
 import { displayAttrs, ExportCsvButton, SearchBox, TableCount, TableToolbar, type TableNoun } from './TableStandard';
 
 /**
@@ -22,7 +22,7 @@ export type StdCol<T> = {
   pinned?: boolean;
   /** hidden until the person turns it on in the column menu */
   off?: boolean;
-  cell: (r: T) => ReactNode;
+  cell: (r: T, index: number) => ReactNode;
   /** plain text of the cell: searched and exported */
   text: (r: T) => string;
   /** the cell is not exported or searched (a button column) */
@@ -31,8 +31,43 @@ export type StdCol<T> = {
   multi?: boolean;
 };
 
-export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId, rowAttrs, views, filter, rowExpand, headTestId, noun = 'items', loading, error, onRetry, empty, onOpen, activeId, extra, primary, more, exportName, query, onQuery, searchTestId, hasMore, onMore, loadingMore, total, children }: {
+/** One row of the list mode: the props the screen adds to it (state attributes, formats, the open and preview keys). */
+export type StdRowProps = {
+  attrs?: Record<string, string | number | boolean | undefined>;
+  className?: string;
+  style?: CSSProperties;
+  title?: string;
+  current?: boolean;
+  onClick?: () => void;
+  onKeyDown?: (e: KeyboardEvent<HTMLDivElement>) => void;
+};
+export type StdCellProps = { attrs?: Record<string, string | undefined>; style?: CSSProperties; title?: string };
+export type StdList<T> = {
+  /** the column preferences, owned by the screen (it adds its own column menu and layout) */
+  table: TableApi;
+  colMenu?: ComponentProps<typeof HeaderRow>['colMenu'];
+  /** a select column: the header box and one box per row */
+  select?: {
+    head: NonNullable<ComponentProps<typeof HeaderRow>['select']>;
+    checked: (r: T) => boolean;
+    onChange: (r: T) => void;
+    label: (r: T) => string;
+    testid: (r: T) => string;
+    hidden?: (r: T) => boolean;
+  };
+  cardTestId: string;
+  scrollTestId: string;
+  listTestId: string;
+  rowProps?: (r: T, index: number) => StdRowProps;
+  cellProps?: (colId: string, r: T) => StdCellProps;
+  /** states shown inside the list (loading, empty, error) */
+  footer?: ReactNode;
+};
+
+export type StdProps<T> = {
   screen: string;
+  /** The register list mode: the screen owns the preferences and the toolbar, and this renders the header row, the selectable rows and the cells of the same table standard (no feature of the register list is dropped). */
+  list?: StdList<T>;
   testid: string;
   cols: StdCol<T>[];
   rows: T[];
@@ -70,7 +105,13 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
   total?: number;
   /** content under the toolbar (summaries) */
   children?: ReactNode;
-}) {
+};
+
+export function StandardTable<T>(p: StdProps<T>) {
+  return p.list ? <StdListView {...p} list={p.list} /> : <StdOwned {...p} />;
+}
+
+function StdOwned<T>({ screen, testid, cols, rows, rowId, rowTestId, rowAttrs, views, filter, rowExpand, headTestId, noun = 'items', loading, error, onRetry, empty, onOpen, activeId, extra, primary, more, exportName, query, onQuery, searchTestId, hasMore, onMore, loadingMore, total, children }: StdProps<T>) {
   const { t } = useTranslation();
   const [own, setOwn] = useState('');
   const server = onQuery !== undefined;
@@ -129,3 +170,45 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
     </div>
   );
 }
+
+function StdListView<T>({ cols, rows, rowId, rowTestId, headTestId, list }: StdProps<T> & { list: StdList<T> }) {
+  const tbl = list.table;
+  const byId = useMemo(() => new Map(cols.map((c) => [c.id, c])), [cols]);
+  const label = (id: string) => byId.get(id)?.label ?? id;
+  const sel = list.select;
+  return (
+    <div className="card gx overflow-hidden" {...displayAttrs(tbl.display)} data-testid={list.cardTestId}>
+      <div className="relative max-h-[calc(100vh-18rem)] min-h-40 overflow-auto" data-testid={list.scrollTestId}>
+        <HeaderRow api={tbl} label={label} colMenu={list.colMenu} select={sel?.head} colTestId={headTestId} />
+        <div data-testid={list.listTestId} role="list" style={{ minWidth: totalWidth(tbl.cols, !!sel) }}>
+          {rows.map((r, i) => {
+            const rp = list.rowProps?.(r, i) ?? {};
+            return (
+              <div key={rowId(r)} role="listitem" tabIndex={0} aria-current={rp.current ? 'true' : undefined} data-testid={rowTestId ? rowTestId(r) : undefined}
+                {...rp.attrs} title={rp.title} onClick={rp.onClick} onKeyDown={rp.onKeyDown}
+                style={{ gridTemplateColumns: tracks(tbl.cols, !!sel), ...rp.style }}
+                className={`grid w-full cursor-pointer items-center border-b border-line text-start text-sm ${rowPad(tbl.density)} ${rp.className ?? ''}`}>
+                {sel && (
+                  <div className="sticky start-0 z-10 flex items-center justify-center gap-1 bg-inherit">
+                    {!sel.hidden?.(r) && <SelectBox checked={sel.checked(r)} onChange={() => sel.onChange(r)} label={sel.label(r)} testid={sel.testid(r)} />}
+                  </div>
+                )}
+                {tbl.cols.map((c) => {
+                  const p = pin(c, !!sel, tbl.cols);
+                  const cp = list.cellProps?.(c.id, r) ?? {};
+                  return (
+                    <div key={c.id} data-col={c.id} {...cp.attrs} title={cp.title} className={`min-w-0 px-2 ${p.className}`} style={{ ...p.style, ...cp.style }}>
+                      {byId.get(c.id)?.cell(r, i)}
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })}
+          {list.footer}
+        </div>
+      </div>
+    </div>
+  );
+}
+
