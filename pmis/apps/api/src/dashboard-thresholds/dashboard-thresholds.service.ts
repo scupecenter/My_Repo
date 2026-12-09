@@ -42,8 +42,9 @@ export class DashboardThresholdsService implements OnModuleInit, OnModuleDestroy
   /** Reads the effective thresholds outside any request. A failure keeps the previous values. */
   async refresh(): Promise<void> {
     try {
-      const rows = await this.db.client.$queryRaw<{ j: ThresholdsJson }[]>`SELECT dashboard_thresholds_json() AS j`;
-      if (rows[0]) applyDashThresholds(rows[0].j as unknown as Record<string, unknown>);
+      // calc_setting needs no signed-in actor; a missing setting is {} and the defaults apply.
+      const rows = await this.db.client.$queryRaw<{ j: Record<string, unknown> | null }[]>`SELECT calc_setting('dashboard.thresholds', '{}'::jsonb) AS j`;
+      applyDashThresholds(rows[0]?.j ?? {});
     } catch (e) {
       this.log.warn(`could not read the dashboard thresholds, keeping the last values: ${(e as Error).message}`);
     }
@@ -62,7 +63,7 @@ export class DashboardThresholdsService implements OnModuleInit, OnModuleDestroy
   /** GET /settings/dashboard-thresholds */
   async get() {
     await this.access.requireAdmin('admin.settings', 'view');
-    const r = await this.db.tx.$queryRaw<{ j: ThresholdsJson }[]>`SELECT dashboard_thresholds_json() AS j`;
+    const r = await this.db.tx.$queryRaw<{ j: ThresholdsJson }[]>`SELECT dashboard_thresholds_get() AS j`;
     return this.dto(r[0]!.j);
   }
 

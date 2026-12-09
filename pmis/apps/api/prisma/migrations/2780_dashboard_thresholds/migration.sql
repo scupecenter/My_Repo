@@ -4,19 +4,30 @@
 -- Why: an admin could not change how many days an open risk or issue may sit unchanged before the dashboard counts it as stale (30), or how many days ahead an invoice counts as due soon (7).
 -- The setting dashboard.thresholds = {stale_days, due_soon_days}. Each default is the number the code used before, so nothing changes until an admin saves a value.
 -- The object may carry more day counts later (for example the data hub change window) without a new key.
--- Reuse: the `settings` table and the audited definer pattern. No table, no permission key, no role. Two functions, owner pmis_definer, EXECUTE to pmis_app.
---   1. dashboard_thresholds_json(): the setting merged over the defaults, version (seconds of the last change, 0 when never changed), updated_at, updated_by.
+-- Reuse: the `settings` table and the audited definer pattern. No table, no permission key, no role. Three functions, owner pmis_definer.
+--   1b. dashboard_thresholds_get(): the read door of GET /settings/dashboard-thresholds (admin.settings, EXECUTE to pmis_app). The boot and periodic refresh of the cache reads the setting through calc_setting(), which needs no signed-in actor.
+--   1. dashboard_thresholds_json() (internal helper, pmis_definer only, not pmis_app): the setting merged over the defaults, version (seconds of the last change, 0 when never changed), updated_at, updated_by.
 --   2. admin_save_dashboard_thresholds(thresholds, reason, version): admin.settings edit for all regions, a reason, If-Match; one audit row `dashboard_thresholds_update`.
 
 CREATE OR REPLACE FUNCTION dashboard_thresholds_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE s record; d jsonb := '{"stale_days": 30, "due_soon_days": 7}'::jsonb;
 BEGIN
+  -- grant-gate: internal helper. EXECUTE is granted to pmis_definer only (not pmis_app); reached through dashboard_thresholds_get() and admin_save_dashboard_thresholds(), which check the caller.
   SELECT value, updated_at, updated_by INTO s FROM public.settings WHERE key = 'dashboard.thresholds';
   RETURN d || coalesce(s.value, '{}'::jsonb) || jsonb_build_object(
     'version', CASE WHEN s.updated_by IS NULL THEN 0 ELSE floor(extract(epoch FROM s.updated_at))::int END,
     'updated_at', CASE WHEN s.updated_by IS NULL THEN NULL ELSE s.updated_at END,
     'updated_by', s.updated_by);
+END
+$$;
+
+CREATE OR REPLACE FUNCTION dashboard_thresholds_get() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  PERFORM public.calc_require_admin('admin.settings', false);
+  RETURN public.dashboard_thresholds_json();
 END
 $$;
 
@@ -65,12 +76,13 @@ $$;
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['dashboard_thresholds_json()', 'admin_save_dashboard_thresholds(jsonb,text,integer)'] LOOP
+  FOREACH f IN ARRAY ARRAY['dashboard_thresholds_json()', 'dashboard_thresholds_get()', 'admin_save_dashboard_thresholds(jsonb,text,integer)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-      EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
-    END IF;
   END LOOP;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION public.dashboard_thresholds_get(), public.admin_save_dashboard_thresholds(jsonb, text, integer) TO pmis_app;
+    REVOKE EXECUTE ON FUNCTION public.dashboard_thresholds_json() FROM pmis_app;
+  END IF;
 END $$;
