@@ -5,6 +5,17 @@ import { makeUser, startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 
+// 9518: the scheduled-producer doors refuse a session without their signed job context; run the call as that job, then clear it.
+const jobQuery = async (job: string, sql: string, params?: unknown[]) => {
+  await db.query(`SELECT set_config('app.job_name', $1, false)`, [job]);
+  try {
+    return await db.query(sql, params);
+  } finally {
+    await db.query(`SELECT set_config('app.job_name', '', false)`);
+  }
+};
+
+
 /**
  * Migration 0583 (contract 0.15.531): the personal layer on top of the applied policy. Own type choices, scheduled do-not-disturb and snooze, the cross-transaction
  * dedupe, the decisions the person can read, the test notice, the org switches (audited), and the data reset classes. Every test restores the org switches.
@@ -180,7 +191,7 @@ describe('data reset and grants', () => {
     const u = await makeUser(db, { status: 'active' });
     await db.query(`INSERT INTO notification_decisions (user_id, kind, channel, reason, created_at) VALUES ($1, 'task_assigned', 'in_app', 'duplicate', now() - interval '40 days'), ($1, 'task_assigned', 'in_app', 'duplicate', now())`, [u.id]);
     await setOrg({ decision_retention_days: 30 });
-    await db.query('SELECT notif_policy_tick()');
+    await jobQuery('notification_policy', 'SELECT notif_policy_tick()');
     expect((await db.query(`SELECT count(*)::int AS n FROM notification_decisions WHERE user_id = $1`, [u.id])).rows[0].n).toBe(1);
     await setOrg({});
   });
@@ -196,8 +207,8 @@ describe('personal digest choice (FINAL-T5 a)', () => {
       return u.id;
     };
     const ids = { none: await mk(null), daily: await mk('daily'), weekly: await mk('weekly'), off: await mk('off') };
-    await db.query('SELECT daily_digest_notify($1::date)', [day]);
-    await db.query('SELECT weekly_digest_notify($1::date)', [day]);
+    await jobQuery('daily_digest', 'SELECT daily_digest_notify($1::date)', [day]);
+    await jobQuery('weekly_digest', 'SELECT weekly_digest_notify($1::date)', [day]);
     const got = async (id: string, kind: string) => await count(id, kind);
     expect([await got(ids.none, 'daily_digest'), await got(ids.daily, 'daily_digest'), await got(ids.weekly, 'daily_digest'), await got(ids.off, 'daily_digest')]).toEqual([1, 1, 0, 0]);
     expect([await got(ids.weekly, 'weekly_digest'), await got(ids.daily, 'weekly_digest'), await got(ids.off, 'weekly_digest')].every((n) => n <= 1)).toBe(true);

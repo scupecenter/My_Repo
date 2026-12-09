@@ -4,6 +4,17 @@ import { makeUser, superDb } from './helpers';
 import { regCell } from './reg-helpers';
 import { addAssignment, makeSite, newRole } from './wf-helpers';
 
+// 9518: the scheduled-producer doors refuse a session without their signed job context; run the call as that job, then clear it.
+const jobQuery = async (job: string, sql: string, params?: unknown[]) => {
+  await db.query(`SELECT set_config('app.job_name', $1, false)`, [job]);
+  try {
+    return await db.query(sql, params);
+  } finally {
+    await db.query(`SELECT set_config('app.job_name', '', false)`);
+  }
+};
+
+
 /**
  * Migration 0530 (B1): the notification policy is applied. The gate on notifications (switch, channels, hourly cap, matrix columns), the e-mail decision, the hourly
  * step (approval reminder, escalation, no holder, idle task, retention) and the digest hour. Every test restores the stored policy.
@@ -105,18 +116,18 @@ describe('notif_policy_tick', () => {
     await addAssignment(db, holder.id, { roleId, regions: [REGION], modules: ['permits_hse'], level: 'approve' });
     await regCell(db, 'permits_hse', REGION, 'review', { user: [holder.id] });
     const rec = await waitingRecord(REGION, 12);
-    await db.query('SELECT notif_policy_tick()');
+    await jobQuery('notification_policy', 'SELECT notif_policy_tick()');
     expect(await to(rec.link, 'approval_due', 'Approval reminder')).toBe(1);
     expect((await db.query(`SELECT user_id FROM notifications WHERE link = $1 AND title = 'Approval reminder'`, [rec.link])).rows[0].user_id).toBe(holder.id);
     expect(await to(rec.link, 'approval_due', 'Approval escalated')).toBeGreaterThanOrEqual(1);
-    await db.query('SELECT notif_policy_tick()');
+    await jobQuery('notification_policy', 'SELECT notif_policy_tick()');
     expect(await to(rec.link, 'approval_due', 'Approval reminder')).toBe(1);
 
     // a level nobody can act on: the Matrix cell holds a person who has no assignment in the region
     const ghost = await makeUser(db, { status: 'active' });
     await regCell(db, 'permits_hse', 5, 'review', { user: [ghost.id] });
     const lonely = await waitingRecord(5, 1);
-    await db.query('SELECT notif_policy_tick()');
+    await jobQuery('notification_policy', 'SELECT notif_policy_tick()');
     expect(await to(lonely.link, 'no_holder', 'Level has no holder')).toBeGreaterThanOrEqual(1);
   }, TICK_MS);
 
@@ -125,7 +136,7 @@ describe('notif_policy_tick', () => {
     const ghost = await makeUser(db, { status: 'active' });
     await regCell(db, 'permits_hse', 4, 'review', { user: [ghost.id] });
     const lonely = await waitingRecord(4, 20);
-    await db.query('SELECT notif_policy_tick()');
+    await jobQuery('notification_policy', 'SELECT notif_policy_tick()');
     expect(await to(lonely.link, 'approval_due', 'Approval reminder')).toBe(0);
     expect(await to(lonely.link, 'approval_due', 'Approval escalated')).toBe(0);
     expect(await to(lonely.link, 'no_holder', 'Level has no holder')).toBeGreaterThanOrEqual(1);
@@ -135,7 +146,7 @@ describe('notif_policy_tick', () => {
   it('deletes notices older than the retention (default 180 days) and keeps the rest', async () => {
     const u = await makeUser(db, { status: 'active' });
     await db.query(`INSERT INTO notifications (user_id, channel, kind, title, created_at) VALUES ($1, 'in_app', 'mention', 'old', now() - interval '400 days'), ($1, 'in_app', 'mention', 'new', now())`, [u.id]);
-    const r = await db.query('SELECT notif_policy_tick() AS t');
+    const r = await jobQuery('notification_policy', 'SELECT notif_policy_tick() AS t');
     expect(r.rows[0].t.purged).toBeGreaterThanOrEqual(1);
     expect((await db.query(`SELECT title FROM notifications WHERE user_id = $1`, [u.id])).rows.map((x) => x.title)).toEqual(['new']);
   }, TICK_MS);
@@ -147,10 +158,10 @@ describe('notif_policy_tick', () => {
       `INSERT INTO task_instances (site_id, region_id, task_def_id, state, current_level, levels_required, level_opened_at, level_round, updated_at)
        VALUES ($1, 3, (SELECT id FROM task_definitions LIMIT 1), 'open', 1, 3, now() - interval '30 days', 1, now() - interval '30 days') RETURNING id`, [site.id]);
     const id = t.rows[0].id as string;
-    await db.query('SELECT notif_policy_tick()');
+    await jobQuery('notification_policy', 'SELECT notif_policy_tick()');
     const n1 = (await db.query(`SELECT count(*)::int AS n FROM notifications WHERE task_id = $1 AND kind = 'idle_task_alert'`, [id])).rows[0].n as number;
     expect(n1).toBeGreaterThanOrEqual(1);
-    await db.query('SELECT notif_policy_tick()');
+    await jobQuery('notification_policy', 'SELECT notif_policy_tick()');
     expect((await db.query(`SELECT count(*)::int AS n FROM notifications WHERE task_id = $1 AND kind = 'idle_task_alert'`, [id])).rows[0].n).toBe(n1);
   }, TICK_MS);
 });
