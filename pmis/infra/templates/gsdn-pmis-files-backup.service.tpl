@@ -1,5 +1,5 @@
 [Unit]
-Description=GSDN Workspace nightly backup of the stored files (restic)
+Description=Sham PMIS nightly backup of the stored files (restic)
 After=network-online.target gsdn-pmis-api.service
 Wants=network-online.target
 

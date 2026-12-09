@@ -1,4 +1,4 @@
-# GSDN Workspace with Docker Compose
+# Sham PMIS with Docker Compose
 
 A second way to run the same system on any server that has Docker with the Compose plugin. The Ubuntu installer
 (`tools/install/install-ubuntu.sh`) stays the main path and is the one with backups, virus scan and certificates from Let's Encrypt.
