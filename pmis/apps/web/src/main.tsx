@@ -5,6 +5,7 @@ import { BrowserRouter } from 'react-router-dom';
 import { App } from './App';
 import { StepUpProvider } from './components/StepUp';
 import { ToastProvider } from './components/Toast';
+import { CopyToast } from './components/CopyToast';
 import { ChangePreviewProvider } from './components/ChangePreview';
 import { applyLocale, applyTheme, currentLocale, currentTheme } from './i18n';
 import { applyAppearance, savedAppearance } from './lib/appearance';
@@ -36,6 +37,7 @@ async function boot() {
         <BrowserRouter useTransitions={false}>
           <ToastProvider>
             <StepUpProvider>
+              <CopyToast />
               <ChangePreviewProvider>
                 <App />
               </ChangePreviewProvider>
