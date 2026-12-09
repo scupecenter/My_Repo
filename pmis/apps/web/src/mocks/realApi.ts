@@ -505,7 +505,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/me/home-pins'],
   ['post', '/saved-views/:id/pin'],
   ['post', '/saved-views/:id/unpin'],
-  // Contract 0.15.487 (8016): a personal "alert me when this view has at least N rows" watch.
+  // Contract 0.15.8016 (8016): a personal "alert me when this view has at least N rows" watch.
   ['get', '/me/view-watches'],
   ['post', '/saved-views/:id/watch'],
   ['post', '/saved-views/:id/unwatch'],

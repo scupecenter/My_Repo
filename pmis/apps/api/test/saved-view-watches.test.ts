@@ -5,7 +5,7 @@ import { startApp, superDb } from './helpers';
 import { actor, plainAdmin } from './wf-helpers';
 
 /**
- * Migration 8016 (contract 0.15.487, item 8): a personal "alert me when this view has at least N rows" watch. Watch, change,
+ * Migration 8016 (contract 0.15.8016, item 8): a personal "alert me when this view has at least N rows" watch. Watch, change,
  * unwatch, list; a view the caller may not read answers 404; the report writes at most one in-app notification per view and day.
  */
 let app: NestExpressApplication;

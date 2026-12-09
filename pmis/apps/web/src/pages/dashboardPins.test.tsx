@@ -33,7 +33,7 @@ describe('Pinned views card (0.15.245, item 16)', () => {
     expect(screen.getByTestId(`pin-link-${id}`).getAttribute('href')).toBe(`/registers/issues?view_id=${id}`);
   }, 30_000);
 
-  it('sets and removes a personal watch on a pinned view and reports the count once the card has it (0.15.487)', async () => {
+  it('sets and removes a personal watch on a pinned view and reports the count once the card has it (0.15.8016)', async () => {
     await signIn('pm');
     const id = await makeView('Watched issues');
     await api.post(`/saved-views/${id}/pin`, { body: {} });
@@ -52,7 +52,7 @@ describe('Pinned views card (0.15.245, item 16)', () => {
     await waitFor(async () => expect((await api.get<{ items: unknown[] }>('/me/view-watches')).items).toHaveLength(0));
   }, 30_000);
 
-  it('the watch report notifies at the limit once a day at most, only for a watched view (0.15.487)', async () => {
+  it('the watch report notifies at the limit once a day at most, only for a watched view (0.15.8016)', async () => {
     await signIn('pm');
     const id = await makeView('Daily alert');
     await api.post(`/saved-views/${id}/pin`, { body: {} });

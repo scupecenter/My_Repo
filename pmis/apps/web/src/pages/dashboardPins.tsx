@@ -14,7 +14,7 @@ import { Card } from "./dashboardBits";
  * filters and limit 1, so the count is exactly what the caller may see there; the counter is shown for the sites and register screens. A pin
  * opens its screen with the view applied (?view_id).
  *
- * Watch (contract 0.15.487, migration 8016): "alert me when this view has at least N rows". A view is a per-user filter that only the screen's
+ * Watch (contract 0.15.8016, migration 8016): "alert me when this view has at least N rows". A view is a per-user filter that only the screen's
  * own list endpoint can evaluate for that user, so the server cannot count it alone: on the home load this card reports the count it already
  * read (once per view and page load) and the database writes at most one in-app notification a day to the caller.
  */

@@ -32,8 +32,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The caller's watched saved views (0.15.487)
-         * @description 0.15.487 (migration 8016). The views the caller watches with a row limit, by name; a view that was deactivated or became unreadable drops out.
+         * The caller's watched saved views (0.15.8016)
+         * @description 0.15.8016 (migration 8016). The views the caller watches with a row limit, by name; a view that was deactivated or became unreadable drops out.
          */
         get: operations["getViewWatches"];
         put?: never;
@@ -54,8 +54,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Alert me when a saved view has at least N rows (0.15.487)
-         * @description 0.15.487 (migration 8016). Personal: the watch is the caller's own. A view the caller may not read answers 404. At most 20 watches per caller (422 `validation_failed`, `/view` `too_many`). Setting it again changes the limit and allows a new notification today.
+         * Alert me when a saved view has at least N rows (0.15.8016)
+         * @description 0.15.8016 (migration 8016). Personal: the watch is the caller's own. A view the caller may not read answers 404. At most 20 watches per caller (422 `validation_failed`, `/view` `too_many`). Setting it again changes the limit and allows a new notification today.
          */
         post: operations["watchSavedView"];
         delete?: never;
@@ -74,8 +74,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Stop watching a saved view (0.15.487)
-         * @description 0.15.487 (migration 8016). Removes the caller's watch; a missing watch is a no-op.
+         * Stop watching a saved view (0.15.8016)
+         * @description 0.15.8016 (migration 8016). Removes the caller's watch; a missing watch is a no-op.
          */
         post: operations["unwatchSavedView"];
         delete?: never;
@@ -98,8 +98,8 @@ export interface paths {
          */
         put: operations["setMyNotificationPrefs"];
         /**
-         * Report the row count of a watched view (0.15.487)
-         * @description 0.15.487 (migration 8016). The home pin card sends the count the screen's own list endpoint gave the caller. When the caller watches the view, the count is at or above the limit and no notification was written today, one in-app notification (kind `alert_rule`) goes to the caller. Nothing else changes; a missing watch answers `notified: false`.
+         * Report the row count of a watched view (0.15.8016)
+         * @description 0.15.8016 (migration 8016). The home pin card sends the count the screen's own list endpoint gave the caller. When the caller watches the view, the count is at or above the limit and no notification was written today, one in-app notification (kind `alert_rule`) goes to the caller. Nothing else changes; a missing watch answers `notified: false`.
          */
         post: operations["reportSavedViewWatch"];
         delete?: never;
@@ -32677,7 +32677,7 @@ export interface components {
             };
             position: number;
         };
-        /** @description 0.15.487: one watched saved view (migration 8016). */
+        /** @description 0.15.8016: one watched saved view (migration 8016). */
         ViewWatch: {
             /** Format: uuid */
             view_id: string;

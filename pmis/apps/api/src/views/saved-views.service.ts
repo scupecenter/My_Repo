@@ -196,7 +196,7 @@ export class SavedViewsService {
     return { items: await Promise.all(pins.map(async (p) => ({ ...p, filters: (await this.scrub({ screen_key: p.screen_key, filters: p.filters } as SavedViewDto)).filters }))) };
   }
 
-  // ------------------------------------------------------------------ view watches (0.15.487, item 8)
+  // ------------------------------------------------------------------ view watches (0.15.8016, item 8)
   /** The caller's watched views ("alert me when this view has at least N rows"). */
   async viewWatches(): Promise<{ items: { view_id: string; name: string; screen_key: string; min_rows: number }[] }> {
     return { items: await this.run<{ view_id: string; name: string; screen_key: string; min_rows: number }[]>(Prisma.sql`SELECT saved_view_watches() AS r`) };

@@ -316,7 +316,7 @@ export const viewsHandlers = [
     S().pins = S().pins.filter((x) => x !== id);
     return HttpResponse.json({ view_id: id, pinned_home: false });
   }),
-  // 0.15.487 (item 8): a personal watch on a view. At most 20, the read check of the view applies; one notification a day at most.
+  // 0.15.8016 (item 8): a personal watch on a view. At most 20, the read check of the view applies; one notification a day at most.
   http.get(`${B}/me/view-watches`, () => {
     const g = guard(); if (g) return g;
     const items = [...S().watches.entries()].map(([id, w]) => ({ w, v: S().views.find((x) => x.id === id) })).filter((x): x is { w: { min: number; last: string | null }; v: Row } => !!x.v && x.v.is_active && canRead(x.v))
