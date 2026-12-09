@@ -312,6 +312,7 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 | record_edit_presence | KEEP | Transient "is editing this record" presence rows; they expire on their own (0345). |
 | entity_locks | KEEP | Locks on whole entities (0565); kept like the presence rows: a lock on a removed target is ignored by the screen. |
 | entity_column_locks | KEEP | Column locks of entities (0565); kept with the entity locks. |
+| warehouse_item_bins | KEEP | Bin of an item per store (setting of the warehouse; kept with the item master). |
 | email_change_requests | KEEP | Identity requests. |
 | phone_change_requests | KEEP | Identity requests. |
 | user_invitations | KEEP | Invitations (owner: keep). |
@@ -437,6 +438,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | warehouse_items | KEEP | Warehouse item master. |
 | warehouse_item_need_rules | KEEP | Design-based need rules. |
 | warehouse_region_vendors | KEEP | Setting tblRegionVendor. |
+| wh_stores | KEEP | Stores of a region (setting of the warehouse; a store is never deleted). |
+| order_lines | KEEP | Lines of the orders; kept with the orders. |
 | as_built_items | KEEP | As-Built item list. |
 | as_built_type_sources | KEEP | As-Built item groups. |
 | contractor_rules | KEEP | Contractors register settings. |
