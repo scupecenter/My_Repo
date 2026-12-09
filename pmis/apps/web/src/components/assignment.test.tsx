@@ -52,4 +52,9 @@ describe('Assignment panels (contract 0.15.0)', () => {
     expect(screen.getByTestId('reg-balance')).toHaveTextContent('hidden');
     expect(screen.getByTestId('reg-balance')).not.toHaveTextContent('0');
   });
+
+  it('renders a visible balance through the shared currency formatter', () => {
+    renderApp(<Balance record={rec({ balance: 12500 })} />);
+    expect(screen.getByTestId('reg-balance')).toHaveTextContent('LYD 12,500');
+  });
 });

@@ -75,5 +75,12 @@ export function FieldValue({ f, v, testid, colors = true }: { f: RegisterField; 
       return <span className={`block truncate ${tone}`} title={v} data-testid={testid} data-rel-days={d}>{rel}<span className="text-mute"> · {v}</span></span>;
     }
   }
+  if (f.type === 'number' && f.currency && typeof v === 'number' && Number.isFinite(v)) {
+    // a currency string is wider than a plain number and ellipsizes in a narrow column; truncate like the date cell
+    // and keep the full exact amount readable: a hover title for pointer users, and for keyboard and touch users the
+    // row's existing interactions (Space for the quick preview, opening the record drawer) always show it in full.
+    const txt = showValue(f, v, lang, t);
+    return <span className="block truncate" title={txt} data-testid={testid}>{txt}</span>;
+  }
   return <span data-testid={testid}>{showValue(f, v, lang, t)}</span>;
 }

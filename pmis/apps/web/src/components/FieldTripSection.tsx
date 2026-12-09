@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { useRequestTrip, useTripOpen, type TripReason } from '@/api/fleet';
 import type { UserPickerItem } from '@/api/types';
 import { ApiError } from '@/api/client';
+import { fmtMoney } from '@/lib/money';
 import { DateInput } from './DateInput';
 import { PeoplePicker } from './PeoplePicker';
 import { useToast } from './Toast';
@@ -13,7 +14,7 @@ const REASONS: TripReason[] = ['installation', 'handover', 'inspection', 'warran
 
 /** The already-open advances and bookings of one selected engineer (the extend-instead prompt, 0.15.803). */
 function OpenItems({ siteId, engineer }: { siteId: string; engineer: UserPickerItem }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const open = useTripOpen(siteId, engineer.id);
   if (!open.data || open.data.length === 0) return null;
   return (
@@ -22,7 +23,7 @@ function OpenItems({ siteId, engineer }: { siteId: string; engineer: UserPickerI
       {open.data.map((it) => (
         <p key={`${it.kind}-${it.entity_id}`} className="text-xs" data-testid={`trip-open-${engineer.id}-${it.kind}`}>
           {t(`trip.open_${it.kind}`, { label: it.label, state: it.state })}
-          {it.amount != null && <span className="mono"> · {new Intl.NumberFormat().format(it.amount)} LYD</span>}
+          {it.amount != null && <span className="mono"> · {fmtMoney(it.amount, i18n.language)}</span>}
         </p>
       ))}
       <p className="mt-1 text-xs text-mute">
