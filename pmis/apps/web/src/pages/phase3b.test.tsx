@@ -250,7 +250,7 @@ describe('online now', () => {
     const u = userEvent.setup();
     renderApp(<OnlineNow />);
     const own = await screen.findByTestId('session-own');
-    const ownRow = own.closest('tr')!;
+    const ownRow = own.closest('[role=row]')!;
     expect(ownRow.querySelector('[data-testid^="session-revoke-"], [data-testid^="user-revoke-"]')).toBeNull();
     expect(seen[0]).toBe('1');
     const rows = screen.getAllByTestId(/^session-9/);

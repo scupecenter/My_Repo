@@ -32,7 +32,7 @@ describe('Users & Roles merge', () => {
     expect(await screen.findByTestId('email-changes')).toBeInTheDocument();
     expect(screen.getByTestId('users-tab-invitations')).toHaveAttribute('aria-selected', 'true');
     await u.click(screen.getByTestId('people-tab-users'));
-    expect(await screen.findByTestId('users-list')).toBeInTheDocument();
+    expect(await screen.findByTestId('users-body')).toBeInTheDocument();
     expect(screen.queryByTestId('users-tab-deleted')).toBeNull();
     expect(screen.getByTestId('users-filter-status')).toHaveTextContent('Deleted');
   });
