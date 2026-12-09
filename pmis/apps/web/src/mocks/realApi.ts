@@ -144,6 +144,8 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/registers/:key/records/:id/approve'],
   ['post', '/registers/:key/records/:id/reject'],
   ['post', '/registers/:key/records/:id/claim'],
+  // m124 (migration 9498; apps/api: registers): copy one record to other sites.
+  ['post', '/registers/:key/records/:id/copy-to-sites'],
   ['post', '/registers/:key/records/:id/release'],
   ['post', '/registers/:key/records/:id/void'],
   ['get', '/registers/:key/records/:id/history'],
