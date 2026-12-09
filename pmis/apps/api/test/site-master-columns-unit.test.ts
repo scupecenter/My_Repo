@@ -305,7 +305,7 @@ describe('migration 0133 and its mirror', () => {
     ).toBe(mig);
   });
 
-  it('defines every door as a SECURITY DEFINER function granted to pmis_app and uses no em dash', () => {
+  it('defines every door as a SECURITY DEFINER function granted to sham_app and uses no em dash', () => {
     for (const f of [
       'site360_columns_list',
       'site360_column_get',
