@@ -1,6 +1,6 @@
 # Dashboard: comparison of regions and contractors (item 10)
 
-Status: built (card `ops_compare`, contract 0.15.207, migration 0810, mirror `db/sql/810_dash_ops_compare.sql`). Product: Telecom Site Delivery Workspace. Non-AI, additive.
+Status: built (card `ops_compare`, contract 0.15.207, migration 0810, mirror `db/sql/810_dash_ops_compare.sql`). Product: Sham PMIS. Non-AI, additive.
 
 ## What it does
 - Card `ops_compare` on the dashboard: regions ranked by progress with the late tasks of each (best and needs-attention marks, taken from the regions already on the page), and contractors and suppliers side by side (level, delay, and the figures of the contractor scorecard). No second computation: the card reads the sections the dashboard already loads.
