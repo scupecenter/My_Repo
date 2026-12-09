@@ -98,7 +98,7 @@ export class StructureProposalsService {
     const ctx: Json = { file_name: file.originalname.slice(0, 200), size: file.size };
     const wb = await openWorkbook(file, (code, detail) => this.reject(auth, requestId, code, detail, ctx), {
       guardFallback: 'The file is not accepted.',
-      unreadable: 'The file could not be read as an Excel workbook.',
+      unreadable: 'The file could not be read as a spreadsheet workbook.',
       repack: normalizeSpreadsheetPrefixes,
     });
     const tpl = wb.worksheets.find((w) => w.name === TPL_SHEET);
