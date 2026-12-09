@@ -20,6 +20,7 @@ import { TaskChecklistPanel } from './TaskChecklist';
 import { Holders } from './HolderChip';
 import { BlockedByPanel, TimeInStatePanel } from './InsightPanels';
 import { AdminTaskOverride } from './AdminTaskOverride';
+import { AddTaskInstance } from './AddTaskInstance';
 import { OverrideBadge } from './OverrideBadge';
 import { TaskRegisterFields } from './TaskRegisterFields';
 import { BallSince, ExternalParty, SlaOverrun, StaleBadge } from './TaskTiming';
@@ -178,6 +179,7 @@ function Body({ task, regFields, intent }: { task: TaskDetail; regFields: TaskRe
 
         <TaskRegisterFields fields={regFields} siteId={task.site_id} />
         <AdminTaskOverride task={task} />
+        <AddTaskInstance task={task} />
         </div>
 
         <section aria-label={t('grid.docs')} {...panelProps('documents', tab)}>

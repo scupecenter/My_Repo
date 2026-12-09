@@ -59,6 +59,10 @@ describe('undoPlan', () => {
     if (r.ok && r.op.door === 'replace') expect(r.op.body.milestones.map((x) => x.code)).toEqual(['MS1', 'MS2', 'MS3']);
   });
 
+  it('puts the repeatable flag of the parent back (a light edit)', () => {
+    expect(plan((d) => { d.placements[0]!.repeatable = true; }, 't_repeatable:A1')).toMatchObject({ op: { door: 'setRepeatable', body: { code: 'A1', repeatable: false } }, needsStruct: false });
+  });
+
   it('puts the closing flag, the SLA rule and the weight of the parent back; an SLA that the draft created is removed', () => {
     expect(plan((d) => { d.placements[0]!.is_milestone_task = true; }, 't_closing:A1')).toMatchObject({ op: { door: 'setClosing', body: { code: 'A1', closing: false } }, needsStruct: true });
     expect(plan(() => undefined, 'sla_changed:A1', [sw('A1', 1, 3)], [sw('A1', 2, 5)])).toMatchObject({ op: { door: 'saveSla', body: { code: 'A1', min_working_days: 1, max_working_days: 3 } } });
