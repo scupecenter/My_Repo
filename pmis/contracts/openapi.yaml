@@ -271,6 +271,7 @@ info:
     - 0.15.871 (2026-11-29): performance of the 0593 site-complexity weighting (review item after the 0593 merge; migration 0871, mirror `db/sql/871_dscf_once.sql`). The per-site complexity coefficient map `_dscf` is built once per transaction and key instead of once per dash_core call (the weekly snapshot build rebuilt it per region), the `dashboard.site_complexity_weighting` setting is read once per call instead of per site row, and the applicability scan is one pass over task_instances. No endpoint, shape, permission or figure changes.
     - 0.15.901 (2026-11-29): inbound mail staged as review drafts (N-064 of the security section; migration 0901, mirror `db/sql/901_email_in.sql`). New `POST /email-in` (`receiveEmailIn`, public, the mail gateway of the workspace's dedicated inbound address authenticates with the shared token; rate limited): accepted mail (enabled, sender on the allowlist, SPF and DKIM pass while `require_auth_results`) lands in the new table `email_in_drafts` as a review draft, never as a register record. New `GET/PUT /settings/email-in-settings` (`getEmailInSettings` / `setEmailInSettings`, System Admin, reason, step-up, If-Match, audited `email_in_settings_update`; the token is write-only): the guarded setting `mail.email_in` (disabled by default). New `GET /settings/email-in-drafts` and `POST /settings/email-in-drafts/{draft_id}/review` (System Admin, note, audited `email_in_draft_review`): discard a draft, or mark it converted with the issue created through the ordinary new-record form. New schemas `EmailInSettings`, `EmailInSettingsInput`, `EmailInDrafts`, `EmailInReview`, `EmailInReceive`, `EmailInReceived`. New `ErrorCode` values `email_in_disabled`, `email_in_unauthorized`, `email_in_sender_blocked`, `email_in_auth_failed`.
     - 0.15.1631 (2026-11-29): the sign-in block (N-108, block part, part of the security section; migration 0904, mirror `db/sql/904_signin_block.sql`). Additive. New guarded setting `security.signin_block` (`enabled` false by default, with a message in English and Arabic), independent of the maintenance window of 0.15.894: an announcement never blocks, a block never announces. New `GET /settings/signin-block` (`getSigninBlock`, System Admin only), `PUT /settings/signin-block` (`setSigninBlock`, System Admin only; reason, step-up, If-Match, change-only, audited `signin_block_update`) and `GET /settings/signin-block/public` (`getSigninBlockPublic`, no session; only `enabled` and the two texts; cached 30 seconds, rate limited per address). While the block is on, `POST /auth/local/login` after a correct password answers 403 `sign_in_paused` for everyone except a System Admin; a wrong-password attempt still answers the same 401 `invalid_credentials`; active sessions are untouched. `ErrorCode` gains `sign_in_paused`. No new table, no permission change.
+    - 0.15.903 (2026-11-29): opt-in online presence, visible to specified roles only (N-103 of the security section; migration 0903, mirror `db/sql/903_presence_sharing.sql`). New `GET/PUT /me/presence-share` (`getMyPresenceShare` / `setMyPresenceShare`): the person's own opt-in (`users.presence_share`, default false; only the person, never an admin; audited `presence_share_update`). New `GET/PUT /settings/presence-settings` (`getPresenceSettings` / `setPresenceSettings`, System Admin, reason, step-up, If-Match, change-only, audited `presence_settings_update`): the guarded setting `security.presence` (disabled, no viewer roles, by default). New `GET /presence/online` (`getPresenceOnline`): the opted-in users with a live session, online/idle only (no location, no IP, no screen), for a System Admin or a holder of a listed role. New schemas `PresenceShare`, `PresenceSettings`, `PresenceSettingsInput`, `PresenceOnline`. No permission change.
     - 0.15.893 (2026-11-29): the security settings pages are hidden from view-only roles (N-050, part of the security section; migration 0893, mirror `db/sql/893_security_settings_role_access.sql`). `GET /settings/security-pages-access` (`getSecurityPagesAccess`, every signed-in user) answers `may_view`: true for a System Admin, a delegate of `settings` edit, or a holder of an allowed role. `GET /settings/security-role-access` (`getSecurityRoleAccess`, System Admin or `settings` edit) and `PUT /settings/security-role-access` (`setSecurityRoleAccess`, System Admin only, reason, step-up, If-Match, audited `security_settings_roles_update`) manage the allowlist `security.settings_roles` (empty by default = hidden from every view-only role). The reads of the security settings pages (`/settings/dlp`, `/settings/log-retention`, `/settings/security-alerts`, `/staff-registry/visibility`, `/settings/ops-limits`, `/settings/support-access`, `/settings/new-device-code`, `/settings/passkeys`) answer 403 `module_forbidden` for a caller without `may_view`; `GET /settings/security-locks` stays readable by every signed-in user because the share and export UI of every screen reads the two lock booleans (0290). Writes keep their existing stricter checks. No new table; no existing permission logic altered.
     - 0.15.920 (2026-11-29): the product name is one identity setting (migration 0920, mirror `db/sql/920_product_name.sql`). Settings > Identity edits it (`PUT /settings/identity/product-name`, reason, step-up, If-Match, audited); `GET /ui/public/product-name` and `GET /ui/public/manifest` read it without a session for the browser tab title (`<page> | <product name>`) and the installed-app manifest name and short_name. Default Telecom Site Delivery Workspace; nothing changes until an admin edits it.
     - 0.15.879 (2026-11-29): the 0593 site-complexity coefficients derive from the request's own applicability aggregation `_dic` instead of a separate pass over task_instances / site_snapshots (Package 2; migration 0879, mirror `db/sql/879_dscf_from_dic.sql`). Unfiltered views are exactly unchanged. Filtered and regional views, live and snapshot, average the coefficient denominator over their in-scope sites and follow the view's exclude-overrides flag, so their weighted figures shift slightly (the weekly snapshot stores the region-local figures from now on; stored per-site rows are unchanged). No endpoint, shape or permission change.
@@ -14376,6 +14377,112 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /me/presence-share:
+    get:
+      tags: [me]
+      operationId: getMyPresenceShare
+      summary: My shared-presence opt-in (0.15.903)
+      description: |
+        The person's own choice (migration 0903): whether colleagues whose role is listed may see their online/idle status. `enabled` says the door is on at all.
+      x-db-path: me_presence
+      responses:
+        '200':
+          description: The choice.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PresenceShare'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [me]
+      operationId: setMyPresenceShare
+      summary: Opt in or out of shared presence (audited) (0.15.903)
+      description: |
+        Only the person themselves (never an admin). Audited `presence_share_update`. Saving the choice already in force answers the state unchanged.
+      x-db-path: me_set_presence
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [share]
+              properties:
+                share: { type: boolean }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PresenceShare'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/presence-settings:
+    get:
+      tags: [settings]
+      operationId: getPresenceSettings
+      summary: The shared-presence setting (System Admin only) (0.15.903)
+      description: |
+        The `security.presence` setting (migration 0903). Disabled by default; `visible_to_roles` empty by default.
+      x-db-path: presence_settings_state
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PresenceSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setPresenceSettings
+      summary: Set the shared-presence door and its viewer roles (System Admin, reason, step-up, If-Match, audited) (0.15.903)
+      description: |
+        System Admin only (403 `action_forbidden` otherwise). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412)
+        are required. Every `visible_to_roles` entry is the code of a role (422 `invalid` otherwise). Saving the setting already in force is
+        409 `invalid_transition`. Audited `presence_settings_update` with before and after.
+      x-step-up: true
+      x-db-path: admin_set_presence
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PresenceSettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PresenceSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /presence/online:
+    get:
+      tags: [settings]
+      operationId: getPresenceOnline
+      summary: The opted-in colleagues online now (listed roles only) (0.15.903)
+      description: |
+        The users who opted in and hold a live session, with online/idle status only (no location, no IP, no screen). Empty with `enabled: false`
+        while the door is off; 403 `action_forbidden` for a caller who is neither a System Admin nor holds an active assignment of a listed role.
+        N-103 (migration 0903).
+      x-db-path: presence_online
+      responses:
+        '200':
+          description: The list.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PresenceOnline'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /email-in:
     post:
       tags: [settings]
@@ -38314,6 +38421,47 @@ components:
         enabled: {type: boolean}
         text_en: {type: string, maxLength: 200}
         text_ar: {type: string, maxLength: 200}
+    PresenceShare:
+      type: object
+      description: '0.15.903. The own shared-presence choice (migration 0903).'
+      required: [share, enabled]
+      properties:
+        share: { type: boolean, description: 'false until the person opts in.' }
+        enabled: { type: boolean, description: 'Whether shared presence is on at all (security.presence).' }
+    PresenceSettings:
+      type: object
+      description: '0.15.903. The shared-presence setting (`security.presence`, migration 0903).'
+      required: [enabled, visible_to_roles, known_roles, version, can_edit]
+      properties:
+        enabled: { type: boolean, description: 'false until a System Admin turns it on.' }
+        visible_to_roles: { type: array, items: { type: string }, description: 'Role codes whose holders see shared presence. Empty by default.' }
+        known_roles: { type: array, items: { type: object, required: [code], properties: { code: { type: string }, name_en: { type: string }, name_ar: { type: string } } }, description: The roles the setting accepts. }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean, description: A System Admin only. }
+    PresenceSettingsInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [enabled, visible_to_roles]
+          properties:
+            enabled: { type: boolean }
+            visible_to_roles: { type: array, items: { type: string }, maxItems: 200, description: 'Role codes.' }
+    PresenceOnline:
+      type: object
+      description: '0.15.903. The opted-in colleagues online now (migration 0903).'
+      required: [enabled, users]
+      properties:
+        enabled: { type: boolean }
+        users:
+          type: array
+          items:
+            type: object
+            required: [user, status]
+            properties:
+              user: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+              status: { type: string, enum: [online, idle] }
     AccessExplanation:
       type: object
       description: '0.15.899. Why a user holds a (module, action) grant (migration 0899).'

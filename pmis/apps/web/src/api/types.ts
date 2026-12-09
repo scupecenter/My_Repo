@@ -323,4 +323,7 @@ export type EmailInDraft = EmailInDrafts['items'][number];
 export type WarehouseLots = S['WarehouseLots'];
 export type LotLevel = S['LotLevel'];
 export type StockMovementLot = S['StockMovementLot'];
+export type PresenceShare = S['PresenceShare'];
+export type PresenceSettings = S['PresenceSettings'];
+export type PresenceOnline = S['PresenceOnline'];
 export type SiteCompare = S['SiteCompare'];
