@@ -39,7 +39,7 @@
 | [acquisition-site-location.md](acquisition-site-location.md) | Proposing a site location from the selected acquisition candidate |
 | [shortage-draft-purchase-request.md](shortage-draft-purchase-request.md) | Draft purchase request from a material shortage line |
 | [field-register-entry.md](field-register-entry.md) | Register entry without a connection in Field mode |
-| [automation-centre.md](automation-centre.md) | Automation centre: when/then view of the alert rules, templates and runs |
+| [automation-centre.md](automation-centre.md) | Automation centre: when/then view of the alert rules, templates and runs, default rules and the weekly data-completeness reminder |
 | [site-address-change.md](site-address-change.md) | Propose a change of the site address through Change Control |
 | [comment-box-extras.md](comment-box-extras.md) | Quick text and link previews in comments |
 | [site-acceptance-pack.md](site-acceptance-pack.md) | One archive of the approved PAC, FAC and HOTO files of a site |
