@@ -132,6 +132,17 @@ export class P4cController {
     return this.p4c.riskIssues(auth, entityId);
   }
 
+  /** WH-2 (0.15.1484): the order lines with the receipt check (ordered / received / open, derived status); the editor writes draft lines only. */
+  @Get('procurement/:entity_id/order-lines')
+  orderLineStatus(@Auth() auth: AuthContext, @Param('entity_id') entityId: string) {
+    return this.p4c.orderLineStatus(auth, entityId);
+  }
+
+  @Put('procurement/:entity_id/order-lines')
+  saveOrderLines(@Auth() auth: AuthContext, @Param('entity_id') entityId: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown) {
+    return this.p4c.saveOrderLines(auth, entityId, ifMatch, body);
+  }
+
   /** AUD-RG-RSK-CREATE-ISSUE (5139): one Issue draft per affected site of a Materialized risk. */
   @Post('risks/:entity_id/create-issues')
   @HttpCode(201)
