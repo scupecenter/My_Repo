@@ -37,3 +37,22 @@ export function useEditPresence(kind: 'record' | 'task', id: string | null | und
     queryFn: () => api.get<{ editors: EditPresenceEditor[] }>('/presence/editing', { query: { kind, entity_id: id! }, ...LIVE }).then((r) => r.editors),
   });
 }
+
+/** Who is working (0.15.1372, migration 1372): one editor of one record of the register, with the record, since when, and the away flag. */
+export type RegisterPresenceEditor = { id: string; display_name: string; employee_id: string | null; record_id: string; record_label: string; since: string; away: boolean };
+
+/**
+ * The roster of one register (`GET /presence/editing/register`, contract 0.15.1372): the other people editing a record of it right now,
+ * oldest heartbeat first. Polled like the record-level list (ui.features polling.presence_seconds, `X-PMIS-Live: 1`); `enabled` carries
+ * the caller's Settings switch so an off surface never calls the endpoint.
+ */
+export function useRegisterPresence(key: string | null | undefined, enabled: boolean) {
+  const poll = usePollMs().presence;
+  return useQuery({
+    queryKey: ['register-presence', key ?? ''],
+    enabled: enabled && !!key,
+    refetchInterval: poll,
+    refetchIntervalInBackground: false,
+    queryFn: () => api.get<{ editors: RegisterPresenceEditor[] }>('/presence/editing/register', { query: { key: key! }, ...LIVE }).then((r) => r.editors),
+  });
+}
