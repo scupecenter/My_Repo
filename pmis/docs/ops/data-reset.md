@@ -551,6 +551,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | site_snapshots | Weekly site snapshots (KPI). |
 | site_workflow_migrations | Site moves between workflow versions. |
 | site_weather | The weather forecast cache per site (migrations 2770, 5067): a copy of public forecast data, deleted with the sites part. |
+| shift_handovers | The shift handover log of a site (migration 2830): site data, deleted with the sites part (site_id cascades). |
+| shift_handover_confirms | Who confirmed reading a shift handover (migration 2830); they go with their handover. |
 | site_drafts | Proposed sites. |
 | baseline_versions | Baseline plan versions (the project plan; no seed). |
 | baseline_entries | Baseline dates per site. |
