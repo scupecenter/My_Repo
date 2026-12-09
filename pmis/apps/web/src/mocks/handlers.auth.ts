@@ -8,6 +8,7 @@ import { userOf } from './handlers.admin';
 import { uid } from './ids';
 import { NEW_DEVICE_MOCK_CODE, newDeviceState } from './newDevice';
 import { passkeyState } from './passkeys';
+import { sblock } from './signinBlock';
 
 const B = API_BASE;
 const LOCK_AFTER = 5, LOCK_MS = 15 * 60_000, RATE_PER_MIN = 10;
@@ -144,6 +145,8 @@ export const authHandlers = [
     if (u && (u.status === 'suspended' || u.status === 'disabled')) return GENERIC();
     if (c.password !== b.password) { recordFailure(key); save(); return GENERIC(); }
     c.failures = 0; c.locked_until = null;
+    // 0.15.1631: the sign-in block (N-108, block part) refuses non-admins after a right password; a System Admin always signs in.
+    if (sblock.enabled && key !== 'pm') return problem(403, 'sign_in_paused', 'Sign-ins are paused for maintenance. A System Admin can still sign in.');
     // Two-factor on: the password alone gives no session; a pending sign-in waits for the code (or the enrolment).
     if (c.tf?.on) {
       const next = c.tf.secret ? 'two_factor' as const : 'enrol' as const, until = now + PENDING_MS;
