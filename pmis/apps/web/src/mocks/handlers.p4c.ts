@@ -62,6 +62,12 @@ export const p4cHandlers = [
     return HttpResponse.json({ nodes: [], edges: [] });
   }),
 
+  // GR-10: the lessons of sites of the same type (the demo has none; a test overrides it)
+  http.get(`${B}/registers/lessons-similar/:site_id`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ items: [] });
+  }),
+
   // D60 phase 3: the Linked records of a site (the demo groups the site's mock records by register; links are the order links of the mock declaration)
   http.get(`${B}/registers/site-linked/:site_id`, ({ params }) => {
     const g = guard(); if (g) return g;

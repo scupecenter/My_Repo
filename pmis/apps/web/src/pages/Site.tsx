@@ -28,6 +28,7 @@ import { SitePendingChanges } from '@/components/SitePendingChanges';
 import { SiteWeeklyDraft } from '@/components/SiteWeeklyDraft';
 import { SiteDismantle } from '@/components/SiteDismantle';
 import { SiteRelationsMap } from '@/components/SiteRelationsMap';
+import { SimilarLessons } from '@/components/SimilarLessons';
 import { SiteSnags } from '@/components/SiteSnags';
 import { SiteMasterSources } from '@/components/SiteMasterSource';
 import { SiteApplicability } from '@/components/SiteApplicability';
@@ -173,7 +174,7 @@ export function Site() {
           {section === 'snags' && <div className="mt-3"><SiteSnags siteId={siteId} highlightId={snagId} /></div>}
           {section === 'compare' && <div className="mt-3"><SiteCompare siteId={siteId} /></div>}
           {section === 'lessons' && <div className="mt-3"><KnowledgeLessons siteId={siteId} /></div>}
-          {section === 'stages' && <div className="mt-3"><SiteStageTimes siteId={siteId} /></div>}
+          {section === 'stages' && <div className="mt-3 space-y-3"><SiteStageTimes siteId={siteId} /><SimilarLessons siteId={siteId} /></div>}
           {section === 'activity' && <div className="mt-3"><SiteActivity siteId={siteId} siteCode={s.site_code} /></div>}
           {section === 'scope' && <div className="mt-3"><SiteApplicability siteId={siteId} /></div>}
           {section === 'linked' && <div className="mt-3"><div className="space-y-3"><SiteRelationsMap siteId={siteId} /><LinkedRecordsPanel target={{ kind: 'site', siteId }} /></div></div>}
