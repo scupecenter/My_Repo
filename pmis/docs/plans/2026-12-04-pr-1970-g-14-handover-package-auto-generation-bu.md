@@ -1,4 +1,4 @@
-# Plan note for PR #1970: G-14: handover package auto-generation (built: migration 3620-3639, runner, settings, package panel)
+# Plan note for PR #1970: G-14: handover package auto-generation (built: migration 3621-3639, runner, settings, package panel)
 
 Extracted from the diff against `main`. It adds no scope. Spec note: `specs/pr-1970-g-14-handover-package-auto-generation-bu.md`.
 

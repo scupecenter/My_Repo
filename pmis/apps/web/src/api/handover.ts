@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './client';
 import type { HandoverAutogen, HandoverAutogenRule, HandoverPackage } from './types';
 
-/** Handover package auto-generation (migration 3620, contract 0.15.3620). OFF by default; only approved Library form templates generate. */
+/** Handover package auto-generation (migration 3621, contract 0.15.3621). OFF by default; only approved Library form templates generate. */
 export const useHandoverAutogen = () => useQuery({ queryKey: ['handover-autogen'], queryFn: () => api.get<HandoverAutogen>('/settings/handover-autogen') });
 export function useSetHandoverAutogen() {
   const qc = useQueryClient();
