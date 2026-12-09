@@ -6,6 +6,9 @@
 export interface WhereUsed { en: string; ar: string; to?: string }
 
 export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
+  'mail/mailbox': { en: 'The personal company mailbox on the Mail screen: its address, provider and sync state.', ar: 'البريد الشخصي للموظف في شاشة البريد: العنوان والمزود وحالة المزامنة.', to: '/mail' },
+  'mail/module': { en: 'The switch that turns the whole Mail section on or off for everyone.', ar: 'مفتاح تشغيل قسم البريد بالكامل أو إيقافه للجميع.' },
+  'mail/shared': { en: 'The shared inboxes of the Mail section and the members who work on each.', ar: 'صناديق البريد المشتركة في قسم البريد والأعضاء الذين يعملون على كل منها.' },
   'sla/rules': { en: 'Task due dates and late flags on My Work, the site task list, the dashboard SLA card and the SLA reports.', ar: 'مواعيد استحقاق المهام وعلامات التأخر في عملي وقائمة مهام الموقع وبطاقة SLA في لوحة المعلومات وتقارير SLA.', to: '/dashboard' },
   'sla/calendar': { en: 'Working days and holidays used when SLA clocks count time, and the delay periods on the dashboard.', ar: 'أيام العمل والعطل التي تحسبها ساعات SLA وفترات التأخير في لوحة المعلومات.' },
   'sla/weights': { en: 'Progress percentages of sites and the dashboard progress, S-curve and Project Status figures.', ar: 'نسب تقدم المواقع وأرقام التقدم ومنحنى S وحالة المشروع في لوحة المعلومات.', to: '/dashboard' },
@@ -30,6 +33,7 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'registers/derive': { en: 'Values copied or calculated from one register into another when a record is saved.', ar: 'قيم تُنسخ أو تُحسب من سجل إلى آخر عند حفظ السجل.' },
   'registers/team-scope': { en: 'Whether a Procurement order that names a team is accepted: the team specializations and contract against the order scope.', ar: 'قبول طلب مشتريات يسمّي فريقًا: تخصصات الفريق وعقده مقابل نطاق الطلب.' },
   'registers/issue-map': { en: 'The issue category suggested when an issue is raised from a task.', ar: 'فئة المشكلة المقترحة عند رفع مشكلة من مهمة.' },
+  'registers/meeting-carry': { en: 'Carry open actions: shows a Carry open actions button on a meeting in entry that copies the open actions of the previous meeting of the same title and region into it. Off by default.', ar: 'ترحيل الإجراءات المفتوحة: يظهر زر ترحيل الإجراءات المفتوحة في اجتماع قيد الإدخال ينسخ إليه الإجراءات المفتوحة من الاجتماع السابق بالعنوان والمنطقة نفسيهما. متوقف افتراضيا.' },
   'registers/acceptance': { en: 'Acceptance tests: whether a failed test opens a snag, whether a passed test releases a gate, and whether the first-time pass rate joins the contractor report. All off by default.', ar: 'اختبارات القبول: هل يفتح الاختبار الفاشل عيبًا، وهل يفتح الاختبار الناجح بوابة، وهل تظهر نسبة النجاح من أول مرة في تقرير المقاولين. الكل معطّل افتراضيًا.' },
   'registers/recycle': { en: 'Deleted records kept for restore. Read and restore only.', ar: 'السجلات المحذوفة المحفوظة للاسترجاع. قراءة واسترجاع فقط.' },
   'documents/types': { en: 'The document slots of tasks, the document library, the upload checks and the dashboard document figures.', ar: 'خانات مستندات المهام ومكتبة المستندات وفحوص الرفع وأرقام المستندات في لوحة المعلومات.' },
@@ -86,7 +90,9 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'security/viewlog': { en: 'Who looked at which record and when: the log behind "who viewed this".', ar: 'من اطلع على أي سجل ومتى: السجل الذي تقوم عليه خاصية "من اطلع على هذا".' },
   'security/pages': { en: 'Which people and roles may open the pages of the security settings.', ar: 'من هم الأشخاص والأدوار الذين يستطيعون فتح صفحات إعدادات الأمان.' },
   'security/tokens': { en: 'Whether people may make personal read-only API tokens, how long they last and how many each person may hold.', ar: 'هل يستطيع الناس إنشاء رموز API شخصية للقراءة فقط، ومدة صلاحيتها، وعدد الرموز المسموح لكل شخص.' },
+  'security/emailin': { en: 'Turns incoming email into review drafts, with the allowed senders and the gateway token.', ar: 'تحويل البريد الوارد إلى مسودات للمراجعة، مع المرسلين المسموح بهم ورمز البوابة.' },
   'security/guests': { en: 'Whether guest access is on: limited outside accounts that end on a date.', ar: 'هل الوصول للضيوف مفعّل: حسابات خارجية محدودة تنتهي في تاريخ محدد.' },
+  'screens/marketplace-approvals': { en: 'Requests to install, remove, suspend, resume or roll back a marketplace part, with who asked, who approved and who applied; the release records with their security scan and compatibility check. System administrators only.', ar: 'طلبات تثبيت أو إزالة أو تعليق أو استئناف أو تراجع عن جزء من سوق الإضافات، ومن طلب ومن وافق ومن نفّذ؛ وسجلات الإصدارات مع فحصها الأمني وفحص التوافق. لمديري النظام فقط.' },
   'screens/dashboard': { en: 'The dashboard: targets, KPI colours, the cards of each tab and their order, health bands, custom metrics.', ar: 'لوحة المعلومات: المستهدفات وألوان المؤشرات وبطاقات كل تبويب وترتيبها وحدود الصحة والمؤشرات المخصصة.', to: '/dashboard' },
   'screens/tables': { en: 'The Display menu of the tables: default columns, density and page size.', ar: 'قائمة العرض في الجداول: الأعمدة الافتراضية والكثافة وحجم الصفحة.' },
   'screens/records': { en: 'How a record opens (page, side panel or dialog). Personal to each user.', ar: 'طريقة فتح السجل (صفحة أو لوحة جانبية أو نافذة). شخصي لكل مستخدم.' },
