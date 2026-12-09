@@ -26,7 +26,8 @@ export interface TwoFactorState {
 
 export const labelOf = (s: TwoFactorState): TwoFactorLabel => (!s.required ? 'off' : s.enrolled ? 'on' : 'pending_enrolment');
 
-export const PENDING_COOKIE = 'pmis_2fa';
+export const PENDING_COOKIE = 'sham_2fa';
+export const LEGACY_PENDING_COOKIE = 'pmis_2fa';
 export const PENDING_COOKIE_PATH = '/api/v1/auth/local/2fa';
 
 export type CodeInput = { code: string } | { recovery_code: string };
@@ -75,7 +76,7 @@ export class TwoFactorService {
 
   // ------------------------------------------------------------------ pending sign-in token (cookie pmis_2fa)
   pendingTokenFrom(req: Request): string | undefined {
-    const t = parseCookie(req.headers.cookie, PENDING_COOKIE);
+    const t = parseCookie(req.headers.cookie, PENDING_COOKIE) ?? parseCookie(req.headers.cookie, LEGACY_PENDING_COOKIE);
     return t && /^[A-Za-z0-9_-]{43}$/.test(t) ? t : undefined;
   }
 
