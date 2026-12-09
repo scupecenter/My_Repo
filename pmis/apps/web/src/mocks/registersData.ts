@@ -259,6 +259,25 @@ export const tenders: RegisterDefinition = {
   ],
 };
 
+// G-9 (migration 8852): Stakeholder Directory.
+export const stakeholderDirectory: RegisterDefinition = {
+  register_key: 'stakeholder_directory', name_en: 'Stakeholder Directory', name_ar: 'دليل أصحاب المصلحة', module_key: 'stakeholder_directory', site_scoped: false, multiple_per_site: true, approval_levels: 2,
+  fields: [
+    F('org_name', 'Organisation', 'الجهة', 'text', 'Party', { required: true, in_list: true }),
+    F('category', 'Category', 'الفئة', 'list', 'Party', { required: true, in_list: true, options: ['Electricity', 'Municipality', 'Security', 'Aviation', 'Regulator', 'Environment', 'Community', 'Other'] }),
+    F('org_type', 'Type', 'النوع', 'list', 'Party', { required: true, in_list: true, options: ['Owner', 'Landlord', 'Authority', 'Contractor', 'Supplier', 'Community', 'Utility'] }),
+    F('scope', 'Scope', 'النطاق', 'text', 'Party'),
+    F('contact_name', 'Contact Person', 'جهة الاتصال', 'text', 'Contact', { required: true, in_list: true }),
+    F('role_title', 'Role', 'الوظيفة', 'text', 'Contact'),
+    F('contact_role', 'Contact Role', 'صفة جهة الاتصال', 'text', 'Contact'),
+    F('phone', 'Phone', 'الهاتف', 'text', 'Contact', { in_list: true }),
+    F('email', 'Email', 'البريد الإلكتروني', 'text', 'Contact'),
+    F('address', 'Address', 'العنوان', 'text', 'Contact'),
+    F('region_note', 'Region / Area', 'المنطقة', 'text', 'Contact', { in_list: true }),
+    F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
+  ],
+};
+
 // GR-4 (migration 1137): Warranty / DLP Tracker.
 export const warrantyDlp: RegisterDefinition = {
   register_key: 'warranty_dlp', name_en: 'Warranty / DLP Tracker', name_ar: 'متابعة الضمان وفترة العيوب', module_key: 'warranty_dlp', site_scoped: true, multiple_per_site: true, approval_levels: 2,
@@ -359,7 +378,7 @@ export const REGISTER_DEFS: RegisterDefinition[] = [
   more('quality', 'Quality', 'الجودة', 'quality', true, ['qc', 'snag', 'itp', 'ncr']), more('issues', 'Issue Log', 'سجل المشاكل', 'issues', true), more('risks', 'Risk Register', 'سجل المخاطر', 'risks', false),
   more('change_control', 'Change Control', 'ضبط التغيير', 'change_control', true), more('readiness_handover', 'Readiness & Handover', 'الجاهزية والتسليم', 'readiness', true),
   more('as_built', 'As-Built', 'كما نُفّذ', 'as_built', true, ['cw_part', 'te_part']), meetings,
-  more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, acceptanceTests, contractBoq, warrantyDlp, tenders, invoices, deliverables, toolsEquipment,
+  more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, acceptanceTests, contractBoq, warrantyDlp, tenders, stakeholderDirectory, invoices, deliverables, toolsEquipment,
 ];
 /** The template of each register (contract 0.7.0: one `TPL-*` per register, issued by the database). Only these four have a sample upload in the mock. */
 // 0.15.240: intake triage on the Issue Log and the Change Control Log (RegisterDefinition.triage_enabled)
@@ -383,6 +402,7 @@ export const TEMPLATE_OF_REGISTER: Record<string, string> = {
   contract_boq: 'TPL-CONTRACT-BOQ',
   warranty_dlp: 'TPL-WARRANTY-DLP',
   tenders: 'TPL-TENDERS',
+  stakeholder_directory: 'TPL-STAKEHOLDER-DIRECTORY',
   acceptance_tests: 'TPL-ACCEPTANCE-TESTS',
 };
 
