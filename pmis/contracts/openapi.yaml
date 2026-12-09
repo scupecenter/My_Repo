@@ -24,6 +24,7 @@ info:
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
     - 0.15.3030 (2026-12-02): ENG-24, the unified notifications module (migration 3030, mirror `db/sql/3030_unified_notifications.sql`). Additive and off by default. `GET /settings/notifications-module` and `PUT /settings/notifications-module` read and change the `notifications.module` switch (System Admin only, a reason, a step-up and If-Match; audited, `notifications_module_update`). While OFF every notification path behaves exactly as before; while ON every in-app write goes through the shared engine (`notify_emit` / `notify_one`: kind check, loud log and delivery for an unknown kind, the unchanged per-user gate, quiet hours and digests). No endpoint is removed or narrowed.
+    - 0.15.4430 (2026-12-03): U-04, one delivery record per notification and channel (migration 4430, mirror `db/sql/4430_notification_deliveries.sql`). Additive. New table `notification_deliveries` (in_app, push, mail, webhook; queued, sent, failed, skipped), written by database triggers and the push sender, read only through `GET /admin/notification-deliveries` (`getNotificationDeliveries`, System Admin or a delegate of admin.settings; filters channel, status, limit). No existing operation, field or grant changes.
     - 0.15.2200 (2026-12-02): M5, the Mail section (migration 2200, mirror `db/sql/2200_mail_section.sql`). Additive. New tag `mailbox` with the per-employee company mailbox (`/mailbox/*`: module switch, own account, on-demand sync, messages, send, sync log, shared inboxes), gated by the `mail.module` setting (off by default) and the `mail.self` key; the send honours the mail policy of 0364. See the Versions list.
     - 0.15.2770 (2026-12-02): N-136, the weather overlay (migration 2770, mirror `db/sql/2770_weather_overlay.sql`). Additive. The setting `weather.config` (off by default) with `GET`/`PUT /settings/weather`, and `GET /weather/forecast` (cached days per site, only sites the caller can see). One new table `site_weather` (cache, no direct grant). Free sources only: Open-Meteo and MET Norway.
     - 0.15.2771 (2026-12-02): settings review item 5, the files and exports limits (migration 2771, mirror `db/sql/2771_file_limits.sql`). Additive. The setting `files.limits` (company file size, media export size, online presence minutes, finance control rows; defaults are the former code values) with `GET`/`PUT /settings/file-limits` (`admin.settings`, reason, If-Match, audit `file_limits_update`). The answer also lists the import limits read from the server environment, read-only. No table.
@@ -819,6 +820,55 @@ paths:
                         link: { type: [string, 'null'] }
                         created_at: { type: string, format: date-time }
         '401': {$ref: '#/components/responses/Unauthorized'}
+  /admin/notification-deliveries:
+    get:
+      tags: [notifications]
+      operationId: getNotificationDeliveries
+      summary: Did a notification reach the person, per channel (U-04)
+      description: 'U-04 (0.15.4430, migration 4430). Read only. System Admin or a delegate of admin.settings. One delivery record per notification and channel (in_app, push, mail, webhook; queued, sent, failed, skipped), written by database triggers and the senders. `counts` aggregates every row by channel and status; `items` lists the newest deliveries with the kind and title of their notification.'
+      parameters:
+        - {name: channel, in: query, required: false, schema: {type: string, enum: [in_app, push, mail, webhook]}}
+        - {name: status, in: query, required: false, schema: {type: string, enum: [queued, sent, failed, skipped]}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+      responses:
+        '200':
+          description: The counts and the newest deliveries.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [counts, items]
+                properties:
+                  counts:
+                    type: array
+                    items:
+                      type: object
+                      required: [channel, status, count]
+                      properties:
+                        channel: {type: string}
+                        status: {type: string}
+                        count: {type: integer}
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, notification_id, kind, title, user, channel, status, attempts, next_attempt_at, last_error, created_at, updated_at]
+                      properties:
+                        id: {type: string, format: uuid}
+                        notification_id: {type: string, format: uuid}
+                        kind: {type: string}
+                        title: {type: string}
+                        user: { oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}] }
+                        channel: {type: string, enum: [in_app, push, mail, webhook]}
+                        status: {type: string, enum: [queued, sent, failed, skipped]}
+                        attempts: {type: integer}
+                        next_attempt_at: {type: [string, 'null'], format: date-time}
+                        last_error: {type: [string, 'null']}
+                        created_at: {type: string, format: date-time}
+                        updated_at: {type: string, format: date-time}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /admin/notification-personal:
     get:
       tags: [notifications]
