@@ -1,4 +1,4 @@
--- 9421_inbound_job_gates (Claude audit on #2101, 2026-12-08): the in-DB proofs for the inbound doors of 4084, as a new migration (4084 is applied
+-- 9421_inbound_job_gates (security audit on #2101, 2026-12-08): the in-DB proofs for the inbound doors of 4084, as a new migration (4084 is applied
 -- on main and is not edited in place). Mirror: apps/api/prisma/migrations/9421_inbound_job_gates/migration.sql (byte-identical).
 -- inbound_receive, inbound_reject (the receiver doors, granted to the application role; the receiver is public: no session, so no actor to check) had
 -- their HMAC/key proof only in the Node layer: SQL running as the application role could accept a push, log a rejection, or write the request log

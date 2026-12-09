@@ -125,8 +125,9 @@ BEGIN
   REVOKE ALL ON FUNCTION files_of(text, uuid) FROM PUBLIC;
   REVOKE ALL ON file_sources FROM PUBLIC;
   GRANT SELECT ON file_sources TO pmis_definer;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN REVOKE ALL ON public.file_sources FROM sham_app; END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT SELECT ON public.file_sources TO pmis_app;
+    REVOKE ALL ON public.file_sources FROM pmis_app;
     GRANT EXECUTE ON FUNCTION public.file_sources_json() TO pmis_app;
     GRANT EXECUTE ON FUNCTION public.admin_save_file_source(text, jsonb, text, integer) TO pmis_app;
     GRANT EXECUTE ON FUNCTION public.files_of(text, uuid) TO pmis_app;

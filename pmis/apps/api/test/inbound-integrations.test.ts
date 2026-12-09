@@ -53,7 +53,7 @@ describe('inbound integrations (migration 4084)', () => {
 
     // dry run: logged, mapped, no draft
     const draftsBefore = ((await db.query(`SELECT count(*)::int AS n FROM register_records WHERE register_key = $1`, [r.register_key])).rows[0].n) as number;
-    // inbound_receive needs the verified 'inbound_receive' job context (Claude-audit gate in 4084); the superuser test session names it with the plain setting (legacy path).
+    // inbound_receive needs the verified 'inbound_receive' job context (security-audit gate in 4084); the superuser test session names it with the plain setting (legacy path).
     await db.query(`SELECT set_config('app.job_name', 'inbound_receive', true)`);
     const recv = async (nonce: string, body: unknown, key = 'ik_0123456789abcdef') =>
       (await db.query(`SELECT inbound_receive($1::uuid, $2, '203.0.113.7', $3, 'abc', $4::jsonb) AS j`, [sid, key, nonce, JSON.stringify(body)])).rows[0].j as J;

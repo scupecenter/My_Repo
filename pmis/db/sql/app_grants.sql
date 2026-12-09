@@ -188,5 +188,5 @@ REVOKE ALL ON marketplace_releases, marketplace_requests FROM sham_app, pmis_app
 REVOKE ALL ON goals, goal_key_results, goal_links, record_pages FROM sham_app, pmis_app;  -- 4245: goals, their key results and links, and record pages only through the goal_* / record_page definer functions (owner pmis_definer)
 
 -- branch narrowing (kept from the branch on top of main, P-M1 dual form)
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON entity_kinds, link_types, record_links, file_sources FROM sham_app, pmis_app;  -- 0921-0923: catalogues and the derived link mirror are written only by their doors (owner pmis_definer) and the reset; the app role only reads them
+REVOKE ALL ON entity_kinds, link_types, record_links, file_sources FROM sham_app, pmis_app;  -- 0921-0923: catalogues and the derived link mirror are reached only through their definer doors (owner pmis_definer) and the reset; no direct SELECT for the app roles
 REVOKE ALL ON inbound_sources, inbound_keys, inbound_requests FROM sham_app, pmis_app;  -- 4084 (C3): inbound integration sources, signing keys and the request log only through the admin_inbound_* / inbound_* definer doors (owner pmis_definer); the blanket ALL TABLES grant re-runs every deploy, so the revoke lives here
