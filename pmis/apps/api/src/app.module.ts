@@ -142,6 +142,8 @@ import { ChangeLogController } from './dashboard/change-log.controller';
 import { ChangeLogService } from './dashboard/change-log.service';
 import { OutboundController } from './integrations/outbound.controller';
 import { OutboundService } from './integrations/outbound.service';
+import { CalendarSyncAdminController, CalendarSyncController } from './calendar/calendar-sync.controller';
+import { CalendarSyncService } from './calendar/calendar-sync.service';
 import { InboundAdminController, InboundReceiveController } from './integrations/inbound.controller';
 import { InboundService } from './integrations/inbound.service';
 import { MarketplaceRequestsController } from './settings/marketplace-requests.controller'; // 0.15.5073 (own line)
@@ -421,8 +423,10 @@ GuestAccessController,
       ProgressRagController, // 0.15.432 (own line)
       ChangeLogController, // 0.15.433 (own line)
       OutboundController, // 0.15.475 (own line)
+      CalendarSyncController, // 0.15.4252 (own line: FT-17 two-way calendar sync)
       InboundAdminController, // 0.15.4084 (own line)
       InboundReceiveController, // 0.15.4084 (own line)
+      CalendarSyncAdminController, // 0.15.4259 (own line: FT-17 admin settings and events)
       MarketplaceRequestsController, // 0.15.5073 (own line)
       ForecastMethodController, // 0.15.474 (own line)
       CurveSourceController, // 0.15.1190 (own line)
@@ -506,6 +510,7 @@ GuestAccessService,
       ProgressRagService, // 0.15.432 (own line)
       ChangeLogService, // 0.15.433 (own line)
       OutboundService, // 0.15.475 (own line)
+      CalendarSyncService, // 0.15.4252 (own line: FT-17 two-way calendar sync)
       InboundService, // 0.15.4084 (own line)
       MarketplaceRequestsService, // 0.15.5073 (own line)
       ForecastMethodService, // 0.15.474 (own line)
