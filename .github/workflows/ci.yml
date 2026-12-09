@@ -45,6 +45,8 @@ jobs:
           --health-retries 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v4, pinned by commit (S-5)
         with:
@@ -52,13 +54,17 @@ jobs:
           cache: npm
           cache-dependency-path: pmis/apps/api/package-lock.json
 
-      - name: Create the pmis_app role (CI test password)
+      - name: Create the sham_app role (CI test password) and the pmis_app NOLOGIN role
         env:
           PGPASSWORD: ${{ env.CI_PG_SUPERUSER_PASSWORD }}
         run: |
           psql -h 127.0.0.1 -p 5432 -U postgres -v ON_ERROR_STOP=1 \
             -v app_pw="$CI_SHAM_APP_PASSWORD" <<'SQL'
-          SELECT format('CREATE ROLE pmis_app LOGIN PASSWORD %L', :'app_pw')
+          SELECT format('CREATE ROLE sham_app LOGIN PASSWORD %L', :'app_pw')
+          WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') \gexec
+          -- Migration 0048 grants to pmis_app, so the pmis_app NOLOGIN
+          -- role must exist before any migration runs.
+          SELECT format('CREATE ROLE pmis_app NOLOGIN')
           WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') \gexec
           SQL
 
@@ -79,7 +85,7 @@ jobs:
         run: npm run build
 
       # global-setup.ts creates the test databases, applies prisma/migrations and
-      # pmis/db/sql/app_grants.sql as the superuser, then runs the suites as pmis_app.
+      # pmis/db/sql/app_grants.sql as the superuser, then runs the suites as sham_app.
       # dashboard-perf runs on its own after the suite: the parallel test files
       # of the full run load the runner enough to make its timing budgets flake.
       # The real error of a failing migration is hidden when global-setup throws (vitest prints "No test files found" and a
@@ -112,6 +118,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v4, pinned by commit (S-5)
         with:
@@ -188,6 +196,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v4, pinned by commit (S-5)
         with:
@@ -204,6 +214,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7, pinned by commit (S-5)
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6, pinned by commit (S-5)
         with:
@@ -212,6 +224,13 @@ jobs:
       - name: Every table has RLS or an allow-list entry
         working-directory: pmis
         run: node tools/check-rls.mjs
+      # Fails on a new no-RLS table still writable by pmis_app, a DEFINER without search_path, or an app_grants.sql
+      # REVOKE on a missing table; warns on a new writing DEFINER with no caller check (security review v3).
+      - name: Database grants (no-RLS tables narrowed, DEFINER caller checks)
+        working-directory: pmis
+        run: |
+          node tools/checks/check-db-grants.mjs
+          node --test tools/checks/check-db-grants.test.mjs
       - name: Migration mirrors (number and bytes, migrations 1291 and up)
         run: bash pmis/tools/checks/check-mirrors.sh
 
@@ -221,6 +240,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
+        with:
+          persist-credentials: false
 
       - name: Ensure shellcheck is installed
         run: command -v shellcheck >/dev/null || sudo apt-get install -y shellcheck
